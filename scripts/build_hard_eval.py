@@ -118,6 +118,27 @@ RETIRED = {
     ),
 }
 
+# How an answer is graded where the benchmark's answer is a phrase a correct answer rarely
+# repeats word for word (version 1.2.0, RAG-13.06): more ways to write it, or `facts`, each of
+# which the answer must state. The benchmark's own answer is kept.
+GRADING: dict[tuple[str, str], dict[str, list[Any]]] = {
+    ("musique", "2hop__107905_110222"): {"aliases": ["June 10, 1819", "June 10 1819"]},
+    ("musique", "3hop1__751782_2053_52946"): {
+        "aliases": ["7 February 2018", "February 7 2018", "Feb 7, 2018", "Feb. 7, 2018"]
+    },
+    ("musique", "3hop1__133292_40769_64047"): {"aliases": ["April 2012"]},
+    ("musique", "4hop1__625463_229349_66759_54221"): {
+        "aliases": ["5 am", "5 a.m.", "5:00 am", "5:00 a.m.", "5 o'clock"]
+    },
+    ("frames", "789"): {"facts": [["6", "six"], ["Boston"]]},
+    ("frames", "663"): {"aliases": ["2,851", "2851"]},
+    ("frames", "370"): {"aliases": ["20%", "20 percent", "20 per cent", "twenty percent"]},
+    ("frames", "603"): {
+        "facts": [["God's Window", "God’s Window"], ["Blyde River Canyon Nature Reserve"]]
+    },
+    ("frames", "348"): {"aliases": ["5,967"]},
+}
+
 BENCHMARKS = {
     "musique": {
         "name": "MuSiQue v1.0",
@@ -628,6 +649,11 @@ def build(src: Path) -> None:
         case["id"] = f"hard-{n + 1:03d}"
         if reason := RETIRED.get((case["benchmark"]["source"], case["benchmark"]["id"])):
             case["retired"] = reason
+        grading = GRADING.get((case["benchmark"]["source"], case["benchmark"]["id"]), {})
+        if "aliases" in grading:
+            case["answer"]["aliases"] = grading["aliases"]
+        if "facts" in grading:
+            case["facts"] = grading["facts"]
     cases.sort(key=lambda c: c["id"])
     documents = []
     for doc in sorted(corpus.docs.values(), key=lambda d: d["id"]):
@@ -645,7 +671,7 @@ def build(src: Path) -> None:
     (OUT / "cases.json").write_text(
         json.dumps(
             {
-                "version": "1.1.0",
+                "version": "1.2.0",
                 "description": "RAG-13.01: hard questions selected from published benchmarks "
                 f"by scripts/build_hard_eval.py (seed {SEED}).",
                 "benchmarks": BENCHMARKS,

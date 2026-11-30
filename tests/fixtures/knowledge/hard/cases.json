@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "RAG-13.01: hard questions selected from published benchmarks by scripts/build_hard_eval.py (seed 20261127).",
   "benchmarks": {
     "musique": {
@@ -35,7 +35,10 @@
       "id": "hard-001",
       "answer": {
         "text": "10 June 1819",
-        "aliases": []
+        "aliases": [
+          "June 10, 1819",
+          "June 10 1819"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -244,7 +247,12 @@
       "id": "hard-009",
       "answer": {
         "text": "February 7, 2018",
-        "aliases": []
+        "aliases": [
+          "7 February 2018",
+          "February 7 2018",
+          "Feb 7, 2018",
+          "Feb. 7, 2018"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -272,7 +280,9 @@
       "id": "hard-010",
       "answer": {
         "text": "Sales began worldwide in April 2012",
-        "aliases": []
+        "aliases": [
+          "April 2012"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -366,7 +376,13 @@
       "id": "hard-013",
       "answer": {
         "text": "5am",
-        "aliases": []
+        "aliases": [
+          "5 am",
+          "5 a.m.",
+          "5:00 am",
+          "5:00 a.m.",
+          "5 o'clock"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -862,6 +878,15 @@
         "reasoning": "Multiple constraints | Post processing"
       },
       "category": "synthesis",
+      "facts": [
+        [
+          "6",
+          "six"
+        ],
+        [
+          "Boston"
+        ]
+      ],
       "question": "The creator of the animated series Family Guy was supposed to be on one of the planes that was involved in the 9/11 attacks but he arrived too late to board. Altogether, how many letters are in the name of the city from which his missed fight departed that day?",
       "required_sources": [
         {
@@ -882,7 +907,10 @@
       "id": "hard-031",
       "answer": {
         "text": "2,851 Passengers",
-        "aliases": []
+        "aliases": [
+          "2,851",
+          "2851"
+        ]
       },
       "benchmark": {
         "source": "frames",
@@ -970,7 +998,12 @@
       "id": "hard-034",
       "answer": {
         "text": "20% of the company.",
-        "aliases": []
+        "aliases": [
+          "20%",
+          "20 percent",
+          "20 per cent",
+          "twenty percent"
+        ]
       },
       "benchmark": {
         "source": "frames",
@@ -1006,6 +1039,15 @@
         "reasoning": "Multiple constraints"
       },
       "category": "synthesis",
+      "facts": [
+        [
+          "God's Window",
+          "God’s Window"
+        ],
+        [
+          "Blyde River Canyon Nature Reserve"
+        ]
+      ],
       "question": "What is the name of the popular vantage point that is featured in the 1980 comedy film \"The Gods Must Be Crazy\", and which provincial nature reserve is it located in as of 2024?",
       "required_sources": [
         {
@@ -1026,7 +1068,9 @@
       "id": "hard-036",
       "answer": {
         "text": "5967",
-        "aliases": []
+        "aliases": [
+          "5,967"
+        ]
       },
       "benchmark": {
         "source": "frames",

@@ -18,6 +18,8 @@ from typing import Any
 import jsonschema
 import pytest
 
+from neuron_agent.retrieval_metrics import PERFECT, grade_answer
+
 _DIR = Path("tests/fixtures/knowledge/hard")
 _COUNTS = {
     "multi_hop": 15,
@@ -129,4 +131,15 @@ def test_only_the_cases_found_flawed_are_retired(dataset: dict[str, Any]) -> Non
     # RAG-13.07: a retired case keeps its id, and says why it is left out of every run.
     retired = {c["id"] for c in dataset["cases"] if "retired" in c}
     assert retired == {"hard-002", "hard-043", "hard-044", "hard-066", "hard-071"}
-    assert dataset["version"] == "1.1.0"
+
+
+def test_an_answer_in_parts_is_correct_only_when_it_states_every_part(
+    dataset: dict[str, Any],
+) -> None:
+    # RAG-13.06: a benchmark answer like "6 (Boston)" is two facts, each graded on its own.
+    case = next(c for c in dataset["cases"] if c["id"] == "hard-030")
+    graded = {**case, "expected_facts": [{"vital": True, "any": f} for f in case["facts"]]}
+    right = "The flight left from Boston, a name of six letters."
+    assert grade_answer(graded, right, abstained=False).label == PERFECT
+    assert grade_answer(graded, "It left from Boston.", abstained=False).label != PERFECT
+    assert dataset["version"] == "1.2.0"

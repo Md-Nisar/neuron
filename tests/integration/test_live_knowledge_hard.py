@@ -23,7 +23,9 @@ those cases. `APP_KNOWLEDGE_EVAL_FIRST_TRIAL` starts at a later trial, to finish
 rate limit cut short; the report keeps each case's source ranks, so runs can be merged.
 `APP_KNOWLEDGE_EVAL_RUNS` names a JSON Lines file that each finished run is appended to (and
 each answer's spans to `APP_KNOWLEDGE_EVAL_SPANS`), so a run that is cut short resumes where it
-stopped: a trial and case already in the file is not asked again. Live and billed
+stopped: a trial and case already in the file is not asked again. `APP_KNOWLEDGE_EVAL_ANSWERS`
+names a JSON Lines file for each answer's text (benchmark questions only), to check the grading
+by hand; the report never holds it. Live and billed
 (`integration`): run it with `APP_DEFAULT_MODEL` set and `-o faulthandler_timeout=36000`.
 """
 
@@ -221,6 +223,8 @@ async def _search(retriever: Retriever, owner: str, query: str) -> tuple[list[An
 
 
 def _expected_facts(case: dict[str, Any]) -> list[dict[str, Any]]:
+    if "facts" in case:  # an answer in parts: every part must be stated
+        return [{"vital": True, "any": phrases} for phrases in case["facts"]]
     answer = case["answer"]
     return [{"vital": True, "any": [answer["text"], *answer["aliases"]]}]
 
@@ -282,6 +286,7 @@ async def test_the_hard_set_baseline(
 
     runs_path = Path(p) if (p := os.environ.get("APP_KNOWLEDGE_EVAL_RUNS")) else None
     spans_path = Path(p) if (p := os.environ.get("APP_KNOWLEDGE_EVAL_SPANS")) else None
+    answers_path = Path(p) if (p := os.environ.get("APP_KNOWLEDGE_EVAL_ANSWERS")) else None
     runs: list[dict[str, Any]] = []
     if runs_path and runs_path.exists():
         runs = [json.loads(line) for line in runs_path.read_text().splitlines() if line.strip()]
@@ -346,6 +351,8 @@ async def test_the_hard_set_baseline(
                     runs.append(_score(case, trial, reply, seen, names, chunk_texts, ranks,
                                        standalone, time.monotonic() - started))  # fmt: skip
                     _append(runs_path, [runs[-1]])
+                    text = reply.answer if reply else None
+                    _append(answers_path, [{"trial": trial, "case": case["id"], "answer": text}])
                     _append(spans_path, [record(s) for s in exporter.get_finished_spans()])
                     exporter.clear()
     finally:
