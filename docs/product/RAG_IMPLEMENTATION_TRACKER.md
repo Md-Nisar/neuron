@@ -59,9 +59,9 @@ Definition of Done in the backlog is met. Do not change unrelated features.
 | RAG-E10 | External knowledge sources | 3 | v1.3.0 (proposed) | 5 | 3 | 0 | 0 | 2 | — (v1.3.0 release) |
 | RAG-E11 | Specialised knowledge tools | 4 | v1.4.0 (proposed) | 5 | 1 | 0 | 0 | 4 | None picked |
 | RAG-E12 | Platform and scale | 5 | later | 5 | 0 | 0 | 0 | 5 | — (evidence-gated) |
-| RAG-E13 | Advanced retrieval | 7 | later (approved) | 7 | 2 | 0 | 0 | 3 | RAG-13.06 |
+| RAG-E13 | Advanced retrieval | 7 | later (approved) | 7 | 2 | 0 | 0 | 2 | none (multi-hop: RAG-11.05) |
 | RAG-E14 | Optimisation, system design and scale | 6 | later (approved) | 6 | 1 | 0 | 0 | 5 | RAG-14.02 |
-| **Total** | | | | **69** | **48** | **0** | **0** | **19** | **RAG-13.06 and RAG-14.02** |
+| **Total** | | | | **69** | **48** | **0** | **0** | **18** | **RAG-14.02; RAG-11.05 for multi-hop** |
 
 v1.1.0 scope (E00–E08): 33 stories, 33 done. v1.1.0 released 2026-11-10.
 v1.2.0 scope (E09): 8 stories, 8 done. v1.2.0 released 2026-11-13 from `97072d8`.
@@ -459,14 +459,15 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 ### RAG-E13 Advanced retrieval
 
-- **Stories:** 7 total · 2 done · 0 in progress · 0 blocked · 3 pending · 2 dropped
+- **Stories:** 7 total · 2 done · 0 in progress · 0 blocked · 2 pending · 3 dropped
 - **Implemented functionality:** RAG-13.01, the hard-question eval set: 72 cases in `tests/fixtures/knowledge/hard/` (15 multi-hop, 12 comparison, 10 synthesis, 15 follow-up, 10 vocabulary mismatch, 10 unanswerable), selected from MuSiQue, 2WikiMultihopQA, FRAMES, MTRAG and ClapNQ by `scripts/build_hard_eval.py` with a fixed seed, over 628 documents in their own corpus. `tests/unit/test_knowledge_hard_cases.py` checks counts, sources, quotes, turns, withheld evidence and licences.
 - **Outstanding work:** all. Approved by the owner 2026-11-27; issues exist for the measurement stories only, the gated ones get an issue when their trigger is measured.
 - **Blockers and decisions:** measurement first. RAG-13.03 to RAG-13.06 each start only if RAG-13.02 measures the failure they address, and ship only on the gain their acceptance criteria name.
 - **RAG-13.02 (Partial, 2026-11-28):** the hard-set baseline is recorded in `docs/releases/rag-13.02-hard-question-baseline.md`. 54 of 213 runs were wrong: 14 retrieval misses (all multi-hop), 12 ranking, 11 false abstentions (the evidence was found), 7 synthesis, 2 follow-up not resolved, and 8 unanswerable cases answered. The human-written standalone rewrite gains no complete recall@5 on follow-ups. The recommended order is RAG-13.04, then RAG-13.06, with RAG-13.05 held and RAG-13.03 not started. An abstention-calibration story (19 runs) is proposed for the owner. The owner picked RAG-13.04 first, then RAG-13.06, on 2026-11-28; RAG-13.02 is Done.
 - **RAG-13.04 (Dropped, #667):** does not ship; the comparison is in `docs/releases/rag-13.04-multi-query-comparison.md`. With `APP_KNOWLEDGE_MULTI_QUERY` on, multi-hop *saw all sources* went from 0.409 to 0.444 over three trials (0.10 needed), and comparison was already 1.0. The agent did not use `also`: 0 of 44 searches, and 1 answer of 15 even when a test prompt told it to. It searches again instead, and a parallel query cannot name a second hop it has not found yet. The owner dropped it and the code was removed (2026-11-30).
 - **RAG-13.07 (Dropped, #674, 2026-11-30):** added by the owner for the 19 abstention failures in RAG-13.02, and dropped on its own failure study: 15 of them came from five flawed cases (two "unanswerable" cases the corpus answers, three whose evidence does not support the label), where the agent was right. The hard set is now 1.1.0 with those five `retired`; re-scored, abstention fails 4 runs of 198, each once. The correction is in `docs/releases/rag-13.02-hard-question-baseline.md`.
-- **Next recommended story:** RAG-13.06 (ranking and synthesis, 19 of the 39 wrong runs on hard set 1.1.0). For multi-hop's 14 retrieval misses: RAG-11.05.
+- **RAG-13.06 (Dropped, 2026-11-30):** reading the answers first showed the grader marked right answers wrong ("6 (Boston)", "20% of the company.", dates in one format). Hard set 1.2.0 grades them fairly; a new baseline (71 runs) has synthesis 0.966 correct, so there is nothing for it to fix.
+- **Next recommended story:** none in RAG-E13. Multi-hop (0.548 correct; the second hop is not found) is the one real failure left, which is RAG-11.05's case: a subgraph, so it needs the owner and an ADR first. RAG-13.03 and RAG-13.05 stay not started.
 
 ### RAG-E14 Optimisation, system design and scale
 
@@ -542,7 +543,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-13.03 | Follow-up question rewriting | 6 | P2 | Pending | — | — | — |
 | RAG-13.04 | Multi-query and decomposition in search | 6 | P2 | Dropped | #667 | #666 | `docs/releases/rag-13.04-multi-query-comparison.md`: multi-hop +0.035 (0.10 needed); the agent did not use `also`. Dropped by the owner and the code removed (2026-11-30) |
 | RAG-13.05 | Contextual chunk enrichment | 6 | P2 | Pending | — | — | — |
-| RAG-13.06 | Context assembly for synthesis | 6 | P2 | Pending | — | — | — |
+| RAG-13.06 | Context assembly for synthesis | 6 | P2 | Dropped | — | — | Its trigger was the grader: on hard set 1.2.0, synthesis is 28 of 29 correct (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction 2; `tests/unit/test_knowledge_hard_cases.py`) |
 | RAG-13.07 | Abstention calibration | 6 | P1 | Dropped | #674 | — | Its failure study found 15 of the 19 failures were five flawed cases; hard set 1.1.0 retires them (`tests/unit/test_knowledge_hard_cases.py`); re-scored, 4 abstention failures of 198 runs (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction) |
 | RAG-14.01 | Latency and cost profile per answer | 6 | P1 | Done | #662 | #666 | `docs/releases/rag-14.01-latency-cost-profile.md` (213 answers, 2026-11-28); `tests/unit/test_knowledge_profile.py`, stage-span and citation-span tests. Budget agreed by the owner (2026-11-30) |
 | RAG-14.02 | Scale benchmark for vectors and filtered search | 6 | P1 | Pending | #663 | — | — |
@@ -555,6 +556,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-11-30 | RAG-13.06 Dropped: the grader marked right answers wrong. Hard set 1.2.0 grades nine cases fairly; a new baseline (71 runs) has synthesis 0.966 and multi-hop 0.548 correct. Multi-hop is left for RAG-11.05 | Claude session |
 | 2026-11-30 | RAG-13.07 Dropped on its failure study: 15 of the 19 abstention failures were five flawed hard-set cases. Hard set 1.1.0 retires them, and the RAG-13.02 baseline is re-scored (39 wrong of 198; abstention 4). Next: RAG-13.06 | Claude session |
 | 2026-11-30 | Owner decisions: RAG-13.04 Dropped and its code removed; RAG-14.01 Done (budget agreed); RAG-13.07 abstention calibration added and In progress, before RAG-13.06; Data Gateway epic #644 closed | Claude session |
 | 2026-11-30 | RAG-13.04 Blocked on the owner: it does not ship. The hard-set comparison (81 runs, flag on) gained 0.035 on multi-hop, against 0.10, and the agent did not use the extra queries (0 of 44 searches). PR #666 merged | Claude session |

@@ -130,7 +130,7 @@ GRADING: dict[tuple[str, str], dict[str, list[Any]]] = {
     ("musique", "4hop1__625463_229349_66759_54221"): {
         "aliases": ["5 am", "5 a.m.", "5:00 am", "5:00 a.m.", "5 o'clock"]
     },
-    ("frames", "789"): {"facts": [["6", "six"], ["Boston"]]},
+    ("frames", "789"): {"aliases": ["6", "six"]},  # it asks for a count of letters
     ("frames", "663"): {"aliases": ["2,851", "2851"]},
     ("frames", "370"): {"aliases": ["20%", "20 percent", "20 per cent", "twenty percent"]},
     ("frames", "603"): {

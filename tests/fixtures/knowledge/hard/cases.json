@@ -870,7 +870,10 @@
       "id": "hard-030",
       "answer": {
         "text": "6 (Boston)",
-        "aliases": []
+        "aliases": [
+          "6",
+          "six"
+        ]
       },
       "benchmark": {
         "source": "frames",
@@ -878,15 +881,6 @@
         "reasoning": "Multiple constraints | Post processing"
       },
       "category": "synthesis",
-      "facts": [
-        [
-          "6",
-          "six"
-        ],
-        [
-          "Boston"
-        ]
-      ],
       "question": "The creator of the animated series Family Guy was supposed to be on one of the planes that was involved in the 9/11 attacks but he arrived too late to board. Altogether, how many letters are in the name of the city from which his missed fight departed that day?",
       "required_sources": [
         {

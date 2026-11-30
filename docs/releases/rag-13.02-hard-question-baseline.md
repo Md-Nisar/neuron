@@ -50,6 +50,32 @@ these five marked `retired` and left out of every run (`tests/fixtures/knowledge
   left that a story addresses. Multi-hop's 14 retrieval misses are next, for RAG-11.05, since
   RAG-13.04 did not help.
 
+## Correction 2 (2026-11-30): the grader marked right answers wrong
+
+RAG-13.06 read the answers before building anything. A short answer is correct when it repeats
+one of the case's phrases exactly, punctuation included, and several FRAMES and MuSiQue
+answers are phrases a right answer rarely repeats: "6 (Boston)" for a count of letters, "20% of
+the company.", "Sales began worldwide in April 2012", or a date in one format. Hard set 1.2.0
+gives nine cases more ways to write the answer, or facts graded one by one, and keeps the
+benchmark's answer. The harness can now write each answer's text to a local file
+(`APP_KNOWLEDGE_EVAL_ANSWERS`), and every failing answer below was read by hand.
+
+**A new baseline on 1.2.0** (synthesis and multi-hop, three trials, 71 runs, one timeout):
+
+| Category | Cases | Runs | Correct | Abstained | Saw all sources | Failures |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| synthesis | 10 | 29 | 0.966 | 0.034 | 0.690 | ranking 1 |
+| multi_hop | 14 | 42 | 0.548 | 0.357 | 0.381 | retrieval miss 11, ranking 6, false abstention 1, synthesis 1 |
+
+**What changes:**
+
+- **Synthesis is not a problem:** 28 of 29 runs are correct; the one failure is a single trial.
+  The "synthesis" class (7 runs on 1.0.0) was the grader. RAG-13.06 is dropped.
+- **Multi-hop is the one real failure left.** Read by hand, the wrong answers find the first
+  hop and then do not find, or do not search for, the second: for example, they say the
+  documents do not name a song's performer, or where a miniseries was filmed. That is the
+  case RAG-11.05 (plan and verify) was written for, and RAG-13.04 did not help.
+
 The rest of this report is the original record, on version 1.0.0.
 
 ## How it was measured

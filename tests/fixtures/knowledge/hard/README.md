@@ -40,6 +40,12 @@ was found by reading a case that failed in every trial of RAG-13.02:
 
 `scripts/build_hard_eval.py` keeps the list in `RETIRED`, so a rebuild marks the same cases.
 
+**Grading (version 1.2.0, RAG-13.06).** A short answer is correct when it repeats one of its
+phrases exactly. Where the benchmark's answer is a phrase a right answer rarely repeats ("6
+(Boston)", "20% of the company.", a date in one format), the case has more `aliases`, or
+`facts` that are each graded on their own. The benchmark's `answer.text` is kept, and
+`GRADING` in the build script holds the same list.
+
 How each was chosen (`scripts/build_hard_eval.py`):
 
 - **multi_hop:** answerable MuSiQue questions, in the seed's order, five per hop count. All 20

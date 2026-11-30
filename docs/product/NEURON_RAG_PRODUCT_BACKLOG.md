@@ -2121,7 +2121,9 @@ mutating tools.
 - Given the budget, when a search returns more text than it allows, then the result is cut at a passage boundary.
 
 **Technical tasks**
-- [ ] Assembly; budget; flag; eval comparison.
+- [ ] Assembly; budget; flag; eval comparison. **Dropped (2026-11-30):** the synthesis failures
+  were the grader; on hard set 1.2.0, synthesis is 28 of 29 correct
+  (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction 2).
 
 **Changes.** Knowledge tools.
 

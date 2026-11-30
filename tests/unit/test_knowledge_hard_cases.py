@@ -136,10 +136,11 @@ def test_only_the_cases_found_flawed_are_retired(dataset: dict[str, Any]) -> Non
 def test_an_answer_in_parts_is_correct_only_when_it_states_every_part(
     dataset: dict[str, Any],
 ) -> None:
-    # RAG-13.06: a benchmark answer like "6 (Boston)" is two facts, each graded on its own.
-    case = next(c for c in dataset["cases"] if c["id"] == "hard-030")
+    # RAG-13.06: "God's Window in Blyde River Canyon Nature Reserve" is two facts, each graded
+    # on its own, so a correct answer worded another way is not graded wrong.
+    case = next(c for c in dataset["cases"] if c["id"] == "hard-035")
     graded = {**case, "expected_facts": [{"vital": True, "any": f} for f in case["facts"]]}
-    right = "The flight left from Boston, a name of six letters."
+    right = "It is God\u2019s Window, which lies in the Blyde River Canyon Nature Reserve."
     assert grade_answer(graded, right, abstained=False).label == PERFECT
-    assert grade_answer(graded, "It left from Boston.", abstained=False).label != PERFECT
+    assert grade_answer(graded, "It is God's Window.", abstained=False).label != PERFECT
     assert dataset["version"] == "1.2.0"
