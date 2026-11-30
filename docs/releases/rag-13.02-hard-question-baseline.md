@@ -76,6 +76,28 @@ benchmark's answer. The harness can now write each answer's text to a local file
   documents do not name a song's performer, or where a miniseries was filmed. That is the
   case RAG-11.05 (plan and verify) was written for, and RAG-13.04 did not help.
 
+## Experiment (2026-11-30): a search rule for the second hop
+
+The system prompt says "After two searches that do not find the answer, answer with what you
+found." For one run only, it said instead: when the answer depends on something a passage
+names, such as a person, place or work, search for that next, and stop when a search finds
+nothing new. The prompt in the repository was not changed. Multi-hop (14 cases) and
+unanswerable (8) were asked three times each, 66 runs with no errors, on hard set 1.2.0.
+
+| | Baseline | Trial rule |
+| --- | ---: | ---: |
+| Multi-hop correct | 0.548 | 0.595 |
+| Multi-hop saw all sources | 0.381 | 0.476 |
+| Multi-hop searches per answer | 1.98 | 2.26 |
+| Multi-hop input tokens p50 / p95 | 7.4k / 17.8k | 7.4k / 40.2k |
+| Unanswerable abstained (correct) | 0.917 | 0.958 |
+
+**It does not ship.** The gain is two correct runs of 42: four cases gained a trial and two lost
+one, within the variation between trials seen before. The cost is not small: the slowest
+answers search on and the input tokens p95 (40.2k) is over the 30k budget agreed in RAG-14.01.
+The prompt keeps its rule. The second hop needs a change in how a question is worked through,
+which is RAG-11.05 (plan and verify), not a sentence in the prompt.
+
 The rest of this report is the original record, on version 1.0.0.
 
 ## How it was measured
