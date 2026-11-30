@@ -2064,7 +2064,8 @@ mutating tools.
   stays inside the RAG-14.01 budget.
 
 **Technical tasks**
-- [ ] Generator; parallel search; flag; eval comparison.
+- [x] Generator (the agent writes `also`); parallel search; flag; eval comparison
+  (`docs/releases/rag-13.04-multi-query-comparison.md`: does not ship).
 
 **Changes.** Knowledge retrieval and tools.
 
