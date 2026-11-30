@@ -8,7 +8,7 @@ Observability: where an answer's time goes (RAG-14.01). Each search stage is now
 
 Eval: a hard-question baseline (RAG-13.02). `tests/integration/test_live_knowledge_hard.py` measures complete recall and MRR per category, grades three trials of answers, and classifies every failure. It saves each run as it finishes, so a rate-limited run resumes. The result, with a recommended order for RAG-13.03 to RAG-13.06, is in `docs/releases/rag-13.02-hard-question-baseline.md`.
 
-Eval: multi-query search, compared (RAG-13.04). `search_knowledge` can take up to two more queries in `also`, searched together, fused by RRF and reranked once, behind `APP_KNOWLEDGE_MULTI_QUERY` (off). It does not ship: on the hard set's multi-hop and comparison cases the agent did not use `also` (0 of 44 searches), and multi-hop gained 0.035 against the 0.10 needed. The live harness now records how many queries each search carried. The comparison is in `docs/releases/rag-13.04-multi-query-comparison.md`.
+Eval: multi-query search, compared and dropped (RAG-13.04). A `search_knowledge` that took up to two more queries in `also` was tried behind a flag. On the hard set's multi-hop and comparison cases the agent did not use `also` (0 of 44 searches), and multi-hop gained 0.035 against the 0.10 needed, so it was removed. The comparison is in `docs/releases/rag-13.04-multi-query-comparison.md`.
 
 Fix: a search no longer counts the reranker's refusal of an input (HTTP 422, content screening) as an outage. It is `rerank_input_refused`: the search keeps the fused order and the circuit breaker ignores it.
 

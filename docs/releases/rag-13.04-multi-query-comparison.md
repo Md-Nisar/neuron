@@ -1,8 +1,8 @@
 # RAG-13.04: multi-query search, compared on the hard set
 
 Date: 2026-11-30. Story #667, epic RAG-E13 (#658). Not a release. **Result: it does not ship.**
-`APP_KNOWLEDGE_MULTI_QUERY` stays off: the agent almost never writes the extra queries, so the
-feature changes nothing it could be credited for.
+The agent almost never writes the extra queries, so the feature changes nothing it could be
+credited for. The owner dropped the story and its code was removed (2026-11-30).
 
 ## What was built
 
@@ -89,18 +89,15 @@ mostly the reranker's tail, which was already over budget in the baseline.
 
 ## Recommendation (for the owner)
 
-1. **Do not ship RAG-13.04.** The flag stays off.
-2. **Remove the `also` code**, or keep it off and unused. Removing it is a small change (the
-   tool variant, the retriever's extra queries and their tests); keeping it is dead weight
-   until a model uses it.
-3. **Next:** RAG-13.06 (context assembly), as the owner ordered. For multi-hop, the levers
+1. **Do not ship RAG-13.04.** Dropped by the owner; the `also` code is removed.
+2. **Next:** RAG-13.06 (context assembly), as the owner ordered. For multi-hop, the levers
    left are how the agent searches for the second hop (the prompt's two-search rule) and the
    RAG-11.05 plan-and-verify subgraph, which waited on this result. The proposed
    abstention-calibration story (19 runs in RAG-13.02) is still open.
 
 ## Reproduce
 
-As in `docs/releases/rag-14.01-latency-cost-profile.md`, "Reproduce", with
+The code is removed; to reproduce, check out `33c800a` and run as in
+`docs/releases/rag-14.01-latency-cost-profile.md`, "Reproduce", with
 `APP_KNOWLEDGE_MULTI_QUERY=true` and `APP_KNOWLEDGE_HARD_CASES` set to the 27 case ids
-(`hard-001` to `hard-027`). Each run in `APP_KNOWLEDGE_EVAL_RUNS` now has
-`queries_per_search`.
+(`hard-001` to `hard-027`). Each run then has `queries_per_search`.

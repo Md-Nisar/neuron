@@ -2131,6 +2131,39 @@ mutating tools.
 
 **Definition of Done (additions).** Comparison recorded either way.
 
+### RAG-13.07 Abstention calibration
+
+- **Epic:** RAG-E13 · **Phase:** 6 · **Priority:** P1 · **Estimate:** 1 w · **Added:** by the owner, 2026-11-30
+- **Depends on:** RAG-13.02, which measured it: 11 false abstentions (follow-up 7, multi-hop 3,
+  synthesis 1), each with every required source in the agent's own searches, and 8 runs that
+  answered an unanswerable question (`docs/releases/rag-13.02-hard-question-baseline.md`).
+
+**Story.** As a user, I want the agent to answer when my documents hold the answer, and to say
+so when they do not.
+
+**Requirements**
+- Find why the agent abstains with the evidence in hand, from the failed runs, before changing
+  anything: the prompt's rules, the search limit, or the answer schema.
+- Change the smallest thing that explains it; a prompt change bumps the prompt version.
+
+**Acceptance criteria**
+- Given the hard set, when compared with the RAG-13.02 baseline over three trials, then it
+  ships only if false abstentions fall by at least half (11 to 5 or fewer) and unanswerable
+  cases answered do not rise (8 or fewer).
+- Given the main knowledge eval, when run before and after, then its false-refusal and
+  hallucination rates do not get worse.
+
+**Technical tasks**
+- [ ] Failure study; change; eval comparison.
+
+**Changes.** Prompt, or the knowledge tools' results.
+
+**Security.** Retrieved text stays untrusted and framed; the grounding check is unchanged.
+
+**Tests.** Prompt and eval comparison.
+
+**Definition of Done (additions).** Comparison recorded either way.
+
 ---
 
 ## RAG-E14 Optimisation, system design and scale
