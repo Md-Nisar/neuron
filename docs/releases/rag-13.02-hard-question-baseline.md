@@ -4,6 +4,54 @@ Date: 2026-11-28. Story #661, epic RAG-E13 (#658). Not a release: this records w
 system fails on hard questions and why, and recommends an order for RAG-13.03 to RAG-13.06.
 The owner picks which start.
 
+## Correction (2026-11-30): five flawed cases, and no abstention problem
+
+RAG-13.07 read the cases behind the 19 abstention failures before changing anything. 15 of
+them came from five cases that are wrong, not from the agent:
+
+| Case | Category | Failed | What is wrong with the case |
+| --- | --- | --- | --- |
+| hard-066 | unanswerable | 3 of 3 answered | `frames-family-guy` says Lacey Chabert voiced Meg Griffin: the withheld fact is in the corpus |
+| hard-071 | unanswerable | 3 of 3 answered | `musique-french-and-indian-war` dates the war 1754 to 1763 |
+| hard-002 | multi_hop | 3 of 3 abstained | The evidence names Wilt Chamberlain and Greg Oden, not the labelled Seattle SuperSonics |
+| hard-044 | follow_up | 3 of 3 abstained | The evidence says Apple TV streams video, not where The Office streams |
+| hard-043 | follow_up | 3 of 3 abstained | The evidence does not say whether infertility after chemotherapy is hereditary |
+
+In each, the case is at fault, not the agent: it answered what the corpus holds, or would not
+give an answer the required evidence does not support. The hard set is now version 1.1.0, with
+these five marked `retired` and left out of every run (`tests/fixtures/knowledge/hard/README.md`).
+
+**The baseline without them** (the same runs, re-scored; 198 runs, 39 wrong):
+
+| Category | Cases | Runs | Correct | Abstained | Saw all sources | Complete recall@5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| multi_hop | 14 | 41 | 0.561 | 0.317 | 0.366 | 0.429 |
+| comparison | 12 | 36 | 1.000 | 0.000 | 1.000 | 0.583 |
+| synthesis | 10 | 29 | 0.586 | 0.069 | 0.724 | 0.600 |
+| follow_up | 13 | 38 | 0.868 | 0.026 | 0.579 | 0.538 |
+| vocabulary_mismatch | 10 | 30 | 0.933 | 0.000 | 0.967 | 1.000 |
+| unanswerable | 8 | 24 | 0.917 | 0.917 | — | — |
+
+| Class | Runs | Categories |
+| --- | ---: | --- |
+| retrieval miss | 14 | multi_hop 14 |
+| ranking | 12 | synthesis 5, multi_hop 4, follow_up 2, vocabulary 1 |
+| synthesis | 7 | synthesis 6, vocabulary 1 |
+| false abstention | 2 | follow_up 1, synthesis 1 |
+| follow-up not resolved | 2 | follow_up 2 |
+| answered an unanswerable question | 2 | unanswerable 2 |
+
+**What changes:**
+
+- **Abstention is not a problem worth a story:** 4 runs, each a single trial of a case that
+  passed its other two. RAG-13.07 is dropped.
+- **Follow-ups are mostly fine** (0.868 correct). RAG-13.03 stays not started.
+- **The order is now RAG-13.06 first:** ranking and synthesis (19 runs) are the largest class
+  left that a story addresses. Multi-hop's 14 retrieval misses are next, for RAG-11.05, since
+  RAG-13.04 did not help.
+
+The rest of this report is the original record, on version 1.0.0.
+
 ## How it was measured
 
 - **Set:** the RAG-13.01 hard set (`tests/fixtures/knowledge/hard/`, version 1.0.0): 72 cases

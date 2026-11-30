@@ -8,6 +8,8 @@ Observability: where an answer's time goes (RAG-14.01). Each search stage is now
 
 Eval: a hard-question baseline (RAG-13.02). `tests/integration/test_live_knowledge_hard.py` measures complete recall and MRR per category, grades three trials of answers, and classifies every failure. It saves each run as it finishes, so a rate-limited run resumes. The result, with a recommended order for RAG-13.03 to RAG-13.06, is in `docs/releases/rag-13.02-hard-question-baseline.md`.
 
+Eval: hard set 1.1.0 (RAG-13.07). Five cases are marked `retired` and left out of every run: two "unanswerable" cases whose withheld fact another article in the corpus states, and three whose evidence does not support the label. They were 15 of the 19 abstention failures RAG-13.02 reported, so the abstention story is dropped; re-scored, abstention fails 4 runs of 198. The correction is in `docs/releases/rag-13.02-hard-question-baseline.md`.
+
 Eval: multi-query search, compared and dropped (RAG-13.04). A `search_knowledge` that took up to two more queries in `also` was tried behind a flag. On the hard set's multi-hop and comparison cases the agent did not use `also` (0 of 44 searches), and multi-hop gained 0.035 against the 0.10 needed, so it was removed. The comparison is in `docs/releases/rag-13.04-multi-query-comparison.md`.
 
 Fix: a search no longer counts the reranker's refusal of an input (HTTP 422, content screening) as an outage. It is `rerank_input_refused`: the search keeps the fused order and the circuit breaker ignores it.

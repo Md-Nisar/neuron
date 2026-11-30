@@ -48,6 +48,8 @@ caller's bases).
 | Searches per answer | 1.91 | 2.00 | 2.31 | 2.36 |
 
 Multi-hop gains 0.035, against the 0.10 the criteria ask for; comparison was already at 1.0.
+Without hard-002, which the hard set later retired as flawed (version 1.1.0), multi-hop goes
+from 0.366 to 0.429 (+0.063), still short.
 
 **Did the agent use it?**
 

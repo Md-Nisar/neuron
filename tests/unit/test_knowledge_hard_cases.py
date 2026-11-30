@@ -123,3 +123,10 @@ def test_every_document_carries_its_licence_and_source(
         if doc["source"] == "frames":
             assert doc["url"].startswith("https://en.wikipedia.org/wiki/"), doc["id"]
             assert isinstance(doc["revision"], int), doc["id"]
+
+
+def test_only_the_cases_found_flawed_are_retired(dataset: dict[str, Any]) -> None:
+    # RAG-13.07: a retired case keeps its id, and says why it is left out of every run.
+    retired = {c["id"] for c in dataset["cases"] if "retired" in c}
+    assert retired == {"hard-002", "hard-043", "hard-044", "hard-066", "hard-071"}
+    assert dataset["version"] == "1.1.0"

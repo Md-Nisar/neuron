@@ -2154,7 +2154,9 @@ so when they do not.
   hallucination rates do not get worse.
 
 **Technical tasks**
-- [ ] Failure study; change; eval comparison.
+- [x] Failure study. **Dropped (2026-11-30):** 15 of the 19 failures were five flawed cases, where
+  the agent was right. Hard set 1.1.0 retires them; re-scored, abstention fails 4 runs of 198,
+  each once (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction).
 
 **Changes.** Prompt, or the knowledge tools' results.
 

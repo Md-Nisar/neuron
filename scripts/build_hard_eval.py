@@ -94,6 +94,30 @@ COUNTS = {
     "unanswerable": 10,
 }
 
+# Cases kept out of every run, with why (version 1.1.0, RAG-13.07). Their ids stay, so a run's
+# case ids still mean the same question. Found by reading RAG-13.02's consistent failures.
+RETIRED = {
+    ("musique", "2hop__66167_72467"): (
+        "The evidence does not support the label: it names Wilt Chamberlain's record and "
+        "Greg Oden's draft, not the Seattle SuperSonics."
+    ),
+    ("mtrag", "6a738cc02c5aa0b74319acd0e8a809dd<::>6"): (
+        "The required evidence does not answer the question (whether infertility after "
+        "chemotherapy is hereditary)."
+    ),
+    ("mtrag", "1c0e5e78f1a16ea2eb2165b6aa31dc61<::>9"): (
+        "The required evidence does not answer the question: it says Apple TV streams "
+        "video, not where The Office streams."
+    ),
+    ("musique", "2hop__50936_90973"): (
+        "Not unanswerable: frames-family-guy says Lacey Chabert voiced Meg Griffin before "
+        "Mila Kunis."
+    ),
+    ("musique", "2hop__59612_42429"): (
+        "Not unanswerable: musique-french-and-indian-war dates the war 1754 to 1763."
+    ),
+}
+
 BENCHMARKS = {
     "musique": {
         "name": "MuSiQue v1.0",
@@ -602,6 +626,8 @@ def build(src: Path) -> None:
         raise SystemExit(f"counts {dict(counts)} are not {COUNTS}")
     for n, case in enumerate(sorted(cases, key=lambda c: list(COUNTS).index(c["category"]))):
         case["id"] = f"hard-{n + 1:03d}"
+        if reason := RETIRED.get((case["benchmark"]["source"], case["benchmark"]["id"])):
+            case["retired"] = reason
     cases.sort(key=lambda c: c["id"])
     documents = []
     for doc in sorted(corpus.docs.values(), key=lambda d: d["id"]):
@@ -619,7 +645,7 @@ def build(src: Path) -> None:
     (OUT / "cases.json").write_text(
         json.dumps(
             {
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "description": "RAG-13.01: hard questions selected from published benchmarks "
                 f"by scripts/build_hard_eval.py (seed {SEED}).",
                 "benchmarks": BENCHMARKS,

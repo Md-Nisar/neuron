@@ -276,7 +276,7 @@ async def test_the_hard_set_baseline(
         create_embedding_provider(settings),
         create_reranker(settings),
     )
-    cases = dataset["cases"]
+    cases = [c for c in dataset["cases"] if "retired" not in c]  # a flawed case, with why
     if only := os.environ.get("APP_KNOWLEDGE_HARD_CASES"):  # a comma-separated subset, to debug
         cases = [c for c in cases if c["id"] in only.split(",")]
 
