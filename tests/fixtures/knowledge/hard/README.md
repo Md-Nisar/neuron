@@ -29,6 +29,23 @@ The documents are kept apart from the main corpus, so the main eval and its base
 | `vocabulary_mismatch` | 10 | ClapNQ dev | The 10 questions sharing the fewest content words with their answer passage |
 | `unanswerable` | 10 | MuSiQue v1.0 dev, unanswerable contrast questions | A passage the answer needs was removed; the rest are present |
 
+**Retired cases (version 1.1.0, RAG-13.07).** Five cases carry `retired`, the reason they are
+left out of every run; their ids stay, so an id means the same question in every report. Each
+was found by reading a case that failed in every trial of RAG-13.02:
+
+- `hard-066` and `hard-071` are not unanswerable: another benchmark's article in the corpus
+  holds the withheld fact in other words, so the build's exact-text check missed it.
+- `hard-002`, `hard-043` and `hard-044`: the required evidence does not support the label or
+  answer the question.
+
+`scripts/build_hard_eval.py` keeps the list in `RETIRED`, so a rebuild marks the same cases.
+
+**Grading (version 1.2.0, RAG-13.06).** A short answer is correct when it repeats one of its
+phrases exactly. Where the benchmark's answer is a phrase a right answer rarely repeats ("6
+(Boston)", "20% of the company.", a date in one format), the case has more `aliases`, or
+`facts` that are each graded on their own. The benchmark's `answer.text` is kept, and
+`GRADING` in the build script holds the same list.
+
 How each was chosen (`scripts/build_hard_eval.py`):
 
 - **multi_hop:** answerable MuSiQue questions, in the seed's order, five per hop count. All 20

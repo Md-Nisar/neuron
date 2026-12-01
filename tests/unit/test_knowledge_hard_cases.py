@@ -18,6 +18,8 @@ from typing import Any
 import jsonschema
 import pytest
 
+from neuron_agent.retrieval_metrics import PERFECT, grade_answer
+
 _DIR = Path("tests/fixtures/knowledge/hard")
 _COUNTS = {
     "multi_hop": 15,
@@ -123,3 +125,22 @@ def test_every_document_carries_its_licence_and_source(
         if doc["source"] == "frames":
             assert doc["url"].startswith("https://en.wikipedia.org/wiki/"), doc["id"]
             assert isinstance(doc["revision"], int), doc["id"]
+
+
+def test_only_the_cases_found_flawed_are_retired(dataset: dict[str, Any]) -> None:
+    # RAG-13.07: a retired case keeps its id, and says why it is left out of every run.
+    retired = {c["id"] for c in dataset["cases"] if "retired" in c}
+    assert retired == {"hard-002", "hard-043", "hard-044", "hard-066", "hard-071"}
+
+
+def test_an_answer_in_parts_is_correct_only_when_it_states_every_part(
+    dataset: dict[str, Any],
+) -> None:
+    # RAG-13.06: "God's Window in Blyde River Canyon Nature Reserve" is two facts, each graded
+    # on its own, so a correct answer worded another way is not graded wrong.
+    case = next(c for c in dataset["cases"] if c["id"] == "hard-035")
+    graded = {**case, "expected_facts": [{"vital": True, "any": f} for f in case["facts"]]}
+    right = "It is God\u2019s Window, which lies in the Blyde River Canyon Nature Reserve."
+    assert grade_answer(graded, right, abstained=False).label == PERFECT
+    assert grade_answer(graded, "It is God's Window.", abstained=False).label != PERFECT
+    assert dataset["version"] == "1.2.0"

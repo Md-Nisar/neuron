@@ -2064,7 +2064,8 @@ mutating tools.
   stays inside the RAG-14.01 budget.
 
 **Technical tasks**
-- [ ] Generator; parallel search; flag; eval comparison.
+- [x] Generator (the agent writes `also`); parallel search; flag; eval comparison
+  (`docs/releases/rag-13.04-multi-query-comparison.md`: does not ship).
 
 **Changes.** Knowledge retrieval and tools.
 
@@ -2120,13 +2121,50 @@ mutating tools.
 - Given the budget, when a search returns more text than it allows, then the result is cut at a passage boundary.
 
 **Technical tasks**
-- [ ] Assembly; budget; flag; eval comparison.
+- [ ] Assembly; budget; flag; eval comparison. **Dropped (2026-11-30):** the synthesis failures
+  were the grader; on hard set 1.2.0, synthesis is 28 of 29 correct
+  (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction 2).
 
 **Changes.** Knowledge tools.
 
 **Security.** Only passages the caller may read; tainting unchanged.
 
 **Tests.** Unit, citation and eval comparison.
+
+**Definition of Done (additions).** Comparison recorded either way.
+
+### RAG-13.07 Abstention calibration
+
+- **Epic:** RAG-E13 · **Phase:** 6 · **Priority:** P1 · **Estimate:** 1 w · **Added:** by the owner, 2026-11-30
+- **Depends on:** RAG-13.02, which measured it: 11 false abstentions (follow-up 7, multi-hop 3,
+  synthesis 1), each with every required source in the agent's own searches, and 8 runs that
+  answered an unanswerable question (`docs/releases/rag-13.02-hard-question-baseline.md`).
+
+**Story.** As a user, I want the agent to answer when my documents hold the answer, and to say
+so when they do not.
+
+**Requirements**
+- Find why the agent abstains with the evidence in hand, from the failed runs, before changing
+  anything: the prompt's rules, the search limit, or the answer schema.
+- Change the smallest thing that explains it; a prompt change bumps the prompt version.
+
+**Acceptance criteria**
+- Given the hard set, when compared with the RAG-13.02 baseline over three trials, then it
+  ships only if false abstentions fall by at least half (11 to 5 or fewer) and unanswerable
+  cases answered do not rise (8 or fewer).
+- Given the main knowledge eval, when run before and after, then its false-refusal and
+  hallucination rates do not get worse.
+
+**Technical tasks**
+- [x] Failure study. **Dropped (2026-11-30):** 15 of the 19 failures were five flawed cases, where
+  the agent was right. Hard set 1.1.0 retires them; re-scored, abstention fails 4 runs of 198,
+  each once (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction).
+
+**Changes.** Prompt, or the knowledge tools' results.
+
+**Security.** Retrieved text stays untrusted and framed; the grounding check is unchanged.
+
+**Tests.** Prompt and eval comparison.
 
 **Definition of Done (additions).** Comparison recorded either way.
 

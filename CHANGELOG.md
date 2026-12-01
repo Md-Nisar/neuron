@@ -2,11 +2,21 @@
 
 ## Unreleased
 
+Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
+
 Eval: a hard-question set (RAG-13.01). 72 cases the main eval does not ask, selected by `scripts/build_hard_eval.py` from five published benchmarks: multi-hop and unanswerable from MuSiQue, comparison from 2WikiMultihopQA, synthesis over whole Wikipedia articles from FRAMES, follow-up turns from MTRAG and vocabulary mismatch from ClapNQ. Its 628 documents are their own corpus under CC BY-SA 4.0 (`tests/fixtures/knowledge/hard/`), so the main eval and its baselines are unchanged. RAG-13.02 measures retrieval and answers on it.
 
 Observability: where an answer's time goes (RAG-14.01). Each search stage is now a child span, `neuron.knowledge.search.<stage>` (embed, fts, dense, fuse, passages, rerank), with the stage name only, and the citation check is a `neuron.citations.validate` span with kept and rejected counts. The collector allowlist has the three new attributes. `scripts/knowledge_profile.py` reads a live eval run's spans and prints p50 and p95 per stage and tokens per answer, without any query, passage or answer text. The profile and a proposed budget per stage are in `docs/releases/rag-14.01-latency-cost-profile.md`.
 
 Eval: a hard-question baseline (RAG-13.02). `tests/integration/test_live_knowledge_hard.py` measures complete recall and MRR per category, grades three trials of answers, and classifies every failure. It saves each run as it finishes, so a rate-limited run resumes. The result, with a recommended order for RAG-13.03 to RAG-13.06, is in `docs/releases/rag-13.02-hard-question-baseline.md`.
+
+Eval: a prompt rule to keep searching for the second hop of a multi-hop question was tried and not adopted: two more correct answers of 42, within trial variation, with input tokens p95 at 40.2k, over the 30k budget (`docs/releases/rag-13.02-hard-question-baseline.md`).
+
+Eval: hard set 1.2.0 grades right answers written another way (RAG-13.06). A short answer had to repeat the benchmark's phrase exactly, so "6" for "6 (Boston)" or "April 2012" for "Sales began worldwide in April 2012" was graded wrong. Nine cases get more ways to write the answer, or facts graded one by one; the live harness can write answer text to a local file to check the grading. A new baseline has synthesis 28 of 29 correct, so the context-assembly story is dropped; multi-hop (0.548) is the failure left.
+
+Eval: hard set 1.1.0 (RAG-13.07). Five cases are marked `retired` and left out of every run: two "unanswerable" cases whose withheld fact another article in the corpus states, and three whose evidence does not support the label. They were 15 of the 19 abstention failures RAG-13.02 reported, so the abstention story is dropped; re-scored, abstention fails 4 runs of 198. The correction is in `docs/releases/rag-13.02-hard-question-baseline.md`.
+
+Eval: multi-query search, compared and dropped (RAG-13.04). A `search_knowledge` that took up to two more queries in `also` was tried behind a flag. On the hard set's multi-hop and comparison cases the agent did not use `also` (0 of 44 searches), and multi-hop gained 0.035 against the 0.10 needed, so it was removed. The comparison is in `docs/releases/rag-13.04-multi-query-comparison.md`.
 
 Fix: a search no longer counts the reranker's refusal of an input (HTTP 422, content screening) as an outage. It is `rerank_input_refused`: the search keeps the fused order and the circuit breaker ignores it.
 

@@ -80,7 +80,13 @@
         "standalone": {"type": "string", "minLength": 1},
         "withheld_evidence": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
         "hops": {"type": "integer", "minimum": 2, "maximum": 4},
-        "word_overlap": {"type": "number", "minimum": 0, "maximum": 1}
+        "word_overlap": {"type": "number", "minimum": 0, "maximum": 1},
+        "retired": {"type": "string", "minLength": 1},
+        "facts": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+        }
       }
     }
   }

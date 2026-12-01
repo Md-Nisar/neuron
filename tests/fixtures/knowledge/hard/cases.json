@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "RAG-13.01: hard questions selected from published benchmarks by scripts/build_hard_eval.py (seed 20261127).",
   "benchmarks": {
     "musique": {
@@ -35,7 +35,10 @@
       "id": "hard-001",
       "answer": {
         "text": "10 June 1819",
-        "aliases": []
+        "aliases": [
+          "June 10, 1819",
+          "June 10 1819"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -79,7 +82,8 @@
           "document": "musique-2007-nba-draft",
           "evidence": "Freshman Greg Oden from Ohio State University was drafted first overall by the Portland Trail Blazers, who won the draft lottery."
         }
-      ]
+      ],
+      "retired": "The evidence does not support the label: it names Wilt Chamberlain's record and Greg Oden's draft, not the Seattle SuperSonics."
     },
     {
       "id": "hard-003",
@@ -243,7 +247,12 @@
       "id": "hard-009",
       "answer": {
         "text": "February 7, 2018",
-        "aliases": []
+        "aliases": [
+          "7 February 2018",
+          "February 7 2018",
+          "Feb 7, 2018",
+          "Feb. 7, 2018"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -271,7 +280,9 @@
       "id": "hard-010",
       "answer": {
         "text": "Sales began worldwide in April 2012",
-        "aliases": []
+        "aliases": [
+          "April 2012"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -365,7 +376,13 @@
       "id": "hard-013",
       "answer": {
         "text": "5am",
-        "aliases": []
+        "aliases": [
+          "5 am",
+          "5 a.m.",
+          "5:00 am",
+          "5:00 a.m.",
+          "5 o'clock"
+        ]
       },
       "benchmark": {
         "source": "musique",
@@ -853,7 +870,10 @@
       "id": "hard-030",
       "answer": {
         "text": "6 (Boston)",
-        "aliases": []
+        "aliases": [
+          "6",
+          "six"
+        ]
       },
       "benchmark": {
         "source": "frames",
@@ -881,7 +901,10 @@
       "id": "hard-031",
       "answer": {
         "text": "2,851 Passengers",
-        "aliases": []
+        "aliases": [
+          "2,851",
+          "2851"
+        ]
       },
       "benchmark": {
         "source": "frames",
@@ -969,7 +992,12 @@
       "id": "hard-034",
       "answer": {
         "text": "20% of the company.",
-        "aliases": []
+        "aliases": [
+          "20%",
+          "20 percent",
+          "20 per cent",
+          "twenty percent"
+        ]
       },
       "benchmark": {
         "source": "frames",
@@ -1005,6 +1033,15 @@
         "reasoning": "Multiple constraints"
       },
       "category": "synthesis",
+      "facts": [
+        [
+          "God's Window",
+          "God’s Window"
+        ],
+        [
+          "Blyde River Canyon Nature Reserve"
+        ]
+      ],
       "question": "What is the name of the popular vantage point that is featured in the 1980 comedy film \"The Gods Must Be Crazy\", and which provincial nature reserve is it located in as of 2024?",
       "required_sources": [
         {
@@ -1025,7 +1062,9 @@
       "id": "hard-036",
       "answer": {
         "text": "5967",
-        "aliases": []
+        "aliases": [
+          "5,967"
+        ]
       },
       "benchmark": {
         "source": "frames",
@@ -1313,6 +1352,7 @@
           "evidence": "In some cases , both the man and woman may be infertile or sub-fertile , and the couple 's infertility arises from the combination of these conditions ."
         }
       ],
+      "retired": "The required evidence does not answer the question (whether infertility after chemotherapy is hereditary).",
       "standalone": "Is infertility due to chemotherapy hereditary?",
       "turns": [
         {
@@ -1373,6 +1413,7 @@
           "evidence": "Video Streaming The primary function of Apple TV is streaming video through the internet ."
         }
       ],
+      "retired": "The required evidence does not answer the question: it says Apple TV streams video, not where The Office streams.",
       "standalone": "Where can I stream The Office?",
       "turns": [
         {
@@ -2118,6 +2159,7 @@
       "category": "unanswerable",
       "question": "Who did the original voice of the character that Mila Kunis plays in Family Guy?",
       "required_sources": [],
+      "retired": "Not unanswerable: frames-family-guy says Lacey Chabert voiced Meg Griffin before Mila Kunis.",
       "withheld_evidence": [
         "Meg Griffin Family Guy character First appearance 1998 Pilot Pitch of Family Guy (Early version) ``Death Has a Shadow ''(Official version) Created by Seth MacFa",
         "Mila Kunis is the voice of the character named Meg Griffin."
@@ -2189,6 +2231,7 @@
       "category": "unanswerable",
       "question": "When did the French and Indian War end on the continent where London Broil comes from?",
       "required_sources": [],
+      "retired": "Not unanswerable: musique-french-and-indian-war dates the war 1754 to 1763.",
       "withheld_evidence": [
         "The war in North America officially ended with the signing of the Treaty of Paris on 10 February 1763, and war in the European theatre of the Seven Years' War w"
       ]
