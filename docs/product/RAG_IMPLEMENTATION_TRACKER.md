@@ -533,7 +533,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-11.02 | `research_web` tool | 4 | P2 | Pending | — | — | — |
 | RAG-11.03 | Mutating knowledge tools with approval | 4 | P2 | Pending | — | — | — |
 | RAG-11.04 | `search_repository` tool | 4 | P2 | Pending | — | — | — |
-| RAG-11.05 | Optional plan-and-verify retrieval subgraph | 4 | P2 | Pending (ADR 0017 proposed, awaiting the owner) | — | — | — |
+| RAG-11.05 | Optional plan-and-verify retrieval subgraph | 4 | P2 | Pending (ADR 0017 on hold: prototype loses to the tool loop) | — | — | — |
 | RAG-12.01 | Semantic recall over memory notes | 5 | P2 | Pending | — | — | — |
 | RAG-12.02 | Sandboxed code execution evaluation | 5 | P2 | Pending | — | — | — |
 | RAG-12.03 | GraphRAG trial | 5 | P2 | Pending | — | — | — |
@@ -557,6 +557,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-01 | RAG-11.05: ADR 0017 on hold. A throwaway prototype scored 4 of 14 multi-hop (7 deciding each step in turn); the unchanged tool loop on Nemotron 3.5 Super scored 12 of 14, but 0.615 on follow-ups (no citations). Ultra timed out all day. Next: the model choice, on more trials (`docs/releases/rag-11.05-plan-prototype.md`) | Claude session |
 | 2026-12-01 | RAG-11.05: ADR 0017 proposed (plan, one search per step, code-checked answers, behind a flag). An upper-bound check finds 42 of 43 multi-hop steps in the top 5 when each is searched with the earlier answers filled in; the agent's own searches find every source in 0.381 of runs. No code until the owner accepts | Claude session |
 | 2026-11-30 | RAG-13.06 Dropped: the grader marked right answers wrong. Hard set 1.2.0 grades nine cases fairly; a new baseline (71 runs) has synthesis 0.966 and multi-hop 0.548 correct. Multi-hop is left for RAG-11.05 | Claude session |
 | 2026-11-30 | RAG-13.07 Dropped on its failure study: 15 of the 19 abstention failures were five flawed hard-set cases. Hard set 1.1.0 retires them, and the RAG-13.02 baseline is re-scored (39 wrong of 198; abstention 4). Next: RAG-13.06 | Claude session |

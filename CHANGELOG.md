@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Eval: ADR 0017's plan-and-verify path was prototyped and is on hold (RAG-11.05). It scored 4 of 14 multi-hop questions, 7 deciding each step in turn, while the unchanged tool loop on Nemotron 3.5 Super scored 12 of 14 (Ultra: 0.548), with follow-ups down to 0.615 for missing citations. One trial each; the model choice is next (`docs/releases/rag-11.05-plan-prototype.md`).
+
 Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
 
 Eval: a hard-question set (RAG-13.01). 72 cases the main eval does not ask, selected by `scripts/build_hard_eval.py` from five published benchmarks: multi-hop and unanswerable from MuSiQue, comparison from 2WikiMultihopQA, synthesis over whole Wikipedia articles from FRAMES, follow-up turns from MTRAG and vocabulary mismatch from ClapNQ. Its 628 documents are their own corpus under CC BY-SA 4.0 (`tests/fixtures/knowledge/hard/`), so the main eval and its baselines are unchanged. RAG-13.02 measures retrieval and answers on it.
