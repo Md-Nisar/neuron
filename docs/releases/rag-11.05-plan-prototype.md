@@ -35,33 +35,56 @@ document gives a district, whose own page gives the country), wrote "that person
 naming the earlier answer, and once misread "III" as "Ill". Deciding each step after the last
 one fixed some of these (7 of 14), but not enough.
 
-## The tool loop on Super, whole hard set (one trial)
+## The tool loop on Super, whole hard set (three trials)
 
-| Category | Ultra, 3 trials (RAG-13.02, set 1.2.0) | Super, 1 trial |
+| Category | Ultra, 3 trials (RAG-13.02, set 1.2.0) | Super, 3 trials |
 | --- | ---: | ---: |
-| Multi-hop | 0.548 | **0.857** |
-| Follow-up turns | **0.868** | 0.615 |
-| Synthesis | 0.966 | 0.889 |
+| Multi-hop | 0.548 | **0.786** |
+| Follow-up turns | **0.868** | 0.658 |
+| Synthesis | **0.966** | 0.889 |
 | Vocabulary mismatch | 0.933 | 0.900 |
-| Comparison | 1.000 | 1.000 |
+| Comparison | 1.000 | 0.972 |
 | Unanswerable, abstained | 0.917 | 0.875 |
 
-66 runs, no step-limit failures. Super answers the 3- and 4-step questions Ultra gave up on, 8 of
-10. It is worse on follow-up turns, and not for its reasoning: in all five failures it did not
-cite a passage (a long-form answer counts only when it cites a required source); in some it
-answered from general knowledge, in others it said the documents did not have it and answered
-anyway. One trial of Super is not enough to settle a model choice: one run is about 0.07 of a
-category here.
+194 runs graded of 198, no step-limit failures. Four runs (2%) ended as `structured_output_error`:
+Super did not return a valid answer after the retries. Per trial, Super's multi-hop was 0.86,
+0.71, 0.79 and its follow-ups 0.62, 0.75, 0.62, so both differences hold across trials.
+
+**Why the follow-ups fail.** Not missing citations, as a first reading of trial 1 suggested. A
+probe logged the `citations` Super returned on the five failing follow-ups, twice each: in 9 of
+10 runs it listed passages, and every one it listed validated. Over three trials the 13
+follow-up failures are false abstentions (5), citing passages that are not the required source
+(4), not resolving what the follow-up refers to (3) and a retrieval miss (1). Super also copies
+cite ids into the answer text in about a third of answers, next to the listed citations; a user
+would see them.
+
+**Cost, against the RAG-14.01 budget** (all 197 answers, `scripts/knowledge_profile.py`):
+
+| Per answer, p95 | Budget | Super |
+| --- | ---: | ---: |
+| Answer time | 45 s | 54.1 s |
+| Input tokens | 30k | 38.7k |
+| Output tokens | 2k | 4.3k |
+| Model turns | 6 | 7 |
+
+Super is over on all four; its output includes its reasoning. Time was measured while the free
+tier was rate-limiting, so it is an upper bound; tokens and turns are not affected by that.
+
+**The main answer eval** (`tests/integration/test_live_knowledge_answers.py`, dataset 2.0.0,
+224 cases) did not finish: the free tier rate-limited both runs, after 50 answers and after 1.
+On those 50: correct 0.88, cited correctly 0.86 (gate 0.90), no unanswerable case reached. It is
+inconclusive, and its dataset is larger than the 1.2.0 set Ultra's v1.3.0 runs used.
+(`knowledge_retrieval_live.json` measures retrieval only and does not involve the chat model.)
 
 ## Recommendation (for the owner)
 
 1. **Keep ADR 0017 proposed and do not build it.** The prototype of its path loses to the tool
    loop on the same model. If the owner prefers, mark it rejected with this record.
-2. **Decide the default model on evidence.** Ultra is unavailable today, and Super gains 0.31 on
-   multi-hop while losing 0.25 on follow-ups, a citation failure that the prompt or the citation
-   check may fix. Next: two more trials of Super on the whole hard set and the main eval
-   (`knowledge_retrieval_live.json`), then a model-change proposal with its numbers, or a
-   follow-up-citation fix first.
+2. **Do not switch the default model to Super.** It answers multi-hop questions better (+0.24)
+   but is worse on follow-ups (-0.21), fails 2% of runs on structured output, and is over every
+   RAG-14.01 budget. Ultra stays the default; its outage on 2026-12-01 is an availability
+   question (a fallback model), not a quality one. A model change needs a model that keeps the
+   other categories and the budget, measured on the hard set and a finished main eval.
 
 ## Reproduce
 

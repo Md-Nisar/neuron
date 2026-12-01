@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Eval: ADR 0017's plan-and-verify path was prototyped and is on hold (RAG-11.05). It scored 4 of 14 multi-hop questions, 7 deciding each step in turn, while the unchanged tool loop on Nemotron 3.5 Super scored 12 of 14 (Ultra: 0.548), with follow-ups down to 0.615 for missing citations. One trial each; the model choice is next (`docs/releases/rag-11.05-plan-prototype.md`).
+Eval: ADR 0017's plan-and-verify path was prototyped and is on hold (RAG-11.05). It scored 4 of 14 multi-hop questions, 7 deciding each step in turn, while the unchanged tool loop on Nemotron 3.5 Super scored 12 of 14 (Ultra: 0.548). Over three trials Super stays ahead on multi-hop (0.786) but falls behind on follow-ups (0.658 against 0.868: false abstentions and wrong sources, not missing citations) and is over every RAG-14.01 budget, so Ultra stays the default (`docs/releases/rag-11.05-plan-prototype.md`).
 
 Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
 

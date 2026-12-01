@@ -557,6 +557,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-01 | RAG-11.05: Super over three trials: multi-hop 0.786, follow-ups 0.658 (Ultra 0.868; false abstentions and wrong sources, not missing citations, which corrects the row below), 2% structured-output errors, over every RAG-14.01 budget. Default model unchanged; the main answer eval was rate-limited and is inconclusive | Claude session |
 | 2026-12-01 | RAG-11.05: ADR 0017 on hold. A throwaway prototype scored 4 of 14 multi-hop (7 deciding each step in turn); the unchanged tool loop on Nemotron 3.5 Super scored 12 of 14, but 0.615 on follow-ups (no citations). Ultra timed out all day. Next: the model choice, on more trials (`docs/releases/rag-11.05-plan-prototype.md`) | Claude session |
 | 2026-12-01 | RAG-11.05: ADR 0017 proposed (plan, one search per step, code-checked answers, behind a flag). An upper-bound check finds 42 of 43 multi-hop steps in the top 5 when each is searched with the earlier answers filled in; the agent's own searches find every source in 0.381 of runs. No code until the owner accepts | Claude session |
 | 2026-11-30 | RAG-13.06 Dropped: the grader marked right answers wrong. Hard set 1.2.0 grades nine cases fairly; a new baseline (71 runs) has synthesis 0.966 and multi-hop 0.548 correct. Multi-hop is left for RAG-11.05 | Claude session |
