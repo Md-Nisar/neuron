@@ -11,9 +11,11 @@ writes no product code.
 
 The gateway itself (phase P1) may start only when all three hold:
 
-1. the hosted deployment (roadmap item F0.2) has run;
+1. ~~the hosted deployment (roadmap item F0.2) has run;~~ **Amended (DRAFT, awaiting owner
+   approval):** moved from a start gate to a release gate. See "Amendment: gates 1 and 3" below;
 2. P0's decision record in `docs/releases/` shows the B8 thresholds met on at least one engine;
-3. a first database and user are named in this file.
+3. a first database and user are named in this file. **Amended (DRAFT, awaiting owner
+   approval):** named as a simulated organisation, Acme. See "Amendment: gates 1 and 3" below.
 
 P0 outcome (2026-11-24, final): the proof ran, and gate 2 is **not met**. No engine met every B8
 release threshold. The kill criterion was not triggered: the baseline engine scored 71.0% on D3,
@@ -173,3 +175,54 @@ reference code
 ([`nl2data-ref`](../research/data-analytics/reference-code/nl2data-ref/): 27 attacks refused by
 the guard, 12 Postgres 16 tests holding with the guard bypassed), and the reconciliation
 (2026-11-22).
+
+## Amendments
+
+### Amendment: gates 1 and 3 (DRAFT, 2026-12-05, awaiting owner approval)
+
+**Gate 1, hosted deployment: from a start gate to a release gate.**
+
+- *Why.* Roadmap item F0.2 is deferred with no date, so as written, gate 1 keeps P1 from ever
+  starting. Every Neuron release from v1.0.0 to v1.4.0 was built and verified on the local Docker
+  Compose reference stack, and the gateway can be too. The risk gate 1 guards against, a second
+  service that has never run hosted, matters when the gateway is offered for use, not while it is
+  built. Gate 2's acceptance (D31) already puts the deployment-dependent check at release.
+- *New text.* P1 may start once gates 2 and 3 hold. Development and verification use the local
+  reference stack. Gateway code may merge to `main` only off by default and labelled
+  experimental. The gateway's **first release**, meaning the first tag whose release notes offer
+  it as a usable feature or the first time it is enabled outside a local stack, waits for all of:
+  1. the hosted deployment (F0.2) has run with the gateway as a second deployable;
+  2. decision 2's egress rule (the gateway's address is the only private address the API process
+     may call) is verified in that deployment, not only in tests;
+  3. B8 is re-measured, without exception, on the deployment's model (D31's condition, unchanged).
+
+**Gate 3, first database and user: Acme, a simulated organisation.**
+
+- *Named.* There is no real design partner yet. The first organisation is **Acme**, a fictitious
+  company Neuron's team simulates, with realistic test users.
+- *Database.* PostgreSQL 16, in its own database on the reference stack's Postgres server, with
+  Acme's tables in a separate schema, `acme`. It is never Neuron's application database (which
+  holds threads and the knowledge engine) and never the D3 mart. Hardened as decision 5 requires.
+- *Domain.* Chosen to differ from D3 (sales and skills), so P1 is not tuned to the P0 data: a B2B
+  subscription business with accounts, subscriptions, invoices and support tickets across three
+  regions. The exact schema is the first DG-E01 story.
+- *Users.* Each maps to one data role and login under decision 5:
+
+  | Test user | Data role | Sees |
+  | --- | --- | --- |
+  | Finance analyst | `acme_finance` | All regions; no support ticket text |
+  | EMEA support lead | `acme_support_emea` | EMEA accounts and tickets; no invoices |
+  | Americas account manager | `acme_sales_amer` | Americas accounts, subscriptions and invoices |
+  | Signed-in user with no data scope | none | Nothing: refused, since there is no default role |
+
+- *Limits, stated openly.* A simulated user does not validate the product requirement: the people
+  asking and the questions are both written by the team. So:
+  - Acme's question set is written, double-annotated and frozen (hashes recorded) before any
+    engine runs on it, and is kept apart from D3;
+  - no public claim uses Acme's results as customer evidence;
+  - the feature stays experimental and off by default;
+  - when a real organisation and database are available, gate 3 is named again here and B8 is
+    measured on their questions before any claim about them.
+
+*Unchanged:* gate 2 and its D31 conditions, decisions 1 to 10, and the Auto Ontology adapter's
+conditional GO.
