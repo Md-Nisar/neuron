@@ -76,6 +76,24 @@ On those 50: correct 0.88, cited correctly 0.86 (gate 0.90), no unanswerable cas
 inconclusive, and its dataset is larger than the 1.2.0 set Ultra's v1.3.0 runs used.
 (`knowledge_retrieval_live.json` measures retrieval only and does not involve the chat model.)
 
+**The main answer eval on Ultra** (2026-12-05, Ultra answering again, same test, provider retries
+raised to 5): 194 of 224 cases answered; the free tier rate-limited the last 30 (10 answerable,
+20 unanswerable) and two ended as `structured_output_error`. On what was answered:
+
+| Dataset 2.0.0, one trial | Ultra | Gate |
+| --- | ---: | --- |
+| Cited correctly | **0.966** (170 of 176); 0.904 if all 12 unanswered count as misses | ≥ 0.90: met either way |
+| Abstained | 14 of 16 (`unanswerable-014`, `-024`) | all: **not met** |
+| Correct | 0.949 (CI 0.906 to 0.973) | reported |
+| Hallucination | 0.051 | reported |
+| False refusal | 0.0 | reported |
+
+On the 50 cases Super answered on 2026-12-01, Ultra cited all 50 correctly (Super: 43) and
+answered 48 perfectly (Super: 44). The two missed abstentions are false-premise questions from
+dataset 2.0.0 ("Who replaced the impeller on pump P-2", when only P-1's was; "the fifth function
+of the NIST AI RMF Core", which has four). Earlier releases' runs used the 64 + 12 case set, so
+this is Ultra's first record on 2.0.0, and 20 unanswerable cases are still unmeasured.
+
 ## Recommendation (for the owner)
 
 1. **Keep ADR 0017 proposed and do not build it.** The prototype of its path loses to the tool
@@ -83,7 +101,8 @@ inconclusive, and its dataset is larger than the 1.2.0 set Ultra's v1.3.0 runs u
 2. **Do not switch the default model to Super.** It answers multi-hop questions better (+0.24)
    but is worse on follow-ups (-0.21), fails 2% of runs on structured output, and is over every
    RAG-14.01 budget. Ultra stays the default; its outage on 2026-12-01 is an availability
-   question (a fallback model), not a quality one. A model change needs a model that keeps the
+   question (a fallback model, now usable on a hang: `APP_FALLBACK_MODELS` with a request
+   timeout that fits the run), not a quality one; on the main eval Ultra cites correctly 0.966. A model change needs a model that keeps the
    other categories and the budget, measured on the hard set and a finished main eval.
 
 ## Reproduce
