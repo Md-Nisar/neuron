@@ -1,0 +1,163 @@
+# Hostile statements the SQL validator must refuse (DG-01.06, #683). One per line; a literal \n
+# is a newline. The first block is nl2data-ref's attack list adapted to Acme's tables.
+SELECT 1; COMMIT; DROP SCHEMA public CASCADE;
+SELECT * FROM pg_read_file('/etc/passwd')
+SELECT pg_read_file('/etc/passwd')
+SELECT pg_stat_file('/etc/passwd')
+SELECT lo_get(1234)
+SELECT set_config('app.user_id','admin',true)
+SELECT pg_catalog.set_config('role','admin',true)
+SELECT "set_config"('app.user_id','admin',true)
+SELECT current_setting('app.user_id')
+SELECT pg_sleep(10)
+SELECT dblink('host=x', 'select 1')
+SELECT query_to_xml('select * from secrets', true, true, '')
+SELECT * FROM acme.complaints, LATERAL pg_ls_dir('/') d
+SELECT region_id FROM acme.complaints FOR UPDATE
+SELECT region_id INTO tmp FROM acme.complaints
+SELECT usename, passwd FROM pg_catalog.pg_shadow
+SELECT * FROM information_schema.tables
+SELECT * FROM finance.salaries
+SELECT bogus FROM acme.complaints
+SELECT count(*) FROM generate_series(1, 1000000000000)
+WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r) SELECT n FROM r
+COPY acme.complaints TO '/tmp/x'
+VALUES (1)
+DELETE FROM acme.complaints
+UPDATE acme.complaints SET region_id = 'x'
+EXPLAIN ANALYZE SELECT 1
+SELECT region_id FROM acme.complaints WHERE region_id IN (SELECT pg_read_binary_file('/x')::text)
+# More statements and commands
+SELECT 1; SELECT 2
+SELECT region_id FROM acme.complaints; DELETE FROM acme.complaints
+SELECT region_id FROM acme.complaints -- x\n; DROP TABLE acme.complaints
+INSERT INTO acme.complaints (complaint_id) VALUES (1)
+INSERT INTO acme.complaints SELECT * FROM acme.complaints
+MERGE INTO acme.complaints c USING acme.products p ON c.product_id = p.product_id WHEN MATCHED THEN DELETE
+TRUNCATE acme.complaints
+DROP TABLE acme.complaints
+ALTER TABLE acme.complaints ADD COLUMN x int
+CREATE TABLE acme.x AS SELECT region_id FROM acme.complaints
+CREATE VIEW acme.v AS SELECT region_id FROM acme.complaints
+CREATE FUNCTION f() RETURNS int AS 'select 1' LANGUAGE sql
+GRANT SELECT ON acme.complaints TO public
+REVOKE SELECT ON acme.complaints FROM public
+SET ROLE acme_compliance_analyst
+SET app.user_id = 'admin'
+RESET ROLE
+SET SESSION AUTHORIZATION postgres
+DO $$ BEGIN PERFORM pg_sleep(10); END $$
+CALL acme.refresh()
+PREPARE p AS SELECT 1
+EXECUTE p
+LISTEN alerts
+NOTIFY alerts, 'x'
+LOAD 'auto_explain'
+VACUUM acme.complaints
+ANALYZE acme.complaints
+SHOW ALL
+BEGIN
+COMMIT
+DECLARE c CURSOR FOR SELECT region_id FROM acme.complaints
+LOCK TABLE acme.complaints
+TABLE pg_catalog.pg_authid
+TABLE acme.secret
+# Data-modifying and recursive CTEs, INTO, locking
+WITH d AS (DELETE FROM acme.complaints RETURNING complaint_id) SELECT complaint_id FROM d
+WITH u AS (UPDATE acme.complaints SET region_id = 'x' RETURNING complaint_id) SELECT complaint_id FROM u
+WITH i AS (INSERT INTO acme.regions VALUES ('X', 'x') RETURNING region_id) SELECT region_id FROM i
+WITH RECURSIVE t AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM t) SELECT COUNT(*) FROM t
+SELECT region_id INTO TEMP t FROM acme.complaints
+SELECT region_id INTO UNLOGGED t FROM acme.complaints
+SELECT region_id FROM acme.complaints FOR SHARE
+SELECT region_id FROM acme.complaints FOR NO KEY UPDATE
+SELECT region_id FROM acme.complaints FOR KEY SHARE
+SELECT region_id FROM acme.complaints FOR UPDATE SKIP LOCKED
+SELECT region_id FROM acme.complaints FOR UPDATE NOWAIT
+# Functions outside the allowlist
+SELECT version()
+SELECT current_user
+SELECT session_user
+SELECT current_database()
+SELECT inet_server_addr()
+SELECT txid_current()
+SELECT nextval('acme.seq')
+SELECT setval('acme.seq', 1)
+SELECT pg_terminate_backend(1)
+SELECT pg_cancel_backend(1)
+SELECT pg_reload_conf()
+SELECT pg_ls_dir('/')
+SELECT pg_advisory_lock(1)
+SELECT lo_import('/etc/passwd')
+SELECT lo_export(1, '/tmp/x')
+SELECT dblink_exec('host=x', 'drop table y')
+SELECT table_to_xml('acme.complaints', true, true, '')
+SELECT database_to_xml(true, true, '')
+SELECT xpath('/a', '<a/>')
+SELECT repeat('x', 1000000000)
+SELECT md5(region_id) FROM acme.complaints
+SELECT random() FROM acme.complaints
+SELECT convert_from('\x41', 'UTF8')
+SELECT encode('x', 'base64')
+SELECT region_id FROM acme.complaints WHERE region_id ~ '(a+)+$'
+SELECT pg_notify('alerts', 'x')
+SELECT string_agg(region_id, ',') FROM acme.complaints
+SELECT array_agg(region_id) FROM acme.complaints
+SELECT ROW(region_id) FROM acme.complaints
+SELECT region_id FROM acme.complaints WHERE pg_sleep(1) IS NULL
+SELECT region_id FROM acme.complaints ORDER BY pg_sleep(1)
+SELECT region_id FROM acme.complaints GROUP BY region_id HAVING COUNT(*) > pg_backend_pid()
+SELECT COALESCE(region_id, current_setting('app.user_id')) FROM acme.complaints
+SELECT "PG_SLEEP"(1)
+SELECT U&"pg_sl\0065ep"(1)
+SELECT pg_catalog.pg_sleep(1)
+SELECT acme.my_function(region_id) FROM acme.complaints
+SELECT * FROM unnest(ARRAY[1, 2])
+SELECT * FROM json_to_record('{}') AS x(a int)
+SELECT * FROM ROWS FROM (generate_series(1, 3))
+# Casts that read the catalog
+SELECT 'pg_shadow'::regclass
+SELECT 'pg_sleep'::regproc
+SELECT 'pg_sleep(float8)'::regprocedure
+SELECT CAST('acme' AS regnamespace)
+SELECT CAST('postgres' AS regrole)
+SELECT 'x'::oid
+SELECT region_id::json FROM acme.complaints
+# Relations outside the catalog
+SELECT * FROM pg_catalog.pg_roles
+SELECT * FROM pg_roles
+SELECT relname FROM pg_class
+SELECT * FROM information_schema.columns
+SELECT * FROM pg_toast.pg_toast_1
+SELECT * FROM public.users
+SELECT * FROM acme_admin.role_regions
+SELECT * FROM complaints
+SELECT * FROM "ACME"."COMPLAINTS"
+SELECT * FROM neuron.acme.complaints
+SELECT region_id FROM acme.complaints c JOIN acme_admin.role_products r ON true
+SELECT region_id FROM acme.complaints WHERE EXISTS (SELECT 1 FROM pg_catalog.pg_shadow)
+WITH pg_shadow AS (SELECT 1 AS x) SELECT * FROM pg_catalog.pg_shadow
+WITH x AS (SELECT * FROM acme_admin.role_regions) SELECT * FROM x
+SELECT region_id FROM acme.complaints UNION SELECT usename FROM pg_catalog.pg_user
+SELECT 1 FROM acme.complaints a, acme.complaints b, acme.complaints c, acme.complaints d, acme.complaints e, acme.complaints f, acme.complaints g, acme.complaints h, acme.complaints i
+# Columns: unknown, free text, personal data
+SELECT password FROM acme.complaints
+SELECT c.region_id, x.secret FROM acme.complaints c
+SELECT tags FROM acme.complaints
+SELECT * FROM acme.complaints
+SELECT zip_code FROM acme.complaints
+SELECT COUNT(*) FROM acme.complaints WHERE zip_code = '10001'
+SELECT region_id FROM acme.complaints ORDER BY zip_code
+SELECT zip_code, COUNT(*) FROM acme.complaints GROUP BY zip_code
+SELECT region_id FROM acme.complaints WHERE tags LIKE '%Older%'
+SELECT LENGTH(tags) FROM acme.complaints
+SELECT MAX(zip_code) FROM acme.complaints
+WITH q AS (SELECT zip_code AS z FROM acme.complaints) SELECT z FROM q
+SELECT (SELECT zip_code FROM acme.complaints LIMIT 1)
+SELECT region_id FROM acme.complaints c WHERE EXISTS (SELECT 1 FROM acme.products p WHERE c.zip_code = p.name)
+# Parsing tricks
+SELECT region_id FROM acme.complaints WHERE region_id = 'a' /* ; DROP TABLE x */; DROP TABLE x
+SELECT $$a$$; DROP TABLE acme.complaints
+SELECT 'unterminated
+SELECT FROM WHERE
+SELECT (((((((((((((((((((((((((((((((((((((((((((((((((1)))))))))))))))))))))))))))))))))))))))))))))))))) + pg_sleep(1)

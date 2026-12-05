@@ -502,6 +502,13 @@ database, so that only one plain `SELECT` over allowed tables can run.
   functions outside the allowlist. Clamp `LIMIT` to `max_rows + 1`. Emit SQL without comments.
 - Untagged free-text columns denied by default; `pii` columns masked or denied per source policy.
 
+**Decisions made in the story.** `mask` means a `pii` column may only be counted (`COUNT`,
+`COUNT(DISTINCT)`); its values are never returned, filtered, joined or grouped, and no new output
+rewriting is needed. Text columns must be tagged `category` to be used. Casts are limited to an
+allowlist of types, because `regclass` and similar casts read the system catalog. Unqualified table
+names are refused, and quoted names keep their case as Postgres does. The column tags themselves
+come from each source's configuration in DG-01.07.
+
 **Acceptance criteria**
 
 - Given each rule, when its failing input is validated, then it is refused with its reason code.
@@ -511,8 +518,8 @@ database, so that only one plain `SELECT` over allowed tables can run.
 
 **Technical tasks**
 
-- [ ] Port and adapt the guard.
-- [ ] Failing-input tests per rule; hostile corpus.
+- [x] Port and adapt the guard.
+- [x] Failing-input tests per rule; hostile corpus.
 
 ### DG-01.07 Source registry and Postgres executor (#684)
 
