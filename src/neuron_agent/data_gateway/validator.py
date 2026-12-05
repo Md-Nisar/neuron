@@ -113,6 +113,8 @@ class Rejection(StrEnum):
     UNKNOWN_IDENTIFIER = "unknown_identifier"
     FREE_TEXT_COLUMN = "free_text_column"
     PII_COLUMN = "pii_column"
+    WHOLE_ROW = "whole_row"
+    INTERNAL = "internal"
 
 
 class Tag(StrEnum):
@@ -159,19 +161,32 @@ class Verdict:
 
 
 def _reject(reason: Rejection, detail: str = "") -> Verdict:
-    return Verdict(reason=reason, detail=detail[:120])
+    # The detail can hold text the model wrote: printable characters only, bounded.
+    return Verdict(
+        reason=reason, detail="".join(c if c.isprintable() else "?" for c in detail[:120])
+    )
+
+
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _fold(identifier: exp.Identifier) -> str:
+    """As Postgres folds a name: unquoted ASCII letters to lower case, nothing else."""
+    name = str(identifier.this)
+    return name if identifier.quoted else name.translate(_ASCII_LOWER)
 
 
 def _function_name(node: exp.Func) -> str:
-    return (node.name if isinstance(node, exp.Anonymous) else node.sql_name()).upper()
+    if isinstance(node, exp.Anonymous):
+        name = str(node.name)
+        # `ſum` upper-cases to SUM in Python; Postgres would call a different function.
+        return name.upper() if name.isascii() else ""
+    return node.sql_name().upper()
 
 
 def _table_name(table: exp.Table) -> str:
-    """The name as Postgres resolves it: unquoted parts fold to lower case, quoted parts do not."""
     parts = (table.args.get(k) for k in ("catalog", "db", "this"))
-    return ".".join(
-        p.this if p.quoted else p.this.lower() for p in parts if isinstance(p, exp.Identifier)
-    )
+    return ".".join(_fold(p) for p in parts if isinstance(p, exp.Identifier))
 
 
 def validate(sql: str, catalog: Catalog, *, max_rows: int) -> Verdict:
@@ -187,6 +202,13 @@ def validate(sql: str, catalog: Catalog, *, max_rows: int) -> Verdict:
     tree = statements[0]
     if not isinstance(tree, exp.Query):
         return _reject(Rejection.NOT_READ_QUERY, type(tree).__name__)
+    try:
+        return _checked(tree, catalog, max_rows)
+    except Exception as exc:  # noqa: BLE001 - any surprise from the parser fails closed
+        return _reject(Rejection.INTERNAL, type(exc).__name__)
+
+
+def _checked(tree: exp.Query, catalog: Catalog, max_rows: int) -> Verdict:
     refused = _check_nodes(tree) or _check_tables(tree, catalog)
     if refused:
         return refused
@@ -196,7 +218,7 @@ def validate(sql: str, catalog: Catalog, *, max_rows: int) -> Verdict:
         )
     except (OptimizeError, SqlglotError) as exc:
         return _reject(Rejection.UNKNOWN_IDENTIFIER, str(exc))
-    refused = _check_columns(tree, catalog)
+    refused = _check_whole_rows(tree) or _check_columns(tree, catalog)
     if refused:
         return refused
     return Verdict(sql=_limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False))
@@ -204,8 +226,12 @@ def validate(sql: str, catalog: Catalog, *, max_rows: int) -> Verdict:
 
 def _check_nodes(tree: exp.Expr) -> Verdict | None:
     for node in tree.walk():
-        if isinstance(node, _FORBIDDEN_NODES):
+        # `OPERATOR(schema.op)` can call any function; `schema.fn(...)` and `(row).field`
+        # reach past the allowlist and the column checks.
+        if isinstance(node, (*_FORBIDDEN_NODES, exp.Operator, exp.Dot)):
             return _reject(Rejection.FORBIDDEN_NODE, type(node).__name__)
+        if isinstance(node, exp.Join) and node.method.upper() == "NATURAL":
+            return _reject(Rejection.FORBIDDEN_NODE, "natural join")
         if isinstance(node, exp.With) and node.args.get("recursive"):
             return _reject(Rejection.RECURSIVE_CTE)
         if isinstance(node, exp.ObjectIdentifier) or (
@@ -221,18 +247,46 @@ def _check_nodes(tree: exp.Expr) -> Verdict | None:
 
 
 def _check_tables(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
-    ctes = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
-    # Only an unqualified name can mean a CTE: `pg_catalog.pg_shadow` never does.
-    tables = [t for t in tree.find_all(exp.Table) if t.db or t.name.lower() not in ctes]
+    tables = [t for t in tree.find_all(exp.Table) if not _is_cte_reference(t)]
     if len(tables) > MAX_TABLES:
         return _reject(Rejection.TOO_MANY_TABLES, str(len(tables)))
     for table in tables:
         if not table.name:
             return _reject(Rejection.TABLE_FUNCTION)
-        if table.db.lower() in _SYSTEM_SCHEMAS:
+        if table.db.translate(_ASCII_LOWER) in _SYSTEM_SCHEMAS:
             return _reject(Rejection.SYSTEM_SCHEMA, _table_name(table))
         if _table_name(table) not in catalog.tables:
             return _reject(Rejection.FORBIDDEN_TABLE, _table_name(table))
+    return None
+
+
+def _is_cte_reference(table: exp.Table) -> bool:
+    """Whether an unqualified name means a CTE visible at that point, as Postgres scopes it: a
+    query's body sees all its CTEs; a CTE's body sees only the CTEs written before it (and
+    never itself, since recursive CTEs are refused). Otherwise the name is a real relation."""
+    if table.args.get("db") is not None or not isinstance(table.this, exp.Identifier):
+        return False
+    name = _fold(table.this)
+    node: exp.Expr = table
+    while (parent := node.parent) is not None:
+        if isinstance(parent, exp.With) and isinstance(node, exp.CTE):
+            earlier = parent.expressions[: parent.expressions.index(node)]
+            if name in {_fold(cte.args["alias"].this) for cte in earlier}:
+                return True
+        elif isinstance(parent, exp.Query) and node is not parent.args.get("with_"):
+            with_ = parent.args.get("with_")
+            if with_ is not None and name in {
+                _fold(c.args["alias"].this) for c in with_.expressions
+            }:
+                return True
+        node = parent
+    return False
+
+
+def _check_whole_rows(tree: exp.Expr) -> Verdict | None:
+    # Postgres reads a bare table name as its whole row (`SELECT c`, `c::text`): every column.
+    if any(isinstance(node, exp.TableColumn) for node in tree.walk()):
+        return _reject(Rejection.WHOLE_ROW)
     return None
 
 
@@ -246,7 +300,10 @@ def _check_columns(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
                 return _reject(Rejection.UNKNOWN_IDENTIFIER, column.sql(dialect=DIALECT))
             if not isinstance(source, exp.Table):
                 continue  # a CTE or subquery: its own scope checks the base columns
-            info = catalog.tables[_table_name(source)].get(column.name)
+            table = catalog.tables.get(_table_name(source))
+            if table is None:
+                return _reject(Rejection.FORBIDDEN_TABLE, _table_name(source))
+            info = table.get(column.name)
             if info is None:
                 return _reject(Rejection.UNKNOWN_IDENTIFIER, column.name)
             if info.tag is Tag.FREE_TEXT or (

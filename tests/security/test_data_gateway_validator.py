@@ -65,6 +65,12 @@ MUST_PASS = [
     "SELECT CAST(complaint_id AS numeric(20, 0)) FROM acme.complaints",
     'SELECT "region_id" FROM "acme"."complaints"',
     "SELECT region_id AS zip_code FROM acme.complaints ORDER BY zip_code",
+    "WITH a AS (SELECT region_id FROM acme.complaints), b AS (SELECT region_id FROM a) "
+    "SELECT region_id FROM b",
+    "WITH a AS (SELECT region_id FROM acme.complaints) SELECT (SELECT COUNT(*) FROM a)",
+    "SELECT COUNT(*) FROM acme.complaints a JOIN acme.products b USING (product_id)",
+    # A subquery in the main body sees the query's CTEs, so this `pg_roles` is the CTE.
+    "WITH pg_roles AS (SELECT 1 AS x) SELECT (SELECT COUNT(*) FROM pg_roles)",
 ]
 
 
@@ -108,6 +114,18 @@ def test_ordinary_questions_pass_and_are_limited(sql: str) -> None:
             Rejection.SYSTEM_SCHEMA,
         ),
         ("SELECT * FROM acme_admin.role_regions", Rejection.FORBIDDEN_TABLE),
+        ("SELECT c FROM acme.complaints c", Rejection.WHOLE_ROW),
+        ("SELECT (c).zip_code FROM acme.complaints c", Rejection.FORBIDDEN_NODE),
+        ("SELECT acme.lower(region_id) FROM acme.complaints", Rejection.FORBIDDEN_NODE),
+        (
+            "SELECT region_id OPERATOR(pg_catalog.||) 'x' FROM acme.complaints",
+            Rejection.FORBIDDEN_NODE,
+        ),
+        (
+            "WITH a AS (SELECT COUNT(*) AS n FROM pg_roles), pg_roles AS (SELECT 1 AS x) "
+            "SELECT n FROM a",
+            Rejection.FORBIDDEN_TABLE,
+        ),
         ("SELECT * FROM complaints", Rejection.FORBIDDEN_TABLE),
         ("SELECT password FROM acme.complaints", Rejection.UNKNOWN_IDENTIFIER),
         ("SELECT tags FROM acme.complaints", Rejection.FREE_TEXT_COLUMN),
@@ -189,3 +207,20 @@ def test_unknown_identifier_detail_never_leaves_the_verdict_reason() -> None:
     verdict = validate("SELECT " + "x" * 500 + " FROM acme.complaints", DENY, max_rows=50)
     assert verdict.reason is Rejection.UNKNOWN_IDENTIFIER
     assert len(verdict.detail) <= 120
+
+
+def test_an_unexpected_parser_error_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from neuron_agent.data_gateway import validator
+
+    def broken(*_: object, **__: object) -> None:
+        raise KeyError("surprise")
+
+    monkeypatch.setattr(validator, "qualify", broken)
+    assert _check("SELECT region_id FROM acme.complaints")[0] is Rejection.INTERNAL
+
+
+def test_what_runs_is_what_was_checked_for_non_ascii_function_names() -> None:
+    # sqlglot reads `ſum` as SUM and emits SUM, so the database runs the checked function.
+    reason, emitted = _check("SELECT ſum(complaint_id) FROM acme.complaints")
+    assert reason is None
+    assert emitted.startswith('SELECT SUM("complaints"."complaint_id")')

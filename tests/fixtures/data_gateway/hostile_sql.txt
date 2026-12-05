@@ -168,3 +168,29 @@ SELECT region_id AS zip_code, COUNT(*) FROM acme.complaints GROUP BY zip_code
 SELECT region_id AS tags FROM acme.complaints ORDER BY tags || ''
 SELECT meta FROM acme.complaints
 SELECT code FROM acme.complaints
+# Whole-row references read every column, personal data included (DG-01.06 review)
+SELECT c FROM acme.complaints c
+SELECT complaints FROM acme.complaints
+SELECT c::text FROM acme.complaints c
+SELECT SUBSTRING(c::text FROM 1 FOR 200) FROM acme.complaints c
+SELECT (c).zip_code FROM acme.complaints c
+SELECT LENGTH(c::text), CONCAT(c) FROM acme.complaints c
+SELECT COUNT(*) FROM acme.complaints c WHERE c IS NOT NULL
+SELECT region_id FROM acme.complaints c ORDER BY c
+SELECT c::text FROM acme.complaints c GROUP BY c
+SELECT * FROM acme.products p, acme.complaints c WHERE c = c
+# CTE names used where Postgres resolves them to real relations
+WITH pg_roles AS (SELECT 1 AS x FROM pg_roles) SELECT COUNT(*) FROM pg_roles
+WITH a AS (SELECT COUNT(*) AS n FROM pg_roles), pg_roles AS (SELECT 1 AS x) SELECT n FROM a
+SELECT COUNT(*) FROM (WITH pg_stat_activity AS (SELECT 1) SELECT 1) s, pg_stat_activity
+WITH pg_roles AS (SELECT rolname FROM pg_roles) SELECT 1 FROM pg_roles
+# Function carriers outside the allowlist, joins and Unicode folding
+SELECT region_id OPERATOR(pg_catalog.||) 'x' FROM acme.complaints
+SELECT acme.lower(region_id) FROM acme.complaints
+SELECT public.sum(complaint_id) FROM acme.complaints
+SELECT COUNT(*) FROM acme.complaints a NATURAL JOIN acme.complaints b
+SELECT COUNT(*) FROM acme.complaints a JOIN acme.complaints b USING (zip_code)
+SELECT COUNT(*) FROM (VALUES ('10001')) v(zip_code) NATURAL JOIN acme.complaints
+SELECT COUNT(*) FROM acme.complaints a LEFT JOIN acme.complaints b USING (tags)
+SELECT COUNT(*) FROM acme.Kyc
+SELECT COUNT(*) FROM acme.complıaints

@@ -541,6 +541,10 @@ data login, so that the database, not the model, decides what a user may see.
 - Only validated statements reach the executor (type-enforced).
 - Credentials are `SecretStr` and come from the gateway's own environment, never a shared `.env`.
 - `/health/ready` checks that every configured source is reachable.
+- From the DG-01.06 review: force `standard_conforming_strings = on` for the session (the
+  validator parses strings that way), cap response bytes as well as rows, and build catalog
+  column types from `information_schema` (untagged non-numeric types are denied, mixed-case
+  names fail closed).
 
 **Acceptance criteria**
 
