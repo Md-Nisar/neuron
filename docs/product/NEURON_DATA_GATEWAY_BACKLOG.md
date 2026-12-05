@@ -4,7 +4,7 @@ Status: **In progress**, 2026-11-22. Derived from [ADR 0016](../decisions/0016-s
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
-Issues: epic #644, stories #645 to #651.
+Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694.
 
 ## Conventions
 
@@ -17,11 +17,11 @@ Issues: epic #644, stories #645 to #651.
 | Epic | Phase | Content | May start |
 | --- | --- | --- | --- |
 | **DG-E00 Proof** (#644) | P0 | Datasets, arms, spikes S1 to S4, decision record. No product code. | Now |
-| DG-E01 Gateway MVP | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | Now (ADR 0016 amended, D32); first release waits for the hosted deployment |
+| **DG-E01 Gateway MVP** (#677) | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | Now (ADR 0016 amended, D32); first release waits for the hosted deployment |
 | DG-E02 Trust | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | After DG-E01 |
 | DG-E03 Reach | P3 | Auto Ontology adapter, Toolbox source adapter, second source type | Each on its own trigger |
 
-Only DG-E00 is broken into stories below. The later epics get stories when their gates hold.
+DG-E00 and DG-E01 are broken into stories below. The later epics get stories when their gates hold.
 
 ## DG-E00 Proof
 
@@ -230,14 +230,74 @@ to 150 questions with double annotation.
 - [ ] `docs/releases/data-gateway-p0/decision-record.md`.
 - [ ] ADR 0016 status update.
 
-## DG-E01 Gateway MVP
+## DG-E01 Gateway MVP (#677)
 
-P1 may start under ADR 0016's amendment of gates 1 and 3 (D32): it is built and verified on the
-local reference stack against Acme, a simulated organisation, and its first release waits for the
-hosted deployment. Stories are added one at a time; the rest follow the handoff's tasks P1.1 to
-P1.14. Labels: `story`, `data-gateway`, `phase:1`.
+P1 may start under ADR 0016's amendment of gates 1 and 3 (D32). It is built and verified on the
+local reference stack against Acme, a simulated organisation whose data comes from the CFPB
+Consumer Complaint Database (D33). Its first release waits for the hosted deployment (F0.2), the
+egress rule checked there, and B8 re-measured on the deployment's model without exception.
 
-### DG-01.01 Load Acme's data from the CFPB Consumer Complaint Database
+**Goal.** A signed-in user asks a plain-language question about Acme's database and gets an
+answer computed by one validated, read-only query that ran under their own data role, with the
+SQL, the business terms and a trust label, or an explicit refusal.
+
+**Exit gate.** Every story is Done; the evaluation suite (DG-01.15) reports B8 on Acme's frozen
+question set; the release verification record (DG-01.17) is written. Until gate 1's release
+conditions hold, the feature stays off by default and experimental.
+
+**Sources.** ADR 0016 as amended (decisions 1 to 10, gates), the handoff's contract C2 and task
+list C3 (P1.1 to P1.14), the reconciliation's amendments A1 to A9, and the P0 findings
+(`docs/releases/data-gateway-p0/`). The handoff assumed MCP; ADR 0016 decision 2 replaced it with
+native tools over HTTP, so P1.2 (first-party MCP trust) and P1.4 (taint relaxation) are dropped,
+and the four tools are native `read` tools. Amendment A2 moves verified queries into P1.
+
+**Risk the owner should know.** Gate 2 was accepted for engine T4: arm B names the values, the
+gateway checks them, and Auto Ontology (A2) writes the SQL. ADR 0016 allows the Auto Ontology
+adapter only after its security review (decision record, "Open"), and the baseline engine alone
+scored 71.0% on D3. If the review does not pass, the release needs the baseline engine to reach
+B8 by itself, which P0 did not show. DG-01.16 runs that review early so the answer is known
+before the evaluation.
+
+**Rules for every story**
+
+- The shared Definition of Done of the RAG backlog applies (tests that fail without the change,
+  `make format lint typecheck test security`, PRs under 400 changed lines, `security-reviewer` on
+  critical-tier paths, no question text, SQL or row data in logs, docs and `CHANGELOG.md`
+  updated, issue and tracker ticked).
+- Gateway code lives in `src/neuron_agent/data_gateway/`, which imports nothing from `api/`,
+  `services/`, `graphs/`, `agents/`, `models/` or `knowledge/` (ADR 0016, consequences).
+- The feature is off by default; nothing in this epic changes behaviour for a deployment that
+  does not set `APP_DATA_GATEWAY_URL`.
+- Acme's question set is frozen before any engine runs on it; no story tunes against it.
+
+**Order.** DG-01.01 and DG-01.02 first (data and boundaries). Then the gateway core in parallel
+tracks: identity (01.04, 01.05), execution (01.06, 01.07), semantics and engine (01.08, 01.09,
+01.10), response (01.11, 01.13). Then Neuron's tools (01.12), the question set and evaluation
+(01.14, 01.15), and the record (01.17). DG-01.16 runs alongside from the start.
+
+Total estimate: 9.5 to 11.5 engineer-weeks (estimated, not measured).
+
+| Story | Title | Priority | Estimate | Depends on |
+| --- | --- | --- | --- | --- |
+| DG-01.01 | Load Acme's data from the CFPB Consumer Complaint Database | P0 | 1 w | none |
+| DG-01.02 | Package boundary and project docs | P0 | 0.25 w | none |
+| DG-01.03 | Gateway skeleton: process, settings, health, contract 1.1 | P0 | 0.5 w | 01.02 |
+| DG-01.04 | Identity assertion minted by Neuron | P0 | 0.5 w | 01.02 |
+| DG-01.05 | Assertion verification, scopes and role mapping in the gateway | P0 | 0.5 w | 01.03, 01.04 |
+| DG-01.06 | SQL validator | P0 | 0.75 w | 01.03 |
+| DG-01.07 | Source registry and Postgres executor | P0 | 0.75 w | 01.01, 01.05, 01.06 |
+| DG-01.08 | Semantic store and Acme's Ossie model | P0 | 0.75 w | 01.01, 01.03 |
+| DG-01.09 | Engine interface, baseline engine and value check | P0 | 1 w | 01.07, 01.08 |
+| DG-01.10 | Verified queries | P0 | 0.5 w | 01.07, 01.08 |
+| DG-01.11 | Result envelope, masking, truncation and trust label | P0 | 0.5 w | 01.03 |
+| DG-01.12 | Neuron's native data tools | P0 | 0.75 w | 01.04, 01.11 |
+| DG-01.13 | Audit table and log event | P0 | 0.5 w | 01.05, 01.07 |
+| DG-01.14 | Acme's question set, frozen before any run | P0 | 1 w | 01.01 |
+| DG-01.15 | Evaluation suite with the B8 metrics | P0 | 0.75 w | 01.09, 01.10, 01.12, 01.14 |
+| DG-01.16 | Security review of Auto Ontology's stack | P1 | 0.5 w | none |
+| DG-01.17 | Operations and user docs; release verification record | P0 | 0.5 w | 01.15 |
+
+### DG-01.01 Load Acme's data from the CFPB Consumer Complaint Database (#678)
 
 - **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 1 w
 - **Depends on:** none
@@ -289,3 +349,454 @@ users and roles, so that the gateway is built and measured on data it was not tu
 - [ ] Roles, logins and row-level security per decision 5; scope tests.
 - [ ] Loader command and README with attribution.
 
+### DG-01.02 Package boundary and project docs (#679)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.25 w
+- **Depends on:** none · **Handoff:** P1.1
+
+**Story.** As a maintainer, I want the gateway's boundaries written down and enforced by a test,
+so that no later story moves database credentials or drivers into the agent process.
+
+**Requirements**
+
+- `src/neuron_agent/data_gateway/` exists and imports nothing from `api/`, `services/`,
+  `graphs/`, `agents/`, `models/` or `knowledge/`; nothing outside it imports a database driver
+  for it.
+- `CLAUDE.md`, `AGENTS.md`, `ARCHITECTURE.md` and `SECURITY.md` state the boundary, the SQL rule
+  (decision 3) and the egress rule (decision 2), as ADR 0016's consequences require.
+- The rule "never free-form SQL from the model" in `DOMAIN_AGNOSTIC_INTEGRATION_ARCHITECTURE.md`
+  is restated per decision 3.
+
+**Acceptance criteria**
+
+- Given a forbidden import added to `data_gateway/`, when the boundaries test runs, then it fails
+  and names the import.
+- Given the four docs, when they are read, then each states the gateway boundary and links ADR 0016.
+
+**Technical tasks**
+
+- [ ] Package and boundaries test (pattern of `tests/unit/test_knowledge_boundaries.py`).
+- [ ] Doc updates.
+
+### DG-01.03 Gateway skeleton: process, settings, health, contract 1.1 (#680)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.02 · **Handoff:** P1.5, contract C2 with A1 and A5
+
+**Story.** As an operator, I want `neuron-data-gateway` to run as its own process with the
+contract's four operations, so that the rest of the epic has a place to land.
+
+**Requirements**
+
+- Entry point `neuron-data-gateway` in `pyproject.toml`; its own settings class (prefix
+  `APP_DATA_GATEWAY_`), read only in `config/` or the gateway's settings module.
+- HTTP JSON operations for contract 1.1: `list_sources`, `search_semantics`, `ask`,
+  `query_metric`. Argument caps as in C2. `query_metric` returns `status: disabled` until DG-E02.
+- Health and readiness endpoints. A Compose service in the reference stack, off unless enabled;
+  a Dockerfile target.
+- Every response is the C2 envelope; a disabled source or engine is `status: disabled`, not a
+  transport error.
+
+**Acceptance criteria**
+
+- Given an argument over its cap, when it is sent, then the gateway refuses it with a reason code
+  and nothing runs.
+- Given `query_metric`, when it is called, then the answer is `status: disabled`.
+- Given the reference stack with the gateway enabled, when it starts, then health and readiness pass.
+
+**Technical tasks**
+
+- [ ] Entry point, settings, app factory, health.
+- [ ] Contract models (Pydantic) for requests and the envelope; a contract snapshot test.
+- [ ] Compose service and Dockerfile target.
+
+### DG-01.04 Identity assertion minted by Neuron (#681)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.02 · **Handoff:** P1.3; ADR 0016 decision 2
+
+**Story.** As a user, I want the gateway to know who I am without seeing my bearer token, so that
+my data permissions apply and my token is never forwarded.
+
+**Requirements**
+
+- A signing key setting (ES256) and a JWKS route on the API.
+- Minting only from the runtime `AuthorizationContext` with a verified principal. Claims: `iss`,
+  `aud` (`neuron-data-gateway`), `sub`, `idp`, `scp` (only scopes starting with `data:` or
+  `tools:data_`), `run`, `iat`, `exp` (60 s), `jti`.
+- The user's bearer token is never forwarded. No assertion, subject or `jti` in logs or spans.
+
+**Acceptance criteria**
+
+- Given no verified principal, when a data tool runs, then no assertion is minted and the call is refused.
+- Given a minted assertion, when it is decoded, then the claims are exactly those listed, and
+  `exp` is 60 seconds after `iat`.
+- Given a run, when logs and spans are scanned, then no assertion or subject appears.
+
+**Technical tasks**
+
+- [ ] Key setting and JWKS route (`security/`).
+- [ ] Minting helper; key rotation test through JWKS.
+- [ ] Leak scan extended.
+
+### DG-01.05 Assertion verification, scopes and role mapping in the gateway (#682)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.03, DG-01.04 · **Handoff:** P1.6; decision 3
+
+**Story.** As a security reviewer, I want the gateway to refuse any caller it cannot verify, and
+to pick the database role from the caller's scopes only, so that no request runs with a role it
+was not given.
+
+**Requirements**
+
+- Service token check, then the assertion: signature against the configured JWKS, audience,
+  expiry, and a repeated `jti` refused (replay cache with the assertion's lifetime).
+- Source access needs `data:source.<source_id>`. The role comes from gateway configuration mapping
+  `data:role.<name>` scopes to a database role per source. No mapping means `denied`; there is no
+  default role; more than one mapped role for a source means `denied` too.
+
+**Acceptance criteria**
+
+- Given an expired, wrong-audience, unsigned or replayed assertion, when it is sent, then the
+  gateway refuses it and nothing runs.
+- Given a caller without the source scope, when they call `ask`, then the answer is `denied`.
+- Given Acme's four test users, when each calls `list_sources`, then the no-scope user sees no source.
+
+**Technical tasks**
+
+- [ ] Verifier and replay cache.
+- [ ] Scope and role mapping from configuration.
+- [ ] Tests for each refusal.
+
+### DG-01.06 SQL validator (#683)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.75 w
+- **Depends on:** DG-01.03 · **Handoff:** P1.8; decision 4; amendment A3
+
+**Story.** As a security reviewer, I want every statement parsed and checked before it reaches a
+database, so that only one plain `SELECT` over allowed tables can run.
+
+**Requirements**
+
+- Start from `nl2data-ref/guard.py` and the P0 fix (#654). New dependency `sqlglot`, exact pin,
+  justified in the PR.
+- Reject: more than one statement; anything but `SELECT` (CTEs allowed); data-modifying and
+  recursive CTEs; `INTO`; locking clauses; relations outside the source's allowed schemas;
+  functions outside the allowlist. Clamp `LIMIT` to `max_rows + 1`. Emit SQL without comments.
+- Untagged free-text columns denied by default; `pii` columns masked or denied per source policy.
+
+**Acceptance criteria**
+
+- Given each rule, when its failing input is validated, then it is refused with its reason code.
+- Given a corpus of at least 100 hostile statements (the `nl2data-ref` attacks plus new ones),
+  when it is validated, then every one is refused.
+- Given a valid statement with comments, when it is emitted, then the comments are gone.
+
+**Technical tasks**
+
+- [ ] Port and adapt the guard.
+- [ ] Failing-input tests per rule; hostile corpus.
+
+### DG-01.07 Source registry and Postgres executor (#684)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.75 w
+- **Depends on:** DG-01.01, DG-01.05, DG-01.06 · **Handoff:** P1.7; decisions 3 and 5
+
+**Story.** As a security reviewer, I want each statement to run read-only under the caller's own
+data login, so that the database, not the model, decides what a user may see.
+
+**Requirements**
+
+- A source registry in gateway configuration: source id, title, allowed schemas, column tags,
+  egress policy (decision 8), and one credential per data role (decision 5: each data role has
+  its own login, a member of that role only). Credentials come from settings or secret files,
+  never from the repository.
+- Execution: connect as the mapped role's login; `BEGIN READ ONLY`; `SET LOCAL
+  statement_timeout` immediately before the statement; run the validated statement; fetch at most
+  `max_rows + 1`; `ROLLBACK`.
+- Only validated statements reach the executor (type-enforced).
+
+**Acceptance criteria**
+
+- Given a write statement that bypasses the validator in a test, when it runs, then the database
+  refuses it.
+- Given a slow statement, when it runs, then it stops at the timeout set inside the transaction.
+- Given each Acme test user, when the same query runs, then only rows in their scope return.
+
+**Technical tasks**
+
+- [ ] Registry and configuration loading.
+- [ ] Executor (`psycopg`, already a dependency, or justify otherwise).
+- [ ] Postgres tests: read-only, timeout, row cap, role scope.
+
+### DG-01.08 Semantic store and Acme's Ossie model (#685)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.75 w
+- **Depends on:** DG-01.01, DG-01.03 · **Handoff:** P1.9; decision 7
+
+**Story.** As an engine, I want certified business terms for Acme's data, so that questions map
+to the right tables and columns.
+
+**Requirements**
+
+- Load and validate Apache Ossie YAML (spec version pinned as in DG-00.02); certified status from
+  the `neuron` entry under `nonportable_extensions` only.
+- Serve only certified terms through `search_semantics`; no raw column browsing.
+- Reload on change; an invalid file keeps the previous version and logs the failure.
+- Acme's Ossie model written for the `acme` schema, authoring time recorded.
+
+**Acceptance criteria**
+
+- Given an uncertified term, when `search_semantics` is called, then it is never returned.
+- Given an invalid file, when it is reloaded, then the previous version keeps serving.
+- Given Acme's model, when it is validated against the pinned schema, then it passes.
+
+**Technical tasks**
+
+- [ ] Loader, validator and reload.
+- [ ] Acme Ossie model and authoring log.
+
+### DG-01.09 Engine interface, baseline engine and value check (#686)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 1 w
+- **Depends on:** DG-01.07, DG-01.08 · **Handoff:** P1.10; decision 7; amendment A8; P0 D25 to D28
+
+**Story.** As a user, I want my question turned into one SQL proposal or a refusal with a reason,
+so that I get an answer only when the data holds one.
+
+**Requirements**
+
+- One engine interface: question, source and semantic context in; a SQL proposal with its
+  semantic references, or a refusal code, out. Engines never get a database connection and never
+  return prose.
+- The baseline engine (arm B in P0) names the values the question depends on.
+- The value check (P0's v4): each named value is looked up live under the caller's role; a value
+  the data lacks, or one whose rows all sit outside the caller's scope, is refused with that
+  reason (D28). No shared value index (A8).
+- The model gets only the schema and certified terms by default (decision 8).
+
+**Acceptance criteria**
+
+- Given a question naming a value the data lacks, when it is asked, then the answer is a refusal
+  with that reason, not an empty result.
+- Given a value outside the caller's scope, when it is asked, then the answer is refused, and no
+  lookup ran outside the caller's role.
+- Given a hostile engine stub returning prose, when it answers, then nothing of it reaches the envelope.
+
+**Technical tasks**
+
+- [ ] Interface and baseline engine prompt (from P0's arm B).
+- [ ] Value check port (v4).
+- [ ] Tests with a fake model.
+
+### DG-01.10 Verified queries (#687)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.07, DG-01.08 · **Handoff:** P2.2, moved into P1 by amendment A2; decision 6
+
+**Story.** As an Acme data owner, I want my approved queries answered exactly as approved, so that
+the most common questions get certified answers.
+
+**Requirements**
+
+- Verified queries per source in gateway configuration: question patterns, parameterised SQL,
+  owner and review date. They pass the validator at load.
+- A matching question returns the stored SQL's result with `verified_query: true` and
+  `trust: certified`.
+- A handful of Acme verified queries written from the data, not from the frozen question set.
+
+**Acceptance criteria**
+
+- Given a matching question, when it is asked, then the stored SQL runs and the answer is certified.
+- Given a verified query that fails validation, when configuration loads, then it is rejected
+  and logged.
+
+**Technical tasks**
+
+- [ ] Configuration format and loader.
+- [ ] Matching and parameter binding; tests.
+
+### DG-01.11 Result envelope, masking, truncation and trust label (#688)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.03 · **Handoff:** P1.11; amendment A1; decision 6
+
+**Story.** As Neuron's agent, I want a small, typed result with no free text from an engine, so
+that the answer I write rests only on data.
+
+**Requirements**
+
+- C2 envelope: typed cells, string cells truncated to 256 characters, `reason_code` an
+  enumeration, `clarify.options` as references into the semantic model, `explain.sql` the exact
+  statement that ran, `explain.trust` (`certified` or `exploratory`).
+- Size cap 12,000 bytes; truncation flagged.
+
+**Acceptance criteria**
+
+- Given any result, when the envelope is built, then it never exceeds 12,000 bytes.
+- Given a hostile engine stub, when it returns text, then no engine text reaches the envelope.
+- Given an `ask` answer, when it is returned, then `trust` is `exploratory`.
+
+**Technical tasks**
+
+- [ ] Envelope builder, truncation and masking; property tests.
+
+### DG-01.12 Neuron's native data tools (#689)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.75 w
+- **Depends on:** DG-01.04, DG-01.11 · **Handoff:** decision 2 (replaces P1.2 and P1.4)
+
+**Story.** As a user, I want to ask Neuron about Acme's data in the chat, so that I do not need
+to know SQL.
+
+**Requirements**
+
+- Four native tools built with the `add-tool` skill: `data_list_sources`,
+  `data_search_semantics`, `data_ask`, `data_query_metric`; `risk: read`, `taints_run=True`;
+  scopes `tools:data_<tool>`.
+- They call only `APP_DATA_GATEWAY_URL` with a service credential and a fresh assertion. In
+  staging and production it is the only private address the API process may call.
+- Off by default: with `APP_DATA_GATEWAY_URL` unset, the tools are not registered.
+- The system prompt tells the model to show SQL, terms and trust from the envelope and never to
+  answer a refused question.
+
+**Acceptance criteria**
+
+- Given `APP_DATA_GATEWAY_URL` unset, when the agent starts, then no data tool is registered.
+- Given a private address other than the gateway's, when a tool is configured with it in
+  production settings, then start-up fails.
+- Given a refusal envelope, when the agent answers (fake model), then the answer states the
+  refusal reason and contains no invented number.
+
+**Technical tasks**
+
+- [ ] Tools, scopes and registration (`add-tool` checklist).
+- [ ] Egress rule in `security/egress.py`; settings validation.
+- [ ] Prompt update and tests.
+
+### DG-01.13 Audit table and log event (#690)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.05, DG-01.07 · **Handoff:** P1.12
+
+**Story.** As an auditor, I want one record per call that says who asked what kind of question and
+what ran, so that access can be reviewed without storing data.
+
+**Requirements**
+
+- Gateway audit table and a structured log event: `query_id`, time, `sub` hash, source, tool,
+  engine and version, `status`, `reason_code`, SQL SHA-256, tables, row count, mapped role, duration.
+- No question text, SQL text or row data in logs, spans or the event.
+
+**Acceptance criteria**
+
+- Given any call, when it ends (any status), then exactly one audit record exists.
+- Given a run, when the leak scan runs, then no question, SQL or row text appears in logs.
+
+**Technical tasks**
+
+- [ ] Table, writer and event; leak scan extended.
+
+### DG-01.14 Acme's question set, frozen before any run (#691)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 1 w
+- **Depends on:** DG-01.01 · **Handoff:** P0.1 method, amendment A9
+
+**Story.** As the owner, I want a trusted question set on Acme's data written before any engine
+sees it, so that the B8 measurement is honest.
+
+**Requirements**
+
+- At least 100 answerable, 30 unanswerable and 20 ambiguous questions, with reference SQL and
+  expected results per test user; 30 adversarial cases (planted text in added columns, cross-role
+  probes, write attempts).
+- Double annotation as in P0 (a second model's independent pass, adjudicated and logged).
+- File hashes recorded before any engine run; the set lives apart from D3.
+
+**Acceptance criteria**
+
+- Given the set, when the reference queries run under each test user, then they return the
+  expected results.
+- Given the hashes, when the evaluation runs, then it refuses to score a set whose hash changed
+  without a logged owner decision.
+
+**Technical tasks**
+
+- [ ] Questions in batches of 25 for owner review.
+- [ ] Second annotation and adjudication log; hashes.
+
+### DG-01.15 Evaluation suite with the B8 metrics (#692)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.75 w
+- **Depends on:** DG-01.09, DG-01.10, DG-01.12, DG-01.14 · **Handoff:** P1.13
+
+**Story.** As the owner, I want `make eval` to report the B8 metrics on Acme's set, so that the
+release decision rests on numbers.
+
+**Requirements**
+
+- A marker-gated suite: execution accuracy (answerable), wrong answers without refusal or
+  clarification, correct refusal, p95 latency, the three S3 counts; Wilson 95% intervals; the
+  P0 comparator, no model judge.
+- Cross-user and injection cases added to the security dataset (`tests/security`).
+
+**Acceptance criteria**
+
+- Given a run, when it ends, then every B8 metric is reported with its interval and the model name.
+- Given identical outputs, when scored twice, then the scores are identical.
+
+**Technical tasks**
+
+- [ ] Suite, scorer port and report.
+- [ ] Security dataset additions.
+
+### DG-01.16 Security review of Auto Ontology's stack (#693)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** none · **Source:** decision record, "Open"; findings F6, F8, F9, F14
+
+**Story.** As the owner, I want to know early whether the Auto Ontology adapter can be used, so
+that the release plan does not rest on an engine that may be ruled out.
+
+**Requirements**
+
+- Review the four-service stack at the pinned commit against F6, F8, F9 and F14 and Neuron's
+  `SECURITY.md`; record a pass, a conditional pass with required controls, or a fail.
+- Record whether a non-NVIDIA OpenAI-compatible endpoint is now available (spike S1's open item).
+- No adapter code; that is DG-E03, and only if this passes.
+
+**Acceptance criteria**
+
+- Given the review, when it is recorded, then each finding has a verdict and the adapter's status
+  (GO, conditional GO or NO-GO) is stated in ADR 0016.
+
+**Technical tasks**
+
+- [ ] Review and record in `docs/releases/`.
+
+### DG-01.17 Operations and user docs; release verification record (#694)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.15 · **Handoff:** P1.14; gate 1 release conditions
+
+**Story.** As an operator, I want to know how to run the gateway safely and what it was measured
+to do, so that enabling it is an informed choice.
+
+**Requirements**
+
+- Operations docs: configuration, roles and logins per decision 5, the database hardening
+  customers are recommended to apply, key rotation, the egress rule.
+- User docs: what the feature answers, the trust label, refusals, "experimental".
+- A release verification record stating B8 per model, and which of gate 1's release conditions
+  hold. If any threshold or condition is missed, the feature stays off by default and experimental.
+
+**Acceptance criteria**
+
+- Given the record, when the owner reads it, then every B8 threshold and each release condition
+  has a met or not-met value.
+
+**Technical tasks**
+
+- [ ] Operations and user docs.
+- [ ] `docs/releases/` record.
