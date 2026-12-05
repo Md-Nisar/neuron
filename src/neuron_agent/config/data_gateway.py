@@ -57,9 +57,20 @@ class DataGatewaySettings(BaseSettings):
     # `_audit_password`, and the key that hashes subjects is `_audit_subject_key` (names no
     # source login can take). Staging and production refuse to start without all three.
     audit_dsn: str | None = None
+    # The `baseline` engine behind `ask` (DG-01.09): an OpenAI-compatible endpoint and model. Its
+    # key is the secret file `_engine_api_key`. Without all three, `ask` answers `disabled`.
+    engine_base_url: str | None = None
+    engine_model: str | None = None
+    engine_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
 
     @field_validator(
-        "service_token", "assertion_issuer", "assertion_jwks_url", "audit_dsn", mode="before"
+        "service_token",
+        "assertion_issuer",
+        "assertion_jwks_url",
+        "audit_dsn",
+        "engine_base_url",
+        "engine_model",
+        mode="before",
     )
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
@@ -76,6 +87,9 @@ class DataGatewaySettings(BaseSettings):
 
     def audit_password(self) -> SecretStr | None:
         return self._secret("_audit_password")
+
+    def engine_api_key(self) -> SecretStr | None:
+        return self._secret("_engine_api_key")
 
     def audit_subject_key(self) -> SecretStr | None:
         key = self._secret("_audit_subject_key")
@@ -105,6 +119,11 @@ class DataGatewaySettings(BaseSettings):
                     "_audit_password and _audit_subject_key (32+ characters) in "
                     "staging/production"
                 )
+            if (
+                self.engine_base_url is not None
+                and urlsplit(self.engine_base_url).scheme != "https"
+            ):
+                raise ValueError("APP_DATA_GATEWAY_ENGINE_BASE_URL must be an HTTPS URL")
         elif self.assertion_jwks_url is not None:
             url = urlsplit(self.assertion_jwks_url)
             if url.scheme not in {"http", "https"} or not url.hostname:

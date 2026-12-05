@@ -49,6 +49,17 @@ class DatabaseConfig(BaseModel):
     sslmode: Literal["disable", "require", "verify-ca", "verify-full"] = "verify-full"
 
 
+class ValueScope(BaseModel):
+    """How the value check tells a value outside the caller's scope (D28, DG-01.09): the
+    columns that partition the source by access, and a table whose visible rows show which
+    values of them the caller may see."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    columns: list[str] = Field(min_length=1, max_length=4)
+    visible_in: str
+
+
 class SourceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -67,6 +78,7 @@ class SourceConfig(BaseModel):
     statement_timeout_ms: int = Field(default=10_000, ge=100, le=60_000)
     # The source's Apache Ossie model (DG-01.08), relative to the sources file.
     semantic_model: Path | None = None
+    value_scope: ValueScope | None = None
 
     @model_validator(mode="after")
     def _connected_sources_are_complete(self) -> SourceConfig:
@@ -80,6 +92,11 @@ class SourceConfig(BaseModel):
             missing = set(self.roles.values()) - set(self.logins)
             if missing or not self.tables:
                 raise ValueError("a connected source needs a login per data role and its tables")
+        scope = self.value_scope
+        if scope is not None and not set(scope.columns) <= set(
+            self.tables.get(scope.visible_in, {})
+        ):
+            raise ValueError("value_scope must name columns of a table of the source")
         return self
 
     def catalog(self) -> Catalog:

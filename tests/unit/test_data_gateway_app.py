@@ -155,6 +155,8 @@ def test_settings_default_to_loopback_and_follow_app_env(
     with pytest.raises(ValueError, match="AUDIT_DSN"):
         _settings(**auth)
     assert _settings(**auth, **audit_ready(tmp_path)).env == "staging"
+    with pytest.raises(ValueError, match="ENGINE_BASE_URL"):  # the engine's key travels to it
+        _settings(**auth, **audit_ready(tmp_path), engine_base_url="http://llm.example.test/v1")
     monkeypatch.setenv("APP_DATA_GATEWAY_ENV", "test")
     assert _settings().env == "test"
 
@@ -178,3 +180,13 @@ def test_health_command_fails_when_nothing_listens(monkeypatch: pytest.MonkeyPat
 )
 def test_health_probe_targets_loopback_for_a_wildcard_bind(host: str, target: str) -> None:
     assert _probe_target(host) == target
+
+
+def test_the_engine_needs_an_endpoint_a_model_and_a_key(tmp_path: Path) -> None:
+    from neuron_agent.data_gateway.app import _engine
+
+    engine = {"engine_base_url": "https://llm.example.test/v1", "engine_model": "m"}
+    assert _engine(_settings(secrets_dir=tmp_path, **engine)) is None
+    (tmp_path / "_engine_api_key").write_text("key")
+    assert _engine(_settings(secrets_dir=tmp_path, engine_model="m")) is None
+    assert _engine(_settings(secrets_dir=tmp_path, **engine)) is not None

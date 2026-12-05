@@ -344,6 +344,14 @@ def _check_whole_rows(tree: exp.Expr) -> Verdict | None:
     return None
 
 
+def readable(column: Column) -> bool:
+    """Whether a column's values may be read at all: never `free_text`, nor an untagged column
+    of a type that could hold free text."""
+    if column.tag is Tag.FREE_TEXT:
+        return False
+    return column.tag is not None or column.type.strip().lower() in _UNTAGGED_TYPES
+
+
 def _check_columns(tree: exp.Expr, catalog: Catalog, counted: set[str]) -> Verdict | None:
     for scope in traverse_scope(tree):
         for column in scope.columns:
@@ -360,9 +368,7 @@ def _check_columns(tree: exp.Expr, catalog: Catalog, counted: set[str]) -> Verdi
             info = table.get(column.name)
             if info is None:
                 return _reject(Rejection.UNKNOWN_IDENTIFIER, column.name)
-            if info.tag is Tag.FREE_TEXT or (
-                info.tag is None and info.type.strip().lower() not in _UNTAGGED_TYPES
-            ):
+            if not readable(info):
                 return _reject(Rejection.FREE_TEXT_COLUMN, column.name)
             if info.tag is Tag.PII:
                 if not (catalog.pii is PiiPolicy.MASK and _counted(column)):

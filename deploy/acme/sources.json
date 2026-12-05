@@ -150,7 +150,14 @@
           }
         }
       },
-      "semantic_model": "acme.ossie.yaml"
+      "semantic_model": "acme.ossie.yaml",
+      "value_scope": {
+        "columns": [
+          "region_id",
+          "product_id"
+        ],
+        "visible_in": "acme.complaints"
+      }
     }
   ]
 }

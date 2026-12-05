@@ -26,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import audit
+from neuron_agent.data_gateway.ask import ask as answer
 from neuron_agent.data_gateway.auth import Caller, JwksKeys, Unauthenticated, Verifier
 from neuron_agent.data_gateway.contract import (
     AskRequest,
@@ -40,6 +41,7 @@ from neuron_agent.data_gateway.contract import (
     SourceList,
     Status,
 )
+from neuron_agent.data_gateway.engine import Baseline, Engine, OpenAICompatible
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
@@ -197,6 +199,21 @@ def _executors(
     return executors
 
 
+def _engine(settings: DataGatewaySettings) -> Engine | None:
+    """The baseline engine, when an endpoint, a model and a key are all set."""
+    key = settings.engine_api_key()
+    if not (settings.engine_base_url and settings.engine_model and key):
+        return None
+    return Baseline(
+        OpenAICompatible(
+            base_url=settings.engine_base_url,
+            model=settings.engine_model,
+            api_key=key.get_secret_value(),
+            timeout=settings.engine_timeout_seconds,
+        )
+    )
+
+
 def _semantic_stores(sources: dict[str, SourceConfig]) -> dict[str, SemanticStore]:
     """One store per source with a model; an invalid model at start stops the start."""
     return {
@@ -214,11 +231,13 @@ def create_app(
     executors: dict[str, Executor] | None = None,
     semantic: dict[str, SemanticStore] | None = None,
     audit_sink: audit.Sink | None = None,
+    engine: Engine | None = None,
 ) -> FastAPI:
     verifier = verifier or _verifier(settings)
     sources = load_sources(settings.sources_file) if sources is None else sources
     executors = _executors(settings, sources) if executors is None else executors
     semantic = _semantic_stores(sources) if semantic is None else semantic
+    engine = engine or _engine(settings)
     app = FastAPI(
         title=settings.name,
         version=settings.version,
@@ -321,13 +340,26 @@ def create_app(
 
     @app.post("/v1/ask")
     def ask(request: AskRequest, who: Who, record: Audit) -> Envelope:
-        permitted(who, "ask", request.source_id, record)
-        record.status, record.reason_code = Status.DISABLED, ReasonCode.FEATURE_DISABLED
-        return Envelope(
-            status=Status.DISABLED,
-            reason_code=ReasonCode.FEATURE_DISABLED,
-            source_id=request.source_id,
+        role = permitted(who, "ask", request.source_id, record)
+        executor = executors.get(request.source_id)
+        if engine is None or executor is None:
+            record.status, record.reason_code = Status.DISABLED, ReasonCode.FEATURE_DISABLED
+            return Envelope(
+                status=Status.DISABLED,
+                reason_code=ReasonCode.FEATURE_DISABLED,
+                source_id=request.source_id,
+            )
+        envelope = answer(
+            request,
+            role=role,
+            source=sources[request.source_id],
+            engine=engine,
+            executor=executor,
+            store=semantic.get(request.source_id),
+            record=record,
         )
+        record.status, record.reason_code = envelope.status, envelope.reason_code
+        return envelope
 
     @app.post("/v1/query_metric")
     def query_metric(request: QueryMetricRequest, who: Who, record: Audit) -> Envelope:

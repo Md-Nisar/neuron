@@ -619,9 +619,18 @@ SQL; nothing from a model file reaches the executor unvalidated.
 
 **Technical tasks**
 
-- [ ] Interface and baseline engine prompt (from P0's arm B).
-- [ ] Value check port (v4).
-- [ ] Tests with a fake model.
+- [x] Interface and baseline engine prompt (from P0's arm B).
+- [x] Value check port (v4).
+- [x] Tests with a fake model.
+
+**Done notes.** `data_gateway/engine.py` (interface, `baseline` engine, reply parser),
+`valuecheck.py` and `ask.py`; the engine endpoint is `APP_DATA_GATEWAY_ENGINE_BASE_URL` and
+`_MODEL`, with the key in the secret file `_engine_api_key`. The value check generalises v4's
+region step as a source's `value_scope`. As in P0, an inconclusive lookup (refused, failed,
+past the cap of 10 per question, or a scope list over 200 rows) refuses nothing: the database
+role still bounds every row. The question text is sent to the engine's provider, like any
+question Neuron's agent receives. `egress: sample_values` is accepted but the baseline engine
+sends schema only.
 
 ### DG-01.10 Verified queries (#687)
 
