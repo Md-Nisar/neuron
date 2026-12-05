@@ -149,7 +149,8 @@
             "type": "boolean"
           }
         }
-      }
+      },
+      "semantic_model": "acme.ossie.yaml"
     }
   ]
 }

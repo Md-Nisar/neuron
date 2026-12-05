@@ -65,6 +65,8 @@ class SourceConfig(BaseModel):
     pii: PiiPolicy = PiiPolicy.DENY
     egress: Egress = Egress.SCHEMA_ONLY
     statement_timeout_ms: int = Field(default=10_000, ge=100, le=60_000)
+    # The source's Apache Ossie model (DG-01.08), relative to the sources file.
+    semantic_model: Path | None = None
 
     @model_validator(mode="after")
     def _connected_sources_are_complete(self) -> SourceConfig:
@@ -100,7 +102,12 @@ def load_sources(path: Path | None) -> dict[str, SourceConfig]:
     if path is None:
         return {}
     parsed = SourcesFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
-    sources = {source.source_id: source for source in parsed.sources}
+    sources = {
+        source.source_id: source
+        if source.semantic_model is None or source.semantic_model.is_absolute()
+        else source.model_copy(update={"semantic_model": path.parent / source.semantic_model})
+        for source in parsed.sources
+    }
     if len(sources) != len(parsed.sources):
         raise ValueError("source ids must be unique")
     return sources

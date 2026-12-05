@@ -40,6 +40,7 @@ dependencies = [
     "pyjwt[crypto]>=2.15.1",
     "python-dotenv>=1.2.0",
     "python-multipart>=0.0.32",
+    "pyyaml>=6.0",  # Data Gateway: Apache Ossie semantic models (DG-01.08); already via langchain-core
     "sqlglot==30.33.0",  # Data Gateway SQL validator (ADR 0016 decision 4): exact pin, re-test on bump
     "sse-starlette>=3.3.4",
     "structlog>=25.5.0",

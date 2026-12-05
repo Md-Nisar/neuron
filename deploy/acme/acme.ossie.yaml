@@ -1,0 +1,231 @@
+# Acme's semantic model (DG-01.08, #685): CFPB consumer complaints, a 1% sample of 2025, in
+# schema `acme`. Written from deploy/acme/sql/01_schema.sql and the CFPB field reference only;
+# every descriptive claim was checked against the loaded slice (deploy/acme/AUTHORING.md).
+# Spec: Apache Ossie main at 91689e6 (0.3.0.dev0), pinned as in DG-00.02.
+# Left out on purpose: complaints.zip_code (personal data) and responses.company_public_response
+# (tagged free text in deploy/acme/sources.json).
+version: 0.3.0.dev0
+name: acme_complaints
+description: >-
+  Consumer complaints about financial products received in 2025 (CFPB Consumer Complaint
+  Database, 1% sample), with the company each was sent to and how it responded.
+ai_context:
+  instructions: >-
+    One row in complaints is one complaint. Rows are filtered to the regions and products the
+    caller may see, so counts cover only those. "Timely" means the company responded within the
+    CFPB's 15-day window (responses.timely_response); it is not the company response
+    "Untimely response", which counts complaints the company never answered on time.
+datasets:
+  - name: regions
+    source: acme.regions
+    primary_key: [region_id]
+    description: Acme's reporting regions - the US Census Bureau's three regions plus OTHER.
+    fields:
+      - name: region_id
+        expression: {sql: region_id}
+        datatype: String
+        description: EAST, CENTRAL, WEST or OTHER.
+      - name: region_name
+        expression: {sql: name}
+        datatype: String
+        description: OTHER covers territories, military addresses and complaints with no state.
+        ai_context: {synonyms: [region]}
+
+  - name: states
+    source: acme.states
+    primary_key: [state_code]
+    description: US states and territories, each in one region.
+    fields:
+      - name: state_code
+        expression: {sql: state_code}
+        datatype: String
+        description: Two-letter postal code.
+        ai_context: {synonyms: [state]}
+      - name: region_id
+        expression: {sql: region_id}
+        datatype: String
+
+  - name: companies
+    source: acme.companies
+    primary_key: [company_id]
+    description: Companies complaints were sent to.
+    ai_context: {synonyms: [firms, banks, lenders, institutions]}
+    fields:
+      - name: company_id
+        expression: {sql: company_id}
+        datatype: Integer
+      - name: company_name
+        expression: {sql: name}
+        datatype: String
+        ai_context: {synonyms: [company]}
+
+  - name: products
+    source: acme.products
+    primary_key: [product_id]
+    description: >-
+      Financial product the complaint is about, in the CFPB's 11 categories, for example
+      Mortgage, Credit card or Debt collection.
+    fields:
+      - name: product_id
+        expression: {sql: product_id}
+        datatype: Integer
+      - name: product_name
+        expression: {sql: name}
+        datatype: String
+        ai_context: {synonyms: [product]}
+
+  - name: sub_products
+    source: acme.sub_products
+    primary_key: [sub_product_id]
+    description: Narrower product type within a product, for example Conventional home mortgage.
+    fields:
+      - name: sub_product_id
+        expression: {sql: sub_product_id}
+        datatype: Integer
+      - name: product_id
+        expression: {sql: product_id}
+        datatype: Integer
+      - name: sub_product_name
+        expression: {sql: name}
+        datatype: String
+        ai_context: {synonyms: [sub-product]}
+
+  - name: issues
+    source: acme.issues
+    primary_key: [issue_id]
+    description: What the complaint is about, within its product; sub_issue narrows it and may be empty.
+    fields:
+      - name: issue_id
+        expression: {sql: issue_id}
+        datatype: Integer
+      - name: product_id
+        expression: {sql: product_id}
+        datatype: Integer
+      - name: issue
+        expression: {sql: issue}
+        datatype: String
+        ai_context: {synonyms: [complaint reason, problem]}
+      - name: sub_issue
+        expression: {sql: sub_issue}
+        datatype: String
+
+  - name: complaints
+    source: acme.complaints
+    primary_key: [complaint_id]
+    description: One row per complaint received in 2025.
+    fields:
+      - name: complaint_id
+        expression: {sql: complaint_id}
+        datatype: Integer
+      - name: date_received
+        expression: {sql: date_received}
+        datatype: Date
+        dimension: {is_time: true}
+        description: Date the CFPB received the complaint.
+        ai_context: {synonyms: [received date, complaint date]}
+      - name: product_id
+        expression: {sql: product_id}
+        datatype: Integer
+      - name: sub_product_id
+        expression: {sql: sub_product_id}
+        datatype: Integer
+      - name: issue_id
+        expression: {sql: issue_id}
+        datatype: Integer
+      - name: company_id
+        expression: {sql: company_id}
+        datatype: Integer
+      - name: state_code
+        expression: {sql: state_code}
+        datatype: String
+        description: Consumer's state; empty when the consumer gave none.
+      - name: region_id
+        expression: {sql: region_id}
+        datatype: String
+        description: Region of the consumer's state; OTHER when there is no state.
+      - name: tags
+        expression: {sql: tags}
+        datatype: String
+        description: >-
+          Older American, Servicemember, both ("Older American, Servicemember"), or empty for
+          most complaints.
+      - name: submitted_via
+        expression: {sql: submitted_via}
+        datatype: String
+        description: Web, Phone, Referral or Postal mail; almost all arrive by Web.
+        ai_context: {synonyms: [channel]}
+    metrics:
+      - name: complaint_count
+        expression: {sql: COUNT(complaint_id)}
+        datatype: Integer
+        description: Number of complaints.
+        ai_context: {synonyms: [complaints, volume, number of complaints]}
+
+  - name: responses
+    source: acme.responses
+    primary_key: [complaint_id]
+    description: The company's response to each complaint, one row per complaint.
+    fields:
+      - name: complaint_id
+        expression: {sql: complaint_id}
+        datatype: Integer
+      - name: date_sent_to_company
+        expression: {sql: date_sent_to_company}
+        datatype: Date
+        dimension: {is_time: true}
+        description: Date the CFPB sent the complaint to the company.
+      - name: company_response
+        expression: {sql: company_response}
+        datatype: String
+        description: >-
+          Closed with explanation, Closed with non-monetary relief, Closed with monetary relief,
+          Untimely response, or In progress.
+        ai_context: {synonyms: [outcome, resolution]}
+      - name: timely_response
+        expression: {sql: timely_response}
+        datatype: Boolean
+        description: Whether the company responded within the CFPB's 15-day window.
+    metrics:
+      - name: timely_response_count
+        expression: {sql: COUNT(complaint_id) FILTER (WHERE timely_response)}
+        datatype: Integer
+        description: Complaints the company responded to on time.
+      - name: monetary_relief_count
+        expression: {sql: "COUNT(complaint_id) FILTER (WHERE company_response = 'Closed with monetary relief')"}
+        datatype: Integer
+        description: Complaints closed with money returned to the consumer.
+
+relationships:
+  - {name: states_to_regions, from: states, to: regions, from_columns: [region_id], to_columns: [region_id]}
+  - {name: sub_products_to_products, from: sub_products, to: products, from_columns: [product_id], to_columns: [product_id]}
+  - {name: issues_to_products, from: issues, to: products, from_columns: [product_id], to_columns: [product_id]}
+  - {name: complaints_to_products, from: complaints, to: products, from_columns: [product_id], to_columns: [product_id]}
+  - {name: complaints_to_sub_products, from: complaints, to: sub_products, from_columns: [sub_product_id], to_columns: [sub_product_id]}
+  - {name: complaints_to_issues, from: complaints, to: issues, from_columns: [issue_id], to_columns: [issue_id]}
+  - {name: complaints_to_companies, from: complaints, to: companies, from_columns: [company_id], to_columns: [company_id]}
+  - {name: complaints_to_states, from: complaints, to: states, from_columns: [state_code], to_columns: [state_code]}
+  - {name: complaints_to_regions, from: complaints, to: regions, from_columns: [region_id], to_columns: [region_id]}
+  - {name: responses_to_complaints, from: responses, to: complaints, from_columns: [complaint_id], to_columns: [complaint_id]}
+
+metrics:
+  - name: timely_response_rate
+    expression: {sql: "COUNT(responses.complaint_id) FILTER (WHERE responses.timely_response) * 1.0 / COUNT(responses.complaint_id)"}
+    datatype: Decimal
+    description: Share of complaints the company responded to within 15 days, from 0 to 1.
+    ai_context: {synonyms: [on-time rate, timeliness]}
+  - name: untimely_response_count
+    expression: {sql: COUNT(responses.complaint_id) FILTER (WHERE NOT responses.timely_response)}
+    datatype: Integer
+    description: Complaints the company did not respond to within 15 days.
+    ai_context: {synonyms: [late responses]}
+
+nonportable_extensions:
+  - vendor_name: neuron
+    data:
+      certified_by: "Claude, DG-01.08; owner to confirm"
+      authored_at: "2026-12-05"
+      certified_terms: [regions, states, companies, products, sub_products, issues, complaints,
+        responses, complaints.date_received, complaints.submitted_via, complaints.tags,
+        responses.company_response, responses.timely_response, complaints.complaint_count,
+        responses.timely_response_count, responses.monetary_relief_count, timely_response_rate,
+        untimely_response_count]

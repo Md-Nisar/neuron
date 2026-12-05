@@ -583,8 +583,8 @@ to the right tables and columns.
 
 **Technical tasks**
 
-- [ ] Loader, validator and reload.
-- [ ] Acme Ossie model and authoring log.
+- [x] Loader, validator and reload.
+- [x] Acme Ossie model and authoring log.
 
 ### DG-01.09 Engine interface, baseline engine and value check (#686)
 

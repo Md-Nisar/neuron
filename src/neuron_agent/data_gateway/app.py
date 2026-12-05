@@ -5,9 +5,9 @@
 
 Every `/v1` call needs Neuron's service token and a valid identity assertion (`auth.py`); the
 tool scope for the operation; `data:source.<id>`; and exactly one mapped data role. Unknown and
-forbidden sources get the same answer. Engines and execution come later (DG-01.07, DG-01.09),
-so a permitted `ask` or `search_semantics` is `disabled` for now, as `query_metric` is until
-DG-E02.
+forbidden sources get the same answer. `search_semantics` serves a source's certified terms
+(DG-01.08). Engines come later (DG-01.09), so a permitted `ask` is `disabled` for now, as
+`query_metric` is until DG-E02.
 """
 
 from __future__ import annotations
@@ -29,11 +29,13 @@ from neuron_agent.data_gateway.contract import (
     ReasonCode,
     SearchSemanticsRequest,
     SemanticSearchResult,
+    SemanticTerm,
     Source,
     SourceList,
     Status,
 )
 from neuron_agent.data_gateway.executor import Executor
+from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
 
 
@@ -109,16 +111,27 @@ def _executors(
     return executors
 
 
+def _semantic_stores(sources: dict[str, SourceConfig]) -> dict[str, SemanticStore]:
+    """One store per source with a model; an invalid model at start stops the start."""
+    return {
+        source.source_id: SemanticStore(source.semantic_model, frozenset(source.tables))
+        for source in sources.values()
+        if source.semantic_model is not None
+    }
+
+
 def create_app(
     settings: DataGatewaySettings,
     *,
     verifier: Verifier | None = None,
     sources: dict[str, SourceConfig] | None = None,
     executors: dict[str, Executor] | None = None,
+    semantic: dict[str, SemanticStore] | None = None,
 ) -> FastAPI:
     verifier = verifier or _verifier(settings)
     sources = load_sources(settings.sources_file) if sources is None else sources
     executors = _executors(settings, sources) if executors is None else executors
+    semantic = _semantic_stores(sources) if semantic is None else semantic
     app = FastAPI(
         title=settings.name,
         version=settings.version,
@@ -184,7 +197,22 @@ def create_app(
     @app.post("/v1/search_semantics")
     def search_semantics(request: SearchSemanticsRequest, who: Who) -> SemanticSearchResult:
         permitted(who, "search_semantics", request.source_id)
-        return SemanticSearchResult(status=Status.DISABLED, reason_code=ReasonCode.FEATURE_DISABLED)
+        store = semantic.get(request.source_id)
+        if store is None:
+            return SemanticSearchResult(
+                status=Status.DISABLED, reason_code=ReasonCode.FEATURE_DISABLED
+            )
+        terms = [
+            SemanticTerm(
+                id=t.id,
+                name=t.name,
+                kind=t.kind,
+                definition=t.definition,
+                synonyms=list(t.synonyms),
+            )
+            for t in store.search(request.query, request.limit)
+        ]
+        return SemanticSearchResult(status=Status.OK, terms=terms)
 
     @app.post("/v1/ask")
     def ask(request: AskRequest, who: Who) -> Envelope:
