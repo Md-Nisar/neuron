@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Data Gateway: the gateway skeleton (DG-01.03, #680). `neuron-data-gateway` runs as its own process with its own settings (`APP_DATA_GATEWAY_*`, loopback port 8100 by default) and serves contract 1.1 (`data_gateway/contract.py`): `list_sources`, `search_semantics`, `ask` and `query_metric`, plus `/health/live` and `/health/ready`. With no source configured yet, every `ask` is denied and `query_metric` is `disabled`. A request over a cap or with an unknown field gets `invalid_request` and nothing of the input back. The reference stack has a `data-gateway` service under its own profile, publishing no port.
+
 Data Gateway: the `data_gateway/` package and its boundary (DG-01.02, #679). It is empty for now; `tests/unit/test_data_gateway_boundaries.py` checks that it never imports the agent's layers or `knowledge/`, and that only `tools/` imports it, through its contract. `CLAUDE.md`, `AGENTS.md` ("Data Gateway Boundaries"), `ARCHITECTURE.md` and `SECURITY.md` state the boundary, the SQL rule and the egress rule from ADR 0016.
 
 Security: `lxml-html-clean` 0.4.6 to 0.4.7 (CVE-2026-141555), a lock-only upgrade of a dependency `trafilatura` pulls in through `justext`; `make security` failed on it.

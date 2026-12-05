@@ -1,0 +1,924 @@
+{
+  "AskRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "max_rows": {
+        "default": 20,
+        "maximum": 50,
+        "minimum": 1,
+        "title": "Max Rows",
+        "type": "integer"
+      },
+      "question": {
+        "maxLength": 1000,
+        "minLength": 1,
+        "title": "Question",
+        "type": "string"
+      },
+      "source_id": {
+        "pattern": "^[a-z][a-z0-9_]{0,62}$",
+        "title": "Source Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "source_id",
+      "question"
+    ],
+    "title": "AskRequest",
+    "type": "object"
+  },
+  "Envelope": {
+    "$defs": {
+      "Clarify": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/$defs/ClarifyOption"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "Clarify",
+        "type": "object"
+      },
+      "ClarifyOption": {
+        "additionalProperties": false,
+        "properties": {
+          "semantic_ref": {
+            "title": "Semantic Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "semantic_ref"
+        ],
+        "title": "ClarifyOption",
+        "type": "object"
+      },
+      "Column": {
+        "additionalProperties": false,
+        "properties": {
+          "masked": {
+            "default": false,
+            "title": "Masked",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "semantic_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semantic Ref"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "number",
+              "boolean",
+              "date",
+              "timestamp",
+              "null"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "Column",
+        "type": "object"
+      },
+      "EngineInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "adapter": {
+            "title": "Adapter",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "adapter",
+          "version"
+        ],
+        "title": "EngineInfo",
+        "type": "object"
+      },
+      "Explain": {
+        "additionalProperties": false,
+        "properties": {
+          "dialect": {
+            "const": "postgres",
+            "title": "Dialect",
+            "type": "string"
+          },
+          "semantic_refs": {
+            "items": {
+              "$ref": "#/$defs/SemanticRef"
+            },
+            "title": "Semantic Refs",
+            "type": "array"
+          },
+          "sql": {
+            "title": "Sql",
+            "type": "string"
+          },
+          "tables": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tables",
+            "type": "array"
+          },
+          "trust": {
+            "$ref": "#/$defs/Trust"
+          },
+          "verified_query": {
+            "title": "Verified Query",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sql",
+          "dialect",
+          "tables",
+          "semantic_refs",
+          "verified_query",
+          "trust"
+        ],
+        "title": "Explain",
+        "type": "object"
+      },
+      "Governance": {
+        "additionalProperties": false,
+        "properties": {
+          "executed_as": {
+            "title": "Executed As",
+            "type": "string"
+          },
+          "masked_columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Masked Columns",
+            "type": "array"
+          },
+          "read_only": {
+            "const": true,
+            "default": true,
+            "title": "Read Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "executed_as"
+        ],
+        "title": "Governance",
+        "type": "object"
+      },
+      "ReasonCode": {
+        "description": "A fixed enumeration: the only explanation the gateway ever gives.",
+        "enum": [
+          "invalid_request",
+          "source_forbidden",
+          "not_in_data",
+          "out_of_scope",
+          "ambiguous_term",
+          "ambiguous_metric",
+          "validation_failed",
+          "timeout",
+          "feature_disabled",
+          "internal"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/$defs/Column"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "row_count",
+          "truncated"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
+      "SemanticRef": {
+        "additionalProperties": false,
+        "properties": {
+          "certified": {
+            "title": "Certified",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "metric",
+              "dimension",
+              "entity"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "certified"
+        ],
+        "title": "SemanticRef",
+        "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "ok",
+          "no_answer",
+          "needs_clarification",
+          "denied",
+          "disabled",
+          "error"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "Trust": {
+        "description": "Amendment A1: certified for verified queries and metrics, exploratory for `ask`.",
+        "enum": [
+          "certified",
+          "exploratory"
+        ],
+        "title": "Trust",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "The answer to `ask` and `query_metric`.",
+    "properties": {
+      "clarify": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Clarify"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "contract_version": {
+        "const": "1.1",
+        "default": "1.1",
+        "title": "Contract Version",
+        "type": "string"
+      },
+      "engine": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/EngineInfo"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "explain": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Explain"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "governance": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Governance"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "query_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Query Id"
+      },
+      "reason_code": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ReasonCode"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "result": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Result"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "source_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Source Id"
+      },
+      "status": {
+        "$ref": "#/$defs/Status"
+      },
+      "timing_ms": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Timing Ms"
+      }
+    },
+    "required": [
+      "status"
+    ],
+    "title": "Envelope",
+    "type": "object"
+  },
+  "ErrorResponse": {
+    "$defs": {
+      "ReasonCode": {
+        "description": "A fixed enumeration: the only explanation the gateway ever gives.",
+        "enum": [
+          "invalid_request",
+          "source_forbidden",
+          "not_in_data",
+          "out_of_scope",
+          "ambiguous_term",
+          "ambiguous_metric",
+          "validation_failed",
+          "timeout",
+          "feature_disabled",
+          "internal"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "Status": {
+        "enum": [
+          "ok",
+          "no_answer",
+          "needs_clarification",
+          "denied",
+          "disabled",
+          "error"
+        ],
+        "title": "Status",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "A refused request: only a status and a reason code, never the input echoed back.",
+    "properties": {
+      "contract_version": {
+        "const": "1.1",
+        "default": "1.1",
+        "title": "Contract Version",
+        "type": "string"
+      },
+      "reason_code": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ReasonCode"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "status": {
+        "$ref": "#/$defs/Status"
+      }
+    },
+    "required": [
+      "status"
+    ],
+    "title": "ErrorResponse",
+    "type": "object"
+  },
+  "QueryMetricRequest": {
+    "$defs": {
+      "FilterOp": {
+        "description": "Amendment A5: a closed set; values are typed and escaped by the gateway.",
+        "enum": [
+          "eq",
+          "ne",
+          "in",
+          "not_in",
+          "lt",
+          "lte",
+          "gt",
+          "gte",
+          "between"
+        ],
+        "title": "FilterOp",
+        "type": "string"
+      },
+      "MetricFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "dimension": {
+            "pattern": "^[a-z][a-z0-9_.]{0,99}$",
+            "title": "Dimension",
+            "type": "string"
+          },
+          "op": {
+            "$ref": "#/$defs/FilterOp"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "maxItems": 50,
+                "type": "array"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "dimension",
+          "op",
+          "value"
+        ],
+        "title": "MetricFilter",
+        "type": "object"
+      },
+      "TimeRange": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "TimeRange",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "dimensions": {
+        "items": {
+          "pattern": "^[a-z][a-z0-9_.]{0,99}$",
+          "type": "string"
+        },
+        "maxItems": 4,
+        "title": "Dimensions",
+        "type": "array"
+      },
+      "filters": {
+        "items": {
+          "$ref": "#/$defs/MetricFilter"
+        },
+        "maxItems": 6,
+        "title": "Filters",
+        "type": "array"
+      },
+      "limit": {
+        "default": 20,
+        "maximum": 50,
+        "minimum": 1,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "metric": {
+        "pattern": "^[a-z][a-z0-9_.]{0,99}$",
+        "title": "Metric",
+        "type": "string"
+      },
+      "source_id": {
+        "pattern": "^[a-z][a-z0-9_]{0,62}$",
+        "title": "Source Id",
+        "type": "string"
+      },
+      "time_grain": {
+        "anyOf": [
+          {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Time Grain"
+      },
+      "time_range": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TimeRange"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      }
+    },
+    "required": [
+      "source_id",
+      "metric"
+    ],
+    "title": "QueryMetricRequest",
+    "type": "object"
+  },
+  "SearchSemanticsRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "default": 5,
+        "maximum": 10,
+        "minimum": 1,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "query": {
+        "maxLength": 200,
+        "minLength": 1,
+        "title": "Query",
+        "type": "string"
+      },
+      "source_id": {
+        "pattern": "^[a-z][a-z0-9_]{0,62}$",
+        "title": "Source Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "source_id",
+      "query"
+    ],
+    "title": "SearchSemanticsRequest",
+    "type": "object"
+  },
+  "SemanticSearchResult": {
+    "$defs": {
+      "ReasonCode": {
+        "description": "A fixed enumeration: the only explanation the gateway ever gives.",
+        "enum": [
+          "invalid_request",
+          "source_forbidden",
+          "not_in_data",
+          "out_of_scope",
+          "ambiguous_term",
+          "ambiguous_metric",
+          "validation_failed",
+          "timeout",
+          "feature_disabled",
+          "internal"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "SemanticTerm": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "metric",
+              "dimension",
+              "entity"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "synonyms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Synonyms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "definition"
+        ],
+        "title": "SemanticTerm",
+        "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "ok",
+          "no_answer",
+          "needs_clarification",
+          "denied",
+          "disabled",
+          "error"
+        ],
+        "title": "Status",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "contract_version": {
+        "const": "1.1",
+        "default": "1.1",
+        "title": "Contract Version",
+        "type": "string"
+      },
+      "reason_code": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ReasonCode"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "status": {
+        "$ref": "#/$defs/Status"
+      },
+      "terms": {
+        "items": {
+          "$ref": "#/$defs/SemanticTerm"
+        },
+        "title": "Terms",
+        "type": "array"
+      }
+    },
+    "required": [
+      "status"
+    ],
+    "title": "SemanticSearchResult",
+    "type": "object"
+  },
+  "SourceList": {
+    "$defs": {
+      "ReasonCode": {
+        "description": "A fixed enumeration: the only explanation the gateway ever gives.",
+        "enum": [
+          "invalid_request",
+          "source_forbidden",
+          "not_in_data",
+          "out_of_scope",
+          "ambiguous_term",
+          "ambiguous_metric",
+          "validation_failed",
+          "timeout",
+          "feature_disabled",
+          "internal"
+        ],
+        "title": "ReasonCode",
+        "type": "string"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "enum": [
+                "ask",
+                "metrics"
+              ],
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "title",
+          "description",
+          "capabilities"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "ok",
+          "no_answer",
+          "needs_clarification",
+          "denied",
+          "disabled",
+          "error"
+        ],
+        "title": "Status",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "contract_version": {
+        "const": "1.1",
+        "default": "1.1",
+        "title": "Contract Version",
+        "type": "string"
+      },
+      "reason_code": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ReasonCode"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "sources": {
+        "items": {
+          "$ref": "#/$defs/Source"
+        },
+        "title": "Sources",
+        "type": "array"
+      },
+      "status": {
+        "$ref": "#/$defs/Status"
+      }
+    },
+    "required": [
+      "status"
+    ],
+    "title": "SourceList",
+    "type": "object"
+  }
+}

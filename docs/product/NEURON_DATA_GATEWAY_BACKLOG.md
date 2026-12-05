@@ -269,6 +269,10 @@ before the evaluation.
 - The feature is off by default; nothing in this epic changes behaviour for a deployment that
   does not set `APP_DATA_GATEWAY_URL`.
 - Acme's question set is frozen before any engine runs on it; no story tunes against it.
+- No code that reads a source or connects to a database (DG-01.07 onwards) merges before
+  DG-01.05: until then the gateway's `/v1` routes have no authentication (security review of
+  DG-01.03). Once DG-01.05 lands, the gateway refuses to start in staging or production without
+  its authentication configured.
 
 **Order.** DG-01.01 and DG-01.02 first (data and boundaries). Then the gateway core in parallel
 tracks: identity (01.04, 01.05), execution (01.06, 01.07), semantics and engine (01.08, 01.09,
@@ -395,8 +399,9 @@ contract's four operations, so that the rest of the epic has a place to land.
   `APP_DATA_GATEWAY_`), read only in `config/` or the gateway's settings module.
 - HTTP JSON operations for contract 1.1: `list_sources`, `search_semantics`, `ask`,
   `query_metric`. Argument caps as in C2. `query_metric` returns `status: disabled` until DG-E02.
-- Health and readiness endpoints. A Compose service in the reference stack, off unless enabled;
-  a Dockerfile target.
+- Health and readiness endpoints. A Compose service in the reference stack, off unless enabled.
+  It reuses the API image with its own command, as `neuron-worker` does, so no new Dockerfile
+  target is needed.
 - Every response is the C2 envelope; a disabled source or engine is `status: disabled`, not a
   transport error.
 
@@ -409,9 +414,9 @@ contract's four operations, so that the rest of the epic has a place to land.
 
 **Technical tasks**
 
-- [ ] Entry point, settings, app factory, health.
-- [ ] Contract models (Pydantic) for requests and the envelope; a contract snapshot test.
-- [ ] Compose service and Dockerfile target.
+- [x] Entry point, settings, app factory, health.
+- [x] Contract models (Pydantic) for requests and the envelope; a contract snapshot test.
+- [x] Compose service (reusing the API image).
 
 ### DG-01.04 Identity assertion minted by Neuron (#681)
 
@@ -519,6 +524,8 @@ data login, so that the database, not the model, decides what a user may see.
   statement_timeout` immediately before the statement; run the validated statement; fetch at most
   `max_rows + 1`; `ROLLBACK`.
 - Only validated statements reach the executor (type-enforced).
+- Credentials are `SecretStr` and come from the gateway's own environment, never a shared `.env`.
+- `/health/ready` checks that every configured source is reachable.
 
 **Acceptance criteria**
 
