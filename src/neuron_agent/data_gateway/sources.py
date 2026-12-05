@@ -71,6 +71,9 @@ class SourceConfig(BaseModel):
         names = [*self.roles.values(), *self.logins, *self.logins.values()]
         if any(not _is_name(n) for n in names) or any(not _is_table(t) for t in self.tables):
             raise ValueError("role, login and table names must be plain lower-case identifiers")
+        # Secret files are named `<source_id>__<login>`: `__` inside either could collide.
+        if "__" in self.source_id or any("__" in login for login in self.logins.values()):
+            raise ValueError("source ids and logins must not contain '__'")
         if self.database is not None:
             missing = set(self.roles.values()) - set(self.logins)
             if missing or not self.tables:

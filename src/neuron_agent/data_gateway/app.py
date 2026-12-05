@@ -94,6 +94,11 @@ def _executors(
     for source in sources.values():
         if source.database is None:
             continue
+        if settings.env in {"staging", "production"} and source.database.sslmode in {
+            "disable",
+            "require",
+        }:
+            raise ValueError(f"source {source.source_id} must verify the database's certificate")
         passwords = {}
         for login in set(source.logins.values()):
             password = settings.login_password(source.source_id, login)

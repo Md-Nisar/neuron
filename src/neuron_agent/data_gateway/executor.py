@@ -4,14 +4,19 @@
 """Runs validated SQL read-only under the caller's own data login (ADR 0016 decisions 3, 5).
 
 Per statement: connect as the mapped data role's login; `BEGIN READ ONLY`; `SET LOCAL ROLE`
-to that data role; `SET LOCAL standard_conforming_strings` (the validator parses strings that
-way); `SET LOCAL statement_timeout` immediately before the statement; run it; fetch at most
-`max_rows + 1` rows and a bounded number of bytes; `ROLLBACK`. The database, not the model,
+to that data role; `SET LOCAL search_path` and `standard_conforming_strings` (the validator
+parses strings that way); `SET LOCAL statement_timeout` immediately before the statement; run
+it through a server-side cursor, which refuses more than one statement and streams rows; fetch
+at most `max_rows + 1` rows and a bounded number of bytes; `ROLLBACK`. Connections per source
+are bounded, and a stalled connection is cut by TCP timeouts. The database, not the model,
 decides what the role sees: row-level security is forced on every table (decision 5).
 """
 
 from __future__ import annotations
 
+import contextlib
+import threading
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -25,11 +30,15 @@ from neuron_agent.data_gateway.sources import SourceConfig
 from neuron_agent.data_gateway.validator import ValidatedSql
 
 MAX_BYTES = 256 * 1024
+MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5
+_WAIT_FOR_CONNECTION = 5.0
+_READY_CACHE_SECONDS = 10.0
 
 
 class ExecutionFailed(Exception):
-    """The statement did not run; deliberately carries no database detail for the caller."""
+    """The statement did not run. Carries no database detail: the cause is chained for the
+    audit log only, and never reaches a caller."""
 
 
 class ExecutionTimeout(ExecutionFailed):
@@ -53,8 +62,12 @@ class Executor:
         self._source = source
         self._database = source.database
         self._passwords = dict(passwords)
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._ready: tuple[float, bool] | None = None
+        self._ready_lock = threading.Lock()
 
     def _connect(self, login: str) -> psycopg.Connection[tuple[Any, ...]]:
+        timeout = self._source.statement_timeout_ms
         conninfo = make_conninfo(
             host=self._database.host,
             port=self._database.port,
@@ -63,6 +76,12 @@ class Executor:
             user=login,
             password=self._passwords[login].get_secret_value(),
             connect_timeout=_CONNECT_TIMEOUT,
+            keepalives=1,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=3,
+            tcp_user_timeout=timeout + 10_000,
+            options=f"-c idle_in_transaction_session_timeout={timeout * 2}",
             application_name="neuron-data-gateway",
         )
         return psycopg.connect(conninfo)
@@ -70,22 +89,30 @@ class Executor:
     def run(
         self, statement: ValidatedSql, *, role: str, max_rows: int, max_bytes: int = MAX_BYTES
     ) -> Rows:
-        if not isinstance(statement, ValidatedSql):  # the type is the rule; check it anyway
-            raise TypeError("only validated SQL runs")
+        if not isinstance(statement, ValidatedSql) or not statement.made_for(
+            self._source.source_id
+        ):
+            raise TypeError("only SQL validated for this source runs")
         login = self._source.logins.get(role)
         if login is None:
-            raise ExecutionFailed("no login for the data role")
+            raise ExecutionFailed
+        if not self._slots.acquire(timeout=_WAIT_FOR_CONNECTION):
+            raise ExecutionFailed
         try:
             with self._connect(login) as conn:
                 conn.read_only = True  # the first statement opens `BEGIN READ ONLY`
                 try:
                     return self._fetch(conn, statement, role, max_rows, max_bytes)
                 finally:
-                    conn.rollback()
+                    # A failed rollback must not hide why the statement failed.
+                    with contextlib.suppress(psycopg.Error):
+                        conn.rollback()
         except psycopg.errors.QueryCanceled as exc:
             raise ExecutionTimeout from exc
         except psycopg.Error as exc:
-            raise ExecutionFailed(type(exc).__name__) from exc
+            raise ExecutionFailed from exc
+        finally:
+            self._slots.release()
 
     def _fetch(
         self,
@@ -96,29 +123,44 @@ class Executor:
         max_bytes: int,
     ) -> Rows:
         timeout = self._source.statement_timeout_ms
-        with conn.cursor() as cur:
-            cur.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
-            cur.execute("SET LOCAL standard_conforming_strings = on")
-            cur.execute(sql.SQL("SET LOCAL statement_timeout = {}").format(sql.Literal(timeout)))
-            # Bytes and no parameters: the text runs exactly as validated, `%` included.
-            cur.execute(statement.sql.encode(), prepare=False)
+        _set_role(conn, role)
+        conn.execute("SET LOCAL search_path = pg_catalog, pg_temp")
+        conn.execute("SET LOCAL standard_conforming_strings = on")
+        conn.execute(sql.SQL("SET LOCAL statement_timeout = {}").format(sql.Literal(timeout)))
+        # A server-side cursor: `DECLARE ... CURSOR FOR` takes exactly one query, and rows
+        # stream, so memory stays bounded. Bytes and no parameters: the text runs as validated.
+        with conn.cursor(name="gateway") as cur:
+            cur.execute(statement.sql.encode())
             columns = [column.name for column in cur.description or []]
             rows: list[tuple[Any, ...]] = []
             size = 0
             for row in cur.fetchmany(max_rows + 1):
-                size += sum(len(str(value)) for value in row)
+                size += sum(len(str(value).encode()) for value in row)
                 if size > max_bytes:
                     return Rows(columns, rows, truncated=True)
                 rows.append(row)
         return Rows(columns, rows[:max_rows], truncated=len(rows) > max_rows)
 
     def reachable(self) -> bool:
-        """Whether every login can connect and run a trivial query."""
+        """Whether every login can connect and take its data role. Cached briefly, since an
+        unauthenticated probe must not open connections on every call."""
+        with self._ready_lock:
+            now = time.monotonic()
+            if self._ready is None or now - self._ready[0] > _READY_CACHE_SECONDS:
+                self._ready = (now, self._check_logins())
+            return self._ready[1]
+
+    def _check_logins(self) -> bool:
         try:
-            for login in sorted(set(self._source.logins.values())):
+            for role, login in sorted(self._source.logins.items()):
                 with self._connect(login) as conn:
+                    _set_role(conn, role)
                     conn.execute("SELECT 1")
                     conn.rollback()
         except psycopg.Error:
             return False
         return True
+
+
+def _set_role(conn: psycopg.Connection[tuple[Any, ...]], role: str) -> None:
+    conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))

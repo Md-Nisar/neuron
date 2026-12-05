@@ -49,14 +49,14 @@ def executor(acme: tuple[str, str]) -> Executor:  # noqa: F811
 
 def _validated(text: str, source: SourceConfig | None = None) -> validator.ValidatedSql:
     catalog = (source or load_sources(REGISTRY)["acme"]).catalog()
-    verdict = validator.validate(text, catalog, max_rows=50)
+    verdict = validator.validate(text, catalog, max_rows=50, source_id="acme")
     assert verdict.statement is not None, verdict.reason
     return verdict.statement
 
 
 def _bypassing_the_validator(text: str) -> validator.ValidatedSql:
     """Only a test may do this: it proves the database holds when the validator does not."""
-    return validator.ValidatedSql(text, validator._ONLY_THE_VALIDATOR)
+    return validator.ValidatedSql(text, "acme", validator._mac("acme", text))
 
 
 def _counts(executor: Executor, role: str) -> dict[str, int]:
@@ -82,6 +82,7 @@ def test_each_acme_user_sees_only_their_scope(executor: Executor) -> None:
         "SET TRANSACTION READ WRITE; DELETE FROM acme.complaints",
         "SELECT set_config('statement_timeout', '0', false)",
         "RESET ROLE; SELECT COUNT(*) FROM acme.complaints",
+        "SELECT 1; SELECT 2",  # a server-side cursor takes exactly one statement
     ],
 )
 def test_a_statement_that_bypasses_the_validator_is_refused_by_the_database(

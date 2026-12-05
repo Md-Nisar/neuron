@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
@@ -13,7 +14,7 @@ from tests.data_gateway_support import ACME, gateway
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import validator
 from neuron_agent.data_gateway.app import create_app
-from neuron_agent.data_gateway.executor import Executor
+from neuron_agent.data_gateway.executor import ExecutionTimeout, Executor
 from neuron_agent.data_gateway.sources import Egress, SourceConfig, load_sources
 
 REGISTRY = Path(__file__).resolve().parents[2] / "deploy" / "acme" / "sources.json"
@@ -58,6 +59,8 @@ def test_the_shipped_acme_registry_loads_with_safe_defaults() -> None:
         {"statement_timeout_ms": 0},
         {"egress": "everything"},
         {"password": "in the file"},
+        {"source_id": "a__b"},  # secret files are `<source_id>__<login>`
+        {"logins": {"acme_analyst": "b__c"}},
     ],
 )
 def test_incomplete_or_unsafe_sources_are_refused(changes: dict[str, Any]) -> None:
@@ -83,13 +86,123 @@ def test_a_connected_source_without_a_password_stops_the_start() -> None:
         create_app(_settings(), sources={"acme": source})
 
 
-def test_only_the_validator_makes_validated_sql() -> None:
+@pytest.mark.parametrize("sslmode", ["disable", "require"])
+def test_production_sources_must_verify_the_database_certificate(
+    sslmode: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv("APP_DATA_GATEWAY_ENV", "production")
+    (tmp_path / "acme__acme_login_analyst").write_text("x")
+    source = SourceConfig.model_validate(_connected(database={**DATABASE, "sslmode": sslmode}))
+    settings = _settings(
+        secrets_dir=tmp_path,
+        service_token="s" * 32,
+        assertion_issuer="https://neuron.example.test",
+        assertion_jwks_url="https://neuron.example.test/.well-known/jwks.json",
+    )
+    with pytest.raises(ValueError, match="certificate"):
+        create_app(settings, sources={"acme": source})
+
+
+def _statement(source_id: str = "acme") -> validator.ValidatedSql:
+    catalog = SourceConfig.model_validate(_connected()).catalog()
+    verdict = validator.validate(
+        "SELECT complaint_id FROM acme.complaints", catalog, max_rows=5, source_id=source_id
+    )
+    assert verdict.statement is not None
+    return verdict.statement
+
+
+def test_only_the_validator_makes_validated_sql_for_one_source() -> None:
     with pytest.raises(TypeError):
-        validator.ValidatedSql("DELETE FROM acme.complaints", object())
-    source = SourceConfig.model_validate(_connected())
-    executor = Executor(source, {"acme_login_analyst": SecretStr("x")})
-    with pytest.raises(TypeError):
-        executor.run("SELECT 1", role="acme_analyst", max_rows=1)  # type: ignore[arg-type]
+        validator.ValidatedSql("DELETE FROM acme.complaints", "acme", b"forged")
+    executor = Executor(
+        SourceConfig.model_validate(_connected()), {"acme_login_analyst": SecretStr("x")}
+    )
+    altered = _statement()
+    altered.sql = "DELETE FROM acme.complaints"
+    for statement in ("SELECT 1", _statement("payroll"), altered):
+        with pytest.raises(TypeError):
+            executor.run(statement, role="acme_analyst", max_rows=1)  # type: ignore[arg-type]
+
+
+class _Conn:
+    """Records what the executor sends, in order."""
+
+    def __init__(self, fail_on: str | None = None) -> None:
+        self.sent: list[str] = []
+        self.read_only = False
+        self.fail_on = fail_on
+
+    def __enter__(self) -> _Conn:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.sent.append("CLOSE")
+
+    def execute(self, query: Any) -> None:
+        text = query if isinstance(query, str) else query.as_string()
+        self.sent.append(text)
+
+    def cursor(self, name: str) -> _Conn:
+        self.sent.append(f"CURSOR {name}")
+        return self
+
+    def fetchmany(self, size: int) -> list[tuple[int]]:
+        return [(n,) for n in range(size)]
+
+    description = [type("D", (), {"name": "complaint_id"})()]
+
+    def rollback(self) -> None:
+        self.sent.append("ROLLBACK")
+
+
+def _recording(monkeypatch: pytest.MonkeyPatch, conn: _Conn) -> Executor:
+    executor = Executor(
+        SourceConfig.model_validate(_connected()), {"acme_login_analyst": SecretStr("x")}
+    )
+    monkeypatch.setattr(executor, "_connect", lambda login: conn)
+    original = conn.execute
+
+    def execute(query: Any) -> None:
+        if isinstance(query, bytes):
+            conn.sent.append("STATEMENT")
+            if conn.fail_on == "statement":
+                raise psycopg.errors.QueryCanceled()
+            return
+        original(query)
+
+    monkeypatch.setattr(conn, "execute", execute)
+    return executor
+
+
+def test_the_transaction_sequence_and_rollback_on_every_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    conn = _Conn()
+    rows = _recording(monkeypatch, conn).run(_statement(), role="acme_analyst", max_rows=3)
+    assert conn.read_only
+    assert conn.sent == [
+        'SET LOCAL ROLE "acme_analyst"',
+        "SET LOCAL search_path = pg_catalog, pg_temp",
+        "SET LOCAL standard_conforming_strings = on",
+        "SET LOCAL statement_timeout = 10000",
+        "CURSOR gateway",
+        "STATEMENT",
+        "CLOSE",  # the cursor
+        "ROLLBACK",
+        "CLOSE",  # the connection
+    ]
+    assert (len(rows.rows), rows.truncated) == (3, True)
+    capped = _Conn()
+    small = _recording(monkeypatch, capped).run(
+        _statement(), role="acme_analyst", max_rows=50, max_bytes=3
+    )
+    assert small.truncated and "ROLLBACK" in capped.sent
+    slow = _Conn(fail_on="statement")
+    with pytest.raises(ExecutionTimeout):
+        _recording(monkeypatch, slow).run(_statement(), role="acme_analyst", max_rows=3)
+    assert slow.sent[-2:] == ["ROLLBACK", "CLOSE"]
 
 
 def test_an_executor_needs_a_database_and_every_password() -> None:

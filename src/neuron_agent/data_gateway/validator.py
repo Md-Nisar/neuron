@@ -21,6 +21,9 @@ are for the audit log only: callers get `validation_failed`.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -149,19 +152,28 @@ class Catalog:
         return dict(nested)
 
 
-@dataclass(frozen=True)
+_KEY = secrets.token_bytes(32)  # per process: a statement validated here runs only here
+
+
+def _mac(source_id: str, text: str) -> bytes:
+    return hmac.new(_KEY, f"{source_id}\0{text}".encode(), hashlib.sha256).digest()
+
+
 class ValidatedSql:
-    """SQL this module passed. The executor accepts nothing else (DG-01.07)."""
+    """SQL this module passed for one source. The executor runs nothing else (DG-01.07): a
+    changed text, or a statement validated for another source, fails `made_for`."""
 
-    sql: str
-    _token: object = field(repr=False, compare=False)
+    __slots__ = ("_mac", "source_id", "sql")
 
-    def __post_init__(self) -> None:
-        if self._token is not _ONLY_THE_VALIDATOR:
+    def __init__(self, sql: str, source_id: str, mac: bytes) -> None:
+        if not hmac.compare_digest(mac, _mac(source_id, sql)):
             raise TypeError("only the validator creates ValidatedSql")
+        self.sql, self.source_id, self._mac = sql, source_id, mac
 
-
-_ONLY_THE_VALIDATOR = object()
+    def made_for(self, source_id: str) -> bool:
+        return self.source_id == source_id and hmac.compare_digest(
+            self._mac, _mac(source_id, self.sql)
+        )
 
 
 @dataclass(frozen=True)
@@ -208,10 +220,12 @@ def _table_name(table: exp.Table) -> str:
     return ".".join(_fold(p) for p in parts if isinstance(p, exp.Identifier))
 
 
-def validate(sql: str, catalog: Catalog, *, max_rows: int) -> Verdict:
-    """The SQL to run, re-emitted and limited, or why it was refused."""
+def validate(sql: str, catalog: Catalog, *, max_rows: int, source_id: str = "") -> Verdict:
+    """The SQL to run on `source_id`, re-emitted and limited, or why it was refused."""
     if len(sql) > MAX_SQL_CHARS:
         return _reject(Rejection.TOO_LONG)
+    if "\0" in sql:  # libpq would cut the text at a NUL
+        return _reject(Rejection.PARSE, "NUL")
     try:
         statements = [s for s in sqlglot.parse(sql, read=DIALECT) if s is not None]
     except (SqlglotError, RecursionError) as exc:
@@ -222,12 +236,12 @@ def validate(sql: str, catalog: Catalog, *, max_rows: int) -> Verdict:
     if not isinstance(tree, exp.Query):
         return _reject(Rejection.NOT_READ_QUERY, type(tree).__name__)
     try:
-        return _checked(tree, catalog, max_rows)
+        return _checked(tree, catalog, max_rows, source_id)
     except Exception as exc:  # noqa: BLE001 - any surprise from the parser fails closed
         return _reject(Rejection.INTERNAL, type(exc).__name__)
 
 
-def _checked(tree: exp.Query, catalog: Catalog, max_rows: int) -> Verdict:
+def _checked(tree: exp.Query, catalog: Catalog, max_rows: int, source_id: str) -> Verdict:
     refused = _check_nodes(tree) or _check_tables(tree, catalog)
     if refused:
         return refused
@@ -244,7 +258,7 @@ def _checked(tree: exp.Query, catalog: Catalog, max_rows: int) -> Verdict:
     if refused:
         return refused
     emitted = _limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False)
-    return Verdict(statement=ValidatedSql(emitted, _ONLY_THE_VALIDATOR))
+    return Verdict(statement=ValidatedSql(emitted, source_id, _mac(source_id, emitted)))
 
 
 def _check_nodes(tree: exp.Expr) -> Verdict | None:

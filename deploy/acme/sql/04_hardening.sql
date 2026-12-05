@@ -31,6 +31,8 @@ BEGIN
     EXECUTE format('GRANT %I TO %I', 'acme_' || r, 'acme_login_' || r);
     EXECUTE format('ALTER ROLE %I SET default_transaction_read_only = on', 'acme_login_' || r);
     EXECUTE format('ALTER ROLE %I SET statement_timeout = %L', 'acme_login_' || r, '15s');
+    -- Above the gateway's 8 connections per source (executor.py, MAX_CONNECTIONS).
+    EXECUTE format('ALTER ROLE %I CONNECTION LIMIT 10', 'acme_login_' || r);
   END LOOP;
 END $$;
 
