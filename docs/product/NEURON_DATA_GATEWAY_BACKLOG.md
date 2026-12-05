@@ -443,9 +443,9 @@ my data permissions apply and my token is never forwarded.
 
 **Technical tasks**
 
-- [ ] Key setting and JWKS route (`security/`).
-- [ ] Minting helper; key rotation test through JWKS.
-- [ ] Leak scan extended.
+- [x] Key setting and JWKS route (`security/`).
+- [x] Minting helper; key rotation test through JWKS.
+- [x] Leak scan extended.
 
 ### DG-01.05 Assertion verification, scopes and role mapping in the gateway (#682)
 
@@ -460,6 +460,10 @@ was not given.
 
 - Service token check, then the assertion: signature against the configured JWKS, audience,
   expiry, and a repeated `jti` refused (replay cache with the assertion's lifetime).
+- The verifier pins ES256 (refusing `none`, HS* and every other algorithm), selects the key by
+  `kid` from Neuron's `/.well-known/jwks.json`, requires every contract claim, and reads scopes
+  only from `scp` entries starting with `data:` or `tools:data_` (the handoff's
+  `tools:mcp.data.` prefix is superseded by ADR 0016 decision 2).
 - Source access needs `data:source.<source_id>`. The role comes from gateway configuration mapping
   `data:role.<name>` scopes to a database role per source. No mapping means `denied`; there is no
   default role; more than one mapped role for a source means `denied` too.
