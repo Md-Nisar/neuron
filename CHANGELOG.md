@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Fix: a model fallback that a hung default model never reached. With the default timeouts, one model call to a hung model takes 60 s x 3 attempts, longer than the 120 s run, so `APP_FALLBACK_MODELS` never answered; and each model call of a run tried the hung model first again. Start-up now refuses a fallback list unless `APP_REQUEST_TIMEOUT_SECONDS` x (`APP_PROVIDER_MAX_RETRIES` + 1) is under `APP_RUN_TIMEOUT_SECONDS`, and a default model that failed is skipped for 60 s (logged as `primary_skipped`). Only failures that hit every caller start the skip (timeouts, connection errors, 5xx, 429, 404, a rejected key); a request's own invalid input or a bad structured answer does not. Checked live with a primary that never answers and Nemotron 3.5 Super as the fallback: at 20 s and one retry, the first run answered in 46 s and the next in 3 s; before, both timed out at 120 s.
+
 Eval: ADR 0017's plan-and-verify path was prototyped and is on hold (RAG-11.05). It scored 4 of 14 multi-hop questions, 7 deciding each step in turn, while the unchanged tool loop on Nemotron 3.5 Super scored 12 of 14 (Ultra: 0.548). Over three trials Super stays ahead on multi-hop (0.786) but falls behind on follow-ups (0.658 against 0.868: false abstentions and wrong sources, not missing citations) and is over every RAG-14.01 budget, so Ultra stays the default (`docs/releases/rag-11.05-plan-prototype.md`).
 
 Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
