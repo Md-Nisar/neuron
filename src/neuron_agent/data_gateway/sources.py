@@ -1,21 +1,52 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
 
-"""Source configuration and role mapping (ADR 0016 decision 3; DG-01.05).
+"""The source registry (ADR 0016 decisions 3, 5 and 8; DG-01.05, DG-01.07).
 
 A JSON file names each source and maps `data:role.<name>` scopes to the database role a query
 runs as. A caller needs `data:source.<id>`, and exactly one mapped role; there is no default
-role. Connection details arrive with the executor (DG-01.07).
+role. For a connected source it also names the database, each data role's own login (decision
+5), the tables and their column tags the validator enforces, and the egress policy (decision 8).
+Passwords never appear here: they come from the gateway's own environment or secret files.
 """
 
 from __future__ import annotations
 
 import json
+import re
+from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from neuron_agent.data_gateway.validator import Catalog, Column, PiiPolicy, Tag
 
 _NAME = r"^[a-z][a-z0-9_]{0,62}$"
+_TABLE = r"^[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$"
+
+
+class Egress(StrEnum):
+    """What an engine may send the model (decision 8)."""
+
+    SCHEMA_ONLY = "schema_only"
+    SAMPLE_VALUES = "sample_values"
+
+
+class ColumnConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: str = Field(min_length=1, max_length=64)
+    tag: Tag | None = None
+
+
+class DatabaseConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(default=5432, ge=1, le=65_535)
+    dbname: str = Field(pattern=_NAME)
+    sslmode: Literal["disable", "require", "verify-ca", "verify-full"] = "verify-full"
 
 
 class SourceConfig(BaseModel):
@@ -26,6 +57,34 @@ class SourceConfig(BaseModel):
     description: str = Field(max_length=500)
     # `data:role.<name>` -> database role.
     roles: dict[str, str] = Field(default_factory=dict)
+    # Unset: the source is listed but nothing runs on it.
+    database: DatabaseConfig | None = None
+    # Database role -> its own login, a member of that role only (decision 5).
+    logins: dict[str, str] = Field(default_factory=dict)
+    tables: dict[str, dict[str, ColumnConfig]] = Field(default_factory=dict)
+    pii: PiiPolicy = PiiPolicy.DENY
+    egress: Egress = Egress.SCHEMA_ONLY
+    statement_timeout_ms: int = Field(default=10_000, ge=100, le=60_000)
+
+    @model_validator(mode="after")
+    def _connected_sources_are_complete(self) -> SourceConfig:
+        names = [*self.roles.values(), *self.logins, *self.logins.values()]
+        if any(not _is_name(n) for n in names) or any(not _is_table(t) for t in self.tables):
+            raise ValueError("role, login and table names must be plain lower-case identifiers")
+        if self.database is not None:
+            missing = set(self.roles.values()) - set(self.logins)
+            if missing or not self.tables:
+                raise ValueError("a connected source needs a login per data role and its tables")
+        return self
+
+    def catalog(self) -> Catalog:
+        return Catalog(
+            tables={
+                table: {name: Column(c.type, c.tag) for name, c in columns.items()}
+                for table, columns in self.tables.items()
+            },
+            pii=self.pii,
+        )
 
 
 class SourcesFile(BaseModel):
@@ -42,6 +101,14 @@ def load_sources(path: Path | None) -> dict[str, SourceConfig]:
     if len(sources) != len(parsed.sources):
         raise ValueError("source ids must be unique")
     return sources
+
+
+def _is_name(value: str) -> bool:
+    return re.fullmatch(_NAME, value) is not None
+
+
+def _is_table(value: str) -> bool:
+    return re.fullmatch(_TABLE, value) is not None
 
 
 def can_use(scopes: frozenset[str], source: SourceConfig) -> bool:

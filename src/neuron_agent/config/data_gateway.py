@@ -49,11 +49,22 @@ class DataGatewaySettings(BaseSettings):
     jwks_cache_seconds: int = Field(default=300, ge=1, le=86_400)
     # Sources and the data roles each scope maps to (a JSON file; `data_gateway/sources.py`).
     sources_file: Path | None = None
+    # Data-role login passwords (DG-01.07): one file `<source_id>__<login>` per login in this
+    # directory, a mounted secret. Never in an environment variable or a `.env` file, which
+    # Neuron's API process could share.
+    secrets_dir: Path | None = None
 
     @field_validator("service_token", "assertion_issuer", "assertion_jwks_url", mode="before")
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    def login_password(self, source_id: str, login: str) -> SecretStr | None:
+        name = f"{source_id}__{login}"
+        if self.secrets_dir is not None and (self.secrets_dir / name).is_file():
+            value = (self.secrets_dir / name).read_text(encoding="utf-8").strip()
+            return SecretStr(value) if value else None
+        return None
 
     @property
     def auth_configured(self) -> bool:

@@ -555,9 +555,9 @@ data login, so that the database, not the model, decides what a user may see.
 
 **Technical tasks**
 
-- [ ] Registry and configuration loading.
-- [ ] Executor (`psycopg`, already a dependency, or justify otherwise).
-- [ ] Postgres tests: read-only, timeout, row cap, role scope.
+- [x] Registry and configuration loading.
+- [x] Executor (`psycopg`, already a dependency, or justify otherwise).
+- [x] Postgres tests: read-only, timeout, row cap, role scope.
 
 ### DG-01.08 Semantic store and Acme's Ossie model (#685)
 

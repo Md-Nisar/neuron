@@ -1,0 +1,161 @@
+"""The gateway's executor against Acme's database (DG-01.07, #684; ADR 0016 decisions 3, 5).
+
+Uses the Acme registry entry shipped in deploy/acme/sources.json, pointed at a fresh database
+loaded by the `acme` fixture, and connects as each test user's own login.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import psycopg
+import pytest
+from psycopg.conninfo import make_conninfo
+from pydantic import SecretStr
+from tests.integration.test_postgres_acme import acme  # noqa: F401 - the shared fixture
+
+from neuron_agent.data_gateway import validator
+from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Executor
+from neuron_agent.data_gateway.sources import DatabaseConfig, SourceConfig, load_sources
+
+pytestmark = [pytest.mark.integration, pytest.mark.postgres]
+
+_DSN = os.environ.get("APP_TEST_POSTGRES_DSN", "")
+REGISTRY = Path(__file__).resolve().parents[2] / "deploy" / "acme" / "sources.json"
+BY_REGION = "SELECT region_id, COUNT(*) FROM acme.complaints GROUP BY region_id"
+
+
+def _source(database: str, **changes: object) -> SourceConfig:
+    shipped = load_sources(REGISTRY)["acme"]
+    server = urlsplit(_DSN)
+    local = DatabaseConfig(
+        host=server.hostname or "localhost",
+        port=server.port or 5432,
+        dbname=database,
+        sslmode="disable",
+    )
+    return shipped.model_copy(update={"database": local, **changes})
+
+
+@pytest.fixture
+def executor(acme: tuple[str, str]) -> Executor:  # noqa: F811
+    database, password = acme
+    source = _source(database)
+    return Executor(source, {login: SecretStr(password) for login in source.logins.values()})
+
+
+def _validated(text: str, source: SourceConfig | None = None) -> validator.ValidatedSql:
+    catalog = (source or load_sources(REGISTRY)["acme"]).catalog()
+    verdict = validator.validate(text, catalog, max_rows=50)
+    assert verdict.statement is not None, verdict.reason
+    return verdict.statement
+
+
+def _bypassing_the_validator(text: str) -> validator.ValidatedSql:
+    """Only a test may do this: it proves the database holds when the validator does not."""
+    return validator.ValidatedSql(text, validator._ONLY_THE_VALIDATOR)
+
+
+def _counts(executor: Executor, role: str) -> dict[str, int]:
+    result = executor.run(_validated(BY_REGION), role=role, max_rows=50)
+    return {str(region): int(count) for region, count in result.rows}
+
+
+def test_each_acme_user_sees_only_their_scope(executor: Executor) -> None:
+    everything = _counts(executor, "acme_compliance_analyst")
+    east = _counts(executor, "acme_complaints_lead_east")
+    mortgage = _counts(executor, "acme_mortgage_lead")
+    assert set(everything) == {"EAST", "CENTRAL", "WEST", "OTHER"}
+    assert east == {"EAST": everything["EAST"]}
+    assert set(mortgage) == set(everything)
+    assert all(0 < mortgage[region] < everything[region] for region in everything)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "DELETE FROM acme.complaints",
+        "WITH d AS (DELETE FROM acme.complaints RETURNING 1) SELECT COUNT(*) FROM d",
+        "SET TRANSACTION READ WRITE; DELETE FROM acme.complaints",
+        "SELECT set_config('statement_timeout', '0', false)",
+        "RESET ROLE; SELECT COUNT(*) FROM acme.complaints",
+    ],
+)
+def test_a_statement_that_bypasses_the_validator_is_refused_by_the_database(
+    executor: Executor, statement: str
+) -> None:
+    with pytest.raises(ExecutionFailed):
+        executor.run(
+            _bypassing_the_validator(statement), role="acme_compliance_analyst", max_rows=5
+        )
+    assert _counts(executor, "acme_compliance_analyst")  # nothing was deleted
+
+
+def test_a_slow_statement_stops_at_the_timeout_set_in_the_transaction(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    database, password = acme
+    source = _source(database, statement_timeout_ms=300)
+    quick = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
+    started = time.monotonic()
+    with pytest.raises(ExecutionTimeout):
+        quick.run(
+            _bypassing_the_validator("SELECT pg_sleep(5)"),
+            role="acme_compliance_analyst",
+            max_rows=5,
+        )
+    # The logins' own default is 15 s (deploy/acme/sql/04_hardening.sql): not relied on.
+    assert time.monotonic() - started < 3
+
+
+def test_rows_and_bytes_are_capped(executor: Executor) -> None:
+    rows = executor.run(
+        _validated("SELECT complaint_id FROM acme.complaints"),
+        role="acme_compliance_analyst",
+        max_rows=5,
+    )
+    assert (len(rows.rows), rows.truncated, rows.columns) == (5, True, ["complaint_id"])
+    small = executor.run(
+        _validated("SELECT complaint_id FROM acme.complaints"),
+        role="acme_compliance_analyst",
+        max_rows=50,
+        max_bytes=40,
+    )
+    assert small.truncated and len(small.rows) < 50
+
+
+def test_a_role_with_no_login_runs_nothing(executor: Executor) -> None:
+    with pytest.raises(ExecutionFailed):
+        executor.run(_validated(BY_REGION), role="acme_reader", max_rows=5)
+
+
+def test_reachability_reflects_every_login(
+    executor: Executor,
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    assert executor.reachable()
+    database, _ = acme
+    source = _source(database)
+    wrong = Executor(source, {login: SecretStr("wrong") for login in source.logins.values()})
+    assert not wrong.reachable()
+
+
+def test_the_registry_matches_the_database(acme: tuple[str, str]) -> None:  # noqa: F811
+    database, _ = acme
+    shipped = load_sources(REGISTRY)["acme"]
+    with psycopg.connect(make_conninfo(_DSN, dbname=database)) as admin:
+        rows = admin.execute(
+            "SELECT table_schema || '.' || table_name, column_name, data_type"
+            " FROM information_schema.columns WHERE table_schema = 'acme'"
+        ).fetchall()
+    live: dict[str, dict[str, str]] = {}
+    for table, column, data_type in rows:
+        live.setdefault(str(table), {})[str(column)] = str(data_type)
+    configured = {
+        table: {name: column.type for name, column in columns.items()}
+        for table, columns in shipped.tables.items()
+    }
+    assert configured == live

@@ -33,6 +33,7 @@ from neuron_agent.data_gateway.contract import (
     SourceList,
     Status,
 )
+from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
 
 
@@ -85,14 +86,34 @@ def _verifier(settings: DataGatewaySettings) -> Verifier | None:
     )
 
 
+def _executors(
+    settings: DataGatewaySettings, sources: dict[str, SourceConfig]
+) -> dict[str, Executor]:
+    """One executor per connected source; a login without a password stops the start."""
+    executors = {}
+    for source in sources.values():
+        if source.database is None:
+            continue
+        passwords = {}
+        for login in set(source.logins.values()):
+            password = settings.login_password(source.source_id, login)
+            if password is None:
+                raise ValueError(f"no password for login {login} of source {source.source_id}")
+            passwords[login] = password
+        executors[source.source_id] = Executor(source, passwords)
+    return executors
+
+
 def create_app(
     settings: DataGatewaySettings,
     *,
     verifier: Verifier | None = None,
     sources: dict[str, SourceConfig] | None = None,
+    executors: dict[str, Executor] | None = None,
 ) -> FastAPI:
     verifier = verifier or _verifier(settings)
     sources = load_sources(settings.sources_file) if sources is None else sources
+    executors = _executors(settings, sources) if executors is None else executors
     app = FastAPI(
         title=settings.name,
         version=settings.version,
@@ -134,8 +155,11 @@ def create_app(
         return {"status": "ok"}
 
     @app.get("/health/ready")
-    async def ready() -> dict[str, str]:
-        return {"status": "ok"}
+    def ready() -> JSONResponse:
+        # Sync: each check connects to a database, so it runs in the thread pool.
+        if all(executor.reachable() for executor in executors.values()):
+            return JSONResponse({"status": "ok"})
+        return JSONResponse({"status": "unavailable"}, status_code=503)
 
     @app.post("/v1/list_sources")
     def list_sources(who: Who) -> SourceList:

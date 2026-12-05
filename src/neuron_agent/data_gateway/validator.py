@@ -150,14 +150,33 @@ class Catalog:
 
 
 @dataclass(frozen=True)
+class ValidatedSql:
+    """SQL this module passed. The executor accepts nothing else (DG-01.07)."""
+
+    sql: str
+    _token: object = field(repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._token is not _ONLY_THE_VALIDATOR:
+            raise TypeError("only the validator creates ValidatedSql")
+
+
+_ONLY_THE_VALIDATOR = object()
+
+
+@dataclass(frozen=True)
 class Verdict:
-    sql: str | None = None
+    statement: ValidatedSql | None = None
     reason: Rejection | None = None
     detail: str = field(default="", compare=False)  # for the audit log, never the caller
 
     @property
     def ok(self) -> bool:
         return self.reason is None
+
+    @property
+    def sql(self) -> str | None:
+        return self.statement.sql if self.statement else None
 
 
 def _reject(reason: Rejection, detail: str = "") -> Verdict:
@@ -224,7 +243,8 @@ def _checked(tree: exp.Query, catalog: Catalog, max_rows: int) -> Verdict:
     )
     if refused:
         return refused
-    return Verdict(sql=_limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False))
+    emitted = _limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False)
+    return Verdict(statement=ValidatedSql(emitted, _ONLY_THE_VALIDATOR))
 
 
 def _check_nodes(tree: exp.Expr) -> Verdict | None:

@@ -58,3 +58,14 @@ Hardening follows ADR 0016 decision 5 and the P0 mart: forced row-level security
 `current_user` through mapping tables only a superuser writes; one login per data role, `NOINHERIT`,
 read-only and with a 15 s statement timeout by default; `set_config` revoked from PUBLIC; a member
 of `acme_reader` with no mapping sees no rows. `tests/integration/test_postgres_acme.py` checks it.
+
+## The gateway's registry entry
+
+[`sources.json`](sources.json) is Acme's entry in the Data Gateway's source registry (DG-01.07):
+the database, each data role's own login, every table with its column types and tags, the
+personal-data policy (`deny`) and the egress policy (`schema_only`). Point the gateway at it
+with `APP_DATA_GATEWAY_SOURCES_FILE`, and change `database` for your server. Login passwords
+never go in the file or in any environment variable: put each in
+`APP_DATA_GATEWAY_SECRETS_DIR/acme__<login>`, a mounted secret readable only by the gateway. The
+gateway refuses to start if a login has no password. A test checks that the
+entry's tables and types match the loaded database.
