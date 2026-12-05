@@ -218,7 +218,10 @@ def _checked(tree: exp.Query, catalog: Catalog, max_rows: int) -> Verdict:
         )
     except (OptimizeError, SqlglotError) as exc:
         return _reject(Rejection.UNKNOWN_IDENTIFIER, str(exc))
-    refused = _check_whole_rows(tree) or _check_columns(tree, catalog)
+    # Checked again on the qualified tree: the names checked are the names emitted.
+    refused = (
+        _check_whole_rows(tree) or _check_tables(tree, catalog) or _check_columns(tree, catalog)
+    )
     if refused:
         return refused
     return Verdict(sql=_limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False))
@@ -230,6 +233,9 @@ def _check_nodes(tree: exp.Expr) -> Verdict | None:
         # reach past the allowlist and the column checks.
         if isinstance(node, (*_FORBIDDEN_NODES, exp.Operator, exp.Dot)):
             return _reject(Rejection.FORBIDDEN_NODE, type(node).__name__)
+        # Python and Postgres fold non-ASCII case differently (`K`, the Kelvin sign).
+        if isinstance(node, exp.Identifier) and not node.quoted and not str(node.this).isascii():
+            return _reject(Rejection.FORBIDDEN_NODE, "non-ASCII identifier")
         if isinstance(node, exp.Join) and node.method.upper() == "NATURAL":
             return _reject(Rejection.FORBIDDEN_NODE, "natural join")
         if isinstance(node, exp.With) and node.args.get("recursive"):
@@ -284,9 +290,13 @@ def _is_cte_reference(table: exp.Table) -> bool:
 
 
 def _check_whole_rows(tree: exp.Expr) -> Verdict | None:
-    # Postgres reads a bare table name as its whole row (`SELECT c`, `c::text`): every column.
-    if any(isinstance(node, exp.TableColumn) for node in tree.walk()):
-        return _reject(Rejection.WHOLE_ROW)
+    # Postgres reads a bare table name (`SELECT c`, `c::text`) or `c.*` as a whole row: every
+    # column. After qualify has expanded projection stars, only a bare `COUNT(*)` may remain.
+    for node in tree.walk():
+        if isinstance(node, exp.TableColumn) or (
+            isinstance(node, exp.Star) and not isinstance(node.parent, exp.Count)
+        ):
+            return _reject(Rejection.WHOLE_ROW)
     return None
 
 

@@ -194,3 +194,14 @@ SELECT COUNT(*) FROM (VALUES ('10001')) v(zip_code) NATURAL JOIN acme.complaints
 SELECT COUNT(*) FROM acme.complaints a LEFT JOIN acme.complaints b USING (tags)
 SELECT COUNT(*) FROM acme.Kyc
 SELECT COUNT(*) FROM acme.complıaints
+# Row stars outside the projection, and non-ASCII identifiers
+SELECT COUNT(c.*) FROM acme.complaints c
+SELECT COUNT(DISTINCT c.*) FROM acme.complaints c
+SELECT COUNT(*) FROM acme.complaints c WHERE c.* IS NOT NULL
+SELECT MAX(c.*) FROM acme.complaints c
+SELECT COALESCE(c.*) FROM acme.complaints c
+SELECT CONCAT(c.*) FROM acme.complaints c
+SELECT region_id FROM acme.complaints c ORDER BY c.*
+SELECT COUNT(*) FROM acme.complaints c GROUP BY c.*
+WITH Kx AS (SELECT 1 AS x) SELECT COUNT(*) FROM kx
+SELECT COUNT(*) FROM acme.complaints Ｃ

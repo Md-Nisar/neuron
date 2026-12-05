@@ -115,6 +115,7 @@ def test_ordinary_questions_pass_and_are_limited(sql: str) -> None:
         ),
         ("SELECT * FROM acme_admin.role_regions", Rejection.FORBIDDEN_TABLE),
         ("SELECT c FROM acme.complaints c", Rejection.WHOLE_ROW),
+        ("SELECT CONCAT(c.*) FROM acme.complaints c", Rejection.WHOLE_ROW),
         ("SELECT (c).zip_code FROM acme.complaints c", Rejection.FORBIDDEN_NODE),
         ("SELECT acme.lower(region_id) FROM acme.complaints", Rejection.FORBIDDEN_NODE),
         (
