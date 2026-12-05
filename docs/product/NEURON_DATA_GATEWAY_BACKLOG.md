@@ -322,17 +322,20 @@ users and roles, so that the gateway is built and measured on data it was not tu
 
 - A separate Postgres 16 database with schema `acme`, never Neuron's application database or the
   D3 mart; hardened as ADR 0016 decision 5 requires.
-- A fixed slice: one calendar year of complaints, chosen before any question is written. The
-  download date, the file's SHA-256 and the row count are recorded.
+- A fixed slice: complaints received in 2025, a deterministic 1% sample (SHA-256 of the
+  Complaint ID divisible by 100; 54,376 rows), chosen before any question is written. A full year
+  is 5.4 million rows. The upstream file changes daily, so the slice is committed with its
+  SHA-256, the source file's SHA-256 and the download time.
 - The flat file normalised into tables (for example companies, products, issues, complaints,
-  responses), plus an added `regions` table mapping states to three regions. Every column added
-  beyond the source is listed with its reason.
+  responses), plus added `regions` and `states` tables mapping states to three regions and an
+  `OTHER` region for territories, military addresses and blank states. Every column added beyond
+  the source is listed with its reason.
 - Four test users, one login and data role each:
   - compliance analyst: all regions;
   - regional complaints lead: one region;
   - mortgage product lead: one product line, all regions;
   - signed-in user with no data scope: no role, refused.
-- The loader downloads, checks the hash and loads; the full file is not committed.
+- The loader checks the committed slice's hash and loads it; the full file is not committed.
 - Attribution to the CFPB in the loader's README.
 
 **Acceptance criteria**
@@ -344,10 +347,10 @@ users and roles, so that the gateway is built and measured on data it was not tu
 
 **Technical tasks**
 
-- [ ] Choose and record the year; download, hash, row count.
-- [ ] Schema, normalisation and region mapping; list of added columns.
-- [ ] Roles, logins and row-level security per decision 5; scope tests.
-- [ ] Loader command and README with attribution.
+- [x] Choose and record the year; download, hash, row count.
+- [x] Schema, normalisation and region mapping; list of added columns.
+- [x] Roles, logins and row-level security per decision 5; scope tests.
+- [x] Loader command and README with attribution.
 
 ### DG-01.02 Package boundary and project docs (#679)
 

@@ -1,4 +1,4 @@
-.PHONY: install dev run api db-setup prune-threads dev-auth dev-jwks dev-token dev-keycloak up down reference-up reference-down reference-digest reference-token load load-knowledge web-install web-dev web-format web-lint web-typecheck web-test web-e2e flows web-build web-hosted web-audit web format lint typecheck test test-unit test-graph test-security test-resilience test-e2e test-integration knowledge-mutations eval security build
+.PHONY: install dev run api db-setup prune-threads dev-auth dev-jwks dev-token dev-keycloak up down reference-up reference-down reference-digest reference-token load load-knowledge acme-load web-install web-dev web-format web-lint web-typecheck web-test web-e2e flows web-build web-hosted web-audit web format lint typecheck test test-unit test-graph test-security test-resilience test-e2e test-integration knowledge-mutations eval security build
 
 install:
 	uv sync --no-dev
@@ -50,6 +50,10 @@ load:
 
 load-knowledge:
 	loadtest/run_knowledge.sh
+
+# Acme's database for the Data Gateway (DG-01.01): needs ACME_ADMIN_DSN, a superuser DSN.
+acme-load:
+	uv run python scripts/acme_load.py
 
 # Development only: a local signing key and JWKS instead of an identity provider.
 dev-auth:
