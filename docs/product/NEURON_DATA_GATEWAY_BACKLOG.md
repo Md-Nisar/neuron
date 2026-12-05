@@ -229,3 +229,63 @@ to 150 questions with double annotation.
 
 - [ ] `docs/releases/data-gateway-p0/decision-record.md`.
 - [ ] ADR 0016 status update.
+
+## DG-E01 Gateway MVP
+
+P1 may start under ADR 0016's amendment of gates 1 and 3 (D32): it is built and verified on the
+local reference stack against Acme, a simulated organisation, and its first release waits for the
+hosted deployment. Stories are added one at a time; the rest follow the handoff's tasks P1.1 to
+P1.14. Labels: `story`, `data-gateway`, `phase:1`.
+
+### DG-01.01 Load Acme's data from the CFPB Consumer Complaint Database
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P0 · **Estimate:** 1 w
+- **Depends on:** none
+
+**Story.** As an engineer, I want Acme's database loaded from a real, public dataset with test
+users and roles, so that the gateway is built and measured on data it was not tuned to.
+
+**Source and licence (D33).** The CFPB Consumer Complaint Database,
+`https://files.consumerfinance.gov/ccdb/complaints.csv.zip`.
+
+- 12 U.S.C. 5499 requires the Bureau's public data assets to be open Government data assets
+  (44 U.S.C. 3502(20)), freely available for download.
+- The CFPB's legal notices: "Information created by the CFPB is in the public domain", reusable
+  without permission; citation is requested, not required. The complaints page: "All complaint
+  data we publish is freely available for anyone to use, analyze, and build on."
+- No page names a licence for **consumer narratives**, which consumers wrote. They are excluded.
+  Every other field (dates, product, issue, company, state, ZIP, responses) is used.
+- Acme is a compliance analytics team reviewing these complaints. Company names are real and are
+  never presented as Acme's own customers or as findings about those companies.
+
+**Requirements**
+
+- A separate Postgres 16 database with schema `acme`, never Neuron's application database or the
+  D3 mart; hardened as ADR 0016 decision 5 requires.
+- A fixed slice: one calendar year of complaints, chosen before any question is written. The
+  download date, the file's SHA-256 and the row count are recorded.
+- The flat file normalised into tables (for example companies, products, issues, complaints,
+  responses), plus an added `regions` table mapping states to three regions. Every column added
+  beyond the source is listed with its reason.
+- Four test users, one login and data role each:
+  - compliance analyst: all regions;
+  - regional complaints lead: one region;
+  - mortgage product lead: one product line, all regions;
+  - signed-in user with no data scope: no role, refused.
+- The loader downloads, checks the hash and loads; the full file is not committed.
+- Attribution to the CFPB in the loader's README.
+
+**Acceptance criteria**
+
+- Given the pinned file, when one command loads it, then the row count and hash match the record.
+- Given each test user, when a reference query runs under that user's login, then only rows in
+  that user's scope return, and with no role no rows return.
+- Given the loaded schema, when it is searched, then no consumer narrative column exists.
+
+**Technical tasks**
+
+- [ ] Choose and record the year; download, hash, row count.
+- [ ] Schema, normalisation and region mapping; list of added columns.
+- [ ] Roles, logins and row-level security per decision 5; scope tests.
+- [ ] Loader command and README with attribution.
+
