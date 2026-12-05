@@ -11,11 +11,11 @@ writes no product code.
 
 The gateway itself (phase P1) may start only when all three hold:
 
-1. ~~the hosted deployment (roadmap item F0.2) has run;~~ **Amended (DRAFT, awaiting owner
-   approval):** moved from a start gate to a release gate. See "Amendment: gates 1 and 3" below;
+1. ~~the hosted deployment (roadmap item F0.2) has run;~~ **Amended (2026-12-05, owner
+   approval, D32):** moved from a start gate to a release gate. See "Amendment: gates 1 and 3" below;
 2. P0's decision record in `docs/releases/` shows the B8 thresholds met on at least one engine;
-3. a first database and user are named in this file. **Amended (DRAFT, awaiting owner
-   approval):** named as a simulated organisation, Acme. See "Amendment: gates 1 and 3" below.
+3. a first database and user are named in this file. **Amended (2026-12-05, owner approval,
+   D32):** named as a simulated organisation, Acme. See "Amendment: gates 1 and 3" below.
 
 P0 outcome (2026-11-24, final): the proof ran, and gate 2 is **not met**. No engine met every B8
 release threshold. The kill criterion was not triggered: the baseline engine scored 71.0% on D3,
@@ -25,7 +25,11 @@ above 60%. Auto Ontology remains a conditional GO as an engine behind the gatewa
 Gate 2 accepted (2026-11-26, owner decision, D31): the live T4 result, 82.5% accuracy on a fresh
 set against the 85% threshold, measured on a free-tier model only, with refusal and wrong answers
 met. Before the gateway's first release, B8 is re-measured on the deployment's model with no
-exception. Gates 1 and 3 still hold P1. See the decision record's last section.
+exception. See the decision record's last section.
+
+Gates 1 and 3 amended (2026-12-05, owner approval, D32): gate 1 now holds the gateway's first
+release, not the start of P1, and gate 3 names Acme, a simulated organisation. With gate 2
+accepted, P1 may start. See "Amendment: gates 1 and 3" below.
 
 Amended (2026-11-25, owner approval, D30): decisions 3, 5, 7 and 8, the product requirement and the
 consequences were corrected from the P0 findings. The corrections and their evidence are in
@@ -178,7 +182,7 @@ the guard, 12 Postgres 16 tests holding with the guard bypassed), and the reconc
 
 ## Amendments
 
-### Amendment: gates 1 and 3 (DRAFT, 2026-12-05, awaiting owner approval)
+### Amendment: gates 1 and 3 (2026-12-05, owner approval, D32)
 
 **Gate 1, hosted deployment: from a start gate to a release gate.**
 
@@ -203,9 +207,18 @@ the guard, 12 Postgres 16 tests holding with the guard bypassed), and the reconc
 - *Database.* PostgreSQL 16, in its own database on the reference stack's Postgres server, with
   Acme's tables in a separate schema, `acme`. It is never Neuron's application database (which
   holds threads and the knowledge engine) and never the D3 mart. Hardened as decision 5 requires.
-- *Domain.* Chosen to differ from D3 (sales and skills), so P1 is not tuned to the P0 data: a B2B
-  subscription business with accounts, subscriptions, invoices and support tickets across three
-  regions. The exact schema is the first DG-E01 story.
+- *Data.* A public, verified dataset is preferred over synthetic data. It qualifies if it has:
+  - a licence that allows use and redistribution in this repository's tests;
+  - documented provenance (who publishes it, how it was collected);
+  - a domain different from D3 (sales and skills), so P1 is not tuned to the P0 data;
+  - no use in P0 (not D1, Wide World Importers, nor D2, BIRD), and ideally no use as a common
+    NL-to-SQL benchmark, whose questions a model may have seen in training.
+
+  Regions and access columns the roles below need may be added on top of the public data, and
+  each addition is recorded. If no dataset qualifies, the fallback is synthetic data for a B2B
+  subscription business (accounts, subscriptions, invoices, support tickets, three regions). The
+  choice, with its licence and source, is the first DG-E01 story. The users below are adapted to
+  the chosen data.
 - *Users.* Each maps to one data role and login under decision 5:
 
   | Test user | Data role | Sees |

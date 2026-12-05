@@ -17,7 +17,7 @@ Issues: epic #644, stories #645 to #651.
 | Epic | Phase | Content | May start |
 | --- | --- | --- | --- |
 | **DG-E00 Proof** (#644) | P0 | Datasets, arms, spikes S1 to S4, decision record. No product code. | Now |
-| DG-E01 Gateway MVP | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | When the three gates in ADR 0016's status hold |
+| DG-E01 Gateway MVP | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | Now (ADR 0016 amended, D32); first release waits for the hosted deployment |
 | DG-E02 Trust | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | After DG-E01 |
 | DG-E03 Reach | P3 | Auto Ontology adapter, Toolbox source adapter, second source type | Each on its own trigger |
 
