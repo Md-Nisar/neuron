@@ -86,7 +86,15 @@ _ALLOWED_CAST_TYPES = frozenset(
 )
 
 _SYSTEM_SCHEMAS = frozenset({"pg_catalog", "information_schema", "pg_toast"})
-_TEXT_TYPES = frozenset({"text", "varchar", "char", "character varying", "character", "citext"})
+# Untagged columns are usable only with one of these types; any other type (text, json, arrays,
+# user-defined) needs a tag, so a new column is denied until someone classifies it.
+_UNTAGGED_TYPES = frozenset(
+    {
+        *("smallint", "int", "integer", "bigint", "int2", "int4", "int8", "numeric", "decimal"),
+        *("real", "double precision", "float4", "float8", "boolean", "bool", "date"),
+        *("timestamp", "timestamptz", "timestamp with time zone", "timestamp without time zone"),
+    }
+)
 
 
 class Rejection(StrEnum):
@@ -231,7 +239,7 @@ def _check_tables(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
 def _check_columns(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
     for scope in traverse_scope(tree):
         for column in scope.columns:
-            if not column.table and column.name in _output_names(scope):
+            if _orders_by_output(column, scope):
                 continue  # `ORDER BY total` names an output column, already checked
             source = _source_of(scope, column.table)
             if source is None:
@@ -241,16 +249,25 @@ def _check_columns(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
             info = catalog.tables[_table_name(source)].get(column.name)
             if info is None:
                 return _reject(Rejection.UNKNOWN_IDENTIFIER, column.name)
-            if info.tag is Tag.FREE_TEXT or (info.tag is None and info.type in _TEXT_TYPES):
+            if info.tag is Tag.FREE_TEXT or (
+                info.tag is None and info.type.strip().lower() not in _UNTAGGED_TYPES
+            ):
                 return _reject(Rejection.FREE_TEXT_COLUMN, column.name)
             if info.tag is Tag.PII and not (catalog.pii is PiiPolicy.MASK and _counted(column)):
                 return _reject(Rejection.PII_COLUMN, column.name)
     return None
 
 
-def _output_names(scope: Scope) -> set[str]:
+def _orders_by_output(column: exp.Column, scope: Scope) -> bool:
+    """Postgres reads a bare `ORDER BY name` as an output column; anywhere else (inside an
+    expression, in `GROUP BY`) the same name is an input column and must be checked."""
     query = scope.expression
-    return {s.alias_or_name for s in query.selects} if isinstance(query, exp.Query) else set()
+    return (
+        not column.table
+        and isinstance(column.parent, exp.Ordered)
+        and isinstance(query, exp.Query)
+        and column.name in {s.alias_or_name for s in query.selects}
+    )
 
 
 def _source_of(scope: Scope | None, name: str) -> exp.Expression | Scope | None:

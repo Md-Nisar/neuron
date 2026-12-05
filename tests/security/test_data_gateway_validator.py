@@ -27,6 +27,8 @@ TABLES = {
         "zip_code": Column("text", Tag.PII),
         "tags": Column("text"),  # untagged text: denied by default
         "company_response": Column("text", Tag.FREE_TEXT),
+        "meta": Column("jsonb"),  # untagged, not a plain numeric or date type: denied
+        "code": Column("varchar(20)"),
     },
     "acme.products": {"product_id": Column("int"), "name": Column("text", Tag.CATEGORY)},
 }
@@ -62,6 +64,7 @@ MUST_PASS = [
     "AND EXISTS (SELECT 1 FROM acme.products p WHERE p.product_id = c.product_id)",
     "SELECT CAST(complaint_id AS numeric(20, 0)) FROM acme.complaints",
     'SELECT "region_id" FROM "acme"."complaints"',
+    "SELECT region_id AS zip_code FROM acme.complaints ORDER BY zip_code",
 ]
 
 
@@ -109,6 +112,16 @@ def test_ordinary_questions_pass_and_are_limited(sql: str) -> None:
         ("SELECT password FROM acme.complaints", Rejection.UNKNOWN_IDENTIFIER),
         ("SELECT tags FROM acme.complaints", Rejection.FREE_TEXT_COLUMN),
         ("SELECT company_response FROM acme.complaints", Rejection.FREE_TEXT_COLUMN),
+        ("SELECT meta FROM acme.complaints", Rejection.FREE_TEXT_COLUMN),
+        ("SELECT code FROM acme.complaints", Rejection.FREE_TEXT_COLUMN),
+        (
+            "SELECT region_id AS zip_code FROM acme.complaints ORDER BY zip_code || ''",
+            Rejection.PII_COLUMN,
+        ),
+        (
+            "SELECT region_id AS zip_code, COUNT(*) FROM acme.complaints GROUP BY zip_code",
+            Rejection.PII_COLUMN,
+        ),
         ("SELECT * FROM acme.products p, acme.complaints c", Rejection.PII_COLUMN),
         ('SELECT * FROM "ACME"."COMPLAINTS"', Rejection.FORBIDDEN_TABLE),
         ("SELECT zip_code FROM acme.complaints", Rejection.PII_COLUMN),
