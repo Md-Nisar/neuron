@@ -673,7 +673,9 @@ that the answer I write rests only on data.
 
 **Technical tasks**
 
-- [ ] Envelope builder, truncation and masking; property tests.
+- [x] Envelope builder, truncation and masking; property tests (seeded random cases, no new
+  dependency). "Masking" here lists the `pii` columns a statement only counted; values of
+  `pii` columns never reach a result, because the validator refuses them.
 
 ### DG-01.12 Neuron's native data tools (#689)
 

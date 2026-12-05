@@ -180,6 +180,8 @@ class ValidatedSql:
 class Verdict:
     statement: ValidatedSql | None = None
     reason: Rejection | None = None
+    tables: tuple[str, ...] = ()  # the catalog tables the statement reads
+    counted: tuple[str, ...] = ()  # `table.column` of `pii` columns it only counts
     detail: str = field(default="", compare=False)  # for the audit log, never the caller
 
     @property
@@ -252,13 +254,21 @@ def _checked(tree: exp.Query, catalog: Catalog, max_rows: int, source_id: str) -
     except (OptimizeError, SqlglotError) as exc:
         return _reject(Rejection.UNKNOWN_IDENTIFIER, str(exc))
     # Checked again on the qualified tree: the names checked are the names emitted.
+    counted: set[str] = set()
     refused = (
-        _check_whole_rows(tree) or _check_tables(tree, catalog) or _check_columns(tree, catalog)
+        _check_whole_rows(tree)
+        or _check_tables(tree, catalog)
+        or _check_columns(tree, catalog, counted)
     )
     if refused:
         return refused
     emitted = _limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False)
-    return Verdict(statement=ValidatedSql(emitted, source_id, _mac(source_id, emitted)))
+    tables = {_table_name(t) for t in tree.find_all(exp.Table) if not _is_cte_reference(t)}
+    return Verdict(
+        statement=ValidatedSql(emitted, source_id, _mac(source_id, emitted)),
+        tables=tuple(sorted(tables)),
+        counted=tuple(sorted(counted)),
+    )
 
 
 def _check_nodes(tree: exp.Expr) -> Verdict | None:
@@ -334,7 +344,7 @@ def _check_whole_rows(tree: exp.Expr) -> Verdict | None:
     return None
 
 
-def _check_columns(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
+def _check_columns(tree: exp.Expr, catalog: Catalog, counted: set[str]) -> Verdict | None:
     for scope in traverse_scope(tree):
         for column in scope.columns:
             if _orders_by_output(column, scope):
@@ -354,8 +364,10 @@ def _check_columns(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
                 info.tag is None and info.type.strip().lower() not in _UNTAGGED_TYPES
             ):
                 return _reject(Rejection.FREE_TEXT_COLUMN, column.name)
-            if info.tag is Tag.PII and not (catalog.pii is PiiPolicy.MASK and _counted(column)):
-                return _reject(Rejection.PII_COLUMN, column.name)
+            if info.tag is Tag.PII:
+                if not (catalog.pii is PiiPolicy.MASK and _counted(column)):
+                    return _reject(Rejection.PII_COLUMN, column.name)
+                counted.add(f"{_table_name(source)}.{column.name}")
     return None
 
 

@@ -5,9 +5,11 @@
 
 Requests and responses for the four operations. Neuron's data tools may import this module and
 nothing else from `data_gateway/`. Every model forbids unknown fields, and request fields are
-bounded. No response field carries prose written by an engine or a model; the free strings
-(`Explain.sql`, term definitions, source descriptions, `executed_as`) are written by the gateway
-or its configuration, and Neuron's tools still treat them as untrusted.
+bounded. No response field carries prose written by an engine or a model, with one exception:
+`Explain.sql` is the statement that ran, re-emitted by the validator, but its aliases and
+string literals were written by an engine. The other free strings (term definitions, source
+descriptions, `executed_as`) come from the gateway's configuration. Neuron's tools treat all of
+them, and every cell value, as untrusted.
 """
 
 from __future__ import annotations
