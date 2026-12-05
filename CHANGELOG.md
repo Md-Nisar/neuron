@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: `lxml-html-clean` 0.4.6 to 0.4.7 (CVE-2026-141555), a lock-only upgrade of a dependency `trafilatura` pulls in through `justext`; `make security` failed on it.
+
 Data Gateway: Acme's database (DG-01.01, #678). Acme is the simulated organisation ADR 0016 now names for gate 3; its data is a frozen, deterministic 1% sample of the CFPB complaints received in 2025 (54,376 complaints, `tests/fixtures/acme/`, checked by SHA-256), without consumer narratives. `make acme-load` creates a separate `acme` database with three test users, each a login for one data role, under forced row-level security keyed on the role (ADR 0016 decision 5). Nothing in Neuron uses it yet (`deploy/acme/README.md`).
 
 Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
