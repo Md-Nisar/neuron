@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Data Gateway: the `data_gateway/` package and its boundary (DG-01.02, #679). It is empty for now; `tests/unit/test_data_gateway_boundaries.py` checks that it never imports the agent's layers or `knowledge/`, and that only `tools/` imports it, through its contract. `CLAUDE.md`, `AGENTS.md` ("Data Gateway Boundaries"), `ARCHITECTURE.md` and `SECURITY.md` state the boundary, the SQL rule and the egress rule from ADR 0016.
+
 Security: `lxml-html-clean` 0.4.6 to 0.4.7 (CVE-2026-141555), a lock-only upgrade of a dependency `trafilatura` pulls in through `justext`; `make security` failed on it.
 
 Data Gateway: Acme's database (DG-01.01, #678). Acme is the simulated organisation ADR 0016 now names for gate 3; its data is a frozen, deterministic 1% sample of the CFPB complaints received in 2025 (54,376 complaints, `tests/fixtures/acme/`, checked by SHA-256), without consumer narratives. `make acme-load` creates a separate `acme` database with three test users, each a login for one data role, under forced row-level security keyed on the role (ADR 0016 decision 5). Nothing in Neuron uses it yet (`deploy/acme/README.md`).

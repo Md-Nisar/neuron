@@ -65,6 +65,7 @@ The graph is intentionally simple. It uses LangGraph for explicit state and depl
 - `prompts/`: versionable prompt assets.
 - `errors/`: shared `AppError` taxonomy and HTTP/retry/visibility metadata.
 - `knowledge/`: the Knowledge Engine (ADR 0014), being built for v1.1.0: storage, ingestion, retrieval and the knowledge tools, behind the `/v1/knowledge` routes. `graphs/` uses only `citations.py`, which `_final_answer` calls to keep the citations a knowledge tool returned in the run (RAG-05.01).
+- `data_gateway/`: the Data Gateway (ADR 0016, [`docs/decisions/0016-structured-data-gateway.md`](docs/decisions/0016-structured-data-gateway.md)), being built in DG-E01, off by default. A separate process, `neuron-data-gateway`, that answers questions about a connected database: it validates engine-proposed SQL and runs it read-only under the caller's database role, and returns a typed envelope with no engine prose. Neuron reaches it through native `read` tools over HTTP (`APP_DATA_GATEWAY_URL`); the agent process never imports it, except `tools/` using `data_gateway/contract.py`.
 
 ## Authentication Across Deployment Paths
 

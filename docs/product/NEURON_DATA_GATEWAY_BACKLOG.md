@@ -378,8 +378,8 @@ so that no later story moves database credentials or drivers into the agent proc
 
 **Technical tasks**
 
-- [ ] Package and boundaries test (pattern of `tests/unit/test_knowledge_boundaries.py`).
-- [ ] Doc updates.
+- [x] Package and boundaries test (pattern of `tests/unit/test_knowledge_boundaries.py`).
+- [x] Doc updates.
 
 ### DG-01.03 Gateway skeleton: process, settings, health, contract 1.1 (#680)
 

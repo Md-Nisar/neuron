@@ -15,6 +15,7 @@ Primary risks are prompt injection, unsafe tool use, sensitive logging, SSRF, de
 - Legacy v0.3 SHA-256 owner values are not accepted in JWT mode. Operators must follow ADR 0006's retention or separately reviewed re-key procedure; no dual-hash fallback is permitted.
 - Tool output is untrusted.
 - Retrieved or external content is untrusted.
+- Model-written SQL is untrusted. It never reaches a connected database directly: only the Data Gateway (`data_gateway/`, ADR 0016, `docs/decisions/0016-structured-data-gateway.md`, being built, off by default) validates it and runs one read-only `SELECT` under the caller's own database role, with forced row-level security in the database. The gateway is a separate process that holds the database credentials; the user's bearer token is never forwarded to it, only a 60-second, audience-bound, single-use identity assertion.
 - The system prompt is guidance, not an enforcement mechanism. It can be disclosed, so it must never contain secrets. An output guard (`security/output_policy.py`) is a defence in depth: it replaces an answer that reproduces eight or more consecutive words of the loaded prompt with a fixed refusal (#124, ADR 0003 addendum). It does not stop a paraphrase, a translation or a few words at a time.
 - Enforcement must happen in code and infrastructure.
 
