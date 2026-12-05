@@ -251,7 +251,7 @@ def test_forms_cover_the_question_the_stored_value_and_singulars() -> None:
     assert forms(value) == [["Credit cards s"], ["Credit card"], ["Credit", "card"]]
 
 
-def test_the_route_answers_once_audited_and_disabled_without_an_engine() -> None:
+def test_the_route_answers_once_audited_and_disabled_without_an_engine_or_verified_query() -> None:
     from fastapi.testclient import TestClient
     from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
 
@@ -268,8 +268,13 @@ def test_the_route_answers_once_audited_and_disabled_without_an_engine() -> None
 
     settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
     verifier = Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys())
-    body = {"source_id": "acme", "question": "How many complaints by region?"}
-    for engine, status in ((FakeEngine(Proposal(SQL, (), ())), "ok"), (None, "disabled")):
+    cases = [
+        (FakeEngine(Proposal(SQL, (), ())), "Which states complain most?", "ok"),
+        (None, "Which states complain most?", "disabled"),
+        (None, "How many complaints by region?", "ok"),  # a verified query, loaded at start
+    ]
+    for engine, question, status in cases:
+        body = {"source_id": "acme", "question": question}
         sink = Memory()
         app = create_app(
             settings,

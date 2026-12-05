@@ -45,6 +45,8 @@ from neuron_agent.data_gateway.engine import Baseline, Engine, OpenAICompatible
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
+from neuron_agent.data_gateway.verified import Verified
+from neuron_agent.data_gateway.verified import load as load_verified
 
 
 class _Refused(Exception):
@@ -214,6 +216,15 @@ def _engine(settings: DataGatewaySettings) -> Engine | None:
     )
 
 
+def _verified_queries(sources: dict[str, SourceConfig]) -> dict[str, list[Verified]]:
+    """Each source's verified queries that pass the validator; the rest are logged and dropped."""
+    return {
+        source.source_id: load_verified(source.verified_queries, source.catalog(), source.source_id)
+        for source in sources.values()
+        if source.verified_queries is not None
+    }
+
+
 def _semantic_stores(sources: dict[str, SourceConfig]) -> dict[str, SemanticStore]:
     """One store per source with a model; an invalid model at start stops the start."""
     return {
@@ -232,12 +243,14 @@ def create_app(
     semantic: dict[str, SemanticStore] | None = None,
     audit_sink: audit.Sink | None = None,
     engine: Engine | None = None,
+    verified: dict[str, list[Verified]] | None = None,
 ) -> FastAPI:
     verifier = verifier or _verifier(settings)
     sources = load_sources(settings.sources_file) if sources is None else sources
     executors = _executors(settings, sources) if executors is None else executors
     semantic = _semantic_stores(sources) if semantic is None else semantic
     engine = engine or _engine(settings)
+    verified = _verified_queries(sources) if verified is None else verified
     app = FastAPI(
         title=settings.name,
         version=settings.version,
@@ -342,7 +355,7 @@ def create_app(
     def ask(request: AskRequest, who: Who, record: Audit) -> Envelope:
         role = permitted(who, "ask", request.source_id, record)
         executor = executors.get(request.source_id)
-        if engine is None or executor is None:
+        if executor is None:
             record.status, record.reason_code = Status.DISABLED, ReasonCode.FEATURE_DISABLED
             return Envelope(
                 status=Status.DISABLED,
@@ -357,6 +370,7 @@ def create_app(
             executor=executor,
             store=semantic.get(request.source_id),
             record=record,
+            verified=verified.get(request.source_id, ()),
         )
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope

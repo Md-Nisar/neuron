@@ -79,6 +79,8 @@ class SourceConfig(BaseModel):
     # The source's Apache Ossie model (DG-01.08), relative to the sources file.
     semantic_model: Path | None = None
     value_scope: ValueScope | None = None
+    # The source's verified queries (DG-01.10), relative to the sources file.
+    verified_queries: Path | None = None
 
     @model_validator(mode="after")
     def _connected_sources_are_complete(self) -> SourceConfig:
@@ -119,12 +121,7 @@ def load_sources(path: Path | None) -> dict[str, SourceConfig]:
     if path is None:
         return {}
     parsed = SourcesFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
-    sources = {
-        source.source_id: source
-        if source.semantic_model is None or source.semantic_model.is_absolute()
-        else source.model_copy(update={"semantic_model": path.parent / source.semantic_model})
-        for source in parsed.sources
-    }
+    sources = {source.source_id: _relative_to(path.parent, source) for source in parsed.sources}
     if len(sources) != len(parsed.sources):
         raise ValueError("source ids must be unique")
     return sources
@@ -147,3 +144,13 @@ def mapped_role(scopes: frozenset[str], source: SourceConfig) -> str | None:
     names = {scope.removeprefix("data:role.") for scope in scopes if scope.startswith("data:role.")}
     roles = {source.roles[name] for name in names if name in source.roles}
     return roles.pop() if len(roles) == 1 else None
+
+
+def _relative_to(folder: Path, source: SourceConfig) -> SourceConfig:
+    """The source with its model and verified-query paths resolved from the sources file."""
+    paths = {
+        name: folder / value
+        for name in ("semantic_model", "verified_queries")
+        if (value := getattr(source, name)) is not None and not value.is_absolute()
+    }
+    return source.model_copy(update=paths)

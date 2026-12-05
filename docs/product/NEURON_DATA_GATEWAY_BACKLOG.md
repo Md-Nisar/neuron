@@ -656,8 +656,19 @@ the most common questions get certified answers.
 
 **Technical tasks**
 
-- [ ] Configuration format and loader.
-- [ ] Matching and parameter binding; tests.
+- [x] Configuration format and loader.
+- [x] Matching and parameter binding; tests.
+
+**Done notes.** `data_gateway/verified.py`; a source names its file in `verified_queries`
+(Acme's is `deploy/acme/acme.verified.json`, five queries written from the schema and data).
+Patterns are the owner's regular expressions over the whole question; parameters are typed
+(`text`, `integer`, `date`) and bound as literals into the parsed SQL, which is validated again
+when it runs. A query is matched before the engine, so it answers even without one; a captured
+value that does not fit its type passes the question to the engine. Patterns are trusted
+configuration: the owner is responsible for keeping them free of catastrophic backtracking.
+Verified queries skip the value check: a parameter naming a value outside the caller's rows
+gets the approved query's honest result under row-level security (often zero), so owners
+should give parameters closed patterns (`[A-Za-z]{2}`) and prefer whole-table breakdowns.
 
 ### DG-01.11 Result envelope, masking, truncation and trust label (#688)
 

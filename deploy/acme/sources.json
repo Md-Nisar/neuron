@@ -151,6 +151,7 @@
         }
       },
       "semantic_model": "acme.ossie.yaml",
+      "verified_queries": "acme.verified.json",
       "value_scope": {
         "columns": [
           "region_id",

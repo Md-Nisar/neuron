@@ -72,6 +72,9 @@ class Origin(StrEnum):
     METRIC = "metric"
 
 
+_CERTIFIED = frozenset({Origin.VERIFIED_QUERY, Origin.METRIC})  # a new origin is exploratory
+
+
 def answer(
     *,
     query_id: str,
@@ -121,7 +124,7 @@ def answer(
             tables=list(verdict.tables),
             semantic_refs=_refs(refs, terms),
             verified_query=origin is Origin.VERIFIED_QUERY,
-            trust=Trust.EXPLORATORY if origin is Origin.ENGINE else Trust.CERTIFIED,
+            trust=Trust.CERTIFIED if origin in _CERTIFIED else Trust.EXPLORATORY,
         ),
         governance=Governance(executed_as=executed_as, masked_columns=list(verdict.counted)),
         timing_ms=max(0, timing_ms),
