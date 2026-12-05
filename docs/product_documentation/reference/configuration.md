@@ -31,7 +31,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | Environment Variable | Type | Default | Staging/Prod Requirement | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `APP_DEFAULT_MODEL` | string | `openai:gpt-5.4-mini` | **Required** | Model identifier in `provider:model-name` format. Supported providers: `openai`, `nvidia`, `anthropic`. |
-| `APP_FALLBACK_MODELS` | JSON list of strings | `[]` | Optional (max 3) | Ordered list of backup models tried when the primary model fails retries. |
+| `APP_FALLBACK_MODELS` | JSON list of strings | `[]` | Optional (max 3) | Ordered list of backup models tried when the primary model fails retries. A failed primary is skipped for 60 s. Requires `APP_REQUEST_TIMEOUT_SECONDS` x (`APP_PROVIDER_MAX_RETRIES` + 1) under `APP_RUN_TIMEOUT_SECONDS`. |
 | `OPENAI_API_KEY` / `APP_OPENAI_API_KEY` | Secret string | `None` | Required for `openai` | API key for OpenAI model calls. |
 | `NVIDIA_API_KEY` / `APP_NVIDIA_API_KEY` | Secret string | `None` | Required for `nvidia` | API key for NVIDIA API Catalog model calls. |
 | `ANTHROPIC_API_KEY` / `APP_ANTHROPIC_API_KEY` | Secret string | `None` | Required for `anthropic` | API key for Anthropic model calls. |

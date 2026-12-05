@@ -24,6 +24,8 @@ key or `APP_TEST_POSTGRES_DSN`. Run it with `APP_DEFAULT_MODEL` set, for example
 CLI's 30 per minute. An answer cut off by the agent's step limit is a miss; any other error makes
 the run inconclusive. With `APP_KNOWLEDGE_EVAL_REPORT` set, the outcome is written to that path:
 the report's `retrieval` section, with all four metrics, and the cases that missed.
+`APP_KNOWLEDGE_EVAL_CASES` (ids, comma-separated) asks only those cases, to finish a run that a
+rate limit cut short; the report names them under `subset`, and its gates cover only them.
 """
 
 from __future__ import annotations
@@ -112,6 +114,10 @@ async def test_answers_cite_the_right_source_and_abstain_without_one(
     role_db: RoleDatabase,  # noqa: F811
 ) -> None:
     dataset = json.loads(DATASET.read_text(encoding="utf-8"))
+    subset = os.environ.get("APP_KNOWLEDGE_EVAL_CASES")
+    if subset:
+        dataset["cases"] = [c for c in dataset["cases"] if c["id"] in subset.split(",")]
+        assert dataset["cases"], "APP_KNOWLEDGE_EVAL_CASES matches no case"
     index, vectors = load_vectors()
     settings = _settings(role_db)
     assert settings.identity_hash_key is not None
@@ -214,6 +220,7 @@ async def test_answers_cite_the_right_source_and_abstain_without_one(
     )
     outcome = {
         "model": settings.default_model,
+        "subset": sorted(c["id"] for c in dataset["cases"]) if subset else None,
         "retrieval": report,
         "not_cited_correctly": missed,
         "not_abstained": [f"{t}/{i}" for (t, i), ok in abstained.items() if not ok],
