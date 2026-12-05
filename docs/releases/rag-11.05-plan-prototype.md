@@ -92,7 +92,16 @@ On the 50 cases Super answered on 2026-12-01, Ultra cited all 50 correctly (Supe
 answered 48 perfectly (Super: 44). The two missed abstentions are false-premise questions from
 dataset 2.0.0 ("Who replaced the impeller on pump P-2", when only P-1's was; "the fifth function
 of the NIST AI RMF Core", which has four). Earlier releases' runs used the 64 + 12 case set, so
-this is Ultra's first record on 2.0.0, and 20 unanswerable cases are still unmeasured.
+this is Ultra's first record on 2.0.0.
+
+A second run asked only the 32 unfinished cases (`APP_KNOWLEDGE_EVAL_CASES`); the rate limit
+let 6 through. Both answerable ones were cited correctly; of the 4 unanswerable, two more were
+not abstained (`unanswerable-023`, "the seventh Function of the NIST CSF 2.0", which has six;
+`-025`, a security.txt "priority" field RFC 9116 does not define). Pooled: cited correctly
+**0.966** (172 of 178 answerable asked; 10 never answered), abstained **16 of 20** (16
+unanswerable never answered). All four misses are false-premise questions: Ultra answers the
+nearest true thing instead of saying the premise is wrong. AC4 is not met on dataset 2.0.0
+whatever the unasked cases do.
 
 ## Recommendation (for the owner)
 
