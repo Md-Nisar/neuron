@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.data_gateway_support import gateway, headers, user
+from tests.data_gateway_support import audit_ready, gateway, headers, user
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import contract
@@ -134,7 +134,9 @@ def test_health_and_no_api_docs(client: TestClient) -> None:
     assert client.get("/docs").status_code == 404
 
 
-def test_settings_default_to_loopback_and_follow_app_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_settings_default_to_loopback_and_follow_app_env(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     for name in (
         "APP_ENV",
         "APP_DATA_GATEWAY_ENV",
@@ -150,7 +152,9 @@ def test_settings_default_to_loopback_and_follow_app_env(monkeypatch: pytest.Mon
         "assertion_issuer": "https://neuron.example.test",
         "assertion_jwks_url": "https://neuron.example.test/.well-known/jwks.json",
     }
-    assert _settings(**auth).env == "staging"
+    with pytest.raises(ValueError, match="AUDIT_DSN"):
+        _settings(**auth)
+    assert _settings(**auth, **audit_ready(tmp_path)).env == "staging"
     monkeypatch.setenv("APP_DATA_GATEWAY_ENV", "test")
     assert _settings().env == "test"
 

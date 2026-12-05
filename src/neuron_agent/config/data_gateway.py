@@ -53,18 +53,33 @@ class DataGatewaySettings(BaseSettings):
     # directory, a mounted secret. Never in an environment variable or a `.env` file, which
     # Neuron's API process could share.
     secrets_dir: Path | None = None
+    # The audit table (DG-01.13): a libpq DSN with no password. The password is the secret file
+    # `_audit_password`, and the key that hashes subjects is `_audit_subject_key` (names no
+    # source login can take). Staging and production refuse to start without all three.
+    audit_dsn: str | None = None
 
-    @field_validator("service_token", "assertion_issuer", "assertion_jwks_url", mode="before")
+    @field_validator(
+        "service_token", "assertion_issuer", "assertion_jwks_url", "audit_dsn", mode="before"
+    )
     @classmethod
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
 
     def login_password(self, source_id: str, login: str) -> SecretStr | None:
-        name = f"{source_id}__{login}"
+        return self._secret(f"{source_id}__{login}")
+
+    def _secret(self, name: str) -> SecretStr | None:
         if self.secrets_dir is not None and (self.secrets_dir / name).is_file():
             value = (self.secrets_dir / name).read_text(encoding="utf-8").strip()
             return SecretStr(value) if value else None
         return None
+
+    def audit_password(self) -> SecretStr | None:
+        return self._secret("_audit_password")
+
+    def audit_subject_key(self) -> SecretStr | None:
+        key = self._secret("_audit_subject_key")
+        return key if key is not None and len(key.get_secret_value()) >= 32 else None
 
     @property
     def auth_configured(self) -> bool:
@@ -84,6 +99,12 @@ class DataGatewaySettings(BaseSettings):
             url = urlsplit(str(self.assertion_jwks_url))
             if url.scheme != "https" or not url.hostname:
                 raise ValueError("APP_DATA_GATEWAY_ASSERTION_JWKS_URL must be an HTTPS URL")
+            if not (self.audit_dsn and self.audit_password() and self.audit_subject_key()):
+                raise ValueError(
+                    "the Data Gateway needs APP_DATA_GATEWAY_AUDIT_DSN and the secret files "
+                    "_audit_password and _audit_subject_key (32+ characters) in "
+                    "staging/production"
+                )
         elif self.assertion_jwks_url is not None:
             url = urlsplit(self.assertion_jwks_url)
             if url.scheme not in {"http", "https"} or not url.hostname:

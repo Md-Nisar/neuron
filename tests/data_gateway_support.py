@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import jwt
@@ -84,3 +85,10 @@ def user(role: str | None) -> set[str]:
     """One of Acme's test users: every data tool, the source, and their data role (if any)."""
     scopes = {*ALL_TOOLS, "data:source.acme"}
     return scopes | ({f"data:role.{role}"} if role else set())
+
+
+def audit_ready(secrets_dir: Path) -> dict[str, Any]:
+    """Settings a staging or production gateway needs for its audit table (DG-01.13)."""
+    (secrets_dir / "_audit_password").write_text("audit-password")
+    (secrets_dir / "_audit_subject_key").write_text("k" * 32)
+    return {"secrets_dir": secrets_dir, "audit_dsn": "host=audit-db dbname=gateway_audit"}

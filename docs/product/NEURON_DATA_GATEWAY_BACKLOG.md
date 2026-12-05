@@ -731,7 +731,19 @@ what ran, so that access can be reviewed without storing data.
 
 **Technical tasks**
 
-- [ ] Table, writer and event; leak scan extended.
+- [x] Table, writer and event; leak scan extended. The table lives in its own database, out of
+  the data logins' reach; the writer may only insert, and a failed write withholds the answer.
+  `sub` is hashed with a keyed HMAC (secret file `_audit_subject_key`), so it cannot be
+  reversed by hashing guessed subjects (with the issuer, as a subject is unique only per
+  issuer).
+
+**Decisions and limits from the review.** The row is written before the log event, under a
+shield so a disconnecting caller cannot stop it; a cancelled call is recorded as `error`. Writes
+use a pool of 8 connections. Failing closed withholds the answer, but once `ask` runs SQL
+(DG-01.09) the statement will already have run when a write fails; the log event, marked
+`error`, is then the only trace. A compromised gateway can insert false rows but cannot change or
+remove real ones. Unauthenticated calls are recorded too, so a flood of them costs a row each:
+rate limiting in front of the gateway is an operations item for DG-01.17.
 
 ### DG-01.14 Acme's question set, frozen before any run (#691)
 

@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
-from tests.data_gateway_support import ACME, gateway
+from tests.data_gateway_support import ACME, audit_ready, gateway
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import validator
@@ -95,7 +95,7 @@ def test_production_sources_must_verify_the_database_certificate(
     (tmp_path / "acme__acme_login_analyst").write_text("x")
     source = SourceConfig.model_validate(_connected(database={**DATABASE, "sslmode": sslmode}))
     settings = _settings(
-        secrets_dir=tmp_path,
+        **audit_ready(tmp_path),
         service_token="s" * 32,
         assertion_issuer="https://neuron.example.test",
         assertion_jwks_url="https://neuron.example.test/.well-known/jwks.json",
