@@ -605,6 +605,10 @@ so that I get an answer only when the data holds one.
   reason (D28). No shared value index (A8).
 - The model gets only the schema and certified terms by default (decision 8).
 
+**From the DG-01.08 review.** Ossie metric expressions are not checked by the semantic store.
+If an engine uses one, the SQL it produces goes through the validator like any model-written
+SQL; nothing from a model file reaches the executor unvalidated.
+
 **Acceptance criteria**
 
 - Given a question naming a value the data lacks, when it is asked, then the answer is a refusal

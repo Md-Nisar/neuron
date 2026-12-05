@@ -20,6 +20,11 @@
 | 11 product categories | `acme.products` | 11 rows |
 | A complaint with no state is in region OTHER | `state_code IS NULL` | 97 rows, all OTHER |
 
+## Certification
+
+Terms are certified one by one: a field can be certified without its dataset. Acme's list
+certifies every dataset it draws fields from, so the question does not arise here.
+
 ## Validation
 
 - The gateway's loader (`src/neuron_agent/data_gateway/semantic.py`) validates the model

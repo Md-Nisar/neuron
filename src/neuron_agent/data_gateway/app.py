@@ -114,7 +114,7 @@ def _executors(
 def _semantic_stores(sources: dict[str, SourceConfig]) -> dict[str, SemanticStore]:
     """One store per source with a model; an invalid model at start stops the start."""
     return {
-        source.source_id: SemanticStore(source.semantic_model, frozenset(source.tables))
+        source.source_id: SemanticStore(source.semantic_model, source.catalog())
         for source in sources.values()
         if source.semantic_model is not None
     }

@@ -19,7 +19,7 @@ from neuron_agent.data_gateway.sources import load_sources
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 MODEL = DEPLOY / "acme.ossie.yaml"
-TABLES = frozenset(load_sources(DEPLOY / "sources.json")["acme"].tables)
+TABLES = load_sources(DEPLOY / "sources.json")["acme"].catalog()
 
 
 def _edited(tmp_path: Path, change: str = "", text: str | None = None) -> Path:
@@ -39,6 +39,34 @@ def _edited(tmp_path: Path, change: str = "", text: str | None = None) -> Path:
         del model["datasets"]
     elif change == "second_extension":
         model["nonportable_extensions"].append(model["nonportable_extensions"][0])
+    elif change == "upper_source":
+        model["datasets"][0]["source"] = "ACME.regions"
+    elif change == "kelvin_source":
+        model["datasets"][2]["source"] = "acme.\u212aompanies"  # Kelvin sign, not K
+    elif change == "pii_field":
+        model["datasets"][6]["fields"].append(
+            {"name": "zip", "expression": {"sql": "zip_code"}, "datatype": "String"}
+        )
+    elif change == "free_text_field":
+        model["datasets"][7]["fields"].append(
+            {
+                "name": "public",
+                "expression": {"sql": "company_public_response"},
+                "datatype": "String",
+            }
+        )
+    elif change == "computed_field":
+        model["datasets"][0]["fields"][1]["expression"] = {"sql": "(SELECT 1 FROM pg_roles)"}
+    elif change == "colliding_id":
+        model["metrics"].append(
+            {
+                "name": "complaints.complaint_count",
+                "expression": {"sql": "COUNT(1)"},
+                "datatype": "Integer",
+            }
+        )
+    elif change == "string_ai_context":
+        model["datasets"][0]["ai_context"] = "Plain text context is allowed by the schema."
     path = tmp_path / "model.ossie.yaml"
     path.write_text(text if text is not None else yaml.safe_dump(model, sort_keys=False))
     return path
@@ -73,6 +101,15 @@ def test_an_uncertified_term_is_never_returned(tmp_path: Path) -> None:
         ("version", None),
         ("no_datasets", None),
         ("second_extension", None),
+        ("upper_source", None),
+        ("kelvin_source", None),
+        ("pii_field", None),
+        ("free_text_field", None),
+        ("computed_field", None),
+        ("colliding_id", None),
+        ("", "version: 0.3.0.dev0\nname: &a x\ndatasets: [*a]\n"),  # anchors and aliases
+        ("", "? [a]\n: x\n"),  # a complex key
+        ("", "\xff\xfe not utf-8"),
         ("", "version: 0.3.0.dev0\nname: a\nname: b\ndatasets: []\n"),  # duplicate key
         ("", "!!python/object/apply:os.system ['true']\n"),  # never constructs objects
         ("", "datasets: [unclosed\n"),
@@ -134,3 +171,16 @@ def test_search_semantics_serves_certified_terms_to_a_permitted_caller() -> None
 def test_the_shipped_registry_points_at_acmes_model() -> None:
     acme = load_sources(DEPLOY / "sources.json")["acme"]
     assert acme.semantic_model == MODEL
+
+
+def test_a_string_ai_context_is_accepted(tmp_path: Path) -> None:
+    assert load_terms(_edited(tmp_path, "string_ai_context"), TABLES)
+
+
+def test_only_regular_files_are_read(tmp_path: Path) -> None:
+    with pytest.raises(InvalidModel):
+        load_terms(tmp_path, TABLES)
+    big = tmp_path / "big.ossie.yaml"
+    big.write_text("#" * (semantic._MAX_BYTES + 1))
+    with pytest.raises(InvalidModel, match="too large"):
+        load_terms(big, TABLES)
