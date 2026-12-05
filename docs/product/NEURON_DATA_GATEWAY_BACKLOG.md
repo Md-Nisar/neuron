@@ -468,6 +468,10 @@ was not given.
   `data:role.<name>` scopes to a database role per source. No mapping means `denied`; there is no
   default role; more than one mapped role for a source means `denied` too.
 
+**Known limit.** The `jti` replay cache is in one process's memory. Running more than one gateway
+replica needs a shared cache (for example the source's Postgres) before release; DG-01.17 records
+it.
+
 **Acceptance criteria**
 
 - Given an expired, wrong-audience, unsigned or replayed assertion, when it is sent, then the
@@ -477,9 +481,9 @@ was not given.
 
 **Technical tasks**
 
-- [ ] Verifier and replay cache.
-- [ ] Scope and role mapping from configuration.
-- [ ] Tests for each refusal.
+- [x] Verifier and replay cache.
+- [x] Scope and role mapping from configuration.
+- [x] Tests for each refusal.
 
 ### DG-01.06 SQL validator (#683)
 

@@ -1,20 +1,26 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
 
-"""The gateway's HTTP app (DG-01.03): contract 1.1 operations and health.
+"""The gateway's HTTP app: contract 1.1 operations and health (DG-01.03, DG-01.05).
 
-A skeleton: no source is configured yet, so `ask` and `search_semantics` are denied for every
-source and `list_sources` is empty. Identity (DG-01.05), execution (DG-01.07) and engines
-(DG-01.09) fill it in. `query_metric` stays disabled until DG-E02.
+Every `/v1` call needs Neuron's service token and a valid identity assertion (`auth.py`); the
+tool scope for the operation; `data:source.<id>`; and exactly one mapped data role. Unknown and
+forbidden sources get the same answer. Engines and execution come later (DG-01.07, DG-01.09),
+so a permitted `ask` or `search_semantics` is `disabled` for now, as `query_metric` is until
+DG-E02.
 """
 
 from __future__ import annotations
 
-from fastapi import FastAPI, Request
+from typing import Annotated, Any, cast
+
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
+from neuron_agent.data_gateway.auth import Caller, JwksKeys, Unauthenticated, Verifier
 from neuron_agent.data_gateway.contract import (
     AskRequest,
     Envelope,
@@ -23,12 +29,70 @@ from neuron_agent.data_gateway.contract import (
     ReasonCode,
     SearchSemanticsRequest,
     SemanticSearchResult,
+    Source,
     SourceList,
     Status,
 )
+from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
 
 
-def create_app(settings: DataGatewaySettings) -> FastAPI:
+class _Refused(Exception):
+    def __init__(self, status_code: int, status: Status, reason: ReasonCode) -> None:
+        self.status_code, self.status, self.reason = status_code, status, reason
+
+
+_UNAUTHENTICATED = ErrorResponse(status=Status.DENIED, reason_code=ReasonCode.UNAUTHENTICATED)
+
+
+async def _authenticate(request: Request, call_next: Any) -> Response:
+    """Verify every `/v1` caller before FastAPI reads or parses the request body."""
+    if not request.url.path.startswith("/v1/"):
+        return cast(Response, await call_next(request))
+    verifier: Verifier | None = request.app.state.verifier
+    try:
+        if verifier is None:
+            raise Unauthenticated
+        # In the thread pool: a JWKS fetch must not block the event loop.
+        request.state.caller = await run_in_threadpool(
+            verifier.verify,
+            request.headers.get("authorization"),
+            request.headers.get("neuron-identity"),
+        )
+    except Unauthenticated:
+        return JSONResponse(_UNAUTHENTICATED.model_dump(mode="json"), status_code=401)
+    return cast(Response, await call_next(request))
+
+
+def _caller(request: Request) -> Caller:
+    return cast(Caller, request.state.caller)
+
+
+Who = Annotated[Caller, Depends(_caller)]
+
+
+def _verifier(settings: DataGatewaySettings) -> Verifier | None:
+    token, issuer, url = (
+        settings.service_token,
+        settings.assertion_issuer,
+        settings.assertion_jwks_url,
+    )
+    if token is None or not issuer or not url:
+        return None
+    return Verifier(
+        service_token=token.get_secret_value(),
+        issuer=issuer,
+        keys=JwksKeys(url, settings.jwks_cache_seconds),
+    )
+
+
+def create_app(
+    settings: DataGatewaySettings,
+    *,
+    verifier: Verifier | None = None,
+    sources: dict[str, SourceConfig] | None = None,
+) -> FastAPI:
+    verifier = verifier or _verifier(settings)
+    sources = load_sources(settings.sources_file) if sources is None else sources
     app = FastAPI(
         title=settings.name,
         version=settings.version,
@@ -36,12 +100,34 @@ def create_app(settings: DataGatewaySettings) -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
+    app.state.verifier = verifier
+    app.middleware("http")(_authenticate)
 
     @app.exception_handler(RequestValidationError)
-    async def _refuse(_: Request, __: RequestValidationError) -> JSONResponse:
+    async def _invalid(_: Request, __: RequestValidationError) -> JSONResponse:
         # Never echo the input: a question may hold anything the user typed.
         body = ErrorResponse(status=Status.ERROR, reason_code=ReasonCode.INVALID_REQUEST)
         return JSONResponse(body.model_dump(mode="json"), status_code=422)
+
+    @app.exception_handler(_Refused)
+    async def _refused(_: Request, exc: _Refused) -> JSONResponse:
+        body = ErrorResponse(status=exc.status, reason_code=exc.reason)
+        return JSONResponse(body.model_dump(mode="json"), status_code=exc.status_code)
+
+    def permitted(who: Caller, operation: str, source_id: str) -> str:
+        """The data role `who` runs as on `source_id`, or a refusal."""
+        require_tool(who, operation)
+        source = sources.get(source_id)
+        if source is None or not can_use(who.scopes, source):
+            raise _Refused(200, Status.DENIED, ReasonCode.SOURCE_FORBIDDEN)
+        role = mapped_role(who.scopes, source)
+        if role is None:
+            raise _Refused(200, Status.DENIED, ReasonCode.NO_DATA_ROLE)
+        return role
+
+    def require_tool(who: Caller, operation: str) -> None:
+        if f"tools:data_{operation}" not in who.scopes:
+            raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
 
     @app.get("/health/live")
     async def live() -> dict[str, str]:
@@ -52,23 +138,37 @@ def create_app(settings: DataGatewaySettings) -> FastAPI:
         return {"status": "ok"}
 
     @app.post("/v1/list_sources")
-    async def list_sources() -> SourceList:
-        return SourceList(status=Status.OK)
+    def list_sources(who: Who) -> SourceList:
+        require_tool(who, "list_sources")
+        usable = [
+            Source(
+                source_id=s.source_id,
+                title=s.title,
+                description=s.description,
+                capabilities=["ask"],
+            )
+            for s in sources.values()
+            if can_use(who.scopes, s) and mapped_role(who.scopes, s) is not None
+        ]
+        return SourceList(status=Status.OK, sources=usable)
 
     @app.post("/v1/search_semantics")
-    async def search_semantics(request: SearchSemanticsRequest) -> SemanticSearchResult:
-        return SemanticSearchResult(status=Status.DENIED, reason_code=ReasonCode.SOURCE_FORBIDDEN)
+    def search_semantics(request: SearchSemanticsRequest, who: Who) -> SemanticSearchResult:
+        permitted(who, "search_semantics", request.source_id)
+        return SemanticSearchResult(status=Status.DISABLED, reason_code=ReasonCode.FEATURE_DISABLED)
 
     @app.post("/v1/ask")
-    async def ask(request: AskRequest) -> Envelope:
+    def ask(request: AskRequest, who: Who) -> Envelope:
+        permitted(who, "ask", request.source_id)
         return Envelope(
-            status=Status.DENIED,
-            reason_code=ReasonCode.SOURCE_FORBIDDEN,
+            status=Status.DISABLED,
+            reason_code=ReasonCode.FEATURE_DISABLED,
             source_id=request.source_id,
         )
 
     @app.post("/v1/query_metric")
-    async def query_metric(request: QueryMetricRequest) -> Envelope:
+    def query_metric(request: QueryMetricRequest, who: Who) -> Envelope:
+        permitted(who, "query_metric", request.source_id)
         return Envelope(
             status=Status.DISABLED,
             reason_code=ReasonCode.FEATURE_DISABLED,

@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.data_gateway_support import gateway, headers, user
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import contract
-from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.main import _probe_target, main
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "fixtures" / "data_gateway" / "contract-1.1.json"
@@ -32,7 +32,11 @@ def _settings(**values: Any) -> DataGatewaySettings:
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(create_app(_settings()))
+    return gateway()
+
+
+def _as_analyst() -> dict[str, str]:
+    return headers(user("acme_compliance_analyst"))
 
 
 def _schemas() -> dict[str, Any]:
@@ -90,7 +94,7 @@ def write_snapshot() -> None:
 def test_over_cap_or_unknown_arguments_are_refused_without_echo(
     client: TestClient, path: str, body: dict[str, Any]
 ) -> None:
-    reply = client.post(path, json=body)
+    reply = client.post(path, json=body, headers=_as_analyst())
     assert reply.status_code == 422
     assert reply.json() == {
         "contract_version": "1.1",
@@ -100,22 +104,27 @@ def test_over_cap_or_unknown_arguments_are_refused_without_echo(
 
 
 def test_query_metric_is_disabled(client: TestClient) -> None:
-    reply = client.post("/v1/query_metric", json={"source_id": "acme", "metric": "complaints"})
+    reply = client.post(
+        "/v1/query_metric",
+        json={"source_id": "acme", "metric": "complaints"},
+        headers=_as_analyst(),
+    )
     assert reply.status_code == 200
     assert reply.json()["status"] == "disabled"
     assert reply.json()["reason_code"] == "feature_disabled"
 
 
-def test_without_sources_nothing_is_answered(client: TestClient) -> None:
-    assert client.post("/v1/list_sources").json()["sources"] == []
-    ask = client.post("/v1/ask", json={"source_id": "acme", "question": "How many?"}).json()
-    assert (ask["status"], ask["reason_code"], ask["result"]) == (
-        "denied",
-        "source_forbidden",
-        None,
-    )
-    search = client.post("/v1/search_semantics", json={"source_id": "acme", "query": "q"}).json()
-    assert (search["status"], search["terms"]) == ("denied", [])
+def test_without_sources_nothing_is_answered() -> None:
+    client = gateway(sources={})
+    assert client.post("/v1/list_sources", headers=_as_analyst()).json()["sources"] == []
+    ask = client.post(
+        "/v1/ask", json={"source_id": "acme", "question": "How many?"}, headers=_as_analyst()
+    ).json()
+    assert ask == {"contract_version": "1.1", "status": "denied", "reason_code": "source_forbidden"}
+    search = client.post(
+        "/v1/search_semantics", json={"source_id": "acme", "query": "q"}, headers=_as_analyst()
+    ).json()
+    assert search == ask
 
 
 def test_health_and_no_api_docs(client: TestClient) -> None:
@@ -136,7 +145,12 @@ def test_settings_default_to_loopback_and_follow_app_env(monkeypatch: pytest.Mon
     settings = _settings()
     assert (settings.host, settings.port, settings.env) == ("127.0.0.1", 8100, "development")
     monkeypatch.setenv("APP_ENV", "staging")
-    assert _settings().env == "staging"
+    auth = {
+        "service_token": "s" * 32,
+        "assertion_issuer": "https://neuron.example.test",
+        "assertion_jwks_url": "https://neuron.example.test/.well-known/jwks.json",
+    }
+    assert _settings(**auth).env == "staging"
     monkeypatch.setenv("APP_DATA_GATEWAY_ENV", "test")
     assert _settings().env == "test"
 

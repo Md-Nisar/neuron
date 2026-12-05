@@ -200,7 +200,10 @@
         "description": "A fixed enumeration: the only explanation the gateway ever gives.",
         "enum": [
           "invalid_request",
+          "unauthenticated",
+          "tool_forbidden",
           "source_forbidden",
+          "no_data_role",
           "not_in_data",
           "out_of_scope",
           "ambiguous_term",
@@ -450,7 +453,10 @@
         "description": "A fixed enumeration: the only explanation the gateway ever gives.",
         "enum": [
           "invalid_request",
+          "unauthenticated",
+          "tool_forbidden",
           "source_forbidden",
+          "no_data_role",
           "not_in_data",
           "out_of_scope",
           "ambiguous_term",
@@ -714,7 +720,10 @@
         "description": "A fixed enumeration: the only explanation the gateway ever gives.",
         "enum": [
           "invalid_request",
+          "unauthenticated",
+          "tool_forbidden",
           "source_forbidden",
+          "no_data_role",
           "not_in_data",
           "out_of_scope",
           "ambiguous_term",
@@ -823,7 +832,10 @@
         "description": "A fixed enumeration: the only explanation the gateway ever gives.",
         "enum": [
           "invalid_request",
+          "unauthenticated",
+          "tool_forbidden",
           "source_forbidden",
+          "no_data_role",
           "not_in_data",
           "out_of_scope",
           "ambiguous_term",

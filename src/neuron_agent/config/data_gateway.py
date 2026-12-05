@@ -10,8 +10,10 @@ and the API never sees the gateway's database credentials.
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
+from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neuron_agent import __version__
@@ -38,6 +40,44 @@ class DataGatewaySettings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = Field(default=8100, ge=1, le=65_535)
     log_level: str = "INFO"
+    # Who may call (DG-01.05): Neuron's service token, and where its identity assertions come
+    # from. Without all three every `/v1` request is refused; staging and production refuse to
+    # start without them.
+    service_token: SecretStr | None = None
+    assertion_issuer: str | None = None
+    assertion_jwks_url: str | None = None
+    jwks_cache_seconds: int = Field(default=300, ge=1, le=86_400)
+    # Sources and the data roles each scope maps to (a JSON file; `data_gateway/sources.py`).
+    sources_file: Path | None = None
+
+    @field_validator("service_token", "assertion_issuer", "assertion_jwks_url", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @property
+    def auth_configured(self) -> bool:
+        return bool(self.service_token and self.assertion_issuer and self.assertion_jwks_url)
+
+    @model_validator(mode="after")
+    def _require_auth_outside_development(self) -> DataGatewaySettings:
+        if self.service_token is not None and len(self.service_token.get_secret_value()) < 32:
+            raise ValueError("APP_DATA_GATEWAY_SERVICE_TOKEN must be at least 32 characters")
+        if self.env in {"staging", "production"}:
+            if not self.auth_configured:
+                raise ValueError(
+                    "the Data Gateway needs APP_DATA_GATEWAY_SERVICE_TOKEN, "
+                    "APP_DATA_GATEWAY_ASSERTION_ISSUER and APP_DATA_GATEWAY_ASSERTION_JWKS_URL "
+                    "in staging/production"
+                )
+            url = urlsplit(str(self.assertion_jwks_url))
+            if url.scheme != "https" or not url.hostname:
+                raise ValueError("APP_DATA_GATEWAY_ASSERTION_JWKS_URL must be an HTTPS URL")
+        elif self.assertion_jwks_url is not None:
+            url = urlsplit(self.assertion_jwks_url)
+            if url.scheme not in {"http", "https"} or not url.hostname:
+                raise ValueError("APP_DATA_GATEWAY_ASSERTION_JWKS_URL must be an HTTP(S) URL")
+        return self
 
 
 @lru_cache

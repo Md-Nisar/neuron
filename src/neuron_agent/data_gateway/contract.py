@@ -42,7 +42,10 @@ class ReasonCode(StrEnum):
     """A fixed enumeration: the only explanation the gateway ever gives."""
 
     INVALID_REQUEST = "invalid_request"
+    UNAUTHENTICATED = "unauthenticated"
+    TOOL_FORBIDDEN = "tool_forbidden"
     SOURCE_FORBIDDEN = "source_forbidden"
+    NO_DATA_ROLE = "no_data_role"
     NOT_IN_DATA = "not_in_data"
     OUT_OF_SCOPE = "out_of_scope"
     AMBIGUOUS_TERM = "ambiguous_term"
