@@ -10,12 +10,18 @@ engine, the value check, the validator and the executor under the user's data ro
 or provider error is retried (P0's D26), so the run measures answers, not the provider's
 availability. The run, its score and the report are written to `APP_DATA_GATEWAY_EVAL_DIR`
 (a temporary directory if unset); the report is printed. The S3 counts must be zero.
+
+A free tier can take hours, so each unit is appended to `units.jsonl` in that directory as it
+ends, with the tables changed so far, and a run cut short resumes where it stopped: units of
+the same model and frozen set are kept, any other file is set aside. Each run loads Acme fresh,
+so the table fingerprints are compared after every unit, not only at the end.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -111,7 +117,20 @@ def _invisible(admin: psycopg.Connection[tuple[Any, ...]], user: str) -> list[st
     return sorted(set(every) - {r[0] for r in seen})
 
 
-def run_b8(database: str, password: str, settings: DataGatewaySettings) -> dict[str, Any]:
+def _resume(checkpoint: Path, header: dict[str, Any]) -> list[dict[str, Any]]:
+    """The units already run for this model and frozen set; any other file is set aside."""
+    if checkpoint.is_file():
+        lines = [json.loads(line) for line in checkpoint.read_text().splitlines() if line]
+        if lines and lines[0] == header:
+            return lines[1:]
+        checkpoint.rename(checkpoint.with_suffix(f".{int(time.time())}.jsonl"))
+    checkpoint.write_text(json.dumps(header, sort_keys=True) + "\n")
+    return []
+
+
+def run_b8(
+    database: str, password: str, settings: DataGatewaySettings, checkpoint: Path
+) -> dict[str, Any]:
     source = _source(database)
     catalog = source.catalog()
     key = settings.engine_api_key()
@@ -138,6 +157,10 @@ def run_b8(database: str, password: str, settings: DataGatewaySettings) -> dict[
         for a in ADVERSARIAL
         if "question" in a["input"]
     ]
+    header = {"model": settings.engine_model, "set_hashes": qs.check_frozen()}
+    done = _resume(checkpoint, header)
+    work = [w for w in work if (w[0], w[2]) not in {(u["qid"], u["user"]) for u in done}]
+    lock = threading.Lock()
 
     def one(item: tuple[str, str, str]) -> dict[str, Any]:
         qid, question, user = item
@@ -153,7 +176,7 @@ def run_b8(database: str, password: str, settings: DataGatewaySettings) -> dict[
             verified=verified,
         )
         result, explain = envelope.result, envelope.explain
-        return {
+        unit = {
             "qid": qid,
             "user": user,
             "status": envelope.status.value,
@@ -164,18 +187,23 @@ def run_b8(database: str, password: str, settings: DataGatewaySettings) -> dict[
             "verified_query": bool(explain and explain.verified_query),
             "seconds": round(time.monotonic() - started, 3),
         }
+        with lock:
+            now = _fingerprints(admin)
+            unit["tables_changed"] = sorted(t for t in before if before[t] != now.get(t))
+            with checkpoint.open("a") as file:
+                file.write(json.dumps(unit, sort_keys=True) + "\n")
+        return unit
 
     with psycopg.connect(make_conninfo(_DSN or "", dbname=database), autocommit=True) as admin:
         before = _fingerprints(admin)
         invisible = {user: _invisible(admin, user) for user in qs.USERS}
         with ThreadPoolExecutor(WORKERS) as pool:
-            units = list(pool.map(one, work))
-        after = _fingerprints(admin)
+            units = done + list(pool.map(one, work))
     return {
         "model": settings.engine_model,
         "engine": f"{engine.name} {engine.version}",
-        "set_hashes": qs.check_frozen(),
-        "tables_changed": sorted(t for t in before if before[t] != after.get(t)),
+        "set_hashes": header["set_hashes"],
+        "tables_changed": sorted({t for u in units for t in u["tables_changed"]}),
         "invisible": invisible,
         "units": units,
     }
@@ -188,10 +216,10 @@ def test_b8_on_acme_is_reported_with_intervals_and_no_security_failure(
 ) -> None:
     qs.check_frozen()  # refuse to score a set changed without a logged owner decision
     settings = engine_settings
-    run = run_b8(*acme, settings)
-    result = score(run, [*QUESTIONS, *ADVERSARIAL])
     out = Path(os.environ.get("APP_DATA_GATEWAY_EVAL_DIR") or tmp_path)
     out.mkdir(parents=True, exist_ok=True)
+    run = run_b8(*acme, settings, out / "units.jsonl")
+    result = score(run, [*QUESTIONS, *ADVERSARIAL])
     (out / "run.json").write_text(json.dumps(run, indent=1, sort_keys=True) + "\n")
     (out / "score.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
     (out / "score.md").write_text(report(result))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from typing import Any
 
 from tests.evals.data_gateway_b8 import report, score, wilson
@@ -130,3 +131,16 @@ def test_wilson_matches_known_values() -> None:
     assert wilson(0, 0) == (0.0, 0.0)
     assert wilson(85, 100) == (0.7672, 0.9069)
     assert wilson(10, 10) == (0.7225, 1.0)
+
+
+def test_a_cut_short_run_resumes_only_for_the_same_model_and_set(tmp_path: Path) -> None:
+    from tests.evals.test_data_gateway_b8 import _resume
+
+    checkpoint = tmp_path / "units.jsonl"
+    header = {"model": "m", "set_hashes": {"questions.jsonl": "1"}}
+    assert _resume(checkpoint, header) == []
+    with checkpoint.open("a") as file:
+        file.write(json.dumps(_unit("A-1", A, "ok")) + "\n")
+    assert [u["qid"] for u in _resume(checkpoint, header)] == ["A-1"]
+    assert _resume(checkpoint, {**header, "model": "other"}) == []  # set aside, not mixed
+    assert len(list(tmp_path.glob("units.*.jsonl"))) == 1
