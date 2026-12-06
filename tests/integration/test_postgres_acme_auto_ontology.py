@@ -22,7 +22,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.postgres]
 
 _DSN = os.environ.get("APP_TEST_POSTGRES_DSN")
 _LOGIN = "acme_ao_reader"
-_SOURCES = Path(__file__).resolve().parents[2] / "deploy/acme/sources.json"
+_SOURCES = Path(__file__).resolve().parents[2] / "deploy/acme/sources.auto_ontology.json"
 
 
 @pytest.fixture(scope="module")
@@ -31,7 +31,7 @@ def ao() -> Iterator[tuple[str, str]]:
         pytest.skip("APP_TEST_POSTGRES_DSN is not set")
     database = f"acme_test_{uuid.uuid4().hex[:8]}"
     password = secrets.token_urlsafe(16)
-    acme_load.load(_DSN, database)
+    acme_load.load(_DSN, database, auto_ontology=True)
     with psycopg.connect(_DSN, autocommit=True) as admin:
         admin.execute(
             sql.SQL("ALTER ROLE {} PASSWORD {}").format(
@@ -48,6 +48,26 @@ def _connect(ao: tuple[str, str]) -> psycopg.Connection[tuple[object, ...]]:
     return psycopg.connect(
         make_conninfo(_DSN or "", dbname=database, user=_LOGIN, password=password)
     )
+
+
+def test_default_acme_has_no_auto_ontology_login_rows() -> None:
+    """Only the variant loads 06_auto_ontology.sql; the default load is schema_only."""
+    if not _DSN:
+        pytest.skip("APP_TEST_POSTGRES_DSN is not set")
+    database = f"acme_test_{uuid.uuid4().hex[:8]}"
+    acme_load.load(_DSN, database)
+    try:
+        with psycopg.connect(make_conninfo(_DSN, dbname=database)) as conn:
+            mapped = conn.execute(
+                "SELECT count(*) FROM acme_admin.role_regions WHERE role_name = %s", (_LOGIN,)
+            ).fetchone()
+            connect = conn.execute(
+                "SELECT has_database_privilege(%s, current_database(), 'CONNECT')", (_LOGIN,)
+            ).fetchone()
+        assert mapped == (0,) and connect == (False,)
+    finally:
+        with psycopg.connect(_DSN, autocommit=True) as admin:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
 
 
 def test_it_is_a_member_of_no_role_and_holds_no_monitoring_role(ao: tuple[str, str]) -> None:
@@ -111,7 +131,7 @@ def test_it_is_read_only_and_sees_every_row(ao: tuple[str, str]) -> None:
     _, manifest = acme_load.checked_slice()
     with _connect(ao) as conn:
         count = conn.execute("SELECT count(*) FROM acme.complaints").fetchone()
-        assert count == (manifest["rows"],)  # Acme's policy: every row may reach the model
+        assert count == (manifest["rows"],)  # the variant's policy: every row may reach the model
         with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
             conn.execute("UPDATE acme.regions SET name = name")
         conn.rollback()

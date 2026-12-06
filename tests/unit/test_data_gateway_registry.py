@@ -229,3 +229,19 @@ def test_ready_checks_every_source(ok: bool, status: int) -> None:
     app = create_app(_settings(), sources={}, executors={"acme": _Reachable(ok)})  # type: ignore[dict-item]
     assert TestClient(app).get("/health/ready").status_code == status
     assert gateway().get("/health/ready").status_code == 200  # no connected sources
+
+
+def test_only_the_auto_ontology_variant_of_acme_lets_samples_reach_the_model() -> None:
+    """DG-03.04: Acme's default sources file stays schema_only with no Auto Ontology database;
+    the variant that loads 06_auto_ontology.sql differs only in those two policy fields."""
+    import json
+    from pathlib import Path
+
+    deploy = Path(__file__).resolve().parents[2] / "deploy" / "acme"
+    default = json.loads((deploy / "sources.json").read_text())["sources"][0]
+    variant = json.loads((deploy / "sources.auto_ontology.json").read_text())["sources"][0]
+    assert default["egress"] == "schema_only" and "auto_ontology_target_db" not in default
+    assert variant.pop("egress") == "sample_values"
+    assert variant.pop("auto_ontology_target_db") == "acme"
+    default.pop("egress")
+    assert variant == default

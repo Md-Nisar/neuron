@@ -1,0 +1,165 @@
+{
+  "sources": [
+    {
+      "source_id": "acme",
+      "title": "Acme complaints",
+      "description": "CFPB consumer complaints, a 1% sample of 2025, for Acme's simulated users.",
+      "roles": {
+        "acme_compliance_analyst": "acme_compliance_analyst",
+        "acme_complaints_lead_east": "acme_complaints_lead_east",
+        "acme_mortgage_lead": "acme_mortgage_lead"
+      },
+      "database": {
+        "host": "acme-db",
+        "port": 5432,
+        "dbname": "acme",
+        "sslmode": "verify-full"
+      },
+      "logins": {
+        "acme_compliance_analyst": "acme_login_compliance_analyst",
+        "acme_complaints_lead_east": "acme_login_complaints_lead_east",
+        "acme_mortgage_lead": "acme_login_mortgage_lead"
+      },
+      "pii": "deny",
+      "egress": "sample_values",
+      "statement_timeout_ms": 10000,
+      "tables": {
+        "acme.regions": {
+          "region_id": {
+            "type": "text",
+            "tag": "category"
+          },
+          "name": {
+            "type": "text",
+            "tag": "category"
+          }
+        },
+        "acme.states": {
+          "state_code": {
+            "type": "text",
+            "tag": "category"
+          },
+          "region_id": {
+            "type": "text",
+            "tag": "category"
+          }
+        },
+        "acme.companies": {
+          "company_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "text",
+            "tag": "category"
+          }
+        },
+        "acme.products": {
+          "product_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "text",
+            "tag": "category"
+          }
+        },
+        "acme.sub_products": {
+          "sub_product_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "text",
+            "tag": "category"
+          }
+        },
+        "acme.issues": {
+          "issue_id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "issue": {
+            "type": "text",
+            "tag": "category"
+          },
+          "sub_issue": {
+            "type": "text",
+            "tag": "category"
+          }
+        },
+        "acme.complaints": {
+          "complaint_id": {
+            "type": "bigint"
+          },
+          "date_received": {
+            "type": "date"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sub_product_id": {
+            "type": "integer"
+          },
+          "issue_id": {
+            "type": "integer"
+          },
+          "company_id": {
+            "type": "integer"
+          },
+          "state_code": {
+            "type": "text",
+            "tag": "category"
+          },
+          "region_id": {
+            "type": "text",
+            "tag": "category"
+          },
+          "zip_code": {
+            "type": "text",
+            "tag": "pii"
+          },
+          "tags": {
+            "type": "text",
+            "tag": "category"
+          },
+          "submitted_via": {
+            "type": "text",
+            "tag": "category"
+          }
+        },
+        "acme.responses": {
+          "complaint_id": {
+            "type": "bigint"
+          },
+          "date_sent_to_company": {
+            "type": "date"
+          },
+          "company_response": {
+            "type": "text",
+            "tag": "category"
+          },
+          "company_public_response": {
+            "type": "text",
+            "tag": "free_text"
+          },
+          "timely_response": {
+            "type": "boolean"
+          }
+        }
+      },
+      "semantic_model": "acme.ossie.yaml",
+      "verified_queries": "acme.verified.json",
+      "value_scope": {
+        "columns": [
+          "region_id",
+          "product_id"
+        ],
+        "visible_in": "acme.complaints"
+      },
+      "auto_ontology_target_db": "acme"
+    }
+  ]
+}

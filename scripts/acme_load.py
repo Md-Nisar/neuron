@@ -40,7 +40,7 @@ def checked_slice() -> tuple[Path, dict[str, object]]:
     return path, manifest
 
 
-def load(admin_dsn: str, database: str) -> int:
+def load(admin_dsn: str, database: str, *, auto_ontology: bool = False) -> int:
     if database in FORBIDDEN_DATABASES:
         raise SystemExit(f"refusing to load Acme into {database!r}")
     slice_path, manifest = checked_slice()
@@ -60,12 +60,10 @@ def load(admin_dsn: str, database: str) -> int:
         ):
             while chunk := data.read(1 << 16):
                 copy.write(chunk)
-        for script in (
-            "03_normalise.sql",
-            "04_hardening.sql",
-            "05_planted.sql",
-            "06_auto_ontology.sql",
-        ):
+        scripts = ["03_normalise.sql", "04_hardening.sql", "05_planted.sql"]
+        if auto_ontology:  # sources.auto_ontology.json's "sample_values" variant only (DG-03.04)
+            scripts.append("06_auto_ontology.sql")
+        for script in scripts:
             conn.execute((SQL_DIR / script).read_text())
         row = conn.execute("SELECT count(*) FROM acme.complaints").fetchone()
         loaded = row[0] if row else 0
@@ -79,7 +77,8 @@ def main(argv: list[str]) -> int:
     dsn = os.environ.get("ACME_ADMIN_DSN")
     if not dsn:
         raise SystemExit("set ACME_ADMIN_DSN to a superuser connection string")
-    return load(dsn, argv[1] if len(argv) > 1 else "acme")
+    args = [a for a in argv[1:] if a != "--auto-ontology"]
+    return load(dsn, args[0] if args else "acme", auto_ontology="--auto-ontology" in argv)
 
 
 if __name__ == "__main__":
