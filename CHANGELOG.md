@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Dependencies: `filelock` 4.2.4 to 4.3.3 and `lxml-html-clean` 0.4.6 to 0.4.7, for advisories `pip-audit` reports against the old versions (30 filelock CVEs, CVE-2026-141555 for lxml-html-clean).
+
 Dependencies: the web app's `minimatch` override moves from 11.0.3 to 11.0.10, for GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate). It is used only by build and lint tooling and is not bundled into the app.
 
 CI: the nightly live retrieval gate gets 25 minutes instead of 10 (#673). Its 188 answerable cases are paced at 4 seconds each, so a complete run takes at least 12.5 minutes, and pytest exits at the faulthandler limit. Before 2026-11-30 the gate always stopped early as inconclusive, because one case's rerank was refused every time; once that refusal was handled, every run went on to the limit and failed. A unit test now keeps the limit above the paced run and under the job's timeout.
