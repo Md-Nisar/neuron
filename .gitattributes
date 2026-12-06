@@ -4,3 +4,5 @@
 # never convert their line endings, or Windows checkouts change the bytes.
 tests/fixtures/knowledge/** -text
 tests/fixtures/acme/** -text
+# Acme's question set is checked by SHA-256 against its logged freeze (scripts/acme_questions.py).
+tests/fixtures/data_gateway/** -text

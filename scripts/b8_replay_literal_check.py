@@ -18,7 +18,7 @@ from pathlib import Path
 import psycopg
 from psycopg.conninfo import make_conninfo
 from scripts import acme_questions as qs
-from tests.integration.test_data_gateway_executor import _source
+from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.data_gateway import valuecheck
 from neuron_agent.data_gateway.executor import Rows

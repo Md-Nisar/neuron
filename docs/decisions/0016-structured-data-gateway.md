@@ -27,6 +27,10 @@ set against the 85% threshold, measured on a free-tier model only, with refusal 
 met. Before the gateway's first release, B8 is re-measured on the deployment's model with no
 exception. See the decision record's last section.
 
+Deployment model chosen (2026-12-06, owner decision, D36): NVIDIA's free tier, Nemotron 3 Ultra.
+Gate 1's re-measurement of B8 (D31) is on this model, with the p95 latency threshold set aside for
+it, because free-tier rate limits set the latency. Every other B8 threshold applies unchanged.
+
 Gates 1 and 3 amended (2026-12-05, owner approval, D32): gate 1 now holds the gateway's first
 release, not the start of P1, and gate 3 names Acme, a simulated organisation. With gate 2
 accepted, P1 may start. See "Amendment: gates 1 and 3" below.

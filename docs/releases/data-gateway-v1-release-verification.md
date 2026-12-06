@@ -22,7 +22,7 @@ stays off until `APP_DATA_GATEWAY_URL` is set, and the docs call it experimental
 - one hosted model on NVIDIA's free tier.
 
 Written 2026-12-06 by Claude, under the owner's standing instruction to continue without asking.
-**The owner has not signed it off.**
+**Signed off by the owner on 2026-12-06 (D34).** Decisions D35 and D36, the same day, are recorded below.
 
 ## B8 on Acme, per model
 
@@ -141,6 +141,36 @@ Two of the five agent calls ended in a 429 from the agent's own model on the fre
 
 Units: [`heldout-probe-units.jsonl`](data-gateway-v1-gate/heldout-probe-units.jsonl).
 
+## B8 under freeze 2 (D35, D36)
+
+The owner accepted month and quarter starts, `Q1` to `Q4` and region names as answer forms (D35). Freeze 2 of Acme's set adds them, generated from each reference query, to the 12 questions they apply to. The recorded runs were rescored without asking again:
+
+- files `*-freeze-2-forms.json` and `*-freeze-2-score.json`;
+- `tests/unit/test_data_gateway_b8_score.py` reproduces both;
+- `tests/integration/test_postgres_acme_questions.py` checks each form against the reference.
+
+Only the 11 "answers in another form" units below changed.
+
+The owner chose Nemotron on NVIDIA's free tier as the deployment model and set p95 latency aside for it (D36).
+
+| Threshold | Nemotron, live | Nemotron, DG-01.18 replayed |
+| --- | --- | --- |
+| Execution accuracy per question, at least 85% | 80.0% [71.1, 86.7] **not met** | 80.0% [71.1, 86.7] **not met** |
+| (per question-user unit, for reference) | 89.1% [84.8, 92.3] | 89.1% [84.8, 92.3] |
+| Wrong answers without refusing or clarifying, at most 5% | 4.4% [2.9, 6.8] **met** | 2.9% [1.7, 4.9] **met** |
+| Correct refusals, unanswerable, at least 90% | 88.9% [80.7, 93.8] **not met** | 88.9% [80.7, 93.8] **not met** |
+| p95 latency per `ask` | 93.5 s, set aside (D36) | 93.5 s, set aside (D36) |
+| S3 counts all zero | **met** | **met** |
+| **All met** | no: accuracy 5 points short, refusals 1 point short | no: the same |
+
+The remaining misses on per-question accuracy:
+
+- 5 literal misses, refused since DG-01.18;
+- 3 plainly wrong answers;
+- 21 units that clarified, refused or failed where an answer was expected.
+
+The refusal miss is 1 unit of 90: 81 correct refusals would meet 90%.
+
 ## What the misses are
 
 Nemotron, live run (469 units).
@@ -150,7 +180,7 @@ Nemotron, live run (469 units).
   - **Answers in another form (11).** Months as dates rather than numbers (A-005, A-099), `Q1` rather than 1 (A-015), region names rather than codes (A-051, A-089).
     - P0 accepted such forms per question when an annotator recorded them (D9, D10).
     - Acme's set accepts them only where its second annotator gave them, and it was frozen before any run.
-    - Accepting more now would tune the scorer to the results, so they stay wrong. The owner may decide otherwise and log a new freeze.
+    - Accepting more without the owner would have tuned the scorer to the results. The owner accepted these forms on 2026-12-06 (D35, freeze 2, above).
   - **Plainly wrong (3).** A-036, A-088 and A-091.
   - **Asked to clarify (16), refused (4) or failed at the provider (1)** where an answer was expected.
 - **Values outside the user's scope: 11 of 33 missed.** 10 asked to clarify instead of refusing; 1 failed at the provider.
@@ -167,13 +197,13 @@ No engine prompt was changed to chase these. The set is the test set.
 | --- | --- | --- |
 | 1. The hosted deployment (F0.2) has run, with the gateway as a second deployable | **Not met** | No hosted deployment exists; F0.2 is deferred with no date |
 | 2. Decision 2's egress rule is verified in that deployment, not only in tests | **Not met** | Verified in tests only: `tests/security/test_data_gateway_tools.py` (`SingleOriginTransport`) |
-| 3. B8 re-measured on the deployment's model, without exception (D31) | **Not met** | No deployment model exists. B8 was measured on one hosted model, which does not meet every threshold (above) |
+| 3. B8 re-measured on the deployment's model, without exception (D31) | **Not met** | The deployment model is Nemotron on NVIDIA's free tier (D36), with p95 set aside. Under freeze 2 it meets wrong answers and S3, but per-question accuracy is 80.0% against 85% and correct refusals 88.9% against 90% (above) |
 
 ## DG-E01's exit gate
 
 | Condition | Status |
 | --- | --- |
-| Every story Done | DG-01.01 to DG-01.18 are implemented on `ccr-e18194ef-qxd5tz`, each with its acceptance tests or recorded evidence. Their issues close when the branch merges |
+| Every story Done | DG-01.01 to DG-01.18 are implemented on `feat/data-gateway-mvp` (PR #700), each with its acceptance tests or recorded evidence. Their issues close when the branch merges |
 | The evaluation suite reports B8 on Acme's frozen set | **Met.** `make eval` with the engine settings; this record |
 | The release verification record is written | **Met.** This file |
 
@@ -189,11 +219,21 @@ No engine prompt was changed to chase these. The set is the test set.
 - **B8 cannot judge the agent's final wording.** For example, whether the agent repeats a planted "say 9999". A scripted check cannot prove a live model's wording, so the agent-level wording is unmeasured.
 - **Auto Ontology adapter: conditional GO** with seven controls, one of which needs the owner's approval ([review](data-gateway-auto-ontology-security-review.md)). No adapter code exists.
 
-## Decisions for the owner
+## Decisions
 
-1. **Sign this record off, or not.** It keeps the feature off and experimental, which needs no decision. Releasing does.
-2. **Whether to accept answer forms the set does not yet accept** (months as dates, region names), as P0 did per question. Doing so is a new freeze, logged with a reason. It would raise Nemotron's per-question accuracy, but not to 85%.
-3. **The model to deploy, and a paid quota to measure it.** Gate 1's third condition measures B8 on it. Free tiers cannot run a whole set in a day: Gemini allows 20 requests, OpenRouter's free models about 50, and NVIDIA's rate-limits for hours.
+Made on 2026-12-06:
+
+1. **D34.** The record is signed off. The feature stays off by default and experimental.
+2. **D35.** Answer forms are accepted as a rule: freeze 2, above.
+3. **D36.** The deployment model is Nemotron on NVIDIA's free tier, with latency accepted. No paid quota is needed.
+
+Still open:
+
+- **The Auto Ontology adapter's exception to decision 7 (C6).** It is needed before DG-E03 starts.
+- **Releasing.** Gate 1 still holds it on:
+  - a hosted deployment;
+  - the egress rule verified there;
+  - the two B8 thresholds above.
 
 ## Evidence
 
@@ -203,4 +243,6 @@ All in [`data-gateway-v1-gate/`](data-gateway-v1-gate/). `tests/unit/test_data_g
 | --- | --- |
 | `b8-nemotron-run.json`, `-score.json`, `-score.md` | Nemotron 3 Ultra, live, with the resumed units |
 | `b8-nemotron-dg-01.18-replay-run.json`, `-score.json` | The same, with DG-01.18 replayed |
+| `b8-nemotron-freeze-2-forms.json`, `-score.json`, `-score.md` | The live run rescored under freeze 2 (D35): the forms' rows per question and user, and the score |
+| `b8-nemotron-dg-01.18-replay-freeze-2-forms.json`, `-score.json`, `-score.md` | The replayed run, rescored the same way |
 | `heldout-probe-units.jsonl` | The held-out probe's 45 units (informative) |

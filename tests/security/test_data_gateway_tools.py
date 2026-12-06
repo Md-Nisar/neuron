@@ -300,7 +300,9 @@ def test_only_the_wiring_reaches_the_gateway_and_no_tool_module_imports_it() -> 
 
     root = Path(neuron_agent.__file__).parent
     callers = {
-        str(p.relative_to(root)) for p in root.rglob("*.py") if "post_to_origin(" in p.read_text()
+        p.relative_to(root).as_posix()
+        for p in root.rglob("*.py")
+        if "post_to_origin(" in p.read_text()
     }
     assert callers == {"agents/data_tools.py", "security/egress.py"}
     for module in (root / "tools").rglob("*.py"):

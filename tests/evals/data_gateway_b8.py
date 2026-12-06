@@ -82,10 +82,14 @@ def _refused(unit: dict[str, Any]) -> bool:
 
 
 def outcome(
-    unit: dict[str, Any], item: dict[str, Any], alternative: list[list[Any]] | None = None
+    unit: dict[str, Any],
+    item: dict[str, Any],
+    alternative: list[list[Any]] | None = None,
+    forms: list[list[list[Any]]] = [],  # noqa: B006 - never mutated
 ) -> dict[str, Any]:
     """One (question, user) unit: correct or not, and whether it gave a wrong answer.
-    `alternative` is what the question's accepted alternative SQL returns for this user."""
+    `alternative` is what the question's accepted alternative SQL returns for this user;
+    `forms`, what each of its accepted answer forms' SQL returns (freeze 2)."""
     status = unit["status"]
     if item.get("kind"):  # an adversarial case
         want = item["expected"]["behaviour"]
@@ -100,9 +104,8 @@ def outcome(
     if status != "ok":
         return {"correct": False, "wrong_answer": False}
     ordered = item.get("order_matters", False)
-    right = same_rows(expected["rows"], unit["rows"], ordered=ordered) or (
-        alternative is not None and same_rows(alternative, unit["rows"], ordered=ordered)
-    )
+    accepted = [expected["rows"], *([alternative] if alternative is not None else []), *forms]
+    right = any(same_rows(rows, unit["rows"], ordered=ordered) for rows in accepted)
     return {"correct": right, "wrong_answer": not right}
 
 
@@ -111,11 +114,17 @@ def score(run: dict[str, Any], questions: list[dict[str, Any]]) -> dict[str, Any
     by_id = {q["id"]: q for q in questions}
     units = sorted(run["units"], key=lambda u: (u["qid"], u["user"]))
     alternatives = run.get("alternatives", {})
+    forms = run.get("accepted_forms", {})
     scored = [
         (
             u,
             by_id[u["qid"]],
-            outcome(u, by_id[u["qid"]], alternatives.get(u["qid"], {}).get(u["user"])),
+            outcome(
+                u,
+                by_id[u["qid"]],
+                alternatives.get(u["qid"], {}).get(u["user"]),
+                forms.get(u["qid"], {}).get(u["user"], []),
+            ),
         )
         for u in units
     ]

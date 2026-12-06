@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Data Gateway owner decisions (2026-12-06):
+
+- **Sign-off (D34).** The release record is signed off.
+- **Answer forms (D35).** Month and quarter starts, `Q1` to `Q4` and region names are accepted as answer forms. This is freeze 2 of Acme's set: `accepted_forms_sql` on 12 questions, and the scorer accepts any form. It also corrects A-051's alternative, which returned no rows. The recorded runs were rescored without new model calls.
+- **Deployment model (D36).** Nemotron on NVIDIA's free tier, with p95 latency set aside.
+- **B8 under freeze 2.** Accuracy per question is 80.0% and correct refusals 88.9%, both still short. Wrong answers are 4.4% live and 2.9% replayed, both within the 5% target.
+
+CI fixes:
+
+- **Integration test names.** The Postgres integration files are renamed `test_postgres_*`, so pytest collects them alongside the security and unit tests of the same name.
+- **Windows.** The Data Gateway tests compare POSIX paths. A hostile-engine case has a short test ID. The question set keeps its line endings, so its frozen hash holds on Windows.
+- **Web.** `minimatch` 11.0.10 for GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw and GHSA-hqmv-qgp3-jx75.
+
 Data Gateway executor, from a security review of PR #700: each result row is now capped at 256 KiB in the database, not after it reaches the gateway. Model-written SQL can grow a text value exponentially through CTEs; one such value reached 20 MB within the 10 s timeout, and the gateway fetched up to 51 rows before checking their size. A row over the cap now ends the fetch as `truncated`, with no rows. The reference stack gives the gateway a 1 GiB memory limit, because an error message can still echo a large value.
 
 Data Gateway end-to-end run: the API, the gateway and Postgres ran as separate processes. Changes it led to:

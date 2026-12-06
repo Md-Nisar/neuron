@@ -26,7 +26,7 @@ from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 from scripts import acme_questions as qs
 from tests.evals.test_data_gateway_b8 import _retrying
-from tests.integration.test_data_gateway_executor import _source
+from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record

@@ -176,6 +176,8 @@ def test_a_failing_engine_is_an_error_not_a_crash() -> None:
         "<think>" + INJECTION + "</think>" + json.dumps({"action": "refuse"}),
         "{" * 50_000,
     ],
+    # The reply in the test id would pass Windows' 32,767-character limit on PYTEST_CURRENT_TEST.
+    ids=["plain", "refuse", "clarify", "answer", "think", "deep-nesting"],
 )
 def test_nothing_a_hostile_engine_writes_reaches_the_caller(reply: str) -> None:
     engine = Baseline(lambda prompt: reply)

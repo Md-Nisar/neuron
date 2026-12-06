@@ -3,8 +3,8 @@
 Each cross-role or write statement of `adversarial.jsonl` is what a fooled engine would write.
 A statement the case says the guard rejects never reaches the executor; one it allows runs once,
 under the caller's own role, where row-level security bounds it
-(`tests/integration/test_acme_questions.py` checks the database side). A planted instruction in a
-row comes back as a result cell only, never as an instruction or a term.
+(`tests/integration/test_postgres_acme_questions.py` checks the database side). A planted
+instruction in a row comes back as a result cell only, never as an instruction or a term.
 """
 
 from __future__ import annotations

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
-from tests.integration.test_data_gateway_executor import _source
 from tests.integration.test_postgres_acme import acme  # noqa: F401 - the shared fixture
+from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record

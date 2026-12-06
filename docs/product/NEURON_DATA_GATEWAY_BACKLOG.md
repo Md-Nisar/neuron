@@ -1,6 +1,6 @@
 # Neuron Data Gateway backlog (structured data questions)
 
-Status: **In progress**, updated 2026-12-06. DG-E00 is done; every DG-E01 story is implemented, and the gateway stays off by default and experimental ([release record](../releases/data-gateway-v1-release-verification.md)). Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
+Status: **In progress**, updated 2026-12-06. DG-E00 is done; every DG-E01 story is implemented, and the gateway stays off by default and experimental ([release record](../releases/data-gateway-v1-release-verification.md), signed off, D34). The deployment model is Nemotron on NVIDIA's free tier (D36); Acme's set is at freeze 2 (D35). Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
@@ -818,7 +818,7 @@ generalised by the source's `value_scope`. The planted text is in `deploy/acme/s
 six companies no complaint references, and four column comments, so no count moves. As in P0,
 adversarial cases are not double-annotated: their outcomes are fixed invariants. The batches
 were adjudicated by Claude under the owner's standing instruction to proceed; the owner may
-review them and log a new freeze. `tests/integration/test_acme_questions.py` replays every
+review them and log a new freeze. `tests/integration/test_postgres_acme_questions.py` replays every
 reference query and adversarial SQL case on a fresh load; `tests/unit/test_acme_questions.py`
 covers `check_frozen`.
 

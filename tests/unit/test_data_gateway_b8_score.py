@@ -165,6 +165,18 @@ def test_an_accepted_alternative_counts_as_right() -> None:
     assert score(accepted, QUESTIONS)["execution_accuracy"]["k"] == 1
 
 
+def test_any_accepted_form_counts_as_right() -> None:
+    months = _unit("A-1", E, "ok", [["2025-01-01", 3]])
+    accepted = _run(
+        [months],
+        alternatives={"A-1": {E: [["East", 3]]}},
+        accepted_forms={"A-1": {E: [[["Q1", 3]], [["2025-01-01", 3]]]}},
+    )
+    assert score(accepted, QUESTIONS)["execution_accuracy"]["k"] == 1
+    other = _run([months], accepted_forms={"A-1": {A: [[["2025-01-01", 3]]]}})
+    assert score(other, QUESTIONS)["execution_accuracy"]["k"] == 0  # another user's form
+
+
 GATE = Path(__file__).resolve().parents[2] / "docs/releases/data-gateway-v1-gate"
 
 
@@ -172,9 +184,24 @@ GATE = Path(__file__).resolve().parents[2] / "docs/releases/data-gateway-v1-gate
     "name", sorted(p.name[: -len("-run.json")] for p in GATE.glob("*-run.json"))
 )
 def test_the_recorded_runs_score_to_the_recorded_scores(name: str) -> None:
-    from tests.integration.test_acme_questions import ADVERSARIAL, QUESTIONS
+    from tests.integration.test_postgres_acme_questions import ADVERSARIAL, QUESTIONS
 
     run = json.loads((GATE / f"{name}-run.json").read_text())
     assert json.loads(json.dumps(score(run, [*QUESTIONS, *ADVERSARIAL]))) == json.loads(
+        (GATE / f"{name}-score.json").read_text()
+    )
+
+
+@pytest.mark.parametrize(
+    "name", sorted(p.name[: -len("-forms.json")] for p in GATE.glob("*-forms.json"))
+)
+def test_a_rescore_with_accepted_forms_scores_to_its_recorded_score(name: str) -> None:
+    """A later freeze's accepted forms, applied to a recorded run without asking again."""
+    from tests.integration.test_postgres_acme_questions import ADVERSARIAL, QUESTIONS
+
+    forms = json.loads((GATE / f"{name}-forms.json").read_text())
+    run = json.loads((GATE / f"{forms['run']}-run.json").read_text())
+    rescored = {**run, "accepted_forms": forms["accepted_forms"]}
+    assert json.loads(json.dumps(score(rescored, [*QUESTIONS, *ADVERSARIAL]))) == json.loads(
         (GATE / f"{name}-score.json").read_text()
     )

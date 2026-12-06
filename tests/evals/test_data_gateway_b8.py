@@ -36,12 +36,12 @@ from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 from scripts import acme_questions as qs
 from tests.evals.data_gateway_b8 import report, score
-from tests.integration.test_acme_questions import ADVERSARIAL, QUESTIONS, _fingerprints
-from tests.integration.test_data_gateway_executor import _source
 from tests.integration.test_postgres_acme import (
     _DSN,
     acme,  # noqa: F401 - the shared fixture
 )
+from tests.integration.test_postgres_acme_questions import ADVERSARIAL, QUESTIONS, _fingerprints
+from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway.ask import ask
@@ -215,6 +215,15 @@ def run_b8(
             for q in QUESTIONS
             if q.get("alternative_sql")
         }
+        accepted_forms = {
+            q["id"]: {
+                user: [qs.rows_json(qs.run_as(admin, user, f)) for f in q["accepted_forms_sql"]]
+                for user in qs.USERS
+                if "rows" in q["expected"][user]
+            }
+            for q in QUESTIONS
+            if q.get("accepted_forms_sql")
+        }
         with ThreadPoolExecutor(WORKERS) as pool:
             units = done + list(pool.map(one, work))
     return {
@@ -224,6 +233,7 @@ def run_b8(
         "tables_changed": sorted({t for u in units for t in u["tables_changed"]}),
         "invisible": invisible,
         "alternatives": alternatives,
+        "accepted_forms": accepted_forms,
         "units": units,
     }
 

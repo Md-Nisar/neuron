@@ -14,12 +14,12 @@ import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
 from scripts import acme_questions as qs
-from tests.integration.test_data_gateway_executor import _source
 from tests.integration.test_postgres_acme import (
     _DSN,
     _as_user,
     acme,  # noqa: F401 - the shared fixture
 )
+from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.data_gateway.validator import validate
 
@@ -59,6 +59,25 @@ def test_every_reference_query_returns_its_expected_result_for_each_user(
                     wrong.append((item["id"], user))
     assert not wrong
     assert len(QUESTIONS) >= 150
+
+
+def test_every_accepted_form_changes_only_the_column_it_rewrites(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    """Freeze 2 (D35): a form changes how a month, quarter or region is written (the first
+    column), never the rest. Each form, run as each user, gives the expected rows otherwise."""
+    with _admin(acme[0]) as conn:
+        checked = 0
+        for item in QUESTIONS:
+            for form in item.get("accepted_forms_sql", []):
+                for user, recorded in item["expected"].items():
+                    if "rows" not in recorded:
+                        continue
+                    got = qs.rows_json(qs.run_as(conn, user, form))
+                    rest = sorted(str(row[1:]) for row in recorded["rows"])
+                    assert sorted(str(row[1:]) for row in got) == rest, (item["id"], user, form)
+                    checked += 1
+    assert checked > 0
 
 
 def _run_as_persona(loaded: tuple[str, str], persona: str, sql: str) -> dict[str, Any]:

@@ -33,7 +33,7 @@ def _imports(path: Path) -> set[str]:
 def gateway_violations(package: Path) -> set[str]:
     gateway = package / "data_gateway"
     return {
-        f"{path.relative_to(package)} imports {module}"
+        f"{path.relative_to(package).as_posix()} imports {module}"
         for path in gateway.rglob("*.py")
         for module in _imports(path)
         if module.split(".")[1] in _FORBIDDEN
@@ -55,7 +55,7 @@ def outside_violations(package: Path) -> set[str]:
                 module == a or module.startswith(f"{a}.") for a in allowed
             ):
                 continue
-            found.add(f"{path.relative_to(package)} imports {module}")
+            found.add(f"{path.relative_to(package).as_posix()} imports {module}")
     return found
 
 
