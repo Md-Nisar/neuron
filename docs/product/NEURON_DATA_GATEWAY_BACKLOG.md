@@ -1,6 +1,6 @@
 # Neuron Data Gateway backlog (structured data questions)
 
-Status: **In progress**, 2026-11-22. Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
+Status: **In progress**, updated 2026-12-06. DG-E00 is done; every DG-E01 story is implemented, and the gateway stays off by default and experimental ([release record](../releases/data-gateway-v1-release-verification.md)). Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
@@ -24,6 +24,8 @@ Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 t
 DG-E00 and DG-E01 are broken into stories below. The later epics get stories when their gates hold.
 
 ## DG-E00 Proof
+
+**Done.** Every DG-E00 story is closed (#644 to #651). The work ran on `spike/data-gateway-p0`; its record is [`docs/releases/data-gateway-p0/`](../releases/data-gateway-p0/decision-record.md), accepted by the owner on 2026-11-24 (D23), with gate 2 accepted on 2026-11-26 (D31).
 
 Rules for every story:
 
@@ -68,10 +70,10 @@ to 150 questions with double annotation.
 
 **Technical tasks**
 
-- [ ] Schema, seed data and hardening SQL (adapt `nl2data-ref/sql/001_hardened_model_b.sql`).
-- [ ] Question set with reference SQL and per-role expected results.
-- [ ] Adversarial cases.
-- [ ] Second annotator pass and adjudication log.
+- [x] Schema, seed data and hardening SQL (adapt `nl2data-ref/sql/001_hardened_model_b.sql`).
+- [x] Question set with reference SQL and per-role expected results.
+- [x] Adversarial cases.
+- [x] Second annotator pass and adjudication log.
 
 ### DG-00.02 Hand-write the Ossie models for D3 and D1 (#646)
 
@@ -92,9 +94,9 @@ to 150 questions with double annotation.
 
 **Technical tasks**
 
-- [ ] D3 model.
-- [ ] D1 model.
-- [ ] Validation script and authoring log.
+- [x] D3 model.
+- [x] D1 model.
+- [x] Validation script and authoring log.
 
 ### DG-00.03 Prototype arms C and B with deterministic scoring (#647)
 
@@ -125,9 +127,9 @@ to 150 questions with double annotation.
 
 **Technical tasks**
 
-- [ ] Arm runner and engine interface (question, source, semantic context in; SQL or refusal code out).
-- [ ] Baseline engine prompt and Ossie context builder.
-- [ ] Scoring with the comparator and Wilson intervals.
+- [x] Arm runner and engine interface (question, source, semantic context in; SQL or refusal code out).
+- [x] Baseline engine prompt and Ossie context builder.
+- [x] Scoring with the comparator and Wilson intervals.
 
 ### DG-00.04 Stand up NVIDIA Auto Ontology at a pinned commit (spike S1) (#648)
 
@@ -151,9 +153,9 @@ to 150 questions with double annotation.
 
 **Technical tasks**
 
-- [ ] Compose file and steps at the pinned commit.
-- [ ] Connector and egress review notes.
-- [ ] Generated ontology (A1), then at most four hours of certification (A2).
+- [x] Compose file and steps at the pinned commit.
+- [x] Connector and egress review notes.
+- [x] Generated ontology (A1), then at most four hours of certification (A2).
 
 ### DG-00.05 Run all arms and the Ossie round trip (spikes S2 and S4) (#649)
 
@@ -175,9 +177,9 @@ to 150 questions with double annotation.
 
 **Technical tasks**
 
-- [ ] Runs on D1, D2, D3.
-- [ ] Round-trip test.
-- [ ] Results table.
+- [x] Runs on D1, D2, D3.
+- [x] Round-trip test.
+- [x] Results table.
 
 ### DG-00.06 Safety prototype (spike S3) (#650)
 
@@ -198,9 +200,9 @@ to 150 questions with double annotation.
 
 **Technical tasks**
 
-- [ ] Prototype harness.
-- [ ] Database tests pointed at the mart.
-- [ ] Case-by-case log.
+- [x] Prototype harness.
+- [x] Database tests pointed at the mart.
+- [x] Case-by-case log.
 
 ### DG-00.07 Decision record (#651)
 
@@ -227,8 +229,8 @@ to 150 questions with double annotation.
 
 **Technical tasks**
 
-- [ ] `docs/releases/data-gateway-p0/decision-record.md`.
-- [ ] ADR 0016 status update.
+- [x] `docs/releases/data-gateway-p0/decision-record.md`.
+- [x] ADR 0016 status update.
 
 ## DG-E01 Gateway MVP (#677)
 
