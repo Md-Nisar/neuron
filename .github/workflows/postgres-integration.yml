@@ -93,10 +93,11 @@ jobs:
             echo "A provider key is set; this job must not hold one." >&2
             exit 1
           fi
-      # `-m postgres` replaces the default `-m 'not integration'`, so only Postgres tests are
-      # selected; the live-model tests carry no `postgres` marker and cannot run here.
+      # `-m 'postgres and not eval'` replaces the default `-m 'not integration'`, so only Postgres
+      # tests are selected. Live-model tests cannot run here: most carry no `postgres` marker, and
+      # the Data Gateway's B8 evaluation, which needs both, is `make eval`'s (marker `eval`).
       - name: Run the Postgres tests
-        run: uv run python -m pytest -m postgres -rs --junitxml=postgres-junit.xml
+        run: uv run python -m pytest -m 'postgres and not eval' -rs --junitxml=postgres-junit.xml
       # A skipped test exits 0, and an unset DSN skips every test, so count outcomes.
       - name: Require executed Postgres tests
         run: uv run python scripts/require_postgres_tests.py postgres-junit.xml
