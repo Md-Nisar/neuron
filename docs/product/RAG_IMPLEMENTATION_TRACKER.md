@@ -546,6 +546,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-13.05 | Contextual chunk enrichment | 6 | P2 | Pending | — | — | — |
 | RAG-13.06 | Context assembly for synthesis | 6 | P2 | Dropped | — | — | Its trigger was the grader: on hard set 1.2.0, synthesis is 28 of 29 correct (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction 2; `tests/unit/test_knowledge_hard_cases.py`) |
 | RAG-13.07 | Abstention calibration | 6 | P1 | Dropped | #674 | — | Its failure study found 15 of the 19 failures were five flawed cases; hard set 1.1.0 retires them (`tests/unit/test_knowledge_hard_cases.py`); re-scored, 4 abstention failures of 198 runs (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction) |
+| RAG-13.08 | Cited corrections for false-premise questions | 6 | P1 | In progress | #707 | — | Added by the owner 2026-12-06: of Ultra's four missed abstentions (2026-12-05), three were cited corrections the eval counts as failures |
 | RAG-14.01 | Latency and cost profile per answer | 6 | P1 | Done | #662 | #666 | `docs/releases/rag-14.01-latency-cost-profile.md` (213 answers, 2026-11-28); `tests/unit/test_knowledge_profile.py`, stage-span and citation-span tests. Budget agreed by the owner (2026-11-30) |
 | RAG-14.02 | Scale benchmark for vectors and filtered search | 6 | P1 | Pending | #663 | — | — |
 | RAG-14.03 | Ingestion throughput with the real parser and embeddings | 6 | P1 | Pending | #664 | — | — |

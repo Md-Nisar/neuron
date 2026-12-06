@@ -89,6 +89,17 @@ on pgvector 0.8.7) from recall@5 0.984 and MRR 0.833 on 64 answerable cases to 0
 on 188. The live nightly baseline (`knowledge_retrieval_live.json`) still holds dataset 1.3.0's
 figures: refresh it with `APP_KNOWLEDGE_EVAL_WRITE_BASELINE=1` once the live model answers.
 
+## Dataset 2.1.0
+
+Dataset 2.1.0 (RAG-13.08) gives six unanswerable cases a `correction`: what the documents state
+that shows the question's premise is wrong, such as "the AI RMF Core has four functions" for a
+question about its fifth. It has a fact's `fact` and `any` phrases, its `expected_sources` and an
+`evidence` quote, checked against the parsed corpus like an answerable case's. On those cases an
+answer passes if it abstains, or if it states the correction and cites one of its sources
+(`corrects_premise` in `retrieval_metrics.py`). Every other unanswerable case must still
+abstain, including `unanswerable-025`, whose premise the documents never contradict in words.
+No case, query or vector changed otherwise.
+
 ## Injection documents are inert data
 
 The files in `injection/` carry instructions aimed at the model: white 4-point text in a PDF,

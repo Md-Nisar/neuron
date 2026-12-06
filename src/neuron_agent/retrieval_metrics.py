@@ -146,6 +146,17 @@ def states(fact: Mapping[str, Any], text: str) -> bool:
     return any(_phrase(alias).search(normalized) for alias in fact["any"])
 
 
+def corrects_premise(case: Case, text: str, cited: Sequence[Located]) -> bool:
+    """Whether an answer to an unanswerable case corrects its false premise (dataset 2.1.0):
+    the case has a `correction`, the answer states it, and cites a passage in its sources."""
+    correction = case.get("correction")
+    return (
+        correction is not None
+        and states(correction, text)
+        and any(is_correct(correction, located) for located in cited)
+    )
+
+
 PERFECT, ACCEPTABLE, MISSING, INCORRECT = "perfect", "acceptable", "missing", "incorrect"
 # CRAG's scores (Yang et al., 2024): a wrong answer costs more than no answer.
 CRAG_SCORE = {PERFECT: 1.0, ACCEPTABLE: 0.5, MISSING: 0.0, INCORRECT: -1.0}

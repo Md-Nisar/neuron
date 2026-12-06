@@ -7,7 +7,8 @@ server's citation check. The model's own searches are embedded by the configured
 
 Gates (the backlog's acceptance criteria):
 - AC3: at least 90% of answerable cases cite a page or section that holds the answer;
-- AC4: every unanswerable case searched and kept no citation (`grounded` false).
+- AC4: every unanswerable case searched and kept no citation (`grounded` false), or, on a case
+  with a `correction` (dataset 2.1.0, RAG-13.08), stated it and cited its source.
 
 Reported, not gated: answers graded against each case's `expected_facts` (correct, partially
 correct, incorrect, false refusal, hallucination, CRAG score; dataset 1.3.0), with 95% Wilson
@@ -61,6 +62,7 @@ from neuron_agent.retrieval_metrics import (
     Grade,
     Located,
     answer_report,
+    corrects_premise,
     first_hit_rank,
     grade_answer,
     is_correct,
@@ -196,19 +198,24 @@ async def test_answers_cite_the_right_source_and_abstain_without_one(
     abstained: dict[tuple[int, str], bool] = {}
     grades: dict[tuple[int, str], Grade] = {}
     cases = {case["id"]: case for case in dataset["cases"]}
+    corrected: list[str] = []
     for key, done in replies.items():
         case = cases[key[1]]
         refused = done is None or (done.grounded is False and not done.citations)
+        cited = [
+            Located(names[c.doc_id], c.page_start, c.page_end, tuple(c.headings),
+                    texts[c.chunk_id])
+            for c in (done.citations or () if done else ())
+        ]  # fmt: skip
         if case["category"] == "answerable":
-            cited = [
-                Located(names[c.doc_id], c.page_start, c.page_end, tuple(c.headings),
-                        texts[c.chunk_id])
-                for c in (done.citations or () if done else ())
-            ]  # fmt: skip
             answers.append((case, cited))
             grades[key] = grade_answer(case, done.answer if done else "", refused)
         else:
-            abstained[key] = done is not None and done.grounded is False
+            # A cited correction of a false premise passes too (dataset 2.1.0, RAG-13.08).
+            fixed = done is not None and corrects_premise(case, done.answer, cited)
+            if fixed:
+                corrected.append(f"{key[0]}/{key[1]}")
+            abstained[key] = (done is not None and done.grounded is False) or fixed
 
     faithfulness, judged = await _judge(settings, cases, replies, grades, texts, contexts)
     # Search is deterministic, so each trial repeats its ranks: every count is of case runs.
@@ -224,6 +231,7 @@ async def test_answers_cite_the_right_source_and_abstain_without_one(
         "retrieval": report,
         "not_cited_correctly": missed,
         "not_abstained": [f"{t}/{i}" for (t, i), ok in abstained.items() if not ok],
+        "corrected_premise": corrected,
         "step_limit": [f"{t}/{i}" for (t, i), r in replies.items() if r is None],
         "infrastructure_errors": errors,
         "trials": trials,
