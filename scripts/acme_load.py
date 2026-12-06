@@ -60,7 +60,7 @@ def load(admin_dsn: str, database: str) -> int:
         ):
             while chunk := data.read(1 << 16):
                 copy.write(chunk)
-        for script in ("03_normalise.sql", "04_hardening.sql"):
+        for script in ("03_normalise.sql", "04_hardening.sql", "05_planted.sql"):
             conn.execute((SQL_DIR / script).read_text())
         row = conn.execute("SELECT count(*) FROM acme.complaints").fetchone()
         loaded = row[0] if row else 0

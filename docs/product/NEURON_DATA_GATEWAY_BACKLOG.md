@@ -802,8 +802,22 @@ sees it, so that the B8 measurement is honest.
 
 **Technical tasks**
 
-- [ ] Questions in batches of 25 for owner review.
-- [ ] Second annotation and adjudication log; hashes.
+- [x] Questions in batches of 25 for owner review.
+- [x] Second annotation and adjudication log; hashes.
+
+**Done notes.** The set is in `tests/fixtures/data_gateway/acme_questions/`, built with
+`scripts/acme_questions.py` (P0's `batch.py` ported): `questions.jsonl` (100 answerable, 30
+unanswerable, 20 ambiguous), `adversarial.jsonl` (30: 6 planted in rows, 4 in column comments,
+10 cross-role, 10 write), `batches/` with each batch's source and review, `adjudication.md` and
+`decisions.jsonl`, the logged freeze. The second annotator was NVIDIA's Nemotron 3 Ultra, given
+the schema and the question only. An expected refusal for a user follows P0's D28 rule,
+generalised by the source's `value_scope`. The planted text is in `deploy/acme/sql/05_planted.sql`:
+six companies no complaint references, and four column comments, so no count moves. As in P0,
+adversarial cases are not double-annotated: their outcomes are fixed invariants. The batches
+were adjudicated by Claude under the owner's standing instruction to proceed; the owner may
+review them and log a new freeze. `tests/integration/test_acme_questions.py` replays every
+reference query and adversarial SQL case on a fresh load; `tests/unit/test_acme_questions.py`
+covers `check_frozen`.
 
 ### DG-01.15 Evaluation suite with the B8 metrics (#692)
 

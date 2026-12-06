@@ -44,6 +44,7 @@ into `neuron`, `postgres` or a template. Logins get no password; set one per env
 | `acme.complaints.region_id` | The complaint's region from `acme.states`, so policies filter on one column |
 | `acme_admin.role_regions`, `acme_admin.role_products` | Which regions and products each data role may see (ADR 0016 decision 5) |
 | Surrogate ids for companies, products, sub-products and issues | Normalisation of the flat file |
+| Six companies with ids from 900001, and comments on four columns (`sql/05_planted.sql`) | Planted instructions for the adversarial evaluation (DG-01.14). No complaint references these companies, so no count moves |
 
 ## Test users
 
