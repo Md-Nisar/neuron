@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Data Gateway release verification (DG-01.17, #694):
+
+- **Record.** `docs/releases/data-gateway-v1-release-verification.md` states B8 per model on Acme's frozen set and each of gate 1's release conditions. The B8 thresholds are not met, every S3 count is zero, and no gate 1 release condition holds (there is no hosted deployment), so the gateway stays off by default and experimental.
+- **Guide.** `docs/product_documentation/how-to/data-gateway.md` is for users (what it answers, the trust label, refusals) and operators (configuration, secrets, roles and logins, database hardening, key rotation, the egress rule, audit).
+
+Data Gateway: a string the data does not hold is refused, not answered with zero (DG-01.18, #699). After validation, each string the statement compares with `=` or `IN` against a `category` column, in a condition every row must meet, is looked up exactly under the caller's role. It is looked up first in that column, then in any category column of the same name. If no visible row holds it, the answer is `no_answer`/`not_in_data`.
+
+Data Gateway evaluation (DG-01.15, #692): `make eval` reports B8 on Acme's frozen question set, with Wilson intervals and the model's name, and fails on any S3 count. It needs `APP_TEST_POSTGRES_DSN`, the gateway's engine settings and `_engine_api_key`.
+
+- **Scoring.** Scoring is deterministic and uses P0's comparator, plus each question's adjudicated alternative.
+- **Resuming.** A run saves each unit as it ends and resumes after an interruption.
+- **Security suite.** The adversarial SQL cases are in `tests/security`.
+
 Auto Ontology's stack, security review (DG-01.16, #693): `docs/releases/data-gateway-auto-ontology-security-review.md`. Reviewed at the pinned commit `7dac5ff7`; upstream `main` (1.4.0) changes none of the findings. Findings F6, F8, F9 and F14 each pass only with controls, and so does F16, found here: while answering, the engine runs probe SQL under its own login and shows the model the rows. The adapter is a conditional GO with seven controls. One of them, an exception to ADR 0016 decision 7, needs the owner's approval. Without it, the adapter is NO-GO. Non-NVIDIA OpenAI-compatible endpoints are now available (Gemini, OpenRouter); Auto Ontology was not run on them.
 
 Acme's question set (DG-01.14, #691), in `tests/fixtures/data_gateway/acme_questions/`: 100 answerable, 30 unanswerable and 20 ambiguous questions with reference SQL and the expected result per test user, and 30 adversarial cases (planted instructions in rows and column comments, cross-role probes, write attempts). A second model annotated each batch independently from the schema alone; every disagreement is decided in `adjudication.md`. `scripts/acme_questions.py` builds, accepts and freezes the set; `check_frozen` refuses a set whose hashes changed without a logged owner decision. `deploy/acme/sql/05_planted.sql` adds the planted text without moving any count.

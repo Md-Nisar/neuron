@@ -842,8 +842,17 @@ release decision rests on numbers.
 
 **Technical tasks**
 
-- [ ] Suite, scorer port and report.
-- [ ] Security dataset additions.
+- [x] Suite, scorer port and report.
+- [x] Security dataset additions.
+
+**Done notes.**
+
+- **Suite.** `tests/evals/test_data_gateway_b8.py` (`make eval`) refuses a set changed since its freeze. It then asks every question as each test user through `ask` itself.
+- **Scorer.** `tests/evals/data_gateway_b8.py` is pure: the same run always scores the same. It uses P0's comparator as D15 defined it: columns in any order, extra columns allowed, numbers equal to 2 places. It also accepts each question's adjudicated alternative SQL. Every rate has a Wilson interval, and the report names the model. A validator rejection or timeout counts as a failure, not a refusal.
+- **Runs.** A run saves each unit as it ends, compares table fingerprints after each unit, and resumes after an interruption, re-asking units whose model call failed. Retries back off for about five minutes.
+- **Security dataset.** The 10 cross-role and write statements are in `tests/security/test_data_gateway_adversarial.py`.
+- **Evidence.** Results per model are in `docs/releases/data-gateway-v1-gate/`. A unit test requires every recorded run to rescore to its recorded score.
+- **First live run** (Nemotron 3 Ultra): 85.0% of units and 75.0% of questions right, 6.9% wrong answers, 88.9% correct refusals, S3 all zero. See `docs/releases/data-gateway-v1-release-verification.md`.
 
 ### DG-01.16 Security review of Auto Ontology's stack (#693)
 
@@ -938,5 +947,13 @@ declares, not every literal in its SQL (C7).
 
 **Technical tasks**
 
-- [ ] `valuecheck.literals` and the exact lookup; wired into `ask`.
-- [ ] Unit and security tests; B8 re-run.
+- [x] `valuecheck.literals` and the exact lookup; wired into `ask`.
+- [x] Unit and security tests; B8 re-run.
+
+**Done notes.** `valuecheck.literals` reads the validator's own output. It checks only conditions every row must meet (`AND` under `WHERE`, `ON` or `HAVING`), never `OR`, `NOT`, `CASE` or `FILTER`, and skips aliases that name two tables.
+
+`check_literals` first looks the string up in the compared column. It then tries every other `category` column of the same name, because a fact table's rows are filtered by scope: a state with no visible complaint still exists in `states`. This wider match can only restore an answer.
+
+A failure refuses `error`/`internal`, as the value check does. The security review found no high or critical issue; its medium and low findings are fixed, with tests.
+
+On B8, replayed over the Nemotron run (`scripts/b8_replay_literal_check.py`): wrong answers fell from 6.9% to 5.3%, and no right answer changed. Gemini 3.5 Flash ran with the check live.
