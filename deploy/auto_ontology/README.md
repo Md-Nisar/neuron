@@ -5,10 +5,8 @@ security review in place
 ([`data-gateway-auto-ontology-security-review.md`](../../docs/releases/data-gateway-auto-ontology-security-review.md)).
 Engine `t4` is experimental and off by default (DG-E03, owner decision D37).
 
-**Status (2026-12-06).** Steps 1 to 4 were run in Neuron's development container. Steps 5 to 7 were
-not run there, because the container's permission policy refused installing and building the
-gateway's Node packages; they follow P0's run of the same commit
-(`spike/data-gateway-p0:dg-p0/auto-ontology/README.md`).
+**Status (2026-12-06).** Steps 1 to 7 were run in Neuron's development container, on loopback,
+with the owner's permission for the gateway's Node build (see the end of step 7).
 
 ## What runs where
 
@@ -51,14 +49,34 @@ Pinned source: `NVIDIA/auto-ontology` at `7dac5ff7bce3daf42e2115ef392146a542fa15
    ```
 
    `GET /api/health/live` (3001) and `GET /health/live` (3002) answer 200.
-5. **Gateway (not run here).** In `frontend/`: `corepack pnpm@10.34.3 install --frozen-lockfile`,
-   `pnpm build`, `sh prisma/migrate.sh`, then `next start` on the private address, port 3000.
-6. **Service account (not run here).** The bootstrap admin invites a **viewer**; the viewer mints
-   an API token (`POST /api/api-tokens`). Put the token in the Data Gateway's secrets directory as
-   `_auto_ontology_api_key`. Never give the gateway an admin token.
-7. **Acme's model, one way (not run here).** As the admin, `POST /api/model/import` with
-   `deploy/acme/acme.ossie.yaml` as the body (Apache Ossie YAML). Neuron never imports a model
-   back from Auto Ontology (ADR 0016 decision 7).
+5. **Gateway, on a private address.** In `frontend/`: `corepack pnpm@10.34.3 install
+   --frozen-lockfile`, `pnpm build`, `sh prisma/migrate.sh` (with the same settings loaded), then
+   `next start -H <private address> -p 3000`. On first start it creates the bootstrap admin.
+6. **Service account.** The admin signs in (`POST /api/auth/sign-in/email`) and invites a
+   **viewer** (`POST /api/invitations`, `"role": "viewer"`); the viewer accepts
+   (`POST /api/invitations/<token>/accept`), signs in and mints an API token
+   (`POST /api/api-tokens`, with `expires_in_days`). Put the token in the Data Gateway's secrets
+   directory as `_auto_ontology_api_key`. Never give the gateway an admin token: the viewer's is
+   refused (403) on admin routes such as `POST /api/invitations`.
+7. **Acme's model, one way.** Auto Ontology 1.3.0 imports Ossie 0.2, and Neuron's model is 0.3
+   (DG-00.02), so write a copy in its form, then import it as the admin:
+
+   ```sh
+   uv run python scripts/ossie_for_auto_ontology.py deploy/acme/acme.ossie.yaml acme > acme.ao.yaml
+   curl -b admin-cookies -H 'Content-Type: application/yaml' --data-binary @acme.ao.yaml \
+     http://<gateway>:3000/api/model/import
+   ```
+
+   Import **before** Auto Ontology first crawls Acme. An Ossie import names its catalog rows with
+   its own ids, so on a catalog the crawler already wrote it fails with a duplicate `acme`
+   database (HTTP 500). Neuron never imports a model back from Auto Ontology (ADR 0016
+   decision 7).
+
+Verified on 2026-12-06 in the development container, steps 1 to 7 on loopback: the import created
+8 tables, 29 columns, 8 terms and 10 relationships, and `AutoOntology.write` returned
+`SELECT COUNT(*) AS total_complaints FROM acme.complaints` for "How many complaints were received
+in total?" in 14 s on NVIDIA's free tier. Auto Ontology's connections to Acme were all
+`acme_ao_reader`'s (`pg_stat_activity`), and the ports check passed.
 
 Then set, on the Data Gateway:
 
