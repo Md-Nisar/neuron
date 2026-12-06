@@ -147,4 +147,3 @@ All in [`data-gateway-v1-gate/`](data-gateway-v1-gate/). `tests/unit/test_data_g
 | --- | --- |
 | `b8-nemotron-run.json`, `-score.json`, `-score.md` | Nemotron 3 Ultra, live, with the resumed units |
 | `b8-nemotron-dg-01.18-replay-run.json`, `-score.json` | The same, with DG-01.18 replayed |
-| `b8-gemini-run.json`, `-score.json`, `-score.md` |
