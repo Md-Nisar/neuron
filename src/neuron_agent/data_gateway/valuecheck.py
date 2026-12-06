@@ -139,14 +139,23 @@ def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
 
 def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
-    column. A column under a function, behind an unknown alias or in a pattern is not included."""
+    column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, `ON` or
+    `HAVING`, so never under `OR`, `NOT`, `CASE` or `FILTER`, where a string absent from the data
+    can be right. A column under a function, in a pattern, or behind an alias that is unknown or
+    names two tables is not included."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
-    aliases = {
-        t.alias_or_name: f"{t.db}.{t.name}"
-        for t in tree.find_all(exp.Table)
-        if f"{t.db}.{t.name}" in catalog.tables
-    }
+    named: dict[str, set[str]] = {}
+    for t in tree.find_all(exp.Table):
+        if f"{t.db}.{t.name}" in catalog.tables:
+            named.setdefault(t.alias_or_name, set()).add(f"{t.db}.{t.name}")
+    aliases = {alias: next(iter(tables)) for alias, tables in named.items() if len(tables) == 1}
     found: list[tuple[str, str, str]] = []
+
+    def required(node: exp.Expr) -> bool:
+        parent = node.parent
+        while isinstance(parent, exp.And | exp.Paren):
+            parent = parent.parent
+        return isinstance(parent, exp.Where | exp.Having | exp.Join)
 
     def add(column: exp.Expression, value: exp.Expression) -> None:
         if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
@@ -166,6 +175,8 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
                 found.append(entry)
 
     for node in tree.find_all(exp.EQ, exp.In):
+        if not required(node):
+            continue
         if isinstance(node, exp.EQ):
             add(node.this, node.expression)
             add(node.expression, node.this)

@@ -153,7 +153,11 @@ def ask(
         return refused(Status.NO_ANSWER, ReasonCode(outcome.value))
     verdict = validate(decision.sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
     if verdict.sql is not None:
-        literal = valuecheck.check_literals(verdict.sql, catalog, run)
+        try:
+            literal = valuecheck.check_literals(verdict.sql, catalog, run)
+        except Exception as exc:  # noqa: BLE001 - as the value check: fail closed
+            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+            return refused(Status.ERROR, ReasonCode.INTERNAL)
         if literal is not valuecheck.Outcome.FOUND:
             return refused(Status.NO_ANSWER, ReasonCode(literal.value))
     return answered(verdict, decision.refs, envelope.Origin.ENGINE)

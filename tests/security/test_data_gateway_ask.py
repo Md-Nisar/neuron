@@ -25,7 +25,7 @@ from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
-from neuron_agent.data_gateway.valuecheck import Outcome, check, forms, literals
+from neuron_agent.data_gateway.valuecheck import MAX_LOOKUPS, Outcome, check, forms, literals
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 SOURCE = load_sources(DEPLOY / "sources.json")["acme"]
@@ -368,9 +368,43 @@ def test_a_literal_the_data_holds_answers() -> None:
         ("SELECT COUNT(*) FROM acme.products p WHERE LOWER(p.name) = 'mortgage'", []),
         ("SELECT COUNT(*) FROM acme.products p WHERE q.name = 'Mortgage'", []),
         ("SELECT name FROM acme.companies WHERE company_id = 900002", []),
+        # Not required of every row: a string under OR, NOT or CASE may be absent and still right.
+        ("SELECT COUNT(*) FROM acme.products p WHERE p.name = 'Mortgage' OR p.name = 'typo'", []),
+        ("SELECT COUNT(*) FROM acme.products p WHERE p.name NOT IN ('Unknown')", []),
+        ("SELECT SUM(CASE WHEN p.name = 'typo' THEN 1 ELSE 0 END) FROM acme.products p", []),
+        # One alias naming two tables in two scopes is not resolved.
+        (
+            "SELECT (SELECT COUNT(*) FROM acme.regions x WHERE x.name = 'East'),"
+            " COUNT(*) FROM acme.products x WHERE x.name = 'Mortgage'",
+            [],
+        ),
     ],
 )
 def test_literals_are_the_strings_compared_with_category_columns(
     sql: str, expected: list[tuple[str, str, str]]
 ) -> None:
     assert literals(sql, CATALOG) == expected
+
+
+def test_literals_are_found_in_the_validators_own_output() -> None:
+    sql = validate(LOAN_SQL, CATALOG, max_rows=20, source_id="acme").sql
+    assert sql is not None and literals(sql, CATALOG) == [
+        ("acme.products", "name", "student loans")
+    ]
+
+
+def test_literal_lookups_are_capped() -> None:
+    many = ", ".join(f"'v{i}'" for i in range(30))
+    sql = f"SELECT COUNT(*) FROM acme.complaints WHERE submitted_via IN ({many})"  # noqa: S608 - a fixed test statement
+    executor = FakeExecutor(lambda statement: _rows(["n"], (1,)))
+    body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
+    assert body["status"] == "ok" and len(executor.calls) == MAX_LOOKUPS + 1
+
+
+def test_a_literal_lookup_that_raises_fails_closed() -> None:
+    def broken(statement: str) -> Rows | Exception:
+        return RuntimeError("driver") if "LIMIT 1" in statement else _rows(["n"], (1,))
+
+    body, record = _ask(FakeEngine(Proposal(LOAN_SQL, (), ())), FakeExecutor(broken))
+    assert (body["status"], body["reason_code"]) == ("error", "internal")
+    assert record.sql_sha256 is None
