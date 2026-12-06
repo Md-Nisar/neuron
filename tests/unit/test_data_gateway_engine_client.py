@@ -1,0 +1,104 @@
+"""The engine's model client (DG-01.09): retries stay inside the one timeout of a call."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+import openai
+import pytest
+
+from neuron_agent.data_gateway.engine import OpenAICompatible
+
+_REQUEST = httpx.Request("POST", "https://models.test/v1/chat/completions")
+
+
+def _error(kind: type[openai.APIStatusError], code: int) -> openai.APIStatusError:
+    return kind("refused", response=httpx.Response(code, request=_REQUEST), body=None)
+
+
+class _Reply:
+    def __init__(self, text: str) -> None:
+        message = type("M", (), {"content": text})
+        self.choices = [type("C", (), {"message": message})]
+
+
+class _Client:
+    """Stands in for `OpenAI`: each call takes the next outcome and records its timeout."""
+
+    def __init__(self, outcomes: list[Any], clock: list[float]) -> None:
+        self.outcomes, self.timeouts, self.clock = outcomes, [], clock
+        self.chat = type("Chat", (), {"completions": self})()
+
+    def with_options(self, *, timeout: float) -> _Client:
+        self.timeouts.append(timeout)
+        return self
+
+    def create(self, **_: Any) -> _Reply:
+        self.clock[0] += 1.0  # every attempt takes a second
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return _Reply(outcome)
+
+
+def _engine(
+    outcomes: list[Any], timeout: float = 30.0
+) -> tuple[OpenAICompatible, _Client, list[float]]:
+    now, pauses = [0.0], []
+
+    def sleep(seconds: float) -> None:
+        pauses.append(seconds)
+        now[0] += seconds
+
+    engine = OpenAICompatible(
+        base_url="https://models.test/v1",
+        model="m",
+        api_key="k",
+        timeout=timeout,
+        sleep=sleep,
+        clock=lambda: now[0],
+    )
+    client = _Client(outcomes, now)
+    engine._client = client  # type: ignore[assignment]
+    return engine, client, pauses
+
+
+def test_a_rate_limit_is_retried_and_the_answer_returned() -> None:
+    engine, client, pauses = _engine([_error(openai.RateLimitError, 429), "SELECT 1"])
+
+    assert engine("q") == "SELECT 1"
+    assert pauses == [1.0]
+    # The second attempt gets only what is left of the call's one timeout.
+    assert client.timeouts == [30.0, 28.0]
+
+
+def test_server_errors_and_lost_connections_are_retried() -> None:
+    lost = openai.APIConnectionError(request=_REQUEST)
+    engine, _, pauses = _engine([_error(openai.InternalServerError, 503), lost, "ok"])
+
+    assert engine("q") == "ok"
+    assert pauses == [1.0, 2.0]
+
+
+def test_retries_stop_before_the_deadline_and_the_error_is_raised() -> None:
+    engine, client, pauses = _engine([_error(openai.RateLimitError, 429)] * 10, timeout=30.0)
+
+    with pytest.raises(openai.RateLimitError):
+        engine("q")
+    # 1 s per attempt plus 1, 2, 4 and 8 s of waiting; a fifth wait would leave under 5 s.
+    assert pauses == [1.0, 2.0, 4.0, 8.0]
+    assert client.clock[0] <= 30.0
+    assert all(t > 0 for t in client.timeouts)
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [(openai.BadRequestError, 400), (openai.AuthenticationError, 401), (openai.NotFoundError, 404)],
+)
+def test_other_errors_fail_at_once(kind: type[openai.APIStatusError], code: int) -> None:
+    engine, _, pauses = _engine([_error(kind, code), "never"])
+
+    with pytest.raises(kind):
+        engine("q")
+    assert pauses == []

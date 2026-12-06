@@ -85,6 +85,33 @@ rate limits. On NVIDIA's free tier the median was 23.3 s, and the p95 was set by
 the gateway. P0 set the latency threshold aside on the free tier (D28). The deployment's model
 must meet it, under gate 1's third condition.
 
+## End-to-end run, separate processes
+
+On 2026-12-06 the stack ran as separate local processes, with no Docker:
+
+- the dev JWKS server;
+- Neuron's API, with JWT auth, the data tools on and Nemotron as the agent's model;
+- `neuron-data-gateway`, with an audit database, a secrets directory and Acme in Postgres 16.
+
+Questions went to `POST /v1/agent/invoke` with a token per test user.
+
+**What held:**
+
+- The API minted assertions, and the gateway verified them against the API's `/.well-known/jwks.json`.
+- Each call wrote one audit row with the caller's role.
+- The compliance analyst's "Which company received the most complaints?" came back as EQUIFAX, INC., 16,913. A query under that role confirmed it.
+
+**What it found, and what changed:**
+
+| Finding | Change |
+| --- | --- |
+| A token with `data:role.<name>` but no `data:source.<id>` lists no sources. The guide never said which scopes a user needs | The guide now lists the three kinds of scope |
+| A single 429 from the model provider ended an `ask` as `error`, because the engine never retried | The engine retries rate limits, server errors and lost connections, with backoff, inside its one timeout (`tests/unit/test_data_gateway_engine_client.py`) |
+| The agent described an EAST lead's count as a total over every region | Every data reply's framing now says its rows cover only the user's own access. This is guidance to the model, and is not measured |
+| The agent did not show the SQL or the trust label the system prompt asks for | Not changed. It is wording, which a script cannot judge (see "Security, as measured") |
+
+Two of the five agent calls ended in a 429 from the agent's own model on the free tier. The API passed the 429 to the caller.
+
 ## What the misses are
 
 Nemotron, live run (469 units).

@@ -134,6 +134,15 @@ async def test_a_tool_lists_the_callers_sources_through_the_gateway(gateway_url:
     assert [s["source_id"] for s in reply["sources"]] == ["acme"]
 
 
+async def test_every_reply_tells_the_model_its_rows_are_only_the_users_own(
+    gateway_url: str,
+) -> None:
+    # Seen end to end: an EAST lead's count was described as a total over every region.
+    text = await _invoke(gateway_url, "data_list_sources")
+    assert "only the rows the user's own data access allows" in text
+    assert "never present it as a total over all the data" in text
+
+
 async def test_a_refusal_reaches_the_model_framed_with_its_reason_and_no_number(
     gateway_url: str,
 ) -> None:

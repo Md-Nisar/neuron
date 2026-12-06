@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Data Gateway end-to-end run: the API, the gateway and Postgres ran as separate processes. Changes it led to:
+
+- **Retries.** The engine retries a rate-limited, failed or disconnected model call with backoff inside its one timeout. Before, one 429 ended an `ask` as `error`.
+- **Scope in the framing.** Every data reply tells the model that its rows cover only the user's own access.
+- **Scopes in the guide.** The guide lists the scopes a user needs: `tools:data_*`, `data:source.<id>` and `data:role.<name>`.
+
 Data Gateway release verification (DG-01.17, #694):
 
 - **Record.** `docs/releases/data-gateway-v1-release-verification.md` states B8 per model on Acme's frozen set and each of gate 1's release conditions. The B8 thresholds are not met, every S3 count is zero, and no gate 1 release condition holds (there is no hosted deployment), so the gateway stays off by default and experimental.

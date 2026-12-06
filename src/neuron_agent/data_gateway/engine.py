@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
@@ -211,22 +212,58 @@ def _values(items: object) -> tuple[NamedValue, ...]:
     return tuple(values)
 
 
+# A retry waits 1, 2, 4, then 8 seconds, and is made only if it keeps this long before the deadline.
+_MAX_PAUSE = 8.0
+_MIN_ATTEMPT = 5.0
+
+
 class OpenAICompatible:
     """`complete` over an OpenAI-compatible chat endpoint (Neuron's provider, set for the gateway
-    in its own settings), at temperature 0. No retries: a call holds a worker thread, so its time
-    is bounded by one timeout."""
+    in its own settings), at temperature 0.
 
-    def __init__(self, *, base_url: str, model: str, api_key: str, timeout: float) -> None:
+    A call holds a worker thread, so retries share one deadline, `timeout` from the start: each
+    attempt gets only the time left (httpx applies it per phase, so one slow attempt can overrun
+    it somewhat). Rate limits, server errors and lost connections are retried with backoff only
+    while another attempt still fits before the deadline; anything else fails at once."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        api_key: str,
+        timeout: float,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         from openai import OpenAI  # only when an engine is configured
 
         self._client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
-        self._model = model
+        self._model, self._timeout = model, timeout
+        self._sleep, self._clock = sleep, clock
 
     def __call__(self, prompt: str) -> str:
-        reply = self._client.chat.completions.create(
-            model=self._model,
-            temperature=0,
-            max_tokens=4000,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        return reply.choices[0].message.content or ""
+        from openai import APIConnectionError, InternalServerError, RateLimitError
+
+        deadline = self._clock() + self._timeout
+        attempt = 0
+        while True:
+            try:
+                reply = self._client.with_options(
+                    timeout=max(deadline - self._clock(), 0.1)
+                ).chat.completions.create(
+                    model=self._model,
+                    temperature=0,
+                    max_tokens=4000,
+                    messages=[{"role": "user", "content": prompt}],
+                )
+            # A timed-out attempt (APITimeoutError is an APIConnectionError) used the time left,
+            # so the deadline check below re-raises it.
+            except (RateLimitError, InternalServerError, APIConnectionError):
+                pause = min(2.0**attempt, _MAX_PAUSE)
+                if self._clock() + pause + _MIN_ATTEMPT > deadline:
+                    raise
+                self._sleep(pause)
+                attempt += 1
+                continue
+            return reply.choices[0].message.content or ""
