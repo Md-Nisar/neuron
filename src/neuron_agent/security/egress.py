@@ -100,6 +100,57 @@ class PublicOnlyBackend(AsyncNetworkBackend):
         await self._inner.sleep(seconds)
 
 
+class GatewayBackend(AsyncNetworkBackend):
+    """For the gateway's origin: resolves the name once and connects to the checked address,
+    refusing link-local (cloud metadata), unspecified and multicast addresses. A private or
+    loopback address is the point of the exception and is allowed."""
+
+    def __init__(self, inner: AsyncNetworkBackend | None = None) -> None:
+        self._inner = inner or httpcore2.AnyIOBackend()
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[SocketOption] | None = None,
+    ) -> AsyncNetworkStream:
+        loop = asyncio.get_running_loop()
+        try:
+            async with asyncio.timeout(timeout):
+                answers = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        except (TimeoutError, OSError):
+            raise httpcore2.ConnectError("the gateway's name could not be resolved") from None
+        addresses = [ipaddress.ip_address(str(answer[4][0])) for answer in answers]
+        if not addresses or any(
+            a.is_link_local or a.is_unspecified or a.is_multicast or a == _AWS_V6_METADATA
+            for a in addresses
+        ):
+            raise NonPublicAddressError("the gateway resolves to a forbidden address")
+        return await self._inner.connect_tcp(
+            str(addresses[0]),
+            port,
+            timeout=timeout,
+            local_address=local_address,
+            socket_options=socket_options,
+        )
+
+    async def connect_unix_socket(
+        self,
+        path: str,
+        timeout: float | None = None,
+        socket_options: Iterable[SocketOption] | None = None,
+    ) -> AsyncNetworkStream:
+        raise NonPublicAddressError("unix sockets are not allowed")
+
+    async def sleep(self, seconds: float) -> None:
+        await self._inner.sleep(seconds)
+
+
+_AWS_V6_METADATA = ipaddress.ip_address("fd00:ec2::254")
+
+
 class InsecureSchemeError(httpx2.ConnectError):
     """A request to a public address was not https; nothing was sent."""
 
@@ -174,6 +225,57 @@ class LimitedTransport(httpx2.AsyncHTTPTransport):
             stream=_CountingStream(stream, self._limit, self.too_large_error),
             extensions=response.extensions,
         )
+
+
+class ForbiddenOriginError(httpx2.ConnectError):
+    """A request to an origin other than the one the client is pinned to; nothing was sent."""
+
+
+class SingleOriginTransport(LimitedTransport):
+    """For the Data Gateway (ADR 0016 decision 2; DG-01.12): the one private address the API
+    may call. Every request, a redirect's included, must go to exactly the configured origin
+    (scheme, host and port), so the exception cannot be steered anywhere else."""
+
+    def __init__(
+        self, origin: str, limit: int, *, network_backend: AsyncNetworkBackend | None = None
+    ) -> None:
+        super().__init__(limit, public_only=False)
+        self._pool = httpcore2.AsyncConnectionPool(
+            ssl_context=httpx2.create_ssl_context(trust_env=False),
+            network_backend=GatewayBackend(network_backend),
+        )
+        self._origin = _origin(httpx2.URL(origin))
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        if _origin(request.url) != self._origin:
+            raise ForbiddenOriginError("only the Data Gateway may be called", request=request)
+        return await super().handle_async_request(request)
+
+
+async def post_to_origin(
+    origin: str,
+    path: str,
+    body: dict[str, object],
+    *,
+    headers: dict[str, str],
+    limit: int,
+    timeout: float,
+) -> tuple[int, bytes]:
+    """POST JSON to `origin` + `path` and read the reply, through `SingleOriginTransport`:
+    no redirect is followed and no proxy from the environment is used."""
+    async with httpx2.AsyncClient(
+        transport=SingleOriginTransport(origin, limit),
+        timeout=httpx2.Timeout(timeout),
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
+        response = await client.post(f"{origin.rstrip('/')}{path}", json=body, headers=headers)
+        return response.status_code, await response.aread()
+
+
+def _origin(url: httpx2.URL) -> tuple[str, str, int | None]:
+    default = {"http": 80, "https": 443}.get(url.scheme)
+    return url.scheme, url.host.lower().rstrip("."), url.port or default
 
 
 class FetchError(AppError):

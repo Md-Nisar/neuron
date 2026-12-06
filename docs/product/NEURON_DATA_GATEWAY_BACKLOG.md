@@ -726,9 +726,21 @@ to know SQL.
 
 **Technical tasks**
 
-- [ ] Tools, scopes and registration (`add-tool` checklist).
-- [ ] Egress rule in `security/egress.py`; settings validation.
-- [ ] Prompt update and tests.
+- [x] Tools, scopes and registration (`add-tool` checklist).
+- [x] Egress rule in `security/egress.py`; settings validation.
+- [x] Prompt update and tests.
+
+**Done notes.** `tools/data_gateway.py` defines the tools over two injected callables (mint an
+assertion, post to the gateway), so no tool module reaches the network itself; the wiring is
+`agents/data_tools.py`, and `security/egress.py` holds the single-origin transport. The
+"private address" rule is enforced two ways: MCP servers are refused at a private address in
+staging/production (as before), and the gateway client can reach only its own origin. The
+fake-model test plays a refusal through the real agent loop and checks what the model was
+given; a scripted answer cannot prove a live model's wording, which DG-01.15's evals measure.
+System prompt version 6. The gateway client also checks addresses when it connects
+(`GatewayBackend`: no link-local, metadata, unspecified or multicast address). `DEV_PERMISSIONS`
+holds no data scope: without a verified user no assertion can be minted, so auth-less
+development cannot use the tools anyway.
 
 ### DG-01.13 Audit table and log event (#690)
 

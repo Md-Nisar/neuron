@@ -29,6 +29,7 @@ from opentelemetry import trace
 from opentelemetry.trace import Span
 from pydantic import ValidationError
 
+from neuron_agent.agents.data_tools import data_gateway_specs
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import (
     AppError,
@@ -175,11 +176,13 @@ class AgentService:
         self._composed = False
 
     def _compose_tools(self) -> None:
-        """Add the memory tools once the store exists (ADR 0009 decision 7) and the knowledge
-        tools once the pool exists (ADR 0014 K5). The Agent Server graph gets neither."""
+        """Add the memory tools once the store exists (ADR 0009 decision 7), the knowledge
+        tools once the pool exists (ADR 0014 K5) and the data tools when the Data Gateway is
+        configured (ADR 0016 decision 2). The Agent Server graph gets none of them."""
         store = self._persistence.store
         knowledge = self._settings.knowledge_enabled and self._persistence.pool is not None
-        if self._composed or (store is None and not knowledge):
+        data = data_gateway_specs(self._settings)
+        if self._composed or (store is None and not knowledge and not data):
             return
         specs = [*self._tools()]
         if store is not None:
@@ -193,6 +196,7 @@ class AgentService:
             specs.extend(memory_specs(self._memory))
         if knowledge:
             specs.extend(knowledge_specs(self._settings, lambda: self._persistence.pool))
+        specs.extend(data)
         self._registry = ToolRegistry(specs)
         self._composed = True
 
