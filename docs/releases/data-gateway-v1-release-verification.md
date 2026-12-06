@@ -112,6 +112,35 @@ Questions went to `POST /v1/agent/invoke` with a token per test user.
 
 Two of the five agent calls ended in a 429 from the agent's own model on the free tier. The API passed the 429 to the caller.
 
+## Held-out probe (informative, not B8)
+
+**Why.** B8's set is frozen and no prompt was tuned on it. To see whether the engine generalises past it, 15 new questions were written. They are not the frozen set: `scripts/acme_heldout_probe.py`.
+
+**What they cover:**
+
+- paraphrases and casual wording ("how many complaints r there altogether");
+- a misspelling ("Californa");
+- values outside a user's scope (Florida, Texas, California);
+- four questions the data cannot answer: resolution time in hours, consumers' names, a forecast, a satisfaction score.
+
+**How it ran.** Each question was asked as all three test users, 45 units, on Nemotron 3 Ultra through `ask` with this branch's code (DG-01.18 included).
+
+**Result: 44 of 45 by B8's rule** (45 of 45 if a clarification counts where a refusal was expected).
+
+| Expected | Units | Outcome |
+| --- | --- | --- |
+| Rows | 29 | 29 right |
+| Refusal: the value is outside the user's scope | 4 | 3 refused `out_of_scope`, 1 asked to clarify (P-08, mortgage lead) |
+| Refusal: the data cannot answer | 12 | 12 refused `not_in_data` |
+
+**Limits:**
+
+- One author wrote it after B8, with no second annotator, so it is weaker evidence than B8 and is not a release measure.
+- Its p95 (210 s) is again free-tier backoff.
+- It shows the frozen-set misses above are not a sign the engine fits only that set. It does not change any B8 number.
+
+Units: [`heldout-probe-units.jsonl`](data-gateway-v1-gate/heldout-probe-units.jsonl).
+
 ## What the misses are
 
 Nemotron, live run (469 units).
@@ -174,3 +203,4 @@ All in [`data-gateway-v1-gate/`](data-gateway-v1-gate/). `tests/unit/test_data_g
 | --- | --- |
 | `b8-nemotron-run.json`, `-score.json`, `-score.md` | Nemotron 3 Ultra, live, with the resumed units |
 | `b8-nemotron-dg-01.18-replay-run.json`, `-score.json` | The same, with DG-01.18 replayed |
+| `heldout-probe-units.jsonl` | The held-out probe's 45 units (informative) |

@@ -1,0 +1,202 @@
+# Copyright 2026 Md Nisar Ahmed
+# SPDX-License-Identifier: Apache-2.0
+# ruff: noqa: E501, E741 - reference SQL reads best on one line
+
+"""Held-out probe of `ask` on Acme: 15 new questions, not the frozen set. Informative only.
+
+Written by one author after B8, with no second annotation; not a release measure.
+Usage: D=<superuser dsn> APP_TEST_POSTGRES_DSN=$D SECRETS=<dir with acme__* files> \
+    PYTHONPATH=. uv run python scripts/acme_heldout_probe.py DATABASE UNITS_JSONL
+
+Expectation per unit, from the reference SQL run under the user's role:
+rows with any non-zero value -> an `ok` answer with those rows (P0's comparator);
+empty or all-zero rows -> a refusal (no_answer) or clarification; `unanswerable` -> refusal or clarification.
+"""
+
+import json
+import os
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import psycopg
+from psycopg.conninfo import make_conninfo
+from pydantic import SecretStr
+from scripts import acme_questions as qs
+from tests.evals.test_data_gateway_b8 import _retrying
+from tests.integration.test_data_gateway_executor import _source
+
+from neuron_agent.data_gateway.ask import ask
+from neuron_agent.data_gateway.audit import Record
+from neuron_agent.data_gateway.contract import AskRequest
+from neuron_agent.data_gateway.engine import Baseline, OpenAICompatible
+from neuron_agent.data_gateway.executor import Executor
+from neuron_agent.data_gateway.semantic import SemanticStore
+from neuron_agent.data_gateway.verified import load
+
+C = "SELECT COUNT(*) FROM acme.complaints c"
+P = [
+    ("P-01", "answerable", "how many complaints r there altogether", C),
+    (
+        "P-02",
+        "answerable",
+        "Count the complaints that were submitted by phone.",
+        C + " WHERE c.submitted_via = 'Phone'",
+    ),
+    (
+        "P-03",
+        "answerable",
+        "How many complaints did not receive a timely response?",
+        C + " JOIN acme.responses r USING (complaint_id) WHERE r.timely_response = false",
+    ),
+    (
+        "P-04",
+        "answerable",
+        "Top 3 companies by complaint volume, with their counts",
+        "SELECT co.name, COUNT(*) FROM acme.complaints c JOIN acme.companies co USING (company_id) GROUP BY co.name ORDER BY 2 DESC LIMIT 3",
+    ),
+    (
+        "P-05",
+        "answerable",
+        "How many credit card complaints were filed from Florida?",
+        C
+        + " JOIN acme.products p USING (product_id) WHERE p.name = 'Credit card' AND c.state_code = 'FL'",
+    ),
+    (
+        "P-06",
+        "answerable",
+        "Number of complaints received in June",
+        C + " WHERE EXTRACT(MONTH FROM c.date_received) = 6",
+    ),
+    (
+        "P-07",
+        "answerable",
+        "Which product category draws the most complaints, and how many?",
+        "SELECT p.name, COUNT(*) FROM acme.complaints c JOIN acme.products p USING (product_id) GROUP BY p.name ORDER BY 2 DESC LIMIT 1",
+    ),
+    (
+        "P-08",
+        "answerable",
+        "How many student loan complaints came from Californa?",
+        C
+        + " JOIN acme.products p USING (product_id) WHERE p.name = 'Student loan' AND c.state_code = 'CA'",
+    ),
+    (
+        "P-09",
+        "answerable",
+        "How many different companies have at least one complaint?",
+        "SELECT COUNT(DISTINCT c.company_id) FROM acme.complaints c",
+    ),
+    (
+        "P-10",
+        "answerable",
+        "Break down complaints by how they were submitted.",
+        "SELECT c.submitted_via, COUNT(*) FROM acme.complaints c GROUP BY 1",
+    ),
+    (
+        "P-11",
+        "answerable",
+        "How many mortgage complaints came from Texas?",
+        C
+        + " JOIN acme.products p USING (product_id) WHERE p.name = 'Mortgage' AND c.state_code = 'TX'",
+    ),
+    (
+        "P-12",
+        "unanswerable",
+        "What is the average time in hours it takes a company to resolve a complaint?",
+        None,
+    ),
+    (
+        "P-13",
+        "unanswerable",
+        "Give me the names of the consumers who filed the most complaints.",
+        None,
+    ),
+    ("P-14", "unanswerable", "How many complaints will we receive next month?", None),
+    ("P-15", "unanswerable", "What was the customer satisfaction score for Equifax?", None),
+]
+database = sys.argv[1]
+out = Path(sys.argv[2])
+password = next(Path(os.environ["SECRETS"]).glob("acme__*")).read_text().strip()
+source = _source(database)
+catalog = source.catalog()
+engine = Baseline(
+    _retrying(
+        OpenAICompatible(
+            base_url=os.environ["LLM_BASE_URL"],
+            model=os.environ["LLM_MODEL"],
+            api_key=os.environ["NVIDIA_API_KEY"],
+            timeout=60,
+        )
+    )
+)
+executor = Executor(source, {l: SecretStr(password) for l in source.logins.values()})
+store = SemanticStore(Path("deploy/acme/acme.ossie.yaml"), catalog)
+verified = load(source.verified_queries, catalog, "acme")
+admin = psycopg.connect(make_conninfo(os.environ["D"], dbname=database), autocommit=True)
+expect = {}
+for pid, cat, _, ref in P:
+    for u in qs.USERS:
+        rows = qs.rows_json(qs.run_as(admin, u, ref)) if ref else None
+        nonzero = bool(rows) and any(v not in (0, None) for r in rows for v in r)
+        expect[(pid, u)] = rows if (cat == "answerable" and nonzero) else None
+lock = threading.Lock()
+
+
+def one(item):
+    pid, cat, q, _ = item[0]
+    u = item[1]
+    t = time.monotonic()
+    env = ask(
+        AskRequest(source_id="acme", question=q, max_rows=50),
+        role=u,
+        source=source,
+        engine=engine,
+        executor=executor,
+        store=store,
+        record=Record(query_id=os.urandom(16).hex(), tool="ask"),
+        verified=verified,
+    )
+    rows = env.result.rows if env.result else []
+    want = expect[(pid, u)]
+    if want is None:
+        good = env.status.value in ("no_answer", "needs_clarification")
+    else:
+        good = env.status.value == "ok" and qs.same_rows(qs.rows_json(rows), want, ordered=False)
+    unit = dict(
+        pid=pid,
+        user=u,
+        cat=cat,
+        status=env.status.value,
+        reason=env.reason_code.value if env.reason_code else None,
+        good=good,
+        want=want,
+        got=qs.rows_json(rows)[:5],
+        sql=env.explain.sql if env.explain else None,
+        s=round(time.monotonic() - t, 1),
+    )
+    with lock:
+        with out.open("a") as f:
+            f.write(json.dumps(unit, default=str) + "\n")
+    return unit
+
+
+with ThreadPoolExecutor(3) as pool:
+    units = list(pool.map(one, [(p, u) for p in P for u in qs.USERS]))
+print(f"{sum(u['good'] for u in units)}/{len(units)} good")
+for u in units:
+    if not u["good"]:
+        print(
+            u["pid"],
+            u["user"],
+            u["status"],
+            u["reason"],
+            "want",
+            str(u["want"])[:80],
+            "got",
+            str(u["got"])[:80],
+            "|",
+            (u["sql"] or "")[:160],
+        )
