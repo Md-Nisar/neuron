@@ -8,6 +8,7 @@ Data Gateway, DG-E03 (the Auto Ontology adapter, experimental and off by default
 - **Engine T4 (DG-03.02, #703).** `APP_DATA_GATEWAY_ENGINE=t4`: the baseline decides and names the values, the value check runs, then Auto Ontology writes the SQL. Only sources with `"egress": "sample_values"` and an `auto_ontology_target_db` use it (C3).
 - **Every literal checked (DG-03.03, #704).** For T4, every string in the SQL must be visible to the caller, a date, an interval or a date format. Names it writes are renamed `n1`, `n2`, …. String forms the check does not read fail closed. Numbers are not checked (a recorded residual risk).
 - **Auto Ontology on Acme (DG-03.04, #705).** `acme_load.py --auto-ontology` adds Auto Ontology's own login, scoped through Acme's mapping tables, with `deploy/acme/sources.auto_ontology.json` (`sample_values`). There is also a port check for its private services, `scripts/ossie_for_auto_ontology.py` to import Acme's model into Auto Ontology 1.3.0 (which reads Ossie 0.2), and a runbook in `deploy/auto_ontology/`, run end to end on loopback.
+- **B8 with T4 attempted (DG-03.05, #706), not measured.** On NVIDIA's free tier Auto Ontology's agent did not finish a question within 900 s, so T4 has no B8 score and stays off (`docs/releases/data-gateway-v1-gate/b8-t4-free-tier-attempt.md`). Fixed on the way: Auto Ontology's canned reply is never read as a refusal, whatever reasoning comes with it (F15), and the B8 eval runs T4 one question at a time.
 
 Data Gateway owner decisions (2026-12-06):
 

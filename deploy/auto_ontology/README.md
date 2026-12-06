@@ -78,6 +78,13 @@ Verified on 2026-12-06 in the development container, steps 1 to 7 on loopback: t
 in total?" in 14 s on NVIDIA's free tier. Auto Ontology's connections to Acme were all
 `acme_ao_reader`'s (`pg_stat_activity`), and the ports check passed.
 
+**Free tier.** On NVIDIA's free tier Auto Ontology's agent did not finish a question within the
+gateway's 900 s maximum (DG-03.05,
+[`b8-t4-free-tier-attempt.md`](../../docs/releases/data-gateway-v1-gate/b8-t4-free-tier-attempt.md)).
+`TEXT_TO_SQL_REACT_MODEL_RETRIES=12` and `LLM_MAX_INFLIGHT=1` on the backend make it wait out rate
+limits rather than fail, but do not make it fast enough. Reloading Acme drops its connections;
+restart the backend after a reload.
+
 Then set, on the Data Gateway:
 
 ```sh

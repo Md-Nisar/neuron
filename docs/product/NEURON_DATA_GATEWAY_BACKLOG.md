@@ -1190,3 +1190,11 @@ it meets the thresholds the baseline misses.
 - Given the recorded run, when the scorer rescores it, then it reproduces the recorded score.
 - Given the result, when the release record is read, then it states for each B8 threshold whether
   T4 met it on Acme.
+
+**Status (DG-03.05): blocked on an owner decision.** Attempted 2026-12-06; no score. NVIDIA's free
+tier then allowed about one Nemotron call a minute, and Auto Ontology's agent needs dozens per
+question, so not even a `SELECT COUNT(*)` question finished within the client's 900 s deadline.
+The harness is ready (`APP_DATA_GATEWAY_ENGINE=t4`). The client's canned-reply rule was fixed on
+the way (F15). The record, and the three ways forward, are in
+`docs/releases/data-gateway-v1-gate/b8-t4-free-tier-attempt.md`.
+
