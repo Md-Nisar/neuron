@@ -31,6 +31,10 @@ certifies every dataset it draws fields from, so the question does not arise her
   against the vendored pinned schema. It also checks unique names, keys and relationships,
   that every dataset reads a table in Acme's registry entry, and that every certified term
   exists. `tests/unit/test_data_gateway_semantic.py` runs this, and it passes.
-- Apache Ossie's own `validation/validate.py` was not run here: running downloaded code was
-  not allowed in this session. Run it from a reviewed checkout at the pin before the
-  owner certifies the terms.
+- Apache Ossie's own validator, `validation/validate.py` with `python/src/ossie/_loading.py`
+  and `core-spec/ossie-schema.json` at the pin (91689e6), was run on 2026-12-06 and passed:
+  `Validation PASSED: acme.ossie.yaml`. Its schema is byte-identical to the vendored copy.
+  The files were read before running (no subprocess, network or `eval`). As a negative
+  control, a copy whose `states_to_regions` and `complaints_to_regions` relationships name
+  an undeclared field fails with two `[Reference]` errors.
+- Acme's data owner confirmed the certified terms on 2026-12-06.
