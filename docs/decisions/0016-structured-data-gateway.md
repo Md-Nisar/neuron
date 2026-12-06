@@ -126,6 +126,10 @@ release thresholds hold on Neuron's own question set.
    - NVIDIA Auto Ontology is an optional adapter, pinned to a commit, and only after spike S2
      passes. It is loaded one way, from Neuron's Ossie files; Neuron never relies on exporting a
      model back out of it.
+     **Status (2026-12-06, DG-01.16): conditional GO.** The stack review passes only with seven
+     controls, one of which (C6, an exception to decision 7 for its own probe queries) needs the
+     owner's approval; refused, the adapter is NO-GO. See
+     [`data-gateway-auto-ontology-security-review.md`](../releases/data-gateway-auto-ontology-security-review.md).
    - MCP Toolbox is a source adapter only after a trigger in B3 fires.
    - No engine is required by the contract, the evaluation or the default configuration.
 8. **Model and egress.** Engines use Neuron's configured model. By default an engine sends the

@@ -866,7 +866,16 @@ that the release plan does not rest on an engine that may be ruled out.
 
 **Technical tasks**
 
-- [ ] Review and record in `docs/releases/`.
+- [x] Review and record in `docs/releases/`.
+
+**Done notes.** `docs/releases/data-gateway-auto-ontology-security-review.md`, reviewed at
+`7dac5ff7`, with `main` (1.4.0, `d1bc33e`) compared. Every finding is a conditional pass:
+F6, F8, F9 and F14, plus a new one, F16. F16: its ReAct agent runs probe SQL under its own
+login while answering and shows the model the rows. The adapter is a **conditional GO** with
+seven controls (C1 to C7). C6, an exception to decision 7, needs the owner's approval; without
+it the adapter is NO-GO. ADR 0016 decision 7 states the status. S1's non-NVIDIA endpoint is now
+available (Gemini's and OpenRouter's OpenAI-compatible APIs). Auto Ontology was not run on
+either.
 
 ### DG-01.17 Operations and user docs; release verification record (#694)
 
