@@ -58,7 +58,8 @@ def _scope(acme: tuple[str, str], user: str) -> tuple[int, set[str], set[str], i
             " JOIN acme.products p USING (product_id)"
         ).fetchall()
         responses = conn.execute("SELECT count(*) FROM acme.responses").fetchone()
-    return len(rows), {str(r[0]) for r in rows}, {str(r[1]) for r in rows}, int(responses[0])  # type: ignore[index]
+    assert responses is not None
+    return len(rows), {str(r[0]) for r in rows}, {str(r[1]) for r in rows}, int(str(responses[0]))
 
 
 def test_load_matches_the_manifest(acme: tuple[str, str]) -> None:

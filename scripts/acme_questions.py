@@ -78,7 +78,7 @@ def run_as(conn: Any, role: str, sql: str) -> list[tuple[Any, ...]]:
         conn.execute("SET TRANSACTION READ ONLY")
         conn.execute(pgsql.SQL("SET LOCAL ROLE {}").format(pgsql.Identifier(role)))
         conn.execute(f"SET LOCAL statement_timeout = {_TIMEOUT_MS}")
-        return list(conn.execute(sql).fetchall())  # type: ignore[arg-type]
+        return list(conn.execute(sql).fetchall())
 
 
 def normalise(value: Any) -> Any:
@@ -219,7 +219,8 @@ def annotate(conn: Any, item: dict[str, Any], schema: str) -> dict[str, Any]:
         return {"verdict": verdict, "agree": verdict == wanted}
     sql = ask_model(SQL_PROMPT.format(schema=schema, question=item["question"]))
     sql = re.sub(r"^```(?:sql)?\s*|\s*```$", "", sql.strip()).rstrip(";")
-    answers, agree = {}, {}
+    answers: dict[str, Any] = {}
+    agree: dict[str, bool | None] = {}
     for user, expected in item["expected"].items():
         if "rows" not in expected:
             answers[user], agree[user] = "scope rule", None

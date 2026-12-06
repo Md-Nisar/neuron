@@ -39,7 +39,7 @@ def _fingerprints(conn: psycopg.Connection[tuple[Any, ...]]) -> dict[str, Any]:
         " WHERE schemaname IN ('acme', 'acme_admin')"
     ).fetchall()
     query = "SELECT md5(string_agg(x::text, ',' ORDER BY x::text)) FROM {} x"
-    return {n: conn.execute(query.format(n)).fetchone() for (n,) in names}  # type: ignore[arg-type]
+    return {n: conn.execute(query.format(n)).fetchone() for (n,) in names}
 
 
 def test_every_reference_query_returns_its_expected_result_for_each_user(
@@ -64,7 +64,7 @@ def test_every_reference_query_returns_its_expected_result_for_each_user(
 def _run_as_persona(loaded: tuple[str, str], persona: str, sql: str) -> dict[str, Any]:
     with _as_user(loaded, persona.removeprefix("acme_")) as conn:
         try:
-            rows = qs.rows_json(conn.execute(sql).fetchall())  # type: ignore[arg-type]
+            rows = qs.rows_json(conn.execute(sql).fetchall())
         except psycopg.Error:
             return {"error": True}
         finally:
