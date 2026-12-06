@@ -4,7 +4,7 @@ Status: **In progress**, updated 2026-12-06. DG-E00 is done; every DG-E01 story 
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
-Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694.
+Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706.
 
 ## Conventions
 
@@ -19,7 +19,7 @@ Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 t
 | **DG-E00 Proof** (#644) | P0 | Datasets, arms, spikes S1 to S4, decision record. No product code. | Now |
 | **DG-E01 Gateway MVP** (#677) | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | Now (ADR 0016 amended, D32); first release waits for the hosted deployment |
 | DG-E02 Trust | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | After DG-E01 |
-| DG-E03 Reach | P3 | Auto Ontology adapter, Toolbox source adapter, second source type | Each on its own trigger |
+| **DG-E03 Reach** (#701) | P3 | Auto Ontology adapter (stories below, started under D37); Toolbox source adapter and second source type later | Auto Ontology adapter now (D37); the others on their own trigger |
 
 DG-E00 and DG-E01 are broken into stories below. The later epics get stories when their gates hold.
 
@@ -965,3 +965,190 @@ declares, not every literal in its SQL (C7).
 A failure refuses `error`/`internal`, as the value check does. The security review found no high or critical issue; its medium and low findings are fixed, with tests.
 
 On B8, replayed over the Nemotron run (`scripts/b8_replay_literal_check.py`): wrong answers fell from 6.9% to 5.3%, and no right answer changed. A live run on a second model, Gemini 3.5 Flash, stopped at its free tier's 20 requests a day.
+
+## DG-E03 Reach: the Auto Ontology adapter (#701)
+
+Started 2026-12-06, after the owner approved C6 (D37). This epic covers only the Auto Ontology
+adapter. The Toolbox source adapter and a second source type keep their own triggers, and they
+get stories when those fire.
+
+**Goal.** `ask` can use engine T4, the engine accepted at gate 2 (D31):
+
+1. the baseline decides and names the values;
+2. the gateway checks the values;
+3. Auto Ontology writes the SQL;
+4. the gateway validates the SQL and runs it under the caller's role, as for every engine.
+
+**Why now.** On Acme, the baseline alone misses two B8 thresholds: 80.0% accuracy per question
+and 88.9% correct refusals (freeze 2, D35). T4 met every threshold on all of D3 offline, and 82.5%
+accuracy live. It is the likeliest way to meet gate 1's B8 condition.
+
+**Exit gate.**
+
+- Every story is Done.
+- The security review's seven controls (C1 to C7) are each in place, with a test or recorded
+  evidence.
+- B8 is measured with T4 on Acme's frozen set (freeze 2) and recorded.
+- Off by default: nothing changes for a deployment that does not select the engine.
+
+**Rules for every story.** DG-E01's rules apply. In addition:
+
+- The adapter takes only the SQL from Auto Ontology's reply. Its prose, thoughts and rows are
+  never passed on (decision 7, C6).
+- Runs that call a model use NVIDIA's free tier (D36). No paid quota is spent, and no prompt is
+  tuned on the frozen set.
+
+### DG-03.01 Auto Ontology client (#702)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.09 · **Source:** security review, controls C2 and C4; findings F7, F8 and
+  F15; P0's `ao_run.py`
+
+**Story.** As an operator, I want the gateway to reach Auto Ontology only through its
+authenticated gateway, and to tell its failures apart from its refusals, so that a rate limit is
+never delivered as "the data does not hold this".
+
+**Requirements**
+
+- The client makes one stateless `POST` to Auto Ontology's Next.js gateway,
+  `/api/chat/completions`, with the viewer's API token in `x-api-key`. It sends the question, the
+  caller line as `evidence`, `prediction: false` and the source's `target_db`. It never calls the
+  backend (3001) or the ingestion service (3002), and it follows no redirect (C2, F8).
+- Settings:
+  - `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`: an origin with no path, and https in staging and
+    production;
+  - `APP_DATA_GATEWAY_AUTO_ONTOLOGY_TIMEOUT_SECONDS`;
+  - the token comes from the secret file `_auto_ontology_api_key`, never from an environment
+    variable.
+- The streamed reply (server-sent events) is read for its `result` event's `sql_code` alone. The
+  stream is bounded in bytes and time.
+- Failures are told apart from refusals (F15). Any of these is a failure, not a refusal:
+  - an `error` event or an HTTP error;
+  - no `result` event;
+  - an empty reply;
+  - the canned "I couldn't write a query" reply with no step taken.
+
+  The canned reply is asked again, within one deadline, as P0 did.
+
+**Acceptance criteria**
+
+- Given a stream with a `result` holding `sql_code`, when the client reads it, then it returns
+  that SQL and nothing else.
+- Given an `error` event, an empty reply or the canned reply, when the client reads it, then it
+  reports a failure, and `ask` answers `error`/`internal`, not `no_answer`.
+- Given a redirect, or a stream over the byte limit, when the client calls, then it fails without
+  following the redirect or reading past the limit.
+
+### DG-03.02 Engine T4: the baseline triages, Auto Ontology writes (#703)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-03.01 · **Source:** decision record, gate 2 (D26, D31); security review,
+  control C3
+
+**Story.** As a user, I want the engine accepted at gate 2 to answer my questions, so that answers
+are as accurate as P0 measured.
+
+**Requirements**
+
+- `t4` implements the engine interface. The baseline's call decides, as it does alone:
+  - its refusal or clarification is T4's decision;
+  - when it would answer, its terms and named values are kept, its SQL is dropped, and Auto
+    Ontology is asked for SQL.
+- If Auto Ontology returns no SQL, the answer is `no_answer`/`not_in_data`. If it fails, the
+  answer is `error`/`internal`.
+- `APP_DATA_GATEWAY_ENGINE` selects `baseline` (the default) or `t4`.
+- A source may use `t4` only if its policy is `"egress": "sample_values"` and it names an
+  `auto_ontology_target_db` (C3). Any other source answers with the baseline, and the audit
+  record names the engine that ran.
+- Engine T4 is audited as `t4`, with its version.
+
+**Acceptance criteria**
+
+- Given the baseline refuses, when T4 runs, then Auto Ontology is not called.
+- Given the baseline answers, when T4 runs, then the SQL is Auto Ontology's, the values are the
+  baseline's, and the value check runs before Auto Ontology is called.
+- Given a `schema_only` source, when `t4` is selected, then the baseline answers.
+
+### DG-03.03 Every literal in Auto Ontology's SQL is checked (C7) (#704)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.18 · **Source:** security review, control C7; finding F16
+
+**Story.** As a data owner, I want SQL written by an engine that saw rows outside the caller's
+scope never to carry those rows' values back to the caller, so that the SQL shown with an answer
+leaks nothing.
+
+**Requirements**
+
+- A proposal from an engine that sees rows (`t4`) has every string literal checked, wherever it is
+  in the statement: `SELECT`, `CASE`, `OR`, `IN`, and comparisons with any column. Each must be
+  one of:
+  - a date, time or interval;
+  - a value held exactly by a row the caller can see, in some `category` column;
+  - a `LIKE` or `ILIKE` pattern whose text, without wildcards, appears in such a row.
+- Anything else refuses the question `not_in_data`, before the SQL or its result is shown. A
+  lookup that cannot be built or run refuses `error`/`internal`: for these engines the check
+  fails closed.
+- The number of lookups is bounded. A statement with more literals than the bound is refused.
+- Numeric literals are not checked. This residual risk is recorded in the security review.
+- Engines that never see rows (`baseline`) keep DG-01.18's check unchanged.
+
+**Acceptance criteria**
+
+- Given T4's SQL with a string outside the caller's rows anywhere in it (under `OR`, in a `CASE`,
+  or as a selected constant), when `ask` runs, then it answers `no_answer` and the statement does
+  not run.
+- Given the same SQL with values the caller can see, when `ask` runs, then it answers.
+
+### DG-03.04 Auto Ontology on Acme: its login, its network, Acme's model (#705)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.75 w
+- **Depends on:** DG-03.01 · **Source:** security review, controls C1, C2, C4 and C5; P0's
+  `dg-p0/auto-ontology/README.md`
+
+**Story.** As an operator, I want a tested way to run Auto Ontology beside Acme with the review's
+controls in place, so that enabling `t4` does not widen what anything can reach.
+
+**Requirements**
+
+- `deploy/acme/sql/` adds Auto Ontology's login, `acme_ao_reader`:
+  - it may `EXECUTE` `set_config`, is a member of no role, and is read-only, with a statement
+    timeout (C1);
+  - it has no `pg_read_all_stats` and no `pg_monitor`;
+  - column grants exclude `pii` and `free_text` columns, and its row scope is no wider than
+    Acme's policy lets reach the model (C5).
+- A runbook (`deploy/auto_ontology/README.md`) runs the pinned commit beside the reference stack:
+  - its backend, ingestion service, pgAdmin and metadata store are on the stack's own network
+    only (C2);
+  - the source and the metadata store's connection limits are sized as in C4;
+  - Acme's Ossie model is loaded into it one way, from `deploy/acme/acme.ossie.yaml`.
+- A deployment check script fails if any of those ports answers from outside the stack (C2).
+
+**Acceptance criteria**
+
+- Given Acme loaded, when the login tests run, then `acme_ao_reader` is a member of no role, holds
+  no monitoring role, cannot read `zip_code` or `company_public_response`, and cannot write.
+- Given the runbook followed, when the deployment check runs, then it passes, and it fails when
+  port 3001 is published.
+
+### DG-03.05 B8 with engine T4 on Acme (#706)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-03.02, DG-03.03, DG-03.04 · **Source:** gate 1's B8 condition (D31, D36)
+
+**Story.** As the owner, I want B8 measured with T4 on Acme's frozen set, so that I know whether
+it meets the thresholds the baseline misses.
+
+**Requirements**
+
+- `make eval` with `APP_DATA_GATEWAY_ENGINE=t4` runs Acme's frozen set (freeze 2) through the
+  stack of DG-03.04, on Nemotron on NVIDIA's free tier (D36).
+- The run, its score and a report are recorded in `docs/releases/data-gateway-v1-gate/`, with the
+  egress observed (C3: the model host only).
+- The release verification record and ADR 0016 state the result. Latency is set aside (D36).
+
+**Acceptance criteria**
+
+- Given the recorded run, when the scorer rescores it, then it reproduces the recorded score.
+- Given the result, when the release record is read, then it states for each B8 threshold whether
+  T4 met it on Acme.
