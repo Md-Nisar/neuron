@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Dependencies: the web app's `minimatch` override moves from 11.0.3 to 11.0.10, for GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate). It is used only by build and lint tooling and is not bundled into the app.
+
 CI: the nightly live retrieval gate gets 25 minutes instead of 10 (#673). Its 188 answerable cases are paced at 4 seconds each, so a complete run takes at least 12.5 minutes, and pytest exits at the faulthandler limit. Before 2026-11-30 the gate always stopped early as inconclusive, because one case's rerank was refused every time; once that refusal was handled, every run went on to the limit and failed. A unit test now keeps the limit above the paced run and under the job's timeout.
 
 Security: the runtime image upgrades `libzstd1` to Debian's fixed 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, HIGH), as it already does `zlib1g`, until the pinned base digest ships it. The weekly image rescan has failed on it since 2026-12-01 (#676).
