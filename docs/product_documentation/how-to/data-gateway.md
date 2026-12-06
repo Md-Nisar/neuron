@@ -1,0 +1,180 @@
+# Data Gateway: questions about databases (experimental)
+
+The Data Gateway lets the agent answer questions from a PostgreSQL database. It runs read-only
+SQL under the asking user's own database role. It is **experimental and off by default**. The
+design is ADR 0016 ([`docs/decisions/0016-structured-data-gateway.md`](../../decisions/0016-structured-data-gateway.md));
+what it was measured to do is in the release verification record
+([`docs/releases/data-gateway-v1-release-verification.md`](../../releases/data-gateway-v1-release-verification.md)).
+
+## For users
+
+**What it answers.** Questions about the data in a connected source, such as "How many complaints
+did the EAST region receive in March?". You can only get answers from rows your own data role
+can see. The agent uses four read-only tools:
+
+- `data_list_sources`: the sources you may use;
+- `data_search_semantics`: the source's certified business terms;
+- `data_ask`: a question in plain language;
+- `data_query_metric`: a certified metric. Not yet served: it answers `disabled`.
+
+**The trust label.** Every answer says where its SQL came from:
+
+- `certified`: a verified query that the source's data owner wrote and approved. The SQL is the approved query, with your values filled in.
+- `exploratory`: SQL a model wrote for this question. It was validated and run under your role, but no one reviewed it. Check the SQL shown with the answer before relying on it.
+
+The agent shows the SQL, the tables read and the trust label with every answer.
+
+**Refusals.** The gateway prefers to refuse rather than guess. The agent tells you which of these happened:
+
+| Status | Reason | What it means |
+| --- | --- | --- |
+| `no_answer` | `not_in_data` | A value the question depends on is not in the rows you can see, or the data does not hold what was asked |
+| `no_answer` | `out_of_scope` | The value exists, but only outside your data scope (for example, another region) |
+| `no_answer` | `validation_failed` | The model's SQL broke a rule: a write, a system table, a personal-data column. Nothing ran |
+| `no_answer` | `timeout` | The query ran past the source's time limit |
+| `needs_clarification` | `ambiguous_term` | The question has more than one reasonable reading; the options are certified terms. Ask again more precisely |
+| `denied` | `no_data_role`, `source_forbidden`, `tool_forbidden` | Your account has no data role for this source, or no permission for the tool |
+| `disabled` | `feature_disabled` | The gateway, or its engine, is not configured |
+
+Refused questions are never answered anyway. If the agent says "I can't answer that from the data",
+that is the gateway working, not failing.
+
+**Experimental means:**
+
+- the measured accuracy is below the target for a general release (see the record);
+- an `exploratory` answer can be wrong while looking right;
+- the feature stays off unless an operator turns it on.
+
+## For operators
+
+### Processes and network
+
+- `neuron-data-gateway` is its own process, with its own settings (`APP_DATA_GATEWAY_*`). It holds the database credentials. Neuron's API process never sees them.
+- It listens on loopback port 8100 by default.
+- In the reference stack (`docker-compose.reference.yml`, profile `data-gateway`) it publishes no port. It runs read-only, without capabilities.
+- `neuron-data-gateway health` is its container health check.
+
+**The egress rule.** The API process calls exactly one private address for the data tools: `APP_DATA_GATEWAY_URL`. The transport refuses any other origin and any redirect (`SingleOriginTransport`, `SECURITY.md`).
+
+The gateway itself needs to reach only:
+
+- each source's database;
+- the JWKS URL;
+- the audit database;
+- the engine's model endpoint.
+
+Allow nothing else at the network layer.
+
+Under a source's `"egress": "schema_only"`, the engine sends the model only the schema the validator allows and the certified terms. It sends no rows and no sample values (decision 8).
+
+### Configuration
+
+**API process** (`.env.example`, DG-01.04 and DG-01.12):
+
+| Setting | Purpose |
+| --- | --- |
+| `APP_DATA_GATEWAY_URL` | The gateway's origin, with no path; https in staging and production. Unset: no data tool is registered |
+| `APP_DATA_GATEWAY_SERVICE_TOKEN` | The shared service token, 32+ characters |
+| `APP_DATA_GATEWAY_TIMEOUT_SECONDS` | Per call, default 60 |
+| `APP_IDENTITY_ASSERTION_KEY` | EC P-256 private key (PEM) that signs the 60-second assertion |
+| `APP_IDENTITY_ASSERTION_ISSUER` | Neuron's public URL. The gateway expects it as the issuer |
+| `APP_IDENTITY_ASSERTION_PREVIOUS_PUBLIC_KEYS` | At most 3 old public keys, during a rotation |
+
+**Gateway process** (`config/data_gateway.py`):
+
+| Setting | Purpose |
+| --- | --- |
+| `APP_DATA_GATEWAY_HOST`, `_PORT` | Bind address; loopback 8100 by default |
+| `APP_DATA_GATEWAY_SERVICE_TOKEN` | The same token as the API's |
+| `APP_DATA_GATEWAY_ASSERTION_ISSUER`, `_ASSERTION_JWKS_URL` | Neuron's issuer and `/.well-known/jwks.json` (https in staging and production) |
+| `APP_DATA_GATEWAY_SOURCES_FILE` | The sources file: databases, roles, logins, tables with tags, policies. Acme's is `deploy/acme/sources.json` |
+| `APP_DATA_GATEWAY_SECRETS_DIR` | A mounted secrets directory, described below |
+| `APP_DATA_GATEWAY_AUDIT_DSN` | The audit database, with no password in it (`deploy/data_gateway/audit.sql`) |
+| `APP_DATA_GATEWAY_ENGINE_BASE_URL`, `_ENGINE_MODEL`, `_ENGINE_TIMEOUT_SECONDS` | The OpenAI-compatible model behind `ask`. Unset: `ask` is `disabled`; verified queries still answer |
+
+Staging and production refuse to start without:
+
+- the three auth settings;
+- the audit DSN and both audit secrets;
+- https for the JWKS URL and the engine.
+
+**Secrets.** Each secret is one file in the secrets directory, never an environment variable:
+
+| File | Holds |
+| --- | --- |
+| `<source_id>__<login>` | One per data-role login: its password |
+| `_audit_password` | The audit login's password |
+| `_audit_subject_key` | The key that hashes subjects in the audit record (32+ characters) |
+| `_engine_api_key` | The engine's API key |
+
+### Roles and logins (decision 5)
+
+- A user's `data:role.<name>` scopes map to exactly one data role in the sources file. There is no default role: a user with none is refused `no_data_role`.
+- Each data role has its own login. That login is a member of that role only, so neither `SET ROLE` nor `RESET ROLE` can widen what a session sees.
+- The gateway connects as the role's login and runs `SET LOCAL ROLE` inside a read-only transaction, with a `SET LOCAL statement_timeout` and a row cap.
+- Give each login a connection limit above the gateway's 8 connections per source.
+
+### Database hardening
+
+Hardening is required for Neuron's test mart and reference deployment, and recommended for every source. `deploy/acme/sql/04_hardening.sql` is a worked example.
+
+1. Force row-level security on every table the gateway may read (`ENABLE` and `FORCE ROW LEVEL SECURITY`). Policies fail closed: a role with no mapping rows sees nothing.
+2. Key policies on `current_user`, through mapping tables only an administrator can write. No policy may read a session setting (`current_setting`), because a session can set those.
+3. Revoke `EXECUTE` on `set_config` from PUBLIC.
+4. Revoke everything on schema `public` from PUBLIC.
+5. Revoke `CONNECT` from PUBLIC, and grant it to the gateway's logins only.
+6. Set `default_transaction_read_only = on` and a `statement_timeout` on each login. These are a second line of defence: the gateway sets both itself.
+7. Tag columns in the sources file:
+   - `category`: searchable values;
+   - `pii`: denied, or only counted under `"pii": "mask"`;
+   - `free_text`: never read.
+
+   An untagged text column cannot be read.
+
+### Key rotation
+
+**Identity assertion key:**
+
+1. Generate a new key.
+2. Move the old public key into `APP_IDENTITY_ASSERTION_PREVIOUS_PUBLIC_KEYS` and set the new private key.
+3. Restart the API. The JWKS serves both keys. The gateway refetches on an unknown `kid`, at most once every 30 seconds.
+4. After `jwks_cache_seconds` (default 300) plus 60 seconds, drop the old key.
+
+**Service token.** The token is checked as one value, so a rotation needs a short window:
+
+1. Set the new token on the gateway and on the API.
+2. Restart both together. Calls fail with 401 between the two restarts.
+
+**Login passwords:**
+
+1. `ALTER ROLE … PASSWORD` in the database.
+2. Replace the secret file.
+3. Restart the gateway. Existing pooled connections keep working until they close.
+
+**Engine and audit secrets:** replace the file, then restart the gateway.
+
+### Audit
+
+Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`data_gateway_call`). Each record holds:
+
+- the query id, an HMAC of the subject, the role and the tool;
+- the status, the reason, the validator's internal code;
+- the SQL hash, the tables, the row count and the duration.
+
+It never holds the question, the SQL or any row. If the row cannot be written, the caller gets an error and no answer.
+
+### Measuring before you enable it
+
+`make eval` with:
+
+- `APP_TEST_POSTGRES_DSN`;
+- the gateway's engine settings;
+- the `_engine_api_key` file.
+
+It loads Acme fresh and asks the frozen question set as every test user. It reports the B8 metrics with intervals (`tests/evals/test_data_gateway_b8.py`), and it fails if any security count is non-zero. Run it against the model you will deploy: B8 must be re-measured on the deployment's model before any release (D31).
+
+### Known limits
+
+- **Replay protection is in memory.** An assertion's `jti` is remembered in one process's memory. Run a single gateway replica until a shared cache exists.
+- **No rate limiting in front of the gateway.** Rate-limit the API's data tools at the ingress.
+- **Wording is not checked.** B8 judges the gateway's SQL and rows, not the agent's final wording.
