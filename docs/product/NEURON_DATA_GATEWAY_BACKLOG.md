@@ -910,8 +910,14 @@ to do, so that enabling it is an informed choice.
 
 **Technical tasks**
 
-- [ ] Operations and user docs.
-- [ ] `docs/releases/` record.
+- [x] Operations and user docs.
+- [x] `docs/releases/` record.
+
+**Done notes.**
+
+- **Guide.** `docs/product_documentation/how-to/data-gateway.md` covers users (answers, trust label, refusals, experimental) and operators (processes and the egress rule, configuration, secrets, roles and logins per decision 5, database hardening, key rotation, audit, measuring before enabling).
+- **Record.** `docs/releases/data-gateway-v1-release-verification.md` states every B8 threshold and each gate 1 release condition as met or not met. B8 was measured on Nemotron 3 Ultra: 75.0% of questions, 6.9% wrong answers (5.3% with DG-01.18), 88.9% correct refusals, S3 zero. Not every threshold is met, and none of gate 1's conditions holds, so the gateway stays off by default and experimental.
+- **Second model.** A second model could not be measured on free tiers: Gemini allows 20 requests a day, and the record asks the owner for a paid quota. The owner has not signed the record off.
 
 
 ### DG-01.18 Exact-literal check before a statement runs (#699)
