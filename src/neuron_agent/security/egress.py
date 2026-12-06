@@ -148,7 +148,7 @@ class GatewayBackend(AsyncNetworkBackend):
         await self._inner.sleep(seconds)
 
 
-_AWS_V6_METADATA = ipaddress.ip_address("fd00:ec2::254")
+_AWS_V6_METADATA = ipaddress.ip_address("fd00:ec2::254")  # NOSONAR: blocked, never called
 
 
 class InsecureSchemeError(httpx2.ConnectError):
