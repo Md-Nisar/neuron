@@ -91,7 +91,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         source_id: str,
         query: Annotated[str, Field(min_length=1, max_length=200)],
         runtime: ToolRuntime[Any, Any],
-        limit: Annotated[int, Field(ge=1, le=20)] = 10,
+        limit: Annotated[int, Field(ge=1, le=10)] = 5,
     ) -> str:
         """Find a source's certified business terms (metrics, dimensions, entities) matching
         `query`, to see what can be asked and how the data owner defines it."""

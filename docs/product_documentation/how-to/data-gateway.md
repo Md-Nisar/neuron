@@ -31,9 +31,9 @@ The agent shows the SQL, the tables read and the trust label with every answer.
 | `no_answer` | `not_in_data` | A value the question depends on is not in the rows you can see, or the data does not hold what was asked |
 | `no_answer` | `out_of_scope` | The value exists, but only outside your data scope (for example, another region) |
 | `no_answer` | `validation_failed` | The model's SQL broke a rule: a write, a system table, a personal-data column. Nothing ran |
-| `no_answer` | `timeout` | The query ran past the source's time limit |
 | `needs_clarification` | `ambiguous_term` | The question has more than one reasonable reading; the options are certified terms. Ask again more precisely |
 | `denied` | `no_data_role`, `source_forbidden`, `tool_forbidden` | Your account has no data role for this source, or no permission for the tool |
+| `error` | `timeout` | The query ran past the source's time limit. Ask a narrower question |
 | `disabled` | `feature_disabled` | The gateway, or its engine, is not configured |
 
 Refused questions are never answered anyway. If the agent says "I can't answer that from the data",

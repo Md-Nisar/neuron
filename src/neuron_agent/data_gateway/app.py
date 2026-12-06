@@ -320,7 +320,8 @@ def create_app(
                 source_id=s.source_id,
                 title=s.title,
                 description=s.description,
-                capabilities=["ask"],
+                # `ask` needs a database: without one every question is refused.
+                capabilities=["ask"] if s.source_id in executors else [],
             )
             for s in sources.values()
             if can_use(who.scopes, s) and mapped_role(who.scopes, s) is not None

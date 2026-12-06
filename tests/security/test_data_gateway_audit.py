@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 import structlog
@@ -17,6 +18,7 @@ from tests.data_gateway_support import (
 )
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
+from neuron_agent.data_gateway import audit, validator, valuecheck
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.audit import Record, sql_hash, subject_hash
 from neuron_agent.data_gateway.auth import Verifier
@@ -214,3 +216,10 @@ def test_the_audit_dsn_names_no_password_and_verifies_tls(dsn: str) -> None:
 
     with pytest.raises(ValueError, match="password|certificate"):
         PostgresSink(dsn, SecretStr("y"), verify_tls=True)
+
+
+def test_the_audit_holds_every_table_one_question_can_read() -> None:
+    """The statement's tables plus one per value-check lookup fit `audit.sql`'s bound."""
+    schema = (Path(__file__).resolve().parents[2] / "deploy/data_gateway/audit.sql").read_text()
+    assert f"CHECK (cardinality(tables) <= {audit.MAX_TABLES})" in schema
+    assert validator.MAX_TABLES + valuecheck.MAX_LOOKUPS <= audit.MAX_TABLES
