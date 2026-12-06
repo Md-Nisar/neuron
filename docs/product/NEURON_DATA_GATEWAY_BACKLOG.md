@@ -300,6 +300,7 @@ Total estimate: 9.5 to 11.5 engineer-weeks (estimated, not measured).
 | DG-01.15 | Evaluation suite with the B8 metrics | P0 | 0.75 w | 01.09, 01.10, 01.12, 01.14 |
 | DG-01.16 | Security review of Auto Ontology's stack | P1 | 0.5 w | none |
 | DG-01.17 | Operations and user docs; release verification record | P0 | 0.5 w | 01.15 |
+| DG-01.18 | Exact-literal check before a statement runs | P1 | 0.25 w | 01.09, 01.15 |
 
 ### DG-01.01 Load Acme's data from the CFPB Consumer Complaint Database (#678)
 
@@ -902,3 +903,40 @@ to do, so that enabling it is an informed choice.
 
 - [ ] Operations and user docs.
 - [ ] `docs/releases/` record.
+
+
+### DG-01.18 Exact-literal check before a statement runs (#699)
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P1 · **Estimate:** 0.25 w
+- **Depends on:** DG-01.09, DG-01.15 · **Source:** DG-01.15's first live B8 run; DG-01.16, control C7
+
+**Story.** As a user, I want a question refused rather than answered with zero when the engine
+writes a value the data does not hold, so that a wrong answer never looks right.
+
+**Context.** The value check matches the values the engine names loosely, so "student loans"
+finds "Student loan". The engine's SQL then used `= 'student loans'`, which matches no row, and
+the zero or empty result was delivered as the answer. In B8's first run, this caused 6 of the
+wrong answers: A-016, A-044, A-097 and G-019. The value check also sees only the values the engine
+declares, not every literal in its SQL (C7).
+
+**Requirements**
+
+- After validation, every string literal compared with `=` or `IN` against a `category` column
+  (the column resolved through the statement's table aliases) is looked up exactly, under the
+  caller's role, through the validator and the executor, as value-check lookups are.
+- A literal with no visible row refuses the question `not_in_data`. A lookup that cannot be built
+  or run is inconclusive and refuses nothing, as in the value check. There are at most 10
+  lookups per question.
+- `LIKE` patterns, literals under a function, and columns that cannot be resolved are not
+  checked.
+
+**Acceptance criteria**
+
+- Given SQL comparing a category column with a value the caller's rows do not hold, when `ask`
+  runs, then it answers `no_answer`/`not_in_data` and the statement does not run.
+- Given the same SQL with the stored value, when `ask` runs, then it answers.
+
+**Technical tasks**
+
+- [ ] `valuecheck.literals` and the exact lookup; wired into `ask`.
+- [ ] Unit and security tests; B8 re-run.

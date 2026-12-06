@@ -6,7 +6,8 @@
 0. A question matching a verified query runs its approved SQL, and the answer is `certified`.
 1. Otherwise the engine proposes SQL with its terms and named values, or refuses with a code.
 2. The value check looks each named value up under the caller's role (`valuecheck.py`).
-3. The validator checks the SQL; the executor runs it read-only under the caller's role.
+3. The validator checks the SQL; each string it compares with a category column is looked up
+   exactly under the caller's role (DG-01.18); the executor runs it read-only under that role.
 4. The envelope keeps only typed data and certified references; the answer is `exploratory`.
 
 Every step fills the call's audit record. Nothing the engine writes reaches the caller except
@@ -151,6 +152,10 @@ def ask(
     if outcome is not valuecheck.Outcome.FOUND:
         return refused(Status.NO_ANSWER, ReasonCode(outcome.value))
     verdict = validate(decision.sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+    if verdict.sql is not None:
+        literal = valuecheck.check_literals(verdict.sql, catalog, run)
+        if literal is not valuecheck.Outcome.FOUND:
+            return refused(Status.NO_ANSWER, ReasonCode(literal.value))
     return answered(verdict, decision.refs, envelope.Origin.ENGINE)
 
 

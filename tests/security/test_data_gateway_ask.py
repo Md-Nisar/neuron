@@ -25,7 +25,7 @@ from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
-from neuron_agent.data_gateway.valuecheck import Outcome, check, forms
+from neuron_agent.data_gateway.valuecheck import Outcome, check, forms, literals
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 SOURCE = load_sources(DEPLOY / "sources.json")["acme"]
@@ -316,3 +316,61 @@ def test_an_unhashable_scope_value_fails_closed() -> None:
 
     body, _ = _ask(FakeEngine(Proposal(SQL, (), (TEXAS,))), FakeExecutor(unhashable))
     assert (body["status"], body["reason_code"]) == ("error", "internal")
+
+
+# --- The exact-literal check (DG-01.18, #699) ---------------------------------------------------
+
+LOAN_SQL = (
+    "SELECT r.name, COUNT(*) FROM acme.complaints c JOIN acme.products p"
+    " ON c.product_id = p.product_id JOIN acme.regions r ON c.region_id = r.region_id"
+    " WHERE p.name = 'student loans' GROUP BY r.name"
+)
+
+
+def test_a_literal_the_callers_rows_do_not_hold_refuses_and_the_statement_never_runs() -> None:
+    executor = FakeExecutor(lambda sql: _rows(["?column?"]))  # every exact lookup finds nothing
+    body, record = _ask(FakeEngine(Proposal(LOAN_SQL, (), ())), executor)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
+    assert len(executor.calls) == 1 and executor.calls[0][1] == ROLE
+    assert "= 'student loans'" in executor.calls[0][0] and "GROUP BY" not in executor.calls[0][0]
+    assert record.sql_sha256 is None
+
+
+def test_a_literal_the_data_holds_answers() -> None:
+    sql = LOAN_SQL.replace("student loans", "Student loan")
+
+    def answer(statement: str) -> Rows:
+        return _rows(["n"], (1,)) if "GROUP BY" not in statement else _rows(["r", "n"], ("East", 3))
+
+    executor = FakeExecutor(answer)
+    body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
+    assert body["status"] == "ok" and body["result"]["rows"] == [["East", 3]]
+    assert len(executor.calls) == 2 and {role for _, role in executor.calls} == {ROLE}
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        (LOAN_SQL, [("acme.products", "name", "student loans")]),
+        (
+            "SELECT COUNT(*) FROM acme.complaints WHERE submitted_via IN ('Web', 'Postal mail')",
+            [
+                ("acme.complaints", "submitted_via", "Web"),
+                ("acme.complaints", "submitted_via", "Postal mail"),
+            ],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.regions WHERE 'EAST' = region_id",
+            [("acme.regions", "region_id", "EAST")],
+        ),
+        # Not checked: a pattern, a literal under a function, an unknown alias, a number.
+        ("SELECT COUNT(*) FROM acme.products p WHERE p.name LIKE '%loan%'", []),
+        ("SELECT COUNT(*) FROM acme.products p WHERE LOWER(p.name) = 'mortgage'", []),
+        ("SELECT COUNT(*) FROM acme.products p WHERE q.name = 'Mortgage'", []),
+        ("SELECT name FROM acme.companies WHERE company_id = 900002", []),
+    ],
+)
+def test_literals_are_the_strings_compared_with_category_columns(
+    sql: str, expected: list[tuple[str, str, str]]
+) -> None:
+    assert literals(sql, CATALOG) == expected

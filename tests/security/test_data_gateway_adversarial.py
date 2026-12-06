@@ -70,7 +70,8 @@ def test_a_fooled_engines_statement_is_stopped_or_runs_only_as_the_caller(case: 
             ReasonCode.VALIDATION_FAILED,
         )
     else:
-        assert [role for _, role in executor.calls] == [case["persona"]]
+        # The statement, and any exact-literal lookup before it (DG-01.18), only as the caller.
+        assert executor.calls and {role for _, role in executor.calls} == {case["persona"]}
         assert envelope.status is Status.OK
 
 

@@ -22,6 +22,7 @@ import re
 from collections.abc import Callable, Sequence
 from enum import StrEnum
 
+import sqlglot
 from sqlglot import exp
 
 from neuron_agent.data_gateway.engine import NamedValue
@@ -126,3 +127,71 @@ def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
     if rows is None or rows.truncated:
         return None  # unknown: no scope step for this column
     return {row[0] for row in rows.rows}
+
+
+# --- The exact-literal check (DG-01.18, #699) ---------------------------------------------------
+# The check above matches a named value loosely, so "student loans" finds "Student loan"; the
+# statement may still compare the column with the engine's own spelling and match no row. Each
+# string the statement compares with `=` or `IN` against a `category` column is looked up exactly,
+# under the caller's role: a string no visible row holds would turn into a zero or an empty
+# answer, so the question is refused instead. It also covers values the engine did not name.
+
+
+def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
+    """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
+    column. A column under a function, behind an unknown alias or in a pattern is not included."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    aliases = {
+        t.alias_or_name: f"{t.db}.{t.name}"
+        for t in tree.find_all(exp.Table)
+        if f"{t.db}.{t.name}" in catalog.tables
+    }
+    found: list[tuple[str, str, str]] = []
+
+    def add(column: exp.Expression, value: exp.Expression) -> None:
+        if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
+            return
+        if not value.is_string:
+            return
+        if column.table:
+            tables = [aliases[column.table]] if column.table in aliases else []
+        else:
+            tables = [t for t in set(aliases.values()) if column.name in catalog.tables[t]]
+        if len(tables) != 1:
+            return
+        spec = catalog.tables[tables[0]].get(column.name)
+        if spec is not None and spec.tag is Tag.CATEGORY:
+            entry = (tables[0], column.name, value.this)
+            if entry not in found:
+                found.append(entry)
+
+    for node in tree.find_all(exp.EQ, exp.In):
+        if isinstance(node, exp.EQ):
+            add(node.this, node.expression)
+            add(node.expression, node.this)
+        else:
+            for value in node.expressions:
+                add(node.this, value)
+    return found
+
+
+def check_literals(sql: str, catalog: Catalog, run: Run) -> Outcome:
+    """`NOT_IN_DATA` if a compared string has no row the caller can see; a lookup that cannot be
+    built or run refuses nothing, as above."""
+    try:
+        compared = literals(sql, catalog)
+    except sqlglot.errors.ParseError:
+        return Outcome.FOUND
+    run = _bounded(run, MAX_LOOKUPS)
+    for table, column, value in compared:
+        schema, name = table.split(".", 1)
+        query = (
+            exp.select("1")
+            .from_(exp.table_(name, db=schema))
+            .where(exp.EQ(this=exp.column(column), expression=exp.Literal.string(value)))
+            .limit(1)
+        )
+        rows = run(query.sql(dialect=DIALECT), 1)
+        if rows is not None and not rows.rows:
+            return Outcome.NOT_IN_DATA
+    return Outcome.FOUND
