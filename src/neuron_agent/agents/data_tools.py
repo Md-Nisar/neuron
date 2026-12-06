@@ -15,6 +15,7 @@ from typing import Any
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import AuthorizationError
+from neuron_agent.observability.logging import correlation_context
 from neuron_agent.security import egress, identity_assertion
 from neuron_agent.security.authorization import AuthorizationContext
 from neuron_agent.tools.data_gateway import MAX_REPLY_BYTES, data_specs
@@ -38,8 +39,10 @@ def data_gateway_specs(settings: Settings) -> list[ToolSpec]:
     def mint(context: Any) -> str:
         if not isinstance(context, AuthorizationContext):
             raise AuthorizationError("no authorization context")
+        # The agent run's id, so the gateway can link one run's calls; `jti` names each call.
+        run_id = str(correlation_context().get("run_id") or uuid.uuid4().hex)
         return identity_assertion.mint(
-            context, private_pem=key.get_secret_value(), issuer=issuer, run_id=uuid.uuid4().hex
+            context, private_pem=key.get_secret_value(), issuer=issuer, run_id=run_id
         )
 
     async def post(path: str, body: dict[str, object], assertion: str) -> tuple[int, bytes]:

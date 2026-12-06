@@ -27,6 +27,9 @@ from neuron_agent.data_gateway.contract import ReasonCode, Status
 from neuron_agent.data_gateway.validator import Rejection
 
 TOOLS = frozenset({"list_sources", "search_semantics", "ask", "query_metric"})
+# `audit.sql`'s bound on `tables`: above a statement's tables plus every value-check lookup's,
+# or a wide source's answer is refused because its audit row cannot be written.
+MAX_TABLES = 128
 _CONNECT_TIMEOUT = 5
 _POOL_SIZE = 8  # below the writer's CONNECTION LIMIT
 _VERIFIED_TLS = frozenset({"verify-full", "verify-ca"})

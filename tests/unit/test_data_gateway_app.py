@@ -8,10 +8,21 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.data_gateway_support import audit_ready, gateway, headers, user
+from tests.data_gateway_support import (
+    ACME,
+    ISSUER,
+    SERVICE_TOKEN,
+    StaticKeys,
+    audit_ready,
+    gateway,
+    headers,
+    user,
+)
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import contract
+from neuron_agent.data_gateway.app import create_app
+from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.main import _probe_target, main
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "fixtures" / "data_gateway" / "contract-1.1.json"
@@ -112,6 +123,21 @@ def test_query_metric_is_disabled(client: TestClient) -> None:
     assert reply.status_code == 200
     assert reply.json()["status"] == "disabled"
     assert reply.json()["reason_code"] == "feature_disabled"
+
+
+def test_a_source_offers_ask_only_when_it_has_a_database() -> None:
+    def capabilities(client: TestClient) -> list[list[str]]:
+        sources = client.post("/v1/list_sources", headers=_as_analyst()).json()["sources"]
+        return [s["capabilities"] for s in sources]
+
+    assert capabilities(gateway()) == [[]]  # the test Acme names no database
+    connected = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": ACME},
+        executors={"acme": object()},  # type: ignore[dict-item]
+    )
+    assert capabilities(TestClient(connected)) == [["ask"]]
 
 
 def test_without_sources_nothing_is_answered() -> None:

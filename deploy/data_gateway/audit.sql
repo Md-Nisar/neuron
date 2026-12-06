@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS gateway_audit.calls (
     reason_code    text CHECK (reason_code ~ '^[a-z_]{1,40}$'),
     rejection      text CHECK (rejection ~ '^[a-z_]{1,40}$'),
     sql_sha256     text CHECK (sql_sha256 ~ '^[0-9a-f]{64}$'),
-    tables         text[] NOT NULL DEFAULT '{}' CHECK (cardinality(tables) <= 16),
+    tables         text[] NOT NULL DEFAULT '{}' CHECK (cardinality(tables) <= 128),
     row_count      integer CHECK (row_count >= 0),
     role           text CHECK (role ~ '^[a-z_][a-z0-9_]{0,62}$'),
     duration_ms    integer NOT NULL CHECK (duration_ms >= 0)

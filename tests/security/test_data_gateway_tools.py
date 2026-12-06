@@ -10,7 +10,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx2
+import jwt
 import pytest
+import structlog
 from langchain.tools import ToolRuntime
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -20,12 +22,13 @@ from tests.security.test_data_gateway_ask import SOURCE, STORE, FakeEngine, Fake
 from tests.security.test_mcp_abuse import _call, _model
 from tests.unit.test_mcp_client import serve
 
+from neuron_agent.agents import data_tools
 from neuron_agent.agents.data_tools import data_gateway_specs as data_specs
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.config.settings import Settings
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.auth import Verifier
-from neuron_agent.data_gateway.contract import ReasonCode
+from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, SearchSemanticsRequest
 from neuron_agent.data_gateway.engine import Refusal
 from neuron_agent.errors.base import ConfigurationError
 from neuron_agent.graphs import main_graph
@@ -175,6 +178,41 @@ async def test_without_the_data_scope_the_gateway_refuses_and_without_a_user_not
 async def test_arguments_the_gateway_would_refuse_are_refused_unsent() -> None:
     text = await _invoke("http://127.0.0.1:9", "data_ask", source_id="Acme; DROP", question="q")
     assert text.startswith("Error: invalid arguments")
+
+
+def test_each_tool_offers_the_model_exactly_the_gateways_limits() -> None:
+    """A bound the tool advertises past the contract's is refused unsent, blaming the model."""
+    tools = {s.name: s.tool for s in data_specs(_settings("http://127.0.0.1:9"))}
+    for name, request, field in (
+        ("data_search_semantics", SearchSemanticsRequest, "limit"),
+        ("data_ask", AskRequest, "max_rows"),
+    ):
+        offered = tools[name].args[field]
+        contract = request.model_json_schema()["properties"][field]
+        assert (offered["minimum"], offered["maximum"], offered["default"]) == (
+            contract["minimum"],
+            contract["maximum"],
+            contract["default"],
+        ), name
+
+
+async def test_one_agent_runs_calls_carry_its_run_id_and_each_its_own_jti(
+    gateway_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    minted: list[dict[str, Any]] = []
+    real = data_tools.identity_assertion.mint
+
+    def mint(context: Any, **kwargs: Any) -> str:
+        token = real(context, **kwargs)
+        minted.append(jwt.decode(token, options={"verify_signature": False}))
+        return token
+
+    monkeypatch.setattr(data_tools.identity_assertion, "mint", mint)
+    with structlog.contextvars.bound_contextvars(run_id="run-1"):
+        await _invoke(gateway_url, "data_list_sources")
+        await _invoke(gateway_url, "data_list_sources")
+    assert [m["run"] for m in minted] == ["run-1", "run-1"]
+    assert minted[0]["jti"] != minted[1]["jti"]
 
 
 async def test_an_unreachable_or_lying_gateway_is_unavailable_not_an_answer(
