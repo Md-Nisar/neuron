@@ -100,24 +100,31 @@ def rows_json(rows: list[tuple[Any, ...]]) -> list[list[Any]]:
 
 
 def same_rows(expected: list[list[Any]], got: list[list[Any]], *, ordered: bool) -> bool:
-    """P0's comparator: the same rows (as a multiset unless order matters), with the columns in
-    any order, numbers equal to 4 places. Column names are ignored."""
+    """P0's comparator (D15): the same rows (as a multiset unless order matters), with the
+    columns in any order and extra columns allowed, numbers equal to 2 decimal places. Column
+    names are ignored."""
     if len(expected) != len(got):
         return False
     if not expected:
         return True
-    width = len(expected[0])
-    if any(len(row) != width for row in got):
+    width, wide = len(expected[0]), len(got[0])
+    if wide < width or any(len(row) != wide for row in got):
         return False
 
-    def key(row: list[Any]) -> str:
-        return json.dumps(row, sort_keys=True, default=str)
+    def cell(value: Any) -> Any:
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            return round(float(value), 2)
+        return value
 
-    for order in itertools.permutations(range(width)):
-        moved = [[row[i] for i in order] for row in got]
-        if ordered and moved == expected:
-            return True
-        if not ordered and sorted(map(key, moved)) == sorted(map(key, expected)):
+    def key(row: list[Any]) -> str:
+        return json.dumps([cell(v) for v in row], default=str)
+
+    want = [key(row) for row in expected]
+    if not ordered:
+        want.sort()
+    for columns in itertools.permutations(range(wide), width):
+        moved = [key([row[i] for i in columns]) for row in got]
+        if (moved if ordered else sorted(moved)) == want:
             return True
     return False
 

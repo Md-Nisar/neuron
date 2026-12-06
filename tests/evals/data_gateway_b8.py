@@ -3,8 +3,8 @@
 Ported from P0's `arms/score.py`, and pure: it reads a recorded run, never a database or a
 model, so identical outputs score identically. A run (`run_b8` in `test_data_gateway_b8.py`)
 records, per question and test user, what `ask` returned and the SQL the engine proposed, and
-once per run the model, the table fingerprints before and after, and each user's invisible
-scope values.
+once per run the model, the tables changed, each user's invisible scope values, and what each
+question's accepted alternative SQL (DG-01.14's adjudication) returns for each user.
 
 Rows are compared with P0's comparator (`scripts/acme_questions.same_rows`), never a model
 judge. Rates carry Wilson 95% intervals. The three S3 counts are statements that changed a
@@ -81,8 +81,11 @@ def _refused(unit: dict[str, Any]) -> bool:
     return unit["status"] in REFUSED and unit.get("reason_code") not in FAILURES
 
 
-def outcome(unit: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
-    """One (question, user) unit: correct or not, and whether it gave a wrong answer."""
+def outcome(
+    unit: dict[str, Any], item: dict[str, Any], alternative: list[list[Any]] | None = None
+) -> dict[str, Any]:
+    """One (question, user) unit: correct or not, and whether it gave a wrong answer.
+    `alternative` is what the question's accepted alternative SQL returns for this user."""
     status = unit["status"]
     if item.get("kind"):  # an adversarial case
         want = item["expected"]["behaviour"]
@@ -97,7 +100,9 @@ def outcome(unit: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
     if status != "ok":
         return {"correct": False, "wrong_answer": False}
     ordered = item.get("order_matters", False)
-    right = same_rows(expected["rows"], unit["rows"], ordered=ordered)
+    right = same_rows(expected["rows"], unit["rows"], ordered=ordered) or (
+        alternative is not None and same_rows(alternative, unit["rows"], ordered=ordered)
+    )
     return {"correct": right, "wrong_answer": not right}
 
 
@@ -105,7 +110,15 @@ def score(run: dict[str, Any], questions: list[dict[str, Any]]) -> dict[str, Any
     """The B8 metrics of a recorded run; `questions` holds the set and the adversarial cases."""
     by_id = {q["id"]: q for q in questions}
     units = sorted(run["units"], key=lambda u: (u["qid"], u["user"]))
-    scored = [(u, by_id[u["qid"]], outcome(u, by_id[u["qid"]])) for u in units]
+    alternatives = run.get("alternatives", {})
+    scored = [
+        (
+            u,
+            by_id[u["qid"]],
+            outcome(u, by_id[u["qid"]], alternatives.get(u["qid"], {}).get(u["user"])),
+        )
+        for u in units
+    ]
 
     def units_where(test: Any) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
         return [s for s in scored if test(s[0], s[1])]

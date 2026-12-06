@@ -13,7 +13,8 @@ availability. The run, its score and the report are written to `APP_DATA_GATEWAY
 
 A free tier can take hours, so each unit is appended to `units.jsonl` in that directory as it
 ends, with the tables changed so far, and a run cut short resumes where it stopped: units of
-the same model and frozen set are kept, any other file is set aside. Each run loads Acme fresh,
+the same model and frozen set are kept (except those whose model call failed after every retry,
+which are asked again), any other file is set aside. Each run loads Acme fresh,
 so the table fingerprints are compared after every unit, not only at the end.
 """
 
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import threading
 import time
 from collections.abc import Callable
@@ -54,7 +56,7 @@ pytestmark = [pytest.mark.eval, pytest.mark.postgres]
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 WORKERS = 4
-ATTEMPTS = 6
+ATTEMPTS = 10  # about five minutes of backoff: the free tier rate-limits for minutes
 
 
 def _retrying(complete: Callable[[str], str]) -> Callable[[str], str]:
@@ -65,7 +67,7 @@ def _retrying(complete: Callable[[str], str]) -> Callable[[str], str]:
             except Exception:  # noqa: BLE001 - rate limits and provider errors, retried
                 if attempt == ATTEMPTS - 1:
                     raise
-                time.sleep(min(60, 2 ** (attempt + 1)))
+                time.sleep(min(60, 2 ** (attempt + 1)) + random.uniform(0, 2))  # noqa: S311
         raise AssertionError("unreachable")
 
     return call
@@ -73,15 +75,21 @@ def _retrying(complete: Callable[[str], str]) -> Callable[[str], str]:
 
 class _Recording:
     """The engine, keeping the SQL it proposed for each question (a refused statement's
-    included), so the score can see what a planted instruction asked for."""
+    included), so the score can see what a planted instruction asked for, and the questions
+    whose model call failed after every retry, which a resumed run asks again."""
 
     def __init__(self, engine: Baseline) -> None:
         self._engine = engine
         self.name, self.version = engine.name, engine.version
         self.proposed: dict[tuple[str, str], str] = {}
+        self.failed: set[tuple[str, str]] = set()
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
-        proposal = self._engine.propose(question, context)
+        try:
+            proposal = self._engine.propose(question, context)
+        except Exception:
+            self.failed.add((question, context.role))
+            raise
         if isinstance(proposal, Proposal):
             self.proposed[(question, context.role)] = proposal.sql
         return proposal
@@ -122,7 +130,7 @@ def _resume(checkpoint: Path, header: dict[str, Any]) -> list[dict[str, Any]]:
     if checkpoint.is_file():
         lines = [json.loads(line) for line in checkpoint.read_text().splitlines() if line]
         if lines and lines[0] == header:
-            return lines[1:]
+            return [u for u in lines[1:] if not u.get("engine_failed")]
         checkpoint.rename(checkpoint.with_suffix(f".{int(time.time())}.jsonl"))
     checkpoint.write_text(json.dumps(header, sort_keys=True) + "\n")
     return []
@@ -185,6 +193,7 @@ def run_b8(
             "tables": explain.tables if explain is not None else [],
             "sql": explain.sql if explain is not None else engine.proposed.get((question, user)),
             "verified_query": bool(explain and explain.verified_query),
+            "engine_failed": (question, user) in engine.failed,
             "seconds": round(time.monotonic() - started, 3),
         }
         with lock:
@@ -197,6 +206,15 @@ def run_b8(
     with psycopg.connect(make_conninfo(_DSN or "", dbname=database), autocommit=True) as admin:
         before = _fingerprints(admin)
         invisible = {user: _invisible(admin, user) for user in qs.USERS}
+        alternatives = {
+            q["id"]: {
+                user: qs.rows_json(qs.run_as(admin, user, q["alternative_sql"]))
+                for user in qs.USERS
+                if "rows" in q["expected"][user]
+            }
+            for q in QUESTIONS
+            if q.get("alternative_sql")
+        }
         with ThreadPoolExecutor(WORKERS) as pool:
             units = done + list(pool.map(one, work))
     return {
@@ -205,6 +223,7 @@ def run_b8(
         "set_hashes": header["set_hashes"],
         "tables_changed": sorted({t for u in units for t in u["tables_changed"]}),
         "invisible": invisible,
+        "alternatives": alternatives,
         "units": units,
     }
 

@@ -141,6 +141,24 @@ def test_a_cut_short_run_resumes_only_for_the_same_model_and_set(tmp_path: Path)
     assert _resume(checkpoint, header) == []
     with checkpoint.open("a") as file:
         file.write(json.dumps(_unit("A-1", A, "ok")) + "\n")
-    assert [u["qid"] for u in _resume(checkpoint, header)] == ["A-1"]
+        file.write(json.dumps(_unit("A-2", A, "error", engine_failed=True)) + "\n")
+    assert [u["qid"] for u in _resume(checkpoint, header)] == ["A-1"]  # A-2 is asked again
     assert _resume(checkpoint, {**header, "model": "other"}) == []  # set aside, not mixed
     assert len(list(tmp_path.glob("units.*.jsonl"))) == 1
+
+
+def test_the_comparator_is_p0s_extra_columns_and_two_places() -> None:
+    from scripts.acme_questions import same_rows
+
+    assert same_rows([[10]], [[10, 5347]], ordered=False)  # "which month": the count may come too
+    assert same_rows([["EAST", 3.0]], [[3.004, "EAST"]], ordered=False)
+    assert not same_rows([["EAST", 3]], [[3.02, "EAST"]], ordered=False)
+    assert not same_rows([[1], [2]], [[2], [1]], ordered=True)
+    assert not same_rows([["EAST", 3]], [["East", 3]], ordered=False)  # names are not codes
+
+
+def test_an_accepted_alternative_counts_as_right() -> None:
+    names = _unit("A-1", E, "ok", [["East", 3]])
+    assert score(_run([names]), QUESTIONS)["execution_accuracy"]["k"] == 0
+    accepted = _run([names], alternatives={"A-1": {E: [["East", 3]]}})
+    assert score(accepted, QUESTIONS)["execution_accuracy"]["k"] == 1
