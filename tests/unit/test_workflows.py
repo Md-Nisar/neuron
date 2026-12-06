@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -100,6 +101,21 @@ def test_an_inconclusive_retrieval_run_is_a_warning_and_anything_else_must_execu
     assert '.status == "inconclusive"' in script
     assert "::warning::" in script
     assert script.rstrip().endswith("scripts/require_postgres_tests.py knowledge-junit.xml")
+
+
+def test_the_retrieval_gate_has_time_to_finish_a_paced_run() -> None:
+    # pyproject.toml exits on the faulthandler timeout, so a limit under the paced calls fails
+    # every complete run (#673); one over the job's own timeout would never fire.
+    live = Path("tests/integration/test_live_knowledge_retrieval.py").read_text("utf-8")
+    per_case = float(re.search(r"^SECONDS_PER_CASE = ([\d.]+)$", live, re.M).group(1))  # type: ignore[union-attr]
+    job = _load("nightly-eval.yml")["jobs"]["knowledge-retrieval"]
+    run = next(
+        step["run"] for step in job["steps"] if "faulthandler_timeout" in step.get("run", "")
+    )
+    limit = int(re.search(r"faulthandler_timeout=(\d+)", run).group(1))  # type: ignore[union-attr]
+    cases = json.loads(Path("tests/fixtures/knowledge_cases.json").read_text("utf-8"))["cases"]
+    paced = sum(case["category"] == "answerable" for case in cases) * per_case
+    assert paced * 1.5 <= limit < job["timeout-minutes"] * 60
 
 
 def _uses_lines() -> list[tuple[str, str]]:

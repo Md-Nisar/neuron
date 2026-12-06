@@ -13,7 +13,6 @@ CI fixes:
 
 - **Integration test names.** The Postgres integration files are renamed `test_postgres_*`, so pytest collects them alongside the security and unit tests of the same name.
 - **Windows.** The Data Gateway tests compare POSIX paths. A hostile-engine case has a short test ID. The question set keeps its line endings, so its frozen hash holds on Windows.
-- **Web.** `minimatch` 11.0.10 for GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw and GHSA-hqmv-qgp3-jx75.
 
 Data Gateway executor, from a security review of PR #700: each result row is now capped at 256 KiB in the database, not after it reaches the gateway. Model-written SQL can grow a text value exponentially through CTEs; one such value reached 20 MB within the 10 s timeout, and the gateway fetched up to 51 rows before checking their size. A row over the cap now ends the fetch as `truncated`, with no rows. The reference stack gives the gateway a 1 GiB memory limit, because an error message can still echo a large value.
 
@@ -67,6 +66,14 @@ Data Gateway: the `data_gateway/` package and its boundary (DG-01.02, #679). It 
 Security: `lxml-html-clean` 0.4.6 to 0.4.7 (CVE-2026-141555), a lock-only upgrade of a dependency `trafilatura` pulls in through `justext`; `make security` failed on it.
 
 Data Gateway: Acme's database (DG-01.01, #678). Acme is the simulated organisation ADR 0016 now names for gate 3; its data is a frozen, deterministic 1% sample of the CFPB complaints received in 2025 (54,376 complaints, `tests/fixtures/acme/`, checked by SHA-256), without consumer narratives. `make acme-load` creates a separate `acme` database with three test users, each a login for one data role, under forced row-level security keyed on the role (ADR 0016 decision 5). Nothing in Neuron uses it yet (`deploy/acme/README.md`).
+
+Dependencies: `filelock` 4.2.4 to 4.3.3 and `lxml-html-clean` 0.4.6 to 0.4.7, for advisories `pip-audit` reports against the old versions (30 filelock CVEs, CVE-2026-141555 for lxml-html-clean).
+
+Dependencies: the web app's `minimatch` override moves from 11.0.3 to 11.0.10, for GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate). It is used only by build and lint tooling and is not bundled into the app.
+
+CI: the nightly live retrieval gate gets 25 minutes instead of 10 (#673). Its 188 answerable cases are paced at 4 seconds each, so a complete run takes at least 12.5 minutes, and pytest exits at the faulthandler limit. Before 2026-11-30 the gate always stopped early as inconclusive, because one case's rerank was refused every time; once that refusal was handled, every run went on to the limit and failed. A unit test now keeps the limit above the paced run and under the job's timeout.
+
+Security: the runtime image upgrades `libzstd1` to Debian's fixed 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, HIGH), as it already does `zlib1g`, until the pinned base digest ships it. The weekly image rescan has failed on it since 2026-12-01 (#676).
 
 Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
 
