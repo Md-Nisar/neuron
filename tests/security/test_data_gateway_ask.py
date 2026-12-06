@@ -331,8 +331,10 @@ def test_a_literal_the_callers_rows_do_not_hold_refuses_and_the_statement_never_
     executor = FakeExecutor(lambda sql: _rows(["?column?"]))  # every exact lookup finds nothing
     body, record = _ask(FakeEngine(Proposal(LOAN_SQL, (), ())), executor)
     assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
-    assert len(executor.calls) == 1 and executor.calls[0][1] == ROLE
-    assert "= 'student loans'" in executor.calls[0][0] and "GROUP BY" not in executor.calls[0][0]
+    # Looked up in products.name, then in every other category `name` column; never run itself.
+    assert {role for _, role in executor.calls} == {ROLE}
+    assert all("= 'student loans'" in sql and "LIMIT 1" in sql for sql, _ in executor.calls)
+    assert '"acme"."products"' in executor.calls[0][0] and len(executor.calls) == 4
     assert record.sql_sha256 is None
 
 
@@ -408,3 +410,19 @@ def test_a_literal_lookup_that_raises_fails_closed() -> None:
     body, record = _ask(FakeEngine(Proposal(LOAN_SQL, (), ())), FakeExecutor(broken))
     assert (body["status"], body["reason_code"]) == ("error", "internal")
     assert record.sql_sha256 is None
+
+
+def test_a_literal_hidden_in_a_scoped_table_but_held_elsewhere_answers_zero() -> None:
+    sql = "SELECT COUNT(*) FROM acme.complaints WHERE state_code = 'PR'"
+
+    def answer(statement: str) -> Rows:
+        if "acme.complaints" in statement and "LIMIT 1" in statement:
+            return _rows(["n"])  # the caller sees no complaint from PR
+        if "acme.states" in statement:
+            return _rows(["n"], (1,))  # the state exists
+        return _rows(["count"], (0,))
+
+    executor = FakeExecutor(answer)
+    body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
+    assert body["status"] == "ok" and body["result"]["rows"] == [[0]]
+    assert {role for _, role in executor.calls} == {ROLE}

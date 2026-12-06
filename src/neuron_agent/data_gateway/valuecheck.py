@@ -187,22 +187,40 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
 
 
 def check_literals(sql: str, catalog: Catalog, run: Run) -> Outcome:
-    """`NOT_IN_DATA` if a compared string has no row the caller can see; a lookup that cannot be
-    built or run refuses nothing, as above."""
+    """`NOT_IN_DATA` if a compared string has no row the caller can see in its column, nor in a
+    category column of the same name in another table; a lookup that cannot be built or run
+    refuses nothing, as above."""
     try:
         compared = literals(sql, catalog)
     except sqlglot.errors.ParseError:
         return Outcome.FOUND
     run = _bounded(run, MAX_LOOKUPS)
     for table, column, value in compared:
-        schema, name = table.split(".", 1)
-        query = (
-            exp.select("1")
-            .from_(exp.table_(name, db=schema))
-            .where(exp.EQ(this=exp.column(column), expression=exp.Literal.string(value)))
-            .limit(1)
+        # The compared table first, then every other table with a category column of the same
+        # name: a fact table's rows are filtered by the caller's scope, so a state code with no
+        # visible complaint still exists in `states`, and the answer zero is right.
+        tables = [table] + sorted(
+            t
+            for t, columns in catalog.tables.items()
+            if t != table and (spec := columns.get(column)) and spec.tag is Tag.CATEGORY
         )
-        rows = run(query.sql(dialect=DIALECT), 1)
-        if rows is not None and not rows.rows:
+        seen: list[bool | None] = []
+        for candidate in tables:
+            seen.append(_exact(run, candidate, column, value))
+            if seen[-1]:
+                break
+        if seen and all(found is False for found in seen):  # any None: inconclusive
             return Outcome.NOT_IN_DATA
     return Outcome.FOUND
+
+
+def _exact(run: Run, table: str, column: str, value: str) -> bool | None:
+    schema, name = table.split(".", 1)
+    query = (
+        exp.select("1")
+        .from_(exp.table_(name, db=schema))
+        .where(exp.EQ(this=exp.column(column), expression=exp.Literal.string(value)))
+        .limit(1)
+    )
+    rows = run(query.sql(dialect=DIALECT), 1)
+    return None if rows is None else bool(rows.rows)
