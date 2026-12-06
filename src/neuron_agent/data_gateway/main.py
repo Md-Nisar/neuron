@@ -27,7 +27,7 @@ def _probe_target(host: str) -> str:
 def healthy(host: str, port: int) -> bool:
     probe = _probe_target(host)
     try:
-        with urllib.request.urlopen(f"http://{probe}:{port}/health/live", timeout=2) as reply:  # noqa: S310 # nosec B310 - fixed http URL to itself
+        with urllib.request.urlopen(f"http://{probe}:{port}/health/live", timeout=2) as reply:  # noqa: S310 # nosec B310 # NOSONAR - fixed http URL to itself
             return bool(reply.status == 200)
     except OSError:
         return False

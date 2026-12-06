@@ -14,7 +14,7 @@ INSERT INTO acme.products (name) SELECT DISTINCT product FROM acme_stage.raw ORD
 INSERT INTO acme.sub_products (product_id, name)
 SELECT DISTINCT p.product_id, r.sub_product
 FROM acme_stage.raw r JOIN acme.products p ON p.name = r.product
-WHERE r.sub_product <> '' ORDER BY 1, 2;
+WHERE NULLIF(r.sub_product, '') IS NOT NULL ORDER BY 1, 2;
 INSERT INTO acme.issues (product_id, issue, sub_issue)
 SELECT DISTINCT p.product_id, r.issue, NULLIF(r.sub_issue, '')
 FROM acme_stage.raw r JOIN acme.products p ON p.name = r.product ORDER BY 1, 2, 3;

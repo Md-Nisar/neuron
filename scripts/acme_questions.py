@@ -225,7 +225,7 @@ def annotate(conn: Any, item: dict[str, Any], schema: str) -> dict[str, Any]:
         wanted = "refuse" if item["category"] == "unanswerable" else "clarify"
         return {"verdict": verdict, "agree": verdict == wanted}
     sql = ask_model(SQL_PROMPT.format(schema=schema, question=item["question"]))
-    sql = re.sub(r"^```(?:sql)?\s*|\s*```$", "", sql.strip()).rstrip(";")
+    sql = re.sub(r"(?:^```(?:sql)?\s*)|(?:\s*```$)", "", sql.strip()).rstrip(";")
     answers: dict[str, Any] = {}
     agree: dict[str, bool | None] = {}
     for user, expected in item["expected"].items():

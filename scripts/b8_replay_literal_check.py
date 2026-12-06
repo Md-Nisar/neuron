@@ -24,8 +24,9 @@ from neuron_agent.data_gateway import valuecheck
 from neuron_agent.data_gateway.executor import Rows
 from neuron_agent.data_gateway.validator import validate
 
+# A maintainer's own path on their own machine, not untrusted input.
 run_path, database = Path(sys.argv[1]), sys.argv[2]
-run = json.loads(run_path.read_text())
+run = json.loads(run_path.read_text())  # NOSONAR
 catalog = _source(database).catalog()
 changed = []
 with psycopg.connect(make_conninfo(os.environ["D"], dbname=database), autocommit=True) as admin:

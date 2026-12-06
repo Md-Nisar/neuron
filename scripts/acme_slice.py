@@ -64,7 +64,8 @@ def cut(rows: csv.DictReader[str]) -> list[dict[str, str]]:
 
 def write_slice(rows: list[dict[str, str]], path: Path) -> None:
     # mtime=0 keeps the gzip bytes identical across runs.
-    with path.open("wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as gz:
+    # The maintainer's own path, not untrusted input.
+    with path.open("wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as gz:  # NOSONAR
         text = io.TextIOWrapper(gz, encoding="utf-8", newline="")
         writer = csv.DictWriter(text, fieldnames=COLUMNS, lineterminator="\n")
         writer.writeheader()
@@ -74,8 +75,12 @@ def write_slice(rows: list[dict[str, str]], path: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
+    # The maintainer's own paths on their own machine, not untrusted input.
     source, out_dir = Path(argv[1]), Path(argv[2])
-    with zipfile.ZipFile(source) as archive, archive.open(archive.namelist()[0]) as member:
+    with (
+        zipfile.ZipFile(source) as archive,
+        archive.open(archive.namelist()[0]) as member,
+    ):  # NOSONAR
         rows = cut(csv.DictReader(io.TextIOWrapper(member, encoding="utf-8", newline="")))
     slice_path = out_dir / SLICE_NAME
     write_slice(rows, slice_path)
@@ -89,7 +94,7 @@ def main(argv: list[str]) -> int:
         "slice_sha256": hashlib.sha256(slice_path.read_bytes()).hexdigest(),
         "rows": len(rows),
     }
-    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")  # NOSONAR
     print(json.dumps(manifest, indent=2))
     return 0
 
