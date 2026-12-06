@@ -64,7 +64,7 @@ that are not NVIDIA's:
 - Google's Gemini API (`generativelanguage.googleapis.com`, `/v1beta/openai`);
 - OpenRouter (`openrouter.ai/api/v1`).
 
-Both listed their models with the key (HTTP 200). xAI's endpoint did not answer the same request (400).
+Both listed their models with the key (HTTP 200). xAI's endpoint did not answer the same request (400). Both keys are free tier, though: Gemini allows 20 requests a day per model, and OpenRouter's free models about 50. That is enough to try an endpoint, not to run a stack or an evaluation.
 
 Auto Ontology was **not** run on either, because that needs its four-service stack. S1's "runs with
 no NVIDIA key" condition is therefore still untested: it is now testable, and stays a DG-E03
