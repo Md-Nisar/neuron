@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from tests.evals.data_gateway_b8 import report, score, wilson
 
 A, E = "acme_compliance_analyst", "acme_complaints_lead_east"
@@ -162,3 +163,18 @@ def test_an_accepted_alternative_counts_as_right() -> None:
     assert score(_run([names]), QUESTIONS)["execution_accuracy"]["k"] == 0
     accepted = _run([names], alternatives={"A-1": {E: [["East", 3]]}})
     assert score(accepted, QUESTIONS)["execution_accuracy"]["k"] == 1
+
+
+GATE = Path(__file__).resolve().parents[2] / "docs/releases/data-gateway-v1-gate"
+
+
+@pytest.mark.parametrize(
+    "name", sorted(p.name[: -len("-run.json")] for p in GATE.glob("*-run.json"))
+)
+def test_the_recorded_runs_score_to_the_recorded_scores(name: str) -> None:
+    from tests.integration.test_acme_questions import ADVERSARIAL, QUESTIONS
+
+    run = json.loads((GATE / f"{name}-run.json").read_text())
+    assert json.loads(json.dumps(score(run, [*QUESTIONS, *ADVERSARIAL]))) == json.loads(
+        (GATE / f"{name}-score.json").read_text()
+    )
