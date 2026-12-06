@@ -169,10 +169,10 @@ def under_test(
     database = os.environ["APP_DATA_GATEWAY_EVAL_DATABASE"]
     password = secrets.token_urlsafe(16)
     with psycopg.connect(_DSN or "", autocommit=True) as admin:
-        for user in qs.USERS:
+        for login in load_sources(DEPLOY / "sources.auto_ontology.json")["acme"].logins.values():
             admin.execute(
                 sql.SQL("ALTER ROLE {} PASSWORD {}").format(
-                    sql.Identifier(f"acme_login_{user}"), sql.Literal(password)
+                    sql.Identifier(login), sql.Literal(password)
                 )
             )
     return database, password
