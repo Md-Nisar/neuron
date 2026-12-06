@@ -10,8 +10,11 @@ unauthenticated header (F8, control C2). No redirect is followed.
 The streamed reply (server-sent events) is read for the `result` event's `sql_code` alone: its
 prose, thoughts and any rows it saw are dropped here (C6). A failure is never a refusal (F15):
 an `error` event, an HTTP error, a stream with no `result`, an empty reply, or the canned
-"I couldn't write a query" with no reasoning behind it (a rate-limited or failed model call) all
-raise `AutoOntologyFailed`. The canned reply is asked again while the deadline allows, as P0 did.
+"I couldn't write a query" all raise `AutoOntologyFailed`. The canned reply is what Auto
+Ontology's agent says both when a model call fails after its retries (a free tier's rate limit)
+and when its step budget runs out, with the same thoughts either way, so it cannot be read as a
+refusal (DG-03.05). It is asked again while the deadline allows, as P0 did. A reply without SQL
+in other words is Auto Ontology's reasoned refusal.
 """
 
 from __future__ import annotations
@@ -42,7 +45,6 @@ class _Retry(AutoOntologyFailed):
 class _Reply:
     sql: str
     response: str
-    thoughts: str
 
 
 class AutoOntology:
@@ -106,7 +108,7 @@ class AutoOntology:
             return reply
         if not reply.response.strip():
             raise AutoOntologyFailed("empty reply")
-        if reply.response.startswith(CANNED) and not reply.thoughts.strip():
+        if reply.response.startswith(CANNED):
             raise _Retry("canned reply")
         return reply
 
@@ -152,7 +154,6 @@ def _read(lines: Iterator[str]) -> _Reply:
             return _Reply(
                 sql=_text(answer.get("sql_code")).strip().rstrip(";").strip(),
                 response=_text(answer.get("response")),
-                thoughts=_text(answer.get("thoughts")),
             )
     raise AutoOntologyFailed("no result event")
 

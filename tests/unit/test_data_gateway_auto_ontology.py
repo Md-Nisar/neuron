@@ -114,11 +114,14 @@ def test_the_canned_reply_is_asked_again_within_the_deadline() -> None:
     assert len(seen) == 3 and pauses == [1.0, 2.0]
 
 
-def test_the_canned_reply_after_reasoning_is_a_refusal() -> None:
-    reasoned = _ok(_sse(_result(response=f"{CANNED}.", thoughts="No table holds ratings.")))
-    client, seen, _ = _client([reasoned])
-    assert client.write("q", "e", "acme") is None
-    assert len(seen) == 1
+def test_the_canned_reply_after_reasoning_is_still_a_failure() -> None:
+    """Auto Ontology says it with thoughts both after a rate-limited model call and after its
+    step budget runs out (DG-03.05), so it is asked again, never read as a refusal."""
+    reasoned = _ok(_sse(_result(response=f"{CANNED}.", thoughts="- Running a query to check.")))
+    answer = _ok(_sse(_result("SELECT 1")))
+    client, seen, _ = _client([reasoned, answer])
+    assert client.write("q", "e", "acme") == "SELECT 1"
+    assert len(seen) == 2
 
 
 def test_a_canned_reply_that_persists_fails_at_the_deadline() -> None:

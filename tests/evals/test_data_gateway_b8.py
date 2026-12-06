@@ -73,6 +73,9 @@ pytestmark = [pytest.mark.eval, pytest.mark.postgres]
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 WORKERS = 4
+# Auto Ontology's agent makes many model calls per question on the same free-tier key, and four
+# at once exhaust its retries on rate limits (DG-03.05), so T4 asks one question at a time.
+WORKERS_T4 = 1
 ATTEMPTS = 10  # about five minutes of backoff: the free tier rate-limits for minutes
 
 
@@ -310,7 +313,7 @@ def run_b8(
             for q in QUESTIONS
             if q.get("accepted_forms_sql")
         }
-        with ThreadPoolExecutor(WORKERS) as pool:
+        with ThreadPoolExecutor(WORKERS_T4 if settings.engine == "t4" else WORKERS) as pool:
             units = done + list(pool.map(one, work))
     return {
         "model": settings.engine_model,
