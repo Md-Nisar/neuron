@@ -134,6 +134,7 @@ release thresholds hold on Neuron's own question set.
      controls, one of which (C6, an exception to decision 7 for its own probe queries) needs the
      owner's approval; refused, the adapter is NO-GO. See
      [`data-gateway-auto-ontology-security-review.md`](../releases/data-gateway-auto-ontology-security-review.md).
+     **Status (2026-12-06, D37): GO with all seven controls.** The owner approved C6.
    - MCP Toolbox is a source adapter only after a trigger in B3 fires.
    - No engine is required by the contract, the evaluation or the default configuration.
 8. **Model and egress.** Engines use Neuron's configured model. By default an engine sends the

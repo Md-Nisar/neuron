@@ -86,12 +86,12 @@ def main(argv: list[str]) -> int:
     write_slice(rows, slice_path)
     manifest = {
         "source_url": SOURCE_URL,
-        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),  # NOSONAR
         "source_downloaded_utc": argv[3] if len(argv) > 3 else None,
         "year": YEAR,
         "sample": f"sha256(Complaint ID) % {SAMPLE_EVERY} == 0",
         "slice": SLICE_NAME,
-        "slice_sha256": hashlib.sha256(slice_path.read_bytes()).hexdigest(),
+        "slice_sha256": hashlib.sha256(slice_path.read_bytes()).hexdigest(),  # NOSONAR
         "rows": len(rows),
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")  # NOSONAR

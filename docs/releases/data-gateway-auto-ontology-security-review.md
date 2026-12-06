@@ -8,6 +8,9 @@ below. The adapter may be built only with every control in place. One control (C
 exception to ADR 0016 decision 7, and it needs the owner's approval before DG-E03 starts. If the
 owner refuses C6, the verdict is NO-GO.
 
+**Owner decision (2026-12-06, D37): C6 approved.** The adapter is a GO for DG-E03, with all
+seven controls in place and tested.
+
 This answers the decision record's last open NO-GO condition ("the tools need the full stack, and
 the stack fails a security review"): the stack does not fail, if these controls hold. No adapter
 code was written; that is DG-E03.

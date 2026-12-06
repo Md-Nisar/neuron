@@ -226,10 +226,10 @@ Made on 2026-12-06:
 1. **D34.** The record is signed off. The feature stays off by default and experimental.
 2. **D35.** Answer forms are accepted as a rule: freeze 2, above.
 3. **D36.** The deployment model is Nemotron on NVIDIA's free tier, with latency accepted. No paid quota is needed.
+4. **D37.** C6, the Auto Ontology adapter's exception to decision 7, is approved. DG-E03 may build the adapter with all seven controls.
 
 Still open:
 
-- **The Auto Ontology adapter's exception to decision 7 (C6).** It is needed before DG-E03 starts.
 - **Releasing.** Gate 1 still holds it on:
   - a hosted deployment;
   - the egress rule verified there;
