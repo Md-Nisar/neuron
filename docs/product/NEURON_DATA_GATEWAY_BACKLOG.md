@@ -1152,6 +1152,21 @@ controls in place, so that enabling `t4` does not widen what anything can reach.
 - Given the runbook followed, when the deployment check runs, then it passes, and it fails when
   port 3001 is published.
 
+**Status (DG-03.04): partly done.**
+
+- **Done, with tests:**
+  - `deploy/acme/sql/06_auto_ontology.sql`, loaded only with `acme_load.py --auto-ontology` and
+    paired with `sources.auto_ontology.json`. The login's limits (C1, C5) are tested against a
+    loaded Acme. Its rows come from Acme's mapping tables, after an automated security review
+    flagged a first version that opened every row on every load.
+  - `scripts/auto_ontology_ports_check.py`, for C2.
+  - The runbook, `deploy/auto_ontology/README.md`.
+- **Run in the development container:** the backend and the ingestion service, on loopback, over
+  a pgvector metadata store.
+- **Not run:** the Next.js gateway, its viewer token and the Ossie import. The container's
+  permission policy refused installing and building Auto Ontology's Node packages. That step needs
+  the owner's permission, or a machine where the build is allowed.
+
 ### DG-03.05 B8 with engine T4 on Acme (#706)
 
 - **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w

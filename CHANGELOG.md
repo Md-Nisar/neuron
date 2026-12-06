@@ -7,6 +7,7 @@ Data Gateway, DG-E03 (the Auto Ontology adapter, experimental and off by default
 - **Auto Ontology client (DG-03.01, #702).** One authenticated call to Auto Ontology's gateway, no redirects, a bounded stream; only the SQL is kept. An error, an empty reply or its canned reply after a failed model call is an error, never a refusal (F15).
 - **Engine T4 (DG-03.02, #703).** `APP_DATA_GATEWAY_ENGINE=t4`: the baseline decides and names the values, the value check runs, then Auto Ontology writes the SQL. Only sources with `"egress": "sample_values"` and an `auto_ontology_target_db` use it (C3).
 - **Every literal checked (DG-03.03, #704).** For T4, every string in the SQL must be visible to the caller, a date, an interval or a date format. Names it writes are renamed `n1`, `n2`, …. String forms the check does not read fail closed. Numbers are not checked (a recorded residual risk).
+- **Auto Ontology on Acme (DG-03.04, #705, in part).** `acme_load.py --auto-ontology` adds Auto Ontology's own login, scoped through Acme's mapping tables, with `deploy/acme/sources.auto_ontology.json` (`sample_values`). There is also a port check for its private services and a runbook in `deploy/auto_ontology/`. The gateway half of the stack has not been run yet.
 
 Data Gateway owner decisions (2026-12-06):
 
