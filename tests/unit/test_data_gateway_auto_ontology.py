@@ -1,0 +1,189 @@
+"""Auto Ontology's client (DG-03.01, #702): SQL only, and a failure is never a refusal (F15)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import httpx2
+import pytest
+from pydantic import ValidationError
+
+from neuron_agent.config.data_gateway import DataGatewaySettings
+from neuron_agent.data_gateway.auto_ontology import (
+    CANNED,
+    MAX_STREAM_BYTES,
+    PATH,
+    AutoOntology,
+    AutoOntologyFailed,
+)
+
+URL = "http://ao.internal:3000"
+
+
+def _sse(*events: object) -> bytes:
+    lines = [f"data: {json.dumps(e)}\n\n" for e in events]
+    return ("".join(lines) + "data: [DONE]\n\n").encode()
+
+
+def _result(sql: str = "", response: str = "", thoughts: str = "") -> dict[str, object]:
+    return {
+        "type": "result",
+        "answer": {"sql_code": sql, "response": response, "thoughts": thoughts},
+    }
+
+
+def _client(
+    replies: list[httpx2.Response], timeout: float = 300.0
+) -> tuple[AutoOntology, list[httpx2.Request], list[float]]:
+    seen: list[httpx2.Request] = []
+    now, pauses = [0.0], []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        now[0] += 1.0
+        return replies.pop(0)
+
+    def sleep(seconds: float) -> None:
+        pauses.append(seconds)
+        now[0] += seconds
+
+    client = AutoOntology(
+        url=URL,
+        api_key="viewer-token",
+        timeout=timeout,
+        transport=httpx2.MockTransport(handler),
+        sleep=sleep,
+        clock=lambda: now[0],
+    )
+    return client, seen, pauses
+
+
+def _ok(body: bytes) -> httpx2.Response:
+    return httpx2.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+
+def test_it_returns_the_sql_and_nothing_else() -> None:
+    stream = _sse(
+        {"type": "step", "content": "SELECT region_id FROM acme.complaints -- probe rows: WEST"},
+        _result("SELECT count(*) FROM acme.complaints;", "There are 12 rows", "I ran a probe"),
+    )
+    client, seen, _ = _client([_ok(stream)])
+    assert client.write("How many?", "Caller: x", "acme") == "SELECT count(*) FROM acme.complaints"
+    request = seen[0]
+    assert request.url.path == PATH
+    assert request.headers["x-api-key"] == "viewer-token"
+    assert json.loads(request.content) == {
+        "question": "How many?",
+        "evidence": "Caller: x",
+        "prediction": False,
+        "target_db": "acme",
+    }
+
+
+def test_a_reply_without_sql_is_its_refusal() -> None:
+    client, _, _ = _client([_ok(_sse(_result(response="The data has no such column.")))])
+    assert client.write("q", "e", "acme") is None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        _ok(_sse({"type": "error", "message": "rate limited"})),
+        _ok(_sse(_result())),  # empty
+        _ok(_sse({"type": "step"})),  # no result
+        _ok(b"not a stream"),
+        httpx2.Response(429),
+        httpx2.Response(500),
+        httpx2.Response(307, headers={"location": "http://elsewhere.test/"}),
+    ],
+    ids=["error-event", "empty", "no-result", "garbage", "429", "500", "redirect"],
+)
+def test_a_failure_is_not_a_refusal(reply: httpx2.Response) -> None:
+    client, seen, _ = _client([reply])
+    with pytest.raises(AutoOntologyFailed):
+        client.write("q", "e", "acme")
+    assert [r.url.host for r in seen] == ["ao.internal"]  # the redirect was not followed
+
+
+def test_the_canned_reply_is_asked_again_within_the_deadline() -> None:
+    canned = _ok(_sse(_result(response=f"{CANNED} for this question.")))
+    answer = _ok(_sse(_result("SELECT 1")))
+    client, seen, pauses = _client([canned, canned, answer])
+    assert client.write("q", "e", "acme") == "SELECT 1"
+    assert len(seen) == 3 and pauses == [1.0, 2.0]
+
+
+def test_the_canned_reply_after_reasoning_is_a_refusal() -> None:
+    reasoned = _ok(_sse(_result(response=f"{CANNED}.", thoughts="No table holds ratings.")))
+    client, seen, _ = _client([reasoned])
+    assert client.write("q", "e", "acme") is None
+    assert len(seen) == 1
+
+
+def test_a_canned_reply_that_persists_fails_at_the_deadline() -> None:
+    canned = [_ok(_sse(_result(response=CANNED))) for _ in range(10)]
+    client, seen, _ = _client(canned, timeout=20.0)
+    with pytest.raises(AutoOntologyFailed):
+        client.write("q", "e", "acme")
+    assert len(seen) < 10
+
+
+def test_a_stream_over_the_byte_limit_is_not_read_past_it() -> None:
+    read: list[int] = []
+
+    def chunks() -> httpx2.ByteStream:
+        class Big(httpx2.SyncByteStream):
+            def __iter__(self):  # type: ignore[no-untyped-def]
+                for _ in range(MAX_STREAM_BYTES // 10_000 + 50):
+                    read.append(1)
+                    yield b"data: " + b"x" * 10_000 + b"\n"
+
+        return Big()  # type: ignore[return-value]
+
+    client, _, _ = _client([httpx2.Response(200, stream=chunks())])
+    with pytest.raises(AutoOntologyFailed):
+        client.write("q", "e", "acme")
+    assert len(read) <= MAX_STREAM_BYTES // 10_000 + 1
+
+
+def _settings(tmp_path: Path, **values: object) -> DataGatewaySettings:
+    return DataGatewaySettings(_env_file=None, secrets_dir=tmp_path, **values)  # type: ignore[call-arg]
+
+
+def test_the_token_is_a_secret_file(tmp_path: Path) -> None:
+    assert _settings(tmp_path).auto_ontology_api_key() is None
+    (tmp_path / "_auto_ontology_api_key").write_text("tok\n")
+    key = _settings(tmp_path).auto_ontology_api_key()
+    assert key is not None and key.get_secret_value() == "tok"
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://ao.test/api", "ftp://ao.test", "http://ao.test/?x=1", "http://u:p@ao.test", "ao.test"],
+)
+def test_the_url_must_be_an_origin(tmp_path: Path, url: str) -> None:
+    with pytest.raises(ValidationError):
+        _settings(tmp_path, auto_ontology_url=url)
+
+
+def test_outside_development_the_url_must_be_https(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "_audit_password").write_text("pw")
+    (tmp_path / "_audit_subject_key").write_text("k" * 32)
+    ready = {
+        "service_token": "t" * 32,
+        "assertion_issuer": "https://neuron.test",
+        "assertion_jwks_url": "https://neuron.test/.well-known/jwks.json",
+        "audit_dsn": "host=audit dbname=audit user=audit",
+    }
+
+    def make(env: str, url: str) -> DataGatewaySettings:
+        monkeypatch.setenv("APP_DATA_GATEWAY_ENV", env)
+        return _settings(tmp_path, auto_ontology_url=url, **ready)
+
+    assert make("development", "http://ao.test").auto_ontology_url == "http://ao.test"
+    assert make("production", "https://ao.test").auto_ontology_url == "https://ao.test"
+    with pytest.raises(ValidationError, match="AUTO_ONTOLOGY_URL"):
+        make("production", "http://ao.test")

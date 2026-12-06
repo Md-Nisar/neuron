@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
@@ -62,6 +63,14 @@ class DataGatewaySettings(BaseSettings):
     engine_base_url: str | None = None
     engine_model: str | None = None
     engine_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
+    # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
+    # and on a rate-limited free tier minutes (D36).
+    # `baseline` (the default) or `t4` (DG-03.02): `t4` answers on the sources that name an Auto
+    # Ontology database; every other source keeps the baseline.
+    engine: Literal["baseline", "t4"] = "baseline"
+    auto_ontology_url: str | None = None
+    auto_ontology_timeout_seconds: float = Field(default=300.0, gt=0, le=900)
 
     @field_validator(
         "service_token",
@@ -70,6 +79,7 @@ class DataGatewaySettings(BaseSettings):
         "audit_dsn",
         "engine_base_url",
         "engine_model",
+        "auto_ontology_url",
         mode="before",
     )
     @classmethod
@@ -90,6 +100,9 @@ class DataGatewaySettings(BaseSettings):
 
     def engine_api_key(self) -> SecretStr | None:
         return self._secret("_engine_api_key")
+
+    def auto_ontology_api_key(self) -> SecretStr | None:
+        return self._secret("_auto_ontology_api_key")
 
     def audit_subject_key(self) -> SecretStr | None:
         key = self._secret("_audit_subject_key")
@@ -128,6 +141,21 @@ class DataGatewaySettings(BaseSettings):
             url = urlsplit(self.assertion_jwks_url)
             if url.scheme not in {"http", "https"} or not url.hostname:
                 raise ValueError("APP_DATA_GATEWAY_ASSERTION_JWKS_URL must be an HTTP(S) URL")
+        return self
+
+    @model_validator(mode="after")
+    def _auto_ontology_is_an_origin(self) -> DataGatewaySettings:
+        if self.auto_ontology_url is None:
+            return self
+        url = urlsplit(self.auto_ontology_url)
+        schemes = {"https"} if self.env in {"staging", "production"} else {"http", "https"}
+        if url.scheme not in schemes or not url.hostname or url.path not in {"", "/"}:
+            raise ValueError(
+                "APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL must be an origin with no path "
+                "(HTTPS in staging/production)"
+            )
+        if url.query or url.fragment or url.username or url.password:
+            raise ValueError("APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL must be an origin with no path")
         return self
 
 

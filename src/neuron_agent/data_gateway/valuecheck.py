@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from enum import StrEnum
 
 import sqlglot
@@ -224,3 +225,162 @@ def _exact(run: Run, table: str, column: str, value: str) -> bool | None:
     )
     rows = run(query.sql(dialect=DIALECT), 1)
     return None if rows is None else bool(rows.rows)
+
+
+# --- Every literal, for engines that see rows (C7; DG-03.03, #704) ------------------------------
+# Engine T4's writer runs its own probes and sees rows outside the caller's scope (F16). The SQL
+# shown with an answer must not carry those rows' values, so every string literal anywhere in its
+# statement must be harmless (a date, an interval, a format, one character) or held by a row the
+# caller can see in some `category` column (a pattern: matched by such a row, case ignored). Unlike
+# the checks above, this one fails closed: a lookup that cannot run, or a statement needing more
+# lookups than allowed, raises `Inconclusive`, and `ask` refuses `error`/`internal`.
+# Numbers are not checked: a residual risk recorded in the stack's security review.
+
+MAX_EVERY_LITERAL_LOOKUPS = 60
+MAX_SHORT_LITERALS = 2  # one-character strings, such as the `'Q'` of a quarter label (D35)
+_UNITS = "microsecond|millisecond|second|minute|hour|day|week|month|quarter|year|decade"
+_INTERVAL = re.compile(rf"^\d+(\.\d+)?(\s*({_UNITS})s?)?$", flags=re.IGNORECASE)
+_UNIT = re.compile(rf"^({_UNITS}|dow|doy|isodow|isoyear|epoch|century)s?$", flags=re.IGNORECASE)
+MAX_DATE_LITERALS = 10  # dates carry digits: bound that channel too
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?)?$")
+# Common output formats only, as sqlglot writes them (`TO_CHAR(x, 'YYYY-MM')` is `'%Y-%m'`):
+# arbitrary directives could spell a value a letter at a time.
+_FORMATS = frozenset(
+    {
+        "%Y", "%m", "%d", "%H", "%b", "%B", "%a", "%A", "%j",
+        "%Y-%m", "%Y-%m-%d", "%Y/%m", "%m/%Y", "%b %Y", "%B %Y", "%Y %b", "%Y-%m-%d %H:%M:%S",
+        "%H:%M", "%H:%M:%S", "%d/%m/%Y", "%m/%d/%Y",
+    }
+)  # fmt: skip
+_FORMATTING = (exp.TimeToStr, exp.StrToTime, exp.StrToDate)
+
+
+class Inconclusive(Exception):
+    """The check could not decide: fail closed."""
+
+
+def check_every_literal(sql: str, catalog: Catalog, run: Run) -> Outcome:
+    """`NOT_IN_DATA` if a string literal of the statement is neither harmless nor visible to the
+    caller in a `category` column; raises `Inconclusive` when it cannot decide."""
+    try:
+        tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    except sqlglot.errors.ParseError as exc:
+        raise Inconclusive("unparsed") from exc
+    pairs = [
+        (table, name)
+        for table, columns in sorted(catalog.tables.items())
+        for name, spec in columns.items()
+        if spec.tag is Tag.CATEGORY
+    ]
+    _only_plain_strings(tree)
+    left = [MAX_EVERY_LITERAL_LOOKUPS]
+    checked: set[tuple[str, bool]] = set()
+    short = dates = 0
+    for literal in tree.find_all(exp.Literal):
+        if not literal.is_string:
+            continue
+        pattern = isinstance(literal.parent, exp.Like | exp.ILike)
+        text: str = literal.this
+        fixed = re.sub(r"\\(.)|[%_]", lambda m: m.group(1) or "", text) if pattern else text
+        if len(fixed.strip()) <= 1:  # padded or not: characters spelling a value one at a time
+            short += 1
+            if short > MAX_SHORT_LITERALS:
+                return Outcome.NOT_IN_DATA
+            continue
+        if _is_date(text):
+            dates += 1
+            if dates > MAX_DATE_LITERALS:
+                return Outcome.NOT_IN_DATA
+            continue
+        if _harmless(literal) or (text, pattern) in checked:
+            continue
+        checked.add((text, pattern))
+        near = _compared_column(literal)
+        ordered = sorted(pairs, key=lambda pair: pair[1] != near)
+        if not _visible_anywhere(text, pattern, ordered, run, left):
+            return Outcome.NOT_IN_DATA
+    return Outcome.FOUND
+
+
+def _only_plain_strings(tree: exp.Expr) -> None:
+    """Fail closed on any string the rules above do not read: `E'…'`, `X'…'`, `N'…'`, `B'…'`,
+    `U&'…'` and any other node holding text, except plain literals, names (made neutral by
+    `neutral_names`) and date-part units."""
+    for node in tree.walk():
+        if not isinstance(node.args.get("this"), str):
+            continue
+        if isinstance(node, exp.Literal | exp.Identifier):
+            continue
+        if isinstance(node, exp.Var) and _UNIT.match(node.this):
+            continue
+        raise Inconclusive(f"unchecked string node {type(node).__name__}")
+
+
+def neutral_names(sql: str, catalog: Catalog) -> str:
+    """The statement with every name that is not a catalog schema, table or column renamed `n1`,
+    `n2`, …, consistently: an alias, a CTE or a subquery name cannot carry text (C7)."""
+    known = {part for table in catalog.tables for part in table.split(".")}
+    known |= {column for columns in catalog.tables.values() for column in columns}
+    renamed: dict[str, str] = {}
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    for node in tree.find_all(exp.Identifier):
+        name: str = node.this if node.quoted else node.this.lower()  # Postgres folds unquoted
+        if name in known:
+            continue
+        if name not in renamed:
+            index = len(renamed) + 1
+            while f"n{index}" in known or f"n{index}" in renamed.values():
+                index += 1
+            renamed[name] = f"n{index}"
+        node.set("this", renamed[name])
+    return tree.sql(dialect=DIALECT)
+
+
+def _is_date(value: str) -> bool:
+    if not _DATE.match(value):
+        return False
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _harmless(literal: exp.Literal) -> bool:
+    value: str = literal.this
+    if isinstance(literal.parent, exp.Interval):
+        return bool(_INTERVAL.match(value))
+    return isinstance(literal.parent, _FORMATTING) and value in _FORMATS
+
+
+def _compared_column(literal: exp.Literal) -> str | None:
+    parent = literal.parent
+    if isinstance(parent, exp.In):
+        parent = parent if isinstance(parent.this, exp.Column) else None
+    if isinstance(parent, exp.EQ | exp.NEQ | exp.In | exp.Like | exp.ILike):
+        for side in (parent.this, parent.args.get("expression")):
+            if isinstance(side, exp.Column):
+                return side.name
+    return None
+
+
+def _visible_anywhere(
+    text: str, pattern: bool, pairs: list[tuple[str, str]], run: Run, left: list[int]
+) -> bool:
+    for table, column in pairs:
+        if left[0] <= 0:
+            raise Inconclusive("too many lookups")
+        left[0] -= 1
+        schema, name = table.split(".", 1)
+        condition: exp.Expr = (
+            exp.ILike(this=exp.column(column), expression=exp.Literal.string(text))
+            if pattern
+            else exp.EQ(this=exp.column(column), expression=exp.Literal.string(text))
+        )
+        query = exp.select("1").from_(exp.table_(name, db=schema)).where(condition).limit(1)
+        rows = run(query.sql(dialect=DIALECT), 1)
+        if rows is None:
+            raise Inconclusive("a lookup did not run")
+        if rows.rows:
+            return True
+    return False

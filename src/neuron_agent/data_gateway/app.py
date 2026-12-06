@@ -28,6 +28,7 @@ from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import audit
 from neuron_agent.data_gateway.ask import ask as answer
 from neuron_agent.data_gateway.auth import Caller, JwksKeys, Unauthenticated, Verifier
+from neuron_agent.data_gateway.auto_ontology import AutoOntology
 from neuron_agent.data_gateway.contract import (
     AskRequest,
     Envelope,
@@ -41,7 +42,7 @@ from neuron_agent.data_gateway.contract import (
     SourceList,
     Status,
 )
-from neuron_agent.data_gateway.engine import Baseline, Engine, OpenAICompatible
+from neuron_agent.data_gateway.engine import T4, Baseline, Engine, OpenAICompatible
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
@@ -216,6 +217,33 @@ def _engine(settings: DataGatewaySettings) -> Engine | None:
     )
 
 
+def _engines(
+    settings: DataGatewaySettings, sources: dict[str, SourceConfig], baseline: Engine | None
+) -> dict[str, Engine]:
+    """Each source's engine: T4 where `t4` is selected and the source names an Auto Ontology
+    database (its policy allows it, C3), else the baseline (DG-03.02)."""
+    named = [s for s in sources.values() if s.auto_ontology_target_db is not None]
+    if baseline is None:
+        return {}
+    if settings.engine != "t4" or not named:
+        return dict.fromkeys(sources, baseline)
+    key = settings.auto_ontology_api_key()
+    if not (settings.auto_ontology_url and key):
+        raise RuntimeError(
+            "engine t4 needs APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL and the secret file "
+            "_auto_ontology_api_key"
+        )
+    writer = AutoOntology(
+        url=settings.auto_ontology_url,
+        api_key=key.get_secret_value(),
+        timeout=settings.auto_ontology_timeout_seconds,
+    )
+    engines = dict.fromkeys(sources, baseline)
+    for source in named:
+        engines[source.source_id] = T4(baseline, writer, str(source.auto_ontology_target_db))
+    return engines
+
+
 def _verified_queries(sources: dict[str, SourceConfig]) -> dict[str, list[Verified]]:
     """Each source's verified queries that pass the validator; the rest are logged and dropped."""
     return {
@@ -249,7 +277,11 @@ def create_app(
     sources = load_sources(settings.sources_file) if sources is None else sources
     executors = _executors(settings, sources) if executors is None else executors
     semantic = _semantic_stores(sources) if semantic is None else semantic
-    engine = engine or _engine(settings)
+    engines = (
+        dict.fromkeys(sources, engine)
+        if engine is not None
+        else _engines(settings, sources, _engine(settings))
+    )
     verified = _verified_queries(sources) if verified is None else verified
     app = FastAPI(
         title=settings.name,
@@ -366,7 +398,7 @@ def create_app(
             request,
             role=role,
             source=sources[request.source_id],
-            engine=engine,
+            engine=engines.get(request.source_id),
             executor=executor,
             store=semantic.get(request.source_id),
             record=record,

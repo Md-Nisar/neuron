@@ -91,6 +91,8 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_SECRETS_DIR` | A mounted secrets directory, described below |
 | `APP_DATA_GATEWAY_AUDIT_DSN` | The audit database, with no password in it (`deploy/data_gateway/audit.sql`) |
 | `APP_DATA_GATEWAY_ENGINE_BASE_URL`, `_ENGINE_MODEL`, `_ENGINE_TIMEOUT_SECONDS` | The OpenAI-compatible model behind `ask`. Unset: `ask` is `disabled`; verified queries still answer |
+| `APP_DATA_GATEWAY_ENGINE` | `baseline` (default) or `t4`, which adds Auto Ontology as the SQL writer (below) |
+| `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`, `_AUTO_ONTOLOGY_TIMEOUT_SECONDS` | Auto Ontology's Next.js gateway, an origin with no path (https in staging and production). Default timeout 300 s |
 
 Staging and production refuse to start without:
 
@@ -106,6 +108,27 @@ Staging and production refuse to start without:
 | `_audit_password` | The audit login's password |
 | `_audit_subject_key` | The key that hashes subjects in the audit record (32+ characters) |
 | `_engine_api_key` | The engine's API key |
+| `_auto_ontology_api_key` | Auto Ontology's viewer API token, for engine `t4` |
+
+### Engine T4: Auto Ontology writes the SQL (experimental, DG-E03)
+
+Engine `t4` is the engine accepted at gate 2 (D31). The baseline decides whether to answer and
+names the values the question depends on; the gateway checks them; then NVIDIA Auto Ontology
+writes the SQL, which the gateway validates and runs under the caller's role like any other.
+
+- Only a source with `"egress": "sample_values"` and an `"auto_ontology_target_db"` uses it.
+  Auto Ontology sends sample values to its model, and its own probe queries run under its own
+  login while it answers, so its model sees rows beyond the caller's scope (exception C6,
+  approved by the owner, D37). Every other source keeps the baseline.
+- Neuron takes only the SQL from Auto Ontology's reply. Because its writer has seen other rows,
+  every string literal in that SQL must be visible to the caller, a date, an interval or a date
+  format, and every alias it writes is renamed `n1`, `n2`, … before the SQL is shown or run (C7).
+  Anything the gateway cannot check refuses the question.
+- A failed Auto Ontology call (an error, an empty reply, a rate limit) answers `error`, never
+  "not in the data".
+- Run Auto Ontology with the controls of its security review
+  ([`data-gateway-auto-ontology-security-review.md`](../../releases/data-gateway-auto-ontology-security-review.md)):
+  its own login, private ports, and capacity for its connections.
 
 ### Roles and logins (decision 5)
 

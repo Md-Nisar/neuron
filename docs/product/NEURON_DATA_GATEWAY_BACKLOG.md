@@ -1039,6 +1039,10 @@ never delivered as "the data does not hold this".
 - Given a redirect, or a stream over the byte limit, when the client calls, then it fails without
   following the redirect or reading past the limit.
 
+**Done notes (DG-03.01).** `data_gateway/auto_ontology.py`: one `POST` to the gateway with the
+viewer token from `_auto_ontology_api_key`, no redirects, no proxy from the environment, a 1 MB
+stream cap and one deadline. Only `sql_code` is kept. Tests: `tests/unit/test_data_gateway_auto_ontology.py`.
+
 ### DG-03.02 Engine T4: the baseline triages, Auto Ontology writes (#703)
 
 - **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
@@ -1068,6 +1072,11 @@ are as accurate as P0 measured.
 - Given the baseline answers, when T4 runs, then the SQL is Auto Ontology's, the values are the
   baseline's, and the value check runs before Auto Ontology is called.
 - Given a `schema_only` source, when `t4` is selected, then the baseline answers.
+
+**Done notes (DG-03.02).** `engine.T4` and `ask`: the writer is called only after the value
+check passes; its failure is `error`/`internal`, no SQL is `not_in_data`. `_engines` in `app.py`
+gives T4 only to sources naming `auto_ontology_target_db`, which `sources.py` allows only with
+`"egress": "sample_values"`. Tests: `tests/security/test_data_gateway_t4.py`.
 
 ### DG-03.03 Every literal in Auto Ontology's SQL is checked (C7) (#704)
 
@@ -1099,6 +1108,18 @@ leaks nothing.
   or as a selected constant), when `ask` runs, then it answers `no_answer` and the statement does
   not run.
 - Given the same SQL with values the caller can see, when `ask` runs, then it answers.
+
+**Done notes (DG-03.03).** `valuecheck.check_every_literal` and `neutral_names`. Two
+security-review passes widened the check beyond the story's text:
+
+- string forms it does not read (`E'…'`, `X'…'`, `N'…'`, `B'…'`, `U&'…'`) fail closed;
+- every name the writer chose is renamed `n1`, `n2`, … before the SQL is checked, shown or run;
+- at most two one-character strings, after trimming;
+- at most 10 real ISO dates;
+- only common date formats.
+
+Every Acme reference, alternative and accepted-form query passes the structural rules. The residual
+risks (numbers, date digits, no wall-clock bound) are in the security review.
 
 ### DG-03.04 Auto Ontology on Acme: its login, its network, Acme's model (#705)
 

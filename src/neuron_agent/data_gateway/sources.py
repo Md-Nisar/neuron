@@ -81,6 +81,9 @@ class SourceConfig(BaseModel):
     value_scope: ValueScope | None = None
     # The source's verified queries (DG-01.10), relative to the sources file.
     verified_queries: Path | None = None
+    # Auto Ontology's name for this source's database, for engine `t4` (DG-03.02). Only a source
+    # whose policy lets sample values reach the model may name one (control C3).
+    auto_ontology_target_db: str | None = Field(default=None, pattern=_NAME)
 
     @model_validator(mode="after")
     def _connected_sources_are_complete(self) -> SourceConfig:
@@ -94,6 +97,8 @@ class SourceConfig(BaseModel):
             missing = set(self.roles.values()) - set(self.logins)
             if missing or not self.tables:
                 raise ValueError("a connected source needs a login per data role and its tables")
+        if self.auto_ontology_target_db is not None and self.egress is not Egress.SAMPLE_VALUES:
+            raise ValueError('only a source with "egress": "sample_values" may use Auto Ontology')
         scope = self.value_scope
         if scope is not None and not set(scope.columns) <= set(
             self.tables.get(scope.visible_in, {})
