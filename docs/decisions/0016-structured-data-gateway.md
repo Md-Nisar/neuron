@@ -250,3 +250,45 @@ the guard, 12 Postgres 16 tests holding with the guard bypassed), and the reconc
 
 *Unchanged:* gate 2 and its D31 conditions, decisions 1 to 10, and the Auto Ontology adapter's
 conditional GO.
+
+### Amendment: source-qualified data role scopes (2026-12-06, owner approval, issue #708)
+
+**Status.** Accepted (2026-12-06, owner approval). Raised by the A1 finding of the DG-E03
+review: role scopes are not bound to a source, so the same role name reused across sources can
+over-grant.
+
+- *Why.* A caller's data role is carried as `data:role.<name>` and mapped in
+  `mapped_role()` against **each** source's own `roles` map, with no source qualifier
+  (`data_gateway/sources.py`). A caller holding `data:source.X` + `data:source.Y` +
+  `data:role.analyst` is given the `analyst` database role on **both** X and Y whenever both
+  define a role named `analyst`. Access is still gated by the per-source `data:source.<id>` scope
+  and each source names its own role set, so this is not a bypass; but it couples unrelated
+  sources through a shared role-name namespace and invites over-grant when an administrator reuses
+  a role name across sources of different sensitivity. Least privilege wants the role grant named
+  per source.
+- *New text (decision 3, role mapping).* A data role scope is **source-qualified**:
+  `data:role.<source_id>.<role_name>`. The gateway maps a caller to a database role on a source
+  only from a scope whose `<source_id>` equals that source, matched against that source's `roles`
+  map. As before, exactly one role must resolve for the source, or the call is refused with no
+  default role; `data:source.<id>` is unchanged and still gates visibility. The unqualified
+  `data:role.<name>` form is no longer honoured.
+- *Scope origin.* These scopes are minted upstream into the principal and forwarded into the
+  assertion `scp` claim by prefix (`identity_assertion.py`, `_FORWARDED_PREFIXES`). The identity
+  provider / token issuer must emit the source-qualified form; the gateway only consumes it.
+- *Migration.* The feature is experimental, off by default, and has one simulated consumer
+  (Acme), so this is a **clean cut**, not a compatibility window: the qualified form replaces the
+  unqualified one in the same change. Concretely — (1) `mapped_role()` parses
+  `data:role.<source_id>.<role_name>` and filters on `source_id`; (2) the Acme test users'
+  scopes and any sources/fixtures move to the qualified form; (3) a validator/auth test asserts
+  that an unqualified `data:role.<name>` grants nothing and that a role qualified for source X does
+  not grant on source Y; (4) the how-to and `.env`/sources docs show the qualified form. No
+  production consumer exists to break.
+- *Consequences.* Role grants read unambiguously per source; the role-name namespace is no longer
+  shared across sources. Scopes are longer and the issuer must know the `source_id` when minting,
+  which is acceptable since `data:source.<id>` already ties a grant to a source. `<source_id>` and
+  `<role_name>` keep their existing `^[a-z0-9_]+$`-style charset, so the single dot separator is
+  unambiguous.
+
+*Unchanged:* decisions 1, 2, 4 to 10; the `data:source.<id>` scope and the no-default-role rule;
+the ES256 assertion, its claims and single-use; the SQL rule and validator; database hardening
+and the audit.

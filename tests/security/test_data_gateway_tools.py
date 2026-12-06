@@ -42,7 +42,7 @@ from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 pytestmark = pytest.mark.anyio
 ROLE = "acme_mortgage_lead"
 PERMISSIONS = frozenset(
-    {"agent:invoke", *DATA_TOOL_SCOPES.values(), "data:source.acme", f"data:role.{ROLE}"}
+    {"agent:invoke", *DATA_TOOL_SCOPES.values(), "data:source.acme", f"data:role.acme.{ROLE}"}
 )
 
 

@@ -10,6 +10,10 @@ Data Gateway, DG-E03 (the Auto Ontology adapter, experimental and off by default
 - **Auto Ontology on Acme (DG-03.04, #705).** `acme_load.py --auto-ontology` adds Auto Ontology's own login, scoped through Acme's mapping tables, with `deploy/acme/sources.auto_ontology.json` (`sample_values`). There is also a port check for its private services, `scripts/ossie_for_auto_ontology.py` to import Acme's model into Auto Ontology 1.3.0 (which reads Ossie 0.2), and a runbook in `deploy/auto_ontology/`, run end to end on loopback.
 - **B8 with T4 attempted (DG-03.05, #706), not measured.** On NVIDIA's free tier Auto Ontology's agent did not finish a question within 900 s, so T4 has no B8 score and stays off (`docs/releases/data-gateway-v1-gate/b8-t4-free-tier-attempt.md`). Fixed on the way: Auto Ontology's canned reply is never read as a refusal, whatever reasoning comes with it (F15), and the B8 eval runs T4 one question at a time.
 
+Data Gateway, source-qualified role scopes (ADR 0016 amendment, owner approval, #708): a data role scope now names its source, `data:role.<source_id>.<name>`, and grants a role only on that source. Before, `data:role.<name>` was matched against every source's `roles`, so a role name reused across two sources a user could see granted on both. The unqualified form grants nothing, so token issuers must mint the new form; the feature is experimental, so there is no compatibility window.
+
+Data Gateway review fixes: the search tool offers the gateway's own `limit` (1 to 10); the audit holds up to 128 tables, enough for a statement and every value-check lookup; the identity assertion's `run` claim is the agent run's id; `list_sources` offers `ask` only on a source with a database; `APP_DATA_GATEWAY_TIMEOUT_SECONDS` may reach 900 s, never past `APP_RUN_TIMEOUT_SECONDS`, so the API waits out engine `t4`.
+
 Data Gateway owner decisions (2026-12-06):
 
 - **Sign-off (D34).** The release record is signed off.

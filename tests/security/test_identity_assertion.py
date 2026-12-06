@@ -92,14 +92,18 @@ def test_claims_are_exactly_the_contract_and_live_sixty_seconds() -> None:
         "tools:calculator",
         "tools:data_ask",
         "data:source.acme",
-        "data:role.acme_mortgage_lead",
+        "data:role.acme.acme_mortgage_lead",
     }
     token = _mint(_context(permissions))
     claims = _verify(token, identity_assertion.jwks(_pem(KEY_A)))
     assert set(claims) == {"iss", "aud", "sub", "idp", "scp", "run", "iat", "exp", "jti"}
     assert claims["sub"] == "user-7f3a"
     assert claims["idp"] == "https://idp.example.test/realms/acme"
-    assert claims["scp"] == ["data:role.acme_mortgage_lead", "data:source.acme", "tools:data_ask"]
+    assert claims["scp"] == [
+        "data:role.acme.acme_mortgage_lead",
+        "data:source.acme",
+        "tools:data_ask",
+    ]
     assert claims["run"] == "run-1"
     assert claims["iat"] == int(NOW.timestamp())
     assert claims["exp"] - claims["iat"] == 60

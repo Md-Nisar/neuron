@@ -138,11 +138,11 @@ A user's access token needs three kinds of scope. The API forwards only `data:` 
 | --- | --- |
 | `tools:data_list_sources`, `tools:data_search_semantics`, `tools:data_ask`, `tools:data_query_metric` | Each data tool. A tool the token lacks is never offered to the model |
 | `data:source.<source_id>` | The source itself. Without it the source is not listed, and a call naming it is refused `source_forbidden` |
-| `data:role.<name>` | The data role on that source, through the sources file's `roles` map |
+| `data:role.<source_id>.<name>` | The data role on that source, through the sources file's `roles` map. A role named for one source grants nothing on another |
 
 A token with a role scope but no source scope lists no sources at all.
 
-- A user's `data:role.<name>` scopes map to exactly one data role in the sources file. There is no default role: a user with none is refused `no_data_role`.
+- A user's `data:role.<source_id>.<name>` scopes for a source map to exactly one data role in that source's entry of the sources file. There is no default role: a user with none is refused `no_data_role`.
 - Each data role has its own login. That login is a member of that role only, so neither `SET ROLE` nor `RESET ROLE` can widen what a session sees.
 - The gateway connects as the role's login and runs `SET LOCAL ROLE` inside a read-only transaction, with a `SET LOCAL statement_timeout` and a row cap.
 - Give each login a connection limit above the gateway's 8 connections per source.

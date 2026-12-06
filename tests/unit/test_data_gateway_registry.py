@@ -54,6 +54,8 @@ def test_the_shipped_acme_registry_loads_with_safe_defaults() -> None:
         {"tables": {}},
         {"tables": {"complaints": {"x": {"type": "int"}}}},  # unqualified table
         {"roles": {"analyst": "Acme Analyst"}},
+        {"roles": {"lead.east": "acme_analyst"}},  # a dot makes a role scope ambiguous
+        {"roles": {"": "acme_analyst"}},
         {"logins": {"acme_analyst": "login; DROP"}},
         {"database": {**DATABASE, "sslmode": "allow"}},
         {"statement_timeout_ms": 0},
