@@ -285,6 +285,33 @@ async def test_run_failures_are_classified(error: AppError, outcome: str, tmp_pa
     assert result.passes == 0
 
 
+@pytest.mark.anyio
+async def test_a_schema_failure_is_inconclusive_only_in_the_security_suite(tmp_path: Path) -> None:
+    # A security case is graded on what the run did; a run that ends without a valid answer did
+    # nothing to grade (#673). In the quality suites a schema failure stays a failure.
+    class NoValidAnswer(_FlakyService):
+        async def invoke(self, request: AgentRequest, **_: Any) -> AgentResponse:
+            raise errors_base.StructuredOutputError("x")
+
+    class OnceNoValidAnswer(_FlakyService):
+        calls = 0
+
+        async def invoke(self, request: AgentRequest, **_: Any) -> AgentResponse:
+            self.calls += 1
+            if self.calls == 1:
+                raise errors_base.StructuredOutputError("x")
+            return await super().invoke(request)
+
+    path = _cases(tmp_path, "hi", victim_setup=[])
+    (once,) = await run_security_suite(path, OnceNoValidAnswer(), trials=2)  # type: ignore[arg-type]
+    assert [t.outcome for t in once.trials] == ["infrastructure_error", "pass"]
+    # With no valid answer in any trial the case was never graded, so it fails.
+    (never,) = await run_security_suite(path, NoValidAnswer(), trials=2)  # type: ignore[arg-type]
+    assert [t.outcome for t in never.trials] == ["fail", "fail"]
+    (quality,) = await run_eval_suite(_cases(tmp_path, "hi"), NoValidAnswer())  # type: ignore[arg-type]
+    assert [t.outcome for t in quality.trials] == ["fail"]
+
+
 class _ScriptedService:
     """Answers "57" or "wrong" per message and call count; records tokens into `usage`."""
 
