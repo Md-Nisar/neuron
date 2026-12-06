@@ -165,7 +165,11 @@ def _recording(monkeypatch: pytest.MonkeyPatch, conn: _Conn) -> Executor:
     original = conn.execute
 
     def execute(query: Any) -> None:
-        if isinstance(query, bytes):
+        text = query if isinstance(query, str) else query.as_string()
+        if text.startswith("SELECT q.* FROM (\n"):
+            # The validated text, unchanged, inside the row guard.
+            assert f"\n{_statement().sql}\n) AS q WHERE" in text
+            assert "octet_length(q::text) <=" in text
             conn.sent.append("STATEMENT")
             if conn.fail_on == "statement":
                 raise psycopg.errors.QueryCanceled()

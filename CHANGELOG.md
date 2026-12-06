@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Data Gateway executor, from a security review of PR #700: each result row is now capped at 256 KiB in the database, not after it reaches the gateway. Model-written SQL can grow a text value exponentially through CTEs; one such value reached 20 MB within the 10 s timeout, and the gateway fetched up to 51 rows before checking their size. A row over the cap now ends the fetch as `truncated`, with no rows. The reference stack gives the gateway a 1 GiB memory limit, because an error message can still echo a large value.
+
 Data Gateway end-to-end run: the API, the gateway and Postgres ran as separate processes. Changes it led to:
 
 - **Retries.** The engine retries a rate-limited, failed or disconnected model call with backoff inside its one timeout. Before, one 429 ended an `ask` as `error`.

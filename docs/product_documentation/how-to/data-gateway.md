@@ -187,4 +187,5 @@ It loads Acme fresh and asks the frozen question set as every test user. It repo
 
 - **Replay protection is in memory.** An assertion's `jti` is remembered in one process's memory. Run a single gateway replica until a shared cache exists.
 - **No rate limiting in front of the gateway.** Rate-limit the API's data tools at the ingress.
+- **Large values in errors.** Model-written SQL can grow a text value to hundreds of megabytes within the statement timeout. The executor refuses any row over 256 KiB in the database, so such a row never reaches the gateway. A failed cast of such a value, however, comes back inside Postgres's error message. Give the gateway a memory limit (the reference stack sets 1 GiB) so that this ends the call, not the host.
 - **Wording is not checked.** B8 judges the gateway's SQL and rows, not the agent's final wording.

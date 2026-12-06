@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import psycopg
@@ -160,3 +161,69 @@ def test_the_registry_matches_the_database(acme: tuple[str, str]) -> None:  # no
         for table, columns in shipped.tables.items()
     }
     assert configured == live
+
+
+# Seven `||` steps through CTEs turn one row into a 20 MB value inside the statement timeout
+# (security review, PR #700). The executor must bound each row before it leaves the database.
+_GROWING = (
+    "WITH a AS (SELECT CAST('xxxxxxxxxx' AS TEXT) AS v), "
+    "b AS (SELECT v || v || v || v || v || v || v || v || v || v AS v FROM a), "
+    "c AS (SELECT v || v || v || v || v || v || v || v || v || v AS v FROM b), "
+    "d AS (SELECT v || v || v || v || v || v || v || v || v || v AS v FROM c) "
+    "SELECT 'small' AS v UNION ALL SELECT v FROM d UNION ALL SELECT 'after' AS v"
+)
+
+
+def test_a_row_over_the_byte_cap_never_leaves_the_database(
+    executor: Executor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received: list[int] = []
+    for name in ("fetchone", "fetchmany"):
+        original = getattr(psycopg.ServerCursor, name)
+
+        def recording(self: Any, *args: Any, _original: Any = original) -> Any:
+            got = _original(self, *args)
+            for row in got if isinstance(got, list) else [got] if got else []:
+                received.append(sum(len(str(value)) for value in row))
+            return got
+
+        monkeypatch.setattr(psycopg.ServerCursor, name, recording)
+    rows = executor.run(
+        _validated(_GROWING), role="acme_compliance_analyst", max_rows=50, max_bytes=1_000
+    )
+    # The database refuses the whole fetch rather than send the 10 kB row.
+    assert (rows.rows, rows.truncated) == ([], True)
+    assert received == []
+
+
+def test_the_row_guard_keeps_order_duplicate_names_and_a_with_clause(executor: Executor) -> None:
+    ordered = executor.run(
+        _validated(
+            "WITH c AS (SELECT complaint_id FROM acme.complaints) "
+            "SELECT complaint_id, complaint_id FROM c ORDER BY complaint_id DESC"
+        ),
+        role="acme_compliance_analyst",
+        max_rows=20,
+    )
+    ids = [row[0] for row in ordered.rows]
+    assert ids == sorted(ids, reverse=True) and len(ids) == 20
+    assert all(first == second for first, second in ordered.rows)
+    assert ordered.columns == ["complaint_id", "complaint_id"]
+
+
+def test_a_statement_cannot_pass_its_own_failure_off_as_the_guard(executor: Executor) -> None:
+    with pytest.raises(ExecutionFailed):
+        executor.run(
+            _validated("SELECT CAST('neuron_row_over_cap' AS INT) AS n"),
+            role="acme_compliance_analyst",
+            max_rows=5,
+        )
+
+
+def test_a_percent_sign_in_the_statement_runs_as_written(executor: Executor) -> None:
+    rows = executor.run(
+        _validated("SELECT COUNT(*) AS n FROM acme.products WHERE name LIKE '%card%'"),
+        role="acme_compliance_analyst",
+        max_rows=5,
+    )
+    assert rows.rows[0][0] > 0

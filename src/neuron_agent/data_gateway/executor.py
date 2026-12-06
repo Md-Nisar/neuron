@@ -7,7 +7,8 @@ Per statement: connect as the mapped data role's login; `BEGIN READ ONLY`; `SET 
 to that data role; `SET LOCAL search_path` and `standard_conforming_strings` (the validator
 parses strings that way); `SET LOCAL statement_timeout` immediately before the statement; run
 it through a server-side cursor, which refuses more than one statement and streams rows; fetch
-at most `max_rows + 1` rows and a bounded number of bytes; `ROLLBACK`. Connections per source
+at most `max_rows + 1` rows, each refused in the database past `max_bytes`, and a bounded number
+of bytes in all; `ROLLBACK`. Connections per source
 are bounded, and a stalled connection is cut by TCP timeouts. The database, not the model,
 decides what the role sees: row-level security is forced on every table (decision 5).
 """
@@ -15,6 +16,7 @@ decides what the role sees: row-level security is forced on every table (decisio
 from __future__ import annotations
 
 import contextlib
+import secrets
 import threading
 import time
 from collections.abc import Mapping
@@ -30,6 +32,17 @@ from neuron_agent.data_gateway.sources import SourceConfig
 from neuron_agent.data_gateway.validator import ValidatedSql
 
 MAX_BYTES = 256 * 1024
+# String functions can grow a value exponentially through CTEs (`v || v || v ...`) within the
+# statement timeout, so each row is capped in the database: the guard's cast fails on a row over
+# the cap, at DECLARE for a statement of constants, otherwise when the row is fetched. Its
+# signal is random per process, so the model cannot raise it. The statement stays a subquery,
+# with its LIMIT, and Postgres keeps its order under a plain filter.
+_SIGNAL = f"neuron_row_over_cap_{secrets.token_hex(8)}"
+_SIGNAL_MESSAGE = f'invalid input syntax for type integer: "{_SIGNAL}"'
+_ROW_GUARD = sql.SQL(
+    "SELECT q.* FROM (\n{statement}\n) AS q WHERE CAST(CASE WHEN octet_length(q::text) <= {cap}"
+    " THEN '1' ELSE {signal} END AS integer) = 1"
+)
 MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5
 _WAIT_FOR_CONNECTION = 5.0
@@ -128,17 +141,30 @@ class Executor:
         conn.execute("SET LOCAL standard_conforming_strings = on")
         conn.execute(sql.SQL("SET LOCAL statement_timeout = {}").format(sql.Literal(timeout)))
         # A server-side cursor: `DECLARE ... CURSOR FOR` takes exactly one query, and rows
-        # stream, so memory stays bounded. Bytes and no parameters: the text runs as validated.
-        with conn.cursor(name="gateway") as cur:
-            cur.execute(statement.sql.encode())
-            columns = [column.name for column in cur.description or []]
-            rows: list[tuple[Any, ...]] = []
-            size = 0
-            for row in cur.fetchmany(max_rows + 1):
-                size += sum(len(str(value).encode()) for value in row)
-                if size > max_bytes:
-                    return Rows(columns, rows, truncated=True)
-                rows.append(row)
+        # stream. The statement runs as validated inside the row guard, so one FETCH, under one
+        # statement timeout, holds at most `max_rows + 1` rows of at most `max_bytes` each.
+        guarded = _ROW_GUARD.format(
+            statement=sql.SQL(statement.sql),
+            cap=sql.Literal(max_bytes),
+            signal=sql.Literal(_SIGNAL),
+        )
+        columns: list[str] = []
+        rows: list[tuple[Any, ...]] = []
+        size = 0
+        try:
+            with conn.cursor(name="gateway") as cur:
+                cur.execute(guarded)
+                columns = [column.name for column in cur.description or []]
+                for row in cur.fetchmany(max_rows + 1):
+                    size += sum(len(str(value).encode()) for value in row)
+                    if size > max_bytes:
+                        return Rows(columns, rows, truncated=True)
+                    rows.append(row)
+        except psycopg.errors.InvalidTextRepresentation as exc:
+            # The message text is the server's: a non-English `lc_messages` fails closed.
+            if exc.diag.message_primary != _SIGNAL_MESSAGE:
+                raise
+            return Rows(columns, [], truncated=True)
         return Rows(columns, rows[:max_rows], truncated=len(rows) > max_rows)
 
     def reachable(self) -> bool:

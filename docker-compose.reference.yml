@@ -186,6 +186,9 @@ services:
     restart: unless-stopped
     profiles: ["data-gateway"]
     command: ["neuron-data-gateway"]
+    # A bound on what model-written SQL can make it hold: rows are capped in the database,
+    # but a database error can echo a large value back (docs/product_documentation/how-to/data-gateway.md).
+    mem_limit: 1g
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
