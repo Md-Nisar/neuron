@@ -35,8 +35,13 @@ class Located:
     text: str = ""
 
 
+# Hyphens a model writes instead of "-": hyphen, non-breaking hyphen, figure dash, en dash,
+# minus ("two\u2011phase" is "two-phase").
+_HYPHENS = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2212", "-"))
+
+
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).lower().strip()
+    return re.sub(r"\s+", " ", text.translate(_HYPHENS)).lower().strip()
 
 
 def _heading(text: str) -> str:

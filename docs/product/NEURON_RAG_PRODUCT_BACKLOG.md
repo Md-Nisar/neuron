@@ -2200,10 +2200,13 @@ assistant to say so and show me the passage, not just say the documents do not h
   not rise.
 
 **Technical tasks**
-- [ ] Dataset 2.1.0 and schema.
-- [ ] `corrects_premise` in `retrieval_metrics.py`, used by the live answer eval.
-- [ ] Prompt version 6.
-- [ ] Live comparison.
+- [x] Dataset 2.1.0 and schema.
+- [x] `corrects_premise` in `retrieval_metrics.py`, used by the live answer eval.
+- [x] Prompt version 6. **Dropped (2026-12-06):** it failed 8 of 27 unanswerable cases against
+  2 of 19 for version 5, which already writes cited corrections; the prompt stays at 5.
+- [x] Live comparison (`docs/releases/rag-13.08-false-premise.md`). Two cases still fail on
+  version 5: `unanswerable-025` (a real miss) and `-029` (a cited "no penalty" answer to a
+  premise the documents do not contradict in words).
 
 **Changes.** Prompt, the knowledge dataset and the eval's grading. API: none.
 

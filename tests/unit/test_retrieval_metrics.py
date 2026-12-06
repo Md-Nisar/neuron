@@ -201,6 +201,11 @@ def test_a_fact_is_stated_by_any_of_its_phrases_as_a_whole_phrase() -> None:
     assert states(fact, "JSON text MUST use UTF-8.")
     assert states(fact, "encoded as  utf8")
     assert not states(fact, "UTF-16 only")
+    # A model's non-breaking hyphen or en dash is a hyphen.
+    assert states(
+        {"fact": "two-phase", "vital": True, "any": ["two-phase"]}, "a two\u2011phase plan"
+    )
+    assert states({"fact": "1-3", "vital": True, "any": ["1-3"]}, "levels 1\u20133")
     # A number inside a longer number is not the fact.
     assert not states({"fact": "43", "vital": True, "any": ["43"]}, "between 143 and 1280")
 
