@@ -49,6 +49,14 @@ Pinned source: `NVIDIA/auto-ontology` at `7dac5ff7bce3daf42e2115ef392146a542fa15
    ```
 
    `GET /api/health/live` (3001) and `GET /health/live` (3002) answer 200.
+
+   **Then stop the ingestion service for Acme.** It crawls every connection at each start and
+   every 24 h (`ingestion_service/data_scheduler.py`), and its crawler lists only tables with
+   table-level `SELECT` (`connectors/postgres.py`, `has_table_privilege`). `acme_ao_reader` has
+   column grants on `complaints` and `responses` (C5), so a crawl drops both from the imported
+   catalog and adds `acme_admin`'s mapping tables in their place: the agent then cannot answer
+   (DG-03.05). Only the backend answers questions. If a crawl ran, repair the catalog by
+   deleting the `acme` row of `catalog_database` and importing again (step 7).
 5. **Gateway, on a private address.** In `frontend/`: `corepack pnpm@10.34.3 install
    --frozen-lockfile`, `pnpm build`, `sh prisma/migrate.sh` (with the same settings loaded), then
    `next start -H <private address> -p 3000`. On first start it creates the bootstrap admin.
