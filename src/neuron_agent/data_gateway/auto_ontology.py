@@ -13,8 +13,8 @@ an `error` event, an HTTP error, a stream with no `result`, an empty reply, or t
 "I couldn't write a query" all raise `AutoOntologyFailed`. The canned reply is what Auto
 Ontology's agent says both when a model call fails after its retries (a free tier's rate limit)
 and when its step budget runs out, with the same thoughts either way, so it cannot be read as a
-refusal (DG-03.05). It is asked again while the deadline allows, as P0 did. A reply without SQL
-in other words is Auto Ontology's reasoned refusal.
+refusal (DG-03.05). It is asked again while the deadline allows, as P0 did. Any other non-empty
+reply without SQL is Auto Ontology's reasoned refusal, and `write` returns None for it.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ class AutoOntologyFailed(Exception):
 
 
 class _Retry(AutoOntologyFailed):
-    """The canned reply with nothing behind it: asked again while time allows."""
+    """The canned reply: asked again while time allows."""
 
 
 @dataclass(frozen=True)
@@ -108,7 +108,7 @@ class AutoOntology:
             return reply
         if not reply.response.strip():
             raise AutoOntologyFailed("empty reply")
-        if reply.response.startswith(CANNED):
+        if reply.response.lstrip().replace("\u2019", "'").startswith(CANNED):
             raise _Retry("canned reply")
         return reply
 

@@ -124,6 +124,13 @@ def test_the_canned_reply_after_reasoning_is_still_a_failure() -> None:
     assert len(seen) == 2
 
 
+@pytest.mark.parametrize("text", [f"\n  {CANNED}.", CANNED.replace("'", "\u2019")])
+def test_the_canned_reply_is_recognised_despite_spacing_or_apostrophe(text: str) -> None:
+    client, seen, _ = _client([_ok(_sse(_result(response=text))), _ok(_sse(_result("SELECT 1")))])
+    assert client.write("q", "e", "acme") == "SELECT 1"
+    assert len(seen) == 2
+
+
 def test_a_canned_reply_that_persists_fails_at_the_deadline() -> None:
     canned = [_ok(_sse(_result(response=CANNED))) for _ in range(10)]
     client, seen, _ = _client(canned, timeout=20.0)
