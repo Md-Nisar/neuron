@@ -222,4 +222,5 @@ def test_the_audit_holds_every_table_one_question_can_read() -> None:
     """The statement's tables plus one per value-check lookup fit `audit.sql`'s bound."""
     schema = (Path(__file__).resolve().parents[2] / "deploy/data_gateway/audit.sql").read_text()
     assert f"CHECK (cardinality(tables) <= {audit.MAX_TABLES})" in schema
-    assert validator.MAX_TABLES + valuecheck.MAX_LOOKUPS <= audit.MAX_TABLES
+    lookups = valuecheck.MAX_LOOKUPS + valuecheck.MAX_EVERY_LITERAL_LOOKUPS  # engine `t4`: both
+    assert validator.MAX_TABLES + lookups <= audit.MAX_TABLES

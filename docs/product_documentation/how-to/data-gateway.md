@@ -75,7 +75,7 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | --- | --- |
 | `APP_DATA_GATEWAY_URL` | The gateway's origin, with no path; https in staging and production. Unset: no data tool is registered |
 | `APP_DATA_GATEWAY_SERVICE_TOKEN` | The shared service token, 32+ characters |
-| `APP_DATA_GATEWAY_TIMEOUT_SECONDS` | Per call, default 60 |
+| `APP_DATA_GATEWAY_TIMEOUT_SECONDS` | Per call, default 60, at most `APP_RUN_TIMEOUT_SECONDS`. With engine `t4`, above the gateway's `APP_DATA_GATEWAY_AUTO_ONTOLOGY_TIMEOUT_SECONDS` plus `APP_DATA_GATEWAY_ENGINE_TIMEOUT_SECONDS` |
 | `APP_IDENTITY_ASSERTION_KEY` | EC P-256 private key (PEM) that signs the 60-second assertion |
 | `APP_IDENTITY_ASSERTION_ISSUER` | Neuron's public URL. The gateway expects it as the issuer |
 | `APP_IDENTITY_ASSERTION_PREVIOUS_PUBLIC_KEYS` | At most 3 old public keys, during a rotation |

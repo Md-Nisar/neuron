@@ -101,6 +101,11 @@ APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL=http://<gateway-private-address>:3000   # htt
 APP_DATA_GATEWAY_SOURCES_FILE=deploy/acme/sources.auto_ontology.json
 ```
 
+and, on Neuron's API, a data-tool timeout above the gateway's Auto Ontology timeout plus its triage
+call, and a run timeout at least as long (`APP_DATA_GATEWAY_TIMEOUT_SECONDS`,
+`APP_RUN_TIMEOUT_SECONDS`). Otherwise the user is told the data service is unavailable while the
+gateway still answers.
+
 ## Egress (C3)
 
 Auto Ontology's model calls go to the model host in `env.example` only (NVIDIA's API catalog,

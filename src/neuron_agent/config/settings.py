@@ -404,7 +404,10 @@ class Settings(BaseSettings):
     # gateway is the only private address the API calls, and only through its own client.
     data_gateway_url: str | None = None
     data_gateway_service_token: SecretStr | None = None
-    data_gateway_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
+    # Above the gateway's own engine budget (with engine `t4`, Auto Ontology's timeout plus the
+    # triage call), and within the run's: a call cut short is "unavailable" to the user while the
+    # gateway still answers and audits it.
+    data_gateway_timeout_seconds: float = Field(default=60.0, gt=0, le=900)
     cors_allowed_origins: list[str] = Field(default_factory=list)
     # None resolves to exposed in development/test and hidden in staging/production.
     expose_api_docs: bool | None = None
@@ -832,6 +835,11 @@ class Settings(BaseSettings):
             self.postgres_dsn is None or not self.postgres_dsn.get_secret_value()
         ):
             raise ValueError("APP_POSTGRES_DSN is required when APP_LIMITS_BACKEND=postgres")
+        if self.data_gateway_url and self.data_gateway_timeout_seconds > self.run_timeout_seconds:
+            raise ValueError(
+                "APP_DATA_GATEWAY_TIMEOUT_SECONDS must not exceed APP_RUN_TIMEOUT_SECONDS: the run "
+                "ends first and the data tool's answer is lost"
+            )
         if (
             self.limits_backend == "postgres"
             and self.user_token_budget_window_seconds < self.run_timeout_seconds + 15
