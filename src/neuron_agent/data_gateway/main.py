@@ -1,18 +1,27 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
 
-"""`neuron-data-gateway`: run the gateway, or `health` to probe a running one."""
+"""`neuron-data-gateway`: run the gateway, `health` to probe a running one, or `draft-verified`
+to draft a verified query from an `ask` answer (DG-04.04)."""
 
 from __future__ import annotations
 
 import argparse
 import ipaddress
+import json
+import sys
 import urllib.request
+from pathlib import Path
 
+import psycopg
 import uvicorn
+from pydantic import ValidationError
 
-from neuron_agent.config.data_gateway import get_data_gateway_settings
+from neuron_agent.config.data_gateway import DraftVerifiedSettings, get_data_gateway_settings
+from neuron_agent.data_gateway import promote
 from neuron_agent.data_gateway.app import create_app
+from neuron_agent.data_gateway.audit import AnswerCheck
+from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.observability.logging import configure_logging
 
 
@@ -33,10 +42,89 @@ def healthy(host: str, port: int) -> bool:
         return False
 
 
+def draft_verified(args: argparse.Namespace, settings: DraftVerifiedSettings) -> int:
+    """Print a draft verified query on stdout and notes on stderr; 2 when refused.
+
+    No error prints a traceback: a DSN, a host or a database name in one is not the
+    operator's terminal's business, so only the error's type is shown."""
+    password = settings.audit_reader_password()
+    if settings.audit_reader_dsn is None or password is None:
+        return _refused(
+            "set APP_DATA_GATEWAY_AUDIT_READER_DSN and the secret file _audit_reader_password"
+        )
+    verify_tls = settings.env in {"staging", "production"}
+    if not verify_tls:
+        print(
+            f"note: APP_DATA_GATEWAY_ENV is {settings.env}: the audit database's certificate is"
+            " not checked",
+            file=sys.stderr,
+        )
+    try:
+        check = AnswerCheck(settings.audit_reader_dsn, password, verify_tls=verify_tls)
+    except ValueError as exc:  # our own message about the DSN, which names no value
+        return _refused(str(exc))
+    except Exception as exc:  # noqa: BLE001 - libpq's parse errors echo the DSN
+        return _refused(f"the reader DSN is not valid ({type(exc).__name__})")
+    try:
+        reader = sys.stdin.buffer if args.answer == "-" else Path(args.answer).open("rb")
+        with reader:
+            answer = reader.read(promote.MAX_ANSWER_BYTES + 1).decode("utf-8", errors="replace")
+    except OSError as exc:
+        return _refused(f"cannot read the answer ({type(exc).__name__})")
+    try:
+        sources = load_sources(settings.sources_file)
+    except Exception as exc:  # noqa: BLE001
+        return _refused(f"cannot load the sources file ({type(exc).__name__})")
+    try:
+        result = promote.run(
+            source_id=args.source,
+            question=args.question,
+            answer=answer,
+            query_id=args.id,
+            allow_fixed_literals=args.allow_fixed_literals,
+            sources=sources,
+            ran=check.ran,
+        )
+    except promote.Refused as exc:
+        return _refused(str(exc))
+    except ValidationError:
+        return _refused("the answer is not an ask envelope (JSON)")
+    except psycopg.Error as exc:
+        return _refused(f"cannot ask the audit ({type(exc).__name__})")
+    except Exception as exc:  # noqa: BLE001
+        return _refused(f"the draft failed ({type(exc).__name__})")
+    print(json.dumps(result.entry, indent=2))
+    for note in result.notes:
+        print(f"note: {note}", file=sys.stderr)
+    return 0
+
+
+def _refused(reason: str) -> int:
+    print(f"refused: {reason}", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="neuron-data-gateway")
-    parser.add_argument("command", nargs="?", choices=("run", "health"), default="run")
-    command = parser.parse_args(argv).command
+    parser.add_argument(
+        "command", nargs="?", choices=("run", "health", "draft-verified"), default="run"
+    )
+    draft = parser.add_argument_group("draft-verified (DG-04.04)")
+    draft.add_argument("--source", help="the source's id")
+    draft.add_argument("--question", help="the question the answer was given for")
+    draft.add_argument("--answer", help="the envelope JSON ask returned, or - for stdin")
+    draft.add_argument("--id", help="the draft's id (default: made from the question)")
+    draft.add_argument(
+        "--allow-fixed-literals",
+        action="store_true",
+        help="keep fixed strings after confirming each is a certified constant, not data",
+    )
+    args = parser.parse_args(argv)
+    command = args.command
+    if command == "draft-verified":
+        if not (args.source and args.question and args.answer):
+            parser.error("draft-verified needs --source, --question and --answer")
+        raise SystemExit(draft_verified(args, DraftVerifiedSettings()))
     settings = get_data_gateway_settings()
     if command == "health":
         raise SystemExit(0 if healthy(settings.host, settings.port) else 1)
