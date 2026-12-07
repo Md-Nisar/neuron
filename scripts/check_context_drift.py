@@ -9,7 +9,10 @@ CLAUDE_DATA_LEARNINGS_FOR_THE_DATA_GATEWAY.md), so a schema change must come wit
 the context, or with the owner's reason why none is needed: a line in the PR description,
 `Context unchanged: <reason>`.
 
-Usage: git diff --name-only origin/<base>...HEAD | PR_BODY=... python scripts/check_context_drift.py
+Usage: git -c core.quotepath=false diff --name-only --no-renames origin/<base>...HEAD |
+    PR_BODY=... python scripts/check_context_drift.py
+
+A process guard, not a security control: the author can state any reason.
 
 Exit codes: 0 no drift, or a reason was given; 1 a schema changed without its context.
 """
@@ -38,7 +41,8 @@ SOURCES = (
     ),
 )
 
-_REASON = re.compile(r"^[ \t]*Context unchanged:[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
+_REASON = re.compile(r"^[ \t]*Context unchanged:[ \t]*(\S[^\r\n]*)", re.MULTILINE)
+_MAX_REASON = 200
 
 
 def drifted(changed: Iterable[str]) -> dict[str, list[str]]:
@@ -53,8 +57,12 @@ def drifted(changed: Iterable[str]) -> dict[str, list[str]]:
 
 
 def reason(body: str) -> str | None:
+    """The owner's reason, on one line with no control characters, or None."""
     match = _REASON.search(body)
-    return match.group(1) if match else None
+    if not match:
+        return None
+    text = "".join(c for c in match.group(1) if c.isprintable()).strip()
+    return text[:_MAX_REASON] or None
 
 
 def main() -> int:

@@ -89,7 +89,7 @@ The PR template asks the author to pick the tier; reviewers correct it if it is 
 - Data Gateway context: the `context-drift` job fails when a source's schema changes
   (`deploy/acme/sql/`) but neither its Ossie model nor its verified queries do. If no context
   change is needed, the author adds `Context unchanged: <reason>` to the PR description
-  (DG-04.01).
+  (DG-04.01). It is a process guard, not a security control: the reason is the author's own.
 - Never let an agent edit `.env`, `uv.lock` or the virtualenv directly (enforced by the
   Claude Code `PreToolUse` hook); run `uv lock` / `uv sync` instead.
 - The forbidden patterns in `AGENTS.md` apply unchanged: no `eval` or shell tools, no

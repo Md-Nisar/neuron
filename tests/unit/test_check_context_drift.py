@@ -56,3 +56,17 @@ def test_changes_outside_any_schema_pass(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_a_lookalike_path_is_not_the_schema() -> None:
     assert check.drifted(["deploy/acme/sql_notes.md", "deploy/acme/sqlx/a.sql"]) == {}
+
+
+def test_a_reason_is_one_printable_line() -> None:
+    assert check.reason("Context unchanged: grants\r::error::x\nmore") == "grants"
+    assert check.reason("Context unchanged: a\x1b[31mb") == "a[31mb"
+    assert check.reason("Context unchanged: " + "x" * 500) == "x" * 200
+
+
+def test_a_long_reason_line_is_read_quickly() -> None:
+    assert check.reason("Context unchanged: a" + " \t" * 30000 + "!") is not None
+
+
+def test_a_non_ascii_schema_file_counts() -> None:
+    assert check.drifted(["deploy/acme/sql/é.sql"]) == {"acme": ["deploy/acme/sql/é.sql"]}
