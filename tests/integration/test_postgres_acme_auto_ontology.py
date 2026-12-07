@@ -61,10 +61,14 @@ def test_default_acme_has_no_auto_ontology_login_rows() -> None:
             mapped = conn.execute(
                 "SELECT count(*) FROM acme_admin.role_regions WHERE role_name = %s", (_LOGIN,)
             ).fetchone()
+            # The login is cluster-wide and exists only once a variant load created it; a fresh
+            # server has none, and has_database_privilege() errors on a missing role.
             connect = conn.execute(
-                "SELECT has_database_privilege(%s, current_database(), 'CONNECT')", (_LOGIN,)
+                "SELECT has_database_privilege(oid, current_database(), 'CONNECT')"
+                " FROM pg_roles WHERE rolname = %s",
+                (_LOGIN,),
             ).fetchone()
-        assert mapped == (0,) and connect == (False,)
+        assert mapped == (0,) and connect in (None, (False,))
     finally:
         with psycopg.connect(_DSN, autocommit=True) as admin:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
