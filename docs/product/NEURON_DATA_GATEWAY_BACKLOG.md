@@ -4,7 +4,7 @@ Status: **In progress**, updated 2026-12-06. DG-E00 is done; every DG-E01 story 
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
-Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706.
+Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706; DG-E04 epic #712, stories #713 to #716.
 
 ## Conventions
 
@@ -20,6 +20,7 @@ Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 t
 | **DG-E01 Gateway MVP** (#677) | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | Now (ADR 0016 amended, D32); first release waits for the hosted deployment |
 | DG-E02 Trust | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | After DG-E01 |
 | **DG-E03 Reach** (#701) | P3 | Auto Ontology adapter (stories below, started under D37); Toolbox source adapter and second source type later | Auto Ontology adapter now (D37); the others on their own trigger |
+| **DG-E04 Context quality** (#712) | P2 | Drift check, run provenance, an optional SQL review step, promoting reviewed answers into verified queries (from the Claude Data learnings) | Now; DG-04.04 after an ADR 0016 amendment |
 
 DG-E00 and DG-E01 are broken into stories below. The later epics get stories when their gates hold.
 
@@ -1206,3 +1207,166 @@ Egress was the model host and loopback only (C3). The run, score and report are
 `docs/releases/data-gateway-v1-gate/`. `tests/unit/test_data_gateway_b8_score.py` rescores the
 run.
 
+
+## DG-E04 Context quality (#712)
+
+Written 2026-12-07 from the Claude Data learnings
+(`docs/research/data-analytics/landscape/CLAUDE_DATA_LEARNINGS_FOR_THE_DATA_GATEWAY.md`). The
+owner asked for epic and stories for four of its candidate actions; a latency run on a paid
+endpoint was declined (latency is not a priority).
+
+**Goal.** Accuracy comes mainly from curated context, and it decays when that context drifts
+from the data. This epic keeps Acme's context in step with its schema, makes every B8 run say
+which code and context it measured, tries one online accuracy lever, and lets a good answer
+become a reviewed, certified one.
+
+**Why.** Anthropic's analytics team reports accuracy above 95% with curated context and at most
+21% without; docs that drifted from the data models fell from about 95% to about 65% within a
+month; an adversarial review pass added about 6% accuracy for about 72% more latency.
+
+**Exit gate.**
+
+- Every story is Done, or set aside by the owner with a reason recorded.
+- Nothing changes for a deployment that does not turn a new feature on.
+
+**Rules for every story.** DG-E01's rules apply. In addition:
+
+- Runs that call a model use NVIDIA's free tier (D36). No paid quota is spent.
+- Acme's frozen set (freeze 2) is never used to choose or tune anything. Changes are judged on
+  the held-out probe (`scripts/acme_heldout_probe.py`) or a new freeze with a logged owner
+  decision. A final B8 measurement is a report, not a tuning loop.
+
+### DG-04.01 Drift check: a schema change needs a context change (#713)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.25 w
+- **Depends on:** none · **Source:** Claude Data learnings, candidate action 3
+
+**Story.** As the owner, I want CI to flag a change to Acme's schema that leaves the semantic
+model and the verified queries untouched, so that the gateway's context does not silently drift
+from the data.
+
+**Requirements**
+
+- A pull-request check in CI compares the changed files with the base branch. When any file under
+  `deploy/acme/sql/` changes and neither `deploy/acme/acme.ossie.yaml` nor
+  `deploy/acme/acme.verified.json` does, the check fails with a message naming the schema files.
+- An owner can accept a schema change that needs no context change with a stated reason, in a
+  form the check reads from the pull request (for example a line in its body or a label), and the
+  reason is shown in the job's output.
+- The rule's file list is kept in one place, so a second source can be added later.
+- The start-up check stays as it is: an invalid Ossie model is still refused.
+
+**Acceptance criteria**
+
+- Given a pull request that changes `deploy/acme/sql/` only, when CI runs, then the check fails
+  and names the files.
+- Given a pull request that also changes the Ossie model or the verified queries, when CI runs,
+  then the check passes.
+- Given a schema-only pull request with the owner's stated reason, when CI runs, then the check
+  passes and prints the reason.
+- The logic is a script with unit tests for the three cases; the workflow only calls it.
+
+### DG-04.02 B8 run files record the code and the context (#714)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.25 w
+- **Depends on:** none · **Source:** Claude Data learnings, candidate action 5
+
+**Story.** As the owner, I want every B8 run file to record the code and the context it measured,
+so that two runs are compared only when they measured the same thing.
+
+**Requirements**
+
+- `run.json` from `make eval`'s B8 test records, beside the model, engine and set hashes it holds
+  today:
+  - the git commit, and whether the working tree had uncommitted changes;
+  - the SHA-256 of the source's Ossie model file and of its verified-queries file;
+  - the engine settings the run used (per-call timeout, T4's model if any).
+- The held-out probe writes the same header to its output.
+- The checkpoint (`units.jsonl`) refuses to resume when any of these differ, as it does today for
+  the model and the set.
+- Files recorded before this story stay valid: the scorer and
+  `tests/unit/test_data_gateway_b8_score.py` accept a run without the new fields.
+
+**Acceptance criteria**
+
+- Given a B8 run, when its `run.json` is read, then it holds the commit, the dirty flag and both
+  context hashes.
+- Given a checkpoint written under one Ossie model hash, when the eval resumes with another, then
+  it refuses with a message naming the field.
+- Given the recorded runs in `docs/releases/data-gateway-v1-gate/`, when the rescoring test
+  runs, then it passes unchanged.
+
+### DG-04.03 Optional review step for proposed SQL, measured on the held-out probe (#715)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.5 w
+- **Depends on:** DG-04.02 · **Source:** Claude Data learnings, candidate action 2
+
+**Story.** As the owner, I want to know whether a second model call that reviews the proposed SQL
+against the question makes `ask` more accurate, so that I can decide whether it is worth one more
+rate-limited call per question.
+
+**Requirements**
+
+- An optional review step in the baseline engine, off by default
+  (`APP_DATA_GATEWAY_ENGINE_REVIEW`). After the engine proposes SQL and before validation, one
+  call sees the question, the certified terms used and the proposed SQL, and returns one of:
+  keep, a corrected statement, or clarify.
+- The review can only narrow what happens next:
+  - corrected SQL goes through the validator, the exact-literal check and the value check like
+    any engine SQL;
+  - it can never turn a refusal or a clarification into an answer;
+  - its prose is never shown to the user.
+- A failed or timed-out review call keeps the original SQL and is logged; it is not an answer.
+- Measured on the held-out probe, with and without review, on the same model and context, with
+  model calls and time per unit recorded. Not run on the frozen set to decide.
+
+**Acceptance criteria**
+
+- Given review off, when `ask` runs, then the engine makes the same calls as today.
+- Given a review that returns a write statement or a value outside the user's scope, when `ask`
+  runs, then the validator or the value check refuses it as today.
+- Given the engine refuses or asks to clarify, when review is on, then no review call is made.
+- The probe comparison is recorded under `docs/releases/data-gateway-v1-gate/`, with the owner's
+  decision to keep or drop the step.
+
+### DG-04.04 Promote a reviewed answer into a verified query (#716)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 1 w, plus the ADR amendment
+- **Depends on:** an ADR 0016 amendment approved by the owner; DG-01.10 · **Source:** Claude Data
+  learnings, candidate action 4
+
+**Story.** As a data owner, I want to turn a good exploratory `ask` answer into a verified query
+after I review it, so that the next person who asks gets the certified answer without a model
+call.
+
+**Requirements**
+
+- **First, an ADR 0016 amendment.** It answers who may propose, who may approve (the source's data
+  owner only), where a proposal is held, and how the gateway learns of an approved query. It
+  states that no proposal is ever served before approval. No code is written before the owner
+  approves it.
+- **Propose.** From an `exploratory` answer's `explain` (SQL, tables, semantic terms), a draft
+  verified query is produced:
+  - the SQL, with each value the user typed turned into a typed `:name` parameter;
+  - the question as a first pattern, for the owner to generalise;
+  - the terms answered;
+  - no owner and no review date.
+- **Approve.** The data owner sees the SQL, the patterns, the terms and the result for a sample
+  user side by side, edits the patterns, and approves. Approval sets the owner and the review
+  date. The approved entry is the same JSON `acme.verified.json` holds today and passes the same
+  load checks (validator with sample values, typed parameters).
+- **Isolation.** A proposal carries no rows and no identity. An approved query runs under each
+  caller's own database role, as every verified query does, so promotion never widens anyone's
+  scope.
+- Off by default; nothing changes for a deployment that does not turn it on.
+
+**Acceptance criteria**
+
+- Given an exploratory answer with a value the user typed, when a draft is produced, then the
+  value is a typed parameter and the draft holds no rows and no user identity.
+- Given a draft that is not approved, when a matching question is asked, then it is answered by
+  the engine, not by the draft.
+- Given an approved query, when another user with a narrower role asks a matching question, then
+  the answer holds only rows that user's role can see.
+- Given an approved query whose SQL fails the validator, when the gateway loads it, then it is
+  dropped and logged, as today.

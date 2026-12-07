@@ -65,7 +65,9 @@ touches no context file, and about 90% of their data-model PRs now carry a conte
 
 ## Candidate actions
 
-None is approved; each needs a backlog story, and the second needs the owner.
+None is approved. On 2026-12-07 the owner asked for stories for actions 2 to 5: epic DG-E04
+(#712), stories DG-04.01 to DG-04.04 (#713 to #716) in the
+[Data Gateway backlog](../../../product/NEURON_DATA_GATEWAY_BACKLOG.md). Action 1 stays here.
 
 1. **Curate context where B8 misses, measured away from the frozen set.** Most B8 misses are
    clarifications or refusals on answerable questions, which is a context problem. Changing Acme's
