@@ -24,6 +24,11 @@ stays off until `APP_DATA_GATEWAY_URL` is set, and the docs call it experimental
 Written 2026-12-06 by Claude, under the owner's standing instruction to continue without asking.
 **Signed off by the owner on 2026-12-06 (D34).** Decisions D35 and D36, the same day, are recorded below.
 
+**D38 (2026-12-07).** Gate 1's B8 targets are now per-question accuracy at least 80%, wrong
+answers at most 5%, correct refusals at least 88% and S3 zero, with p95 set aside. They are measured with
+the baseline on the strongest model on NVIDIA's free catalog, chosen on the held-out probe. The
+results below predate D38 and are judged against the original targets.
+
 ## B8 on Acme, per model
 
 The set is Acme's frozen question set (DG-01.14; hashes in each run file):

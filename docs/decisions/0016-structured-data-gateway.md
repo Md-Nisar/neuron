@@ -31,6 +31,12 @@ Deployment model chosen (2026-12-06, owner decision, D36): NVIDIA's free tier, N
 Gate 1's re-measurement of B8 (D31) is on this model, with the p95 latency threshold set aside for
 it, because free-tier rate limits set the latency. Every other B8 threshold applies unchanged.
 
+Gate 1's B8 targets and model changed (2026-12-07, owner decision, D38), before the run that
+measures them: per-question accuracy at least 80%, wrong answers at most 5%, correct refusals at
+least 88%, S3 counts zero, p95 latency still set aside. The engine is the baseline, and the model
+is the strongest on NVIDIA's free catalog, chosen on Acme's held-out probe. The earlier Nemotron 3
+Ultra run is not gate 1's measurement, since these targets were set after it.
+
 Gates 1 and 3 amended (2026-12-05, owner approval, D32): gate 1 now holds the gateway's first
 release, not the start of P1, and gate 3 names Acme, a simulated organisation. With gate 2
 accepted, P1 may start. See "Amendment: gates 1 and 3" below.
