@@ -1371,6 +1371,8 @@ call.
 - Given an approved query whose SQL fails the validator, when the gateway loads it, then it is
   dropped and logged, as today.
 
-**Status (DG-04.04): ADR amendment drafted, awaiting owner approval** (ADR 0016, "Amendment:
-promoting a reviewed answer into a verified query"). It proposes Git as the only approval path.
-No code until approved.
+**Status (DG-04.04): ADR amendment accepted (2026-12-07, D39); ready to build.** ADR 0016,
+"Amendment: promoting a reviewed answer into a verified query": Git is the only approval path, the
+draft command does not run the SQL, and the repository owner is Acme's data owner in
+`CODEOWNERS`. The requirements above that differ (a sample result in the approval view, an
+approval outside Git) follow the amendment instead.

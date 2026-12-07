@@ -37,8 +37,8 @@ least 88%, S3 counts zero, p95 latency still set aside. The engine is the baseli
 is the strongest on NVIDIA's free catalog, chosen on Acme's held-out probe. The earlier Nemotron 3
 Ultra run is not gate 1's measurement, since these targets were set after it.
 
-Amendment proposed (2026-12-07, DG-04.04, #716), **awaiting owner approval**: promoting a
-reviewed `ask` answer into a verified query, with Git as the only approval path. See "Amendment:
+Amendment accepted (2026-12-07, owner approval, D39; DG-04.04, #716): promoting a reviewed
+`ask` answer into a verified query, with Git as the only approval path. See "Amendment:
 promoting a reviewed answer into a verified query" below.
 
 Gates 1 and 3 amended (2026-12-05, owner approval, D32): gate 1 now holds the gateway's first
@@ -307,8 +307,7 @@ and the audit.
 
 ### Amendment: promoting a reviewed answer into a verified query (proposed 2026-12-07, DG-04.04, #716)
 
-**Status.** Proposed, **awaiting owner approval**. Nothing below is built until the owner
-approves it; DG-04.04 writes no code before then.
+**Status.** Accepted (2026-12-07, owner approval, D39). DG-04.04 may now be built.
 
 - *Why.* Verified queries are the gateway's most accurate path: certified, with no model call
   (decision 6). Today they are written by hand only, so a good exploratory answer is lost and the
@@ -351,12 +350,11 @@ approves it; DG-04.04 writes no code before then.
   - **Risk:** A careless review certifies wrong SQL. The owner sees the SQL, parameters and
     patterns in the diff, and CI's load check refuses what decision 4 forbids, but correctness
     stays a human judgement.
-- *Open questions for the owner.*
-  1. Should the draft command also run the SQL under one data role the operator names, so the
-     owner sees a sample result in the pull request? Doing so needs the gateway's database
-     credentials, and the result must not be committed.
-  2. Who is Acme's data owner for `CODEOWNERS`? Until there is a second maintainer, it is the
-     repository owner.
+- *Settled at approval (D39).*
+  1. The draft command does not run the SQL, so it needs no database credentials. A sample
+     result can be added later by its own decision.
+  2. Acme's data owner in `CODEOWNERS` is the repository owner until there is a second
+     maintainer.
 
 *Unchanged:* decisions 1 to 5 and 7 to 10; the verified-query format and its load checks; trust
 labels; the audit, which still never stores SQL text or rows.
