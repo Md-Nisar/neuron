@@ -66,7 +66,10 @@ def draft_verified(args: argparse.Namespace, settings: DraftVerifiedSettings) ->
     except Exception as exc:  # noqa: BLE001 - libpq's parse errors echo the DSN
         return _refused(f"the reader DSN is not valid ({type(exc).__name__})")
     try:
-        reader = sys.stdin.buffer if args.answer == "-" else Path(args.answer).open("rb")
+        # The operator's own file, read with the operator's own rights: no boundary is crossed,
+        # and its content is only parsed as an envelope, never echoed.
+        answer_file = Path(args.answer)
+        reader = sys.stdin.buffer if args.answer == "-" else answer_file.open("rb")  # NOSONAR
         with reader:
             answer = reader.read(promote.MAX_ANSWER_BYTES + 1).decode("utf-8", errors="replace")
     except OSError as exc:
