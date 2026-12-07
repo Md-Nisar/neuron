@@ -323,6 +323,9 @@ and the audit.
        `ok` with an engine, and that its SQL hash equals the SHA-256 of the SQL given. Only SQL
        the gateway itself validated and ran can be drafted; the audit keeps no SQL text, only
        its hash;
+     - reads the audit as `gateway_audit_reader`, which may only call one function,
+       `gateway_audit.answer_matches()`, and can list nothing (DG-04.04). This proves the SQL
+       ran, not that the question given matches it: the owner's review checks that;
      - turns each literal into a typed `:name` parameter, and the question into a first pattern;
      - prints one entry in the verified-queries JSON format, with no owner and no review date.
 

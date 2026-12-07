@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Data Gateway, DG-E04 (context quality):
+
+- **Context drift check (DG-04.01, #713).** CI's `context-drift` job fails a pull request that changes `deploy/acme/sql/` without Acme's Ossie model or verified queries, unless its description says `Context unchanged: <reason>`.
+- **Verified-query groundwork (DG-04.04, #716, D39).** `deploy/data_gateway/audit.sql` adds `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()` (did this `ask` answer run this SQL on this source with an engine?) and can read no row. Settings `APP_DATA_GATEWAY_AUDIT_READER_DSN` and the secret `_audit_reader_password`, for the coming `draft-verified` command only. CI now fails when a committed verified query would be dropped at load, names no terms, backtracks on a long question, or has no `CODEOWNERS` entry.
+
 Data Gateway, DG-E03 (the Auto Ontology adapter, experimental and off by default; the owner approved exception C6, D37):
 
 - **Auto Ontology client (DG-03.01, #702).** One authenticated call to Auto Ontology's gateway, no redirects, a bounded stream; only the SQL is kept. An error, an empty reply or its canned reply after a failed model call is an error, never a refusal (F15).

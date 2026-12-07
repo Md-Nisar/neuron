@@ -58,6 +58,11 @@ class DataGatewaySettings(BaseSettings):
     # `_audit_password`, and the key that hashes subjects is `_audit_subject_key` (names no
     # source login can take). Staging and production refuse to start without all three.
     audit_dsn: str | None = None
+    # `neuron-data-gateway draft-verified` only (DG-04.04): a DSN with no password for the login
+    # `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()`. Its password
+    # is the secret file `_audit_reader_password`, mounted where the command runs, never in the
+    # gateway's own container. The server never reads either.
+    audit_reader_dsn: str | None = None
     # The `baseline` engine behind `ask` (DG-01.09): an OpenAI-compatible endpoint and model. Its
     # key is the secret file `_engine_api_key`. Without all three, `ask` answers `disabled`.
     engine_base_url: str | None = None
@@ -77,6 +82,7 @@ class DataGatewaySettings(BaseSettings):
         "assertion_issuer",
         "assertion_jwks_url",
         "audit_dsn",
+        "audit_reader_dsn",
         "engine_base_url",
         "engine_model",
         "auto_ontology_url",
@@ -97,6 +103,9 @@ class DataGatewaySettings(BaseSettings):
 
     def audit_password(self) -> SecretStr | None:
         return self._secret("_audit_password")
+
+    def audit_reader_password(self) -> SecretStr | None:
+        return self._secret("_audit_reader_password")
 
     def engine_api_key(self) -> SecretStr | None:
         return self._secret("_engine_api_key")

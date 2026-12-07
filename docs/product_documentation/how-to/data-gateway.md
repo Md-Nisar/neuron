@@ -90,6 +90,7 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_SOURCES_FILE` | The sources file: databases, roles, logins, tables with tags, policies. Acme's is `deploy/acme/sources.json` |
 | `APP_DATA_GATEWAY_SECRETS_DIR` | A mounted secrets directory, described below |
 | `APP_DATA_GATEWAY_AUDIT_DSN` | The audit database, with no password in it (`deploy/data_gateway/audit.sql`) |
+| `APP_DATA_GATEWAY_AUDIT_READER_DSN` | `draft-verified` only: the audit database as `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()`. The server never reads it |
 | `APP_DATA_GATEWAY_ENGINE_BASE_URL`, `_ENGINE_MODEL`, `_ENGINE_TIMEOUT_SECONDS` | The OpenAI-compatible model behind `ask`. Unset: `ask` is `disabled`; verified queries still answer |
 | `APP_DATA_GATEWAY_ENGINE` | `baseline` (default) or `t4`, which adds Auto Ontology as the SQL writer (below) |
 | `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`, `_AUTO_ONTOLOGY_TIMEOUT_SECONDS` | Auto Ontology's Next.js gateway, an origin with no path (https in staging and production). Default timeout 300 s |
@@ -107,6 +108,7 @@ Staging and production refuse to start without:
 | `<source_id>__<login>` | One per data-role login: its password |
 | `_audit_password` | The audit login's password |
 | `_audit_subject_key` | The key that hashes subjects in the audit record (32+ characters) |
+| `_audit_reader_password` | `draft-verified` only: the reader login's password. Mount it where the command runs, not in the gateway's container |
 | `_engine_api_key` | The engine's API key |
 | `_auto_ontology_api_key` | Auto Ontology's viewer API token, for engine `t4` |
 
