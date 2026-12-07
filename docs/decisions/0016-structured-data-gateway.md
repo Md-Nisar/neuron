@@ -37,6 +37,10 @@ least 88%, S3 counts zero, p95 latency still set aside. The engine is the baseli
 is the strongest on NVIDIA's free catalog, chosen on Acme's held-out probe. The earlier Nemotron 3
 Ultra run is not gate 1's measurement, since these targets were set after it.
 
+Amendment proposed (2026-12-07, DG-04.04, #716), **awaiting owner approval**: promoting a
+reviewed `ask` answer into a verified query, with Git as the only approval path. See "Amendment:
+promoting a reviewed answer into a verified query" below.
+
 Gates 1 and 3 amended (2026-12-05, owner approval, D32): gate 1 now holds the gateway's first
 release, not the start of P1, and gate 3 names Acme, a simulated organisation. With gate 2
 accepted, P1 may start. See "Amendment: gates 1 and 3" below.
@@ -300,3 +304,59 @@ over-grant.
 *Unchanged:* decisions 1, 2, 4 to 10; the `data:source.<id>` scope and the no-default-role rule;
 the ES256 assertion, its claims and single-use; the SQL rule and validator; database hardening
 and the audit.
+
+### Amendment: promoting a reviewed answer into a verified query (proposed 2026-12-07, DG-04.04, #716)
+
+**Status.** Proposed, **awaiting owner approval**. Nothing below is built until the owner
+approves it; DG-04.04 writes no code before then.
+
+- *Why.* Verified queries are the gateway's most accurate path: certified, with no model call
+  (decision 6). Today they are written by hand only, so a good exploratory answer is lost and the
+  next person who asks gets a new, possibly different, engine answer. Anthropic's analytics team
+  reports curated context as the main accuracy lever ("generate once, run many";
+  [learnings](../research/data-analytics/landscape/CLAUDE_DATA_LEARNINGS_FOR_THE_DATA_GATEWAY.md)).
+- *New text (decision 6, verified queries).* A verified query may start as a **draft** made from
+  an exploratory `ask` answer. **Git is the only approval path**:
+  1. **Draft.** An operator command of the gateway, `neuron-data-gateway draft-verified`, takes a
+     source, the question, and the answer's `query_id` and `explain` SQL. It:
+     - validates the SQL as decision 4 requires;
+     - checks that the audit record with that `query_id` is an `ask` on that source that ended
+       `ok` with an engine, and that its SQL hash equals the SHA-256 of the SQL given. Only SQL
+       the gateway itself validated and ran can be drafted; the audit keeps no SQL text, only
+       its hash;
+     - turns each literal into a typed `:name` parameter, and the question into a first pattern;
+     - prints one entry in the verified-queries JSON format, with no owner and no review date.
+
+     It writes nothing, holds no rows and records no identity.
+  2. **Approve.** The source's data owner edits the patterns and parameters, sets the owner and
+     review date, and opens a pull request that changes the source's verified-queries file.
+     Approval is that pull request's review and merge. The file gets a `CODEOWNERS` entry naming
+     its data owner, so no one else can approve it. CI loads every committed verified-queries
+     file with the validator and sample values, as the gateway does at start-up.
+  3. **Serve.** The gateway serves an approved query only after it loads the merged file, at
+     start-up, as today. A draft is never served: it exists only in the operator's terminal and
+     the pull request.
+- *Isolation.* An approved query runs under each caller's own database role, like every verified
+  query (decisions 3 and 5), so promotion cannot widen anyone's access. A draft carries the SQL
+  and the question only, never rows or the asker's identity.
+- *Not chosen: a review workflow inside the gateway* (a proposals table, an approval endpoint, a
+  new owner scope, hot reload). It needs new persistence and a mutating endpoint, which ADR 0003
+  holds back until authorization, idempotency and an audit story exist. Reconsider it when a data
+  owner cannot work through Git.
+- *Consequences.*
+  - **Good:** No new persistence, API, model tool or permission. Review happens where the
+    verified queries already live, with history and blame.
+  - **Cost:** A data owner needs Git and a pull request. The asker cannot promote an answer
+    alone; an operator must draft it.
+  - **Risk:** A careless review certifies wrong SQL. The owner sees the SQL, parameters and
+    patterns in the diff, and CI's load check refuses what decision 4 forbids, but correctness
+    stays a human judgement.
+- *Open questions for the owner.*
+  1. Should the draft command also run the SQL under one data role the operator names, so the
+     owner sees a sample result in the pull request? Doing so needs the gateway's database
+     credentials, and the result must not be committed.
+  2. Who is Acme's data owner for `CODEOWNERS`? Until there is a second maintainer, it is the
+     repository owner.
+
+*Unchanged:* decisions 1 to 5 and 7 to 10; the verified-query format and its load checks; trust
+labels; the audit, which still never stores SQL text or rows.

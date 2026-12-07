@@ -1370,3 +1370,7 @@ call.
   the answer holds only rows that user's role can see.
 - Given an approved query whose SQL fails the validator, when the gateway loads it, then it is
   dropped and logged, as today.
+
+**Status (DG-04.04): ADR amendment drafted, awaiting owner approval** (ADR 0016, "Amendment:
+promoting a reviewed answer into a verified query"). It proposes Git as the only approval path.
+No code until approved.
