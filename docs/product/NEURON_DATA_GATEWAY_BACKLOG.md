@@ -1266,6 +1266,11 @@ from the data.
   passes and prints the reason.
 - The logic is a script with unit tests for the three cases; the workflow only calls it.
 
+**Done notes (DG-04.01).** `scripts/check_context_drift.py`, run by the `context-drift` job in
+`.github/workflows/ai-code-verification.yml` on every pull request, including description edits.
+The reason is a line `Context unchanged: <reason>` in the PR description. Tests:
+`tests/unit/test_check_context_drift.py`.
+
 ### DG-04.02 B8 run files record the code and the context (#714)
 
 - **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.25 w

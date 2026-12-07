@@ -142,3 +142,20 @@ jobs:
           #   missing=1
           # fi
           exit "$missing"
+
+  context-drift:
+    # A source's schema change needs a change to its semantic model or verified queries, or the
+    # owner's reason in the description (`Context unchanged: <reason>`; DG-04.01, #713).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: A schema change needs a context change
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: git diff --name-only "origin/${BASE_REF}...HEAD" | python scripts/check_context_drift.py

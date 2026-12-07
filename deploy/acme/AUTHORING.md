@@ -38,3 +38,9 @@ certifies every dataset it draws fields from, so the question does not arise her
   control, a copy whose `states_to_regions` and `complaints_to_regions` relationships name
   an undeclared field fails with two `[Reference]` errors.
 - Acme's data owner confirmed the certified terms on 2026-12-06.
+
+## Keeping the context in step
+
+A pull request that changes `deploy/acme/sql/` must also change this model or
+`acme.verified.json`, or say why not with a line `Context unchanged: <reason>` in its description.
+CI's `context-drift` job checks this (DG-04.01).

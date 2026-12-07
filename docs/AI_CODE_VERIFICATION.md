@@ -86,6 +86,10 @@ The PR template asks the author to pick the tier; reviewers correct it if it is 
   (a likely hallucination) or its first release is under 90 days old. A maintainer who has
   vetted a young package adds the `new-dependency-approved` label. Either way, a reviewer
   confirms the package is the intended project.
+- Data Gateway context: the `context-drift` job fails when a source's schema changes
+  (`deploy/acme/sql/`) but neither its Ossie model nor its verified queries do. If no context
+  change is needed, the author adds `Context unchanged: <reason>` to the PR description
+  (DG-04.01).
 - Never let an agent edit `.env`, `uv.lock` or the virtualenv directly (enforced by the
   Claude Code `PreToolUse` hook); run `uv lock` / `uv sync` instead.
 - The forbidden patterns in `AGENTS.md` apply unchanged: no `eval` or shell tools, no
