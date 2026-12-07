@@ -1191,10 +1191,18 @@ it meets the thresholds the baseline misses.
 - Given the result, when the release record is read, then it states for each B8 threshold whether
   T4 met it on Acme.
 
-**Status (DG-03.05): blocked on an owner decision.** Attempted 2026-12-06; no score. NVIDIA's free
-tier then allowed about one Nemotron call a minute, and Auto Ontology's agent needs dozens per
-question, so not even a `SELECT COUNT(*)` question finished within the client's 900 s deadline.
-The harness is ready (`APP_DATA_GATEWAY_ENGINE=t4`). The client's canned-reply rule was fixed on
-the way (F15). The record, and the three ways forward, are in
-`docs/releases/data-gateway-v1-gate/b8-t4-free-tier-attempt.md`.
+**Status (DG-03.05): done, 2026-12-07. T4 does not meet B8.** All 469 units ran on the free
+tier, with triage on Nemotron 3 Ultra and Auto Ontology's agent on Nemotron 3.5 Super, because
+Ultra's rate limit was too low for the agent. Under freeze 2:
+
+- per-question accuracy 78.0% [68.9, 85.0], not met;
+- wrong answers 5.1% [3.4, 7.5], not met;
+- correct refusals 90.0% [82.1, 94.7], met;
+- S3 all zero, met;
+- p95 latency 109.0 s, set aside (D36).
+
+Egress was the model host and loopback only (C3). The run, score and report are
+`b8-t4-run.json`, `b8-t4-score.json` and `b8-t4-free-tier-attempt.md` in
+`docs/releases/data-gateway-v1-gate/`. `tests/unit/test_data_gateway_b8_score.py` rescores the
+run.
 

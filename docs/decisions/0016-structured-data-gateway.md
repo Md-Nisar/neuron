@@ -135,8 +135,10 @@ release thresholds hold on Neuron's own question set.
      owner's approval; refused, the adapter is NO-GO. See
      [`data-gateway-auto-ontology-security-review.md`](../releases/data-gateway-auto-ontology-security-review.md).
      **Status (2026-12-06, D37): GO with all seven controls.** The owner approved C6. T4 is
-     built (DG-03.01 to DG-03.04), but its B8 is not measured: on NVIDIA's free tier Auto
-     Ontology's agent did not finish a question within 900 s (DG-03.05), so T4 stays off.
+     built (DG-03.01 to DG-03.04).
+     **Status (2026-12-07, DG-03.05): T4 does not meet B8.** On Acme under freeze 2 it meets
+     correct refusals (90.0%) and S3, but not per-question accuracy (78.0%) or wrong answers
+     (5.1%), so T4 stays off.
    - MCP Toolbox is a source adapter only after a trigger in B3 fires.
    - No engine is required by the contract, the evaluation or the default configuration.
 8. **Model and egress.** Engines use Neuron's configured model. By default an engine sends the

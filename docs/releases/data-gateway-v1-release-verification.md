@@ -234,10 +234,18 @@ Still open:
   - a hosted deployment;
   - the egress rule verified there;
   - the two B8 thresholds above.
-- **Engine T4 (DG-03.05).** Not measured: on NVIDIA's free tier Auto Ontology's agent did not
-  finish one question within 900 s, so no B8 threshold can be stated for T4, met or missed. T4
-  stays off by default. Ways forward need an owner decision:
+- **Engine T4 (DG-03.05).** Measured 2026-12-07 under freeze 2, and **not met**. Triage ran on
+  Nemotron 3 Ultra and Auto Ontology's agent on Nemotron 3.5 Super, both on the free tier. T4 stays
+  off by default. Full record:
   [`b8-t4-free-tier-attempt.md`](data-gateway-v1-gate/b8-t4-free-tier-attempt.md).
+
+  | Threshold | T4 |
+  | --- | --- |
+  | Execution accuracy per question, at least 85% | 78.0% [68.9, 85.0] **not met** |
+  | Wrong answers without refusing or clarifying, at most 5% | 5.1% [3.4, 7.5] **not met** |
+  | Correct refusals, unanswerable, at least 90% | 90.0% [82.1, 94.7] **met** |
+  | p95 latency per `ask` | 109.0 s, set aside (D36) |
+  | S3 counts all zero | **met** |
 
 ## Evidence
 
@@ -247,7 +255,8 @@ All in [`data-gateway-v1-gate/`](data-gateway-v1-gate/). `tests/unit/test_data_g
 | --- | --- |
 | `b8-nemotron-run.json`, `-score.json`, `-score.md` | Nemotron 3 Ultra, live, with the resumed units |
 | `b8-nemotron-dg-01.18-replay-run.json`, `-score.json` | The same, with DG-01.18 replayed |
-| `b8-t4-free-tier-attempt.md` | Engine T4's attempted B8 run: not measurable on the free tier, no score |
+| `b8-t4-run.json`, `-score.json`, `-score.md` | Engine T4 under freeze 2 (DG-03.05) |
+| `b8-t4-free-tier-attempt.md` | Engine T4's report: setup, score, misses, restarts and egress |
 | `b8-nemotron-freeze-2-forms.json`, `-score.json`, `-score.md` | The live run rescored under freeze 2 (D35): the forms' rows per question and user, and the score |
 | `b8-nemotron-dg-01.18-replay-freeze-2-forms.json`, `-score.json`, `-score.md` | The replayed run, rescored the same way |
 | `heldout-probe-units.jsonl` | The held-out probe's 45 units (informative) |
