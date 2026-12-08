@@ -1301,6 +1301,15 @@ so that two runs are compared only when they measured the same thing.
 - Given the recorded runs in `docs/releases/data-gateway-v1-gate/`, when the rescoring test
   runs, then it passes unchanged.
 
+**Status (DG-04.02): Done (2026-12-08).** `provenance()` in `tests/evals/test_data_gateway_b8.py`
+builds the header: `git.commit`, `git.dirty` (tracked files only), `context` (SHA-256 of
+`acme.ossie.yaml` and `acme.verified.json`) and `engine_settings` (the per-call timeout; for T4,
+Auto Ontology's `LLM_MODEL` and its timeout). `run.json` carries the same fields, and the probe
+writes the header as its first line. A checkpoint under another header is now refused with the
+differing fields named (it was set aside before), so it is never mixed or silently restarted.
+Tests: `test_the_run_header_records_the_code_and_the_context`,
+`test_a_cut_short_run_resumes_only_for_the_same_run`, and the unchanged rescoring tests.
+
 ### DG-04.03 Optional review step for proposed SQL, measured on the held-out probe (#715)
 
 - **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.5 w

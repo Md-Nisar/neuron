@@ -17,6 +17,9 @@ Expectation per unit, from the reference SQL run under the user's role:
 rows with any non-zero value -> an `ok` answer with those rows (P0's comparator);
 empty or all-zero rows -> a refusal (no_answer) or clarification; `unanswerable` -> refusal or clarification;
 `ambiguous` (two readings) -> a clarification only, or a refusal too when every reading is empty or zero for the user.
+
+Each run first writes the B8 run header (DG-04.02, #714): the model, the git commit and whether
+tracked files had uncommitted changes, the context files' SHA-256 and the engine settings.
 """
 
 import json
@@ -31,7 +34,7 @@ import psycopg
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 from scripts import acme_questions as qs
-from tests.evals.test_data_gateway_b8 import _retrying
+from tests.evals.test_data_gateway_b8 import _retrying, provenance
 from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.data_gateway.ask import ask
@@ -239,6 +242,7 @@ P = [
 ]
 database = sys.argv[1]
 out = Path(sys.argv[2])
+TIMEOUT = 60
 password = next(Path(os.environ["SECRETS"]).glob("acme__*")).read_text().strip()
 source = _source(database)
 catalog = source.catalog()
@@ -248,13 +252,20 @@ engine = Baseline(
             base_url=os.environ["LLM_BASE_URL"],
             model=os.environ["LLM_MODEL"],
             api_key=os.environ["NVIDIA_API_KEY"],
-            timeout=60,
+            timeout=TIMEOUT,
         )
     )
 )
 executor = Executor(source, {l: SecretStr(password) for l in source.logins.values()})
-store = SemanticStore(Path("deploy/acme/acme.ossie.yaml"), catalog)
+store_path = Path("deploy/acme/acme.ossie.yaml")
+store = SemanticStore(store_path, catalog)
 verified = load(source.verified_queries, catalog, "acme")
+header = {
+    "model": os.environ["LLM_MODEL"],
+    **provenance(store_path, source.verified_queries, {"timeout_seconds": TIMEOUT}),
+}
+with out.open("a") as f:
+    f.write(json.dumps(header, sort_keys=True) + "\n")
 admin = psycopg.connect(make_conninfo(os.environ["D"], dbname=database), autocommit=True)
 expect = {}
 
