@@ -203,8 +203,7 @@ def _executors(
 
 
 def _engine(settings: DataGatewaySettings) -> Engine | None:
-    """The baseline engine, with its review if set, when an endpoint, a model and a key are all
-    set."""
+    """The baseline engine, when an endpoint, a model and a key are all set."""
     key = settings.engine_api_key()
     if not (settings.engine_base_url and settings.engine_model and key):
         return None
@@ -214,8 +213,7 @@ def _engine(settings: DataGatewaySettings) -> Engine | None:
             model=settings.engine_model,
             api_key=key.get_secret_value(),
             timeout=settings.engine_timeout_seconds,
-        ),
-        review=settings.engine_review,
+        )
     )
 
 

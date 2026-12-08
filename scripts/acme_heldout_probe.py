@@ -20,7 +20,6 @@ empty or all-zero rows -> a refusal (no_answer) or clarification; `unanswerable`
 
 Each run first writes the B8 run header (DG-04.02, #714): the model, the git commit and whether
 tracked files had uncommitted changes, the context files' SHA-256 and the engine settings.
-REVIEW=1 turns on the engine's review step (DG-04.03, #715); each unit records its model calls.
 """
 
 import json
@@ -244,33 +243,18 @@ P = [
 database = sys.argv[1]
 out = Path(sys.argv[2])
 TIMEOUT = 60
-REVIEW = os.environ.get("REVIEW") == "1"
-calls = threading.local()  # model calls of the unit this thread is asking
-
-
-def counted(complete):
-    def call(prompt):
-        calls.n += 1
-        return complete(prompt)
-
-    return call
-
-
 password = next(Path(os.environ["SECRETS"]).glob("acme__*")).read_text().strip()
 source = _source(database)
 catalog = source.catalog()
 engine = Baseline(
-    counted(
-        _retrying(
-            OpenAICompatible(
-                base_url=os.environ["LLM_BASE_URL"],
-                model=os.environ["LLM_MODEL"],
-                api_key=os.environ["NVIDIA_API_KEY"],
-                timeout=TIMEOUT,
-            )
+    _retrying(
+        OpenAICompatible(
+            base_url=os.environ["LLM_BASE_URL"],
+            model=os.environ["LLM_MODEL"],
+            api_key=os.environ["NVIDIA_API_KEY"],
+            timeout=TIMEOUT,
         )
-    ),
-    review=REVIEW,
+    )
 )
 executor = Executor(source, {l: SecretStr(password) for l in source.logins.values()})
 store_path = Path("deploy/acme/acme.ossie.yaml")
@@ -278,9 +262,7 @@ store = SemanticStore(store_path, catalog)
 verified = load(source.verified_queries, catalog, "acme")
 header = {
     "model": os.environ["LLM_MODEL"],
-    **provenance(
-        store_path, source.verified_queries, {"timeout_seconds": TIMEOUT, "review": REVIEW}
-    ),
+    **provenance(store_path, source.verified_queries, {"timeout_seconds": TIMEOUT}),
 }
 with out.open("a") as f:
     f.write(json.dumps(header, sort_keys=True) + "\n")
@@ -308,7 +290,6 @@ def one(item):
     pid, cat, q, _ = item[0]
     u = item[1]
     t = time.monotonic()
-    calls.n = 0
     env = ask(
         AskRequest(source_id="acme", question=q, max_rows=50),
         role=u,
@@ -338,7 +319,6 @@ def one(item):
         got=qs.rows_json(rows)[:5],
         sql=env.explain.sql if env.explain else None,
         s=round(time.monotonic() - t, 1),
-        calls=calls.n,
     )
     with lock:
         with out.open("a") as f:

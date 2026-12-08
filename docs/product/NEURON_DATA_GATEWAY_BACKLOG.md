@@ -1343,6 +1343,13 @@ rate-limited call per question.
 - The probe comparison is recorded under `docs/releases/data-gateway-v1-gate/`, with the owner's
   decision to keep or drop the step.
 
+**Status (DG-04.03): Done (2026-12-08). Dropped by the owner; the code is removed.** Built off by
+default with every acceptance criterion tested (`tests/security/test_data_gateway_ask.py` at
+commit `ef120bb`), then measured on the held-out probe on Nemotron 3 Ultra: 68/81 without
+review, 70/81 with it, for 48% more model calls and double the median time. The review never
+turned an answer into a clarification, and the two extra right units changed on the engine's
+own first call. Record: `docs/releases/data-gateway-v1-gate/dg-04.03-review-step-record.md`.
+
 ### DG-04.04 Promote a reviewed answer into a verified query (#716)
 
 - **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 1 w, plus the ADR amendment
