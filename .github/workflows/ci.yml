@@ -83,9 +83,7 @@ jobs:
           node-version-file: keycloak-theme/.nvmrc
           cache: npm
           cache-dependency-path: keycloak-theme/package-lock.json
-      # Dependencies' install scripts stay off; the theme's own postinstall step runs explicitly.
       - run: npm ci --ignore-scripts
-      - run: node_modules/.bin/keycloakify sync-extensions
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
