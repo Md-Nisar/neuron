@@ -268,6 +268,6 @@ jobs:
           base="${base%%-*}"
           python3 scripts/changelog_section.py "$base" > release-notes.md
           flag=""
-          case "$TAG" in *-*) flag="--prerelease" ;; esac
+          case "$TAG" in *-*) flag="--prerelease" ;; *) ;; esac
           gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file release-notes.md $flag
           gh release edit "$TAG" --draft=false

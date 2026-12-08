@@ -37,15 +37,16 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           approved() {
-            printf '%s' "$LABELS" | jq -e --arg l "$1" 'index($l) != null' > /dev/null || return 1
+            local label="$1"
+            printf '%s' "$LABELS" | jq -e --arg l "$label" 'index($l) != null' > /dev/null || return 1
             actor=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events" \
-              --jq ".[] | select(.event == \"labeled\" and .label.name == \"$1\") | .actor.login" | tail -n 1)
+              --jq ".[] | select(.event == \"labeled\" and .label.name == \"$label\") | .actor.login" | tail -n 1)
             [ -n "$actor" ] || return 1
             role=$(gh api "repos/$REPO/collaborators/$actor/permission" --jq .role_name)
             if [ "$role" = admin ] || [ "$role" = maintain ]; then
-              echo "'$1' was applied by $actor ($role)."
+              echo "'$label' was applied by $actor ($role)."
             else
-              echo "::warning::'$1' was applied by $actor (${role:-unknown}), not an admin or maintainer: ignored."
+              echo "::warning::'$label' was applied by $actor (${role:-unknown}), not an admin or maintainer: ignored."
               return 1
             fi
           }
