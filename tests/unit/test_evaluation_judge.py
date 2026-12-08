@@ -16,6 +16,7 @@ from neuron_agent.evaluation_judge import (
     ClaimVerdict,
     JudgeError,
     Judgement,
+    _unfenced,
     cohen_kappa,
     faithfulness_report,
     judge_answer,
@@ -129,3 +130,17 @@ def test_cohen_kappa_corrects_agreement_for_chance() -> None:
     assert cohen_kappa([1, 1], [1, 1]) is None
     with pytest.raises(ValueError):
         cohen_kappa([1], [1, 0])
+
+
+@pytest.mark.parametrize(
+    ("reply", "text"),
+    [
+        ('```json\n{"a": 1}\n```', '{"a": 1}'),
+        ('  ```\n{"a": 1}```  ', '{"a": 1}'),
+        ('{"a": 1}', '{"a": 1}'),
+        ("```", ""),
+        (" " * 10_000 + "x", "x"),  # linear: no regex backtracking over the whitespace
+    ],
+)
+def test_a_code_fence_around_the_reply_is_removed(reply: str, text: str) -> None:
+    assert _unfenced(reply, "json") == text

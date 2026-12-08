@@ -296,7 +296,7 @@ def _two_wiki(src: Path, rng: random.Random, corpus: Corpus) -> list[dict[str, A
     for kind in ("comparison", "bridge_comparison"):
         for r in [x for x in rows if x["type"] == kind][: COUNTS["comparison"] // 2]:
             where = {t: corpus.add("2wiki", t, [" ".join(s)]) for t, s in r["context"]}
-            sentences = {t: s for t, s in r["context"]}
+            sentences = dict(r["context"])
             sources = []
             for title, idx in r["supporting_facts"]:
                 entry = {"document": where[title], "evidence": _evidence(sentences[title][idx])}
@@ -556,7 +556,7 @@ def _value(v: Any) -> Any:
 
 
 def _clapnq(
-    src: Path, rng: random.Random, corpus: Corpus, articles: dict[str, list[tuple[str, str]]]
+    src: Path, corpus: Corpus, articles: dict[str, list[tuple[str, str]]]
 ) -> list[dict[str, Any]]:
     with zipfile.ZipFile(src / "clapnq.zip") as z:
         name = next(n for n in z.namelist() if n.endswith("dev/clapnq_dev_answerable.jsonl"))
@@ -635,7 +635,7 @@ def build(src: Path) -> None:
         + _two_wiki(src, rng, corpus)
         + _frames(src, rng, corpus)
         + _mtrag(src, rng, corpus, articles)
-        + _clapnq(src, rng, corpus, articles)
+        + _clapnq(src, corpus, articles)
     )
     for case in cases:
         if case["category"] == "unanswerable":

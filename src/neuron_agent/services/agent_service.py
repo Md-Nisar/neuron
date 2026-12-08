@@ -597,13 +597,15 @@ class AgentService:
         knowledge_base_ids: list[uuid.UUID] | None = None,
     ) -> AuthorizationContext:
         """The run's trusted authorization inputs, from the verified principal only."""
-        permissions = (
-            DEV_PERMISSIONS | frozenset(spec.scope for spec in self._tools() if spec.scope)
-            if self._settings.auth_mode == "none"
-            else principal.scopes
-            if principal is not None
-            else frozenset()
-        )
+        permissions: frozenset[str]
+        if self._settings.auth_mode == "none":
+            permissions = DEV_PERMISSIONS | frozenset(
+                spec.scope for spec in self._tools() if spec.scope
+            )
+        elif principal is not None:
+            permissions = principal.scopes
+        else:
+            permissions = frozenset()
         return AuthorizationContext(
             permissions,
             principal,
@@ -1275,6 +1277,11 @@ class AgentService:
                 knowledge = await self._knowledge.erase(owner_key)
             failed = False
         finally:
+            reason = None
+            if failed:
+                reason = "erasure_failed"
+            elif skipped_busy:
+                reason = "busy_threads_skipped"
             # Also when it stops part-way: the count so far, never thread IDs.
             audit(
                 "user_data_erased",
@@ -1288,11 +1295,7 @@ class AgentService:
                 action="data:erase",
                 resource_type="user_data",
                 count=erased,
-                reason="erasure_failed"
-                if failed
-                else "busy_threads_skipped"
-                if skipped_busy
-                else None,
+                reason=reason,
             )
         return UserDataErasureResponse(
             erased_count=erased,

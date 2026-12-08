@@ -159,7 +159,7 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[Term, ...]:
     certified = _certified_names(model)
     unknown = certified - set(terms)
     if unknown:
-        raise InvalidModel(f"certified term not in the model: {_name(sorted(unknown)[0])}")
+        raise InvalidModel(f"certified term not in the model: {_name(min(unknown))}")
     return tuple(terms[name] for name in sorted(certified))
 
 

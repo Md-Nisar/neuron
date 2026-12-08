@@ -373,14 +373,11 @@ class TokenVerifier:
 
     def _kept_roles(self, roles: frozenset[str]) -> frozenset[str]:
         """The roles kept for sharing; an oversized claim keeps none (fails closed)."""
-        reason = (
-            "too_many_roles"
-            if len(roles) > _MAX_ROLES
-            else "role_too_long"
-            if any(len(role) > _MAX_ROLE_CHARS for role in roles)
-            else None
-        )
-        if reason is None:
+        if len(roles) > _MAX_ROLES:
+            reason = "too_many_roles"
+        elif any(len(role) > _MAX_ROLE_CHARS for role in roles):
+            reason = "role_too_long"
+        else:
             return roles
         audit(
             "auth_roles_dropped",
@@ -490,11 +487,13 @@ def require_permission(permission: str) -> Any:
     ) -> Principal | None:
         security = _request_security(request)
         settings = security.settings
-        permissions = (
-            DEV_PERMISSIONS
-            if settings.auth_mode == "none"
-            else (principal.scopes if principal is not None else frozenset())
-        )
+        permissions: frozenset[str]
+        if settings.auth_mode == "none":
+            permissions = DEV_PERMISSIONS
+        elif principal is not None:
+            permissions = principal.scopes
+        else:
+            permissions = frozenset()
         if principal is not None and security.is_rate_limited(request):
             identity_hash_key = settings.identity_hash_key
             if identity_hash_key is None:

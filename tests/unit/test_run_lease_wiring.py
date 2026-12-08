@@ -249,8 +249,13 @@ async def test_erase_counts_only_owned_threads_it_actually_skipped(
     ghost = await service._run_guard.claim(
         thread_id="ghost", owner_key=owner, streaming=False, guard_thread=True
     )
-    result = await service.erase_user_data("u")
+    import structlog.testing  # noqa: PLC0415
+
+    with structlog.testing.capture_logs() as logs:
+        result = await service.erase_user_data("u")
     assert (result.erased_count, result.skipped_busy_count) == (1, 2)
+    [event] = [log for log in logs if log["event"] == "user_data_erased"]
+    assert (event["outcome"], event["reason"]) == ("allowed", "busy_threads_skipped")
     await busy.release()
     await ghost.release()
 

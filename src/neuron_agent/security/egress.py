@@ -120,7 +120,7 @@ class GatewayBackend(AsyncNetworkBackend):
         try:
             async with asyncio.timeout(timeout):
                 answers = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-        except (TimeoutError, OSError):
+        except OSError:  # TimeoutError is an OSError
             raise httpcore2.ConnectError("the gateway's name could not be resolved") from None
         addresses = [ipaddress.ip_address(str(answer[4][0])) for answer in answers]
         if not addresses or any(

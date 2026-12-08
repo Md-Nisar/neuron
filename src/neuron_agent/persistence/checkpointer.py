@@ -270,15 +270,14 @@ class Persistence:
             *(migrations.USER_CONTENT_TABLES if self.backend == "postgres" else ()),
         ]
         try:
-            async with asyncio.timeout(self.ping_timeout_seconds):
-                async with self.pool.connection() as conn:
-                    if not tables:
-                        await conn.execute("SELECT 1")
-                    else:
-                        cursor = await conn.execute(_MISSING_TABLES_SQL, [tables])
-                        missing = [row["name"] for row in await cursor.fetchall()]
-                    if self.knowledge_enabled:
-                        knowledge = await knowledge_problem(conn)
+            async with asyncio.timeout(self.ping_timeout_seconds), self.pool.connection() as conn:
+                if not tables:
+                    await conn.execute("SELECT 1")
+                else:
+                    cursor = await conn.execute(_MISSING_TABLES_SQL, [tables])
+                    missing = [row["name"] for row in await cursor.fetchall()]
+                if self.knowledge_enabled:
+                    knowledge = await knowledge_problem(conn)
         except (TimeoutError, psycopg.Error) as exc:
             logger.warning(
                 "checkpointer_unreachable", backend=self.backend, error_type=type(exc).__name__

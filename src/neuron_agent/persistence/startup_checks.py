@@ -158,13 +158,12 @@ async def verify_knowledge(
     """
     row = await _knowledge_row(conn)
     code = _knowledge_code(row)
-    if code is None and least_privilege:
-        if row["can_create"]:
-            raise StartupCheckError(
-                "the runtime database role can create objects in the knowledge schema; "
-                "make the migration role its owner and revoke CREATE from other roles",
-                KNOWLEDGE_SCHEMA_UNTRUSTED,
-            )
+    if code is None and least_privilege and row["can_create"]:
+        raise StartupCheckError(
+            "the runtime database role can create objects in the knowledge schema; "
+            "make the migration role its owner and revoke CREATE from other roles",
+            KNOWLEDGE_SCHEMA_UNTRUSTED,
+        )
     if code == VECTOR_EXTENSION_MISSING:
         raise StartupCheckError(
             "knowledge is enabled but the vector extension is not installed; create it as a "

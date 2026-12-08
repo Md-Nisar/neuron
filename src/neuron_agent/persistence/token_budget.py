@@ -231,11 +231,10 @@ class PostgresTokenBudget:
     async def _transaction(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
         """A budget transaction. A database failure of any kind fails closed."""
         try:
-            async with self._pool.connection() as conn:
-                async with conn.transaction():
-                    await conn.execute(_ISOLATION)
-                    await conn.execute(_TIMEOUTS, self._timeouts)
-                    yield conn
+            async with self._pool.connection() as conn, conn.transaction():
+                await conn.execute(_ISOLATION)
+                await conn.execute(_TIMEOUTS, self._timeouts)
+                yield conn
         except PersistenceError:
             raise
         except Exception as exc:  # noqa: BLE001 - psycopg, OS and timeout failures all fail closed
@@ -256,9 +255,8 @@ async def delete_ledger_outside_window(
     shorter configured window from deleting usage an admission still counts.
     """
     span = float(max(window_seconds, PRUNE_FLOOR_SECONDS) + BUCKET_SECONDS)
-    async with pool.connection() as conn:
-        async with conn.transaction():
-            await conn.execute(_TIMEOUTS, (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms"))
-            cursor = await conn.execute(_DELETE_OUTSIDE_WINDOW, (span,))
-            await conn.execute(_DELETE_SETTLEMENTS, (span,))
-            return int(cursor.rowcount)
+    async with pool.connection() as conn, conn.transaction():
+        await conn.execute(_TIMEOUTS, (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms"))
+        cursor = await conn.execute(_DELETE_OUTSIDE_WINDOW, (span,))
+        await conn.execute(_DELETE_SETTLEMENTS, (span,))
+        return int(cursor.rowcount)

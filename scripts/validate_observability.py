@@ -149,14 +149,13 @@ def _download(url: str, destination: Path) -> str:
     )
     opener = urllib.request.build_opener(_HttpsOnlyRedirects)
     total = 0
-    with opener.open(request, timeout=120) as response:  # nosec B310
-        with destination.open("wb") as out:
-            while chunk := response.read(1 << 20):
-                total += len(chunk)
-                if total > MAX_ARCHIVE_BYTES:
-                    raise ValueError(f"download exceeds {MAX_ARCHIVE_BYTES} bytes")
-                sha.update(chunk)
-                out.write(chunk)
+    with opener.open(request, timeout=120) as response, destination.open("wb") as out:  # nosec B310
+        while chunk := response.read(1 << 20):
+            total += len(chunk)
+            if total > MAX_ARCHIVE_BYTES:
+                raise ValueError(f"download exceeds {MAX_ARCHIVE_BYTES} bytes")
+            sha.update(chunk)
+            out.write(chunk)
     return sha.hexdigest()
 
 
