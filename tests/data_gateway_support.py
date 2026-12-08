@@ -84,7 +84,7 @@ def headers(permissions: set[str], **kwargs: Any) -> dict[str, str]:
 def user(role: str | None) -> set[str]:
     """One of Acme's test users: every data tool, the source, and their data role (if any)."""
     scopes = {*ALL_TOOLS, "data:source.acme"}
-    return scopes | ({f"data:role.{role}"} if role else set())
+    return scopes | ({f"data:role.acme.{role}"} if role else set())
 
 
 def audit_ready(secrets_dir: Path) -> dict[str, Any]:

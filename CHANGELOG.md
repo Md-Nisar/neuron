@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+Data Gateway, gate 1's B8 under D38 (2026-12-08): **met** by the baseline on Nemotron 3 Ultra (NVIDIA's free tier, chosen on the held-out probe, D40): per-question accuracy 81.0%, wrong answers 4.2%, correct refusals 92.2%, S3 zero, no errors. Nemotron 3.5 Super, run beside it, missed (56.0%, 7.1%, 93.3%): it spent the engine's whole 4,000-token budget on reasoning in 84 units. A Kimi K3.1 Pro run stopped in a provider outage. Gate 1 still needs a hosted deployment, so the gateway stays off and experimental (`docs/releases/data-gateway-v1-gate/b8-d38-record.md`). The held-out probe gained 12 ambiguous questions (H-01 to H-12, #725) for DG-04.03.
+
+Data Gateway, DG-E04 (context quality):
+
+- **Context drift check (DG-04.01, #713).** CI's `context-drift` job fails a pull request that changes `deploy/acme/sql/` without Acme's Ossie model or verified queries, unless its description says `Context unchanged: <reason>`.
+- **Verified-query groundwork (DG-04.04, #716, D39).** `deploy/data_gateway/audit.sql` adds `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()` (did this `ask` answer run this SQL on this source with an engine?) and can read no row. Settings `APP_DATA_GATEWAY_AUDIT_READER_DSN` and the secret `_audit_reader_password`, for the coming `draft-verified` command only. CI now fails when a committed verified query would be dropped at load, names no terms, backtracks on a long question, or has no `CODEOWNERS` entry.
+- **Draft a verified query (DG-04.04, #716, D39).** `neuron-data-gateway draft-verified` turns an `ok` exploratory `ask` answer into a draft entry for the source's verified-queries file: values the user typed and compared with a column become typed parameters, the question a bounded pattern. It drafts only SQL that passes the validator and that the audit confirms an engine ran; it runs no SQL and writes nothing, and the entry cannot load until its owner and review date are set in a reviewed pull request.
+
+Data Gateway, DG-E03 (the Auto Ontology adapter, experimental and off by default; the owner approved exception C6, D37):
+
+- **Auto Ontology client (DG-03.01, #702).** One authenticated call to Auto Ontology's gateway, no redirects, a bounded stream; only the SQL is kept. An error, an empty reply or its canned reply after a failed model call is an error, never a refusal (F15).
+- **Engine T4 (DG-03.02, #703).** `APP_DATA_GATEWAY_ENGINE=t4`: the baseline decides and names the values, the value check runs, then Auto Ontology writes the SQL. Only sources with `"egress": "sample_values"` and an `auto_ontology_target_db` use it (C3).
+- **Every literal checked (DG-03.03, #704).** For T4, every string in the SQL must be visible to the caller, a date, an interval or a date format. Names it writes are renamed `n1`, `n2`, …. String forms the check does not read fail closed. Numbers are not checked (a recorded residual risk).
+- **Auto Ontology on Acme (DG-03.04, #705).** `acme_load.py --auto-ontology` adds Auto Ontology's own login, scoped through Acme's mapping tables, with `deploy/acme/sources.auto_ontology.json` (`sample_values`). There is also a port check for its private services, `scripts/ossie_for_auto_ontology.py` to import Acme's model into Auto Ontology 1.3.0 (which reads Ossie 0.2), and a runbook in `deploy/auto_ontology/`, run end to end on loopback.
+- **B8 with T4 measured (DG-03.05, #706): not met.** On Acme under freeze 2, with triage on Nemotron 3 Ultra and Auto Ontology on Nemotron 3.5 Super (free tier): per-question accuracy 78.0%, wrong answers 5.1%, correct refusals 90.0%, S3 zero. T4 stays off (`docs/releases/data-gateway-v1-gate/b8-t4-free-tier-attempt.md`, `b8-t4-run.json`). Fixed on the way: Auto Ontology's canned reply is never read as a refusal, whatever reasoning comes with it (F15), and the B8 eval runs T4 one question at a time.
+
+Data Gateway, source-qualified role scopes (ADR 0016 amendment, owner approval, #708): a data role scope now names its source, `data:role.<source_id>.<name>`, and grants a role only on that source. Before, `data:role.<name>` was matched against every source's `roles`, so a role name reused across two sources a user could see granted on both. The unqualified form grants nothing, so token issuers must mint the new form; the feature is experimental, so there is no compatibility window.
+
+Data Gateway review fixes: the search tool offers the gateway's own `limit` (1 to 10); the audit holds up to 128 tables, enough for a statement and every value-check lookup; the identity assertion's `run` claim is the agent run's id; `list_sources` offers `ask` only on a source with a database; `APP_DATA_GATEWAY_TIMEOUT_SECONDS` may reach 900 s, never past `APP_RUN_TIMEOUT_SECONDS`, so the API waits out engine `t4`.
+
 Data Gateway owner decisions (2026-12-06):
 
 - **Sign-off (D34).** The release record is signed off.

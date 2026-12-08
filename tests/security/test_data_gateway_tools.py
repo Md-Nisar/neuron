@@ -16,7 +16,7 @@ import structlog
 from langchain.tools import ToolRuntime
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from tests.data_gateway_support import ISSUER, KEY_PEM, SERVICE_TOKEN, StaticKeys
 from tests.security.test_data_gateway_ask import SOURCE, STORE, FakeEngine, FakeExecutor, _by_region
 from tests.security.test_mcp_abuse import _call, _model
@@ -42,7 +42,7 @@ from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 pytestmark = pytest.mark.anyio
 ROLE = "acme_mortgage_lead"
 PERMISSIONS = frozenset(
-    {"agent:invoke", *DATA_TOOL_SCOPES.values(), "data:source.acme", f"data:role.{ROLE}"}
+    {"agent:invoke", *DATA_TOOL_SCOPES.values(), "data:source.acme", f"data:role.acme.{ROLE}"}
 )
 
 
@@ -260,6 +260,16 @@ def _production(**values: Any) -> Settings:
 def test_production_settings_refuse_an_unsafe_gateway(values: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         _production(**values)
+
+
+def test_a_slow_engine_gets_a_gateway_timeout_up_to_the_runs() -> None:
+    """Engine `t4` can take minutes: the API may wait that long, but not past its run."""
+    slow = _settings(
+        "http://127.0.0.1:9", data_gateway_timeout_seconds=600, run_timeout_seconds=900
+    )
+    assert slow.data_gateway_timeout_seconds == 600
+    with pytest.raises(ValidationError, match="must not exceed APP_RUN_TIMEOUT_SECONDS"):
+        _settings("http://127.0.0.1:9", data_gateway_timeout_seconds=600)
 
 
 def test_the_gateway_is_the_only_private_address_a_tool_may_use_in_production() -> None:

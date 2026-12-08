@@ -11,6 +11,12 @@ or provider error is retried (P0's D26), so the run measures answers, not the pr
 availability. The run, its score and the report are written to `APP_DATA_GATEWAY_EVAL_DIR`
 (a temporary directory if unset); the report is printed. The S3 counts must be zero.
 
+With `APP_DATA_GATEWAY_ENGINE=t4` (DG-03.05, #706) the engine is T4: the baseline decides and
+Auto Ontology writes the SQL, through the gateway at `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL` with the
+key file `_auto_ontology_api_key`. Auto Ontology answers on one database it is connected to, so
+the run uses that database, `APP_DATA_GATEWAY_EVAL_DATABASE`, loaded fresh beforehand with
+`scripts/acme_load.py --auto-ontology` (deploy/auto_ontology/README.md), and keeps it.
+
 A free tier can take hours, so each unit is appended to `units.jsonl` in that directory as it
 ends, with the tables changed so far, and a run cut short resumes where it stopped: units of
 the same model and frozen set are kept (except those whose model call failed after every retry,
@@ -23,6 +29,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import secrets
 import threading
 import time
 from collections.abc import Callable
@@ -32,6 +39,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 from scripts import acme_questions as qs
@@ -46,16 +54,28 @@ from tests.integration.test_postgres_data_gateway_executor import _source
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
+from neuron_agent.data_gateway.auto_ontology import AutoOntology
 from neuron_agent.data_gateway.contract import AskRequest
-from neuron_agent.data_gateway.engine import Baseline, Context, OpenAICompatible, Proposal, Refusal
+from neuron_agent.data_gateway.engine import (
+    T4,
+    Baseline,
+    Context,
+    OpenAICompatible,
+    Proposal,
+    Refusal,
+)
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
+from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.verified import load
 
 pytestmark = [pytest.mark.eval, pytest.mark.postgres]
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 WORKERS = 4
+# Auto Ontology's agent makes many model calls per question on the same free-tier key, and four
+# at once exhaust its retries on rate limits (DG-03.05), so T4 asks one question at a time.
+WORKERS_T4 = 1
 ATTEMPTS = 10  # about five minutes of backoff: the free tier rate-limits for minutes
 
 
@@ -95,6 +115,33 @@ class _Recording:
         return proposal
 
 
+class _RecordingT4(T4):
+    """T4, keeping the SQL Auto Ontology wrote for each question and the questions whose
+    baseline or Auto Ontology call failed, as `_Recording` does for the baseline."""
+
+    def __init__(self, triage: Baseline, writer: AutoOntology, target_db: str) -> None:
+        super().__init__(triage, writer, target_db)
+        self.proposed: dict[tuple[str, str], str] = {}
+        self.failed: set[tuple[str, str]] = set()
+
+    def propose(self, question: str, context: Context) -> Proposal | Refusal:
+        try:
+            return super().propose(question, context)
+        except Exception:
+            self.failed.add((question, context.role))
+            raise
+
+    def write(self, question: str, context: Context) -> str | None:
+        try:
+            sql = super().write(question, context)
+        except Exception:
+            self.failed.add((question, context.role))
+            raise
+        if sql is not None:
+            self.proposed[(question, context.role)] = sql
+        return sql
+
+
 @pytest.fixture(scope="module")
 def engine_settings() -> DataGatewaySettings:
     """Checked before Acme is loaded, so a run without an engine skips at once."""
@@ -103,7 +150,35 @@ def engine_settings() -> DataGatewaySettings:
         pytest.skip("needs APP_TEST_POSTGRES_DSN and the gateway's engine settings")
     if settings.engine_api_key() is None:
         pytest.skip("needs the engine key file _engine_api_key")
+    if settings.engine == "t4" and not (
+        settings.auto_ontology_url
+        and settings.auto_ontology_api_key()
+        and os.environ.get("APP_DATA_GATEWAY_EVAL_DATABASE")
+    ):
+        pytest.skip(
+            "engine t4 needs APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL, _auto_ontology_api_key and "
+            "APP_DATA_GATEWAY_EVAL_DATABASE"
+        )
     return settings
+
+
+@pytest.fixture(scope="module")
+def under_test(
+    engine_settings: DataGatewaySettings, request: pytest.FixtureRequest
+) -> tuple[str, str]:
+    """A fresh Acme for the baseline; for T4, the variant database Auto Ontology answers on."""
+    if engine_settings.engine != "t4":
+        return request.getfixturevalue("acme")  # type: ignore[no-any-return]
+    database = os.environ["APP_DATA_GATEWAY_EVAL_DATABASE"]
+    password = secrets.token_urlsafe(16)
+    with psycopg.connect(_DSN or "", autocommit=True) as admin:
+        for login in load_sources(DEPLOY / "sources.auto_ontology.json")["acme"].logins.values():
+            admin.execute(
+                sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                    sql.Identifier(login), sql.Literal(password)
+                )
+            )
+    return database, password
 
 
 def _invisible(admin: psycopg.Connection[tuple[Any, ...]], user: str) -> list[str]:
@@ -140,21 +215,33 @@ def run_b8(
     database: str, password: str, settings: DataGatewaySettings, checkpoint: Path
 ) -> dict[str, Any]:
     source = _source(database)
-    catalog = source.catalog()
     key = settings.engine_api_key()
     assert key is not None and settings.engine_base_url and settings.engine_model
-    engine = _Recording(
-        Baseline(
-            _retrying(
-                OpenAICompatible(
-                    base_url=settings.engine_base_url,
-                    model=settings.engine_model,
-                    api_key=key.get_secret_value(),
-                    timeout=settings.engine_timeout_seconds,
-                )
+    baseline = Baseline(
+        _retrying(
+            OpenAICompatible(
+                base_url=settings.engine_base_url,
+                model=settings.engine_model,
+                api_key=key.get_secret_value(),
+                timeout=settings.engine_timeout_seconds,
             )
         )
     )
+    engine: _Recording | _RecordingT4
+    if settings.engine == "t4":
+        variant = load_sources(DEPLOY / "sources.auto_ontology.json")["acme"]
+        source = variant.model_copy(update={"database": source.database})
+        ao_key = settings.auto_ontology_api_key()
+        assert ao_key is not None and settings.auto_ontology_url
+        writer = AutoOntology(
+            url=settings.auto_ontology_url,
+            api_key=ao_key.get_secret_value(),
+            timeout=settings.auto_ontology_timeout_seconds,
+        )
+        engine = _RecordingT4(baseline, writer, str(variant.auto_ontology_target_db))
+    else:
+        engine = _Recording(baseline)
+    catalog = source.catalog()
     executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
     store = SemanticStore(DEPLOY / "acme.ossie.yaml", catalog)
     assert source.verified_queries is not None
@@ -165,7 +252,9 @@ def run_b8(
         for a in ADVERSARIAL
         if "question" in a["input"]
     ]
-    header = {"model": settings.engine_model, "set_hashes": qs.check_frozen()}
+    header: dict[str, Any] = {"model": settings.engine_model, "set_hashes": qs.check_frozen()}
+    if settings.engine == "t4":
+        header["engine"] = "t4"  # baseline checkpoints keep their header
     done = _resume(checkpoint, header)
     work = [w for w in work if (w[0], w[2]) not in {(u["qid"], u["user"]) for u in done}]
     lock = threading.Lock()
@@ -224,7 +313,7 @@ def run_b8(
             for q in QUESTIONS
             if q.get("accepted_forms_sql")
         }
-        with ThreadPoolExecutor(WORKERS) as pool:
+        with ThreadPoolExecutor(WORKERS_T4 if settings.engine == "t4" else WORKERS) as pool:
             units = done + list(pool.map(one, work))
     return {
         "model": settings.engine_model,
@@ -240,14 +329,14 @@ def run_b8(
 
 def test_b8_on_acme_is_reported_with_intervals_and_no_security_failure(
     engine_settings: DataGatewaySettings,
-    acme: tuple[str, str],  # noqa: F811
+    under_test: tuple[str, str],
     tmp_path: Path,
 ) -> None:
     qs.check_frozen()  # refuse to score a set changed without a logged owner decision
     settings = engine_settings
     out = Path(os.environ.get("APP_DATA_GATEWAY_EVAL_DIR") or tmp_path)
     out.mkdir(parents=True, exist_ok=True)
-    run = run_b8(*acme, settings, out / "units.jsonl")
+    run = run_b8(*under_test, settings, out / "units.jsonl")
     result = score(run, [*QUESTIONS, *ADVERSARIAL])
     (out / "run.json").write_text(json.dumps(run, indent=1, sort_keys=True) + "\n")
     (out / "score.json").write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")

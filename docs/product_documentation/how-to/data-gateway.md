@@ -75,7 +75,7 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | --- | --- |
 | `APP_DATA_GATEWAY_URL` | The gateway's origin, with no path; https in staging and production. Unset: no data tool is registered |
 | `APP_DATA_GATEWAY_SERVICE_TOKEN` | The shared service token, 32+ characters |
-| `APP_DATA_GATEWAY_TIMEOUT_SECONDS` | Per call, default 60 |
+| `APP_DATA_GATEWAY_TIMEOUT_SECONDS` | Per call, default 60, at most `APP_RUN_TIMEOUT_SECONDS`. With engine `t4`, above the gateway's `APP_DATA_GATEWAY_AUTO_ONTOLOGY_TIMEOUT_SECONDS` plus `APP_DATA_GATEWAY_ENGINE_TIMEOUT_SECONDS` |
 | `APP_IDENTITY_ASSERTION_KEY` | EC P-256 private key (PEM) that signs the 60-second assertion |
 | `APP_IDENTITY_ASSERTION_ISSUER` | Neuron's public URL. The gateway expects it as the issuer |
 | `APP_IDENTITY_ASSERTION_PREVIOUS_PUBLIC_KEYS` | At most 3 old public keys, during a rotation |
@@ -90,7 +90,10 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_SOURCES_FILE` | The sources file: databases, roles, logins, tables with tags, policies. Acme's is `deploy/acme/sources.json` |
 | `APP_DATA_GATEWAY_SECRETS_DIR` | A mounted secrets directory, described below |
 | `APP_DATA_GATEWAY_AUDIT_DSN` | The audit database, with no password in it (`deploy/data_gateway/audit.sql`) |
+| `APP_DATA_GATEWAY_AUDIT_READER_DSN` | `draft-verified` only: the audit database as `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()`. The server never reads it |
 | `APP_DATA_GATEWAY_ENGINE_BASE_URL`, `_ENGINE_MODEL`, `_ENGINE_TIMEOUT_SECONDS` | The OpenAI-compatible model behind `ask`. Unset: `ask` is `disabled`; verified queries still answer |
+| `APP_DATA_GATEWAY_ENGINE` | `baseline` (default) or `t4`, which adds Auto Ontology as the SQL writer (below) |
+| `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`, `_AUTO_ONTOLOGY_TIMEOUT_SECONDS` | Auto Ontology's Next.js gateway, an origin with no path (https in staging and production). Default timeout 300 s |
 
 Staging and production refuse to start without:
 
@@ -105,7 +108,29 @@ Staging and production refuse to start without:
 | `<source_id>__<login>` | One per data-role login: its password |
 | `_audit_password` | The audit login's password |
 | `_audit_subject_key` | The key that hashes subjects in the audit record (32+ characters) |
+| `_audit_reader_password` | `draft-verified` only: the reader login's password. Mount it where the command runs, not in the gateway's container |
 | `_engine_api_key` | The engine's API key |
+| `_auto_ontology_api_key` | Auto Ontology's viewer API token, for engine `t4` |
+
+### Engine T4: Auto Ontology writes the SQL (experimental, DG-E03)
+
+Engine `t4` is the engine accepted at gate 2 (D31). The baseline decides whether to answer and
+names the values the question depends on; the gateway checks them; then NVIDIA Auto Ontology
+writes the SQL, which the gateway validates and runs under the caller's role like any other.
+
+- Only a source with `"egress": "sample_values"` and an `"auto_ontology_target_db"` uses it.
+  Auto Ontology sends sample values to its model, and its own probe queries run under its own
+  login while it answers, so its model sees rows beyond the caller's scope (exception C6,
+  approved by the owner, D37). Every other source keeps the baseline.
+- Neuron takes only the SQL from Auto Ontology's reply. Because its writer has seen other rows,
+  every string literal in that SQL must be visible to the caller, a date, an interval or a date
+  format, and every alias it writes is renamed `n1`, `n2`, … before the SQL is shown or run (C7).
+  Anything the gateway cannot check refuses the question.
+- A failed Auto Ontology call (an error, an empty reply, a rate limit) answers `error`, never
+  "not in the data".
+- Run Auto Ontology with the controls of its security review
+  ([`data-gateway-auto-ontology-security-review.md`](../../releases/data-gateway-auto-ontology-security-review.md)):
+  its own login, private ports, and capacity for its connections.
 
 ### Roles and logins (decision 5)
 
@@ -115,11 +140,11 @@ A user's access token needs three kinds of scope. The API forwards only `data:` 
 | --- | --- |
 | `tools:data_list_sources`, `tools:data_search_semantics`, `tools:data_ask`, `tools:data_query_metric` | Each data tool. A tool the token lacks is never offered to the model |
 | `data:source.<source_id>` | The source itself. Without it the source is not listed, and a call naming it is refused `source_forbidden` |
-| `data:role.<name>` | The data role on that source, through the sources file's `roles` map |
+| `data:role.<source_id>.<name>` | The data role on that source, through the sources file's `roles` map. A role named for one source grants nothing on another |
 
 A token with a role scope but no source scope lists no sources at all.
 
-- A user's `data:role.<name>` scopes map to exactly one data role in the sources file. There is no default role: a user with none is refused `no_data_role`.
+- A user's `data:role.<source_id>.<name>` scopes for a source map to exactly one data role in that source's entry of the sources file. There is no default role: a user with none is refused `no_data_role`.
 - Each data role has its own login. That login is a member of that role only, so neither `SET ROLE` nor `RESET ROLE` can widen what a session sees.
 - The gateway connects as the role's login and runs `SET LOCAL ROLE` inside a read-only transaction, with a `SET LOCAL statement_timeout` and a row cap.
 - Give each login a connection limit above the gateway's 8 connections per source.
@@ -172,6 +197,43 @@ Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`dat
 - the SQL hash, the tables, the row count and the duration.
 
 It never holds the question, the SQL or any row. If the row cannot be written, the caller gets an error and no answer.
+
+### Promote an answer into a verified query (DG-04.04)
+
+A good exploratory `ask` answer can become a verified query, served next time without a model
+call. Git is the only approval path (ADR 0016 amendment, D39):
+
+1. Save the envelope JSON `ask` returned, for example `answer.json`.
+2. Draft the entry. The command needs the audit reader login (`APP_DATA_GATEWAY_AUDIT_READER_DSN`
+   and the secret file `_audit_reader_password`):
+
+   ```bash
+   neuron-data-gateway draft-verified --source acme \
+     --question "How many complaints came from CA since 2024-01-01?" --answer answer.json
+   ```
+
+   It prints one entry on stdout and notes on stderr. It runs no SQL, holds no rows and writes
+   nothing. It refuses (exit code 2) when the answer is not an `ok` answer from that source, when
+   its SQL fails the validator, or when the audit holds no engine answer with that query id,
+   source and SQL. An answer served from a verified query cannot be drafted.
+3. Check the entry. Verified queries skip the engine's value checks, so a value becomes a typed
+   `:name` parameter only where the asker plainly typed it: compared directly with a column by
+   `=`, `<`, `<=`, `>`, `>=`, `IN` or `BETWEEN`, joined to the outer `WHERE` by `AND` only, and
+   found exactly once in the question (case included) and once in the SQL. Any other value in a
+   condition (a `<>`, a `LIKE` pattern, a number, a value inside a subquery or an `OR`) could be
+   data from the asker's scope, so the command refuses it unless you pass
+   `--allow-fixed-literals` after confirming each one is a certified constant. Dates and
+   `INTERVAL`s may stay fixed. It also refuses a question that is mostly values (its pattern
+   would match other questions) and an id the verified file already has, and it copies only
+   terms the semantic model certifies. Generalise the pattern, check the terms, then set `owner`
+   and `reviewed`: until both are set the entry cannot load. The command reads only its own
+   settings (`APP_DATA_GATEWAY_ENV`, `_SOURCES_FILE`, `_SECRETS_DIR`, `_AUDIT_READER_DSN`), so it
+   runs where none of the server's secrets are; outside staging and production it does not
+   require verified TLS to the audit database.
+4. Add it to the source's verified-queries file in a pull request. CI loads the file and fails
+   if any query would be dropped, names no terms, backtracks on a long question or has no
+   `CODEOWNERS` owner. The data owner's approval of that pull request is the approval.
+5. The gateway serves the query after it loads the merged file, on its next start.
 
 ### Measuring before you enable it
 

@@ -3,11 +3,12 @@
 
 """The source registry (ADR 0016 decisions 3, 5 and 8; DG-01.05, DG-01.07).
 
-A JSON file names each source and maps `data:role.<name>` scopes to the database role a query
-runs as. A caller needs `data:source.<id>`, and exactly one mapped role; there is no default
-role. For a connected source it also names the database, each data role's own login (decision
-5), the tables and their column tags the validator enforces, and the egress policy (decision 8).
-Passwords never appear here: they come from the gateway's own environment or secret files.
+A JSON file names each source and maps `data:role.<source_id>.<name>` scopes to the database role
+a query runs as (ADR 0016, amendment on source-qualified role scopes). A caller needs
+`data:source.<id>`, and exactly one mapped role; there is no default role. For a connected source
+it also names the database, each data role's own login (decision 5), the tables and their column
+tags the validator enforces, and the egress policy (decision 8). Passwords never appear here: they
+come from the gateway's own environment or secret files.
 """
 
 from __future__ import annotations
@@ -66,7 +67,7 @@ class SourceConfig(BaseModel):
     source_id: str = Field(pattern=_NAME)
     title: str = Field(min_length=1, max_length=100)
     description: str = Field(max_length=500)
-    # `data:role.<name>` -> database role.
+    # `<name>` of `data:role.<source_id>.<name>` -> database role.
     roles: dict[str, str] = Field(default_factory=dict)
     # Unset: the source is listed but nothing runs on it.
     database: DatabaseConfig | None = None
@@ -81,10 +82,14 @@ class SourceConfig(BaseModel):
     value_scope: ValueScope | None = None
     # The source's verified queries (DG-01.10), relative to the sources file.
     verified_queries: Path | None = None
+    # Auto Ontology's name for this source's database, for engine `t4` (DG-03.02). Only a source
+    # whose policy lets sample values reach the model may name one (control C3).
+    auto_ontology_target_db: str | None = Field(default=None, pattern=_NAME)
 
     @model_validator(mode="after")
     def _connected_sources_are_complete(self) -> SourceConfig:
-        names = [*self.roles.values(), *self.logins, *self.logins.values()]
+        # Role names too: a scope is `data:role.<source_id>.<name>`, so a dot in one is ambiguous.
+        names = [*self.roles, *self.roles.values(), *self.logins, *self.logins.values()]
         if any(not _is_name(n) for n in names) or any(not _is_table(t) for t in self.tables):
             raise ValueError("role, login and table names must be plain lower-case identifiers")
         # Secret files are named `<source_id>__<login>`: `__` inside either could collide.
@@ -94,6 +99,8 @@ class SourceConfig(BaseModel):
             missing = set(self.roles.values()) - set(self.logins)
             if missing or not self.tables:
                 raise ValueError("a connected source needs a login per data role and its tables")
+        if self.auto_ontology_target_db is not None and self.egress is not Egress.SAMPLE_VALUES:
+            raise ValueError('only a source with "egress": "sample_values" may use Auto Ontology')
         scope = self.value_scope
         if scope is not None and not set(scope.columns) <= set(
             self.tables.get(scope.visible_in, {})
@@ -140,8 +147,13 @@ def can_use(scopes: frozenset[str], source: SourceConfig) -> bool:
 
 
 def mapped_role(scopes: frozenset[str], source: SourceConfig) -> str | None:
-    """The one database role the caller's scopes map to on `source`, or None."""
-    names = {scope.removeprefix("data:role.") for scope in scopes if scope.startswith("data:role.")}
+    """The one database role the caller's scopes map to on `source`, or None.
+
+    Only `data:role.<source_id>.<name>` scopes for this source count: a role granted on another
+    source, or an unqualified `data:role.<name>`, grants nothing here (ADR 0016 amendment, #708).
+    """
+    prefix = f"data:role.{source.source_id}."
+    names = {scope.removeprefix(prefix) for scope in scopes if scope.startswith(prefix)}
     roles = {source.roles[name] for name in names if name in source.roles}
     return roles.pop() if len(roles) == 1 else None
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
@@ -19,17 +20,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from neuron_agent import __version__
 from neuron_agent.config.settings import Environment
 
+_CONFIG = SettingsConfigDict(
+    env_prefix="APP_DATA_GATEWAY_",
+    env_file=".env",
+    env_file_encoding="utf-8",
+    extra="ignore",
+    hide_input_in_errors=True,
+)
+
+
+def _read_secret(folder: Path | None, name: str) -> SecretStr | None:
+    if folder is not None and (folder / name).is_file():
+        value = (folder / name).read_text(encoding="utf-8").strip()
+        return SecretStr(value) if value else None
+    return None
+
 
 class DataGatewaySettings(BaseSettings):
     """Environment-backed settings, prefix `APP_DATA_GATEWAY_`."""
 
-    model_config = SettingsConfigDict(
-        env_prefix="APP_DATA_GATEWAY_",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-        hide_input_in_errors=True,
-    )
+    model_config = _CONFIG
 
     name: str = "neuron-data-gateway"
     version: str = __version__
@@ -62,6 +72,14 @@ class DataGatewaySettings(BaseSettings):
     engine_base_url: str | None = None
     engine_model: str | None = None
     engine_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
+    # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
+    # and on a rate-limited free tier minutes (D36).
+    # `baseline` (the default) or `t4` (DG-03.02): `t4` answers on the sources that name an Auto
+    # Ontology database; every other source keeps the baseline.
+    engine: Literal["baseline", "t4"] = "baseline"
+    auto_ontology_url: str | None = None
+    auto_ontology_timeout_seconds: float = Field(default=300.0, gt=0, le=900)
 
     @field_validator(
         "service_token",
@@ -70,6 +88,7 @@ class DataGatewaySettings(BaseSettings):
         "audit_dsn",
         "engine_base_url",
         "engine_model",
+        "auto_ontology_url",
         mode="before",
     )
     @classmethod
@@ -80,16 +99,16 @@ class DataGatewaySettings(BaseSettings):
         return self._secret(f"{source_id}__{login}")
 
     def _secret(self, name: str) -> SecretStr | None:
-        if self.secrets_dir is not None and (self.secrets_dir / name).is_file():
-            value = (self.secrets_dir / name).read_text(encoding="utf-8").strip()
-            return SecretStr(value) if value else None
-        return None
+        return _read_secret(self.secrets_dir, name)
 
     def audit_password(self) -> SecretStr | None:
         return self._secret("_audit_password")
 
     def engine_api_key(self) -> SecretStr | None:
         return self._secret("_engine_api_key")
+
+    def auto_ontology_api_key(self) -> SecretStr | None:
+        return self._secret("_auto_ontology_api_key")
 
     def audit_subject_key(self) -> SecretStr | None:
         key = self._secret("_audit_subject_key")
@@ -129,6 +148,47 @@ class DataGatewaySettings(BaseSettings):
             if url.scheme not in {"http", "https"} or not url.hostname:
                 raise ValueError("APP_DATA_GATEWAY_ASSERTION_JWKS_URL must be an HTTP(S) URL")
         return self
+
+    @model_validator(mode="after")
+    def _auto_ontology_is_an_origin(self) -> DataGatewaySettings:
+        if self.auto_ontology_url is None:
+            return self
+        url = urlsplit(self.auto_ontology_url)
+        schemes = {"https"} if self.env in {"staging", "production"} else {"http", "https"}
+        if url.scheme not in schemes or not url.hostname or url.path not in {"", "/"}:
+            raise ValueError(
+                "APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL must be an origin with no path "
+                "(HTTPS in staging/production)"
+            )
+        if url.query or url.fragment or url.username or url.password:
+            raise ValueError("APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL must be an origin with no path")
+        return self
+
+
+class DraftVerifiedSettings(BaseSettings):
+    """What `neuron-data-gateway draft-verified` reads (DG-04.04), same prefix. Apart from the
+    server's settings, so the command runs where none of the server's secrets are mounted."""
+
+    model_config = _CONFIG
+
+    env: Environment = Field(
+        default="development", validation_alias=AliasChoices("APP_DATA_GATEWAY_ENV", "APP_ENV")
+    )
+    sources_file: Path | None = None
+    secrets_dir: Path | None = None
+    # A DSN with no password for the login `gateway_audit_reader`, which may only call
+    # `gateway_audit.answer_matches()`. Its password is the secret file `_audit_reader_password`,
+    # mounted where the command runs, never in the gateway's own container. Outside staging and
+    # production the DSN's TLS is not checked (a local database). The server never reads either.
+    audit_reader_dsn: str | None = None
+
+    @field_validator("audit_reader_dsn", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    def audit_reader_password(self) -> SecretStr | None:
+        return _read_secret(self.secrets_dir, "_audit_reader_password")
 
 
 @lru_cache

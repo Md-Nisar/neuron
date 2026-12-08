@@ -73,3 +73,23 @@ Auto Ontology was **not** run on either, because that needs its four-service sta
 no NVIDIA key" condition is therefore still untested: it is now testable, and stays a DG-E03
 acceptance check. Auto Ontology's embeddings and rerank models default to NVIDIA hosts too, so a
 no-NVIDIA run also needs an embeddings endpoint.
+
+## Residual risks of C7 as built (DG-03.03, 2026-12-06)
+
+C7 bounds what the SQL shown with an answer can carry to values the caller can see. It does not
+make the SQL independent of rows the writer saw:
+
+- **Numbers are not checked.** A number, or the digits of a date, in the writer's SQL could encode
+  a value from rows outside the caller's scope. Dates must be real ISO dates, at most 10 per
+  statement, which bounds that channel without closing it.
+- **Which visible value is chosen** can itself reflect what the writer saw elsewhere, for example
+  comparing with a region the caller can see because another region holds no rows.
+- **Lookups are bounded in number** (60 per question), not in wall-clock time. Each runs under the
+  source's statement timeout.
+
+Closed in the same story, after the security reviewer's findings: strings in forms the check does
+not read (`E'…'`, `X'…'`, `N'…'`, `B'…'`, `U&'…'`) fail closed; names the writer chooses (aliases,
+CTE and subquery names) are renamed before the SQL is shown or run; at most two strings of one
+character (after trimming spaces) are allowed per statement, so a value cannot be spelled out one
+character at a time; date formats must be one of a fixed list of common formats. A second review
+pass found the padding, format and date-separator variants; each is closed, with a test.

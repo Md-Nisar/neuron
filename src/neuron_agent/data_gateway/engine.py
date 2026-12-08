@@ -212,6 +212,44 @@ def _values(items: object) -> tuple[NamedValue, ...]:
     return tuple(values)
 
 
+class Writer(Protocol):
+    """Writes the SQL for a question another engine has decided to answer: the SQL, `None` when
+    it writes none, or an exception when it fails (DG-03.02)."""
+
+    def write(self, question: str, evidence: str, target_db: str) -> str | None: ...
+
+
+def evidence(context: Context) -> str:
+    """The caller line a writer gets, as P0's arms did: no rows, no values."""
+    return (
+        f"Today is {context.today.isoformat()}. Caller: data role {context.role}. The database "
+        "already limits every table to the caller's rows: do not add filters for that."
+    )
+
+
+class T4:
+    """Engine T4, accepted at gate 2 (D26, D31; DG-03.02, #703): the baseline decides and names
+    the values, the gateway checks them, then the writer (Auto Ontology) writes the SQL.
+
+    `propose` is the baseline's decision; its SQL is replaced by `write`'s, which `ask` calls only
+    after the value check passes. The writer runs its own probe queries and sees rows outside
+    the caller's scope (F16, the exception C6 approved in D37), so `sees_rows` makes `ask` check
+    every literal of its SQL (C7)."""
+
+    name = "t4"
+    version = "1"
+    sees_rows = True
+
+    def __init__(self, triage: Engine, writer: Writer, target_db: str) -> None:
+        self._triage, self._writer, self._target_db = triage, writer, target_db
+
+    def propose(self, question: str, context: Context) -> Proposal | Refusal:
+        return self._triage.propose(question, context)
+
+    def write(self, question: str, context: Context) -> str | None:
+        return self._writer.write(question, evidence(context), self._target_db)
+
+
 # A retry waits 1, 2, 4, then 8 seconds, and is made only if it keeps this long before the deadline.
 _MAX_PAUSE = 8.0
 _MIN_ATTEMPT = 5.0

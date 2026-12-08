@@ -5,7 +5,10 @@
 
 0. A question matching a verified query runs its approved SQL, and the answer is `certified`.
 1. Otherwise the engine proposes SQL with its terms and named values, or refuses with a code.
-2. The value check looks each named value up under the caller's role (`valuecheck.py`).
+2. The value check looks each named value up under the caller's role (`valuecheck.py`). Engine
+   T4's writer (Auto Ontology) then writes the SQL in place of the proposal's (DG-03.02).
+   Because that writer sees rows outside the caller's scope, every string literal of its SQL is
+   then checked as well (C7, DG-03.03), failing closed.
 3. The validator checks the SQL; each string it compares with a category column is looked up
    exactly under the caller's role (DG-01.18); the executor runs it read-only under that role.
 4. The envelope keeps only typed data and certified references; the answer is `exploratory`.
@@ -25,7 +28,7 @@ import structlog
 from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
-from neuron_agent.data_gateway.engine import Context, Engine, Refusal
+from neuron_agent.data_gateway.engine import T4, Context, Engine, Refusal
 from neuron_agent.data_gateway.executor import (
     ExecutionFailed,
     ExecutionTimeout,
@@ -151,10 +154,30 @@ def ask(
         return refused(Status.ERROR, ReasonCode.INTERNAL)
     if outcome is not valuecheck.Outcome.FOUND:
         return refused(Status.NO_ANSWER, ReasonCode(outcome.value))
-    verdict = validate(decision.sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+    sql = decision.sql
+    if isinstance(engine, T4):
+        try:
+            written = engine.write(request.question, context)
+        except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
+            log.warning("data_gateway_writer_failed", error=type(exc).__name__)
+            return refused(Status.ERROR, ReasonCode.INTERNAL)
+        if written is None:
+            return refused(Status.NO_ANSWER, ReasonCode.NOT_IN_DATA)
+        sql = written
+    verdict = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+    if verdict.sql is not None and getattr(engine, "sees_rows", False):
+        # C7: names it wrote are replaced before anything is checked, shown or run.
+        try:
+            neutral = valuecheck.neutral_names(verdict.sql, catalog)
+        except Exception as exc:  # noqa: BLE001 - fail closed
+            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+            return refused(Status.ERROR, ReasonCode.INTERNAL)
+        verdict = validate(neutral, catalog, max_rows=request.max_rows, source_id=source.source_id)
     if verdict.sql is not None:
         try:
             literal = valuecheck.check_literals(verdict.sql, catalog, run)
+            if literal is valuecheck.Outcome.FOUND and getattr(engine, "sees_rows", False):
+                literal = valuecheck.check_every_literal(verdict.sql, catalog, run)  # C7
         except Exception as exc:  # noqa: BLE001 - as the value check: fail closed
             log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
             return refused(Status.ERROR, ReasonCode.INTERNAL)

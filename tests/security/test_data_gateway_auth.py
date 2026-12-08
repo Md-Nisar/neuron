@@ -185,10 +185,10 @@ def test_an_expired_assertion_from_neuron_is_refused() -> None:
 @pytest.mark.parametrize(
     ("scopes", "reason"),
     [
-        ({*ALL_TOOLS, "data:role.acme_compliance_analyst"}, "source_forbidden"),
+        ({*ALL_TOOLS, "data:role.acme.acme_compliance_analyst"}, "source_forbidden"),
         (user("acme_compliance_analyst") - {"tools:data_ask"}, "tool_forbidden"),
         (user(None), "no_data_role"),
-        (user("acme_mortgage_lead") | {"data:role.acme_complaints_lead_east"}, "no_data_role"),
+        (user("acme_mortgage_lead") | {"data:role.acme.acme_complaints_lead_east"}, "no_data_role"),
         (user("unknown_role"), "no_data_role"),
     ],
 )
@@ -200,9 +200,28 @@ def test_scopes_and_role_mapping_refuse_with_a_reason(scopes: set[str], reason: 
 
 def test_an_unmapped_role_scope_beside_one_mapped_role_is_ignored() -> None:
     # Deliberate: only roles mapped for the source count, so exactly one mapped role is used.
-    scopes = user("acme_mortgage_lead") | {"data:role.unknown_role"}
+    scopes = user("acme_mortgage_lead") | {"data:role.acme.unknown_role"}
     reply = gateway().post("/v1/ask", json=ASK, headers=headers(scopes))
     assert reply.json()["status"] == "disabled"
+
+
+@pytest.mark.parametrize(
+    "role_scope",
+    [
+        "data:role.acme_compliance_analyst",  # unqualified: the form before the amendment
+        "data:role.payroll.acme_compliance_analyst",  # the same role name, on another source
+        "data:role.acme_x.acme_compliance_analyst",  # a source id that only starts like `acme`
+    ],
+)
+def test_a_role_grants_only_on_the_source_it_names(role_scope: str) -> None:
+    """ADR 0016 amendment (#708): a role name reused across sources does not cross them."""
+    scopes = {*ALL_TOOLS, "data:source.acme", role_scope}
+    reply = gateway().post("/v1/ask", json=ASK, headers=headers(scopes))
+    assert reply.json() == {
+        "contract_version": "1.1",
+        "status": "denied",
+        "reason_code": "no_data_role",
+    }
 
 
 def test_an_unknown_source_looks_like_a_forbidden_one() -> None:

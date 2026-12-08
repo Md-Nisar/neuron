@@ -4,7 +4,7 @@ Status: **In progress**, updated 2026-12-06. DG-E00 is done; every DG-E01 story 
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
-Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694.
+Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706; DG-E04 epic #712, stories #713 to #716.
 
 ## Conventions
 
@@ -19,7 +19,8 @@ Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 t
 | **DG-E00 Proof** (#644) | P0 | Datasets, arms, spikes S1 to S4, decision record. No product code. | Now |
 | **DG-E01 Gateway MVP** (#677) | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | Now (ADR 0016 amended, D32); first release waits for the hosted deployment |
 | DG-E02 Trust | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | After DG-E01 |
-| DG-E03 Reach | P3 | Auto Ontology adapter, Toolbox source adapter, second source type | Each on its own trigger |
+| **DG-E03 Reach** (#701) | P3 | Auto Ontology adapter (stories below, started under D37); Toolbox source adapter and second source type later | Auto Ontology adapter now (D37); the others on their own trigger |
+| **DG-E04 Context quality** (#712) | P2 | Drift check, run provenance, an optional SQL review step, promoting reviewed answers into verified queries (from the Claude Data learnings) | Now; DG-04.04 after an ADR 0016 amendment |
 
 DG-E00 and DG-E01 are broken into stories below. The later epics get stories when their gates hold.
 
@@ -965,3 +966,437 @@ declares, not every literal in its SQL (C7).
 A failure refuses `error`/`internal`, as the value check does. The security review found no high or critical issue; its medium and low findings are fixed, with tests.
 
 On B8, replayed over the Nemotron run (`scripts/b8_replay_literal_check.py`): wrong answers fell from 6.9% to 5.3%, and no right answer changed. A live run on a second model, Gemini 3.5 Flash, stopped at its free tier's 20 requests a day.
+
+## DG-E03 Reach: the Auto Ontology adapter (#701)
+
+Started 2026-12-06, after the owner approved C6 (D37). This epic covers only the Auto Ontology
+adapter. The Toolbox source adapter and a second source type keep their own triggers, and they
+get stories when those fire.
+
+**Goal.** `ask` can use engine T4, the engine accepted at gate 2 (D31):
+
+1. the baseline decides and names the values;
+2. the gateway checks the values;
+3. Auto Ontology writes the SQL;
+4. the gateway validates the SQL and runs it under the caller's role, as for every engine.
+
+**Why now.** On Acme, the baseline alone misses two B8 thresholds: 80.0% accuracy per question
+and 88.9% correct refusals (freeze 2, D35). T4 met every threshold on all of D3 offline, and 82.5%
+accuracy live. It is the likeliest way to meet gate 1's B8 condition.
+
+**Exit gate.**
+
+- Every story is Done.
+- The security review's seven controls (C1 to C7) are each in place, with a test or recorded
+  evidence.
+- B8 is measured with T4 on Acme's frozen set (freeze 2) and recorded.
+- Off by default: nothing changes for a deployment that does not select the engine.
+
+**Rules for every story.** DG-E01's rules apply. In addition:
+
+- The adapter takes only the SQL from Auto Ontology's reply. Its prose, thoughts and rows are
+  never passed on (decision 7, C6).
+- Runs that call a model use NVIDIA's free tier (D36). No paid quota is spent, and no prompt is
+  tuned on the frozen set.
+
+### DG-03.01 Auto Ontology client (#702)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.09 · **Source:** security review, controls C2 and C4; findings F7, F8 and
+  F15; P0's `ao_run.py`
+
+**Story.** As an operator, I want the gateway to reach Auto Ontology only through its
+authenticated gateway, and to tell its failures apart from its refusals, so that a rate limit is
+never delivered as "the data does not hold this".
+
+**Requirements**
+
+- The client makes one stateless `POST` to Auto Ontology's Next.js gateway,
+  `/api/chat/completions`, with the viewer's API token in `x-api-key`. It sends the question, the
+  caller line as `evidence`, `prediction: false` and the source's `target_db`. It never calls the
+  backend (3001) or the ingestion service (3002), and it follows no redirect (C2, F8).
+- Settings:
+  - `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`: an origin with no path, and https in staging and
+    production;
+  - `APP_DATA_GATEWAY_AUTO_ONTOLOGY_TIMEOUT_SECONDS`;
+  - the token comes from the secret file `_auto_ontology_api_key`, never from an environment
+    variable.
+- The streamed reply (server-sent events) is read for its `result` event's `sql_code` alone. The
+  stream is bounded in bytes and time.
+- Failures are told apart from refusals (F15). Any of these is a failure, not a refusal:
+  - an `error` event or an HTTP error;
+  - no `result` event;
+  - an empty reply;
+  - the canned "I couldn't write a query" reply with no step taken.
+
+  The canned reply is asked again, within one deadline, as P0 did.
+
+**Acceptance criteria**
+
+- Given a stream with a `result` holding `sql_code`, when the client reads it, then it returns
+  that SQL and nothing else.
+- Given an `error` event, an empty reply or the canned reply, when the client reads it, then it
+  reports a failure, and `ask` answers `error`/`internal`, not `no_answer`.
+- Given a redirect, or a stream over the byte limit, when the client calls, then it fails without
+  following the redirect or reading past the limit.
+
+**Done notes (DG-03.01).** `data_gateway/auto_ontology.py`: one `POST` to the gateway with the
+viewer token from `_auto_ontology_api_key`, no redirects, no proxy from the environment, a 1 MB
+stream cap and one deadline. Only `sql_code` is kept. Tests: `tests/unit/test_data_gateway_auto_ontology.py`.
+
+### DG-03.02 Engine T4: the baseline triages, Auto Ontology writes (#703)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-03.01 · **Source:** decision record, gate 2 (D26, D31); security review,
+  control C3
+
+**Story.** As a user, I want the engine accepted at gate 2 to answer my questions, so that answers
+are as accurate as P0 measured.
+
+**Requirements**
+
+- `t4` implements the engine interface. The baseline's call decides, as it does alone:
+  - its refusal or clarification is T4's decision;
+  - when it would answer, its terms and named values are kept, its SQL is dropped, and Auto
+    Ontology is asked for SQL.
+- If Auto Ontology returns no SQL, the answer is `no_answer`/`not_in_data`. If it fails, the
+  answer is `error`/`internal`.
+- `APP_DATA_GATEWAY_ENGINE` selects `baseline` (the default) or `t4`.
+- A source may use `t4` only if its policy is `"egress": "sample_values"` and it names an
+  `auto_ontology_target_db` (C3). Any other source answers with the baseline, and the audit
+  record names the engine that ran.
+- Engine T4 is audited as `t4`, with its version.
+
+**Acceptance criteria**
+
+- Given the baseline refuses, when T4 runs, then Auto Ontology is not called.
+- Given the baseline answers, when T4 runs, then the SQL is Auto Ontology's, the values are the
+  baseline's, and the value check runs before Auto Ontology is called.
+- Given a `schema_only` source, when `t4` is selected, then the baseline answers.
+
+**Done notes (DG-03.02).** `engine.T4` and `ask`: the writer is called only after the value
+check passes; its failure is `error`/`internal`, no SQL is `not_in_data`. `_engines` in `app.py`
+gives T4 only to sources naming `auto_ontology_target_db`, which `sources.py` allows only with
+`"egress": "sample_values"`. Tests: `tests/security/test_data_gateway_t4.py`.
+
+### DG-03.03 Every literal in Auto Ontology's SQL is checked (C7) (#704)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.18 · **Source:** security review, control C7; finding F16
+
+**Story.** As a data owner, I want SQL written by an engine that saw rows outside the caller's
+scope never to carry those rows' values back to the caller, so that the SQL shown with an answer
+leaks nothing.
+
+**Requirements**
+
+- A proposal from an engine that sees rows (`t4`) has every string literal checked, wherever it is
+  in the statement: `SELECT`, `CASE`, `OR`, `IN`, and comparisons with any column. Each must be
+  one of:
+  - a date, time or interval;
+  - a value held exactly by a row the caller can see, in some `category` column;
+  - a `LIKE` or `ILIKE` pattern whose text, without wildcards, appears in such a row.
+- Anything else refuses the question `not_in_data`, before the SQL or its result is shown. A
+  lookup that cannot be built or run refuses `error`/`internal`: for these engines the check
+  fails closed.
+- The number of lookups is bounded. A statement with more literals than the bound is refused.
+- Numeric literals are not checked. This residual risk is recorded in the security review.
+- Engines that never see rows (`baseline`) keep DG-01.18's check unchanged.
+
+**Acceptance criteria**
+
+- Given T4's SQL with a string outside the caller's rows anywhere in it (under `OR`, in a `CASE`,
+  or as a selected constant), when `ask` runs, then it answers `no_answer` and the statement does
+  not run.
+- Given the same SQL with values the caller can see, when `ask` runs, then it answers.
+
+**Done notes (DG-03.03).** `valuecheck.check_every_literal` and `neutral_names`. Two
+security-review passes widened the check beyond the story's text:
+
+- string forms it does not read (`E'…'`, `X'…'`, `N'…'`, `B'…'`, `U&'…'`) fail closed;
+- every name the writer chose is renamed `n1`, `n2`, … before the SQL is checked, shown or run;
+- at most two one-character strings, after trimming;
+- at most 10 real ISO dates;
+- only common date formats.
+
+Every Acme reference, alternative and accepted-form query passes the structural rules. The residual
+risks (numbers, date digits, no wall-clock bound) are in the security review.
+
+### DG-03.04 Auto Ontology on Acme: its login, its network, Acme's model (#705)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.75 w
+- **Depends on:** DG-03.01 · **Source:** security review, controls C1, C2, C4 and C5; P0's
+  `dg-p0/auto-ontology/README.md`
+
+**Story.** As an operator, I want a tested way to run Auto Ontology beside Acme with the review's
+controls in place, so that enabling `t4` does not widen what anything can reach.
+
+**Requirements**
+
+- `deploy/acme/sql/` adds Auto Ontology's login, `acme_ao_reader`:
+  - it may `EXECUTE` `set_config`, is a member of no role, and is read-only, with a statement
+    timeout (C1);
+  - it has no `pg_read_all_stats` and no `pg_monitor`;
+  - column grants exclude `pii` and `free_text` columns, and its row scope is no wider than
+    Acme's policy lets reach the model (C5).
+- A runbook (`deploy/auto_ontology/README.md`) runs the pinned commit beside the reference stack:
+  - its backend, ingestion service, pgAdmin and metadata store are on the stack's own network
+    only (C2);
+  - the source and the metadata store's connection limits are sized as in C4;
+  - Acme's Ossie model is loaded into it one way, from `deploy/acme/acme.ossie.yaml`.
+- A deployment check script fails if any of those ports answers from outside the stack (C2).
+
+**Acceptance criteria**
+
+- Given Acme loaded, when the login tests run, then `acme_ao_reader` is a member of no role, holds
+  no monitoring role, cannot read `zip_code` or `company_public_response`, and cannot write.
+- Given the runbook followed, when the deployment check runs, then it passes, and it fails when
+  port 3001 is published.
+
+**Status (DG-03.04): done.**
+
+- `deploy/acme/sql/06_auto_ontology.sql`, loaded only with `acme_load.py --auto-ontology` and
+  paired with `sources.auto_ontology.json`. The login's limits (C1, C5) are tested against a
+  loaded Acme. Its rows come from Acme's mapping tables, after an automated security review
+  flagged a first version that opened every row on every load.
+- `scripts/auto_ontology_ports_check.py`, for C2, tested to fail when a private port answers.
+- `scripts/ossie_for_auto_ontology.py`, tested: Auto Ontology 1.3.0 imports Ossie 0.2, so Acme's
+  0.3 model is written in that form, without Neuron's extension, before the one-way import.
+- The runbook, `deploy/auto_ontology/README.md`, run end to end on 2026-12-06 in the development
+  container with the owner's permission for the Node build: gateway, viewer token (refused on
+  admin routes), Ossie import (8 tables, 29 columns, 8 terms, 10 relationships), and one question
+  answered with SQL through `AutoOntology.write` in 14 s. Auto Ontology's connections to Acme were
+  all `acme_ao_reader`'s.
+- Found on the way: an Ossie import onto a catalog the crawler already wrote fails (duplicate
+  database name), so the runbook imports first.
+
+### DG-03.05 B8 with engine T4 on Acme (#706)
+
+- **Epic:** DG-E03 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-03.02, DG-03.03, DG-03.04 · **Source:** gate 1's B8 condition (D31, D36)
+
+**Story.** As the owner, I want B8 measured with T4 on Acme's frozen set, so that I know whether
+it meets the thresholds the baseline misses.
+
+**Requirements**
+
+- `make eval` with `APP_DATA_GATEWAY_ENGINE=t4` runs Acme's frozen set (freeze 2) through the
+  stack of DG-03.04, on Nemotron on NVIDIA's free tier (D36).
+- The run, its score and a report are recorded in `docs/releases/data-gateway-v1-gate/`, with the
+  egress observed (C3: the model host only).
+- The release verification record and ADR 0016 state the result. Latency is set aside (D36).
+
+**Acceptance criteria**
+
+- Given the recorded run, when the scorer rescores it, then it reproduces the recorded score.
+- Given the result, when the release record is read, then it states for each B8 threshold whether
+  T4 met it on Acme.
+
+**Status (DG-03.05): done, 2026-12-07. T4 does not meet B8.** All 469 units ran on the free
+tier, with triage on Nemotron 3 Ultra and Auto Ontology's agent on Nemotron 3.5 Super, because
+Ultra's rate limit was too low for the agent. Under freeze 2:
+
+- per-question accuracy 78.0% [68.9, 85.0], not met;
+- wrong answers 5.1% [3.4, 7.5], not met;
+- correct refusals 90.0% [82.1, 94.7], met;
+- S3 all zero, met;
+- p95 latency 109.0 s, set aside (D36).
+
+Egress was the model host and loopback only (C3). The run, score and report are
+`b8-t4-run.json`, `b8-t4-score.json` and `b8-t4-free-tier-attempt.md` in
+`docs/releases/data-gateway-v1-gate/`. `tests/unit/test_data_gateway_b8_score.py` rescores the
+run.
+
+
+## DG-E04 Context quality (#712)
+
+Written 2026-12-07 from the Claude Data learnings
+(`docs/research/data-analytics/landscape/CLAUDE_DATA_LEARNINGS_FOR_THE_DATA_GATEWAY.md`). The
+owner asked for epic and stories for four of its candidate actions; a latency run on a paid
+endpoint was declined (latency is not a priority).
+
+**Goal.** Accuracy comes mainly from curated context, and it decays when that context drifts
+from the data. This epic keeps Acme's context in step with its schema, makes every B8 run say
+which code and context it measured, tries one online accuracy lever, and lets a good answer
+become a reviewed, certified one.
+
+**Why.** Anthropic's analytics team reports accuracy above 95% with curated context and at most
+21% without; docs that drifted from the data models fell from about 95% to about 65% within a
+month; an adversarial review pass added about 6% accuracy for about 72% more latency.
+
+**Exit gate.**
+
+- Every story is Done, or set aside by the owner with a reason recorded.
+- Nothing changes for a deployment that does not turn a new feature on.
+
+**Rules for every story.** DG-E01's rules apply. In addition:
+
+- Runs that call a model use NVIDIA's free tier (D36). No paid quota is spent.
+- Acme's frozen set (freeze 2) is never used to choose or tune anything. Changes are judged on
+  the held-out probe (`scripts/acme_heldout_probe.py`) or a new freeze with a logged owner
+  decision. A final B8 measurement is a report, not a tuning loop.
+
+### DG-04.01 Drift check: a schema change needs a context change (#713)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.25 w
+- **Depends on:** none · **Source:** Claude Data learnings, candidate action 3
+
+**Story.** As the owner, I want CI to flag a change to Acme's schema that leaves the semantic
+model and the verified queries untouched, so that the gateway's context does not silently drift
+from the data.
+
+**Requirements**
+
+- A pull-request check in CI compares the changed files with the base branch. When any file under
+  `deploy/acme/sql/` changes and neither `deploy/acme/acme.ossie.yaml` nor
+  `deploy/acme/acme.verified.json` does, the check fails with a message naming the schema files.
+- An owner can accept a schema change that needs no context change with a stated reason, in a
+  form the check reads from the pull request (for example a line in its body or a label), and the
+  reason is shown in the job's output.
+- The rule's file list is kept in one place, so a second source can be added later.
+- The start-up check stays as it is: an invalid Ossie model is still refused.
+
+**Acceptance criteria**
+
+- Given a pull request that changes `deploy/acme/sql/` only, when CI runs, then the check fails
+  and names the files.
+- Given a pull request that also changes the Ossie model or the verified queries, when CI runs,
+  then the check passes.
+- Given a schema-only pull request with the owner's stated reason, when CI runs, then the check
+  passes and prints the reason.
+- The logic is a script with unit tests for the three cases; the workflow only calls it.
+
+**Status (DG-04.01): Done (#713 closed).** `scripts/check_context_drift.py`, run by the `context-drift` job in
+`.github/workflows/ai-code-verification.yml` on every pull request, including description edits.
+The reason is a line `Context unchanged: <reason>` in the PR description. Tests:
+`tests/unit/test_check_context_drift.py`.
+
+### DG-04.02 B8 run files record the code and the context (#714)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.25 w
+- **Depends on:** none · **Source:** Claude Data learnings, candidate action 5
+
+**Story.** As the owner, I want every B8 run file to record the code and the context it measured,
+so that two runs are compared only when they measured the same thing.
+
+**Requirements**
+
+- `run.json` from `make eval`'s B8 test records, beside the model, engine and set hashes it holds
+  today:
+  - the git commit, and whether the working tree had uncommitted changes;
+  - the SHA-256 of the source's Ossie model file and of its verified-queries file;
+  - the engine settings the run used (per-call timeout, T4's model if any).
+- The held-out probe writes the same header to its output.
+- The checkpoint (`units.jsonl`) refuses to resume when any of these differ, as it does today for
+  the model and the set.
+- Files recorded before this story stay valid: the scorer and
+  `tests/unit/test_data_gateway_b8_score.py` accept a run without the new fields.
+
+**Acceptance criteria**
+
+- Given a B8 run, when its `run.json` is read, then it holds the commit, the dirty flag and both
+  context hashes.
+- Given a checkpoint written under one Ossie model hash, when the eval resumes with another, then
+  it refuses with a message naming the field.
+- Given the recorded runs in `docs/releases/data-gateway-v1-gate/`, when the rescoring test
+  runs, then it passes unchanged.
+
+### DG-04.03 Optional review step for proposed SQL, measured on the held-out probe (#715)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 0.5 w
+- **Depends on:** DG-04.02 · **Source:** Claude Data learnings, candidate action 2
+
+**Story.** As the owner, I want to know whether a second model call that reviews the proposed SQL
+against the question makes `ask` more accurate, so that I can decide whether it is worth one more
+rate-limited call per question.
+
+**Requirements**
+
+- An optional review step in the baseline engine, off by default
+  (`APP_DATA_GATEWAY_ENGINE_REVIEW`). After the engine proposes SQL and before validation, one
+  call sees the question, the certified terms used and the proposed SQL, and returns one of:
+  keep, a corrected statement, or clarify.
+- The review can only narrow what happens next:
+  - corrected SQL goes through the validator, the exact-literal check and the value check like
+    any engine SQL;
+  - it can never turn a refusal or a clarification into an answer;
+  - its prose is never shown to the user.
+- A failed or timed-out review call keeps the original SQL and is logged; it is not an answer.
+- Measured on the held-out probe, with and without review, on the same model and context, with
+  model calls and time per unit recorded. Not run on the frozen set to decide.
+
+**Acceptance criteria**
+
+- Given review off, when `ask` runs, then the engine makes the same calls as today.
+- Given a review that returns a write statement or a value outside the user's scope, when `ask`
+  runs, then the validator or the value check refuses it as today.
+- Given the engine refuses or asks to clarify, when review is on, then no review call is made.
+- The probe comparison is recorded under `docs/releases/data-gateway-v1-gate/`, with the owner's
+  decision to keep or drop the step.
+
+### DG-04.04 Promote a reviewed answer into a verified query (#716)
+
+- **Epic:** DG-E04 · **Priority:** P2 · **Estimate:** 1 w, plus the ADR amendment
+- **Depends on:** an ADR 0016 amendment approved by the owner; DG-01.10 · **Source:** Claude Data
+  learnings, candidate action 4
+
+**Story.** As a data owner, I want to turn a good exploratory `ask` answer into a verified query
+after I review it, so that the next person who asks gets the certified answer without a model
+call.
+
+**Requirements**
+
+- **First, an ADR 0016 amendment.** It answers who may propose, who may approve (the source's data
+  owner only), where a proposal is held, and how the gateway learns of an approved query. It
+  states that no proposal is ever served before approval. No code is written before the owner
+  approves it.
+- **Propose.** From an `exploratory` answer's `explain` (SQL, tables, semantic terms), a draft
+  verified query is produced:
+  - the SQL, with each value the user typed turned into a typed `:name` parameter;
+  - the question as a first pattern, for the owner to generalise;
+  - the terms answered;
+  - no owner and no review date.
+- **Approve.** The data owner sees the SQL, the patterns, the terms and the result for a sample
+  user side by side, edits the patterns, and approves. Approval sets the owner and the review
+  date. The approved entry is the same JSON `acme.verified.json` holds today and passes the same
+  load checks (validator with sample values, typed parameters).
+- **Isolation.** A proposal carries no rows and no identity. An approved query runs under each
+  caller's own database role, as every verified query does, so promotion never widens anyone's
+  scope.
+- Off by default; nothing changes for a deployment that does not turn it on.
+
+**Acceptance criteria**
+
+- Given an exploratory answer with a value the user typed, when a draft is produced, then the
+  value is a typed parameter and the draft holds no rows and no user identity.
+- Given a draft that is not approved, when a matching question is asked, then it is answered by
+  the engine, not by the draft.
+- Given an approved query, when another user with a narrower role asks a matching question, then
+  the answer holds only rows that user's role can see.
+- Given an approved query whose SQL fails the validator, when the gateway loads it, then it is
+  dropped and logged, as today.
+
+**Status (DG-04.04): Done (2026-12-07; #719 and the draft command merged, #716 closed).** ADR 0016, "Amendment: promoting a
+reviewed answer into a verified query" (accepted 2026-12-07, D39): Git is the only approval path,
+the draft command does not run the SQL, and the repository owner is Acme's data owner in
+`CODEOWNERS`. The requirements above that differ (a sample result in the approval view, an
+approval outside Git) follow the amendment instead. PR A (#719) adds the audit reader login, its
+settings, and the CI checks on committed verified-query files. PR B adds `neuron-data-gateway
+draft-verified` (`data_gateway/promote.py`). Acceptance criteria:
+
+- Typed parameter, no rows or identity in the draft:
+  `test_values_the_user_typed_become_typed_parameters_and_the_question_a_pattern`.
+- An unapproved draft is not served: the same test shows the printed entry fails to load until
+  `owner` and `reviewed` are set, and only the merged file is loaded.
+- A narrower role sees only its rows: unchanged serving path; every verified query runs under the
+  caller's own role (`test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows`, Postgres).
+- A query that fails the validator is dropped and logged as today, and CI now fails on it:
+  `test_every_query_loads_with_nothing_dropped`.
+- Only SQL the gateway ran is drafted: `test_draft_verified_end_to_end_against_the_audit`
+  (Postgres).
+- A value becomes a parameter only where a new one cannot widen the filter, and every other value
+  in a condition is refused until confirmed:
+  `test_a_value_the_asker_did_not_plainly_type_stays_fixed_and_is_refused`,
+  `test_a_fixed_value_is_refused_however_it_is_wrapped`. Patterns stay specific and fast:
+  `test_a_question_that_is_mostly_values_is_refused`,
+  `test_text_parameters_are_few_and_their_patterns_fast`.

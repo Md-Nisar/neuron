@@ -18,6 +18,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+import psycopg
 import structlog
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg_pool import ConnectionPool
@@ -90,17 +91,9 @@ class PostgresSink:
     (`deploy/data_gateway/audit.sql`), through a small pool of connections."""
 
     def __init__(self, dsn: str, password: SecretStr, *, verify_tls: bool) -> None:
-        params = conninfo_to_dict(dsn)
-        if params.keys() & {"password", "passfile", "service"}:
-            raise ValueError("the audit DSN must not name a password: use the secrets directory")
-        if verify_tls and params.get("sslmode") not in _VERIFIED_TLS:
-            raise ValueError("the audit DSN must verify the database's certificate")
         self._pool = ConnectionPool(
-            make_conninfo(
-                dsn,
-                password=password.get_secret_value(),
-                connect_timeout=_CONNECT_TIMEOUT,
-                application_name="neuron-data-gateway-audit",
+            _conninfo(
+                dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-audit"
             ),
             min_size=1,
             max_size=_POOL_SIZE,
@@ -122,6 +115,38 @@ class PostgresSink:
                 " %(row_count)s, %(role)s, %(duration_ms)s)",
                 values,
             )
+
+
+def _conninfo(dsn: str, password: SecretStr, *, verify_tls: bool, application: str) -> str:
+    params = conninfo_to_dict(dsn)
+    if params.keys() & {"password", "passfile", "service"}:
+        raise ValueError("an audit DSN must not name a password: use the secrets directory")
+    if verify_tls and params.get("sslmode") not in _VERIFIED_TLS:
+        raise ValueError("an audit DSN must verify the database's certificate")
+    return make_conninfo(
+        dsn,
+        password=password.get_secret_value(),
+        connect_timeout=_CONNECT_TIMEOUT,
+        application_name=application,
+    )
+
+
+class AnswerCheck:
+    """Asks the audit whether an `ask` answer ran some SQL, as `gateway_audit_reader`, which may
+    only call `gateway_audit.answer_matches()` (DG-04.04): it can read no row."""
+
+    def __init__(self, dsn: str, password: SecretStr, *, verify_tls: bool) -> None:
+        self._conninfo = _conninfo(
+            dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-draft"
+        )
+
+    def ran(self, query_id: str, source_id: str, sql: str) -> bool:
+        with psycopg.connect(self._conninfo, autocommit=True) as conn:
+            row = conn.execute(
+                "SELECT gateway_audit.answer_matches(%s, %s, %s)",
+                (query_id, source_id, sql_hash(sql)),
+            ).fetchone()
+        return bool(row and row[0])
 
 
 def emit(record: Record) -> None:
