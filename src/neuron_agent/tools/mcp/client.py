@@ -195,11 +195,13 @@ async def fetch_definitions(
     url: str, *, token: SecretStr | None, env: str, timeout: float
 ) -> list[FetchedTool]:
     """The tool definitions a server reports now (also used to compute pins)."""
-    async with asyncio.timeout(timeout):
-        async with _connect(
+    async with (
+        asyncio.timeout(timeout),
+        _connect(
             url, token=token, env=env, timeout=timeout, max_response_bytes=_DISCOVERY_MAX_BYTES
-        ) as client:
-            return await _list_definitions(client)
+        ) as client,
+    ):
+        return await _list_definitions(client)
 
 
 def fetch_definitions_blocking(

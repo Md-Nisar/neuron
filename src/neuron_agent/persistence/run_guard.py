@@ -244,11 +244,10 @@ class PostgresRunGuard:
     async def _transaction(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
         """A guard transaction. A database failure of any kind fails closed."""
         try:
-            async with self._pool.connection() as conn:
-                async with conn.transaction():
-                    await conn.execute(_ISOLATION)
-                    await conn.execute(_TIMEOUTS, self._timeouts)
-                    yield conn
+            async with self._pool.connection() as conn, conn.transaction():
+                await conn.execute(_ISOLATION)
+                await conn.execute(_TIMEOUTS, self._timeouts)
+                yield conn
         except psycopg.Error as exc:
             logger.warning("run_guard_unavailable", error_type=type(exc).__name__)
             raise PersistenceError("run guard unavailable") from exc
@@ -261,8 +260,7 @@ async def delete_expired_leases(
     statement_timeout_ms: int = DEFAULT_STATEMENT_TIMEOUT_MS,
 ) -> int:
     """Delete every lease past `expires_at` (the retention job). Returns how many."""
-    async with pool.connection() as conn:
-        async with conn.transaction():
-            await conn.execute(_TIMEOUTS, (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms"))
-            cursor = await conn.execute(_DELETE_ALL_EXPIRED)
-            return int(cursor.rowcount)
+    async with pool.connection() as conn, conn.transaction():
+        await conn.execute(_TIMEOUTS, (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms"))
+        cursor = await conn.execute(_DELETE_ALL_EXPIRED)
+        return int(cursor.rowcount)

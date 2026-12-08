@@ -371,7 +371,8 @@ def psql_ready(target: str) -> bool:
 def reference_env() -> dict[str, str]:
     """The reference replicas' settings, read from a running replica (throwaway local values)."""
     raw = run("docker", "inspect", "-f", "{{json .Config.Env}}", container("api1"))
-    return dict(item.split("=", 1) for item in json.loads(raw) if item.startswith("APP_"))
+    pairs = (item.split("=", 1) for item in json.loads(raw) if item.startswith("APP_"))
+    return {key: value for key, value in pairs}
 
 
 def worker_password() -> str:

@@ -187,3 +187,12 @@ def test_only_regular_files_are_read(tmp_path: Path) -> None:
     big.write_text("#" * (semantic._MAX_BYTES + 1))
     with pytest.raises(InvalidModel, match="too large"):
         load_terms(big, TABLES)
+
+
+def test_the_first_unknown_certified_term_is_named(tmp_path: Path) -> None:
+    model = yaml.safe_load(MODEL.read_text())
+    model["nonportable_extensions"][0]["data"]["certified_terms"] += ["payroll", "bonus"]
+    path = tmp_path / "model.yaml"
+    path.write_text(yaml.safe_dump(model))
+    with pytest.raises(InvalidModel, match="certified term not in the model: 'bonus'"):
+        load_terms(path, TABLES)

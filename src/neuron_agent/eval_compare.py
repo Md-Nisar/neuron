@@ -167,7 +167,11 @@ def compare_reports(baseline: dict[str, Any], candidate: dict[str, Any]) -> dict
         for name, body in candidate["suites"].items()
     }
     inconclusive = bool(infrastructure) or candidate["infrastructure_errors"] > 0
-    status = "regression" if gate_failures else "inconclusive" if inconclusive else "pass"
+    status = "pass"
+    if gate_failures:
+        status = "regression"
+    elif inconclusive:
+        status = "inconclusive"
     notes = []
     if baseline["model"] != candidate["model"]:
         notes.append(f"models differ: {baseline['model']} vs {candidate['model']}")

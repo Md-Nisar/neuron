@@ -18,7 +18,6 @@ has no tools and its prompt frames them as data.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -69,8 +68,18 @@ def _passages(tag: str, prefix: str, texts: Sequence[str]) -> str:
     return f"<{tag}>\n{body}\n</{tag}>"
 
 
+def _unfenced(reply: str, language: str) -> str:
+    """The reply without a Markdown code fence around it (a linear scan, not a regex)."""
+    text = reply.strip()
+    if text.startswith("```"):
+        text = text.removeprefix("```").removeprefix(language).lstrip()
+    if text.endswith("```"):
+        text = text.removesuffix("```").rstrip()
+    return text
+
+
 def _parse(reply: str, cited: int) -> tuple[ClaimVerdict, ...]:
-    text = re.sub(r"(?:^```(?:json)?\s*)|(?:\s*```$)", "", reply.strip())
+    text = _unfenced(reply, "json")
     try:
         verdicts = _Verdicts.model_validate(json.loads(text))
     except (json.JSONDecodeError, ValidationError) as exc:

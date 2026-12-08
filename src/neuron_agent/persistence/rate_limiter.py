@@ -164,11 +164,10 @@ class PostgresRateLimiter:
             except TimeoutError:
                 raise PersistenceError("rate limiter unavailable") from None
             try:
-                async with self._pool.connection() as conn:
-                    async with conn.transaction():
-                        await conn.execute(_ISOLATION)
-                        await conn.execute(_TIMEOUTS, self._timeouts)
-                        yield conn
+                async with self._pool.connection() as conn, conn.transaction():
+                    await conn.execute(_ISOLATION)
+                    await conn.execute(_TIMEOUTS, self._timeouts)
+                    yield conn
             finally:
                 self._slots.release()
         except PersistenceError:
@@ -194,11 +193,10 @@ async def delete_idle_buckets(
     idle = max(idle_seconds, PRUNE_FLOOR_SECONDS)
     deleted = 0
     while True:  # batches, each in its own short transaction
-        async with pool.connection() as conn:
-            async with conn.transaction():
-                await conn.execute(_TIMEOUTS, (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms"))
-                cursor = await conn.execute(_DELETE_IDLE, (idle, PRUNE_BATCH))
-                batch = int(cursor.rowcount)
+        async with pool.connection() as conn, conn.transaction():
+            await conn.execute(_TIMEOUTS, (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms"))
+            cursor = await conn.execute(_DELETE_IDLE, (idle, PRUNE_BATCH))
+            batch = int(cursor.rowcount)
         deleted += batch
         if batch == 0:
             return deleted

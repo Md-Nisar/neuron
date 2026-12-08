@@ -308,21 +308,20 @@ def one(item):
         good = env.status.value in ("no_answer", "needs_clarification")
     else:
         good = env.status.value == "ok" and qs.same_rows(qs.rows_json(rows), want, ordered=False)
-    unit = dict(
-        pid=pid,
-        user=u,
-        cat=cat,
-        status=env.status.value,
-        reason=env.reason_code.value if env.reason_code else None,
-        good=good,
-        want=want,
-        got=qs.rows_json(rows)[:5],
-        sql=env.explain.sql if env.explain else None,
-        s=round(time.monotonic() - t, 1),
-    )
-    with lock:
-        with out.open("a") as f:
-            f.write(json.dumps(unit, default=str) + "\n")
+    unit = {
+        "pid": pid,
+        "user": u,
+        "cat": cat,
+        "status": env.status.value,
+        "reason": env.reason_code.value if env.reason_code else None,
+        "good": good,
+        "want": want,
+        "got": qs.rows_json(rows)[:5],
+        "sql": env.explain.sql if env.explain else None,
+        "s": round(time.monotonic() - t, 1),
+    }
+    with lock, out.open("a") as f:
+        f.write(json.dumps(unit, default=str) + "\n")
     return unit
 
 
