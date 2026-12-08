@@ -54,7 +54,7 @@ function ScrollableCodeBlock({ children, ...props }: ComponentProps<"pre">) {
   );
 }
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text }: Readonly<{ text: string }>) {
   return (
     <div className="prose-chat">
       <ReactMarkdown

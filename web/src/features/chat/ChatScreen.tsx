@@ -82,7 +82,7 @@ function Thinking() {
           />
         ))}
       </span>
-      Thinking…
+      <span>Thinking…</span>
     </p>
   );
 }
@@ -91,11 +91,11 @@ function MessageView({
   message,
   onDecide,
   feedback,
-}: {
+}: Readonly<{
   message: ChatMessage;
   onDecide: (decision: Decision) => void;
   feedback: FeedbackTarget | undefined;
-}) {
+}>) {
   if (message.role === "user") {
     return (
       <li className="flex animate-in justify-end duration-300 fade-in-0 slide-in-from-bottom-1">
@@ -182,7 +182,7 @@ function Greeting() {
  * Below the composer while the conversation is empty, so the composer sits in the middle of the
  * page and stays next after "New conversation" in the tab order.
  */
-function Suggestions({ onPick }: { onPick: (text: string) => void }) {
+function Suggestions({ onPick }: Readonly<{ onPick: (text: string) => void }>) {
   return (
     <div className="flex-1 animate-in px-4 pt-2 pb-6 duration-500 fade-in-0">
       <div className="mx-auto grid w-full max-w-3xl gap-2 sm:grid-cols-2">
@@ -210,7 +210,7 @@ function Suggestions({ onPick }: { onPick: (text: string) => void }) {
 export type Chat = ReturnType<typeof useChat>;
 
 /** The conversation with its own chat state (the page owns it when other panels need it). */
-export function ChatScreen(deps: ChatDeps) {
+export function ChatScreen(deps: Readonly<ChatDeps>) {
   return <ChatView chat={useChat(deps)} maxChars={deps.maxChars} />;
 }
 
@@ -220,7 +220,7 @@ export function ChatView({
   feedback,
   toolbarStart,
   active = true,
-}: {
+}: Readonly<{
   chat: Chat;
   maxChars: number;
   feedback?: DataDeps;
@@ -228,7 +228,7 @@ export function ChatView({
   toolbarStart?: ReactNode;
   /** False while another screen covers the chat (it stays mounted). */
   active?: boolean;
-}) {
+}>) {
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<DraftProblem | null>(null);
   const count = characterCount(draft.trim());

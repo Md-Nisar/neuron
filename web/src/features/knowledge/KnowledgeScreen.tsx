@@ -52,7 +52,7 @@ const SORTS: Record<
 };
 
 /** The user's knowledge bases (RAG-06.01): an index of them, and one base's own page. */
-export function KnowledgeScreen({ deps }: { deps: DataDeps }) {
+export function KnowledgeScreen({ deps }: Readonly<{ deps: DataDeps }>) {
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);

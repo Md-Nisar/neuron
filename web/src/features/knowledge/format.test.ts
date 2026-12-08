@@ -38,5 +38,6 @@ describe("knowledge formatting", () => {
     expect(downloadName("../../etc/passwd")).toBe("_.._etc_passwd");
     expect(downloadName("a\u0000b\nc")).toBe("a_b_c");
     expect(downloadName(" ... ")).toBe("download");
+    expect(downloadName(" .report.pdf. ")).toBe("report.pdf");
   });
 });

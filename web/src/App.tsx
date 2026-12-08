@@ -25,7 +25,7 @@ export interface AppProps {
   maxChars: number;
 }
 
-function SignInButton({ onClick }: { onClick: () => void }) {
+function SignInButton({ onClick }: Readonly<{ onClick: () => void }>) {
   return (
     <Button type="button" size="lg" className="w-full" onClick={onClick}>
       <LogIn />
@@ -34,7 +34,7 @@ function SignInButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function App({ apiUrl, maxChars }: AppProps) {
+export function App({ apiUrl, maxChars }: Readonly<AppProps>) {
   const auth = useAuth();
   if (auth.status === "signed_in") {
     return <SignedInView auth={auth} apiUrl={apiUrl} maxChars={maxChars} />;

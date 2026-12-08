@@ -4,7 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 /** The row under a finished answer: copy its text, plus whatever else the page adds (ratings). */
-export function MessageActions({ text, children }: { text: string; children?: ReactNode }) {
+export function MessageActions({
+  text,
+  children,
+}: Readonly<{ text: string; children?: ReactNode }>) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {

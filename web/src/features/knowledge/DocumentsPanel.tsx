@@ -125,7 +125,7 @@ function save(blob: Blob, filename: string): void {
   }, 0);
 }
 
-function StatusBadge({ status }: { status: DocumentStatus }) {
+function StatusBadge({ status }: Readonly<{ status: DocumentStatus }>) {
   if (status === "failed") return <Badge variant="destructive">{STATUS.failed}</Badge>;
   if (status === "ready") return <Badge variant="secondary">{STATUS.ready}</Badge>;
   return (
@@ -144,12 +144,12 @@ export function DocumentsPanel({
   deps,
   base,
   onTotal,
-}: {
+}: Readonly<{
   deps: DataDeps;
   base: KnowledgeBase;
   /** The base's document count, whenever an unfiltered load says it. */
   onTotal?: (total: number) => void;
-}) {
+}>) {
   const [docs, setDocs] = useState<KnowledgeDocument[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -762,11 +762,11 @@ function AddPageDialog({
   open,
   onOpenChange,
   onAdd,
-}: {
+}: Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdd: (url: string) => Promise<string | null>;
-}) {
+}>) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

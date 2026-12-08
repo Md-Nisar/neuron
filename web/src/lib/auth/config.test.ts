@@ -24,6 +24,12 @@ describe("loadAuthConfig", () => {
     expect(config.redirectUri).toBe("https://app.example/");
   });
 
+  it("drops trailing slashes from the issuer", () => {
+    const config = loadAuthConfig({ VITE_OIDC_ISSUER: "https://id.example/realms/x//" }, ORIGIN);
+
+    expect(config.issuer).toBe("https://id.example/realms/x");
+  });
+
   it.each([
     "https://id.example/realms/x",
     "http://localhost:8180/realms/x",

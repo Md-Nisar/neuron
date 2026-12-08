@@ -39,13 +39,13 @@ export function SourceSheet({
   citation,
   deps,
   onClose,
-}: {
+}: Readonly<{
   id: string;
   number: number;
   citation: Citation;
   deps: DataDeps;
   onClose: () => void;
-}) {
+}>) {
   const { chunk_id: chunkId } = citation;
   const [load, setLoad] = useState<Load>({ state: chunkId === null ? "table" : "loading" });
   const heading = useRef<HTMLHeadingElement>(null);

@@ -56,7 +56,7 @@ export function ThreadList({
   onOpen,
   activeThreadId,
   openDisabled,
-}: ThreadListProps) {
+}: Readonly<ThreadListProps>) {
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);

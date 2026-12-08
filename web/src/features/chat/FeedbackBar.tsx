@@ -43,11 +43,11 @@ export function FeedbackBar({
   deps,
   threadId,
   runId,
-}: {
+}: Readonly<{
   deps: DataDeps;
   threadId: string;
   runId: string;
-}) {
+}>) {
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);

@@ -4,7 +4,10 @@ import type { AuthSession, AuthSnapshot } from "./session";
 
 const AuthContext = createContext<AuthSession | null>(null);
 
-export function AuthProvider({ session, children }: { session: AuthSession; children: ReactNode }) {
+export function AuthProvider({
+  session,
+  children,
+}: Readonly<{ session: AuthSession; children: ReactNode }>) {
   useEffect(() => {
     void session.init(window.location.href);
   }, [session]);

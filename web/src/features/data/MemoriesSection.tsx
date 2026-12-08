@@ -14,7 +14,7 @@ function when(iso: string): string {
   return Number.isNaN(date.getTime()) ? "unknown date" : date.toLocaleString();
 }
 
-export function MemoriesSection({ deps }: { deps: DataDeps }) {
+export function MemoriesSection({ deps }: Readonly<{ deps: DataDeps }>) {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);

@@ -1,7 +1,7 @@
 function base64Url(data: Uint8Array): string {
   let binary = "";
-  for (const byte of data) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  for (const byte of data) binary += String.fromCodePoint(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
 /** An unguessable URL-safe token (PKCE verifier, `state`, `nonce`): 32 random bytes, 256 bits. */

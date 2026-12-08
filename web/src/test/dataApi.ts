@@ -65,9 +65,7 @@ export const thread = (n: number, messages: number): FakeThread => ({
 export function fakeApi(data: FakeData) {
   const calls: { method: string; url: URL; headers: HeadersInit | undefined }[] = [];
   const handler: typeof fetch = (input, init) => {
-    const url = new URL(
-      input instanceof URL ? input.href : typeof input === "string" ? input : input.url,
-    );
+    const url = new URL(requestUrl(input));
     const method = init?.method ?? "GET";
     calls.push({ method, url, headers: init?.headers });
     const q = url.searchParams;
@@ -242,4 +240,9 @@ export function fakeApi(data: FakeData) {
     return Promise.resolve(new Response("not found", { status: 404 }));
   };
   return { fetch: vi.fn(handler), calls, data };
+}
+
+function requestUrl(input: RequestInfo | URL): string {
+  if (input instanceof URL) return input.href;
+  return typeof input === "string" ? input : input.url;
 }

@@ -14,7 +14,7 @@ type Status = "idle" | "working" | "done" | "failed";
  * Download the caller's data as JSON. The component keeps only a status word: the data itself
  * lives in local variables of one click handler, goes to the browser as a file, and is dropped.
  */
-export function ExportSection({ deps }: { deps: DataDeps }) {
+export function ExportSection({ deps }: Readonly<{ deps: DataDeps }>) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const working = useRef(false);

@@ -87,6 +87,12 @@ async function errorCode(response: Response): Promise<string | null> {
   return null;
 }
 
+/** A 409's reason: another reply still running, a pending approval, or any other conflict. */
+function conflictKind(code: string | null): StartErrorKind {
+  if (code === "thread_busy" || code === "approval_pending") return code;
+  return "conflict";
+}
+
 export async function startError(response: Response): Promise<StreamStartError> {
   const { status } = response;
   const code = await errorCode(response);
@@ -95,14 +101,8 @@ export async function startError(response: Response): Promise<StreamStartError> 
   if (status === 401) kind = "unauthorized";
   else if (status === 403) kind = "forbidden";
   else if (status === 404) kind = "not_found";
-  else if (status === 409) {
-    kind =
-      code === "thread_busy"
-        ? "thread_busy"
-        : code === "approval_pending"
-          ? "approval_pending"
-          : "conflict";
-  } else if (status === 429) kind = "rate_limited";
+  else if (status === 409) kind = conflictKind(code);
+  else if (status === 429) kind = "rate_limited";
   else if (status === 400 || status === 413 || status === 422) kind = "invalid_request";
   else if (status === 503) kind = "unavailable";
   else if (status >= 500) kind = "server_error";
@@ -160,7 +160,6 @@ export async function* streamRun(request: StreamRequest): AsyncGenerator<StreamE
   }
 
   let sawError = false;
-  let finished = false;
   try {
     const messages = parseSse(response.body, {
       maxEventChars: request.maxEventChars ?? DEFAULT_MAX_EVENT_CHARS,
@@ -171,10 +170,7 @@ export async function* streamRun(request: StreamRequest): AsyncGenerator<StreamE
       if (event === null) continue;
       if (event.type === "error") sawError = true;
       yield event;
-      if (event.type === "done") {
-        finished = true;
-        return;
-      }
+      if (event.type === "done") return;
     }
     if (signal?.aborted === true) return;
   } catch (cause) {
@@ -184,8 +180,7 @@ export async function* streamRun(request: StreamRequest): AsyncGenerator<StreamE
       sawError = true;
     }
   }
-  if (!finished) {
-    if (!sawError) yield { type: "error", data: { code: "stream_interrupted", retryable: true } };
-    yield { type: "done", data: {} };
-  }
+  // Only a stream that ended without its own `done` gets here.
+  if (!sawError) yield { type: "error", data: { code: "stream_interrupted", retryable: true } };
+  yield { type: "done", data: {} };
 }

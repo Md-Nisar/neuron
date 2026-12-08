@@ -23,13 +23,19 @@ export interface AuthEnv {
   VITE_OIDC_CLIENT_ID?: string | undefined;
 }
 
+function withoutTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
 /**
  * Build the config for the page's own `origin`. The redirect URIs are that origin's root, so
  * they match the single URI the realm registers; an issuer over plain HTTP is accepted only on
  * a loopback host (the development Keycloak), mirroring the API's own rule.
  */
 export function loadAuthConfig(env: AuthEnv, origin: string): AuthConfig {
-  const issuer = (env.VITE_OIDC_ISSUER ?? DEV_ISSUER).replace(/\/+$/, "");
+  const issuer = withoutTrailingSlashes(env.VITE_OIDC_ISSUER ?? DEV_ISSUER);
   let url: URL;
   try {
     url = new URL(issuer);
