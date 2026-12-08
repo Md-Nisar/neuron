@@ -142,8 +142,9 @@ async def test_a_failed_upload_leaves_no_blob(tmp_path: Path) -> None:
         yield b"partial"
         raise OSError("client went away")
 
+    chunks = broken()
     with pytest.raises(OSError, match="client went away"):
-        await store.put(broken(), max_bytes=_LIMIT)
+        await store.put(chunks, max_bytes=_LIMIT)
     assert [p for p in root.rglob("*") if p.is_file()] == []
 
 

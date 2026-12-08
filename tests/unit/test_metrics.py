@@ -138,8 +138,8 @@ def test_every_instrument_is_emitted_with_only_allow_listed_labels(
     def attribute_sets(name: str) -> list[dict[str, Any]]:
         return [dict(point.attributes) for point in collected.points(name)]
 
-    assert {"calculator"} == {
-        a[semconv.GEN_AI_TOOL_NAME] for a in attribute_sets(semconv.METRIC_TOOL_DURATION)
+    assert {a[semconv.GEN_AI_TOOL_NAME] for a in attribute_sets(semconv.METRIC_TOOL_DURATION)} == {
+        "calculator"
     }
     assert {"success", "error"} >= {
         a[semconv.NEURON_OUTCOME] for a in attribute_sets(semconv.METRIC_RUN_DURATION)
@@ -147,8 +147,8 @@ def test_every_instrument_is_emitted_with_only_allow_listed_labels(
     assert {"agent_execution_error"} <= {
         a[semconv.ERROR_TYPE] for a in attribute_sets(semconv.METRIC_ERRORS)
     }
-    assert {"empty_message"} == {
-        a[semconv.NEURON_RULE] for a in attribute_sets(semconv.METRIC_POLICY_BLOCKS)
+    assert {a[semconv.NEURON_RULE] for a in attribute_sets(semconv.METRIC_POLICY_BLOCKS)} == {
+        "empty_message"
     }
     assert _ROUTES <= {
         a[semconv.HTTP_ROUTE] for a in attribute_sets(semconv.METRIC_HTTP_REQUEST_DURATION)
@@ -250,14 +250,14 @@ def _reported(collected: Collector, name: str) -> bool:
 
 
 @pytest.fixture
-def readiness(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[float]]:
+def readiness(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     """A clean readiness state and a clock the test moves (the list holds the current time)."""
     clock = [1000.0]
     monkeypatch.setattr(metrics, "_last_ready", None)
     monkeypatch.setattr(metrics, "_quiet_when", None)
     monkeypatch.setattr(metrics, "_monotonic", lambda: clock[0])
     metrics.observe_pool_waiting(None)  # builds the instruments
-    yield clock
+    return clock
 
 
 def test_readiness_gauge_reports_one_then_zero_with_no_labels(

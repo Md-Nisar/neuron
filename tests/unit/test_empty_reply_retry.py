@@ -146,8 +146,10 @@ async def test_a_parse_error_on_a_reply_with_content_is_not_retried() -> None:
         calls += 1
         raise StructuredOutputValidationError("AgentAnswer", ValueError("bad"), bad)
 
+    middleware = empty_reply_retry_middleware()
+    request = object()
     with pytest.raises(StructuredOutputValidationError):
-        await empty_reply_retry_middleware().awrap_model_call(object(), handler)
+        await middleware.awrap_model_call(request, handler)
     assert calls == 1
 
 
@@ -164,8 +166,8 @@ async def test_parse_errors_on_empty_replies_stop_after_the_retry_limit() -> Non
         calls += 1
         raise StructuredOutputValidationError("AgentAnswer", ValueError("empty"), empty)
 
+    middleware = empty_reply_retry_middleware()
+    request = SimpleNamespace(runtime=SimpleNamespace(context=None))
     with pytest.raises(StructuredOutputValidationError):
-        await empty_reply_retry_middleware().awrap_model_call(
-            SimpleNamespace(runtime=SimpleNamespace(context=None)), handler
-        )
+        await middleware.awrap_model_call(request, handler)
     assert calls == 3  # the first call and two retries

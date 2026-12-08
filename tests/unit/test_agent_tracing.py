@@ -284,8 +284,9 @@ async def test_failed_model_call_marks_chat_and_run_spans_with_the_error_code(
     monkeypatch.setattr(factory, "create_chat_model", lambda settings: model)
     graph = build_graph(Settings(env="test"))
 
+    state = {"messages": [HumanMessage(content="hi")]}
     with pytest.raises(AgentExecutionError):
-        await graph.ainvoke({"messages": [HumanMessage(content="hi")]})
+        await graph.ainvoke(state)
 
     finished = spans.get_finished_spans()
     [chat] = _named(finished, _CHAT)

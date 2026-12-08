@@ -92,8 +92,9 @@ async def test_a_looping_model_stops_at_the_iteration_limit(
     graph = _graph(monkeypatch, script, max_agent_iterations=3)
 
     # The last call is offered no tools; a model that calls one anyway still ends at the limit.
+    state = {"messages": [HumanMessage(content="hi")]}
     with pytest.raises(AgentStepLimitError):
-        await graph.ainvoke({"messages": [HumanMessage(content="hi")]}, context=_ALLOWED)  # type: ignore[attr-defined]
+        await graph.ainvoke(state, context=_ALLOWED)  # type: ignore[attr-defined]
 
     assert script.calls == 3
 

@@ -181,8 +181,9 @@ def test_settings_default_to_loopback_and_follow_app_env(
     with pytest.raises(ValueError, match="AUDIT_DSN"):
         _settings(**auth)
     assert _settings(**auth, **audit_ready(tmp_path)).env == "staging"
+    ready = audit_ready(tmp_path)
     with pytest.raises(ValueError, match="ENGINE_BASE_URL"):  # the engine's key travels to it
-        _settings(**auth, **audit_ready(tmp_path), engine_base_url="http://llm.example.test/v1")
+        _settings(**auth, **ready, engine_base_url="http://llm.example.test/v1")
     monkeypatch.setenv("APP_DATA_GATEWAY_ENV", "test")
     assert _settings().env == "test"
 

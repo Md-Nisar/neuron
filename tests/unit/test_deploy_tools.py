@@ -131,7 +131,7 @@ def hook_server() -> Iterator[str]:
 
 
 def test_every_service_gets_the_same_digest_and_a_failure_fails_the_deploy(
-    hook_server: str,
+    hook_server: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     hooks = {
         "web": hook_server + "/deploy/srv-1?key=k1",
@@ -141,7 +141,7 @@ def test_every_service_gets_the_same_digest_and_a_failure_fails_the_deploy(
     assert len(_Recorder.seen) == 2
     assert all(parse_qs(urlsplit(p).query)["imgURL"] == [DIGEST] for p in _Recorder.seen)
 
-    _Recorder.status = 500
+    monkeypatch.setattr(_Recorder, "status", 500)
     with pytest.raises(deploy_tools.DeployError, match="web, cron"):
         deploy_tools.trigger(hooks, DIGEST)
 

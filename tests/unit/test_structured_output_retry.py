@@ -109,8 +109,9 @@ async def test_a_provider_schema_that_fails_to_parse_is_retried_twice_and_charge
         calls += 1
         raise StructuredOutputValidationError("AgentAnswer", ValueError("bad"), bad)
 
+    middleware = structured_output_retry_middleware()
     with pytest.raises(StructuredOutputValidationError):
-        await structured_output_retry_middleware().awrap_model_call(request, handler)
+        await middleware.awrap_model_call(request, handler)
 
     assert calls == 3
     # The two retried attempts were charged here; the third raised to the caller.
@@ -131,8 +132,8 @@ async def test_an_empty_reply_is_left_to_the_empty_reply_retry() -> None:
         calls += 1
         raise StructuredOutputValidationError("AgentAnswer", ValueError("x"), AIMessage(content=""))
 
+    middleware = structured_output_retry_middleware()
+    request = SimpleNamespace(messages=[])
     with pytest.raises(StructuredOutputValidationError):
-        await structured_output_retry_middleware().awrap_model_call(
-            SimpleNamespace(messages=[]), handler
-        )
+        await middleware.awrap_model_call(request, handler)
     assert calls == 1

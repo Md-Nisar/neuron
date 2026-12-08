@@ -82,13 +82,10 @@ async def test_invalid_token_is_rejected(monkeypatch: pytest.MonkeyPatch) -> Non
     assert error.value.status_code == 401
 
 
-async def test_development_studio_access_is_explicit() -> None:
-    original_settings = agent_server.settings
-    try:
-        agent_server.settings = SimpleNamespace(auth_mode="none", env="development")
-        user = await agent_server.authenticate(None)
-    finally:
-        agent_server.settings = original_settings
+async def test_development_studio_access_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
+    development = SimpleNamespace(auth_mode="none", env="development")
+    monkeypatch.setattr(agent_server, "settings", development)
+    user = await agent_server.authenticate(None)
 
     assert user["identity"] == "studio:development"
     assert user["is_authenticated"] is True

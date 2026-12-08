@@ -69,8 +69,9 @@ async def test_other_failures_still_raise() -> None:
     async def broken(request: object) -> ToolMessage:
         raise RuntimeError("boom")
 
+    request = _Request()
     with pytest.raises(ToolExecutionError):
-        await middleware.awrap_tool_call(_Request(), broken)
+        await middleware.awrap_tool_call(request, broken)
 
 
 def test_tool_span_records_the_validation_error_code(

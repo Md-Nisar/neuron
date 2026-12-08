@@ -104,8 +104,9 @@ def test_duplicates_and_limits_are_refused() -> None:
     server = _server(tools=[{"name": "a", "pin": _PIN}, {"name": "a", "pin": _PIN}])
     with pytest.raises(ConfigurationError, match="twice"):
         _parse(server)
+    first, second = _server(), _server()
     with pytest.raises(ConfigurationError, match="twice"):
-        _parse(_server(), _server())
+        _parse(first, second)
     server = _server(tools=[])
     with pytest.raises(ConfigurationError):
         _parse(server)

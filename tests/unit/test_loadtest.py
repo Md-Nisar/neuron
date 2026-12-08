@@ -180,10 +180,12 @@ def test_compare_refuses_a_different_host_or_profile() -> None:
     import pytest
     from loadtest.baseline import compare
 
+    baseline = _document(10.0)
+    other_host, other_profile = _document(10.0, host="other"), _document(10.0, profile="other")
     with pytest.raises(ValueError, match="host differs"):
-        compare(_document(10.0), _document(10.0, host="other"))
+        compare(baseline, other_host)
     with pytest.raises(ValueError, match="fake_model_profile differs"):
-        compare(_document(10.0), _document(10.0, profile="other"))
+        compare(baseline, other_profile)
 
 
 def test_docker_stats_figures_are_parsed() -> None:

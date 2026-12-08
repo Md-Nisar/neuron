@@ -162,10 +162,11 @@ async def test_roles_come_only_from_the_configured_claim_and_issuer() -> None:
     """RAG-09.02 AC1: no roles from another issuer, another claim, or with the claim unset."""
     private, public = _key_pair()
     verifier = _role_verifier(public)
+    other_issuer = (
+        f"Bearer {_token(private, iss='https://other.example.test', groups=['operators'])}"
+    )
     with pytest.raises(AuthenticationError):
-        await verifier.verify(
-            f"Bearer {_token(private, iss='https://other.example.test', groups=['operators'])}"
-        )
+        await verifier.verify(other_issuer)
 
     other_claim = await verifier.verify(f"Bearer {_token(private, roles=['operators'])}")
     assert other_claim.roles == frozenset()
@@ -260,8 +261,9 @@ async def test_verify_rejects_wrong_issuer_audience_and_oversized_token() -> Non
         header = f"Bearer {_token(private, **claims)}"
         with pytest.raises(AuthenticationError):
             await verifier.verify(header)
+    oversized = f"Bearer {'x' * (_settings().auth_token_max_bytes + 1)}"
     with pytest.raises(AuthenticationError):
-        await verifier.verify(f"Bearer {'x' * (_settings().auth_token_max_bytes + 1)}")
+        await verifier.verify(oversized)
 
 
 @pytest.mark.anyio
@@ -282,8 +284,9 @@ async def test_unknown_key_refresh_is_rate_limited() -> None:
     with pytest.raises(AuthenticationError):
         await verifier.verify(encoded)
     # A fresh attacker-controlled kid must not bypass the process-wide limit.
+    random_kid = f"Bearer {_token(private, kid='random-b')}"
     with pytest.raises(AuthenticationError):
-        await verifier.verify(f"Bearer {_token(private, kid='random-b')}")
+        await verifier.verify(random_kid)
     assert client.calls == 1
 
 
@@ -574,7 +577,7 @@ async def test_health_ready_alone_recovers_after_a_jwks_outage(
     verifier._client = client
     clock = [100.0]
     verifier._clock = lambda: clock[0]
-    api_main._readiness._clock = lambda: clock[0]  # the probe caches its result for 2 s
+    monkeypatch.setattr(api_main._readiness, "_clock", lambda: clock[0])  # caches for 2 s
     monkeypatch.setattr(api_main, "settings", _settings())
     monkeypatch.setattr(api_main, "auth_verifier", verifier)
 
@@ -622,8 +625,9 @@ async def test_uncached_kid_during_an_outage_keeps_an_instance_with_cached_keys_
     await verifier.verify(f"Bearer {_token(private)}")
     client.down = True
 
+    unpublished_kid = f"Bearer {_token(private, kid='not-published')}"
     with pytest.raises(AuthenticationUnavailableError):  # still not accepted
-        await verifier.verify(f"Bearer {_token(private, kid='not-published')}")
+        await verifier.verify(unpublished_kid)
 
     assert await verifier.ready() is True
     assert (await verifier.verify(f"Bearer {_token(private)}")).subject == "user-123"

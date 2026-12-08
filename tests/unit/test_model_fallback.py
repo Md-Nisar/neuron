@@ -220,10 +220,10 @@ async def test_when_every_model_fails_the_error_is_classified_as_before(
     _install_models(monkeypatch, failing)
     graph = build_graph(_settings(fallback_models=_FALLBACKS))
 
+    state = {"messages": [HumanMessage(content="hi")]}
+    no_permissions = AuthorizationContext(frozenset())
     with pytest.raises(ConfigurationError):
-        await graph.ainvoke(
-            {"messages": [HumanMessage(content="hi")]}, context=AuthorizationContext(frozenset())
-        )
+        await graph.ainvoke(state, context=no_permissions)
 
 
 def test_neuron_eval_refuses_a_fallback_list(
