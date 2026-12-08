@@ -28,11 +28,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     APP_HOST=0.0.0.0 \
     APP_PORT=8000
 WORKDIR /app
-# The newest base digest already carries the apt fix but not the Debian zlib1g security update
-# (1:1.3.dfsg+really1.3.1-1+deb13u1), and Trivy fails image-publish on it. Upgrade that one
-# package; remove this step once the base digest ships the fixed version.
+# The newest base digest already carries the apt fix but not two Debian security updates, and
+# Trivy fails image-publish and image-rescan on them: zlib1g (1:1.3.dfsg+really1.3.1-1+deb13u1)
+# and libzstd1 (1.5.7+dfsg-1+deb13u1, CVE-2026-124851, #676). Upgrade only those packages;
+# remove each once the base digest ships its fixed version.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends --only-upgrade zlib1g \
+    && apt-get install --yes --no-install-recommends --only-upgrade zlib1g libzstd1 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser

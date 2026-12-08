@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+Dependencies: `filelock` 4.2.4 to 4.3.3 and `lxml-html-clean` 0.4.6 to 0.4.7, for advisories `pip-audit` reports against the old versions (30 filelock CVEs, CVE-2026-141555 for lxml-html-clean).
+
+Dependencies: the web app's `minimatch` override moves from 11.0.3 to 11.0.10, for GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate). It is used only by build and lint tooling and is not bundled into the app.
+
+CI: the nightly live retrieval gate gets 25 minutes instead of 10 (#673). Its 188 answerable cases are paced at 4 seconds each, so a complete run takes at least 12.5 minutes, and pytest exits at the faulthandler limit. Before 2026-11-30 the gate always stopped early as inconclusive, because one case's rerank was refused every time; once that refusal was handled, every run went on to the limit and failed. A unit test now keeps the limit above the paced run and under the job's timeout.
+
+Security: the runtime image upgrades `libzstd1` to Debian's fixed 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, HIGH), as it already does `zlib1g`, until the pinned base digest ships it. The weekly image rescan has failed on it since 2026-12-01 (#676).
+
+Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
+
+Eval: a hard-question set (RAG-13.01). 72 cases the main eval does not ask, selected by `scripts/build_hard_eval.py` from five published benchmarks: multi-hop and unanswerable from MuSiQue, comparison from 2WikiMultihopQA, synthesis over whole Wikipedia articles from FRAMES, follow-up turns from MTRAG and vocabulary mismatch from ClapNQ. Its 628 documents are their own corpus under CC BY-SA 4.0 (`tests/fixtures/knowledge/hard/`), so the main eval and its baselines are unchanged. RAG-13.02 measures retrieval and answers on it.
+
+Observability: where an answer's time goes (RAG-14.01). Each search stage is now a child span, `neuron.knowledge.search.<stage>` (embed, fts, dense, fuse, passages, rerank), with the stage name only, and the citation check is a `neuron.citations.validate` span with kept and rejected counts. The collector allowlist has the three new attributes. `scripts/knowledge_profile.py` reads a live eval run's spans and prints p50 and p95 per stage and tokens per answer, without any query, passage or answer text. The profile and a proposed budget per stage are in `docs/releases/rag-14.01-latency-cost-profile.md`.
+
+Eval: a hard-question baseline (RAG-13.02). `tests/integration/test_live_knowledge_hard.py` measures complete recall and MRR per category, grades three trials of answers, and classifies every failure. It saves each run as it finishes, so a rate-limited run resumes. The result, with a recommended order for RAG-13.03 to RAG-13.06, is in `docs/releases/rag-13.02-hard-question-baseline.md`.
+
+Eval: a prompt rule to keep searching for the second hop of a multi-hop question was tried and not adopted: two more correct answers of 42, within trial variation, with input tokens p95 at 40.2k, over the 30k budget (`docs/releases/rag-13.02-hard-question-baseline.md`).
+
+Eval: hard set 1.2.0 grades right answers written another way (RAG-13.06). A short answer had to repeat the benchmark's phrase exactly, so "6" for "6 (Boston)" or "April 2012" for "Sales began worldwide in April 2012" was graded wrong. Nine cases get more ways to write the answer, or facts graded one by one; the live harness can write answer text to a local file to check the grading. A new baseline has synthesis 28 of 29 correct, so the context-assembly story is dropped; multi-hop (0.548) is the failure left.
+
+Eval: hard set 1.1.0 (RAG-13.07). Five cases are marked `retired` and left out of every run: two "unanswerable" cases whose withheld fact another article in the corpus states, and three whose evidence does not support the label. They were 15 of the 19 abstention failures RAG-13.02 reported, so the abstention story is dropped; re-scored, abstention fails 4 runs of 198. The correction is in `docs/releases/rag-13.02-hard-question-baseline.md`.
+
+Eval: multi-query search, compared and dropped (RAG-13.04). A `search_knowledge` that took up to two more queries in `also` was tried behind a flag. On the hard set's multi-hop and comparison cases the agent did not use `also` (0 of 44 searches), and multi-hop gained 0.035 against the 0.10 needed, so it was removed. The comparison is in `docs/releases/rag-13.04-multi-query-comparison.md`.
+
+Fix: a search no longer counts the reranker's refusal of an input (HTTP 422, content screening) as an outage. It is `rerank_input_refused`: the search keeps the fused order and the circuit breaker ignores it.
+
 CI: scheduled checks that report. A failed scheduled run of `nightly-eval`, `mutation-testing`, `dast` or `image-rescan` now opens an issue labelled `scheduled-failure`, or comments on the open one, and the next passing scheduled run closes it (`scheduled-alerts`); until now such failures notified no one. A new weekly `image-rescan` rescans the latest published image with the image scan's own Trivy settings and ignores, so a vulnerability published after the push is caught. The ZAP API scan (`dast`), run by hand twice since October, also runs weekly; it scans only the stack it starts inside the runner. An inconclusive nightly eval (infrastructure errors, no failed gate) is a warning instead of a failure, so a red nightly means a failed gate: 44 of its 49 runs were red, nearly all from provider errors.
 
 CI: fewer runs that test nothing new. `postgres-integration` passes a pull request that changes only docs, `web/`, `keycloak-theme/` or top-level Markdown without starting Postgres; it still reports, so it can stay a required check, and every push to `main` runs it. The secret and dependency scans move from `ai-code-verification` to a new `pr-scans` workflow that runs on new commits only, so editing a pull request's labels or description no longer re-runs them; the check names are unchanged. `deploy.yml`, disabled since October 27 with no environment to deploy to, says so in its header.
