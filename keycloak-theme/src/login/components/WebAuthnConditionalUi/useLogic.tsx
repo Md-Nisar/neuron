@@ -138,7 +138,7 @@ export function useLogic(props: UseLogicProps) {
     useEffect(() => {
         let cancelled = false;
 
-        (async () => {
+        void (async () => {
             if (!window.PublicKeyCredential || !PublicKeyCredential.isConditionalMediationAvailable)
                 return;
 

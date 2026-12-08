@@ -209,7 +209,17 @@ def test_renaming_needs_the_write_scope(api: JwtApi, make_token: Callable[..., s
 
 @pytest.mark.parametrize(
     "title",
-    ["", "   \n ", "x" * 81, "bad‮title", "zero​width", "nul\x00", "tab\x1b[31m", 5, None],
+    [
+        "",
+        "   \n ",
+        "x" * 81,
+        "bad\u202etitle",
+        "zero\u200bwidth",
+        "nul\x00",
+        "tab\x1b[31m",
+        5,
+        None,
+    ],
 )
 def test_an_invalid_title_is_refused_and_nothing_changes(
     api: JwtApi, make_token: Callable[..., str], title: Any
