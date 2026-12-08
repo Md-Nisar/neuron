@@ -79,8 +79,9 @@ def test_a_missing_file_is_a_configuration_error(tmp_path: Path) -> None:
 def test_other_transports_and_unknown_keys_are_refused(
     overrides: dict[str, Any], mentions: str
 ) -> None:
+    server = _server(**overrides)
     with pytest.raises(ConfigurationError, match=mentions):
-        _parse(_server(**overrides))
+        _parse(server)
 
 
 @pytest.mark.parametrize(
@@ -94,17 +95,20 @@ def test_other_transports_and_unknown_keys_are_refused(
     ],
 )
 def test_malformed_tool_entries_are_refused(tool: dict[str, Any]) -> None:
+    server = _server(tools=[tool])
     with pytest.raises(ConfigurationError):
-        _parse(_server(tools=[tool]))
+        _parse(server)
 
 
 def test_duplicates_and_limits_are_refused() -> None:
+    server = _server(tools=[{"name": "a", "pin": _PIN}, {"name": "a", "pin": _PIN}])
     with pytest.raises(ConfigurationError, match="twice"):
-        _parse(_server(tools=[{"name": "a", "pin": _PIN}, {"name": "a", "pin": _PIN}]))
+        _parse(server)
     with pytest.raises(ConfigurationError, match="twice"):
         _parse(_server(), _server())
+    server = _server(tools=[])
     with pytest.raises(ConfigurationError):
-        _parse(_server(tools=[]))
+        _parse(server)
     many = [_server(name=f"s{n}") for n in range(MAX_SERVERS + 1)]
     with pytest.raises(ConfigurationError):
         parse_mcp_config(
@@ -119,8 +123,9 @@ def test_invalid_json_is_a_configuration_error_without_the_content() -> None:
 
 
 def test_a_bearer_server_needs_its_token() -> None:
+    server = _server()
     with pytest.raises(ConfigurationError, match="units needs a token"):
-        _parse(_server(), tokens=())
+        _parse(server, tokens=())
 
 
 def test_an_auth_none_server_needs_no_token() -> None:
@@ -166,8 +171,9 @@ def test_loopback_with_credentials_is_refused_even_in_development() -> None:
 
 
 def test_the_url_rules_apply_when_a_file_is_parsed() -> None:
+    server = _server(url="http://mcp.example.com/mcp")
     with pytest.raises(ConfigurationError, match="https"):
-        _parse(_server(url="http://mcp.example.com/mcp"))
+        _parse(server)
 
 
 def test_tokens_come_from_the_environment_as_json(monkeypatch: pytest.MonkeyPatch) -> None:

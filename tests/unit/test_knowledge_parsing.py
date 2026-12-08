@@ -397,8 +397,9 @@ async def test_a_web_page_drops_scripts_navigation_and_footers() -> None:
 
 
 async def test_a_page_without_main_text_is_no_text() -> None:
+    html_parser = parsing.HtmlParser()
     with pytest.raises(ParseError, match="no_text"):
-        await parsing.HtmlParser().parse(
+        await html_parser.parse(
             b"<html><body><script>render()</script></body></html>", parsing.HTML, _LIMITS
         )
 
@@ -411,8 +412,9 @@ async def test_a_page_with_too_many_blocks_is_refused() -> None:
     )
     page = b"<html><body><article>" + paragraphs + b"</article></body></html>"
     small = Limits(max_bytes=1_000_000, max_pages=1, max_page_chars=100_000)
+    html_parser = parsing.HtmlParser()
     with pytest.raises(ParseError, match="too_many_blocks|page_too_long"):
-        await parsing.HtmlParser().parse(page, parsing.HTML, small)
+        await html_parser.parse(page, parsing.HTML, small)
 
 
 async def test_html_goes_to_the_html_parser_through_parse_document() -> None:
@@ -429,8 +431,9 @@ def test_an_upload_is_never_stored_as_html() -> None:
 
 
 def test_a_page_that_is_not_utf8_is_refused_before_parsing() -> None:
+    latin1 = "<p>café</p>".encode("latin-1")
     with pytest.raises(ParseError, match="media_type_mismatch"):
-        parsing.check_input("<p>café</p>".encode("latin-1"), parsing.HTML, _LIMITS)
+        parsing.check_input(latin1, parsing.HTML, _LIMITS)
 
 
 # RAG-11.01: a CSV is one table, and a table block may carry its cell grid.

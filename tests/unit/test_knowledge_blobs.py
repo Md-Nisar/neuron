@@ -110,8 +110,9 @@ async def test_get_refuses_bytes_whose_checksum_changed(tmp_path: Path) -> None:
 
 async def test_get_refuses_a_wrong_recorded_checksum(store: _ObjectBlobStore) -> None:
     blob = await store.put(_chunks(b"original"), max_bytes=_LIMIT)
+    wrong_digest = hashlib.sha256(b"other").hexdigest()
     with pytest.raises(BlobIntegrityError):
-        await store.get(blob.key, hashlib.sha256(b"other").hexdigest())
+        await store.get(blob.key, wrong_digest)
 
 
 async def test_get_of_a_missing_key_raises_not_found(store: _ObjectBlobStore) -> None:
@@ -148,8 +149,9 @@ async def test_a_failed_upload_leaves_no_blob(tmp_path: Path) -> None:
 async def test_a_stream_over_the_limit_is_refused_and_leaves_no_blob(tmp_path: Path) -> None:
     root = tmp_path / "blobs"
     store = LocalBlobStore(root)
+    chunks = _chunks(b"x" * 600, b"x" * 600)
     with pytest.raises(BlobTooLargeError):
-        await store.put(_chunks(b"x" * 600, b"x" * 600), max_bytes=1000)
+        await store.put(chunks, max_bytes=1000)
     assert [p for p in root.rglob("*") if p.is_file()] == []
     exact = await store.put(_chunks(b"x" * 1000), max_bytes=1000)
     assert exact.size == 1000

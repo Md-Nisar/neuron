@@ -117,8 +117,9 @@ async def test_a_redirect_to_a_private_address_is_refused(
 
 
 async def test_unix_sockets_are_refused() -> None:
+    public_only_backend = egress.PublicOnlyBackend()
     with pytest.raises(egress.NonPublicAddressError):
-        await egress.PublicOnlyBackend().connect_unix_socket("/var/run/docker.sock")
+        await public_only_backend.connect_unix_socket("/var/run/docker.sock")
 
 
 async def test_an_mcp_server_name_that_resolves_to_loopback_is_never_contacted(
@@ -217,8 +218,9 @@ async def test_ac1_a_name_resolving_to_a_private_or_metadata_address_is_refused(
 async def test_ac1_a_private_literal_address_is_refused_before_any_lookup(
     dns: _FakeDns, literal: str
 ) -> None:
+    tls_free_backend = _TlsFreeBackend([])
     with pytest.raises(egress.FetchError, match="url_not_allowed"):
-        await _fetch(literal, _TlsFreeBackend([]))
+        await _fetch(literal, tls_free_backend)
     assert dns.seen == []
 
 
@@ -255,8 +257,9 @@ async def test_ac4_a_plain_http_url_is_refused_in_every_environment(
     """A user's URL gets no development exception, unlike an operator's MCP URL."""
     monkeypatch.setenv("APP_ENV", env)
     for url in ("http://example.com/", "http://127.0.0.1:8001/"):
+        tls_free_backend = _TlsFreeBackend([])
         with pytest.raises(egress.FetchError, match="url_not_allowed"):
-            await _fetch(url, _TlsFreeBackend([]))
+            await _fetch(url, tls_free_backend)
     assert dns.seen == []
 
 
@@ -274,22 +277,25 @@ async def test_proxy_settings_from_the_environment_are_ignored(
 
 async def test_a_body_beyond_the_cap_is_refused(dns: _FakeDns) -> None:
     dns.answers["big.example.com"] = [[_PUBLIC]]
+    tls_free_backend = _TlsFreeBackend([_OK])
     with pytest.raises(egress.FetchError, match="fetch_too_large"):
-        await _fetch("https://big.example.com/", _TlsFreeBackend([_OK]), max_bytes=4)
+        await _fetch("https://big.example.com/", tls_free_backend, max_bytes=4)
 
 
 async def test_redirects_beyond_the_cap_are_refused(dns: _FakeDns) -> None:
     dns.answers["loop.example.com"] = [[_PUBLIC]] * 3
     hops = [_redirect("https://loop.example.com/") for _ in range(3)]
+    tls_free_backend = _TlsFreeBackend(hops)
     with pytest.raises(egress.FetchError, match="fetch_too_many_redirects"):
-        await _fetch("https://loop.example.com/", _TlsFreeBackend(hops), max_redirects=2)
+        await _fetch("https://loop.example.com/", tls_free_backend, max_redirects=2)
 
 
 async def test_a_non_200_answer_is_a_failure(dns: _FakeDns) -> None:
     dns.answers["gone.example.com"] = [[_PUBLIC]]
     gone = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"
+    tls_free_backend = _TlsFreeBackend([gone])
     with pytest.raises(egress.FetchError, match="fetch_http_status"):
-        await _fetch("https://gone.example.com/", _TlsFreeBackend([gone]))
+        await _fetch("https://gone.example.com/", tls_free_backend)
 
 
 async def test_a_name_that_does_not_resolve_is_a_failure_not_a_refusal(
@@ -299,8 +305,9 @@ async def test_a_name_that_does_not_resolve_is_a_failure_not_a_refusal(
         raise socket.gaierror("temporary failure in name resolution")
 
     monkeypatch.setattr(socket, "getaddrinfo", fail)
+    tls_free_backend = _TlsFreeBackend([])
     with pytest.raises(egress.FetchError, match="fetch_failed"):
-        await _fetch("https://news.example.com/", _TlsFreeBackend([]))
+        await _fetch("https://news.example.com/", tls_free_backend)
 
 
 async def test_the_final_url_keeps_no_userinfo_or_fragment(dns: _FakeDns) -> None:

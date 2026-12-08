@@ -85,8 +85,10 @@ def test_users_get_permissions_from_their_realm_roles() -> None:
 
 
 def test_token_for_another_audience_is_refused() -> None:
+    settings = _settings(auth_audience="some-other-api")
+    password_grant = _password_grant("alice")
     with pytest.raises(AuthenticationError):
-        _verify(_settings(auth_audience="some-other-api"), _password_grant("alice"))
+        _verify(settings, password_grant)
 
 
 def test_unsigned_token_with_real_claims_is_refused() -> None:
@@ -94,7 +96,9 @@ def test_unsigned_token_with_real_claims_is_refused() -> None:
     claims = json.loads(base64.urlsafe_b64decode(real.split(".")[1] + "=="))
     forged = f"{_segment({'alg': 'none', 'typ': 'JWT', 'kid': 'x'})}.{_segment(claims)}."
 
+    settings = _settings()
     with pytest.raises(AuthenticationError):
-        _verify(_settings(), forged)
+        _verify(settings, forged)
+    settings = _settings(auth_algorithms=["RS256", "ES256"])
     with pytest.raises(AuthenticationError):
-        _verify(_settings(auth_algorithms=["RS256", "ES256"]), forged)
+        _verify(settings, forged)

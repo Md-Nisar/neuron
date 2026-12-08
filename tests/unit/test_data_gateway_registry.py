@@ -66,8 +66,9 @@ def test_the_shipped_acme_registry_loads_with_safe_defaults() -> None:
     ],
 )
 def test_incomplete_or_unsafe_sources_are_refused(changes: dict[str, Any]) -> None:
+    connected = _connected(**changes)
     with pytest.raises(ValidationError):
-        SourceConfig.model_validate(_connected(**changes))
+        SourceConfig.model_validate(connected)
 
 
 def test_passwords_come_only_from_secret_files(tmp_path: Path) -> None:
@@ -84,8 +85,9 @@ def test_passwords_come_only_from_secret_files(tmp_path: Path) -> None:
 
 def test_a_connected_source_without_a_password_stops_the_start() -> None:
     source = SourceConfig.model_validate(_connected())
+    settings = _settings()
     with pytest.raises(ValueError, match="no password"):
-        create_app(_settings(), sources={"acme": source})
+        create_app(settings, sources={"acme": source})
 
 
 @pytest.mark.parametrize("sslmode", ["disable", "require"])
@@ -206,16 +208,19 @@ def test_the_transaction_sequence_and_rollback_on_every_path(
     )
     assert small.truncated and "ROLLBACK" in capped.sent
     slow = _Conn(fail_on="statement")
+    recording = _recording(monkeypatch, slow)
+    statement = _statement()
     with pytest.raises(ExecutionTimeout):
-        _recording(monkeypatch, slow).run(_statement(), role="acme_analyst", max_rows=3)
+        recording.run(statement, role="acme_analyst", max_rows=3)
     assert slow.sent[-2:] == ["ROLLBACK", "CLOSE"]
 
 
 def test_an_executor_needs_a_database_and_every_password() -> None:
     with pytest.raises(ValueError):
         Executor(ACME, {})
+    config = SourceConfig.model_validate(_connected())
     with pytest.raises(ValueError):
-        Executor(SourceConfig.model_validate(_connected()), {})
+        Executor(config, {})
 
 
 class _Reachable:

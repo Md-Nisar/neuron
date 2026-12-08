@@ -33,5 +33,6 @@ async def test_tool_timeout_middleware_raises_on_slow_tool() -> None:
         await asyncio.sleep(1)
         return ToolMessage(content="too late", tool_call_id="call-1")
 
+    fake_request = _FakeRequest("slow_tool")
     with pytest.raises(ToolExecutionError):
-        await middleware.awrap_tool_call(_FakeRequest("slow_tool"), slow_handler)
+        await middleware.awrap_tool_call(fake_request, slow_handler)

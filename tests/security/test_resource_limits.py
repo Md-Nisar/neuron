@@ -177,8 +177,10 @@ async def test_per_user_run_cap_applies_across_invoke_and_stream(
     first = await service.prepare(
         AgentRequest(message="stream"), streaming=True, principal=_principal("alice")
     )
+    agent_request = AgentRequest(message="invoke")
+    principal = _principal("alice")
     with pytest.raises(ConcurrentRunsExceededError):
-        await service.prepare(AgentRequest(message="invoke"), principal=_principal("alice"))
+        await service.prepare(agent_request, principal=principal)
 
     other = await service.prepare(AgentRequest(message="other"), principal=_principal("bob"))
     await first.lease.release()
@@ -219,8 +221,10 @@ async def test_token_budget_charges_model_usage_and_recovers_after_window(
         token_budget=budget,
     )
     await service.invoke(AgentRequest(message="first"), principal=_principal("alice"))
+    agent_request = AgentRequest(message="blocked")
+    principal = _principal("alice")
     with pytest.raises(QuotaExceededError) as denied:
-        await service.prepare(AgentRequest(message="blocked"), principal=_principal("alice"))
+        await service.prepare(agent_request, principal=principal)
     assert denied.value.retry_after_seconds == 10
     assert agent.calls == 1
 
@@ -240,10 +244,14 @@ async def test_failed_run_usage_is_charged_to_the_budget(
 
     monkeypatch.setattr(main_graph, "build_agent", lambda _: FailingUsageAgent())
     service = AgentService(_jwt_settings(user_token_budget=4))
+    agent_request = AgentRequest(message="fail")
+    principal = _principal("alice")
     with pytest.raises(AgentExecutionError):
-        await service.invoke(AgentRequest(message="fail"), principal=_principal("alice"))
+        await service.invoke(agent_request, principal=principal)
+    agent_request = AgentRequest(message="blocked")
+    principal = _principal("alice")
     with pytest.raises(QuotaExceededError):
-        await service.prepare(AgentRequest(message="blocked"), principal=_principal("alice"))
+        await service.prepare(agent_request, principal=principal)
 
 
 @pytest.mark.anyio
@@ -270,8 +278,10 @@ async def test_cancelled_run_usage_is_charged_to_the_budget(
     await agent.started.wait()
     await events.aclose()
 
+    agent_request = AgentRequest(message="blocked")
+    principal = _principal("alice")
     with pytest.raises(QuotaExceededError):
-        await service.prepare(AgentRequest(message="blocked"), principal=_principal("alice"))
+        await service.prepare(agent_request, principal=principal)
 
 
 def test_quota_error_has_stable_http_status_and_retry_after() -> None:

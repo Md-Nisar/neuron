@@ -113,8 +113,9 @@ async def test_a_purge_stopped_half_way_completes_on_retry(
     ) == [("deleting", True)]
     assert await _jobs(db) == [("purge_knowledge_base", {"kb_id": str(kb)})]
     crashing = _Crashing(ingestor.blobs, 2, after=after)
+    purger = Purger(ingestor.connect, crashing)  # type: ignore[arg-type]
     with pytest.raises(OSError):
-        await Purger(ingestor.connect, crashing).purge_base(kb)  # type: ignore[arg-type]
+        await purger.purge_base(kb)
     left = await _left(db, tmp_path)
     # The others were purged past the failure; the base waits for the retry.
     assert (left["bases"], left["documents"], left["files"]) == (1, 1, 1 - after)

@@ -30,8 +30,9 @@ async def test_tool_failure_isolation_middleware_passes_through_app_errors() -> 
     async def denied_handler(request: object) -> ToolMessage:
         raise ToolExecutionError("tool 'calculator' exceeded 1s timeout")
 
+    fake_request = _FakeRequest("calculator")
     with pytest.raises(ToolExecutionError):
-        await middleware.awrap_tool_call(_FakeRequest("calculator"), denied_handler)
+        await middleware.awrap_tool_call(fake_request, denied_handler)
 
 
 async def test_tool_failure_isolation_middleware_wraps_unexpected_exceptions() -> None:
@@ -40,5 +41,6 @@ async def test_tool_failure_isolation_middleware_wraps_unexpected_exceptions() -
     async def broken_handler(request: object) -> ToolMessage:
         raise RuntimeError("boom")
 
+    fake_request = _FakeRequest("calculator")
     with pytest.raises(ToolExecutionError):
-        await middleware.awrap_tool_call(_FakeRequest("calculator"), broken_handler)
+        await middleware.awrap_tool_call(fake_request, broken_handler)

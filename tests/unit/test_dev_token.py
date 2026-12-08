@@ -93,8 +93,9 @@ def test_setup_creates_a_private_key_once_and_a_stable_jwks(tmp_path: Path) -> N
 def test_jwks_server_serves_only_the_jwks(served: str) -> None:
     with urllib.request.urlopen(served) as response:  # noqa: S310 - loopback test server
         assert "keys" in json.load(response)
+    key_url = served.replace("jwks.json", "jwt-private.pem")
     with pytest.raises(urllib.error.HTTPError) as excinfo:
-        urllib.request.urlopen(served.replace("jwks.json", "jwt-private.pem"))  # noqa: S310
+        urllib.request.urlopen(key_url)  # noqa: S310
     assert excinfo.value.code == 404
 
 
