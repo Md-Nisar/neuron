@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MedGemma 2 (4B) — local CPU demo</title>
+<style>
+  :root { --bg:#f6f5f2; --ink:#1d1d1b; --muted:#6b6a66; --line:#dddad3; --you:#e8eef7; --bot:#ffffff; --accent:#2f6f5e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; background:#fff; }
+  header h1 { margin:0; font-size:18px; }
+  header span { color:var(--muted); font-size:13px; }
+  #log { max-width:860px; margin:0 auto; padding:20px 24px 120px; display:flex; flex-direction:column; gap:14px; }
+  .msg { padding:12px 16px; border-radius:12px; border:1px solid var(--line); white-space:pre-wrap; }
+  .you { background:var(--you); align-self:flex-end; max-width:80%; }
+  .bot { background:var(--bot); }
+  .you img { display:block; max-width:260px; border-radius:8px; margin-bottom:8px; }
+  .meta { color:var(--muted); font-size:12px; margin-top:6px; }
+  form { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); padding:12px 24px; }
+  .row { max-width:860px; margin:0 auto; display:flex; gap:10px; }
+  input[type=text] { flex:1; padding:10px 12px; font-size:16px; border:1px solid var(--line); border-radius:8px; }
+  button { padding:10px 18px; font-size:16px; border:0; border-radius:8px; background:var(--accent); color:#fff; }
+  .note { color:var(--muted); font-size:12px; text-align:center; margin-top:6px; }
+</style>
+</head>
+<body>
+<header><h1>MedGemma 2 (4B) · running locally on 4 CPU cores</h1><span>Q4_K_M GGUF · llama.cpp · no GPU</span></header>
+<div id="log"></div>
+<form id="f">
+  <div class="row"><input id="q" type="text" placeholder="Ask a medical question…" autocomplete="off"><button>Send</button></div>
+  <div class="note">Research demo only. Not for clinical decisions.</div>
+</form>
+<script>
+const log = document.getElementById("log");
+let pendingImage = null; // data URL attached to the next question
+window.attachImage = (url) => { pendingImage = url; };
+window.done = 0;
+
+function add(cls, html) {
+  const d = document.createElement("div");
+  d.className = "msg " + cls; d.innerHTML = html; log.appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight); return d;
+}
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = document.getElementById("q"); const text = q.value.trim(); if (!text) return; q.value = "";
+  const content = pendingImage
+    ? [{ type: "image_url", image_url: { url: pendingImage } }, { type: "text", text }]
+    : text;
+  add("you", (pendingImage ? `<img src="${pendingImage}" alt="attached image">` : "") + esc(text));
+  pendingImage = null;
+  const bot = add("bot", "<em>thinking…</em>");
+  const t0 = performance.now(); let first = 0, n = 0, out = "";
+  const res = await fetch("http://127.0.0.1:8080/v1/chat/completions", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "medgemma-2-e4b", stream: true, max_tokens: 600, temperature: 0.2,
+      messages: [{ role: "user", content }] }),
+  });
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n"); buf = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
+      const delta = JSON.parse(line.slice(6)).choices[0].delta.content || "";
+      if (delta) { if (!first) first = performance.now(); n++; out += delta;
+        bot.innerHTML = esc(out).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+        window.scrollTo(0, document.body.scrollHeight); }
+    }
+  }
+  const total = (performance.now() - t0) / 1000, gen = (performance.now() - first) / 1000;
+  const m = document.createElement("div"); m.className = "meta";
+  m.textContent = `first token ${((first - t0) / 1000).toFixed(1)}s · ${n} chunks in ${gen.toFixed(1)}s (~${(n / gen).toFixed(1)}/s) · total ${total.toFixed(1)}s`;
+  bot.appendChild(m); window.scrollTo(0, document.body.scrollHeight); window.done++;
+});
+</script>
+</body>
+</html>
