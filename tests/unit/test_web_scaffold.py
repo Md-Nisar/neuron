@@ -86,7 +86,7 @@ def test_ci_installs_from_the_lockfile_and_runs_every_gate() -> None:
 
     assert job["defaults"]["run"]["working-directory"] == "web"
     assert job["permissions"] == {"contents": "read"}
-    assert commands[0] == "npm ci"
+    assert commands[0] == "npm ci --ignore-scripts"
     for gate in ("format:check", "lint", "typecheck", "build", "audit"):
         assert any(gate in command for command in commands), gate
     assert "npm test" in commands

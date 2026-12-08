@@ -28,11 +28,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv python install 3.13
-      - run: uv sync
-      - run: uv run python -m ruff format --check src tests
-      - run: uv run python -m ruff check src tests
-      - run: uv run python -m mypy src scripts/dev_token.py scripts/validate_observability.py scripts/flow_report.py tests/conftest.py tests/graph tests/resilience tests/e2e tests/evals
-      - run: uv run python -m pytest tests/unit tests/graph tests/security tests/resilience tests/e2e tests/evals
+      - run: uv sync --locked
+      - run: uv run --locked python -m ruff format --check src tests
+      - run: uv run --locked python -m ruff check src tests
+      - run: uv run --locked python -m mypy src scripts/dev_token.py scripts/validate_observability.py scripts/flow_report.py tests/conftest.py tests/graph tests/resilience tests/e2e tests/evals
+      - run: uv run --locked python -m pytest tests/unit tests/graph tests/security tests/resilience tests/e2e tests/evals
       # The dependency audit is platform-independent and `make` isn't on Windows runners.
       - if: runner.os == 'Linux'
         run: make security
@@ -56,7 +56,7 @@ jobs:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
@@ -83,7 +83,7 @@ jobs:
           node-version-file: keycloak-theme/.nvmrc
           cache: npm
           cache-dependency-path: keycloak-theme/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
@@ -103,15 +103,15 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv python install 3.13
-      - run: uv sync
+      - run: uv sync --locked
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: web
-      - run: npx playwright install --with-deps chromium
+      - run: node_modules/.bin/playwright install --with-deps chromium
         working-directory: web
       - run: npm run e2e
         working-directory: web
@@ -119,7 +119,7 @@ jobs:
           CI: "true"
       # A report, not a gate: which flows have API and browser end-to-end tests. Always exits 0.
       - if: always()
-        run: uv run python scripts/flow_report.py
+        run: uv run --locked python scripts/flow_report.py
 
   # The knowledge flow in the browser (RAG-06.01): the same stand-ins as `web-e2e`, with the API on
   # Postgres (pgvector, the reference stack's roles), `setup` and the ingestion worker. The fake

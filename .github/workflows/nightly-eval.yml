@@ -150,7 +150,7 @@ jobs:
       - if: steps.provider.outputs.configured == 'true'
         run: |
           uv python install 3.13
-          uv sync
+          uv sync --locked
       - name: Run the live evals
         if: steps.provider.outputs.configured == 'true'
         env:
@@ -181,7 +181,7 @@ jobs:
           # a warning, so that a red run always means a failed gate. A gate failure outranks
           # inconclusive, so a run with both still fails.
           status=0
-          uv run neuron-eval compare "$baseline" report.json > comparison.json || status=$?
+          uv run --locked neuron-eval compare "$baseline" report.json > comparison.json || status=$?
           cat comparison.json
           if [ "$status" -eq 2 ]; then
             errors=$(jq -r '.infrastructure_errors | length' comparison.json)

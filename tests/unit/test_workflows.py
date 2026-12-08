@@ -148,6 +148,59 @@ def test_the_pin_check_rejects_tag_and_branch_references() -> None:
     assert not _PINNED.match(f"uses: actions/checkout@{sha}")
 
 
+_SEGMENT = re.compile(r"&&|\|\||[;|]")
+_UV_INSTALL = re.compile(r"\buv\b(?:\s+\S+)*?\s+(sync|run)\b")
+_NPM_CI = re.compile(r"\bnpm\s+ci\b")
+_UNLOCKED = re.compile(r"\buvx\b|\buv\s+(tool|pip)\b|\bnpx\b|\bnpm\s+(i|install|exec)\b")
+
+
+def _install_problems(text: str) -> list[str]:
+    """Commands that could resolve past the lockfile or run dependencies' install scripts (#726)."""
+    problems = []
+    for line in text.replace("\\\n", " ").splitlines():
+        for segment in _SEGMENT.split(re.sub(r"(^|\s)#.*", "", line)):
+            words = segment.split()
+            command = " ".join(words)
+            if (
+                (_UV_INSTALL.search(command) and "--locked" not in words)
+                or (_NPM_CI.search(command) and "--ignore-scripts" not in words)
+                or _UNLOCKED.search(command)
+            ):
+                problems.append(command)
+    return problems
+
+
+def test_workflows_install_only_from_the_lockfiles_without_install_scripts() -> None:
+    paths = sorted(WORKFLOWS.glob("*.y*ml"))
+    assert paths
+    for path in paths:
+        assert _install_problems(path.read_text("utf-8")) == [], path.name
+
+
+def test_the_install_check_rejects_unlocked_and_scripted_installs() -> None:
+    bad = [
+        "uv sync",
+        "uv  run pytest",
+        "uv --directory x sync",
+        "uv sync && echo --locked",
+        "npm ci",
+        "npx playwright install",
+        "npx",
+        "uvx ruff",
+        "uv pip install x",
+        "uv tool run x",
+        "npm install",
+        "npm i x",
+        "npm exec x",
+    ]
+    for command in bad:
+        assert _install_problems(f"- run: {command}"), command
+    good = (
+        "uv sync --locked\nuv run \\\n  --locked pytest\nnpm ci --ignore-scripts\n# `uv sync` ran"
+    )
+    assert _install_problems(good) == []
+
+
 def test_dependabot_covers_four_ecosystems_weekly_grouped_with_cooldown() -> None:
     config = yaml.safe_load(Path(".github/dependabot.yml").read_text("utf-8"))
     assert config["version"] == 2
