@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Dependencies: minor and patch npm updates for the web app and the Keycloak theme (lucide-react 1.83.0, tailwind-merge 3.7.1, @vitejs/plugin-react 6.3.0, vitest 5.1.2, prettier 3.10.1, axe-core 4.14.1, type packages; in `web/` also eslint 10.16.0, typescript-eslint 8.74.0 and @playwright/test 1.65.1). From Dependabot's #697 and #698, without Tailwind 4.3.5 (its wasm package bundles dependencies, which the lockfile check refuses), vite 8.4.0 (it adds a dependency first published 24 days ago) and the major versions (TypeScript 7, jsdom 31, jest-dom 8, i18next 27, react-i18next 18).
+
 Dependencies: `filelock` 4.2.4 to 4.3.3 and `lxml-html-clean` 0.4.6 to 0.4.7, for advisories `pip-audit` reports against the old versions (30 filelock CVEs, CVE-2026-141555 for lxml-html-clean).
 
 Dependencies: the web app's `minimatch` override moves from 11.0.3 to 11.0.10, for GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate). It is used only by build and lint tooling and is not bundled into the app.
