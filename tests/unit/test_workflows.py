@@ -148,6 +148,39 @@ def test_the_pin_check_rejects_tag_and_branch_references() -> None:
     assert not _PINNED.match(f"uses: actions/checkout@{sha}")
 
 
+def _install_problems(lines: list[str]) -> list[str]:
+    """Commands that could resolve past the lockfile or run dependencies' install scripts (#726)."""
+    problems = []
+    for line in lines:
+        command = line.strip()
+        if command.startswith("#"):
+            continue
+        if re.search(r"\buv (sync|run)\b", command) and "--locked" not in command:
+            problems.append(command)
+        if "npm ci" in command and "--ignore-scripts" not in command:
+            problems.append(command)
+        if re.search(r"\bnpx ", command):
+            problems.append(command)
+    return problems
+
+
+def test_workflows_install_only_from_the_lockfiles_without_install_scripts() -> None:
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        assert _install_problems(path.read_text("utf-8").splitlines()) == [], path.name
+
+
+def test_the_install_check_rejects_unlocked_and_scripted_installs() -> None:
+    assert _install_problems(["- run: uv sync", "uv run pytest", "- run: npm ci"]) == [
+        "- run: uv sync",
+        "uv run pytest",
+        "- run: npm ci",
+    ]
+    assert _install_problems(["- run: npx playwright install"]) == ["- run: npx playwright install"]
+    assert (
+        _install_problems(["uv sync --locked", "npm ci --ignore-scripts", "# `uv sync` ran"]) == []
+    )
+
+
 def test_dependabot_covers_four_ecosystems_weekly_grouped_with_cooldown() -> None:
     config = yaml.safe_load(Path(".github/dependabot.yml").read_text("utf-8"))
     assert config["version"] == 2

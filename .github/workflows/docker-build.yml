@@ -40,9 +40,9 @@ jobs:
         run: docker run --rm --entrypoint python neuron-test -c "import neuron_agent, neuron_agent.api.main; from neuron_agent.prompts.loader import load_prompt; assert load_prompt('system/main.md'); print(neuron_agent.__version__)"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: uv python install 3.13
-      - run: uv sync
+      - run: uv sync --locked
       - name: Image layout test
-        run: uv run python -m pytest tests/integration/test_image_layout.py -m docker -rs
+        run: uv run --locked python -m pytest tests/integration/test_image_layout.py -m docker -rs
       # A lockfile that no longer matches pyproject.toml must fail the build (uv sync --locked).
       - name: Build fails on a stale uv.lock
         run: |

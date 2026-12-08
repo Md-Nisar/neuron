@@ -20,16 +20,16 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: |
           uv python install 3.13
-          uv sync
+          uv sync --locked
       # No continue-on-error: a mutmut crash (nonzero exit) must fail the job. Surviving mutants
       # do not change the exit code (mutmut exits 0), so they stay report-only.
       - name: Run mutation testing on security/ and tools/
-        run: uv run --with "mutmut==3.8.0" mutmut run
+        run: uv run --locked --with "mutmut==3.8.0" mutmut run
       - name: Summarize mutants
         if: always()
         run: |
-          uv run --with "mutmut==3.8.0" mutmut results --all true > mutmut-results.txt || true
-          if uv run --with "mutmut==3.8.0" mutmut export-cicd-stats && test -f mutants/mutmut-cicd-stats.json; then
+          uv run --locked --with "mutmut==3.8.0" mutmut results --all true > mutmut-results.txt || true
+          if uv run --locked --with "mutmut==3.8.0" mutmut export-cicd-stats && test -f mutants/mutmut-cicd-stats.json; then
             python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           s = json.load(open("mutants/mutmut-cicd-stats.json"))
