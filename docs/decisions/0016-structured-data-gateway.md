@@ -43,6 +43,8 @@ per-question accuracy 81.0%, wrong answers 4.2%, correct refusals 92.2% and S3 z
 first two conditions still wait for a hosted deployment, so the gateway is not released. See
 [`docs/releases/data-gateway-v1-gate/b8-d38-record.md`](../releases/data-gateway-v1-gate/b8-d38-record.md).
 
+No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
+
 Amendment accepted (2026-12-07, owner approval, D39; DG-04.04, #716): promoting a reviewed
 `ask` answer into a verified query, with Git as the only approval path. See "Amendment:
 promoting a reviewed answer into a verified query" below.

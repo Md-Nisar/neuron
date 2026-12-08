@@ -9,7 +9,7 @@ asking user's own database role, as ADR 0016 sets out
 **Verdict: not released. The feature stays off by default and experimental.**
 
 - **B8 thresholds:** under D38's targets, **met** by the baseline on Nemotron 3 Ultra (2026-12-08, below). Every security count was zero.
-- **Gate 1:** its third condition (B8 on the deployment's model) is now met. The first two need a hosted deployment, which does not exist, so the gateway is still not released.
+- **Gate 1:** its third condition (B8 on the deployment's model) is now met. The first two need a hosted deployment, and none is planned (D43, below), so the gateway is not released.
 
 As the story requires when a threshold or condition is missed, nothing turns the feature on. It
 stays off until `APP_DATA_GATEWAY_URL` is set, and the docs call it experimental
@@ -35,6 +35,8 @@ correct refusals 92.2% [84.8, 96.2] and S3 zero, on all 469 units with no errors
 Super, run beside it as a second data point, missed (56.0%, 7.1%, 93.3%). A Kimi K3.1 Pro run
 stopped at 453 units when NVIDIA stopped serving it. Full record, misses and owner decisions
 D40 to D42: [`b8-d38-record.md`](data-gateway-v1-gate/b8-d38-record.md).
+
+**D43 (2026-12-08).** No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
 
 ## B8 on Acme, per model
 

@@ -1,6 +1,6 @@
 # Neuron Data Gateway backlog (structured data questions)
 
-Status: **In progress**, updated 2026-12-06. DG-E00 is done; every DG-E01 story is implemented, and the gateway stays off by default and experimental ([release record](../releases/data-gateway-v1-release-verification.md), signed off, D34). The deployment model is Nemotron on NVIDIA's free tier (D36); Acme's set is at freeze 2 (D35). Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
+Status: **Built, not released**, updated 2026-12-08. DG-E00, DG-E01, DG-E03 and DG-E04 are done. Gate 1's B8 is met under D38, but no hosted deployment is planned (D43), so the gateway stays off by default and experimental ([release record](../releases/data-gateway-v1-release-verification.md), signed off, D34). The deployment model is Nemotron on NVIDIA's free tier (D36); Acme's set is at freeze 2 (D35). Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
