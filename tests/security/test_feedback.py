@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -251,14 +251,14 @@ def test_retention_removes_the_ratings_of_the_threads_it_prunes(
 @pytest.fixture
 def captured(
     monkeypatch: pytest.MonkeyPatch,
-) -> Iterator[tuple[InMemorySpanExporter, InMemoryMetricReader]]:
+) -> tuple[InMemorySpanExporter, InMemoryMetricReader]:
     exporter, reader = InMemorySpanExporter(), InMemoryMetricReader()
     tracer_provider = TracerProvider()
     tracer_provider.add_span_processor(SimpleSpanProcessor(exporter))
     meter_provider = MeterProvider(metric_readers=[reader], views=metrics.metric_views())
     monkeypatch.setattr(telemetry, "tracer", lambda: tracer_provider.get_tracer(__name__))
     monkeypatch.setattr(metrics, "_meter", lambda: meter_provider.get_meter(__name__))
-    yield exporter, reader
+    return exporter, reader
 
 
 def test_a_rating_is_counted_once_by_score_and_reason_and_leaks_nothing(

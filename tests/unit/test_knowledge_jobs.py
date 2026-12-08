@@ -202,8 +202,10 @@ async def test_a_purge_parses_its_argument_and_raises_the_class_only() -> None:
     key = uuid.uuid4()
     await worker._purge(purges.purge, str(key))
     assert purges.calls == [key]
+    failing = _Purges(OSError("/blobs/ab/cd: permission denied"))
+    blob_key = str(key)
     with pytest.raises(worker.PurgeError) as caught:
-        await worker._purge(_Purges(OSError("/blobs/ab/cd: permission denied")).purge, str(key))
+        await worker._purge(failing.purge, blob_key)
     assert (str(caught.value), caught.value.__cause__) == ("OSError", None)
 
 
@@ -426,12 +428,14 @@ async def test_a_refused_base_fails_the_reindex_without_a_retry() -> None:
 async def test_a_reindex_job_fails_the_reindex_on_its_last_attempt_only() -> None:
     reindexer = _Reindexer(RuntimeError("secret chunk text"))
     task = _reindex_task(reindexer)
+    first_try, job_id = _context(0), str(uuid.uuid4())
     with pytest.raises(worker.ReindexError) as caught:
-        await task(_context(0), str(uuid.uuid4()))
+        await task(first_try, job_id)
     assert reindexer.failed == []
     assert str(caught.value) == "RuntimeError"  # the class only, never the message
+    last_try, job_id = _context(worker.MAX_ATTEMPTS - 1), str(uuid.uuid4())
     with pytest.raises(worker.ReindexError):
-        await task(_context(worker.MAX_ATTEMPTS - 1), str(uuid.uuid4()))
+        await task(last_try, job_id)
     assert reindexer.failed == ["reindex_failed"]
     # A malformed argument is dropped, not retried.
     await task(_context(0), "not-a-uuid")

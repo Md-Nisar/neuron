@@ -76,8 +76,9 @@ def test_invalid_specs_are_refused(spec: Any) -> None:
 
 
 def test_duplicate_names_are_refused() -> None:
+    specs = [ToolSpec(calculator, "tools:calculator"), ToolSpec(calculator, None)]
     with pytest.raises(ValueError, match="duplicate"):
-        ToolRegistry([ToolSpec(calculator, "tools:calculator"), ToolSpec(calculator, None)])
+        ToolRegistry(specs)
 
 
 def test_a_mutating_tool_gets_an_approval_gate_and_a_read_tool_does_not() -> None:

@@ -172,8 +172,9 @@ async def test_bola_denial_is_audited_once_without_identity_or_network_data() ->
 
 
 async def test_history_without_persistence_is_not_found() -> None:
+    service, thread_id = _service("none"), str(uuid.uuid4())
     with pytest.raises(ThreadNotFoundError):
-        await _service("none").get_history(str(uuid.uuid4()), None, limit=10, offset=0)
+        await service.get_history(thread_id, None, limit=10, offset=0)
 
 
 # --- delete -----------------------------------------------------------------------

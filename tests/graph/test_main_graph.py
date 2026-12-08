@@ -286,8 +286,9 @@ async def test_failed_run_does_not_commit_user_message(echo_agent: Any) -> None:
     compiled = build_graph(Settings(env="test"), checkpointer=InMemorySaver())
     config = {"configurable": {"thread_id": "thread-1"}}
     echo_agent.fail_next = True
+    state = {**_state(), "messages": [], "user_message": "lost"}
     with pytest.raises(AgentExecutionError):
-        await compiled.ainvoke({**_state(), "messages": [], "user_message": "lost"}, config=config)
+        await compiled.ainvoke(state, config=config)
 
     snapshot = await compiled.aget_state(config)
     assert snapshot.values["messages"] == []

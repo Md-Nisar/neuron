@@ -8,7 +8,7 @@ strings are found in the API responses, so the search can see them.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -32,14 +32,14 @@ _SUBJECT = "raw-subject-leak-check-2291"
 @pytest.fixture
 def captured(
     monkeypatch: pytest.MonkeyPatch,
-) -> Iterator[tuple[InMemorySpanExporter, InMemoryMetricReader]]:
+) -> tuple[InMemorySpanExporter, InMemoryMetricReader]:
     exporter, reader = InMemorySpanExporter(), InMemoryMetricReader()
     tracer_provider = TracerProvider()
     tracer_provider.add_span_processor(SimpleSpanProcessor(exporter))
     meter_provider = MeterProvider(metric_readers=[reader], views=metrics.metric_views())
     monkeypatch.setattr(telemetry, "tracer", lambda: tracer_provider.get_tracer(__name__))
     monkeypatch.setattr(metrics, "_meter", lambda: meter_provider.get_meter(__name__))
-    yield exporter, reader
+    return exporter, reader
 
 
 def _metric_points(reader: InMemoryMetricReader, name: str) -> list[Any]:
