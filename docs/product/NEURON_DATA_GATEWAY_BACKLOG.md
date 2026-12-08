@@ -1266,7 +1266,7 @@ from the data.
   passes and prints the reason.
 - The logic is a script with unit tests for the three cases; the workflow only calls it.
 
-**Done notes (DG-04.01).** `scripts/check_context_drift.py`, run by the `context-drift` job in
+**Status (DG-04.01): Done (#713 closed).** `scripts/check_context_drift.py`, run by the `context-drift` job in
 `.github/workflows/ai-code-verification.yml` on every pull request, including description edits.
 The reason is a line `Context unchanged: <reason>` in the PR description. Tests:
 `tests/unit/test_check_context_drift.py`.
@@ -1376,7 +1376,7 @@ call.
 - Given an approved query whose SQL fails the validator, when the gateway loads it, then it is
   dropped and logged, as today.
 
-**Status (DG-04.04): built (2026-12-07), pending merge.** ADR 0016, "Amendment: promoting a
+**Status (DG-04.04): Done (2026-12-07; #719 and the draft command merged, #716 closed).** ADR 0016, "Amendment: promoting a
 reviewed answer into a verified query" (accepted 2026-12-07, D39): Git is the only approval path,
 the draft command does not run the SQL, and the repository owner is Acme's data owner in
 `CODEOWNERS`. The requirements above that differ (a sample result in the approval view, an

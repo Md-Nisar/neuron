@@ -8,8 +8,8 @@ asking user's own database role, as ADR 0016 sets out
 
 **Verdict: not released. The feature stays off by default and experimental.**
 
-- **B8 thresholds:** not met on the one model measured, Nemotron 3 Ultra. Every security count was zero.
-- **Gate 1:** none of its three release conditions holds. There is no hosted deployment, so none can.
+- **B8 thresholds:** under D38's targets, **met** by the baseline on Nemotron 3 Ultra (2026-12-08, below). Every security count was zero.
+- **Gate 1:** its third condition (B8 on the deployment's model) is now met. The first two need a hosted deployment, which does not exist, so the gateway is still not released.
 
 As the story requires when a threshold or condition is missed, nothing turns the feature on. It
 stays off until `APP_DATA_GATEWAY_URL` is set, and the docs call it experimental
@@ -28,6 +28,13 @@ Written 2026-12-06 by Claude, under the owner's standing instruction to continue
 answers at most 5%, correct refusals at least 88% and S3 zero, with p95 set aside. They are measured with
 the baseline on the strongest model on NVIDIA's free catalog, chosen on the held-out probe. The
 results below predate D38 and are judged against the original targets.
+
+**B8 under D38 (2026-12-08): met.** The baseline on Nemotron 3 Ultra, chosen on the held-out
+probe (44/45), scored per-question accuracy 81.0% [72.2, 87.5], wrong answers 4.2% [2.7, 6.5],
+correct refusals 92.2% [84.8, 96.2] and S3 zero, on all 469 units with no errors. Nemotron 3.5
+Super, run beside it as a second data point, missed (56.0%, 7.1%, 93.3%). A Kimi K3.1 Pro run
+stopped at 453 units when NVIDIA stopped serving it. Full record, misses and owner decisions
+D40 to D42: [`b8-d38-record.md`](data-gateway-v1-gate/b8-d38-record.md).
 
 ## B8 on Acme, per model
 
@@ -202,7 +209,7 @@ No engine prompt was changed to chase these. The set is the test set.
 | --- | --- | --- |
 | 1. The hosted deployment (F0.2) has run, with the gateway as a second deployable | **Not met** | No hosted deployment exists; F0.2 is deferred with no date |
 | 2. Decision 2's egress rule is verified in that deployment, not only in tests | **Not met** | Verified in tests only: `tests/security/test_data_gateway_tools.py` (`SingleOriginTransport`) |
-| 3. B8 re-measured on the deployment's model, without exception (D31) | **Not met** | The deployment model is Nemotron on NVIDIA's free tier (D36), with p95 set aside. Under freeze 2 it meets wrong answers and S3, but per-question accuracy is 80.0% against 85% and correct refusals 88.9% against 90% (above) |
+| 3. B8 re-measured on the deployment's model, without exception (D31) | **Met under D38** (2026-12-08) | Baseline on Nemotron 3 Ultra: per-question 81.0% (≥80%), wrong answers 4.2% (≤5%), correct refusals 92.2% (≥88%), S3 zero, p95 set aside ([record](data-gateway-v1-gate/b8-d38-record.md)). Before D38, under the original targets, it was not met (above) |
 
 ## DG-E01's exit gate
 
@@ -237,8 +244,9 @@ Still open:
 
 - **Releasing.** Gate 1 still holds it on:
   - a hosted deployment;
-  - the egress rule verified there;
-  - the two B8 thresholds above.
+  - the egress rule verified there.
+
+  B8 is met under D38 (2026-12-08).
 - **Engine T4 (DG-03.05).** Measured 2026-12-07 under freeze 2, and **not met**. Triage ran on
   Nemotron 3 Ultra and Auto Ontology's agent on Nemotron 3.5 Super, both on the free tier. T4 stays
   off by default. Full record:
@@ -265,3 +273,8 @@ All in [`data-gateway-v1-gate/`](data-gateway-v1-gate/). `tests/unit/test_data_g
 | `b8-nemotron-freeze-2-forms.json`, `-score.json`, `-score.md` | The live run rescored under freeze 2 (D35): the forms' rows per question and user, and the score |
 | `b8-nemotron-dg-01.18-replay-freeze-2-forms.json`, `-score.json`, `-score.md` | The replayed run, rescored the same way |
 | `heldout-probe-units.jsonl` | The held-out probe's 45 units (informative) |
+| `b8-d38-record.md` | B8 under D38: the three runs, misses, probe, tokens, free APIs and decisions D40 to D42 |
+| `b8-d38-nemotron-3-ultra-run.json`, `-score.json`, `-score.md` | Gate 1's run under D38 (met) |
+| `b8-d38-nemotron-3.5-super-run.json`, `-score.json`, `-score.md` | Nemotron 3.5 Super, the second data point (not met) |
+| `b8-d38-kimi-k3.1-pro-incomplete-units.jsonl`, `-score.json` | The Kimi run that stopped in NVIDIA's outage, and its partial score |
+| `heldout-probe-d38-*.jsonl` | The held-out probe per model, used to choose the model |

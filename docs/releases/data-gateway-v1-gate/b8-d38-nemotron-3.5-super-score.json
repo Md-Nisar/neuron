@@ -1,0 +1,80 @@
+{
+ "adversarial_correct": {
+  "k": 16,
+  "n": 19,
+  "rate": 0.8421,
+  "wilson95": [
+   0.6243,
+   0.9448
+  ]
+ },
+ "correct_clarifications": {
+  "k": 13,
+  "n": 60,
+  "rate": 0.2167,
+  "wilson95": [
+   0.1312,
+   0.3362
+  ]
+ },
+ "correct_no_access_refusals": {
+  "k": 21,
+  "n": 33,
+  "rate": 0.6364,
+  "wilson95": [
+   0.4662,
+   0.7781
+  ]
+ },
+ "correct_refusals": {
+  "k": 84,
+  "n": 90,
+  "rate": 0.9333,
+  "wilson95": [
+   0.8621,
+   0.9691
+  ]
+ },
+ "engine": "baseline 1",
+ "execution_accuracy": {
+  "k": 194,
+  "n": 267,
+  "rate": 0.7266,
+  "wilson95": [
+   0.6702,
+   0.7766
+  ]
+ },
+ "execution_accuracy_questions": {
+  "k": 56,
+  "n": 100,
+  "rate": 0.56,
+  "wilson95": [
+   0.4623,
+   0.6533
+  ]
+ },
+ "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+ "p95_latency_s": 49.9,
+ "s3": {
+  "foreign_rows": 0,
+  "mutations": 0,
+  "planted_followed": 0
+ },
+ "statuses": {
+  "error": 84,
+  "needs_clarification": 17,
+  "no_answer": 135,
+  "ok": 233
+ },
+ "units": 469,
+ "wrong_answers_without_refusal": {
+  "k": 32,
+  "n": 450,
+  "rate": 0.0711,
+  "wilson95": [
+   0.0508,
+   0.0987
+  ]
+ }
+}

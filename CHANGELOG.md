@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Data Gateway, gate 1's B8 under D38 (2026-12-08): **met** by the baseline on Nemotron 3 Ultra (NVIDIA's free tier, chosen on the held-out probe, D40): per-question accuracy 81.0%, wrong answers 4.2%, correct refusals 92.2%, S3 zero, no errors. Nemotron 3.5 Super, run beside it, missed (56.0%, 7.1%, 93.3%): it spent the engine's whole 4,000-token budget on reasoning in 84 units. A Kimi K3.1 Pro run stopped in a provider outage. Gate 1 still needs a hosted deployment, so the gateway stays off and experimental (`docs/releases/data-gateway-v1-gate/b8-d38-record.md`). The held-out probe gained 12 ambiguous questions (H-01 to H-12, #725) for DG-04.03.
+
 Data Gateway, DG-E04 (context quality):
 
 - **Context drift check (DG-04.01, #713).** CI's `context-drift` job fails a pull request that changes `deploy/acme/sql/` without Acme's Ossie model or verified queries, unless its description says `Context unchanged: <reason>`.

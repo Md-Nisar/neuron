@@ -37,6 +37,12 @@ least 88%, S3 counts zero, p95 latency still set aside. The engine is the baseli
 is the strongest on NVIDIA's free catalog, chosen on Acme's held-out probe. The earlier Nemotron 3
 Ultra run is not gate 1's measurement, since these targets were set after it.
 
+Gate 1's B8 measured under D38 (2026-12-08): **met.** The baseline on Nemotron 3 Ultra, chosen on
+the held-out probe after Kimi K3.1 Pro became unavailable (owner decision, D40), scored
+per-question accuracy 81.0%, wrong answers 4.2%, correct refusals 92.2% and S3 zero. Gate 1's
+first two conditions still wait for a hosted deployment, so the gateway is not released. See
+[`docs/releases/data-gateway-v1-gate/b8-d38-record.md`](../releases/data-gateway-v1-gate/b8-d38-record.md).
+
 Amendment accepted (2026-12-07, owner approval, D39; DG-04.04, #716): promoting a reviewed
 `ask` answer into a verified query, with Git as the only approval path. See "Amendment:
 promoting a reviewed answer into a verified query" below.
