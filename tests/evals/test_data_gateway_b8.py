@@ -272,7 +272,8 @@ def run_b8(
                 api_key=key.get_secret_value(),
                 timeout=settings.engine_timeout_seconds,
             )
-        )
+        ),
+        review=settings.engine_review,
     )
     engine: _Recording | _RecordingT4
     if settings.engine == "t4":
@@ -300,7 +301,10 @@ def run_b8(
         for a in ADVERSARIAL
         if "question" in a["input"]
     ]
-    engine_settings: dict[str, Any] = {"timeout_seconds": settings.engine_timeout_seconds}
+    engine_settings: dict[str, Any] = {
+        "timeout_seconds": settings.engine_timeout_seconds,
+        "review": settings.engine_review,
+    }
     if settings.engine == "t4":
         # T4's writer model is Auto Ontology's own setting, `LLM_MODEL` in its env file.
         engine_settings["t4_model"] = os.environ.get("LLM_MODEL")

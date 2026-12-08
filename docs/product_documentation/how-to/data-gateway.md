@@ -93,6 +93,7 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_AUDIT_READER_DSN` | `draft-verified` only: the audit database as `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()`. The server never reads it |
 | `APP_DATA_GATEWAY_ENGINE_BASE_URL`, `_ENGINE_MODEL`, `_ENGINE_TIMEOUT_SECONDS` | The OpenAI-compatible model behind `ask`. Unset: `ask` is `disabled`; verified queries still answer |
 | `APP_DATA_GATEWAY_ENGINE` | `baseline` (default) or `t4`, which adds Auto Ontology as the SQL writer (below) |
+| `APP_DATA_GATEWAY_ENGINE_REVIEW` | `false` (default). `true` adds one more engine call per proposed answer that keeps the SQL, corrects it or asks the user to clarify (DG-04.03). It can only narrow: corrected SQL passes every check, and a refusal or clarification is never reviewed. A call can then take two engine timeouts, so allow for that in `APP_DATA_GATEWAY_TIMEOUT_SECONDS`. Experimental: being measured on the held-out probe |
 | `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`, `_AUTO_ONTOLOGY_TIMEOUT_SECONDS` | Auto Ontology's Next.js gateway, an origin with no path (https in staging and production). Default timeout 300 s |
 
 Staging and production refuse to start without:

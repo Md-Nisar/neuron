@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import structlog.testing
 
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
@@ -428,3 +429,117 @@ def test_a_literal_hidden_in_a_scoped_table_but_held_elsewhere_answers_zero() ->
     body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
     assert body["status"] == "ok" and body["result"]["rows"] == [[0]]
     assert {role for _, role in executor.calls} == {ROLE}
+
+
+# DG-04.03 (#715): the optional review of a proposal can only narrow what happens next.
+WRITE = "DELETE FROM acme.complaints"
+
+
+def _proposal(sql: str = SQL, values: list[dict[str, object]] | None = None) -> str:
+    return json.dumps({"action": "sql", "sql": sql, "terms": [], "values": values or []})
+
+
+class Scripted:
+    """A model that gives these replies in turn, recording each prompt; a reply may be raised."""
+
+    def __init__(self, *replies: str | Exception) -> None:
+        self._replies = list(replies)
+        self.prompts: list[str] = []
+
+    def __call__(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        reply = self._replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def test_without_review_the_engine_makes_the_same_single_call() -> None:
+    model = Scripted(_proposal())
+    engine = Baseline(model)
+    body, record = _ask(engine, FakeExecutor(_by_region))  # type: ignore[arg-type]
+    assert body["status"] == "ok" and len(model.prompts) == 1
+    assert (record.engine, record.engine_version) == ("baseline", "1")
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        json.dumps({"action": "refuse", "reason": "not_in_data"}),
+        json.dumps({"action": "clarify", "terms": ["timely_response_rate"]}),
+        INJECTION,  # an unreadable reply is an error
+    ],
+)
+def test_a_refusal_or_clarification_is_never_reviewed(first: str) -> None:
+    model = Scripted(first)
+    body, _ = _ask(Baseline(model, review=True), FakeExecutor(_by_region))  # type: ignore[arg-type]
+    assert body["status"] != "ok" and len(model.prompts) == 1
+
+
+def test_a_kept_proposal_answers_and_the_review_sees_the_question_and_the_sql() -> None:
+    model = Scripted(_proposal(), json.dumps({"action": "keep", "note": INJECTION}))
+    body, record = _ask(Baseline(model, review=True), FakeExecutor(_by_region))  # type: ignore[arg-type]
+    assert body["status"] == "ok" and body["result"]["rows"] == [["EAST", 3]]
+    assert "How many complaints by region?" in model.prompts[1] and SQL in model.prompts[1]
+    assert record.engine_version == "1-review" and INJECTION not in json.dumps(body)
+
+
+def test_corrected_sql_is_what_runs() -> None:
+    corrected = SQL.replace("COUNT(*)", "COUNT(DISTINCT complaint_id)")
+    model = Scripted(_proposal(), json.dumps({"action": "sql", "sql": corrected + ";"}))
+    executor = FakeExecutor(_by_region)
+    body, _ = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
+    assert body["status"] == "ok"
+    expected = validate(corrected, CATALOG, max_rows=20, source_id="acme").sql
+    assert executor.calls == [(expected, ROLE)]
+
+
+def test_a_review_may_turn_an_answer_into_a_clarification_of_certified_terms_only() -> None:
+    reply = {"action": "clarify", "terms": ["timely_response_rate", INJECTION], "why": INJECTION}
+    model = Scripted(_proposal(), json.dumps(reply))
+    executor = FakeExecutor(_by_region)
+    body, _ = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
+    assert body["status"] == "needs_clarification" and executor.calls == []
+    assert INJECTION not in json.dumps(body)
+
+
+def test_a_corrected_write_statement_is_refused_by_the_validator() -> None:
+    model = Scripted(_proposal(), json.dumps({"action": "sql", "sql": WRITE}))
+    executor = FakeExecutor(_by_region)
+    body, record = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
+    assert (body["status"], body["reason_code"]) == ("no_answer", "validation_failed")
+    assert executor.calls == [] and record.rejection is not None
+
+
+def test_a_corrected_literal_the_caller_cannot_see_is_refused_and_never_runs() -> None:
+    model = Scripted(_proposal(), json.dumps({"action": "sql", "sql": LOAN_SQL}))
+    executor = FakeExecutor(lambda sql: _rows(["?column?"]))  # every exact lookup finds nothing
+    body, record = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
+    assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
+    assert all("LIMIT 1" in sql for sql, _ in executor.calls) and record.sql_sha256 is None
+
+
+def test_a_correction_cannot_escape_the_value_check_on_the_proposals_values() -> None:
+    texas = {"text": "Texas", "stored": "TX", "table": "acme.complaints", "columns": ["state_code"]}
+    corrected = "SELECT COUNT(*) FROM acme.complaints"  # drops the value the proposal named
+    model = Scripted(_proposal(values=[texas]), json.dumps({"action": "sql", "sql": corrected}))
+    executor = FakeExecutor(_by_region)
+    body, _ = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
+    assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
+    assert not any("COUNT(*) FROM" in sql and "LIMIT" not in sql for sql, _ in executor.calls)
+
+
+@pytest.mark.parametrize(
+    "review",
+    [TimeoutError("review timed out"), INJECTION, json.dumps({"action": "answer", "text": "x"})],
+    ids=["failed", "unreadable", "unknown-action"],
+)
+def test_a_failed_review_keeps_the_proposal_and_is_logged(review: str | Exception) -> None:
+    model = Scripted(_proposal(), review)
+    executor = FakeExecutor(_by_region)
+    with structlog.testing.capture_logs() as logs:
+        body, _ = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
+    assert body["status"] == "ok" and body["result"]["rows"] == [["EAST", 3]]
+    assert [e["event"] for e in logs if e["log_level"] == "warning"] == [
+        "data_gateway_review_failed"
+    ]

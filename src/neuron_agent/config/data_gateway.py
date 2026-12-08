@@ -72,6 +72,9 @@ class DataGatewaySettings(BaseSettings):
     engine_base_url: str | None = None
     engine_model: str | None = None
     engine_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    # One more call per proposal that keeps, corrects or turns it into a clarification
+    # (DG-04.03). Off by default: it is measured on the held-out probe before anyone turns it on.
+    engine_review: bool = False
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).
