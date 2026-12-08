@@ -90,9 +90,11 @@ async def test_postgres_statements_are_parameterised_and_owner_scoped() -> None:
     insert, select, by_thread, by_owner = pool.calls
     assert insert[0].endswith("ON CONFLICT DO NOTHING")
     assert insert[1] == ("alice", "t1", "it's a 'title'; DROP TABLE x")
-    assert "owner_key = %s" in select[0] and select[1] == ("alice", ["t1"])
+    assert "owner_key = %s" in select[0]
+    assert select[1] == ("alice", ["t1"])
     assert by_thread[1] == (["t1"],)
-    assert by_owner[0].endswith("WHERE owner_key = %s") and by_owner[1] == ("alice",)
+    assert by_owner[0].endswith("WHERE owner_key = %s")
+    assert by_owner[1] == ("alice",)
     assert all("DROP TABLE" not in query for query, _ in pool.calls)
 
 

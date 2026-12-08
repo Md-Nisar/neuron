@@ -175,7 +175,8 @@ def test_every_slo_has_multi_window_burn_rate_alerts(slo: str) -> None:
     recorded = {r["record"] for r in _rules() if "record" in r}
     for alert in mine:
         used = {token for token in alert["expr"].split() if token.startswith("neuron:")}
-        assert used and used <= recorded
+        assert used
+        assert used <= recorded
 
 
 def test_operations_documents_every_slo_and_alert_class() -> None:
@@ -272,7 +273,8 @@ def test_service_health_and_rejection_alerts_exist_with_the_documented_severity(
     }
     for alert in found.values():
         assert alert["annotations"]["summary"]
-        assert "slo" not in alert["labels"] and "error_type" not in alert["labels"]
+        assert "slo" not in alert["labels"]
+        assert "error_type" not in alert["labels"]
 
 
 def test_no_metrics_alert_fires_no_sooner_than_ten_minutes_after_the_last_push() -> None:
@@ -297,7 +299,8 @@ def test_not_ready_and_pool_alerts_read_the_new_gauges_for_five_minutes() -> Non
 def test_expired_leases_alert_takes_the_maximum_across_replicas() -> None:
     alert = _signal_alerts()["run_leases"]
     name = _prometheus_name(semconv.METRIC_RUN_LEASES_EXPIRED)
-    assert alert["expr"] == f"max({name}) > 0" and alert["for"] == "5m"
+    assert alert["expr"] == f"max({name}) > 0"
+    assert alert["for"] == "5m"
     assert "sum" not in alert["expr"]  # every replica reports the table-wide count
 
 
@@ -315,7 +318,8 @@ def test_knowledge_search_alerts_read_the_search_metrics_the_retriever_records()
     searches = _prometheus_name(semconv.METRIC_KNOWLEDGE_SEARCH_DURATION) + "_seconds"
     degraded = _prometheus_name(semconv.METRIC_KNOWLEDGE_SEARCH_DEGRADED) + "_total"
     errors = found["knowledge_search_errors"]["expr"]
-    assert f'{searches}_count{{neuron_outcome="error"}}' in errors and "> 0.05" in errors
+    assert f'{searches}_count{{neuron_outcome="error"}}' in errors
+    assert "> 0.05" in errors
     slow = found["knowledge_search_slow"]["expr"]
     assert f"rate({searches}_bucket[15m])" in slow
     # The threshold is a bucket bound, below the reranker's default timeout.
@@ -335,7 +339,8 @@ def test_knowledge_ingest_alert_compares_failed_with_finished_ingestions() -> No
     name = _prometheus_name(semconv.METRIC_KNOWLEDGE_INGEST_DURATION) + "_seconds_count"
     assert f'{name}{{neuron_outcome="failed"}}' in expr
     assert f'{name}{{neuron_outcome=~"ready|failed"}}' in expr  # not retries or skips
-    assert "> 0.25" in expr and "> 5" in expr
+    assert "> 0.25" in expr
+    assert "> 5" in expr
 
 
 def test_rejection_alerts_use_the_error_class_metric_and_real_error_codes() -> None:
@@ -345,7 +350,8 @@ def test_rejection_alerts_use_the_error_class_metric_and_real_error_codes() -> N
     for signal in ("thread_busy", "too_many_concurrent_runs"):
         expr = found[signal]["expr"]
         assert f'neuron_agent_errors_total{{error_type="{signal}"}}' in expr
-        assert 'http_route=~"/v1/.*"' in expr and "> 0.05" in expr
+        assert 'http_route=~"/v1/.*"' in expr
+        assert "> 0.05" in expr
         assert found[signal]["for"] == "15m"
 
 
@@ -367,7 +373,8 @@ def test_every_alert_runbook_link_resolves_to_a_heading_in_operations() -> None:
     }
     for alert in _alerts():
         file, _, anchor = alert["annotations"]["runbook_url"].partition("#")
-        assert file == "OPERATIONS.md" and anchor in anchors, alert["alert"]
+        assert file == "OPERATIONS.md", alert["alert"]
+        assert anchor in anchors, alert["alert"]
 
 
 def test_operations_and_security_describe_the_new_alerts() -> None:

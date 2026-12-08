@@ -43,7 +43,8 @@ class Clock:
 
 async def _reserve(budget: InMemoryRollingTokenBudget, key: str, tokens: int) -> BudgetReservation:
     decision = await budget.reserve(key, tokens)
-    assert decision.allowed and decision.reservation is not None
+    assert decision.allowed
+    assert decision.reservation is not None
     return decision.reservation
 
 

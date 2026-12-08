@@ -198,7 +198,8 @@ async def test_an_oversized_roles_claim_keeps_no_roles(claim: list[str], reason:
     assert len(dropped) == 1
     assert dropped[0]["reason"] == reason
     assert dropped[0]["count"] == len(set(claim))
-    assert "role-1" not in str(logs) and "r" * 257 not in str(logs)
+    assert "role-1" not in str(logs)
+    assert "r" * 257 not in str(logs)
 
 
 @pytest.mark.anyio

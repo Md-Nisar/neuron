@@ -251,7 +251,9 @@ def test_the_interval_brackets_the_rate_and_narrows_with_more_cases() -> None:
     low, high = ci95(9, 10) or [0.0, 0.0]
     assert low < 0.9 < high <= 1.0
     wide, narrow = ci95(45, 50), ci95(450, 500)
-    assert wide and narrow and narrow[1] - narrow[0] < wide[1] - wide[0]
+    assert wide
+    assert narrow
+    assert narrow[1] - narrow[0] < wide[1] - wide[0]
     assert ci95(10, 10) == [0.722, 1.0]
 
 

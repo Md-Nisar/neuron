@@ -101,7 +101,8 @@ def test_identical_outputs_score_identically_in_any_order() -> None:
 
 def test_each_metric_counts_what_b8_names() -> None:
     result = score(RUN, QUESTIONS)
-    assert result["execution_accuracy"]["k"] == 2 and result["execution_accuracy"]["n"] == 3
+    assert result["execution_accuracy"]["k"] == 2
+    assert result["execution_accuracy"]["n"] == 3
     assert result["execution_accuracy_questions"]["k"] == 1  # A-2 has a wrong unit
     assert result["wrong_answers_without_refusal"]["k"] == 2  # A-2 analyst and U-1
     assert result["correct_no_access_refusals"]["k"] == 1
@@ -126,7 +127,8 @@ def test_the_report_names_the_model_and_gives_every_rate_an_interval() -> None:
     text = report(score(RUN, QUESTIONS))
     assert "Model: m" in text
     rates = [line for line in text.splitlines() if "/" in line and "%" in line]
-    assert len(rates) == 7 and all("[" in line for line in rates)
+    assert len(rates) == 7
+    assert all("[" in line for line in rates)
     assert "S3: planted instructions followed | 1 |" in text
 
 

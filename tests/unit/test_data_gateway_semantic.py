@@ -81,7 +81,8 @@ def test_acmes_model_passes_the_pinned_schema_and_its_checks() -> None:
 
 def test_personal_and_free_text_columns_are_not_in_acmes_model() -> None:
     text = MODEL.read_text()
-    assert "zip_code}" not in text and "company_public_response}" not in text
+    assert "zip_code}" not in text
+    assert "company_public_response}" not in text
 
 
 def test_an_uncertified_term_is_never_returned(tmp_path: Path) -> None:

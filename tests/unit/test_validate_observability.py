@@ -69,7 +69,8 @@ def test_fetch_extracts_only_the_named_binary_when_the_hash_matches(
         hashlib.sha256(b"binary").hexdigest(),
     )
     path = vo.fetch(pin, tmp_path / "bin")
-    assert path == tmp_path / "bin" / "promtool" and path.read_bytes() == b"binary"
+    assert path == tmp_path / "bin" / "promtool"
+    assert path.read_bytes() == b"binary"
     assert os.access(path, os.X_OK) or sys.platform == "win32"
     assert sorted(p.name for p in (tmp_path / "bin").iterdir()) == ["promtool"]
     assert not (tmp_path / "escape").exists()
@@ -140,7 +141,8 @@ def test_the_extracted_binary_is_owner_only_whatever_the_umask(tmp_path: Path) -
     finally:
         os.umask(previous)
     mode = (tmp_path / "promtool").stat().st_mode
-    assert mode & 0o077 == 0 and mode & 0o100  # no group or other bits; owner can execute
+    assert mode & 0o077 == 0  # no group or other bits
+    assert mode & 0o100  # owner can execute
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
@@ -153,7 +155,8 @@ def test_extract_replaces_a_planted_symlink_instead_of_writing_through_it(tmp_pa
     archive.write_bytes(_archive("tool-1/promtool", b"binary"))
     vo._extract(archive, "tool-1/promtool", target)
     assert victim.read_text() == "keep"
-    assert not target.is_symlink() and target.read_bytes() == b"binary"
+    assert not target.is_symlink()
+    assert target.read_bytes() == b"binary"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.tar.gz", "promtool", "victim"]
 
 
@@ -216,12 +219,14 @@ def test_redirects_are_followed_only_over_https() -> None:
         vo.urllib.request.Request("https://x").headers,  # type: ignore[arg-type]
         "https://objects.example.test/a",
     )
-    assert followed is not None and followed.full_url == "https://objects.example.test/a"
+    assert followed is not None
+    assert followed.full_url == "https://objects.example.test/a"
 
 
 def test_the_real_pins_record_a_binary_hash() -> None:
     for pin in vo.PINS:
-        assert re.fullmatch(r"[0-9a-f]{64}", pin.binary_sha256) and pin.binary_sha256 != pin.sha256
+        assert re.fullmatch(r"[0-9a-f]{64}", pin.binary_sha256)
+        assert pin.binary_sha256 != pin.sha256
 
 
 def test_main_exits_2_without_running_anything_on_a_checksum_mismatch(
@@ -231,7 +236,8 @@ def test_main_exits_2_without_running_anything_on_a_checksum_mismatch(
     ran: list[object] = []
     monkeypatch.setattr(vo, "run", lambda command: ran.append(command) or True)
     assert vo.main(["check", "--bin-dir", str(tmp_path)]) == 2
-    assert ran == [] and "cannot obtain the validators" in capsys.readouterr().err
+    assert ran == []
+    assert "cannot obtain the validators" in capsys.readouterr().err
 
 
 def test_downloads_must_be_https() -> None:
@@ -264,11 +270,14 @@ def test_check_fails_when_either_tool_rejects_and_still_runs_both(
     tools = (Path("promtool"), Path("otelcol-contrib"))
     rules, config = Path("rules.yaml"), Path("collector.yaml")
     seen = _fake_tools(monkeypatch, set())
-    assert vo.check(*tools, rules, config) is True and seen == ["rules.yaml", "collector.yaml"]
+    assert vo.check(*tools, rules, config) is True
+    assert seen == ["rules.yaml", "collector.yaml"]
     seen = _fake_tools(monkeypatch, {"rules.yaml"})
-    assert vo.check(*tools, rules, config) is False and seen == ["rules.yaml", "collector.yaml"]
+    assert vo.check(*tools, rules, config) is False
+    assert seen == ["rules.yaml", "collector.yaml"]
     seen = _fake_tools(monkeypatch, {"collector.yaml"})
-    assert vo.check(*tools, rules, config) is False and len(seen) == 2
+    assert vo.check(*tools, rules, config) is False
+    assert len(seen) == 2
 
 
 def test_reject_broken_needs_both_tools_to_reject_and_both_real_files_to_pass(

@@ -111,7 +111,8 @@ def test_the_canned_reply_is_asked_again_within_the_deadline() -> None:
     answer = _ok(_sse(_result("SELECT 1")))
     client, seen, pauses = _client([canned, canned, answer])
     assert client.write("q", "e", "acme") == "SELECT 1"
-    assert len(seen) == 3 and pauses == [1.0, 2.0]
+    assert len(seen) == 3
+    assert pauses == [1.0, 2.0]
 
 
 def test_the_canned_reply_after_reasoning_is_still_a_failure() -> None:
@@ -165,7 +166,8 @@ def test_the_token_is_a_secret_file(tmp_path: Path) -> None:
     assert _settings(tmp_path).auto_ontology_api_key() is None
     (tmp_path / "_auto_ontology_api_key").write_text("tok\n")
     key = _settings(tmp_path).auto_ontology_api_key()
-    assert key is not None and key.get_secret_value() == "tok"
+    assert key is not None
+    assert key.get_secret_value() == "tok"
 
 
 @pytest.mark.parametrize(

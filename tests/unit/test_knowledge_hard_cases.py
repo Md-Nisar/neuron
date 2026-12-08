@@ -91,7 +91,8 @@ def test_answerable_categories_need_the_sources_their_category_names(
         key = ("document", "evidence") if case["category"] == "multi_hop" else ("document",)
         n = len({tuple(s[k] for k in key) for s in case["required_sources"]})
         if case["category"] == "unanswerable":
-            assert n == 0 and case["answer"] is None, case["id"]
+            assert n == 0, case["id"]
+            assert case["answer"] is None, case["id"]
         else:
             assert n >= least.get(case["category"], 1), case["id"]
             assert case["answer"] is not None or case.get("reference_answer"), case["id"]
@@ -100,7 +101,8 @@ def test_answerable_categories_need_the_sources_their_category_names(
 def test_a_follow_up_carries_its_earlier_turns(dataset: dict[str, Any]) -> None:
     for case in [c for c in dataset["cases"] if c["category"] == "follow_up"]:
         turns = case["turns"]
-        assert turns[0]["role"] == "user" and turns[-1]["role"] == "assistant", case["id"]
+        assert turns[0]["role"] == "user", case["id"]
+        assert turns[-1]["role"] == "assistant", case["id"]
         roles = [t["role"] for t in turns]
         assert all(a != b for a, b in zip(roles, roles[1:], strict=False)), case["id"]
         assert case["standalone"] != case["question"], case["id"]

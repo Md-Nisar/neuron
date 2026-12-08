@@ -266,11 +266,13 @@ def test_readiness_gauge_reports_one_then_zero_with_no_labels(
     assert not _reported(collected, semconv.METRIC_SERVICE_READY)  # nothing evaluated yet
     metrics.record_readiness(True)
     [point] = collected.points(semconv.METRIC_SERVICE_READY)
-    assert point.value == 1 and dict(point.attributes) == {}
+    assert point.value == 1
+    assert dict(point.attributes) == {}
     readiness[0] += 15
     metrics.record_readiness(False)
     [point] = collected.points(semconv.METRIC_SERVICE_READY)
-    assert point.value == 0 and dict(point.attributes) == {}
+    assert point.value == 0
+    assert dict(point.attributes) == {}
 
 
 def test_readiness_gauge_goes_quiet_when_the_last_evaluation_is_stale(
@@ -330,7 +332,8 @@ async def test_the_readiness_watcher_records_survives_errors_and_cancels_cleanly
     failures = [log for log in logs if log["event"] == "readiness_watch_failed"]
     assert [log["error_type"] for log in failures] == ["RuntimeError"]  # once per error type
     assert "down" not in str(failures)
-    assert metrics._last_ready is not None and metrics._last_ready[0] is True
+    assert metrics._last_ready is not None
+    assert metrics._last_ready[0] is True
 
 
 def test_the_lifespan_starts_the_watcher_and_stops_it_at_shutdown(
@@ -341,7 +344,8 @@ def test_the_lifespan_starts_the_watcher_and_stops_it_at_shutdown(
             if metrics._last_ready is not None:
                 break
             time.sleep(0.01)
-        assert metrics._last_ready is not None and metrics._last_ready[0] is True
+        assert metrics._last_ready is not None
+        assert metrics._last_ready[0] is True
         assert metrics._quiet_when is not None
     assert metrics._quiet_when is None  # cleared at shutdown
 
@@ -389,7 +393,8 @@ def test_configure_telemetry_runs_once_per_process(monkeypatch: pytest.MonkeyPat
 def test_each_process_has_its_own_service_instance_id() -> None:
     settings = Settings(env="test", otel_enabled=True)
     first, second = telemetry.build_telemetry(settings), telemetry.build_telemetry(settings)
-    assert first is not None and second is not None
+    assert first is not None
+    assert second is not None
     try:
         ids = {
             t.tracer_provider.resource.attributes[semconv.SERVICE_INSTANCE_ID]

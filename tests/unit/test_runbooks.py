@@ -38,7 +38,8 @@ def test_the_cli_commands_in_the_docs_exist() -> None:
 
 def test_the_runbooks_state_that_nothing_was_rehearsed_and_render_facts_are_assumed() -> None:
     section = OPERATIONS[OPERATIONS.index("## Runbooks") :]
-    assert "unrehearsed" in section and "assumption" in section
+    assert "unrehearsed" in section
+    assert "assumption" in section
     assert "has not been rehearsed" in section  # the restore drill
 
 

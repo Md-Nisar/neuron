@@ -34,7 +34,8 @@ def test_both_workflows_use_the_same_secret_name_and_no_second_key() -> None:
         text = (WORKFLOWS / name).read_text("utf-8")
         assert "secrets.NVIDIA_API_KEY" in text
         assert text.count("secrets.NVIDIA") == text.count("secrets.NVIDIA_API_KEY")
-        assert "echo $NVIDIA" not in text and 'echo "$NVIDIA' not in text
+        assert "echo $NVIDIA" not in text
+        assert 'echo "$NVIDIA' not in text
 
 
 def test_ai_review_skips_during_the_nightly_window() -> None:
@@ -83,7 +84,8 @@ def test_nightly_checks_the_model_before_the_evals_and_prints_only_a_status() ->
     # The model comes from the workflow's APP_DEFAULT_MODEL, never a second copy of its name.
     assert "APP_DEFAULT_MODEL" in script
     # The response body can name the account or model; only the status code is printed.
-    assert "-o /dev/null" in script and "%{http_code}" in script
+    assert "-o /dev/null" in script
+    assert "%{http_code}" in script
 
 
 def test_nightly_runs_every_suite_with_the_gated_ones_first() -> None:
@@ -166,7 +168,8 @@ def test_nothing_auto_merges() -> None:
         for token in forbidden:
             assert token not in text, f"{path.name} contains {token}"
     dependabot = Path(".github/dependabot.yml").read_text("utf-8").lower()
-    assert "auto-merge" not in dependabot and "automerge" not in dependabot
+    assert "auto-merge" not in dependabot
+    assert "automerge" not in dependabot
 
 
 def test_docker_build_workflow_only_builds() -> None:
@@ -179,7 +182,9 @@ def test_docker_build_workflow_only_builds() -> None:
     assert {"Dockerfile", ".dockerignore", "pyproject.toml", "uv.lock"} <= set(paths)
     job = workflow["jobs"]["docker-build"]
     assert job["timeout-minutes"] <= 20
-    assert "secrets." not in text and "docker login" not in text and "login-action" not in text
+    assert "secrets." not in text
+    assert "docker login" not in text
+    assert "login-action" not in text
     assert {"src/**", "tests/integration/test_image_layout.py"} <= set(paths)
     steps = job["steps"]
     named = {s["name"]: s for s in steps if "name" in s}
@@ -191,12 +196,18 @@ def test_docker_build_workflow_only_builds() -> None:
     assert re.findall(r'--build-arg "(\w+)=', text) == ["GIT_SHA", "VERSION"]
     smoke = named["Import smoke"]["run"]
     assert smoke.startswith("docker run --rm --entrypoint python neuron-test -c ")
-    assert "-e " not in smoke and "--env" not in smoke and "-v " not in smoke
+    assert "-e " not in smoke
+    assert "--env" not in smoke
+    assert "-v " not in smoke
     layout = named["Image layout test"]["run"]
-    assert "tests/integration/test_image_layout.py" in layout and "-m docker" in layout
+    assert "tests/integration/test_image_layout.py" in layout
+    assert "-m docker" in layout
     stale = named["Build fails on a stale uv.lock"]["run"]
-    assert "docker build" in stale and "exit 1" in stale and "needs to be updated" in stale
-    assert "docker push" not in text and "--push" not in text
+    assert "docker build" in stale
+    assert "exit 1" in stale
+    assert "needs to be updated" in stale
+    assert "docker push" not in text
+    assert "--push" not in text
 
 
 # --- image-publish.yml (issue #140, ADR 0008 decision 6) -------------------------------------
@@ -227,7 +238,8 @@ def test_image_publish_runs_only_on_pushes_to_main() -> None:
     assert _publish_jobs()["build-push"]["if"] == "github.ref == 'refs/heads/main'"
     # Pull requests are built, without a push, by docker-build.yml, which has no registry access.
     docker_build = (WORKFLOWS / "docker-build.yml").read_text("utf-8")
-    assert "pull_request" in docker_build and "packages:" not in docker_build
+    assert "pull_request" in docker_build
+    assert "packages:" not in docker_build
 
 
 def test_image_publish_permissions_are_per_job_and_minimal() -> None:
@@ -263,7 +275,8 @@ def test_image_publish_builds_with_provenance_and_sbom_and_no_secret_argument() 
         "GIT_SHA": "${{ github.sha }}",
         "VERSION": "${{ steps.version.outputs.value }}",
     }
-    assert "secret-files" not in build and "secrets" not in build
+    assert "secret-files" not in build
+    assert "secrets" not in build
     text = (WORKFLOWS / "image-publish.yml").read_text("utf-8")
     assert set(re.findall(r"secrets\.(\w+)", text)) == {"GITHUB_TOKEN"}
     assert _load("image-publish.yml")["env"] == {"IMAGE": "ghcr.io/md-nisar/neuron"}
@@ -282,8 +295,10 @@ def test_image_scan_fails_on_fixable_high_and_critical_and_on_a_database_failure
     assert "skip-setup-trivy" not in scan
     assert not [key for key in scan if key.startswith("skip")]
     text = (WORKFLOWS / "image-publish.yml").read_text("utf-8").lower()
-    assert "skip-db-update" not in text and "skip_db_update" not in text
-    assert "continue-on-error" not in text and "|| true" not in text
+    assert "skip-db-update" not in text
+    assert "skip_db_update" not in text
+    assert "continue-on-error" not in text
+    assert "|| true" not in text
     assert jobs["scan"]["needs"] == "build-push"
 
 
@@ -374,7 +389,8 @@ def test_ci_validates_alert_rules_and_collector_config_with_the_pinned_script() 
     job = workflow["jobs"]["observability-config"]
     assert workflow["permissions"] == {"contents": "read"}
     assert job["permissions"] == {"contents": "read"}
-    assert job["runs-on"] == "ubuntu-latest" and job["timeout-minutes"] <= 10
+    assert job["runs-on"] == "ubuntu-latest"
+    assert job["timeout-minutes"] <= 10
     assert "secrets." not in text
     runs = [step["run"] for step in job["steps"] if "run" in step]
     assert any("validate_observability.py check" in run for run in runs)
@@ -386,7 +402,8 @@ def test_ci_validates_alert_rules_and_collector_config_with_the_pinned_script() 
     typecheck = [
         s["run"] for s in workflow["jobs"]["checks"]["steps"] if "mypy" in s.get("run", "")
     ]
-    assert len(typecheck) == 1 and "scripts/validate_observability.py" in typecheck[0]
+    assert len(typecheck) == 1
+    assert "scripts/validate_observability.py" in typecheck[0]
 
 
 def test_typecheck_covers_the_typed_test_directories() -> None:
@@ -396,7 +413,8 @@ def test_typecheck_covers_the_typed_test_directories() -> None:
     ci = next(s["run"] for s in workflow["jobs"]["checks"]["steps"] if "mypy" in s.get("run", ""))
     make = Path("Makefile").read_text("utf-8").split("typecheck:\n", 1)[1].split("\n", 1)[0]
     for path in typed:
-        assert path in ci.split() and path in make.split(), path
+        assert path in ci.split(), path
+        assert path in make.split(), path
 
 
 def test_ai_review_never_checks_out_or_runs_pull_request_code() -> None:
@@ -408,7 +426,8 @@ def test_ai_review_never_checks_out_or_runs_pull_request_code() -> None:
     assert "github.event.pull_request.head.repo.full_name == github.repository" in job["if"]
     for step in job["steps"]:
         if step.get("uses", "").startswith("actions/checkout@"):
-            assert "ref" not in step["with"] and step["with"]["persist-credentials"] is False
+            assert "ref" not in step["with"]
+            assert step["with"]["persist-credentials"] is False
     runs = [step["run"] for step in job["steps"] if "run" in step]
     assert "python scripts/ai_review.py" in runs
     for run in runs:
@@ -433,7 +452,8 @@ def test_override_labels_count_only_when_an_admin_or_maintainer_applied_them() -
     for name in ("new-dependencies", "pr-hygiene"):
         job = verification["jobs"][name]
         # A skipped required check counts as passing, so these run even if the check fails.
-        assert job["needs"] == "override-labels" and job["if"] == "${{ !cancelled() }}"
+        assert job["needs"] == "override-labels"
+        assert job["if"] == "${{ !cancelled() }}"
     assert "needs.override-labels.outputs.large-pr" in text
     assert text.count("needs.override-labels.outputs.new-dependency") == 3
 

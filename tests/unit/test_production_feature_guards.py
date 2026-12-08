@@ -153,4 +153,5 @@ async def test_tools_that_need_approval_need_the_postgres_checkpointer(
         postgres_dsn=SecretStr("postgresql://app@db.example.test/neuron?sslmode=verify-full"),
     )
     registry = await build_registry(with_postgres)
-    assert registry is not None and [s.name for s in registry.mutating()] == ["mcp_units_do_it"]
+    assert registry is not None
+    assert [s.name for s in registry.mutating()] == ["mcp_units_do_it"]

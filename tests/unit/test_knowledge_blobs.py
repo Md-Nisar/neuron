@@ -80,7 +80,8 @@ async def test_keys_carry_no_user_path_and_stay_under_the_root(tmp_path: Path) -
     store = LocalBlobStore(root)
     # `put` has no name parameter at all; the upload's `../` name stays in the documents row.
     blob = await store.put(_chunks(b"secret"), max_bytes=_LIMIT)
-    assert ".." not in blob.key and "/" not in blob.key
+    assert ".." not in blob.key
+    assert "/" not in blob.key
     written = [p for p in tmp_path.rglob("*") if p.is_file()]
     assert written == [root / blob.key]
 

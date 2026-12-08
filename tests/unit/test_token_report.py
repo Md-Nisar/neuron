@@ -84,7 +84,8 @@ def test_report_has_counts_only(tmp_path: Path) -> None:
     assert token_report.main([str(tmp_path), "-o", str(out)]) == 0
     report = out.read_text(encoding="utf-8")
     assert MARKER not in report
-    assert "reply" not in report and "Look around" not in report
+    assert "reply" not in report
+    assert "Look around" not in report
     assert "not money" in report
     assert "Malformed lines skipped: 2" in report
     assert "| #162 | 3 |" in report

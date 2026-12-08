@@ -17,5 +17,6 @@ def test_the_committed_fixture_matches_the_generator() -> None:
 def test_most_cases_need_every_row_and_each_has_an_answer() -> None:
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     kinds = [case["kind"] for case in cases]
-    assert kinds.count("aggregate") == 6 and kinds.count("lookup") == 2
+    assert kinds.count("aggregate") == 6
+    assert kinds.count("lookup") == 2
     assert all(case["answers"] and all(case["answers"]) for case in cases)

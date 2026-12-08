@@ -33,12 +33,14 @@ def test_sources_name_the_database_and_expressions_carry_a_dialect() -> None:
     fields = [f for d in datasets for f in d["fields"]]
     for item in [*fields, *out["metrics"]]:  # type: ignore[misc]
         (dialect,) = item["expression"]["dialects"]
-        assert dialect["dialect"] == DIALECT and dialect["expression"]
+        assert dialect["dialect"] == DIALECT
+        assert dialect["expression"]
 
 
 def test_the_excluded_columns_stay_out() -> None:
     text = yaml.safe_dump(convert(_model(), "acme"))
-    assert "zip_code" not in text and "company_public_response" not in text
+    assert "zip_code" not in text
+    assert "company_public_response" not in text
 
 
 def test_a_source_that_is_not_schema_table_is_refused() -> None:
