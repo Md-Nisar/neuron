@@ -17,15 +17,15 @@ export function useScript(params: { olRecoveryCodesListId: string }) {
 
                     /* copy recovery codes  */
                     function copyRecoveryCodes() {
-                        var tmpTextarea = document.createElement("textarea");
                         var codes = document.querySelectorAll("#${olRecoveryCodesListId} li");
-                        for (i = 0; i < codes.length; i++) {
-                            tmpTextarea.value = tmpTextarea.value + codes[i].innerText + "\\n";
+                        var text = "";
+                        for (var i = 0; i < codes.length; i++) {
+                            text += codes[i].textContent + "\\n";
                         }
-                        document.body.appendChild(tmpTextarea);
-                        tmpTextarea.select();
-                        document.execCommand("copy");
-                        document.body.removeChild(tmpTextarea);
+                        // The Clipboard API exists only on HTTPS and localhost, where Keycloak runs.
+                        if (navigator.clipboard) {
+                            navigator.clipboard.writeText(text).catch(function () {});
+                        }
                     }
 
                     var copyButton = document.getElementById("copyRecoveryCodes");

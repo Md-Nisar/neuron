@@ -184,11 +184,14 @@ describe("login page: theme toggle", () => {
         // Following the OS (light), the first click must go to dark.
         await user.click(screen.getByRole("button", { name: "Switch to dark mode" }));
         expect(root).toHaveClass("dark");
+        // Native controls, scrollbars and autofill follow color-scheme, not the class.
+        expect(root.style.colorScheme).toBe("dark");
         expect(window.localStorage.getItem("isDarkMode")).toBe("dark");
 
         await user.click(screen.getByRole("button", { name: "Switch to light mode" }));
         expect(root).toHaveClass("light");
         expect(root).not.toHaveClass("dark");
+        expect(root.style.colorScheme).toBe("light");
         expect(window.localStorage.getItem("isDarkMode")).toBe("light");
     });
 
