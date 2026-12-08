@@ -2168,6 +2168,56 @@ so when they do not.
 
 **Definition of Done (additions).** Comparison recorded either way.
 
+### RAG-13.08 Cited corrections for false-premise questions
+
+- **Epic:** RAG-E13 · **Phase:** 6 · **Priority:** P1 · **Estimate:** 0.5 w · **Added:** by the owner, 2026-12-06
+- **Depends on:** RAG-08.01. Measured on 2026-12-05 (`docs/releases/rag-11.05-plan-prototype.md`):
+  Ultra abstained on 16 of 20 unanswerable cases asked, and all four misses were false premises.
+  Three answers corrected the premise and cited the passage that shows it ("the AI RMF Core has
+  four functions, not five"), which the eval counts as a failure, and prompt rule 15 asks to
+  answer them as "not in your documents", which drops the citations. One (security.txt
+  "priority") took the order of `Contact` fields for a report's priority.
+
+**Story.** As a user, when my question assumes something my documents contradict, I want the
+assistant to say so and show me the passage, not just say the documents do not have it.
+
+**Requirements**
+- Dataset 2.1.0 tags the unanswerable cases whose premise the documents contradict
+  (`question_type: false_premise`) with the correcting fact, its source and a quote.
+- On those cases the eval passes an answer that abstains, or that states the correction and
+  cites its source; every other unanswerable case must still abstain.
+- The prompt asks for a cited correction when the documents contradict the premise, and for
+  "not in your documents" when they do not mention what is asked, without stretching a
+  different thing in the documents to fit the question. A prompt change bumps the version.
+
+**Acceptance criteria**
+- Given a false-premise case, when the answer states the correction and cites its source, then
+  it passes; when it cites without the correction, or the correction without its source, then
+  it fails.
+- Given the main knowledge eval's unanswerable cases, when run before and after on the default
+  model, then every case passes after, and none that passed before fails.
+- Given answerable cases, when run before and after, then false refusals and hallucinations do
+  not rise.
+
+**Technical tasks**
+- [x] Dataset 2.1.0 and schema.
+- [x] `corrects_premise` in `retrieval_metrics.py`, used by the live answer eval.
+- [x] Prompt version 6. **Dropped (2026-12-06):** it failed 8 of 27 unanswerable cases against
+  2 of 19 for version 5, which already writes cited corrections; the prompt stays at 5.
+- [x] Live comparison (`docs/releases/rag-13.08-false-premise.md`). Two cases still fail on
+  version 5: `unanswerable-025` (a real miss) and `-029` (a cited "no penalty" answer to a
+  premise the documents do not contradict in words).
+
+**Changes.** Prompt, the knowledge dataset and the eval's grading. API: none.
+
+**Security.** Prompt changes are critical-tier; the security-reviewer agent runs. Retrieved
+text stays untrusted and framed; the server's citation check is unchanged.
+
+**Tests.** Unit tests for the grading and the dataset; the live comparison.
+
+**Definition of Done (additions).** Comparison recorded either way; prompt version in the
+changelog.
+
 ---
 
 ## RAG-E14 Optimisation, system design and scale
