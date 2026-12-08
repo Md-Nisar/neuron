@@ -39,4 +39,5 @@ afterEach(() => {
     cleanup();
     window.localStorage.clear();
     document.documentElement.className = "";
+    document.documentElement.style.colorScheme = "";
 });

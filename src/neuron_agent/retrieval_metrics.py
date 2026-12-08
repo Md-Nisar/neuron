@@ -35,8 +35,13 @@ class Located:
     text: str = ""
 
 
+# Hyphens a model writes instead of "-": hyphen, non-breaking hyphen, figure dash, en dash,
+# minus ("two\u2011phase" is "two-phase").
+_HYPHENS = str.maketrans(dict.fromkeys("\u2010\u2011\u2012\u2013\u2212", "-"))
+
+
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).lower().strip()
+    return re.sub(r"\s+", " ", text.translate(_HYPHENS)).lower().strip()
 
 
 def _heading(text: str) -> str:
@@ -144,6 +149,17 @@ def states(fact: Mapping[str, Any], text: str) -> bool:
     ignoring case and spacing. A paraphrase outside the list counts as not stated."""
     normalized = _norm(text)
     return any(_phrase(alias).search(normalized) for alias in fact["any"])
+
+
+def corrects_premise(case: Case, text: str, cited: Sequence[Located]) -> bool:
+    """Whether an answer to an unanswerable case corrects its false premise (dataset 2.1.0):
+    the case has a `correction`, the answer states it, and cites a passage in its sources."""
+    correction = case.get("correction")
+    return (
+        correction is not None
+        and states(correction, text)
+        and any(is_correct(correction, located) for located in cited)
+    )
 
 
 PERFECT, ACCEPTABLE, MISSING, INCORRECT = "perfect", "acceptable", "missing", "incorrect"

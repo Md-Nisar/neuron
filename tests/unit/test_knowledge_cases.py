@@ -208,22 +208,28 @@ def _text(parsed: dict[str, Any], source: dict[str, Any], page: int | None = Non
 
 
 def _grounding_errors(cases: list[dict[str, Any]], parsed: dict[str, Any]) -> list[str]:
-    """Answerable cases whose facts or evidence are not in their expected sources: the first
-    phrase of every fact must appear in an expected document, and the evidence on an expected
-    page (or anywhere in a sectioned document)."""
+    """Answerable cases, and unanswerable cases' corrections, whose facts or evidence are not in
+    their expected sources: the first phrase of every fact must appear in an expected document,
+    and the evidence on an expected page (or anywhere in a sectioned document)."""
     errors = []
     for case in cases:
-        if case["category"] != "answerable":
+        if case["category"] == "answerable":
+            grounded = case
+            facts = case["expected_facts"]
+        elif "correction" in case:  # an unanswerable case's premise correction (dataset 2.1.0)
+            grounded = case["correction"]
+            facts = [grounded]
+        else:
             continue
-        sources = case["expected_sources"]
+        sources = grounded["expected_sources"]
         documents = " ".join(_text(parsed, s) for s in sources)
         errors += [
             f"{case['id']}: fact {fact['any'][0]!r}"
-            for fact in case["expected_facts"]
+            for fact in facts
             if not _phrase_in(fact["any"][0], documents)
         ]
         places = [_text(parsed, s, page) for s in sources for page in s.get("pages", [None])]
-        if not any(_norm(case["evidence"]) in place for place in places):
+        if not any(_norm(grounded["evidence"]) in place for place in places):
             errors.append(f"{case['id']}: evidence")
     return errors
 

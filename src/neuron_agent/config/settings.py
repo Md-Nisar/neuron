@@ -500,7 +500,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_fallback_models(self) -> Settings:
-        """Refuse a fallback that could not be built, or that repeats a model."""
+        """Refuse a fallback that could not be built, repeats a model, or is never reached.
+
+        A model that hangs is retried until every attempt times out before the fallback is
+        tried; if that takes the whole run, the fallback never answers.
+        """
+        attempts_seconds = self.request_timeout_seconds * (self.provider_max_retries + 1)
+        if self.fallback_models and attempts_seconds >= self.run_timeout_seconds:
+            raise ValueError(
+                "APP_FALLBACK_MODELS is never reached when the default model hangs: "
+                "APP_REQUEST_TIMEOUT_SECONDS x (APP_PROVIDER_MAX_RETRIES + 1) "
+                f"= {attempts_seconds}s must be under APP_RUN_TIMEOUT_SECONDS "
+                f"({self.run_timeout_seconds}s)"
+            )
         seen = {self.default_model}
         for identifier in self.fallback_models:
             provider, separator, name = identifier.partition(":")
