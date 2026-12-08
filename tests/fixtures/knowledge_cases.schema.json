@@ -170,6 +170,18 @@
         "question_type": {
           "description": "Why the corpus has no answer (dataset 2.0.0): out of scope, a near miss on something it does cover, or a false premise.",
           "enum": ["out_of_scope", "near_miss", "false_premise"]
+        },
+        "correction": {
+          "description": "What the documents state that shows the question's premise is wrong (dataset 2.1.0). An answer passes if it abstains, or if it states `any` phrase and cites one of `expected_sources`; the first phrase appears in an expected source and `evidence` on one of its pages.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fact", "any", "expected_sources", "evidence"],
+          "properties": {
+            "fact": { "type": "string", "minLength": 1 },
+            "any": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true },
+            "expected_sources": { "type": "array", "items": { "$ref": "#/$defs/source" }, "minItems": 1 },
+            "evidence": { "type": "string", "minLength": 1 }
+          }
         }
       }
     },

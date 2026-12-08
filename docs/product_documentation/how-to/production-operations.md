@@ -165,8 +165,12 @@ APP_OTEL_TRACES_SAMPLE_RATIO=1.0
    ```bash
    APP_DEFAULT_MODEL=openai:gpt-5.4-mini
    APP_FALLBACK_MODELS='["nvidia:meta/llama-3.3-70b-instruct", "anthropic:claude-3-5-sonnet-latest"]'
+   APP_REQUEST_TIMEOUT_SECONDS=30
    ```
-3. When the primary model fails after its retries, Neuron logs `model_fallback_triggered` and routes the turn to the first available backup model without failing the user's turn.
+   A hung primary is retried until every attempt times out, so start-up refuses a fallback list
+   unless `APP_REQUEST_TIMEOUT_SECONDS` x (`APP_PROVIDER_MAX_RETRIES` + 1) is under
+   `APP_RUN_TIMEOUT_SECONDS`. With the defaults (60 s x 3 against 120 s) it would never be reached.
+3. When the primary model fails after its retries, Neuron logs `model_fallback` and routes the call to the next model in the list. The primary is then skipped for 60 s (`primary_skipped` on the log line), so later calls and runs do not wait on it; after that it is tried again. The run that first meets a hung primary still pays its timeouts once. The start-up check covers one model call: if earlier steps of a long run have used most of the run timeout, that run can still time out before the fallback answers. Only failures that hit every caller start the skip (timeouts, connection errors, 5xx, 429, 404, a rejected key); a request's own invalid input does not.
 
 ---
 

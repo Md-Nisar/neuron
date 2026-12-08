@@ -29,6 +29,7 @@ from neuron_agent.retrieval_metrics import (
     cited_correctly,
     classify_failure,
     complete_rank,
+    corrects_premise,
     first_hit_rank,
     first_rank,
     grade_answer,
@@ -200,6 +201,11 @@ def test_a_fact_is_stated_by_any_of_its_phrases_as_a_whole_phrase() -> None:
     assert states(fact, "JSON text MUST use UTF-8.")
     assert states(fact, "encoded as  utf8")
     assert not states(fact, "UTF-16 only")
+    # A model's non-breaking hyphen or en dash is a hyphen.
+    assert states(
+        {"fact": "two-phase", "vital": True, "any": ["two-phase"]}, "a two\u2011phase plan"
+    )
+    assert states({"fact": "1-3", "vital": True, "any": ["1-3"]}, "levels 1\u20133")
     # A number inside a longer number is not the fact.
     assert not states({"fact": "43", "vital": True, "any": ["43"]}, "between 143 and 1280")
 
@@ -210,6 +216,28 @@ def test_an_answer_is_graded_by_the_vital_facts_it_states() -> None:
     assert grade_answer(_PKCE, "Between 32 and 96 characters.", False) == Grade(INCORRECT, 0, 2)
     # An abstention is a missing answer, whatever its text says.
     assert grade_answer(_PKCE, "43 to 128, but I am not sure.", True) == Grade(MISSING, 0, 2)
+
+
+def test_a_false_premise_is_corrected_only_by_its_fact_with_its_source() -> None:
+    # unanswerable-024 asks for the fifth function of the AI RMF Core, which has four (page 25).
+    case = _CASES["unanswerable-024"]
+    source = Located("nist-ai-100-1", 25, 25)
+    elsewhere = Located("nist-ai-100-1", 8, 8)
+    correction = "There is no fifth function: the Core has four functions."
+    assert corrects_premise(case, correction, [elsewhere, source])
+    # The correction without its source, or the source without the correction, is not enough.
+    assert not corrects_premise(case, correction, [elsewhere])
+    assert not corrects_premise(case, correction, [])
+    assert not corrects_premise(case, "The fifth function is GOVERN.", [source])
+    # A case without a correction can only be abstained on (security.txt has no priority field).
+    assert "correction" not in _CASES["unanswerable-025"]
+    assert not corrects_premise(_CASES["unanswerable-025"], "Contact sets it.", [source])
+
+
+def test_corrections_are_on_the_cases_whose_documents_state_them() -> None:
+    corrected = sorted(c["id"] for c in _DATASET["cases"] if "correction" in c)
+    assert corrected == [f"unanswerable-{n:03}" for n in (3, 4, 14, 19, 23, 24)]
+    assert _DATASET["version"] == "2.1.0"
 
 
 def test_every_answerable_case_has_a_vital_fact() -> None:

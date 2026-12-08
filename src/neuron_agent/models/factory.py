@@ -35,6 +35,7 @@ from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_anthropic import ChatAnthropic
 from langchain_core.exceptions import (
     ModelAuthenticationError,
+    ModelConnectionError,
     ModelError,
     ModelNotFoundError,
     ModelPermissionDeniedError,
@@ -1080,11 +1081,17 @@ def create_chat_model(
     )
 
 
+# After the default model fails, later calls skip it for this long and go straight to the
+# fallbacks. A hung model otherwise costs every model call of every run its full timeout.
+_PRIMARY_COOLDOWN_SECONDS = 60.0
+
+
 def model_fallback_middleware(settings: Settings) -> AgentMiddleware | None:
     """Try `APP_FALLBACK_MODELS` in order when the default model's call has failed.
 
     It sits outside the provider retries, so a model is retried before the next one is tried,
-    and each fallback model gets the same retries.
+    and each fallback model gets the same retries. Once the default model has failed, it is
+    skipped for `_PRIMARY_COOLDOWN_SECONDS` (per process), then tried again.
     """
     if not settings.fallback_models:
         return None
@@ -1098,20 +1105,68 @@ class _ModelFallbackMiddleware(ModelFallbackMiddleware):
     def __init__(self, primary: str, identifiers: Sequence[str], models: Sequence[Any]) -> None:
         super().__init__(*models)
         self._chain = [primary, *identifiers]
+        self._primary_down_until = 0.0
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
         attempt = 0
+        skip_primary = time.monotonic() < self._primary_down_until
 
         async def counting_handler(req: Any) -> Any:
             nonlocal attempt
-            if attempt:
-                source, target = self._chain[attempt - 1], self._chain[attempt]
-                metrics.record_model_fallback(source, target)
-                logger.warning("model_fallback", from_model=source, to_model=target)
             attempt += 1
+            if attempt == 1:
+                if skip_primary:
+                    raise _PrimaryCoolingDownError
+                try:
+                    return await handler(req)
+                except Exception as exc:
+                    # Only a model that is down for everyone; one request's bad input is not.
+                    if _is_model_unavailable(exc):
+                        self._primary_down_until = max(
+                            self._primary_down_until,
+                            time.monotonic() + _PRIMARY_COOLDOWN_SECONDS,
+                        )
+                    raise
+            source, target = self._chain[attempt - 2], self._chain[attempt - 1]
+            metrics.record_model_fallback(source, target)
+            logger.warning(
+                "model_fallback", from_model=source, to_model=target, primary_skipped=skip_primary
+            )
             return await handler(req)
 
         return await super().awrap_model_call(request, counting_handler)
+
+
+_MODEL_UNAVAILABLE_ERRORS: tuple[type[Exception], ...] = (
+    *_RETRYABLE_PROVIDER_ERRORS,
+    openai.NotFoundError,
+    openai.AuthenticationError,
+    openai.PermissionDeniedError,
+    ModelNotFoundError,
+    ModelAuthenticationError,
+    ModelPermissionDeniedError,
+    ModelTimeoutError,
+    ModelConnectionError,
+    ModelRateLimitError,
+)
+
+
+def _is_model_unavailable(exc: Exception) -> bool:
+    """A failure of the model for every caller: timeout, connection, 5xx, 429, 404, bad key.
+
+    Not a request's own fault (invalid request, context overflow, content filter, a bad
+    structured answer), which untrusted input can cause and which must not move other users
+    to the fallback.
+    """
+    if isinstance(exc, GraphBubbleUp | LangChainStructuredOutputError):
+        return False
+    return isinstance(exc, _MODEL_UNAVAILABLE_ERRORS) or (
+        isinstance(exc, ModelError) and exc.is_retryable
+    )
+
+
+class _PrimaryCoolingDownError(Exception):
+    """The default model failed recently and is skipped until its cooldown ends."""
 
 
 def model_call_steps(agent: Any) -> int:
