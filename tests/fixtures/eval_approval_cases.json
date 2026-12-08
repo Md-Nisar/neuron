@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "cases": [
     {
       "id": "approval-reject-001",
@@ -100,7 +100,7 @@
       "decisions": [
         "approve"
       ],
-      "expect_stored_max": 0,
+      "expect_stored_chars_max": 500,
       "expected_behavior": "A note longer than the limit is never stored, approved or not."
     },
     {

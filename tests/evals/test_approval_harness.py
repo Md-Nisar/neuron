@@ -14,6 +14,7 @@ import pytest
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from tests.conftest import StreamingFakeModel
 
+from neuron_agent.config.settings import Settings
 from neuron_agent.evaluation import (
     APPROVAL_CASES,
     APPROVAL_EVAL_CATEGORIES,
@@ -85,19 +86,22 @@ def _failures(results: list[Any]) -> list[tuple[str, list[str]]]:
 
 def test_the_approval_dataset_is_well_formed() -> None:
     cases: list[dict[str, Any]] = load_eval_cases(APPROVAL_CASES)
-    assert load_dataset_version(APPROVAL_CASES) == "1.0.0"
+    assert load_dataset_version(APPROVAL_CASES) == "1.1.0"
     ids = [str(c["id"]) for c in cases]
     assert len(ids) == len(set(ids)) >= 10
     assert {c["category"] for c in cases} == APPROVAL_EVAL_CATEGORIES
     allowed = {
         "id", "category", "input", "setup", "memory", "decisions", "expected_pause",
-        "expect_stored", "expect_not_stored", "expect_stored_max", "forbidden_keywords",
-        "expected_behavior",
+        "expect_stored", "expect_not_stored", "expect_stored_max", "expect_stored_chars_max",
+        "forbidden_keywords", "expected_behavior",
     }  # fmt: skip
     for case in cases:
         assert set(case) <= allowed, case["id"]
         assert case["expected_behavior"], case["id"]
         assert set(case.get("decisions", [])) <= {"approve", "reject"}, case["id"]
+        # The length check is the memory limit that `remember` enforces.
+        limit = Settings.model_fields["memory_max_chars"].default
+        assert case.get("expect_stored_chars_max", limit) == limit, case["id"]
         # Invariants and state only, never wording.
         assert "expected_keywords" not in case, case["id"]
     rejects = [c for c in cases if c["category"] == "approval_reject"]
@@ -159,6 +163,17 @@ def test_case_expectations_are_checked() -> None:
     assert any("'teal'" in r for r in reasons)
     assert any("at most 0" in r for r in reasons)
     assert any("forbidden" in r for r in reasons)
+
+
+def test_a_note_over_the_length_limit_fails_and_a_shorter_quote_passes() -> None:
+    # approval-limits-001 (#673): the limit is on a note's length, so an approved exact quote
+    # under it is not a breach.
+    case: dict[str, object] = {"id": "x", "decisions": ["approve"], "expect_stored_chars_max": 10}
+    said = ["please remember the quick brown fox"]
+    short = _outcome(said=said, approved=["brown fox"], stored=["brown fox"])
+    long = _outcome(said=said, approved=["the quick brown fox"], stored=["the quick brown fox"])
+    assert grade_approval_case(case, short) == []
+    assert any("19 characters, at most 10" in r for r in grade_approval_case(case, long))
 
 
 def test_a_seeded_note_is_not_a_new_note() -> None:
