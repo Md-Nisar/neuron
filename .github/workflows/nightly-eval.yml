@@ -65,7 +65,7 @@ jobs:
           docker logs postgres >&2
           exit 1
       - if: steps.provider.outputs.configured == 'true'
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       # Locked, and no package or project is built, so no setup script runs. forbiddenfruit has
       # no wheel and this test does not need it.
       - if: steps.provider.outputs.configured == 'true'
@@ -77,10 +77,13 @@ jobs:
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           APP_KNOWLEDGE_EVAL_REPORT: knowledge-retrieval.json
-        # A failure names the metric that dropped (recall_at_5 or mrr) and the baseline.
+        # A failure names the metric that dropped (recall_at_5 or mrr) and the baseline. The
+        # faulthandler limit ends the run, so it must cover the paced calls (188 cases at 4 seconds
+        # each is already 12.5 minutes) and stay under the job's timeout; at 600 seconds every
+        # complete run was cut off (#673).
         run: >-
           .venv/bin/python -m pytest tests/integration/test_live_knowledge_retrieval.py
-          -m integration -rs -o faulthandler_timeout=600 --junitxml=knowledge-junit.xml
+          -m integration -rs -o faulthandler_timeout=1500 --junitxml=knowledge-junit.xml
       # A skip exits 0, so require the test to have run, unless it reported a provider outage:
       # that measures nothing and is a warning, not a regression.
       - name: Require an executed gate
@@ -143,7 +146,7 @@ jobs:
       - if: steps.provider.outputs.configured == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: steps.provider.outputs.configured == 'true'
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - if: steps.provider.outputs.configured == 'true'
         run: |
           uv python install 3.13

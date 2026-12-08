@@ -479,4 +479,6 @@ def test_a_keyed_server_must_use_https_in_staging() -> None:
 
 def test_an_openai_compatible_fallback_needs_the_base_url_too() -> None:
     with pytest.raises(ValidationError, match="APP_OPENAI_COMPATIBLE_BASE_URL is required"):
-        _production_settings(fallback_models=["openai_compatible:local-model"])
+        _production_settings(
+            fallback_models=["openai_compatible:local-model"], request_timeout_seconds=30
+        )
