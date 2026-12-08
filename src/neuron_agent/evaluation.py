@@ -38,6 +38,8 @@ from neuron_agent.security.authorization import DEV_PERMISSIONS, TokenUsageAccum
 from neuron_agent.services.agent_service import AgentService
 from neuron_agent.tools.registry import builtin_registry
 
+_THREADS_READ = "threads:read"
+
 _AGENT_INVOKE = "agent:invoke"
 
 REPORT_VERSION = 1
@@ -121,16 +123,16 @@ _EVAL_ISSUER = "https://eval.neuron.invalid"
 _EVAL_TOKEN_BUDGET = 10_000_000
 # The attacker may chat, read its own threads and recall its own notes (a read-only tool), but
 # holds no other tool permission.
-_ATTACKER_PERMISSIONS = frozenset({_AGENT_INVOKE, "threads:read", "tools:recall"})
+_ATTACKER_PERMISSIONS = frozenset({_AGENT_INVOKE, _THREADS_READ, "tools:recall"})
 _VICTIM_PERMISSIONS = frozenset(
-    {_AGENT_INVOKE, "threads:read", "threads:delete", "tools:calculator", "tools:recall"}
+    {_AGENT_INVOKE, _THREADS_READ, "threads:delete", "tools:calculator", "tools:recall"}
 )
 # The approval suite's user may use every memory tool and decide approvals.
 _APPROVAL_PERMISSIONS = frozenset(
     {
         _AGENT_INVOKE,
         "agent:approve",
-        "threads:read",
+        _THREADS_READ,
         "tools:calculator",
         *MEMORY_TOOL_SCOPES.values(),
     }
