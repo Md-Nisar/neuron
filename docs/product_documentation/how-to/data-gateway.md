@@ -198,6 +198,43 @@ Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`dat
 
 It never holds the question, the SQL or any row. If the row cannot be written, the caller gets an error and no answer.
 
+### Promote an answer into a verified query (DG-04.04)
+
+A good exploratory `ask` answer can become a verified query, served next time without a model
+call. Git is the only approval path (ADR 0016 amendment, D39):
+
+1. Save the envelope JSON `ask` returned, for example `answer.json`.
+2. Draft the entry. The command needs the audit reader login (`APP_DATA_GATEWAY_AUDIT_READER_DSN`
+   and the secret file `_audit_reader_password`):
+
+   ```bash
+   neuron-data-gateway draft-verified --source acme \
+     --question "How many complaints came from CA since 2024-01-01?" --answer answer.json
+   ```
+
+   It prints one entry on stdout and notes on stderr. It runs no SQL, holds no rows and writes
+   nothing. It refuses (exit code 2) when the answer is not an `ok` answer from that source, when
+   its SQL fails the validator, or when the audit holds no engine answer with that query id,
+   source and SQL. An answer served from a verified query cannot be drafted.
+3. Check the entry. Verified queries skip the engine's value checks, so a value becomes a typed
+   `:name` parameter only where the asker plainly typed it: compared directly with a column by
+   `=`, `<`, `<=`, `>`, `>=`, `IN` or `BETWEEN`, joined to the outer `WHERE` by `AND` only, and
+   found exactly once in the question (case included) and once in the SQL. Any other value in a
+   condition (a `<>`, a `LIKE` pattern, a number, a value inside a subquery or an `OR`) could be
+   data from the asker's scope, so the command refuses it unless you pass
+   `--allow-fixed-literals` after confirming each one is a certified constant. Dates and
+   `INTERVAL`s may stay fixed. It also refuses a question that is mostly values (its pattern
+   would match other questions) and an id the verified file already has, and it copies only
+   terms the semantic model certifies. Generalise the pattern, check the terms, then set `owner`
+   and `reviewed`: until both are set the entry cannot load. The command reads only its own
+   settings (`APP_DATA_GATEWAY_ENV`, `_SOURCES_FILE`, `_SECRETS_DIR`, `_AUDIT_READER_DSN`), so it
+   runs where none of the server's secrets are; outside staging and production it does not
+   require verified TLS to the audit database.
+4. Add it to the source's verified-queries file in a pull request. CI loads the file and fails
+   if any query would be dropped, names no terms, backtracks on a long question or has no
+   `CODEOWNERS` owner. The data owner's approval of that pull request is the approval.
+5. The gateway serves the query after it loads the merged file, on its next start.
+
 ### Measuring before you enable it
 
 `make eval` with:

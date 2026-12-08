@@ -20,17 +20,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from neuron_agent import __version__
 from neuron_agent.config.settings import Environment
 
+_CONFIG = SettingsConfigDict(
+    env_prefix="APP_DATA_GATEWAY_",
+    env_file=".env",
+    env_file_encoding="utf-8",
+    extra="ignore",
+    hide_input_in_errors=True,
+)
+
+
+def _read_secret(folder: Path | None, name: str) -> SecretStr | None:
+    if folder is not None and (folder / name).is_file():
+        value = (folder / name).read_text(encoding="utf-8").strip()
+        return SecretStr(value) if value else None
+    return None
+
 
 class DataGatewaySettings(BaseSettings):
     """Environment-backed settings, prefix `APP_DATA_GATEWAY_`."""
 
-    model_config = SettingsConfigDict(
-        env_prefix="APP_DATA_GATEWAY_",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-        hide_input_in_errors=True,
-    )
+    model_config = _CONFIG
 
     name: str = "neuron-data-gateway"
     version: str = __version__
@@ -58,11 +67,6 @@ class DataGatewaySettings(BaseSettings):
     # `_audit_password`, and the key that hashes subjects is `_audit_subject_key` (names no
     # source login can take). Staging and production refuse to start without all three.
     audit_dsn: str | None = None
-    # `neuron-data-gateway draft-verified` only (DG-04.04): a DSN with no password for the login
-    # `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()`. Its password
-    # is the secret file `_audit_reader_password`, mounted where the command runs, never in the
-    # gateway's own container. The server never reads either.
-    audit_reader_dsn: str | None = None
     # The `baseline` engine behind `ask` (DG-01.09): an OpenAI-compatible endpoint and model. Its
     # key is the secret file `_engine_api_key`. Without all three, `ask` answers `disabled`.
     engine_base_url: str | None = None
@@ -82,7 +86,6 @@ class DataGatewaySettings(BaseSettings):
         "assertion_issuer",
         "assertion_jwks_url",
         "audit_dsn",
-        "audit_reader_dsn",
         "engine_base_url",
         "engine_model",
         "auto_ontology_url",
@@ -96,16 +99,10 @@ class DataGatewaySettings(BaseSettings):
         return self._secret(f"{source_id}__{login}")
 
     def _secret(self, name: str) -> SecretStr | None:
-        if self.secrets_dir is not None and (self.secrets_dir / name).is_file():
-            value = (self.secrets_dir / name).read_text(encoding="utf-8").strip()
-            return SecretStr(value) if value else None
-        return None
+        return _read_secret(self.secrets_dir, name)
 
     def audit_password(self) -> SecretStr | None:
         return self._secret("_audit_password")
-
-    def audit_reader_password(self) -> SecretStr | None:
-        return self._secret("_audit_reader_password")
 
     def engine_api_key(self) -> SecretStr | None:
         return self._secret("_engine_api_key")
@@ -166,6 +163,32 @@ class DataGatewaySettings(BaseSettings):
         if url.query or url.fragment or url.username or url.password:
             raise ValueError("APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL must be an origin with no path")
         return self
+
+
+class DraftVerifiedSettings(BaseSettings):
+    """What `neuron-data-gateway draft-verified` reads (DG-04.04), same prefix. Apart from the
+    server's settings, so the command runs where none of the server's secrets are mounted."""
+
+    model_config = _CONFIG
+
+    env: Environment = Field(
+        default="development", validation_alias=AliasChoices("APP_DATA_GATEWAY_ENV", "APP_ENV")
+    )
+    sources_file: Path | None = None
+    secrets_dir: Path | None = None
+    # A DSN with no password for the login `gateway_audit_reader`, which may only call
+    # `gateway_audit.answer_matches()`. Its password is the secret file `_audit_reader_password`,
+    # mounted where the command runs, never in the gateway's own container. Outside staging and
+    # production the DSN's TLS is not checked (a local database). The server never reads either.
+    audit_reader_dsn: str | None = None
+
+    @field_validator("audit_reader_dsn", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    def audit_reader_password(self) -> SecretStr | None:
+        return _read_secret(self.secrets_dir, "_audit_reader_password")
 
 
 @lru_cache
