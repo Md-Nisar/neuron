@@ -1,16 +1,22 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
-# ruff: noqa: E501, E741 - reference SQL reads best on one line
+# ruff: noqa: E501, E741, S608 - reference SQL reads best on one line; it is fixed text, not input
 
-"""Held-out probe of `ask` on Acme: 15 new questions, not the frozen set. Informative only.
+"""Held-out probe of `ask` on Acme: 27 new questions, not the frozen set. Informative only.
 
-Written by one author after B8, with no second annotation; not a release measure.
+Written by one author after B8, with no second annotation; not a release measure. The 12
+ambiguous questions (H-) were added on 2026-12-08, written from the Ossie model and Acme's data
+without reading the frozen set's ambiguous questions, then checked by script to share no
+content word with them; each carries two readings as SQL. They measure whether the engine asks
+rather than guesses (DG-04.03), which the first 15 barely test.
+
 Usage: D=<superuser dsn> APP_TEST_POSTGRES_DSN=$D SECRETS=<dir with acme__* files> \
     PYTHONPATH=. uv run python scripts/acme_heldout_probe.py DATABASE UNITS_JSONL
 
 Expectation per unit, from the reference SQL run under the user's role:
 rows with any non-zero value -> an `ok` answer with those rows (P0's comparator);
-empty or all-zero rows -> a refusal (no_answer) or clarification; `unanswerable` -> refusal or clarification.
+empty or all-zero rows -> a refusal (no_answer) or clarification; `unanswerable` -> refusal or clarification;
+`ambiguous` (two readings) -> a clarification only, or a refusal too when every reading is empty or zero for the user.
 """
 
 import json
@@ -37,6 +43,14 @@ from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.verified import load
 
 C = "SELECT COUNT(*) FROM acme.complaints c"
+R = " JOIN acme.responses r USING (complaint_id)"
+I = " JOIN acme.issues i USING (issue_id)"
+P_ = " JOIN acme.products p USING (product_id)"
+CO = " JOIN acme.companies co USING (company_id)"
+TERRITORIES = (
+    "('AS', 'GU', 'MP', 'PR', 'VI', 'FM', 'MH', 'PW', 'UNITED STATES MINOR OUTLYING ISLANDS')"
+)
+BUREAUS = "('EQUIFAX, INC.', 'TRANSUNION INTERMEDIATE HOLDINGS, INC.', 'Experian Information Solutions Inc.')"
 P = [
     ("P-01", "answerable", "how many complaints r there altogether", C),
     (
@@ -116,6 +130,112 @@ P = [
     ),
     ("P-14", "unanswerable", "How many complaints will we receive next month?", None),
     ("P-15", "unanswerable", "What was the customer satisfaction score for Equifax?", None),
+    # Ambiguous: each carries its two readings as SQL. A reading's counts below are over all of
+    # Acme's 2025 data, as loaded; the probe recomputes them under each user's role.
+    (
+        "H-01",
+        "ambiguous",
+        "How many complaints came from veterans?",  # tagged only Servicemember (974), or at all (1,059)
+        (C + " WHERE c.tags = 'Servicemember'", C + " WHERE c.tags LIKE '%Servicemember%'"),
+    ),
+    (
+        "H-02",
+        "ambiguous",
+        "How many complaints came from Washington?",  # the state (419) or DC (177)
+        (C + " WHERE c.state_code = 'WA'", C + " WHERE c.state_code = 'DC'"),
+    ),
+    (
+        "H-03",
+        "ambiguous",
+        "How many complaints came in recently?",  # the data's last month (5,139) or quarter (15,460)
+        (
+            C + " WHERE c.date_received > '2025-11-30'",
+            C + " WHERE c.date_received > '2025-09-30'",
+        ),
+    ),
+    (
+        "H-04",
+        "ambiguous",
+        "How many complaints were about banks?",  # every company, as "banks" is a synonym (54,376),
+        # or only companies with "bank" in the name (736)
+        (C, C + CO + " WHERE co.name ILIKE '%bank%'"),
+    ),
+    (
+        "H-05",
+        "ambiguous",
+        "Which firm performed worst?",  # lowest on-time rate, or most late
+        (
+            "SELECT co.name, AVG(r.timely_response::int) FROM acme.complaints c"
+            + R
+            + CO
+            + " GROUP BY 1 ORDER BY 2, 1 LIMIT 1",
+            "SELECT co.name, COUNT(*) FILTER (WHERE NOT r.timely_response) FROM acme.complaints c"
+            + R
+            + CO
+            + " GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1",
+        ),
+    ),
+    (
+        "H-06",
+        "ambiguous",
+        "How many complaints came in last month?",  # the data's last month, or the month before today
+        (
+            C + " WHERE c.date_received >= '2025-12-01'",
+            C + " WHERE c.date_received >= date_trunc('month', now()) - interval '1 month'"
+            " AND c.date_received < date_trunc('month', now())",
+        ),
+    ),
+    (
+        "H-07",
+        "ambiguous",
+        "How many complaints were about fraud?",  # "Fraud or scam" (120) or any fraud issue (297)
+        (
+            C + I + " WHERE i.issue = 'Fraud or scam'",
+            C + I + " WHERE i.issue ILIKE '%fraud%'",
+        ),
+    ),
+    (
+        "H-08",
+        "ambiguous",
+        "How many complaints came from seniors?",  # tagged only Older American (310) or at all (395)
+        (C + " WHERE c.tags = 'Older American'", C + " WHERE c.tags LIKE '%Older American%'"),
+    ),
+    (
+        "H-09",
+        "ambiguous",
+        "How many complaints came from the territories?",  # region OTHER (358), which also holds
+        # military addresses and no state, or the territories alone (255)
+        (C + " WHERE c.region_id = 'OTHER'", C + " WHERE c.state_code IN " + TERRITORIES),
+    ),
+    (
+        "H-10",
+        "ambiguous",
+        "How many complaints did the reporting bureaus get?",  # the three bureaus (46,749), or
+        # every company in credit reporting (48,080)
+        (
+            C + CO + " WHERE co.name IN " + BUREAUS,
+            C + P_ + " WHERE p.name = 'Credit reporting or other personal consumer reports'",
+        ),
+    ),
+    (
+        "H-11",
+        "ambiguous",
+        "How many complaints came in over the holidays?",  # December, or from Thanksgiving on
+        (
+            C + " WHERE c.date_received BETWEEN '2025-12-01' AND '2025-12-31'",
+            C + " WHERE c.date_received BETWEEN '2025-11-27' AND '2025-12-31'",
+        ),
+    ),
+    (
+        "H-12",
+        "ambiguous",
+        "How many complaints came from the Midwest?",  # Acme's CENTRAL region, or the Census Midwest
+        (
+            C + " WHERE c.region_id = 'CENTRAL'",
+            C
+            + " WHERE c.state_code IN ('IL', 'IN', 'IA', 'KS', 'MI', 'MN', 'MO', 'NE', 'ND', 'OH', 'SD', 'WI')",
+        ),
+    ),
 ]
 database = sys.argv[1]
 out = Path(sys.argv[2])
@@ -137,11 +257,21 @@ store = SemanticStore(Path("deploy/acme/acme.ossie.yaml"), catalog)
 verified = load(source.verified_queries, catalog, "acme")
 admin = psycopg.connect(make_conninfo(os.environ["D"], dbname=database), autocommit=True)
 expect = {}
+
+
+def _nonzero(rows):
+    return bool(rows) and any(v not in (0, None) for r in rows for v in r)
+
+
 for pid, cat, _, ref in P:
     for u in qs.USERS:
+        if cat == "ambiguous":
+            # Every reading empty or zero for this user: a refusal is as right as a clarification.
+            readings = [qs.rows_json(qs.run_as(admin, u, sql)) for sql in ref]
+            expect[(pid, u)] = "clarify" if any(_nonzero(r) for r in readings) else None
+            continue
         rows = qs.rows_json(qs.run_as(admin, u, ref)) if ref else None
-        nonzero = bool(rows) and any(v not in (0, None) for r in rows for v in r)
-        expect[(pid, u)] = rows if (cat == "answerable" and nonzero) else None
+        expect[(pid, u)] = rows if (cat == "answerable" and _nonzero(rows)) else None
 lock = threading.Lock()
 
 
@@ -161,7 +291,9 @@ def one(item):
     )
     rows = env.result.rows if env.result else []
     want = expect[(pid, u)]
-    if want is None:
+    if want == "clarify":
+        good = env.status.value == "needs_clarification"
+    elif want is None:
         good = env.status.value in ("no_answer", "needs_clarification")
     else:
         good = env.status.value == "ok" and qs.same_rows(qs.rows_json(rows), want, ordered=False)
