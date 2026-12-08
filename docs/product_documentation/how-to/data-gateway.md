@@ -90,6 +90,7 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_SOURCES_FILE` | The sources file: databases, roles, logins, tables with tags, policies. Acme's is `deploy/acme/sources.json` |
 | `APP_DATA_GATEWAY_SECRETS_DIR` | A mounted secrets directory, described below |
 | `APP_DATA_GATEWAY_AUDIT_DSN` | The audit database, with no password in it (`deploy/data_gateway/audit.sql`) |
+| `APP_DATA_GATEWAY_AUDIT_READER_DSN` | `draft-verified` only: the audit database as `gateway_audit_reader`, which may only call `gateway_audit.answer_matches()`. The server never reads it |
 | `APP_DATA_GATEWAY_ENGINE_BASE_URL`, `_ENGINE_MODEL`, `_ENGINE_TIMEOUT_SECONDS` | The OpenAI-compatible model behind `ask`. Unset: `ask` is `disabled`; verified queries still answer |
 | `APP_DATA_GATEWAY_ENGINE` | `baseline` (default) or `t4`, which adds Auto Ontology as the SQL writer (below) |
 | `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`, `_AUTO_ONTOLOGY_TIMEOUT_SECONDS` | Auto Ontology's Next.js gateway, an origin with no path (https in staging and production). Default timeout 300 s |
@@ -107,6 +108,7 @@ Staging and production refuse to start without:
 | `<source_id>__<login>` | One per data-role login: its password |
 | `_audit_password` | The audit login's password |
 | `_audit_subject_key` | The key that hashes subjects in the audit record (32+ characters) |
+| `_audit_reader_password` | `draft-verified` only: the reader login's password. Mount it where the command runs, not in the gateway's container |
 | `_engine_api_key` | The engine's API key |
 | `_auto_ontology_api_key` | Auto Ontology's viewer API token, for engine `t4` |
 
@@ -195,6 +197,43 @@ Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`dat
 - the SQL hash, the tables, the row count and the duration.
 
 It never holds the question, the SQL or any row. If the row cannot be written, the caller gets an error and no answer.
+
+### Promote an answer into a verified query (DG-04.04)
+
+A good exploratory `ask` answer can become a verified query, served next time without a model
+call. Git is the only approval path (ADR 0016 amendment, D39):
+
+1. Save the envelope JSON `ask` returned, for example `answer.json`.
+2. Draft the entry. The command needs the audit reader login (`APP_DATA_GATEWAY_AUDIT_READER_DSN`
+   and the secret file `_audit_reader_password`):
+
+   ```bash
+   neuron-data-gateway draft-verified --source acme \
+     --question "How many complaints came from CA since 2024-01-01?" --answer answer.json
+   ```
+
+   It prints one entry on stdout and notes on stderr. It runs no SQL, holds no rows and writes
+   nothing. It refuses (exit code 2) when the answer is not an `ok` answer from that source, when
+   its SQL fails the validator, or when the audit holds no engine answer with that query id,
+   source and SQL. An answer served from a verified query cannot be drafted.
+3. Check the entry. Verified queries skip the engine's value checks, so a value becomes a typed
+   `:name` parameter only where the asker plainly typed it: compared directly with a column by
+   `=`, `<`, `<=`, `>`, `>=`, `IN` or `BETWEEN`, joined to the outer `WHERE` by `AND` only, and
+   found exactly once in the question (case included) and once in the SQL. Any other value in a
+   condition (a `<>`, a `LIKE` pattern, a number, a value inside a subquery or an `OR`) could be
+   data from the asker's scope, so the command refuses it unless you pass
+   `--allow-fixed-literals` after confirming each one is a certified constant. Dates and
+   `INTERVAL`s may stay fixed. It also refuses a question that is mostly values (its pattern
+   would match other questions) and an id the verified file already has, and it copies only
+   terms the semantic model certifies. Generalise the pattern, check the terms, then set `owner`
+   and `reviewed`: until both are set the entry cannot load. The command reads only its own
+   settings (`APP_DATA_GATEWAY_ENV`, `_SOURCES_FILE`, `_SECRETS_DIR`, `_AUDIT_READER_DSN`), so it
+   runs where none of the server's secrets are; outside staging and production it does not
+   require verified TLS to the audit database.
+4. Add it to the source's verified-queries file in a pull request. CI loads the file and fails
+   if any query would be dropped, names no terms, backtracks on a long question or has no
+   `CODEOWNERS` owner. The data owner's approval of that pull request is the approval.
+5. The gateway serves the query after it loads the merged file, on its next start.
 
 ### Measuring before you enable it
 

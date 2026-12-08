@@ -317,13 +317,24 @@ and the audit.
 - *New text (decision 6, verified queries).* A verified query may start as a **draft** made from
   an exploratory `ask` answer. **Git is the only approval path**:
   1. **Draft.** An operator command of the gateway, `neuron-data-gateway draft-verified`, takes a
-     source, the question, and the answer's `query_id` and `explain` SQL. It:
+     source, the question, and the envelope `ask` returned (its `query_id` and `explain` SQL).
+     It:
      - validates the SQL as decision 4 requires;
      - checks that the audit record with that `query_id` is an `ask` on that source that ended
        `ok` with an engine, and that its SQL hash equals the SHA-256 of the SQL given. Only SQL
        the gateway itself validated and ran can be drafted; the audit keeps no SQL text, only
        its hash;
-     - turns each literal into a typed `:name` parameter, and the question into a first pattern;
+     - reads the audit as `gateway_audit_reader`, which may only call one function,
+       `gateway_audit.answer_matches()`, and can list nothing (DG-04.04). This proves the SQL
+       ran, not that the question given matches it: the owner's review checks that;
+     - turns a literal into a typed `:name` parameter only where the asker plainly typed it: a
+       direct operand of `=`, `<`, `<=`, `>`, `>=`, `IN` or `BETWEEN` with a column, joined to
+       the outer `WHERE` by `AND` only, found once in the question and once in the SQL. Verified
+       queries skip the engine's value checks, so a new value must not be able to widen a filter;
+     - refuses a draft with any other literal in a condition, which may be data from the asker's
+       scope, unless the operator confirms each is a certified constant with
+       `--allow-fixed-literals` (dates and `INTERVAL`s excepted);
+     - turns the question into a first pattern, with bounded groups;
      - prints one entry in the verified-queries JSON format, with no owner and no review date.
 
      It writes nothing, holds no rows and records no identity.

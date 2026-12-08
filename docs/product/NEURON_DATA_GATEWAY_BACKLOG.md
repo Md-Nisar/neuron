@@ -1376,8 +1376,27 @@ call.
 - Given an approved query whose SQL fails the validator, when the gateway loads it, then it is
   dropped and logged, as today.
 
-**Status (DG-04.04): ADR amendment accepted (2026-12-07, D39); ready to build.** ADR 0016,
-"Amendment: promoting a reviewed answer into a verified query": Git is the only approval path, the
-draft command does not run the SQL, and the repository owner is Acme's data owner in
+**Status (DG-04.04): built (2026-12-07), pending merge.** ADR 0016, "Amendment: promoting a
+reviewed answer into a verified query" (accepted 2026-12-07, D39): Git is the only approval path,
+the draft command does not run the SQL, and the repository owner is Acme's data owner in
 `CODEOWNERS`. The requirements above that differ (a sample result in the approval view, an
-approval outside Git) follow the amendment instead.
+approval outside Git) follow the amendment instead. PR A (#719) adds the audit reader login, its
+settings, and the CI checks on committed verified-query files. PR B adds `neuron-data-gateway
+draft-verified` (`data_gateway/promote.py`). Acceptance criteria:
+
+- Typed parameter, no rows or identity in the draft:
+  `test_values_the_user_typed_become_typed_parameters_and_the_question_a_pattern`.
+- An unapproved draft is not served: the same test shows the printed entry fails to load until
+  `owner` and `reviewed` are set, and only the merged file is loaded.
+- A narrower role sees only its rows: unchanged serving path; every verified query runs under the
+  caller's own role (`test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows`, Postgres).
+- A query that fails the validator is dropped and logged as today, and CI now fails on it:
+  `test_every_query_loads_with_nothing_dropped`.
+- Only SQL the gateway ran is drafted: `test_draft_verified_end_to_end_against_the_audit`
+  (Postgres).
+- A value becomes a parameter only where a new one cannot widen the filter, and every other value
+  in a condition is refused until confirmed:
+  `test_a_value_the_asker_did_not_plainly_type_stays_fixed_and_is_refused`,
+  `test_a_fixed_value_is_refused_however_it_is_wrapped`. Patterns stay specific and fast:
+  `test_a_question_that_is_mostly_values_is_refused`,
+  `test_text_parameters_are_few_and_their_patterns_fast`.

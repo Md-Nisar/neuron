@@ -20,3 +20,7 @@
 /deploy/                        @Md-Nisar
 /pyproject.toml                 @Md-Nisar
 /uv.lock                        @Md-Nisar
+
+# Verified queries answer as `certified` with no model call; approving one is merging it (ADR 0016
+# amendment, D39). Each source's verified-queries file names its data owner here.
+/deploy/acme/acme.verified.json @Md-Nisar
