@@ -43,8 +43,10 @@ async def test_requests_without_thread_id_get_new_isolated_threads() -> None:
 
 @pytest.mark.usefixtures("echo_model")
 async def test_unknown_thread_is_rejected() -> None:
+    service = _service()
+    agent_request = AgentRequest(message="hi", thread_id=str(uuid.uuid4()))
     with pytest.raises(ThreadNotFoundError):
-        await _service().invoke(AgentRequest(message="hi", thread_id=str(uuid.uuid4())))
+        await service.invoke(agent_request)
 
 
 @pytest.mark.usefixtures("echo_model")

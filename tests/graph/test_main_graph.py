@@ -122,8 +122,9 @@ async def test_refusal_and_clarification_flags_survive_and_default_to_false() ->
 @pytest.mark.parametrize("content", ["", "   "])
 async def test_call_agent_rejects_an_empty_raw_text_answer(content: str) -> None:
     agent = ScriptedAgent({"messages": [AIMessage(content=content)]})
+    state = _state()
     with pytest.raises(AppStructuredOutputError):
-        await call_agent(_state(), agent=agent)
+        await call_agent(state, agent=agent)
 
 
 async def test_used_tools_come_from_the_tool_calls_that_ran_not_the_model() -> None:
@@ -167,33 +168,43 @@ async def test_used_tools_ignore_tool_calls_from_earlier_turns() -> None:
 async def test_call_agent_wraps_rate_limit_error() -> None:
     response = httpx2.Response(status_code=429, request=_REQUEST)
     error = openai.RateLimitError("rate limited", response=response, body=None)
+    state = _state()
+    agent = FailingAgent(error)
     with pytest.raises(RateLimitError):
-        await call_agent(_state(), agent=FailingAgent(error))
+        await call_agent(state, agent=agent)
 
 
 async def test_call_agent_wraps_timeout_error() -> None:
     error = openai.APITimeoutError(request=_REQUEST)
+    state = _state()
+    agent = FailingAgent(error)
     with pytest.raises(ProviderTimeoutError):
-        await call_agent(_state(), agent=FailingAgent(error))
+        await call_agent(state, agent=agent)
 
 
 async def test_call_agent_wraps_authentication_error() -> None:
     response = httpx2.Response(status_code=401, request=_REQUEST)
     error = openai.AuthenticationError("bad key", response=response, body=None)
+    state = _state()
+    agent = FailingAgent(error)
     with pytest.raises(ConfigurationError):
-        await call_agent(_state(), agent=FailingAgent(error))
+        await call_agent(state, agent=agent)
 
 
 async def test_call_agent_wraps_generic_provider_error() -> None:
     error = openai.APIConnectionError(request=_REQUEST)
+    state = _state()
+    agent = FailingAgent(error)
     with pytest.raises(ProviderError):
-        await call_agent(_state(), agent=FailingAgent(error))
+        await call_agent(state, agent=agent)
 
 
 async def test_call_agent_wraps_recursion_limit_error() -> None:
     error = GraphRecursionError("Recursion limit of 5 reached")
+    state = _state()
+    agent = FailingAgent(error)
     with pytest.raises(AgentStepLimitError):
-        await call_agent(_state(), agent=FailingAgent(error))
+        await call_agent(state, agent=agent)
 
 
 async def test_call_agent_wraps_structured_output_error() -> None:
@@ -202,8 +213,10 @@ async def test_call_agent_wraps_structured_output_error() -> None:
         source=ValueError("bad structured output"),
         ai_message=AIMessage(content="not structured"),
     )
+    state = _state()
+    agent = FailingAgent(error)
     with pytest.raises(AppStructuredOutputError):
-        await call_agent(_state(), agent=FailingAgent(error))
+        await call_agent(state, agent=agent)
 
 
 async def test_call_agent_logs_correlation_ids_model_and_latency_on_success() -> None:
@@ -221,8 +234,10 @@ async def test_call_agent_logs_correlation_ids_model_and_latency_on_success() ->
 
 async def test_call_agent_logs_correlation_ids_error_type_and_retry_count_on_failure() -> None:
     with structlog.testing.capture_logs() as logs:
+        state = _state()
+        agent = FailingAgent(RuntimeError("boom"))
         with pytest.raises(AgentExecutionError):
-            await call_agent(_state(), agent=FailingAgent(RuntimeError("boom")))
+            await call_agent(state, agent=agent)
 
     failed = next(log for log in logs if log["event"] == "agent_execution_failed")
     assert failed["request_id"] == "request-1"
@@ -235,8 +250,10 @@ async def test_call_agent_logs_correlation_ids_error_type_and_retry_count_on_fai
 
 
 async def test_call_agent_wraps_unexpected_error() -> None:
+    state = _state()
+    agent = FailingAgent(RuntimeError("boom"))
     with pytest.raises(AgentExecutionError):
-        await call_agent(_state(), agent=FailingAgent(RuntimeError("boom")))
+        await call_agent(state, agent=agent)
 
 
 def test_exported_agent_server_graph_has_no_checkpointer() -> None:

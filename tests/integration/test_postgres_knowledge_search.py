@@ -262,8 +262,9 @@ async def test_hybrid_falls_back_to_full_text_when_the_provider_is_down(
     ("query", "k"), [("", 5), ("   ", 5), ("x" * 2_001, 5), ("q", 0), ("q", 51), ("q", -1)]
 )
 async def test_out_of_range_searches_are_refused(role_db: RoleDatabase, query: str, k: int) -> None:  # noqa: F811
+    retriever = _retriever(role_db)
     with pytest.raises(ValueError, match="search needs"):
-        await _retriever(role_db).search(_A, query, k=k)
+        await retriever.search(_A, query, k=k)
 
 
 async def _plan(db: RoleDatabase, query: Any, params: dict[str, Any], *setup: str) -> str:

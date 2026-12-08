@@ -245,10 +245,9 @@ async def test_verify_rejects_expired_token() -> None:
     verifier = TokenVerifier(_settings())
     verifier._client = FakeJWKClient(public)  # type: ignore[assignment]
 
+    header = f"Bearer {_token(private, exp=datetime.now(UTC) - timedelta(minutes=1))}"
     with pytest.raises(AuthenticationError):
-        await verifier.verify(
-            f"Bearer {_token(private, exp=datetime.now(UTC) - timedelta(minutes=1))}"
-        )
+        await verifier.verify(header)
 
 
 @pytest.mark.anyio
@@ -258,8 +257,9 @@ async def test_verify_rejects_wrong_issuer_audience_and_oversized_token() -> Non
     verifier._client = FakeJWKClient(public)  # type: ignore[assignment]
 
     for claims in [{"iss": "https://other.example.test"}, {"aud": "other-api"}]:
+        header = f"Bearer {_token(private, **claims)}"
         with pytest.raises(AuthenticationError):
-            await verifier.verify(f"Bearer {_token(private, **claims)}")
+            await verifier.verify(header)
     with pytest.raises(AuthenticationError):
         await verifier.verify(f"Bearer {'x' * (_settings().auth_token_max_bytes + 1)}")
 
@@ -335,12 +335,12 @@ async def test_verify_rejects_bad_signature_and_not_yet_valid_token() -> None:
     verifier = TokenVerifier(_settings())
     verifier._client = FakeJWKClient(trusted_key)  # type: ignore[assignment]
 
+    header = f"Bearer {_token(other_key)}"
     with pytest.raises(AuthenticationError):
-        await verifier.verify(f"Bearer {_token(other_key)}")
+        await verifier.verify(header)
+    header = f"Bearer {_token(signing_key, nbf=datetime.now(UTC) + timedelta(minutes=5))}"
     with pytest.raises(AuthenticationError):
-        await verifier.verify(
-            f"Bearer {_token(signing_key, nbf=datetime.now(UTC) + timedelta(minutes=5))}"
-        )
+        await verifier.verify(header)
 
 
 @pytest.mark.anyio
@@ -363,8 +363,9 @@ async def test_verify_requires_subject_and_configured_access_token_type() -> Non
     with pytest.raises(AuthenticationError):
         await verifier.verify(f"Bearer {token_without_subject}")
 
+    header = f"Bearer {_token(private)}"
     with pytest.raises(AuthenticationError):
-        await verifier.verify(f"Bearer {_token(private)}")
+        await verifier.verify(header)
 
 
 @pytest.mark.anyio
@@ -402,8 +403,9 @@ async def test_verify_fails_closed_when_jwks_is_unavailable() -> None:
 
     verifier._client = UnavailableClient()  # type: ignore[assignment]
 
+    header = f"Bearer {_token(private)}"
     with pytest.raises(AuthenticationUnavailableError):
-        await verifier.verify(f"Bearer {_token(private)}")
+        await verifier.verify(header)
     assert await verifier.ready() is False
 
 
@@ -582,8 +584,9 @@ async def test_health_ready_alone_recovers_after_a_jwks_outage(
     monkeypatch.setattr(api_main.AgentService, "is_ready", persistence_ready)
     http = TestClient(api_main.app)
 
+    header = f"Bearer {_token(private)}"
     with pytest.raises(AuthenticationUnavailableError):  # the outage is noticed once
-        await verifier.verify(f"Bearer {_token(private)}")
+        await verifier.verify(header)
     assert http.get("/health/ready").status_code == 503
 
     clock[0] += 5.0  # still down: probes keep failing
@@ -634,7 +637,8 @@ async def test_instance_with_no_cached_keys_goes_unready_when_the_jwks_is_down()
     verifier = TokenVerifier(_settings())
     verifier._client = client
 
+    header = f"Bearer {_token(private)}"
     with pytest.raises(AuthenticationUnavailableError):
-        await verifier.verify(f"Bearer {_token(private)}")
+        await verifier.verify(header)
 
     assert await verifier.ready() is False

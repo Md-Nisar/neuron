@@ -80,10 +80,13 @@ def _verify(token: str, keys: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_no_assertion_without_a_verified_principal() -> None:
+    context = _context({"tools:data_ask"}, principal=False)
     with pytest.raises(AuthorizationError):
-        _mint(_context({"tools:data_ask"}, principal=False))
+        _mint(context)
+    context = _context()
+    private_pem = _pem(KEY_A)
     with pytest.raises(ValueError, match="run id"):
-        identity_assertion.mint(_context(), private_pem=_pem(KEY_A), issuer=ISSUER, run_id="")
+        identity_assertion.mint(context, private_pem=private_pem, issuer=ISSUER, run_id="")
 
 
 def test_claims_are_exactly_the_contract_and_live_sixty_seconds() -> None:
@@ -154,9 +157,10 @@ def test_settings_refuse_an_encrypted_key_and_a_bad_previous_key() -> None:
     ).decode()
     with pytest.raises(ValidationError, match="EC P-256"):
         Settings(identity_assertion_key=SecretStr(encrypted), identity_assertion_issuer=ISSUER)
+    identity_assertion_key = SecretStr(_pem(KEY_A))
     with pytest.raises(ValidationError, match="EC P-256"):
         Settings(
-            identity_assertion_key=SecretStr(_pem(KEY_A)),
+            identity_assertion_key=identity_assertion_key,
             identity_assertion_issuer=ISSUER,
             identity_assertion_previous_public_keys=["not a key"],
         )
@@ -169,8 +173,11 @@ def test_empty_settings_mean_not_configured() -> None:
 
 
 def test_settings_need_an_issuer_and_https_in_production() -> None:
+    identity_assertion_key = SecretStr(_pem(KEY_A))
     with pytest.raises(ValidationError, match="ISSUER is required"):
-        Settings(identity_assertion_key=SecretStr(_pem(KEY_A)))
+        Settings(identity_assertion_key=identity_assertion_key)
+    openai_api_key = SecretStr("test-key")
+    identity_assertion_key = SecretStr(_pem(KEY_A))
     with pytest.raises(ValidationError, match="HTTPS"):
         Settings(
             env="production",
@@ -179,8 +186,8 @@ def test_settings_need_an_issuer_and_https_in_production() -> None:
             auth_audience="neuron-api",
             auth_jwks_url="https://issuer.example.test/.well-known/jwks.json",
             identity_hash_key="x" * 32,
-            openai_api_key=SecretStr("test-key"),
-            identity_assertion_key=SecretStr(_pem(KEY_A)),
+            openai_api_key=openai_api_key,
+            identity_assertion_key=identity_assertion_key,
             identity_assertion_issuer="http://neuron.example.test",
             **PRODUCTION_PROFILE,
         )

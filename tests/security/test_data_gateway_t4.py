@@ -176,10 +176,10 @@ def test_t4_answers_only_on_the_sources_that_name_a_database(tmp_path: Path) -> 
 
 def test_t4_without_its_url_or_token_does_not_start(tmp_path: Path) -> None:
     sources = {"acme": _source(egress="sample_values", auto_ontology_target_db="acme")}
+    settings = _settings(tmp_path, engine="t4")
+    fake_engine = FakeEngine(Refusal(ReasonCode.INTERNAL))
     with pytest.raises(RuntimeError, match="AUTO_ONTOLOGY"):
-        _engines(
-            _settings(tmp_path, engine="t4"), sources, FakeEngine(Refusal(ReasonCode.INTERNAL))
-        )
+        _engines(settings, sources, fake_engine)
 
 
 # --- C7: every literal of T4's SQL (DG-03.03, #704) -------------------------------------------

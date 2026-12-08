@@ -111,12 +111,11 @@ def test_it_cannot_read_personal_or_free_text_columns(ao: tuple[str, str]) -> No
     with _connect(ao) as conn:
         for table, column in hidden:
             schema, name = table.split(".")
+            query = sql.SQL("SELECT {} FROM {}.{} LIMIT 1").format(
+                sql.Identifier(column), sql.Identifier(schema), sql.Identifier(name)
+            )
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                conn.execute(
-                    sql.SQL("SELECT {} FROM {}.{} LIMIT 1").format(
-                        sql.Identifier(column), sql.Identifier(schema), sql.Identifier(name)
-                    )
-                )
+                conn.execute(query)
             conn.rollback()
         for table, columns in tables.items():
             schema, name = table.split(".")

@@ -257,8 +257,9 @@ async def test_endless_tool_pages_are_cut_off() -> None:
             type(self).pages += 1
             return type("Page", (), {"tools": [], "next_cursor": f"page-{self.pages}"})()
 
+    endless_pages = _EndlessPages()
     with pytest.raises(mcp_client.McpResultError):
-        await mcp_client._list_definitions(_EndlessPages())  # type: ignore[arg-type]
+        await mcp_client._list_definitions(endless_pages)  # type: ignore[arg-type]
     assert _EndlessPages.pages == mcp_client._MAX_LIST_PAGES
 
 

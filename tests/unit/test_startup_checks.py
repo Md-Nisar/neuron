@@ -41,8 +41,9 @@ class _Conn:
 async def test_tls_passes_only_on_ssl_true() -> None:
     await verify_tls(_Conn({"ssl": True}))  # type: ignore[arg-type]
     for row in ({"ssl": False}, {"ssl": None}, None):
+        conn = _Conn(row)
         with pytest.raises(StartupCheckError) as caught:
-            await verify_tls(_Conn(row))  # type: ignore[arg-type]
+            await verify_tls(conn)  # type: ignore[arg-type]
         assert caught.value.code == TLS_REQUIRED
 
 
@@ -56,8 +57,9 @@ async def test_tls_passes_only_on_ssl_true() -> None:
     ],
 )
 async def test_identity_key_failures_carry_a_stable_code(status: str | None, code: str) -> None:
+    conn = _Conn({"status": status})
     with pytest.raises(StartupCheckError) as caught:
-        await verify_identity_key(_Conn({"status": status}), "c" * 64)  # type: ignore[arg-type]
+        await verify_identity_key(conn, "c" * 64)  # type: ignore[arg-type]
     assert caught.value.code == code
     assert "c" * 64 not in str(caught.value)
     await verify_identity_key(_Conn({"status": "match"}), "c" * 64)  # type: ignore[arg-type]

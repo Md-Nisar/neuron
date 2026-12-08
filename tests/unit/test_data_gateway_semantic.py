@@ -117,8 +117,9 @@ def test_an_uncertified_term_is_never_returned(tmp_path: Path) -> None:
     ],
 )
 def test_invalid_models_are_refused(tmp_path: Path, change: str, text: str | None) -> None:
+    edited = _edited(tmp_path, change, text)
     with pytest.raises(InvalidModel):
-        load_terms(_edited(tmp_path, change, text), TABLES)
+        load_terms(edited, TABLES)
 
 
 def test_an_invalid_reload_keeps_the_previous_version_serving(
@@ -138,8 +139,9 @@ def test_an_invalid_reload_keeps_the_previous_version_serving(
 
 
 def test_an_invalid_model_stops_the_start(tmp_path: Path) -> None:
+    edited = _edited(tmp_path, "outside_table")
     with pytest.raises(InvalidModel):
-        SemanticStore(_edited(tmp_path, "outside_table"), TABLES)
+        SemanticStore(edited, TABLES)
 
 
 def _gateway(stores: dict[str, SemanticStore]) -> TestClient:

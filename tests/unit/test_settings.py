@@ -560,8 +560,9 @@ def test_dev_keeps_wildcard_allowed_hosts() -> None:
 
 @pytest.mark.parametrize("mode", ["VERIFY-FULL", "Verify-Full", "verify-full ", " verify-full"])
 def test_uppercase_or_padded_sslmode_is_refused(mode: str) -> None:
+    postgres_dsn = _DSN + "?sslmode=" + mode.replace(" ", "%20")
     with pytest.raises(ValidationError, match="sslmode"):
-        _hardened("production", postgres_dsn=_DSN + "?sslmode=" + mode.replace(" ", "%20"))
+        _hardened("production", postgres_dsn=postgres_dsn)
     with pytest.raises(ValidationError, match="sslmode"):
         _hardened("production", postgres_dsn=f"host=h user=svc dbname=n sslmode='{mode}'")
 

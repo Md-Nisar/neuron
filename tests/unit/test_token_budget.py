@@ -216,8 +216,9 @@ def _down_budget() -> PostgresTokenBudget:
 
 
 async def test_an_unreachable_database_fails_admission_closed() -> None:
+    down_budget = _down_budget()
     with pytest.raises(PersistenceError):
-        await _down_budget().reserve("owner", 10)
+        await down_budget.reserve("owner", 10)
 
 
 async def test_the_service_calls_no_model_when_the_ledger_is_down(

@@ -67,8 +67,9 @@ async def test_provider_retry_middleware_raises_immediately_on_non_retryable_err
         attempts += 1
         raise _authentication_error()
 
+    fake_request = _FakeRequest()
     with pytest.raises(openai.AuthenticationError):
-        await middleware.awrap_model_call(_FakeRequest(), handler)
+        await middleware.awrap_model_call(fake_request, handler)
     assert attempts == 1
 
 
@@ -85,8 +86,9 @@ async def test_provider_retry_middleware_does_not_retry_quota_errors() -> None:
             body={"type": "insufficient_quota", "code": "credit_balance_exhausted"},
         )
 
+    fake_request = _FakeRequest()
     with pytest.raises(openai.RateLimitError):
-        await middleware.awrap_model_call(_FakeRequest(), handler)
+        await middleware.awrap_model_call(fake_request, handler)
     assert attempts == 1
 
 
@@ -99,8 +101,9 @@ async def test_provider_retry_middleware_raises_after_exhausting_retries() -> No
         attempts += 1
         raise _rate_limit_error()
 
+    fake_request = _FakeRequest()
     with pytest.raises(openai.RateLimitError):
-        await middleware.awrap_model_call(_FakeRequest(), handler)
+        await middleware.awrap_model_call(fake_request, handler)
     assert attempts == 2
 
 

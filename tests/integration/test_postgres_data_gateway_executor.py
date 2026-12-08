@@ -89,10 +89,9 @@ def test_each_acme_user_sees_only_their_scope(executor: Executor) -> None:
 def test_a_statement_that_bypasses_the_validator_is_refused_by_the_database(
     executor: Executor, statement: str
 ) -> None:
+    unvalidated = _bypassing_the_validator(statement)
     with pytest.raises(ExecutionFailed):
-        executor.run(
-            _bypassing_the_validator(statement), role="acme_compliance_analyst", max_rows=5
-        )
+        executor.run(unvalidated, role="acme_compliance_analyst", max_rows=5)
     assert _counts(executor, "acme_compliance_analyst")  # nothing was deleted
 
 
@@ -103,9 +102,10 @@ def test_a_slow_statement_stops_at_the_timeout_set_in_the_transaction(
     source = _source(database, statement_timeout_ms=300)
     quick = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
     started = time.monotonic()
+    unvalidated = _bypassing_the_validator("SELECT pg_sleep(5)")
     with pytest.raises(ExecutionTimeout):
         quick.run(
-            _bypassing_the_validator("SELECT pg_sleep(5)"),
+            unvalidated,
             role="acme_compliance_analyst",
             max_rows=5,
         )
@@ -131,8 +131,9 @@ def test_rows_and_bytes_are_capped(executor: Executor) -> None:
 
 
 def test_a_role_with_no_login_runs_nothing(executor: Executor) -> None:
+    validated = _validated(BY_REGION)
     with pytest.raises(ExecutionFailed):
-        executor.run(_validated(BY_REGION), role="acme_reader", max_rows=5)
+        executor.run(validated, role="acme_reader", max_rows=5)
 
 
 def test_reachability_reflects_every_login(
@@ -214,9 +215,10 @@ def test_the_row_guard_keeps_order_duplicate_names_and_a_with_clause(executor: E
 
 
 def test_a_statement_cannot_pass_its_own_failure_off_as_the_guard(executor: Executor) -> None:
+    validated = _validated("SELECT CAST('neuron_row_over_cap' AS INT) AS n")
     with pytest.raises(ExecutionFailed):
         executor.run(
-            _validated("SELECT CAST('neuron_row_over_cap' AS INT) AS n"),
+            validated,
             role="acme_compliance_analyst",
             max_rows=5,
         )

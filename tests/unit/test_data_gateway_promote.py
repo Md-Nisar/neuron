@@ -246,13 +246,15 @@ def test_a_statement_own_limit_is_kept() -> None:
 )
 def test_only_an_ok_answer_from_this_source(changes: dict[str, Any], message: str) -> None:
     answer = _answer(f"{C} WHERE c.state_code = 'CA'", **changes)
+    ran = Audit()
     with pytest.raises(promote.Refused, match=message):
-        promote.draft("from CA", answer, source=ACME, ran=Audit())
+        promote.draft("from CA", answer, source=ACME, ran=ran)
 
 
 def test_sql_the_audit_does_not_confirm_is_refused() -> None:
+    audit = Audit(answer=False)
     with pytest.raises(promote.Refused, match="audit holds no engine answer"):
-        _draft("from CA", f"{C} WHERE c.state_code = 'CA'", Audit(answer=False))
+        _draft("from CA", f"{C} WHERE c.state_code = 'CA'", audit)
 
 
 def test_sql_the_validator_refuses_is_refused_before_the_audit_is_asked() -> None:
@@ -267,8 +269,9 @@ def test_bad_inputs_are_refused() -> None:
         _draft("x" * 1001, C)
     with pytest.raises(promote.Refused, match="id"):
         _draft("How many complaints are there", C, query_id="Bad Id")
+    ran = Audit()
     with pytest.raises(promote.Refused, match="too large"):
-        promote.draft("q", " " * (promote.MAX_ANSWER_BYTES + 1), source=ACME, ran=Audit())
+        promote.draft("q", " " * (promote.MAX_ANSWER_BYTES + 1), source=ACME, ran=ran)
 
 
 def test_only_certified_terms_and_catalog_tables_are_copied() -> None:
@@ -304,12 +307,14 @@ def test_an_id_of_an_entry_load_drops_is_still_taken(
     path = tmp_path / "verified.json"
     path.write_text(json.dumps({"queries": [{"id": "broken", "sql": "DELETE FROM x"}]}))
     source = ACME.model_copy(update={"verified_queries": path})
+    answer = _answer(C)
+    ran = Audit()
     with pytest.raises(promote.Refused, match="already has the id"):
         promote.draft(
             "How many complaints are there",
-            _answer(C),
+            answer,
             source=source,
-            ran=Audit(),
+            ran=ran,
             query_id="broken",
         )
 
@@ -319,15 +324,17 @@ def test_values_are_shown_escaped() -> None:
 
 
 def test_run_needs_a_known_source() -> None:
+    answer = _answer(C)
+    ran = Audit()
     with pytest.raises(promote.Refused, match="no source"):
         promote.run(
             source_id="nope",
             question="q",
-            answer=_answer(C),
+            answer=answer,
             query_id=None,
             allow_fixed_literals=False,
             sources={"acme": ACME},
-            ran=Audit(),
+            ran=ran,
         )
 
 

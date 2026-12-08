@@ -47,8 +47,9 @@ def test_postgres_limits_backend_builds_the_postgres_run_guard() -> None:
 
 
 def test_postgres_run_guard_needs_the_pool() -> None:
+    postgres_settings = _postgres_settings()
     with pytest.raises(ValueError, match="connection pool"):
-        build_run_guard(_postgres_settings())
+        build_run_guard(postgres_settings)
     memory = Settings(env="test")
     assert isinstance(build_run_guard(memory, build_persistence(memory)), InMemoryRunGuard)
 

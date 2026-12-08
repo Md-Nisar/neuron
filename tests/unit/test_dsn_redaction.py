@@ -115,8 +115,9 @@ def test_filter_scrubs_message_args_and_exception_text() -> None:
 def test_setup_cli_failure_never_prints_the_password(
     capsys: pytest.CaptureFixture[str], captured: _Capture
 ) -> None:
+    settings = _settings(_MALFORMED_DSN)
     with pytest.raises(SystemExit):
-        cli._setup(_settings(_MALFORMED_DSN), rotate_identity_key=False)
+        cli._setup(settings, rotate_identity_key=False)
     seen = capsys.readouterr()
     assert _PASSWORD not in seen.out + seen.err + "\n".join(captured.text)
 

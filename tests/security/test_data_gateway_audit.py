@@ -196,8 +196,9 @@ def test_a_cancelled_call_still_leaves_one_record() -> None:
         raise anyio.get_cancelled_exc_class()
 
     async def run() -> None:
+        request = _Request()
         with pytest.raises(anyio.get_cancelled_exc_class()):
-            await middleware(_Request(), cancelled)
+            await middleware(request, cancelled)
 
     anyio.run(run)
     assert [(r.status, r.reason_code) for r in sink.records] == [

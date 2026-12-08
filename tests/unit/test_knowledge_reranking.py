@@ -106,8 +106,9 @@ def test_a_segment_of_dots_alone_never_reaches_the_url(model: str) -> None:
 
 async def test_a_reply_over_the_cap_is_refused() -> None:
     big = b'{"rankings": [' + b" " * 1_000_001 + b"]}"
+    reranker = _reranker(lambda _: httpx2.Response(200, content=big))
     with pytest.raises(RerankError) as caught:
-        await _reranker(lambda _: httpx2.Response(200, content=big)).rerank("q", ["one"])
+        await reranker.rerank("q", ["one"])
     assert caught.value.code == "rerank_output_invalid"
 
 
@@ -148,8 +149,9 @@ async def test_a_reply_over_the_cap_is_refused() -> None:
 async def test_bad_replies_are_stable_codes_without_provider_text(
     reply: httpx2.Response, code: str
 ) -> None:
+    reranker = _reranker(lambda _: reply)
     with pytest.raises(RerankError) as caught:
-        await _reranker(lambda _: reply).rerank("q", ["one", "two"])
+        await reranker.rerank("q", ["one", "two"])
     assert caught.value.code == code
     assert _PROVIDER_TEXT not in str(caught.value)
 
@@ -165,8 +167,9 @@ async def test_transport_failures_are_stable_codes(error: Exception, code: str) 
     def handler(request: httpx2.Request) -> httpx2.Response:
         raise error
 
+    reranker = _reranker(handler)
     with pytest.raises(RerankError) as caught:
-        await _reranker(handler).rerank("q", ["one"])
+        await reranker.rerank("q", ["one"])
     assert caught.value.code == code
     assert _PROVIDER_TEXT not in str(caught.value)
 

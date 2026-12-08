@@ -134,8 +134,9 @@ async def test_assistant_creation_requires_write_and_stamps_owner() -> None:
 
 
 async def test_missing_permission_is_denied() -> None:
+    context = _context()
     with pytest.raises(agent_server.Auth.exceptions.HTTPException) as error:
-        await agent_server.create_thread(_context(), {})
+        await agent_server.create_thread(context, {})
 
     assert error.value.status_code == 403
 
