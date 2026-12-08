@@ -290,7 +290,8 @@ def test_identity_check_value_is_an_hmac_of_a_fixed_label() -> None:
     value = migrations.identity_check_value(key)
     assert value == migrations.identity_check_value(key)
     assert value != migrations.identity_check_value("j" * 40)
-    assert key not in value and len(value) == 64
+    assert key not in value
+    assert len(value) == 64
 
 
 @pytest.mark.parametrize("name", ["Neuron", "neuron app", "1app", 'app"x', "", "a" * 64])
@@ -379,7 +380,8 @@ def test_identity_mismatch_message_has_no_key_or_check_value(
     assert exit_info.value.code == 1
     err = capsys.readouterr().err
     assert "--rotate-identity-key" in err
-    assert key not in err and migrations.identity_check_value(key) not in err
+    assert key not in err
+    assert migrations.identity_check_value(key) not in err
 
 
 def _production(**overrides: object) -> Settings:

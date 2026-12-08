@@ -40,9 +40,11 @@ def test_the_probe_has_twelve_ambiguous_questions_each_with_two_readings() -> No
         for item in probe.elts
         if isinstance(item, ast.Tuple) and ast.literal_eval(item.elts[1]) == "ambiguous"
     }
-    assert sorted(readings) == sorted(_ambiguous()) and len(readings) == 12
+    assert sorted(readings) == sorted(_ambiguous())
+    assert len(readings) == 12
     for hid, statements in readings.items():
-        assert isinstance(statements, ast.Tuple) and len(statements.elts) == 2, hid
+        assert isinstance(statements, ast.Tuple), hid
+        assert len(statements.elts) == 2, hid
 
 
 def test_no_ambiguous_question_shares_a_word_with_a_frozen_ambiguous_one() -> None:

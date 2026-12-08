@@ -69,12 +69,15 @@ def test_values_the_user_typed_become_typed_parameters_and_the_question_a_patter
     entry = result.entry
     assert audit.asked == [(QID, "acme", sql)]  # the SQL exactly as `ask` showed it
     assert entry["params"] == {"state_code": "text", "date_received": "date"}
-    assert ":state_code" in entry["sql"] and ":date_received" in entry["sql"]
+    assert ":state_code" in entry["sql"]
+    assert ":date_received" in entry["sql"]
     assert "LIMIT" not in entry["sql"]  # the validator's cap, which serving adds again
     assert entry["terms"] == ["complaints.complaint_count"]
-    assert entry["owner"] == "" and entry["reviewed"] is None
+    assert entry["owner"] == ""
+    assert entry["reviewed"] is None
     found = re.fullmatch(entry["patterns"][0], promote.normalised(question), re.IGNORECASE)
-    assert found and found.groupdict() == {"state_code": "CA", "date_received": "2024-01-01"}
+    assert found
+    assert found.groupdict() == {"state_code": "CA", "date_received": "2024-01-01"}
     with pytest.raises(ValidationError):  # as printed, it cannot load
         VerifiedFile.model_validate({"queries": [entry]})
     owned = {**entry, "owner": "acme-complaints-data", "reviewed": "2026-12-07"}
@@ -83,7 +86,8 @@ def test_values_the_user_typed_become_typed_parameters_and_the_question_a_patter
     loaded = load(path, ACME.catalog(), "acme")
     assert [v.query.id for v in loaded] == [entry["id"]]
     hit = match("How many complaints came from NY since 2025-06-30", loaded)
-    assert hit is not None and hit[1] == {"state_code": "NY", "date_received": "2025-06-30"}
+    assert hit is not None
+    assert hit[1] == {"state_code": "NY", "date_received": "2025-06-30"}
 
 
 def test_a_value_in_another_case_stays_fixed_and_is_refused_unless_confirmed() -> None:
@@ -91,7 +95,8 @@ def test_a_value_in_another_case_stays_fixed_and_is_refused_unless_confirmed() -
     with pytest.raises(promote.Refused, match="certified constant"):
         _draft("How many complaints came from ca", sql)
     result = _draft("How many complaints came from ca", sql, allow_fixed_literals=True)
-    assert result.entry["params"] == {} and "'CA'" in result.entry["sql"]
+    assert result.entry["params"] == {}
+    assert "'CA'" in result.entry["sql"]
     assert any('"CA"' in n for n in result.notes)
 
 
@@ -128,7 +133,8 @@ def test_integers_in_lists_and_ranges() -> None:
     entry = _draft("Complaints with ids 100 to 200 in regions 3 and 4", sql).entry
     assert sorted(entry["params"].values()) == ["integer"] * 4
     used = re.findall(r":(\w+)", entry["sql"])
-    assert len(used) == 4 and set(used) == set(entry["params"])
+    assert len(used) == 4
+    assert set(used) == set(entry["params"])
 
 
 @pytest.mark.parametrize(
@@ -225,7 +231,8 @@ def test_at_most_four_parameters() -> None:
 
 def test_a_statement_own_limit_is_kept() -> None:
     result = _draft("Top complaints", f"{C} LIMIT 5")
-    assert "LIMIT 5" in result.entry["sql"] and any("own LIMIT" in n for n in result.notes)
+    assert "LIMIT 5" in result.entry["sql"]
+    assert any("own LIMIT" in n for n in result.notes)
 
 
 @pytest.mark.parametrize(
@@ -370,7 +377,8 @@ def test_the_command_prints_the_draft_and_notes(
         _args(answer), _settings(tmp_path, "host=a user=gateway_audit_reader")
     )
     out, err = capsys.readouterr()
-    assert code == 0 and asked == [("host=a user=gateway_audit_reader", "pw", False)]
+    assert code == 0
+    assert asked == [("host=a user=gateway_audit_reader", "pw", False)]
     assert json.loads(out)["params"] == {"state_code": "text"}
     assert "certificate is not checked" in err
 
@@ -406,7 +414,8 @@ def test_a_bad_reader_dsn_is_refused_without_echoing_it(
     answer.write_text(_answer(C))
     assert main.draft_verified(_args(answer), _settings(tmp_path, dsn)) == 2
     err = capsys.readouterr().err
-    assert shown in err and "hunter2" not in err
+    assert shown in err
+    assert "hunter2" not in err
 
 
 def test_an_unreachable_audit_is_refused_without_a_traceback(
@@ -428,4 +437,5 @@ def test_an_unreachable_audit_is_refused_without_a_traceback(
     answer.write_text(_answer(f"{C} WHERE c.state_code = 'CA'"))
     assert main.draft_verified(_args(answer), _settings(tmp_path, "host=a")) == 2
     err = capsys.readouterr().err
-    assert "cannot ask the audit (OperationalError)" in err and "secret-db" not in err
+    assert "cannot ask the audit (OperationalError)" in err
+    assert "secret-db" not in err

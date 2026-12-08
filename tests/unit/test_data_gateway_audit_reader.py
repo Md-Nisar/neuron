@@ -35,7 +35,8 @@ def test_the_reader_settings_come_from_the_environment_and_the_secrets_directory
     settings = DraftVerifiedSettings(_env_file=None, secrets_dir=tmp_path)  # type: ignore[call-arg]
     assert settings.audit_reader_dsn == _DSN
     password = settings.audit_reader_password()
-    assert password is not None and password.get_secret_value() == "reader-pw"
+    assert password is not None
+    assert password.get_secret_value() == "reader-pw"
 
 
 def test_the_command_needs_none_of_the_servers_settings(
@@ -48,4 +49,5 @@ def test_the_command_needs_none_of_the_servers_settings(
     with pytest.raises(ValueError, match="SERVICE_TOKEN"):
         DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
     settings = DraftVerifiedSettings(_env_file=None)  # type: ignore[call-arg]
-    assert settings.env == "production" and settings.audit_reader_dsn == _DSN
+    assert settings.env == "production"
+    assert settings.audit_reader_dsn == _DSN

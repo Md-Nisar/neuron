@@ -406,7 +406,8 @@ def test_startup_logs_the_effective_limits_once_without_secrets(
         "run_timeout_seconds": 77,
         "shutdown_drain_seconds": 5.0,
     }
-    assert "pw-secret-1" not in str(logs) and "k" * 32 not in str(logs)
+    assert "pw-secret-1" not in str(logs)
+    assert "k" * 32 not in str(logs)
 
 
 @pytest.mark.parametrize(
@@ -444,7 +445,8 @@ def test_approved_langsmith_content_capture_is_logged_with_its_record_only() -> 
             "approval_record": "ticket-42",
         }
     ]
-    assert "lsv2-secret-key" not in str(logs) and "pw-secret-1" not in str(logs)
+    assert "lsv2-secret-key" not in str(logs)
+    assert "pw-secret-1" not in str(logs)
     with structlog.testing.capture_logs() as logs:
         log_startup_configuration(Settings(env="test"))
     assert not [x for x in logs if x["event"] == "langsmith_content_capture_approved"]

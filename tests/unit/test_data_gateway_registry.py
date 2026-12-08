@@ -40,7 +40,8 @@ def _settings(**values: Any) -> DataGatewaySettings:
 
 def test_the_shipped_acme_registry_loads_with_safe_defaults() -> None:
     acme = load_sources(REGISTRY)["acme"]
-    assert acme.database is not None and acme.database.sslmode == "verify-full"
+    assert acme.database is not None
+    assert acme.database.sslmode == "verify-full"
     assert acme.egress is Egress.SCHEMA_ONLY
     assert set(acme.roles.values()) == set(acme.logins)
     complaints = acme.catalog().tables["acme.complaints"]
@@ -75,7 +76,8 @@ def test_passwords_come_only_from_secret_files(tmp_path: Path) -> None:
     (tmp_path / "acme__acme_login_empty").write_text("\n")
     settings = _settings(secrets_dir=tmp_path)
     password = settings.login_password("acme", "acme_login_analyst")
-    assert password is not None and password.get_secret_value() == "from-file"
+    assert password is not None
+    assert password.get_secret_value() == "from-file"
     assert "from-file" not in repr(password)
     assert settings.login_password("acme", "acme_login_empty") is None
     assert settings.login_password("acme", "acme_login_other") is None
@@ -204,7 +206,8 @@ def test_the_transaction_sequence_and_rollback_on_every_path(
     small = _recording(monkeypatch, capped).run(
         _statement(), role="acme_analyst", max_rows=50, max_bytes=3
     )
-    assert small.truncated and "ROLLBACK" in capped.sent
+    assert small.truncated
+    assert "ROLLBACK" in capped.sent
     slow = _Conn(fail_on="statement")
     with pytest.raises(ExecutionTimeout):
         _recording(monkeypatch, slow).run(_statement(), role="acme_analyst", max_rows=3)
@@ -242,7 +245,8 @@ def test_only_the_auto_ontology_variant_of_acme_lets_samples_reach_the_model() -
     deploy = Path(__file__).resolve().parents[2] / "deploy" / "acme"
     default = json.loads((deploy / "sources.json").read_text())["sources"][0]
     variant = json.loads((deploy / "sources.auto_ontology.json").read_text())["sources"][0]
-    assert default["egress"] == "schema_only" and "auto_ontology_target_db" not in default
+    assert default["egress"] == "schema_only"
+    assert "auto_ontology_target_db" not in default
     assert variant.pop("egress") == "sample_values"
     assert variant.pop("auto_ontology_target_db") == "acme"
     default.pop("egress")

@@ -67,7 +67,8 @@ def test_postgres_service_can_be_built_outside_an_event_loop() -> None:
     service = AgentService(_postgres_settings())
     persistence = service._persistence
     assert persistence.checkpointer is None
-    assert persistence.pool is not None and persistence.pool.closed is True
+    assert persistence.pool is not None
+    assert persistence.pool.closed is True
     assert persistence.is_open is False
 
 
@@ -84,7 +85,8 @@ async def test_postgres_open_creates_saver_and_close_releases_it() -> None:
     assert isinstance(persistence.checkpointer, AsyncPostgresSaver)
     await persistence.close()
     assert persistence.checkpointer is None
-    assert persistence.pool is not None and persistence.pool.closed is True
+    assert persistence.pool is not None
+    assert persistence.pool.closed is True
 
 
 async def test_postgres_readiness_fails_without_leaking_dsn() -> None:
@@ -95,7 +97,8 @@ async def test_postgres_readiness_fails_without_leaking_dsn() -> None:
             assert await persistence.is_ready() is False
     finally:
         await persistence.close()
-    assert persistence.pool is not None and persistence.pool.closed is True
+    assert persistence.pool is not None
+    assert persistence.pool.closed is True
     unreachable = next(log for log in logs if log["event"] == "checkpointer_unreachable")
     assert unreachable["backend"] == "postgres"
     assert "s3cret-password" not in repr(logs)
@@ -150,7 +153,8 @@ async def test_service_is_not_ready_while_the_guard_store_is_unreachable() -> No
 
 async def test_limits_postgres_opens_a_pool_without_a_checkpointer() -> None:
     persistence = build_persistence(_guards_settings())
-    assert persistence.pool is not None and persistence.backend == "none"
+    assert persistence.pool is not None
+    assert persistence.backend == "none"
     assert persistence.is_open is False
     await persistence.open()
     try:
@@ -160,7 +164,8 @@ async def test_limits_postgres_opens_a_pool_without_a_checkpointer() -> None:
         assert await persistence.is_ready() is False  # readiness reflects the database
     finally:
         await persistence.close()
-    assert persistence.pool.closed is True and persistence.is_open is False
+    assert persistence.pool.closed is True
+    assert persistence.is_open is False
 
 
 def _fake_pool(missing: list[str]) -> object:
@@ -232,13 +237,15 @@ async def test_postgres_readiness_is_false_when_the_thread_meta_migration_was_no
 
 def test_memory_limits_with_memory_checkpointer_open_no_pool() -> None:
     persistence = build_persistence(Settings(env="test", checkpointer="memory"))
-    assert persistence.pool is None and persistence.is_open is True
+    assert persistence.pool is None
+    assert persistence.is_open is True
 
 
 def test_limits_postgres_keeps_the_memory_checkpointer() -> None:
     persistence = build_persistence(_guards_settings("memory"))
     assert isinstance(persistence.checkpointer, InMemorySaver)
-    assert persistence.pool is not None and persistence.is_open is False
+    assert persistence.pool is not None
+    assert persistence.is_open is False
 
 
 def test_postgres_service_builds_with_the_shared_guards() -> None:
@@ -256,7 +263,8 @@ async def test_startup_setup_failure_never_leaks_the_dsn() -> None:
         await persistence.open(run_setup=True)
     exc: BaseException | None = caught.value
     while exc is not None:  # the whole chain, not just the top
-        assert "fake-pw-9f3" not in str(exc) and "bad/db" not in str(exc)
+        assert "fake-pw-9f3" not in str(exc)
+        assert "bad/db" not in str(exc)
         exc = exc.__cause__ or exc.__context__
     assert str(caught.value).startswith("schema setup failed: ")
     assert persistence.pool is not None

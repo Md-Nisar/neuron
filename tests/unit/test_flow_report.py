@@ -25,7 +25,8 @@ def test_the_report_lists_every_flow_and_names_the_gaps() -> None:
     table = flow_report.render({"chat": ["t"]}, {"chat": ["b"], "extra": ["x"]})
     assert "| chat | Send a message, stream the answer | 1 | 1 |" in table
     assert "| extra | (not in FLOWS) | - | 1 |" in table
-    assert "Flows with no end-to-end test:" in table and "theme" in table
+    assert "Flows with no end-to-end test:" in table
+    assert "theme" in table
 
 
 def test_the_report_says_when_browser_tests_could_not_be_listed() -> None:

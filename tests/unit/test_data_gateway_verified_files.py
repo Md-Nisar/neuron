@@ -81,5 +81,6 @@ def test_every_verified_file_has_a_code_owner() -> None:
     for path, _ in FILES:
         name = "/" + path.relative_to(ROOT).as_posix()
         rules = [parts for parts in lines if name == parts[0] or name.startswith(parts[0])]
-        assert rules and rules[-1][0] == name, f"{path.name} needs its own CODEOWNERS line"
+        assert rules, f"{path.name} needs its own CODEOWNERS line"
+        assert rules[-1][0] == name, f"{path.name} needs its own CODEOWNERS line"
         assert any(owner.startswith("@") for owner in rules[-1][1:]), f"{path.name} has no owner"

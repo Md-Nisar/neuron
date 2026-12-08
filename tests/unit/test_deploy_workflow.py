@@ -53,7 +53,8 @@ def test_permissions_are_per_job_read_only_and_nothing_can_sign() -> None:
     assert _DEPLOY["permissions"] == {}
     for name, job in _JOBS.items():
         granted = job["permissions"]
-        assert "id-token" not in granted and "attestations" not in granted, name
+        assert "id-token" not in granted, name
+        assert "attestations" not in granted, name
         assert "packages" not in granted or granted["packages"] == "read", name
     assert _JOBS["staging"]["permissions"]["contents"] == "read"
     assert _JOBS["production"]["permissions"]["contents"] == "read"
@@ -87,7 +88,8 @@ def test_production_never_rebuilds_and_takes_the_recorded_digest_not_a_tag() -> 
         trigger = _steps(job)[_index(job, "deploy_tools.py trigger")]
         assert trigger["env"]["IMAGE"] == "${{ steps.image.outputs.ref }}"
     publish = (WORKFLOWS / "image-publish.yml").read_text("utf-8")
-    assert "name: image-digest" in publish and "image-digest.txt" in publish
+    assert "name: image-digest" in publish
+    assert "image-digest.txt" in publish
 
 
 def test_production_needs_main_a_changelog_section_and_a_passing_staging_deploy() -> None:
@@ -143,7 +145,8 @@ def test_hook_urls_and_tokens_are_masked_and_never_echoed() -> None:
     for line in _TEXT.splitlines():
         stripped = line.strip()
         if stripped.startswith(("echo", "printf")) or " echo " in stripped:
-            assert "DEPLOY_HOOKS" not in stripped and "SMOKE_TEST_TOKEN" not in stripped
+            assert "DEPLOY_HOOKS" not in stripped
+            assert "SMOKE_TEST_TOKEN" not in stripped
             assert "secrets." not in stripped
     # The secrets only ever reach a step through its own `env:`.
     for job in _JOBS.values():

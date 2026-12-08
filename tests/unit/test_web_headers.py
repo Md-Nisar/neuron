@@ -53,7 +53,11 @@ class TestPolicy:
                     value,
                 )
                 assert "*" not in value, (name, value)
-                assert not value.startswith("'nonce-") and not value.startswith("'sha"), (
+                assert not value.startswith("'nonce-"), (
+                    name,
+                    value,
+                )
+                assert not value.startswith("'sha"), (
                     name,
                     value,
                 )
@@ -414,11 +418,14 @@ def test_the_page_follows_the_system_colour_scheme_and_scales_to_small_screens()
 
     assert 'name="color-scheme" content="light dark"' in html
     # Light by default, dark when the system (or the saved choice) says so.
-    assert "color-scheme: light;" in css and "color-scheme: dark;" in css
+    assert "color-scheme: light;" in css
+    assert "color-scheme: dark;" in css
     assert "@media (prefers-color-scheme: dark)" in css
     # Zoom is never disabled, and the layout adapts instead of overflowing.
-    assert "maximum-scale" not in html and "user-scalable" not in html
+    assert "maximum-scale" not in html
+    assert "user-scalable" not in html
     assert "width=device-width, initial-scale=1.0" in html
     assert "p-4" in app
-    assert "max-w-[85%]" in chat and "min-w-0" in chat
+    assert "max-w-[85%]" in chat
+    assert "min-w-0" in chat
     assert "flex-wrap" in chat

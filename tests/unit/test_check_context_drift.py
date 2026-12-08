@@ -21,7 +21,9 @@ def test_a_schema_change_alone_fails_and_names_the_files(
 ) -> None:
     assert _run(monkeypatch, [SCHEMA, "README.md"]) == 1
     out = capsys.readouterr().out
-    assert "::error::acme" in out and SCHEMA in out and "Context unchanged:" in out
+    assert "::error::acme" in out
+    assert SCHEMA in out
+    assert "Context unchanged:" in out
 
 
 @pytest.mark.parametrize("context", check.SOURCES[0].context)
