@@ -160,7 +160,7 @@ jobs:
           # 8 a minute, with no rate-limit headers. Four retries back off about 15 seconds.
           APP_PROVIDER_MAX_RETRIES: "4"
         run: |
-          case "$TRIALS" in ''|*[!0-9]*) echo "::error::trials must be a positive integer"; exit 1;; esac
+          case "$TRIALS" in ''|*[!0-9]*) echo "::error::trials must be a positive integer"; exit 1;; *) ;; esac
           # The security gate is pass^k = 100% with k >= 3 (ADR 0007 section 6); compare also enforces it.
           if [ "$TRIALS" -lt 3 ]; then echo "::error::trials must be at least 3 for the security gate"; exit 1; fi
           # The gated suites run first, so they get the provider's capacity before it runs out.

@@ -73,7 +73,7 @@ else
 fi
 
 norm() { sed -e 's#^\./##'; }
-cap()  { head -n "$1"; }
+cap()  { local n="$1"; head -n "$n"; }
 # Drop lines whose path is inside the target (for "external caller" searches).
 outside_target() {
   if [[ "$TARGET_REL" == "." ]]; then cat; return; fi
