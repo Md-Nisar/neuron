@@ -11,21 +11,28 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (
-            id.includes("node_modules/react-markdown") ||
-            id.includes("node_modules/micromark") ||
-            id.includes("node_modules/unist") ||
-            id.includes("node_modules/vfile")
-          ) {
-            return "markdown";
-          }
-          if (id.includes("node_modules/radix-ui") || id.includes("node_modules/@radix-ui")) {
-            return "radix";
-          }
-          if (id.includes("node_modules/lucide-react")) {
-            return "icons";
-          }
+        codeSplitting: {
+          groups: [
+            {
+              name(id) {
+                if (
+                  id.includes("node_modules/react-markdown") ||
+                  id.includes("node_modules/micromark") ||
+                  id.includes("node_modules/unist") ||
+                  id.includes("node_modules/vfile")
+                ) {
+                  return "markdown";
+                }
+                if (id.includes("node_modules/radix-ui") || id.includes("node_modules/@radix-ui")) {
+                  return "radix";
+                }
+                if (id.includes("node_modules/lucide-react")) {
+                  return "icons";
+                }
+                return null;
+              },
+            },
+          ],
         },
       },
     },
