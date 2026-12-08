@@ -177,6 +177,34 @@ services:
       start_period: 20s
       retries: 3
 
+  # The Data Gateway (ADR 0016; DG-01.03), off unless `--profile data-gateway`. A skeleton for
+  # now: it answers the contract with no source configured. It publishes no port: only the API
+  # process should reach it, over the default network.
+  data-gateway:
+    image: ${NEURON_IMAGE:?set NEURON_IMAGE to the image to test, for example neuron:ref}
+    pull_policy: never
+    restart: unless-stopped
+    profiles: ["data-gateway"]
+    command: ["neuron-data-gateway"]
+    # A bound on what model-written SQL can make it hold: rows are capped in the database,
+    # but a database error can echo a large value back (docs/product_documentation/how-to/data-gateway.md).
+    mem_limit: 1g
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Its own settings only: never the API's DSNs, identity key or auth settings.
+    environment:
+      APP_ENV: development
+      APP_DATA_GATEWAY_HOST: 0.0.0.0
+      APP_DATA_GATEWAY_PORT: "8100"
+    healthcheck:
+      test: ["CMD", "neuron-data-gateway", "health"]
+      interval: 10s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
   # PDF and Office parsing (ADR 0014 K2; RAG-02.02), the image the spike measured, models
   # included. It parses hostile files, so it is only on `parser`, an internal network with no
   # route out (the weights in the image are all it has), publishes no port, and runs read-only

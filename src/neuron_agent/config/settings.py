@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from psycopg.conninfo import conninfo_to_dict
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -392,6 +393,21 @@ class Settings(BaseSettings):
     auth_roles_claim: str | None = "roles"
     auth_role_permissions: dict[str, list[str]] = Field(default_factory=dict)
     identity_hash_key: SecretStr | None = None
+    # The Data Gateway identity assertion (ADR 0016 decision 2): an EC P-256 private key in PEM,
+    # the issuer the gateway expects (Neuron's public URL) and, during a rotation, the previous
+    # public keys still published in the JWKS. Unset means no assertion can be minted.
+    identity_assertion_key: SecretStr | None = None
+    identity_assertion_issuer: str | None = None
+    identity_assertion_previous_public_keys: list[str] = Field(default_factory=list, max_length=3)
+    # The Data Gateway's tools (DG-01.12): unset means no data tool is registered. The service
+    # token is the one the gateway checks (`APP_DATA_GATEWAY_SERVICE_TOKEN` on both sides); the
+    # gateway is the only private address the API calls, and only through its own client.
+    data_gateway_url: str | None = None
+    data_gateway_service_token: SecretStr | None = None
+    # Above the gateway's own engine budget (with engine `t4`, Auto Ontology's timeout plus the
+    # triage call), and within the run's: a call cut short is "unavailable" to the user while the
+    # gateway still answers and audits it.
+    data_gateway_timeout_seconds: float = Field(default=60.0, gt=0, le=900)
     cors_allowed_origins: list[str] = Field(default_factory=list)
     # None resolves to exposed in development/test and hidden in staging/production.
     expose_api_docs: bool | None = None
@@ -487,7 +503,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_fallback_models(self) -> Settings:
-        """Refuse a fallback that could not be built, or that repeats a model."""
+        """Refuse a fallback that could not be built, repeats a model, or is never reached.
+
+        A model that hangs is retried until every attempt times out before the fallback is
+        tried; if that takes the whole run, the fallback never answers.
+        """
+        attempts_seconds = self.request_timeout_seconds * (self.provider_max_retries + 1)
+        if self.fallback_models and attempts_seconds >= self.run_timeout_seconds:
+            raise ValueError(
+                "APP_FALLBACK_MODELS is never reached when the default model hangs: "
+                "APP_REQUEST_TIMEOUT_SECONDS x (APP_PROVIDER_MAX_RETRIES + 1) "
+                f"= {attempts_seconds}s must be under APP_RUN_TIMEOUT_SECONDS "
+                f"({self.run_timeout_seconds}s)"
+            )
         seen = {self.default_model}
         for identifier in self.fallback_models:
             provider, separator, name = identifier.partition(":")
@@ -819,6 +847,11 @@ class Settings(BaseSettings):
             self.postgres_dsn is None or not self.postgres_dsn.get_secret_value()
         ):
             raise ValueError("APP_POSTGRES_DSN is required when APP_LIMITS_BACKEND=postgres")
+        if self.data_gateway_url and self.data_gateway_timeout_seconds > self.run_timeout_seconds:
+            raise ValueError(
+                "APP_DATA_GATEWAY_TIMEOUT_SECONDS must not exceed APP_RUN_TIMEOUT_SECONDS: the run "
+                "ends first and the data tool's answer is lost"
+            )
         if (
             self.limits_backend == "postgres"
             and self.user_token_budget_window_seconds < self.run_timeout_seconds + 15
@@ -852,6 +885,70 @@ class Settings(BaseSettings):
                 "APP_POSTGRES_DSN and APP_POSTGRES_MIGRATION_DSN must use different database "
                 "users in production (the runtime user must not own the schema)"
             )
+        return self
+
+    @field_validator(
+        "identity_assertion_key",
+        "identity_assertion_issuer",
+        "data_gateway_url",
+        "data_gateway_service_token",
+        mode="before",
+    )
+    @classmethod
+    def _empty_assertion_setting_is_unset(cls, value: object) -> object:
+        # `.env.example` lists them empty; empty means "not configured", not an invalid key.
+        return None if value == "" else value
+
+    @model_validator(mode="after")
+    def validate_identity_assertion(self) -> Settings:
+        """A usable ES256 key and an issuer together, or neither (DG-01.04)."""
+        from neuron_agent.security.identity_assertion import load_private_key, load_public_key
+
+        if self.identity_assertion_key is None:
+            if self.identity_assertion_previous_public_keys:
+                raise ValueError("APP_IDENTITY_ASSERTION_PREVIOUS_PUBLIC_KEYS needs a current key")
+            return self
+        try:
+            load_private_key(self.identity_assertion_key.get_secret_value())
+            for pem in self.identity_assertion_previous_public_keys:
+                load_public_key(pem)
+        except (ValueError, TypeError, UnsupportedAlgorithm) as exc:
+            raise ValueError(
+                "APP_IDENTITY_ASSERTION_KEY must be an EC P-256 private key in PEM, and each "
+                "previous key an EC P-256 public key"
+            ) from exc
+        issuer = self.identity_assertion_issuer
+        if not issuer:
+            raise ValueError("APP_IDENTITY_ASSERTION_ISSUER is required with the assertion key")
+        if self.env in {"staging", "production"} and not issuer.startswith("https://"):
+            raise ValueError("APP_IDENTITY_ASSERTION_ISSUER must use HTTPS in staging/production")
+        return self
+
+    @model_validator(mode="after")
+    def validate_data_gateway(self) -> Settings:
+        """The gateway's URL comes with a way to prove who is asking, or not at all."""
+        url = self.data_gateway_url
+        if url is None:
+            return self
+        parts = urlsplit(url)
+        if (
+            parts.scheme not in {"http", "https"}
+            or not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+            or parts.path not in {"", "/"}
+            or parts.query
+            or parts.fragment
+            or _is_metadata_host(parts.hostname)
+        ):
+            raise ValueError("APP_DATA_GATEWAY_URL must be an http(s) origin, nothing more")
+        if self.env in {"staging", "production"} and parts.scheme != "https":
+            raise ValueError("APP_DATA_GATEWAY_URL must use https in staging/production")
+        token = self.data_gateway_service_token
+        if token is None or len(token.get_secret_value()) < 32:
+            raise ValueError("APP_DATA_GATEWAY_SERVICE_TOKEN (32+ characters) is required")
+        if self.identity_assertion_key is None:
+            raise ValueError("the Data Gateway needs APP_IDENTITY_ASSERTION_KEY and _ISSUER")
         return self
 
     @model_validator(mode="after")

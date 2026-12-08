@@ -133,3 +133,21 @@ def test_every_third_party_image_is_pinned_by_digest(name: str) -> None:
     assert third_party
     for image in third_party:
         assert re.fullmatch(r"[^@\s]+@sha256:[0-9a-f]{64}", image), (name, image)
+
+
+def test_the_data_gateway_is_off_by_default_and_unpublished() -> None:
+    gateway = _SERVICES["data-gateway"]
+    assert gateway["profiles"] == ["data-gateway"]
+    assert gateway["command"] == ["neuron-data-gateway"]
+    assert gateway["healthcheck"]["test"] == ["CMD", "neuron-data-gateway", "health"]
+    assert gateway["image"].startswith("${NEURON_IMAGE:?")
+    assert "ports" not in gateway
+    assert gateway["read_only"] is True
+    assert gateway["cap_drop"] == ["ALL"]
+    assert gateway["security_opt"] == ["no-new-privileges:true"]
+    # Its own settings only: never the API's DSNs, identity key or auth settings.
+    assert set(gateway["environment"]) == {
+        "APP_ENV",
+        "APP_DATA_GATEWAY_HOST",
+        "APP_DATA_GATEWAY_PORT",
+    }

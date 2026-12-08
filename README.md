@@ -60,7 +60,7 @@ Anthropic is a third provider (`ANTHROPIC_API_KEY` or `APP_ANTHROPIC_API_KEY`, `
 
 A self-hosted OpenAI-compatible server (vLLM, SGLang) is the fourth: `APP_DEFAULT_MODEL=openai_compatible:<model>` with `APP_OPENAI_COMPATIBLE_BASE_URL` (its `/v1` URL) and an optional `APP_OPENAI_COMPATIBLE_API_KEY`. It never falls back to the fake model, since it may need no key.
 
-To keep answering when the default model is down or unavailable to the account, list fallbacks: `APP_FALLBACK_MODELS='["anthropic:<model-id>"]'`. They are tried in order after the default model's own retries; each switch is logged and counted by model id.
+To keep answering when the default model is down or unavailable to the account, list fallbacks: `APP_FALLBACK_MODELS='["anthropic:<model-id>"]'`. They are tried in order after the default model's own retries; each switch is logged and counted by model id. A default model that failed is skipped for 60 s, so a hung one does not cost every call its timeout. Start-up refuses a list the run timeout would never reach: `APP_REQUEST_TIMEOUT_SECONDS` x (`APP_PROVIDER_MAX_RETRIES` + 1) must be under `APP_RUN_TIMEOUT_SECONDS`, which the defaults (60 s x 3 against 120 s) are not; `APP_REQUEST_TIMEOUT_SECONDS=30` is.
 
 ## Authentication
 

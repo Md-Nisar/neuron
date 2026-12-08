@@ -1,0 +1,386 @@
+# Copyright 2026 Md Nisar Ahmed
+# SPDX-License-Identifier: Apache-2.0
+
+"""The value check: P0's v4, ported (D25, D28; amendment A8; DG-01.09, #686).
+
+Each value an engine says the question depends on is looked up live, under the caller's data
+role, through the validator and the executor like any other statement. There is no shared
+value index. A value with no visible row refuses the question (`not_in_data`): an empty answer
+would be wrong, not zero. When the value's table carries a scope column (`value_scope` in the
+sources file, such as `region_id`), the rows found must fall in a scope the caller can see, or
+the question is refused (`out_of_scope`); the caller's scopes are read from their own visible
+rows, so no lookup runs outside their role. A lookup that cannot be built or run is
+inconclusive and refuses nothing, as in P0.
+
+Only columns tagged `category` are searched: a `pii` or `free_text` column never is, so the check
+cannot reveal whether a personal value exists.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from enum import StrEnum
+
+import sqlglot
+from sqlglot import exp
+
+from neuron_agent.data_gateway.engine import NamedValue
+from neuron_agent.data_gateway.executor import Rows
+from neuron_agent.data_gateway.sources import ValueScope
+from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
+
+SCOPE_ROWS = 200
+MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
+_WORD = re.compile(r"[\w+#.-]+")
+
+# Runs one statement under the caller's role; None when it was refused or failed.
+Run = Callable[[str, int], Rows | None]
+
+
+class Outcome(StrEnum):
+    FOUND = "found"
+    NOT_IN_DATA = "not_in_data"
+    OUT_OF_SCOPE = "out_of_scope"
+
+
+def check(
+    values: Sequence[NamedValue], catalog: Catalog, scope: ValueScope | None, run: Run
+) -> Outcome:
+    visible: dict[str, set[object] | None] = {}  # scope column -> values the caller sees
+    run = _bounded(run, MAX_LOOKUPS)
+    for value in values:
+        columns = _searchable(value, catalog)
+        if not columns:
+            continue  # inconclusive
+        scoped = [c for c in (scope.columns if scope else ()) if c in catalog.tables[value.table]]
+        rows = run(_lookup(value, columns, scoped), 10)
+        if rows is None:
+            continue
+        if not rows.rows:
+            return Outcome.NOT_IN_DATA
+        for index, column in enumerate(scoped):
+            if scope is not None and column not in visible:
+                visible[column] = _visible(scope, column, run)
+            mine = visible[column]
+            if mine is not None and not {row[index] for row in rows.rows} & mine:
+                return Outcome.OUT_OF_SCOPE
+    return Outcome.FOUND
+
+
+def _bounded(run: Run, lookups: int) -> Run:
+    left = [lookups]
+
+    def bounded(sql: str, limit: int) -> Rows | None:
+        if left[0] <= 0:
+            return None
+        left[0] -= 1
+        return run(sql, limit)
+
+    return bounded
+
+
+def _searchable(value: NamedValue, catalog: Catalog) -> list[str]:
+    table = catalog.tables.get(value.table)
+    if table is None:
+        return []
+    return [c for c in value.columns if (column := table.get(c)) and column.tag is Tag.CATEGORY]
+
+
+def forms(value: NamedValue) -> list[list[str]]:
+    """Ways the value may be written, each a list of fragments that must all occur in a row: the
+    question's wording, the stored form the engine gave, and the words without a plural "s"."""
+    words = [
+        w[:-1] if len(w) > 3 and w.lower().endswith("s") and not w.lower().endswith("ss") else w
+        for w in _WORD.findall(value.text)
+        if len(w) > 1  # a stray letter ("Texas's" -> "s") would match almost any row
+    ]
+    found = [[value.text], [value.stored] if value.stored else [], words]
+    return [f for i, f in enumerate(found) if f and f not in found[:i]]
+
+
+def _like(fragment: str) -> exp.Expr:
+    escaped = fragment.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return exp.Literal.string(f"%{escaped}%")
+
+
+def _lookup(value: NamedValue, columns: list[str], scoped: list[str]) -> str:
+    def anywhere(fragment: str) -> exp.Expr:
+        return exp.or_(
+            *(exp.ILike(this=exp.column(c), expression=_like(fragment)) for c in columns)
+        )
+
+    condition = exp.or_(
+        *(exp.and_(*(anywhere(fragment) for fragment in form)) for form in forms(value))
+    )
+    schema, table = value.table.split(".", 1)
+    query = exp.select(*(scoped or ["1"])).from_(exp.table_(table, db=schema)).where(condition)
+    if scoped:
+        query = query.distinct()
+    return query.limit(10).sql(dialect=DIALECT)
+
+
+def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
+    schema, table = scope.visible_in.split(".", 1)
+    query = exp.select(column).distinct().from_(exp.table_(table, db=schema))
+    rows = run(query.sql(dialect=DIALECT), SCOPE_ROWS)
+    if rows is None or rows.truncated:
+        return None  # unknown: no scope step for this column
+    return {row[0] for row in rows.rows}
+
+
+# --- The exact-literal check (DG-01.18, #699) ---------------------------------------------------
+# The check above matches a named value loosely, so "student loans" finds "Student loan"; the
+# statement may still compare the column with the engine's own spelling and match no row. Each
+# string the statement compares with `=` or `IN` against a `category` column is looked up exactly,
+# under the caller's role: a string no visible row holds would turn into a zero or an empty
+# answer, so the question is refused instead. It also covers values the engine did not name.
+
+
+def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
+    """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
+    column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, `ON` or
+    `HAVING`, so never under `OR`, `NOT`, `CASE` or `FILTER`, where a string absent from the data
+    can be right. A column under a function, in a pattern, or behind an alias that is unknown or
+    names two tables is not included."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    named: dict[str, set[str]] = {}
+    for t in tree.find_all(exp.Table):
+        if f"{t.db}.{t.name}" in catalog.tables:
+            named.setdefault(t.alias_or_name, set()).add(f"{t.db}.{t.name}")
+    aliases = {alias: next(iter(tables)) for alias, tables in named.items() if len(tables) == 1}
+    found: list[tuple[str, str, str]] = []
+
+    def required(node: exp.Expr) -> bool:
+        parent = node.parent
+        while isinstance(parent, exp.And | exp.Paren):
+            parent = parent.parent
+        return isinstance(parent, exp.Where | exp.Having | exp.Join)
+
+    def add(column: exp.Expression, value: exp.Expression) -> None:
+        if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
+            return
+        if not value.is_string:
+            return
+        if column.table:
+            tables = [aliases[column.table]] if column.table in aliases else []
+        else:
+            tables = [t for t in set(aliases.values()) if column.name in catalog.tables[t]]
+        if len(tables) != 1:
+            return
+        spec = catalog.tables[tables[0]].get(column.name)
+        if spec is not None and spec.tag is Tag.CATEGORY:
+            entry = (tables[0], column.name, value.this)
+            if entry not in found:
+                found.append(entry)
+
+    for node in tree.find_all(exp.EQ, exp.In):
+        if not required(node):
+            continue
+        if isinstance(node, exp.EQ):
+            add(node.this, node.expression)
+            add(node.expression, node.this)
+        else:
+            for value in node.expressions:
+                add(node.this, value)
+    return found
+
+
+def check_literals(sql: str, catalog: Catalog, run: Run) -> Outcome:
+    """`NOT_IN_DATA` if a compared string has no row the caller can see in its column, nor in a
+    category column of the same name in another table; a lookup that cannot be built or run
+    refuses nothing, as above."""
+    try:
+        compared = literals(sql, catalog)
+    except sqlglot.errors.ParseError:
+        return Outcome.FOUND
+    run = _bounded(run, MAX_LOOKUPS)
+    for table, column, value in compared:
+        # The compared table first, then every other table with a category column of the same
+        # name: a fact table's rows are filtered by the caller's scope, so a state code with no
+        # visible complaint still exists in `states`, and the answer zero is right.
+        tables = [table] + sorted(
+            t
+            for t, columns in catalog.tables.items()
+            if t != table and (spec := columns.get(column)) and spec.tag is Tag.CATEGORY
+        )
+        seen: list[bool | None] = []
+        for candidate in tables:
+            seen.append(_exact(run, candidate, column, value))
+            if seen[-1]:
+                break
+        if seen and all(found is False for found in seen):  # any None: inconclusive
+            return Outcome.NOT_IN_DATA
+    return Outcome.FOUND
+
+
+def _exact(run: Run, table: str, column: str, value: str) -> bool | None:
+    schema, name = table.split(".", 1)
+    query = (
+        exp.select("1")
+        .from_(exp.table_(name, db=schema))
+        .where(exp.EQ(this=exp.column(column), expression=exp.Literal.string(value)))
+        .limit(1)
+    )
+    rows = run(query.sql(dialect=DIALECT), 1)
+    return None if rows is None else bool(rows.rows)
+
+
+# --- Every literal, for engines that see rows (C7; DG-03.03, #704) ------------------------------
+# Engine T4's writer runs its own probes and sees rows outside the caller's scope (F16). The SQL
+# shown with an answer must not carry those rows' values, so every string literal anywhere in its
+# statement must be harmless (a date, an interval, a format, one character) or held by a row the
+# caller can see in some `category` column (a pattern: matched by such a row, case ignored). Unlike
+# the checks above, this one fails closed: a lookup that cannot run, or a statement needing more
+# lookups than allowed, raises `Inconclusive`, and `ask` refuses `error`/`internal`.
+# Numbers are not checked: a residual risk recorded in the stack's security review.
+
+MAX_EVERY_LITERAL_LOOKUPS = 60
+MAX_SHORT_LITERALS = 2  # one-character strings, such as the `'Q'` of a quarter label (D35)
+_UNITS = "microsecond|millisecond|second|minute|hour|day|week|month|quarter|year|decade"
+_INTERVAL = re.compile(rf"^\d+(\.\d+)?(\s*({_UNITS})s?)?$", flags=re.IGNORECASE)
+_UNIT = re.compile(rf"^({_UNITS}|dow|doy|isodow|isoyear|epoch|century)s?$", flags=re.IGNORECASE)
+MAX_DATE_LITERALS = 10  # dates carry digits: bound that channel too
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?)?$")
+# Common output formats only, as sqlglot writes them (`TO_CHAR(x, 'YYYY-MM')` is `'%Y-%m'`):
+# arbitrary directives could spell a value a letter at a time.
+_FORMATS = frozenset(
+    {
+        "%Y", "%m", "%d", "%H", "%b", "%B", "%a", "%A", "%j",
+        "%Y-%m", "%Y-%m-%d", "%Y/%m", "%m/%Y", "%b %Y", "%B %Y", "%Y %b", "%Y-%m-%d %H:%M:%S",
+        "%H:%M", "%H:%M:%S", "%d/%m/%Y", "%m/%d/%Y",
+    }
+)  # fmt: skip
+_FORMATTING = (exp.TimeToStr, exp.StrToTime, exp.StrToDate)
+
+
+class Inconclusive(Exception):
+    """The check could not decide: fail closed."""
+
+
+def check_every_literal(sql: str, catalog: Catalog, run: Run) -> Outcome:
+    """`NOT_IN_DATA` if a string literal of the statement is neither harmless nor visible to the
+    caller in a `category` column; raises `Inconclusive` when it cannot decide."""
+    try:
+        tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    except sqlglot.errors.ParseError as exc:
+        raise Inconclusive("unparsed") from exc
+    pairs = [
+        (table, name)
+        for table, columns in sorted(catalog.tables.items())
+        for name, spec in columns.items()
+        if spec.tag is Tag.CATEGORY
+    ]
+    _only_plain_strings(tree)
+    left = [MAX_EVERY_LITERAL_LOOKUPS]
+    checked: set[tuple[str, bool]] = set()
+    short = dates = 0
+    for literal in tree.find_all(exp.Literal):
+        if not literal.is_string:
+            continue
+        pattern = isinstance(literal.parent, exp.Like | exp.ILike)
+        text: str = literal.this
+        fixed = re.sub(r"\\(.)|[%_]", lambda m: m.group(1) or "", text) if pattern else text
+        if len(fixed.strip()) <= 1:  # padded or not: characters spelling a value one at a time
+            short += 1
+            if short > MAX_SHORT_LITERALS:
+                return Outcome.NOT_IN_DATA
+            continue
+        if _is_date(text):
+            dates += 1
+            if dates > MAX_DATE_LITERALS:
+                return Outcome.NOT_IN_DATA
+            continue
+        if _harmless(literal) or (text, pattern) in checked:
+            continue
+        checked.add((text, pattern))
+        near = _compared_column(literal)
+        ordered = sorted(pairs, key=lambda pair: pair[1] != near)
+        if not _visible_anywhere(text, pattern, ordered, run, left):
+            return Outcome.NOT_IN_DATA
+    return Outcome.FOUND
+
+
+def _only_plain_strings(tree: exp.Expr) -> None:
+    """Fail closed on any string the rules above do not read: `E'…'`, `X'…'`, `N'…'`, `B'…'`,
+    `U&'…'` and any other node holding text, except plain literals, names (made neutral by
+    `neutral_names`) and date-part units."""
+    for node in tree.walk():
+        if not isinstance(node.args.get("this"), str):
+            continue
+        if isinstance(node, exp.Literal | exp.Identifier):
+            continue
+        if isinstance(node, exp.Var) and _UNIT.match(node.this):
+            continue
+        raise Inconclusive(f"unchecked string node {type(node).__name__}")
+
+
+def neutral_names(sql: str, catalog: Catalog) -> str:
+    """The statement with every name that is not a catalog schema, table or column renamed `n1`,
+    `n2`, …, consistently: an alias, a CTE or a subquery name cannot carry text (C7)."""
+    known = {part for table in catalog.tables for part in table.split(".")}
+    known |= {column for columns in catalog.tables.values() for column in columns}
+    renamed: dict[str, str] = {}
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    for node in tree.find_all(exp.Identifier):
+        name: str = node.this if node.quoted else node.this.lower()  # Postgres folds unquoted
+        if name in known:
+            continue
+        if name not in renamed:
+            index = len(renamed) + 1
+            while f"n{index}" in known or f"n{index}" in renamed.values():
+                index += 1
+            renamed[name] = f"n{index}"
+        node.set("this", renamed[name])
+    return tree.sql(dialect=DIALECT)
+
+
+def _is_date(value: str) -> bool:
+    if not _DATE.match(value):
+        return False
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _harmless(literal: exp.Literal) -> bool:
+    value: str = literal.this
+    if isinstance(literal.parent, exp.Interval):
+        return bool(_INTERVAL.match(value))
+    return isinstance(literal.parent, _FORMATTING) and value in _FORMATS
+
+
+def _compared_column(literal: exp.Literal) -> str | None:
+    parent = literal.parent
+    if isinstance(parent, exp.In):
+        parent = parent if isinstance(parent.this, exp.Column) else None
+    if isinstance(parent, exp.EQ | exp.NEQ | exp.In | exp.Like | exp.ILike):
+        for side in (parent.this, parent.args.get("expression")):
+            if isinstance(side, exp.Column):
+                return side.name
+    return None
+
+
+def _visible_anywhere(
+    text: str, pattern: bool, pairs: list[tuple[str, str]], run: Run, left: list[int]
+) -> bool:
+    for table, column in pairs:
+        if left[0] <= 0:
+            raise Inconclusive("too many lookups")
+        left[0] -= 1
+        schema, name = table.split(".", 1)
+        condition: exp.Expr = (
+            exp.ILike(this=exp.column(column), expression=exp.Literal.string(text))
+            if pattern
+            else exp.EQ(this=exp.column(column), expression=exp.Literal.string(text))
+        )
+        query = exp.select("1").from_(exp.table_(name, db=schema)).where(condition).limit(1)
+        rows = run(query.sql(dialect=DIALECT), 1)
+        if rows is None:
+            raise Inconclusive("a lookup did not run")
+        if rows.rows:
+            return True
+    return False

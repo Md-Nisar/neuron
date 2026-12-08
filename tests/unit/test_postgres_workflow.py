@@ -33,7 +33,7 @@ def test_postgres_job_guards() -> None:
     assert "secrets." not in _FILE.read_text("utf-8")  # no provider key reaches the job
     runs = "\n".join(s.get("run", "") for s in job["steps"])
     assert "OPENAI_API_KEY" in runs  # fails when a provider key is present
-    assert "pytest -m postgres" in runs  # live-model tests carry no postgres marker
+    assert "pytest -m 'postgres and not eval'" in runs  # live-model tests carry no postgres marker
     assert "--junitxml" in runs
     assert "scripts/require_postgres_tests.py" in runs
 
@@ -87,7 +87,9 @@ def test_postgres_runs_with_tls_and_the_tests_require_it() -> None:
     # The container's postgres user (999) must reach the key: the 0700 temp dir is opened up.
     assert 'chmod 755 "$certs"' in run and "chown 999:999" in run and "chmod 600" in run
     assert job["steps"].index(start) < next(
-        i for i, s in enumerate(job["steps"]) if "pytest -m postgres" in s.get("run", "")
+        i
+        for i, s in enumerate(job["steps"])
+        if "pytest -m 'postgres and not eval'" in s.get("run", "")
     )
     assert job["env"]["APP_TEST_POSTGRES_REQUIRE_TLS"] == "1"
     tls_test = Path("tests/integration/test_postgres_roles.py").read_text("utf-8")

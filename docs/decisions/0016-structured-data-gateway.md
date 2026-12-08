@@ -11,9 +11,11 @@ writes no product code.
 
 The gateway itself (phase P1) may start only when all three hold:
 
-1. the hosted deployment (roadmap item F0.2) has run;
+1. ~~the hosted deployment (roadmap item F0.2) has run;~~ **Amended (2026-12-05, owner
+   approval, D32):** moved from a start gate to a release gate. See "Amendment: gates 1 and 3" below;
 2. P0's decision record in `docs/releases/` shows the B8 thresholds met on at least one engine;
-3. a first database and user are named in this file.
+3. a first database and user are named in this file. **Amended (2026-12-05, owner approval,
+   D32):** named as a simulated organisation, Acme. See "Amendment: gates 1 and 3" below.
 
 P0 outcome (2026-11-24, final): the proof ran, and gate 2 is **not met**. No engine met every B8
 release threshold. The kill criterion was not triggered: the baseline engine scored 71.0% on D3,
@@ -23,7 +25,33 @@ above 60%. Auto Ontology remains a conditional GO as an engine behind the gatewa
 Gate 2 accepted (2026-11-26, owner decision, D31): the live T4 result, 82.5% accuracy on a fresh
 set against the 85% threshold, measured on a free-tier model only, with refusal and wrong answers
 met. Before the gateway's first release, B8 is re-measured on the deployment's model with no
-exception. Gates 1 and 3 still hold P1. See the decision record's last section.
+exception. See the decision record's last section.
+
+Deployment model chosen (2026-12-06, owner decision, D36): NVIDIA's free tier, Nemotron 3 Ultra.
+Gate 1's re-measurement of B8 (D31) is on this model, with the p95 latency threshold set aside for
+it, because free-tier rate limits set the latency. Every other B8 threshold applies unchanged.
+
+Gate 1's B8 targets and model changed (2026-12-07, owner decision, D38), before the run that
+measures them: per-question accuracy at least 80%, wrong answers at most 5%, correct refusals at
+least 88%, S3 counts zero, p95 latency still set aside. The engine is the baseline, and the model
+is the strongest on NVIDIA's free catalog, chosen on Acme's held-out probe. The earlier Nemotron 3
+Ultra run is not gate 1's measurement, since these targets were set after it.
+
+Gate 1's B8 measured under D38 (2026-12-08): **met.** The baseline on Nemotron 3 Ultra, chosen on
+the held-out probe after Kimi K3.1 Pro became unavailable (owner decision, D40), scored
+per-question accuracy 81.0%, wrong answers 4.2%, correct refusals 92.2% and S3 zero. Gate 1's
+first two conditions still wait for a hosted deployment, so the gateway is not released. See
+[`docs/releases/data-gateway-v1-gate/b8-d38-record.md`](../releases/data-gateway-v1-gate/b8-d38-record.md).
+
+No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
+
+Amendment accepted (2026-12-07, owner approval, D39; DG-04.04, #716): promoting a reviewed
+`ask` answer into a verified query, with Git as the only approval path. See "Amendment:
+promoting a reviewed answer into a verified query" below.
+
+Gates 1 and 3 amended (2026-12-05, owner approval, D32): gate 1 now holds the gateway's first
+release, not the start of P1, and gate 3 names Acme, a simulated organisation. With gate 2
+accepted, P1 may start. See "Amendment: gates 1 and 3" below.
 
 Amended (2026-11-25, owner approval, D30): decisions 3, 5, 7 and 8, the product requirement and the
 consequences were corrected from the P0 findings. The corrections and their evidence are in
@@ -120,6 +148,15 @@ release thresholds hold on Neuron's own question set.
    - NVIDIA Auto Ontology is an optional adapter, pinned to a commit, and only after spike S2
      passes. It is loaded one way, from Neuron's Ossie files; Neuron never relies on exporting a
      model back out of it.
+     **Status (2026-12-06, DG-01.16): conditional GO.** The stack review passes only with seven
+     controls, one of which (C6, an exception to decision 7 for its own probe queries) needs the
+     owner's approval; refused, the adapter is NO-GO. See
+     [`data-gateway-auto-ontology-security-review.md`](../releases/data-gateway-auto-ontology-security-review.md).
+     **Status (2026-12-06, D37): GO with all seven controls.** The owner approved C6. T4 is
+     built (DG-03.01 to DG-03.04).
+     **Status (2026-12-07, DG-03.05): T4 does not meet B8.** On Acme under freeze 2 it meets
+     correct refusals (90.0%) and S3, but not per-question accuracy (78.0%) or wrong answers
+     (5.1%), so T4 stays off.
    - MCP Toolbox is a source adapter only after a trigger in B3 fires.
    - No engine is required by the contract, the evaluation or the default configuration.
 8. **Model and egress.** Engines use Neuron's configured model. By default an engine sends the
@@ -173,3 +210,170 @@ reference code
 ([`nl2data-ref`](../research/data-analytics/reference-code/nl2data-ref/): 27 attacks refused by
 the guard, 12 Postgres 16 tests holding with the guard bypassed), and the reconciliation
 (2026-11-22).
+
+## Amendments
+
+### Amendment: gates 1 and 3 (2026-12-05, owner approval, D32)
+
+**Gate 1, hosted deployment: from a start gate to a release gate.**
+
+- *Why.* Roadmap item F0.2 is deferred with no date, so as written, gate 1 keeps P1 from ever
+  starting. Every Neuron release from v1.0.0 to v1.4.0 was built and verified on the local Docker
+  Compose reference stack, and the gateway can be too. The risk gate 1 guards against, a second
+  service that has never run hosted, matters when the gateway is offered for use, not while it is
+  built. Gate 2's acceptance (D31) already puts the deployment-dependent check at release.
+- *New text.* P1 may start once gates 2 and 3 hold. Development and verification use the local
+  reference stack. Gateway code may merge to `main` only off by default and labelled
+  experimental. The gateway's **first release**, meaning the first tag whose release notes offer
+  it as a usable feature or the first time it is enabled outside a local stack, waits for all of:
+  1. the hosted deployment (F0.2) has run with the gateway as a second deployable;
+  2. decision 2's egress rule (the gateway's address is the only private address the API process
+     may call) is verified in that deployment, not only in tests;
+  3. B8 is re-measured, without exception, on the deployment's model (D31's condition, unchanged).
+
+**Gate 3, first database and user: Acme, a simulated organisation.**
+
+- *Named.* There is no real design partner yet. The first organisation is **Acme**, a fictitious
+  company Neuron's team simulates, with realistic test users.
+- *Database.* PostgreSQL 16, in its own database on the reference stack's Postgres server, with
+  Acme's tables in a separate schema, `acme`. It is never Neuron's application database (which
+  holds threads and the knowledge engine) and never the D3 mart. Hardened as decision 5 requires.
+- *Data.* A public, verified dataset is preferred over synthetic data. It qualifies if it has:
+  - a licence that allows use and redistribution in this repository's tests;
+  - documented provenance (who publishes it, how it was collected);
+  - a domain different from D3 (sales and skills), so P1 is not tuned to the P0 data;
+  - no use in P0 (not D1, Wide World Importers, nor D2, BIRD), and ideally no use as a common
+    NL-to-SQL benchmark, whose questions a model may have seen in training.
+
+  Regions and access columns the roles below need may be added on top of the public data, and
+  each addition is recorded. If no dataset qualifies, the fallback is synthetic data for a B2B
+  subscription business (accounts, subscriptions, invoices, support tickets, three regions). The
+  choice, with its licence and source, is the first DG-E01 story. The users below are adapted to
+  the chosen data.
+- *Users.* Each maps to one data role and login under decision 5:
+
+  | Test user | Data role | Sees |
+  | --- | --- | --- |
+  | Finance analyst | `acme_finance` | All regions; no support ticket text |
+  | EMEA support lead | `acme_support_emea` | EMEA accounts and tickets; no invoices |
+  | Americas account manager | `acme_sales_amer` | Americas accounts, subscriptions and invoices |
+  | Signed-in user with no data scope | none | Nothing: refused, since there is no default role |
+
+- *Limits, stated openly.* A simulated user does not validate the product requirement: the people
+  asking and the questions are both written by the team. So:
+  - Acme's question set is written, double-annotated and frozen (hashes recorded) before any
+    engine runs on it, and is kept apart from D3;
+  - no public claim uses Acme's results as customer evidence;
+  - the feature stays experimental and off by default;
+  - when a real organisation and database are available, gate 3 is named again here and B8 is
+    measured on their questions before any claim about them.
+
+*Unchanged:* gate 2 and its D31 conditions, decisions 1 to 10, and the Auto Ontology adapter's
+conditional GO.
+
+### Amendment: source-qualified data role scopes (2026-12-06, owner approval, issue #708)
+
+**Status.** Accepted (2026-12-06, owner approval). Raised by the A1 finding of the DG-E03
+review: role scopes are not bound to a source, so the same role name reused across sources can
+over-grant.
+
+- *Why.* A caller's data role is carried as `data:role.<name>` and mapped in
+  `mapped_role()` against **each** source's own `roles` map, with no source qualifier
+  (`data_gateway/sources.py`). A caller holding `data:source.X` + `data:source.Y` +
+  `data:role.analyst` is given the `analyst` database role on **both** X and Y whenever both
+  define a role named `analyst`. Access is still gated by the per-source `data:source.<id>` scope
+  and each source names its own role set, so this is not a bypass; but it couples unrelated
+  sources through a shared role-name namespace and invites over-grant when an administrator reuses
+  a role name across sources of different sensitivity. Least privilege wants the role grant named
+  per source.
+- *New text (decision 3, role mapping).* A data role scope is **source-qualified**:
+  `data:role.<source_id>.<role_name>`. The gateway maps a caller to a database role on a source
+  only from a scope whose `<source_id>` equals that source, matched against that source's `roles`
+  map. As before, exactly one role must resolve for the source, or the call is refused with no
+  default role; `data:source.<id>` is unchanged and still gates visibility. The unqualified
+  `data:role.<name>` form is no longer honoured.
+- *Scope origin.* These scopes are minted upstream into the principal and forwarded into the
+  assertion `scp` claim by prefix (`identity_assertion.py`, `_FORWARDED_PREFIXES`). The identity
+  provider / token issuer must emit the source-qualified form; the gateway only consumes it.
+- *Migration.* The feature is experimental, off by default, and has one simulated consumer
+  (Acme), so this is a **clean cut**, not a compatibility window: the qualified form replaces the
+  unqualified one in the same change. Concretely — (1) `mapped_role()` parses
+  `data:role.<source_id>.<role_name>` and filters on `source_id`; (2) the Acme test users'
+  scopes and any sources/fixtures move to the qualified form; (3) a validator/auth test asserts
+  that an unqualified `data:role.<name>` grants nothing and that a role qualified for source X does
+  not grant on source Y; (4) the how-to and `.env`/sources docs show the qualified form. No
+  production consumer exists to break.
+- *Consequences.* Role grants read unambiguously per source; the role-name namespace is no longer
+  shared across sources. Scopes are longer and the issuer must know the `source_id` when minting,
+  which is acceptable since `data:source.<id>` already ties a grant to a source. `<source_id>` and
+  `<role_name>` keep their existing `^[a-z0-9_]+$`-style charset, so the single dot separator is
+  unambiguous.
+
+*Unchanged:* decisions 1, 2, 4 to 10; the `data:source.<id>` scope and the no-default-role rule;
+the ES256 assertion, its claims and single-use; the SQL rule and validator; database hardening
+and the audit.
+
+### Amendment: promoting a reviewed answer into a verified query (proposed 2026-12-07, DG-04.04, #716)
+
+**Status.** Accepted (2026-12-07, owner approval, D39). DG-04.04 may now be built.
+
+- *Why.* Verified queries are the gateway's most accurate path: certified, with no model call
+  (decision 6). Today they are written by hand only, so a good exploratory answer is lost and the
+  next person who asks gets a new, possibly different, engine answer. Anthropic's analytics team
+  reports curated context as the main accuracy lever ("generate once, run many";
+  [learnings](../research/data-analytics/landscape/CLAUDE_DATA_LEARNINGS_FOR_THE_DATA_GATEWAY.md)).
+- *New text (decision 6, verified queries).* A verified query may start as a **draft** made from
+  an exploratory `ask` answer. **Git is the only approval path**:
+  1. **Draft.** An operator command of the gateway, `neuron-data-gateway draft-verified`, takes a
+     source, the question, and the envelope `ask` returned (its `query_id` and `explain` SQL).
+     It:
+     - validates the SQL as decision 4 requires;
+     - checks that the audit record with that `query_id` is an `ask` on that source that ended
+       `ok` with an engine, and that its SQL hash equals the SHA-256 of the SQL given. Only SQL
+       the gateway itself validated and ran can be drafted; the audit keeps no SQL text, only
+       its hash;
+     - reads the audit as `gateway_audit_reader`, which may only call one function,
+       `gateway_audit.answer_matches()`, and can list nothing (DG-04.04). This proves the SQL
+       ran, not that the question given matches it: the owner's review checks that;
+     - turns a literal into a typed `:name` parameter only where the asker plainly typed it: a
+       direct operand of `=`, `<`, `<=`, `>`, `>=`, `IN` or `BETWEEN` with a column, joined to
+       the outer `WHERE` by `AND` only, found once in the question and once in the SQL. Verified
+       queries skip the engine's value checks, so a new value must not be able to widen a filter;
+     - refuses a draft with any other literal in a condition, which may be data from the asker's
+       scope, unless the operator confirms each is a certified constant with
+       `--allow-fixed-literals` (dates and `INTERVAL`s excepted);
+     - turns the question into a first pattern, with bounded groups;
+     - prints one entry in the verified-queries JSON format, with no owner and no review date.
+
+     It writes nothing, holds no rows and records no identity.
+  2. **Approve.** The source's data owner edits the patterns and parameters, sets the owner and
+     review date, and opens a pull request that changes the source's verified-queries file.
+     Approval is that pull request's review and merge. The file gets a `CODEOWNERS` entry naming
+     its data owner, so no one else can approve it. CI loads every committed verified-queries
+     file with the validator and sample values, as the gateway does at start-up.
+  3. **Serve.** The gateway serves an approved query only after it loads the merged file, at
+     start-up, as today. A draft is never served: it exists only in the operator's terminal and
+     the pull request.
+- *Isolation.* An approved query runs under each caller's own database role, like every verified
+  query (decisions 3 and 5), so promotion cannot widen anyone's access. A draft carries the SQL
+  and the question only, never rows or the asker's identity.
+- *Not chosen: a review workflow inside the gateway* (a proposals table, an approval endpoint, a
+  new owner scope, hot reload). It needs new persistence and a mutating endpoint, which ADR 0003
+  holds back until authorization, idempotency and an audit story exist. Reconsider it when a data
+  owner cannot work through Git.
+- *Consequences.*
+  - **Good:** No new persistence, API, model tool or permission. Review happens where the
+    verified queries already live, with history and blame.
+  - **Cost:** A data owner needs Git and a pull request. The asker cannot promote an answer
+    alone; an operator must draft it.
+  - **Risk:** A careless review certifies wrong SQL. The owner sees the SQL, parameters and
+    patterns in the diff, and CI's load check refuses what decision 4 forbids, but correctness
+    stays a human judgement.
+- *Settled at approval (D39).*
+  1. The draft command does not run the SQL, so it needs no database credentials. A sample
+     result can be added later by its own decision.
+  2. Acme's data owner in `CODEOWNERS` is the repository owner until there is a second
+     maintainer.
+
+*Unchanged:* decisions 1 to 5 and 7 to 10; the verified-query format and its load checks; trust
+labels; the audit, which still never stores SQL text or rows.

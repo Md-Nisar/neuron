@@ -1,0 +1,186 @@
+"""Certified terms from Apache Ossie models (DG-01.08, #685; ADR 0016 decision 7)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+from tests.data_gateway_support import ACME, headers, user
+
+from neuron_agent.config.data_gateway import DataGatewaySettings
+from neuron_agent.data_gateway import semantic
+from neuron_agent.data_gateway.app import create_app
+from neuron_agent.data_gateway.auth import Verifier
+from neuron_agent.data_gateway.semantic import InvalidModel, SemanticStore, load_terms
+from neuron_agent.data_gateway.sources import load_sources
+
+DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
+MODEL = DEPLOY / "acme.ossie.yaml"
+TABLES = load_sources(DEPLOY / "sources.json")["acme"].catalog()
+
+
+def _edited(tmp_path: Path, change: str = "", text: str | None = None) -> Path:
+    model = yaml.safe_load(MODEL.read_text())
+    if change == "uncertify_rate":
+        terms = model["nonportable_extensions"][0]["data"]["certified_terms"]
+        terms.remove("timely_response_rate")
+    elif change == "outside_table":
+        model["datasets"][0]["source"] = "acme_admin.role_regions"
+    elif change == "unknown_certified":
+        model["nonportable_extensions"][0]["data"]["certified_terms"].append("payroll")
+    elif change == "dangling_relationship":
+        model["relationships"][0]["to_columns"] = ["no_such_field"]
+    elif change == "version":
+        model["version"] = "0.1.1"
+    elif change == "no_datasets":
+        del model["datasets"]
+    elif change == "second_extension":
+        model["nonportable_extensions"].append(model["nonportable_extensions"][0])
+    elif change == "upper_source":
+        model["datasets"][0]["source"] = "ACME.regions"
+    elif change == "kelvin_source":
+        model["datasets"][2]["source"] = "acme.\u212aompanies"  # Kelvin sign, not K
+    elif change == "pii_field":
+        model["datasets"][6]["fields"].append(
+            {"name": "zip", "expression": {"sql": "zip_code"}, "datatype": "String"}
+        )
+    elif change == "free_text_field":
+        model["datasets"][7]["fields"].append(
+            {
+                "name": "public",
+                "expression": {"sql": "company_public_response"},
+                "datatype": "String",
+            }
+        )
+    elif change == "computed_field":
+        model["datasets"][0]["fields"][1]["expression"] = {"sql": "(SELECT 1 FROM pg_roles)"}
+    elif change == "colliding_id":
+        model["metrics"].append(
+            {
+                "name": "complaints.complaint_count",
+                "expression": {"sql": "COUNT(1)"},
+                "datatype": "Integer",
+            }
+        )
+    elif change == "string_ai_context":
+        model["datasets"][0]["ai_context"] = "Plain text context is allowed by the schema."
+    path = tmp_path / "model.ossie.yaml"
+    path.write_text(text if text is not None else yaml.safe_dump(model, sort_keys=False))
+    return path
+
+
+def test_acmes_model_passes_the_pinned_schema_and_its_checks() -> None:
+    terms = load_terms(MODEL, TABLES)
+    ids = {term.id for term in terms}
+    assert {"complaints", "complaints.complaint_count", "timely_response_rate"} <= ids
+    assert {t.kind for t in terms} == {"entity", "dimension", "metric"}
+
+
+def test_personal_and_free_text_columns_are_not_in_acmes_model() -> None:
+    text = MODEL.read_text()
+    assert "zip_code}" not in text and "company_public_response}" not in text
+
+
+def test_an_uncertified_term_is_never_returned(tmp_path: Path) -> None:
+    store = SemanticStore(_edited(tmp_path, "uncertify_rate"), TABLES)
+    found = {t.id for t in store.search("timely response rate on-time timeliness", 10)}
+    assert "timely_response_rate" not in found
+    # Declared in the model but never certified: never served either.
+    assert not [t for t in store.terms() if t.id in {"regions.region_id", "complaints.state_code"}]
+
+
+@pytest.mark.parametrize(
+    ("change", "text"),
+    [
+        ("outside_table", None),
+        ("unknown_certified", None),
+        ("dangling_relationship", None),
+        ("version", None),
+        ("no_datasets", None),
+        ("second_extension", None),
+        ("upper_source", None),
+        ("kelvin_source", None),
+        ("pii_field", None),
+        ("free_text_field", None),
+        ("computed_field", None),
+        ("colliding_id", None),
+        ("", "version: 0.3.0.dev0\nname: &a x\ndatasets: [*a]\n"),  # anchors and aliases
+        ("", "? [a]\n: x\n"),  # a complex key
+        ("", "\xff\xfe not utf-8"),
+        ("", "version: 0.3.0.dev0\nname: a\nname: b\ndatasets: []\n"),  # duplicate key
+        ("", "!!python/object/apply:os.system ['true']\n"),  # never constructs objects
+        ("", "datasets: [unclosed\n"),
+    ],
+)
+def test_invalid_models_are_refused(tmp_path: Path, change: str, text: str | None) -> None:
+    with pytest.raises(InvalidModel):
+        load_terms(_edited(tmp_path, change, text), TABLES)
+
+
+def test_an_invalid_reload_keeps_the_previous_version_serving(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(semantic, "_RELOAD_CHECK_SECONDS", 0.0)
+    path = _edited(tmp_path)
+    store = SemanticStore(path, TABLES)
+    before = store.terms()
+    path.write_text("datasets: [unclosed\n")
+    os.utime(path, ns=(1, 1))
+    assert store.terms() == before
+    # A valid change is picked up.
+    _edited(tmp_path, "uncertify_rate")
+    os.utime(path, ns=(2, 2))
+    assert "timely_response_rate" not in {t.id for t in store.terms()}
+
+
+def test_an_invalid_model_stops_the_start(tmp_path: Path) -> None:
+    with pytest.raises(InvalidModel):
+        SemanticStore(_edited(tmp_path, "outside_table"), TABLES)
+
+
+def _gateway(stores: dict[str, SemanticStore]) -> TestClient:
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys
+
+    verifier = Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys())
+    settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
+    app = create_app(
+        settings, verifier=verifier, sources={"acme": ACME}, executors={}, semantic=stores
+    )
+    return TestClient(app)
+
+
+def test_search_semantics_serves_certified_terms_to_a_permitted_caller() -> None:
+    client = _gateway({"acme": SemanticStore(MODEL, TABLES)})
+    body = {"source_id": "acme", "query": "on-time rate", "limit": 3}
+    reply = client.post(
+        "/v1/search_semantics", json=body, headers=headers(user("acme_mortgage_lead"))
+    )
+    assert reply.json()["status"] == "ok"
+    assert reply.json()["terms"][0]["id"] == "timely_response_rate"
+    refused = client.post("/v1/search_semantics", json=body, headers=headers(user(None)))
+    assert refused.json()["reason_code"] == "no_data_role"
+    without = _gateway({}).post(
+        "/v1/search_semantics", json=body, headers=headers(user("acme_mortgage_lead"))
+    )
+    assert without.json()["status"] == "disabled"
+
+
+def test_the_shipped_registry_points_at_acmes_model() -> None:
+    acme = load_sources(DEPLOY / "sources.json")["acme"]
+    assert acme.semantic_model == MODEL
+
+
+def test_a_string_ai_context_is_accepted(tmp_path: Path) -> None:
+    assert load_terms(_edited(tmp_path, "string_ai_context"), TABLES)
+
+
+def test_only_regular_files_are_read(tmp_path: Path) -> None:
+    with pytest.raises(InvalidModel):
+        load_terms(tmp_path, TABLES)
+    big = tmp_path / "big.ossie.yaml"
+    big.write_text("#" * (semantic._MAX_BYTES + 1))
+    with pytest.raises(InvalidModel, match="too large"):
+        load_terms(big, TABLES)

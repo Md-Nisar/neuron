@@ -114,6 +114,7 @@ from neuron_agent.schemas.knowledge import (
     WebPageAdd,
     document_title,
 )
+from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
     Principal,
     RequestSecurity,
@@ -733,6 +734,18 @@ async def handle_request_validation_error(
     errors = [{"type": e["type"], "loc": e["loc"]} for e in exc.errors()]
     logger.warning("agent_request_validation_failed", errors=errors)
     return JSONResponse(status_code=422, content={"detail": "validation_error"})
+
+
+@app.get("/.well-known/jwks.json")
+async def identity_assertion_jwks(response: Response) -> dict[str, Any]:
+    """Public keys of the Data Gateway identity assertion (ADR 0016; DG-01.04). Anonymous."""
+    if settings.identity_assertion_key is None:
+        raise HTTPException(status_code=404)
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return identity_assertion.jwks(
+        settings.identity_assertion_key.get_secret_value(),
+        tuple(settings.identity_assertion_previous_public_keys),
+    )
 
 
 @app.get("/health/live")

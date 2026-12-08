@@ -9,7 +9,7 @@ lists. As of 2026-11-22, the uploaded-tables feature (RAG-11.01, v1.4.0) is buil
 
 | Folder | Holds |
 | --- | --- |
-| `landscape/` | Background studies: access control for agents, the data-agent product landscape, and how industry closes the gaps the P0 spike found |
+| `landscape/` | Background studies: access control for agents, the data-agent product landscape, how industry closes the gaps the P0 spike found, and learnings from Claude Data |
 | `proposals/` | Designs and decision briefs for Neuron, none accepted as an ADR yet |
 | `reference-code/` | Tested reference code that backs a proposal (`nl2data-ref`, 68 tests) |
 
@@ -35,6 +35,7 @@ lists. As of 2026-11-22, the uploaded-tables feature (RAG-11.01, v1.4.0) is buil
 | 2026-11-12 | Chart generation decision and handoff | Flint or alternatives for charts? | Flint later as the first optional renderer; a Neuron-owned chart contract; rules before the model | Proposal; depends on the gateway |
 | 2026-11-18, updated 2026-11-22 | AI-to-database solution architecture v2.0 + `nl2data-ref` | What is the most robust general design for NL access to databases? | Semantic layer first, verified queries second, guarded generated SQL as a labelled fallback; database-enforced security; vendor and Auto Ontology bake-off before building | Research (PR #642); not reconciled with the rows above |
 | 2026-11-22 | Structured data reconciliation | Where do the proposals agree and conflict, and what goes forward? | The Data Gateway design from 12 Nov, amended by nine points from v2.0; model-written SQL never reaches a connected database directly; Neuron reaches the gateway through native tools, not MCP; verified queries in P1; larger proof samples; one ADR draft | Decided 2026-11-22: accepted as ADR 0016 |
+| 2026-12-07 | [Claude Data: learnings for the Data Gateway](landscape/CLAUDE_DATA_LEARNINGS_FOR_THE_DATA_GATEWAY.md) | What can the gateway learn from Anthropic's Claude Data and its analytics team? | Governance already matches; the gains are in curated context, a drift check and possibly an adversarial review step, judged off the frozen set | Research |
 
 ## What is built
 

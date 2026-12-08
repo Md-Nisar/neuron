@@ -1,0 +1,98 @@
+"""`ask` against Acme's database: the value check under each caller's role (DG-01.09, #686)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from pydantic import SecretStr
+from tests.integration.test_postgres_acme import acme  # noqa: F401 - the shared fixture
+from tests.integration.test_postgres_data_gateway_executor import _source
+
+from neuron_agent.data_gateway.ask import ask
+from neuron_agent.data_gateway.audit import Record
+from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status
+from neuron_agent.data_gateway.engine import Context, NamedValue, Proposal
+from neuron_agent.data_gateway.executor import Executor
+from neuron_agent.data_gateway.semantic import SemanticStore
+
+pytestmark = [pytest.mark.integration, pytest.mark.postgres]
+
+DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
+SQL = (
+    "SELECT COUNT(*) AS complaints FROM acme.complaints c JOIN acme.states s"
+    " ON s.state_code = c.state_code WHERE s.state_code = 'TX'"
+)
+TEXAS = NamedValue("Texas", "TX", "acme.states", ("state_code",))
+NOWHERE = NamedValue("Zzyzx", "ZZ", "acme.states", ("state_code",))
+
+
+class Fixed:
+    name, version = "fixed", "0"
+
+    def __init__(self, proposal: Proposal) -> None:
+        self._proposal = proposal
+
+    def propose(self, question: str, context: Context) -> Proposal:
+        return self._proposal
+
+
+@pytest.mark.parametrize(
+    ("role", "value", "status", "reason"),
+    [
+        ("acme_compliance_analyst", TEXAS, Status.OK, None),
+        ("acme_complaints_lead_east", TEXAS, Status.NO_ANSWER, ReasonCode.OUT_OF_SCOPE),
+        ("acme_compliance_analyst", NOWHERE, Status.NO_ANSWER, ReasonCode.NOT_IN_DATA),
+    ],
+)
+def test_the_value_check_answers_refuses_or_scopes_under_the_callers_role(
+    acme: tuple[str, str],  # noqa: F811
+    role: str,
+    value: NamedValue,
+    status: Status,
+    reason: ReasonCode | None,
+) -> None:
+    database, password = acme
+    source = _source(database)
+    executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
+    envelope = ask(
+        AskRequest(source_id="acme", question=f"How many complaints from {value.text}?"),
+        role=role,
+        source=source,
+        engine=Fixed(Proposal(SQL, ("complaints.complaint_count",), (value,))),
+        executor=executor,
+        store=SemanticStore(DEPLOY / "acme.ossie.yaml", source.catalog()),
+        record=Record(query_id="c" * 32, tool="ask"),
+    )
+    assert (envelope.status, envelope.reason_code) == (status, reason)
+    if status is Status.OK:
+        assert envelope.result is not None and envelope.result.rows[0][0] > 0  # type: ignore[operator]
+
+
+def test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    from neuron_agent.data_gateway.verified import load
+
+    database, password = acme
+    source = _source(database)
+    executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
+    assert source.verified_queries is not None
+    queries = load(source.verified_queries, source.catalog(), "acme")
+    regions = {}
+    for role in ("acme_compliance_analyst", "acme_complaints_lead_east"):
+        envelope = ask(
+            AskRequest(source_id="acme", question="How many complaints by region?"),
+            role=role,
+            source=source,
+            engine=None,
+            executor=executor,
+            store=SemanticStore(DEPLOY / "acme.ossie.yaml", source.catalog()),
+            record=Record(query_id="e" * 32, tool="ask"),
+            verified=queries,
+        )
+        assert envelope.status is Status.OK and envelope.explain is not None
+        assert envelope.explain.verified_query and envelope.result is not None
+        regions[role] = {row[0] for row in envelope.result.rows}
+    assert len(regions["acme_compliance_analyst"]) == 4
+    assert len(regions["acme_complaints_lead_east"]) == 1

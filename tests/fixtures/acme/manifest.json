@@ -1,0 +1,10 @@
+{
+  "source_url": "https://files.consumerfinance.gov/ccdb/complaints.csv.zip",
+  "source_sha256": "3d8caaf96b2941486edcb250e08a98ac1ca6c5b7fc99e68f71ee7b90345766f9",
+  "source_downloaded_utc": "2026-12-05T11:13:10Z",
+  "year": "2025",
+  "sample": "sha256(Complaint ID) % 100 == 0",
+  "slice": "complaints_2025_1pct.csv.gz",
+  "slice_sha256": "b4e98de92fbefdc8db1708cad90b40e69896b3043f056165f0d4fcf8bebdd7a6",
+  "rows": 54376
+}

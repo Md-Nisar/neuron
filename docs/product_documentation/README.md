@@ -67,6 +67,7 @@ docs/product_documentation/
 │   ├── mcp-integration-and-approvals.md             # Streamable HTTP MCP, tool pinning, human approval gates
 │   ├── memory-and-privacy.md                        # User note engine, remember/recall/forget, GDPR erase/export
 │   ├── web-application.md                           # React/Vite web UI deployment, PKCE authentication, CSP
+│   ├── data-gateway.md                              # Experimental database questions: users, operators, hardening
 │   └── production-operations.md                     # Deployment, health probes, Prometheus/OTel, runbooks, backup
 ├── reference/
 │   ├── rest-api.md                                  # Complete REST API reference (32 endpoints with schemas)
