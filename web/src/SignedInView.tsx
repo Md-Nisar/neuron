@@ -43,12 +43,12 @@ function NavButton({
   icon,
   children,
   onClick,
-}: {
+}: Readonly<{
   active: boolean;
   icon: ReactNode;
   children: string;
   onClick: () => void;
-}) {
+}>) {
   return (
     <button
       type="button"
@@ -69,7 +69,7 @@ function NavButton({
  * Everything that exists only while someone is signed in. It is unmounted on sign-out, so one
  * person's messages and conversation list never survive into the next person's session.
  */
-export function SignedInView({ auth, apiUrl, maxChars }: SignedInViewProps) {
+export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewProps>) {
   const [view, setView] = useState<View>("chat");
   const [refresh, setRefresh] = useState(0);
   const [drawer, setDrawer] = useState(false);

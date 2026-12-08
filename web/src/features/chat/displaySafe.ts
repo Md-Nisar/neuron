@@ -22,7 +22,7 @@
 const BLANK_BRAILLE = String.fromCodePoint(0x2800);
 
 const SUSPECT = new RegExp(
-  `[^\\p{L}\\p{M}\\p{N}\\p{P}\\p{S} \\t\\n\\r]|\\p{Default_Ignorable_Code_Point}|${BLANK_BRAILLE}`,
+  String.raw`[^\p{L}\p{M}\p{N}\p{P}\p{S} \t\n\r]|\p{Default_Ignorable_Code_Point}|${BLANK_BRAILLE}`,
   "gu",
 );
 

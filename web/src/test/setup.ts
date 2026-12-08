@@ -5,9 +5,16 @@ import { afterEach } from "vitest";
 // jsdom has no layout, so no ResizeObserver; Radix tooltips measure their trigger with one.
 if (!("ResizeObserver" in globalThis)) {
   globalThis.ResizeObserver = class {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
+    // jsdom does no layout, so there is never anything to observe.
+    observe(): void {
+      /* nothing to observe */
+    }
+    unobserve(): void {
+      /* nothing to stop observing */
+    }
+    disconnect(): void {
+      /* nothing to disconnect */
+    }
   };
 }
 

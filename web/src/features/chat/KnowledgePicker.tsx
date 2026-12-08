@@ -28,13 +28,13 @@ export function KnowledgePicker({
   selected,
   onChange,
   active = true,
-}: {
+}: Readonly<{
   deps: DataDeps;
   selected: string[];
   onChange: (ids: string[]) => void;
   /** False while the chat is hidden behind another screen; each return reloads the list. */
   active?: boolean;
-}) {
+}>) {
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [open, setOpen] = useState(false);
   const [retries, setRetries] = useState(0);

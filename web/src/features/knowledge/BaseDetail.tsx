@@ -24,13 +24,13 @@ export function BaseDetail({
   onBack,
   actions,
   onDocumentCount,
-}: {
+}: Readonly<{
   deps: DataDeps;
   base: KnowledgeBase;
   onBack: () => void;
   actions: BaseActions;
   onDocumentCount: (count: number) => void;
-}) {
+}>) {
   const heading = useRef<HTMLHeadingElement>(null);
   const name = displaySafe(base.name);
   const admin = base.access === "owner" || base.access === "admin";

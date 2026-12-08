@@ -55,9 +55,17 @@ export function plural(n: number, one: string, many = `${one}s`): string {
  * characters become `_`, as the server's `Content-Disposition` fallback does for ASCII.
  */
 export function downloadName(title: string): string {
-  const safe = title
-    .replace(/[\p{C}\\/:*?"<>|]/gu, "_")
-    .slice(0, 150)
-    .replace(/^[\s.]+|[\s.]+$/g, "");
-  return safe === "" ? "download" : safe;
+  const safe = title.replace(/[\p{C}\\/:*?"<>|]/gu, "_").slice(0, 150);
+  const trimmed = trimSpacesAndDots(safe);
+  return trimmed === "" ? "download" : trimmed;
+}
+
+/** `text` without leading or trailing whitespace and dots (a scan, so no regex backtracking). */
+function trimSpacesAndDots(text: string): string {
+  const edge = /[\s.]/;
+  let start = 0;
+  let end = text.length;
+  while (start < end && edge.test(text[start] ?? "")) start++;
+  while (end > start && edge.test(text[end - 1] ?? "")) end--;
+  return text.slice(start, end);
 }

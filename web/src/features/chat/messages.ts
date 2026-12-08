@@ -18,9 +18,8 @@ export function failureText(failure: Failure): string {
     case "conflict":
       return "That conflicted with another request. Try again.";
     case "rate_limited":
-      return retryAfterSeconds === null
-        ? "Too many requests. Try again shortly."
-        : `Too many requests. Try again in ${String(retryAfterSeconds)} ${retryAfterSeconds === 1 ? "second" : "seconds"}.`;
+      if (retryAfterSeconds === null) return "Too many requests. Try again shortly.";
+      return `Too many requests. Try again in ${String(retryAfterSeconds)} ${retryAfterSeconds === 1 ? "second" : "seconds"}.`;
     case "invalid_request":
       return "That message was rejected. Check it and try again.";
     case "unavailable":

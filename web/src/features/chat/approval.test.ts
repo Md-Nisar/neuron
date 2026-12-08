@@ -51,7 +51,7 @@ describe("viewAction", () => {
 
     expect(fits.complete).toBe(true);
     expect(over.complete).toBe(false);
-    expect(over.args.length).toBe(MAX_ARGS_CHARS);
+    expect(over.args).toHaveLength(MAX_ARGS_CHARS);
   });
 
   it("marks an over-long tool name incomplete", () => {

@@ -28,6 +28,7 @@ OIDC = f"{REALM}/protocol/openid-connect"
 CLIENT_ID = "neuron-web"
 AUDIENCE = "neuron-api"
 APP_ORIGIN = "http://localhost:5173"
+TEXT = "text/plain"
 KID = "browser-e2e"
 PERMISSIONS = (
     "agent:approve agent:invoke data:erase feedback:write knowledge:admin knowledge:read "
@@ -68,13 +69,13 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(payload).encode(), "application/json")
 
     def _redirect(self, location: str) -> None:
-        self._send(302, b"", "text/plain", Location=location)
+        self._send(302, b"", TEXT, Location=location)
 
     def do_OPTIONS(self) -> None:  # noqa: N802 - http.server's naming
         self._send(
             204,
             b"",
-            "text/plain",
+            TEXT,
             Access_Control_Allow_Headers="content-type",
             Access_Control_Allow_Methods="GET, POST",
         )
@@ -99,11 +100,11 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == f"{OIDC}/logout":
             self._redirect(query.get("post_logout_redirect_uri", APP_ORIGIN + "/"))
         else:
-            self._send(404, b"not found", "text/plain")
+            self._send(404, b"not found", TEXT)
 
     def _authorize(self, query: dict[str, str]) -> None:
         if query.get("client_id") != CLIENT_ID or query.get("redirect_uri") != APP_ORIGIN + "/":
-            self._send(400, b"Invalid parameter: redirect_uri", "text/plain")
+            self._send(400, b"Invalid parameter: redirect_uri", TEXT)
             return
         if query.get("prompt") == "none":  # silent renew: this provider keeps no session
             params = urlencode({"error": "login_required", "state": query.get("state", "")})
@@ -139,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == f"{OIDC}/token":
             self._exchange(form)
         else:
-            self._send(404, b"not found", "text/plain")
+            self._send(404, b"not found", TEXT)
 
     def _exchange(self, form: dict[str, str]) -> None:
         grant = CODES.pop(form.get("code", ""), None)

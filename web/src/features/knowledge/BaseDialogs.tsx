@@ -54,11 +54,11 @@ export function CreateBaseDialog({
   open,
   onOpenChange,
   onCreate,
-}: {
+}: Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreate: (name: string, processing: Processing, language: Language) => Attempt;
-}) {
+}>) {
   const [name, setName] = useState("");
   const [processing, setProcessing] = useState<Processing>("hosted");
   const [language, setLanguage] = useState<Language>("simple");
@@ -199,12 +199,12 @@ export function RenameBaseDialog({
   open,
   onOpenChange,
   onRename,
-}: {
+}: Readonly<{
   name: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRename: (name: string) => Attempt;
-}) {
+}>) {
   const [draft, setDraft] = useState(name);
   const { error, setError, busy, attempt } = useAttempt(() => {
     onOpenChange(false);
@@ -283,7 +283,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   onCloseAutoFocus,
-}: {
+}: Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -292,7 +292,7 @@ export function ConfirmDialog({
   onConfirm: () => Attempt;
   /** Where focus goes once it closes, when the control that opened it is gone. */
   onCloseAutoFocus?: (event: Event) => void;
-}) {
+}>) {
   const { error, setError, busy, attempt } = useAttempt(() => {
     onOpenChange(false);
   });

@@ -461,8 +461,8 @@ describe("the access token never leaves memory", () => {
       expect(everything).not.toContain(secret);
     }
     // The one-time transaction is gone, and nothing is left behind.
-    expect(window.sessionStorage.length).toBe(0);
-    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage).toHaveLength(0);
+    expect(window.localStorage).toHaveLength(0);
     expect(window.location.search).toBe("");
   });
 });

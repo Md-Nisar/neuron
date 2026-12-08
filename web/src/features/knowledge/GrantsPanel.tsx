@@ -9,7 +9,7 @@ import { characterCount } from "@/features/chat/limits";
 import type { DataDeps } from "@/features/data/api";
 import { ApiError } from "@/lib/request";
 
-import { getGrants, setGrants } from "./api";
+import { getGrants, setGrants as saveGrants } from "./api";
 import { SELECT } from "./BaseDialogs";
 import { ACCESS_TEXT, knowledgeErrorText } from "./messages";
 import type { Grant, GrantAccess, KnowledgeBase } from "./parse";
@@ -26,12 +26,26 @@ function grantErrorText(error: unknown): string {
   return knowledgeErrorText(error);
 }
 
+/** Why `wanted` can't be added to `grants`, or null when it can. */
+function grantProblem(wanted: string, grants: readonly Grant[]): string | null {
+  if (wanted === "" || characterCount(wanted) > ROLE_MAX_CHARS) {
+    return `Use 1 to ${String(ROLE_MAX_CHARS)} characters.`;
+  }
+  if (grants.some((grant) => grant.role === wanted)) {
+    return "That role already has access. Change it in the list.";
+  }
+  if (grants.length >= MAX_GRANTS) {
+    return `A knowledge base can be shared with at most ${String(MAX_GRANTS)} roles.`;
+  }
+  return null;
+}
+
 /**
  * Who a base is shared with (RAG-09.03), for its owner and `admin` roles. Each change is saved
  * at once as the whole list; a removed role loses its access from its next request.
  */
-export function GrantsPanel({ deps, base }: { deps: DataDeps; base: KnowledgeBase }) {
-  const [grants, setList] = useState<Grant[] | null>(null);
+export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: KnowledgeBase }>) {
+  const [grants, setGrants] = useState<Grant[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState("");
   const [access, setAccess] = useState<GrantAccess>("read");
@@ -43,7 +57,7 @@ export function GrantsPanel({ deps, base }: { deps: DataDeps; base: KnowledgeBas
     let mounted = true;
     getGrants(deps, base.kb_id).then(
       (found) => {
-        if (mounted) setList(found);
+        if (mounted) setGrants(found);
       },
       (failure: unknown) => {
         if (mounted) setError(knowledgeErrorText(failure));
@@ -61,7 +75,7 @@ export function GrantsPanel({ deps, base }: { deps: DataDeps; base: KnowledgeBas
     if (busy.current) return false;
     busy.current = true;
     try {
-      setList(await setGrants(deps, base.kb_id, next));
+      setGrants(await saveGrants(deps, base.kb_id, next));
       setError(null);
       return true;
     } catch (failure) {
@@ -76,14 +90,7 @@ export function GrantsPanel({ deps, base }: { deps: DataDeps; base: KnowledgeBas
     event.preventDefault();
     if (grants === null) return;
     const wanted = role.trim();
-    const problem =
-      wanted === "" || characterCount(wanted) > ROLE_MAX_CHARS
-        ? `Use 1 to ${String(ROLE_MAX_CHARS)} characters.`
-        : grants.some((grant) => grant.role === wanted)
-          ? "That role already has access. Change it in the list."
-          : grants.length >= MAX_GRANTS
-            ? `A knowledge base can be shared with at most ${String(MAX_GRANTS)} roles.`
-            : null;
+    const problem = grantProblem(wanted, grants);
     if (problem !== null) {
       setError(problem);
       return;

@@ -22,14 +22,14 @@ export interface Rating {
   reason: Reason | null;
 }
 
-const ALL_REASONS: readonly string[] = [...POSITIVE_REASONS, ...NEGATIVE_REASONS];
+const ALL_REASONS: ReadonlySet<string> = new Set([...POSITIVE_REASONS, ...NEGATIVE_REASONS]);
 
 export function parseRating(body: unknown): Rating {
   const item = record(body);
   const score = item["score"];
   if (score !== 1 && score !== -1) throw new TypeError("shape");
   const reason = item["reason"];
-  if (reason !== null && (typeof reason !== "string" || !ALL_REASONS.includes(reason))) {
+  if (reason !== null && (typeof reason !== "string" || !ALL_REASONS.has(reason))) {
     throw new TypeError("shape");
   }
   return { score, reason: reason as Reason | null };

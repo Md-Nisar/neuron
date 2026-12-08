@@ -3,7 +3,7 @@ import { EraseSection } from "./EraseSection";
 import { ExportSection } from "./ExportSection";
 import { MemoriesSection } from "./MemoriesSection";
 
-export function DataScreen({ deps, onErased }: { deps: DataDeps; onErased: () => void }) {
+export function DataScreen({ deps, onErased }: Readonly<{ deps: DataDeps; onErased: () => void }>) {
   return (
     <section
       aria-label="Your data"

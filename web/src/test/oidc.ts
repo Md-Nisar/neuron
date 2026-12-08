@@ -17,7 +17,7 @@ export const ENDPOINTS = {
 };
 
 function segment(value: unknown): string {
-  return btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
 /** An unsigned JWT-shaped ID token; the client checks claims, not the signature. */
@@ -66,7 +66,7 @@ export class FakeProvider {
   }
 
   fetch: typeof fetch = async (input, init) => {
-    const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+    const url = requestUrl(input);
     if (url === `${CONFIG.issuer}/.well-known/openid-configuration`) {
       return Response.json(this.discoveryDocument);
     }
@@ -102,4 +102,9 @@ export class FakeProvider {
       ...this.tokenBody,
     });
   };
+}
+
+function requestUrl(input: RequestInfo | URL): string {
+  if (input instanceof URL) return input.href;
+  return typeof input === "string" ? input : input.url;
 }

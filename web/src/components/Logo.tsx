@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /** The neuron mark: three linked nodes on the brand colour. Decorative; the name is text beside it. */
-export function Logo({ className }: { className?: string }) {
+export function Logo({ className }: Readonly<{ className?: string }>) {
   return (
     <span
       aria-hidden="true"

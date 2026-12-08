@@ -31,11 +31,11 @@ export function Sources({
   citations,
   grounded,
   deps,
-}: {
+}: Readonly<{
   citations: Citation[];
   grounded: boolean | null;
   deps?: DataDeps | undefined;
-}) {
+}>) {
   const [open, setOpen] = useState<number | null>(null);
   const chips = useRef<(HTMLButtonElement | null)[]>([]);
   const sheetId = useId();

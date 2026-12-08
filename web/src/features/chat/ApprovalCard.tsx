@@ -35,10 +35,10 @@ function outcomeText(approval: MessageApproval): string | null {
 export function ApprovalCard({
   approval,
   onDecide,
-}: {
+}: Readonly<{
   approval: MessageApproval;
   onDecide: (decision: Decision) => void;
-}) {
+}>) {
   const { payload, state } = approval;
   const actions = payload.approval.actions.map(viewAction);
   const complete = actions.every((action) => action.complete);

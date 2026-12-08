@@ -16,7 +16,7 @@ function decodePayload(token: string): Record<string, unknown> {
   try {
     const padded = payload.replaceAll("-", "+").replaceAll("_", "/");
     const binary = atob(padded.padEnd(Math.ceil(padded.length / 4) * 4, "="));
-    const json = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+    const json = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.codePointAt(0) ?? 0));
     const claims: unknown = JSON.parse(json);
     if (typeof claims !== "object" || claims === null || Array.isArray(claims)) {
       throw new IdTokenError();

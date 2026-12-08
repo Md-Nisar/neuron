@@ -25,7 +25,10 @@ export interface BaseActions {
 }
 
 /** Open, and what the caller's access allows: rename for its admins, delete for its owner. */
-export function BaseMenu({ base, actions }: { base: KnowledgeBase; actions: BaseActions }) {
+export function BaseMenu({
+  base,
+  actions,
+}: Readonly<{ base: KnowledgeBase; actions: BaseActions }>) {
   const name = displaySafe(base.name);
   const canRename = base.access === "owner" || base.access === "admin";
   return (
@@ -79,7 +82,7 @@ export function BaseMenu({ base, actions }: { base: KnowledgeBase; actions: Base
   );
 }
 
-function Badges({ base }: { base: KnowledgeBase }) {
+function Badges({ base }: Readonly<{ base: KnowledgeBase }>) {
   return (
     <>
       <Badge variant="secondary">{PROCESSING_TEXT[base.processing].label}</Badge>
@@ -90,7 +93,7 @@ function Badges({ base }: { base: KnowledgeBase }) {
   );
 }
 
-function Meta({ base }: { base: KnowledgeBase }) {
+function Meta({ base }: Readonly<{ base: KnowledgeBase }>) {
   return (
     <>
       {base.document_count !== null && (
@@ -117,11 +120,11 @@ export function BaseList({
   bases,
   layout,
   actions,
-}: {
+}: Readonly<{
   bases: KnowledgeBase[];
   layout: Layout;
   actions: BaseActions;
-}) {
+}>) {
   const open = (base: KnowledgeBase) => (
     <button
       type="button"

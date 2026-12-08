@@ -31,7 +31,10 @@ function resultText(result: Erasure): string {
  * the user out only when the server reports the erase complete; if a conversation was busy, or
  * knowledge files are still being deleted, the user stays signed in to repeat it.
  */
-export function EraseSection({ deps, onErased }: { deps: DataDeps; onErased: () => void }) {
+export function EraseSection({
+  deps,
+  onErased,
+}: Readonly<{ deps: DataDeps; onErased: () => void }>) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Erasure | null>(null);
