@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Dependencies: the API image builds with `uv` 0.13.13 (was 0.13.8) and the identity image runs Keycloak 26.8.2-3 (was 26.8.2-2). From Dependabot's #696, without its Python 3.13 to 3.15 runtime, Node 22 to 26 and Java 21 to 27 jumps, which need their own tested upgrades.
+
 Dependencies: `filelock` 4.2.4 to 4.3.3 and `lxml-html-clean` 0.4.6 to 0.4.7, for advisories `pip-audit` reports against the old versions (30 filelock CVEs, CVE-2026-141555 for lxml-html-clean).
 
 Dependencies: the web app's `minimatch` override moves from 11.0.3 to 11.0.10, for GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate). It is used only by build and lint tooling and is not bundled into the app.
