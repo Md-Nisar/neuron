@@ -100,8 +100,9 @@ def test_checks_are_set_for_staging_and_production_only(
 
 async def test_a_runtime_role_that_can_create_in_the_knowledge_schema_is_refused() -> None:
     row = {"vector": True, "schema": True, "can_create": True}
+    conn = _Conn(row)
     with pytest.raises(StartupCheckError) as caught:
-        await verify_knowledge(_Conn(row), least_privilege=True)  # type: ignore[arg-type]
+        await verify_knowledge(conn, least_privilege=True)  # type: ignore[arg-type]
     assert caught.value.code == KNOWLEDGE_SCHEMA_UNTRUSTED
     # Checked only with least privilege, and only for a role that can create.
     await verify_knowledge(_Conn(row))  # type: ignore[arg-type]
