@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Dependencies: `filelock` 4.2.4 to 4.3.3 and `lxml-html-clean` 0.4.6 to 0.4.7, for advisories `pip-audit` reports against the old versions (30 filelock CVEs, CVE-2026-141555 for lxml-html-clean).
+
+Dependencies: the web app's `minimatch` override moves from 11.0.3 to 11.0.10, for GHSA-cf2h-pxjq-68xw (high), GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (moderate). It is used only by build and lint tooling and is not bundled into the app.
+
+CI: the nightly live retrieval gate gets 25 minutes instead of 10 (#673). Its 188 answerable cases are paced at 4 seconds each, so a complete run takes at least 12.5 minutes, and pytest exits at the faulthandler limit. Before 2026-11-30 the gate always stopped early as inconclusive, because one case's rerank was refused every time; once that refusal was handled, every run went on to the limit and failed. A unit test now keeps the limit above the paced run and under the job's timeout.
+
+Security: the runtime image upgrades `libzstd1` to Debian's fixed 1.5.7+dfsg-1+deb13u1 (CVE-2026-124851, HIGH), as it already does `zlib1g`, until the pinned base digest ships it. The weekly image rescan has failed on it since 2026-12-01 (#676).
+
 Docs: ADR 0017, proposed, not accepted: multi-hop questions through a plan, one search per step and code-checked step answers, behind a flag and kept only if it wins on the hard set (RAG-11.05). With each step searched using the earlier steps' true answers, retrieval finds 42 of 43 steps in the top 5.
 
 Eval: a hard-question set (RAG-13.01). 72 cases the main eval does not ask, selected by `scripts/build_hard_eval.py` from five published benchmarks: multi-hop and unanswerable from MuSiQue, comparison from 2WikiMultihopQA, synthesis over whole Wikipedia articles from FRAMES, follow-up turns from MTRAG and vocabulary mismatch from ClapNQ. Its 628 documents are their own corpus under CC BY-SA 4.0 (`tests/fixtures/knowledge/hard/`), so the main eval and its baselines are unchanged. RAG-13.02 measures retrieval and answers on it.
