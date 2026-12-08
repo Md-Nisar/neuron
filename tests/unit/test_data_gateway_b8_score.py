@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -134,18 +136,42 @@ def test_wilson_matches_known_values() -> None:
     assert wilson(10, 10) == (0.7225, 1.0)
 
 
-def test_a_cut_short_run_resumes_only_for_the_same_model_and_set(tmp_path: Path) -> None:
+def test_a_cut_short_run_resumes_only_for_the_same_run(tmp_path: Path) -> None:
     from tests.evals.test_data_gateway_b8 import _resume
 
     checkpoint = tmp_path / "units.jsonl"
-    header = {"model": "m", "set_hashes": {"questions.jsonl": "1"}}
+    header = {
+        "model": "m",
+        "set_hashes": {"questions.jsonl": "1"},
+        "context": {"acme.ossie.yaml": "a", "acme.verified.json": "b"},
+    }
     assert _resume(checkpoint, header) == []
     with checkpoint.open("a") as file:
         file.write(json.dumps(_unit("A-1", A, "ok")) + "\n")
         file.write(json.dumps(_unit("A-2", A, "error", engine_failed=True)) + "\n")
     assert [u["qid"] for u in _resume(checkpoint, header)] == ["A-1"]  # A-2 is asked again
-    assert _resume(checkpoint, {**header, "model": "other"}) == []  # set aside, not mixed
-    assert len(list(tmp_path.glob("units.*.jsonl"))) == 1
+    other = {**header, "context": {**header["context"], "acme.ossie.yaml": "c"}}
+    with pytest.raises(RuntimeError, match=r"\(context\.acme\.ossie\.yaml differ\)"):
+        _resume(checkpoint, other)  # refused, not mixed
+    with pytest.raises(RuntimeError, match=r"\(model differ\)"):
+        _resume(checkpoint, {**header, "model": "other"})
+    assert len(checkpoint.read_text().splitlines()) == 3  # the file is left as it was
+
+
+def test_the_run_header_records_the_code_and_the_context(tmp_path: Path) -> None:
+    from tests.evals.test_data_gateway_b8 import provenance
+
+    ossie, verified = tmp_path / "m.ossie.yaml", tmp_path / "m.verified.json"
+    ossie.write_text("model")
+    verified.write_text("[]")
+    header = provenance(ossie, verified, {"timeout_seconds": 30.0})
+    assert re.fullmatch(r"[0-9a-f]{40}", header["git"]["commit"])
+    assert isinstance(header["git"]["dirty"], bool)
+    assert header["context"] == {
+        "m.ossie.yaml": hashlib.sha256(b"model").hexdigest(),
+        "m.verified.json": hashlib.sha256(b"[]").hexdigest(),
+    }
+    assert header["engine_settings"] == {"timeout_seconds": 30.0}
 
 
 def test_the_comparator_is_p0s_extra_columns_and_two_places() -> None:

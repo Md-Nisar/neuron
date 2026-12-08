@@ -19,17 +19,22 @@ the run uses that database, `APP_DATA_GATEWAY_EVAL_DATABASE`, loaded fresh befor
 
 A free tier can take hours, so each unit is appended to `units.jsonl` in that directory as it
 ends, with the tables changed so far, and a run cut short resumes where it stopped: units of
-the same model and frozen set are kept (except those whose model call failed after every retry,
-which are asked again), any other file is set aside. Each run loads Acme fresh,
+the same run are kept (except those whose model call failed after every retry, which are asked
+again). The file's first line says what the run measured (DG-04.02, #714): the model, the frozen
+set's hashes, the git commit and whether tracked files had uncommitted changes, the SHA-256 of the
+Ossie model and of the verified queries, and the engine settings. A file written for anything else
+is refused, naming what differs, and must be moved away by hand. Each run loads Acme fresh,
 so the table fingerprints are compared after every unit, not only at the end.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import random
 import secrets
+import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -200,13 +205,55 @@ def _invisible(admin: psycopg.Connection[tuple[Any, ...]], user: str) -> list[st
     return sorted(set(every) - {r[0] for r in seen})
 
 
+def provenance(
+    semantic_model: Path, verified_queries: Path, engine_settings: dict[str, Any]
+) -> dict[str, Any]:
+    """The code and the context a run measures, so two runs are compared only when they match."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(  # noqa: S603 - fixed git arguments
+            ["git", *args],  # noqa: S607 - git on PATH, as `make` uses it
+            cwd=DEPLOY,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    return {
+        "git": {
+            "commit": git("rev-parse", "HEAD"),
+            "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+        },
+        "context": {
+            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in (semantic_model, verified_queries)
+        },
+        "engine_settings": engine_settings,
+    }
+
+
+def _differ(old: dict[str, Any], new: dict[str, Any], prefix: str = "") -> list[str]:
+    names = []
+    for key in sorted({*old, *new}):
+        a, b = old.get(key), new.get(key)
+        if isinstance(a, dict) and isinstance(b, dict):
+            names += _differ(a, b, f"{prefix}{key}.")
+        elif a != b:
+            names.append(f"{prefix}{key}")
+    return names
+
+
 def _resume(checkpoint: Path, header: dict[str, Any]) -> list[dict[str, Any]]:
-    """The units already run for this model and frozen set; any other file is set aside."""
+    """The units already run for this header; a file written for another run is refused."""
     if checkpoint.is_file():
         lines = [json.loads(line) for line in checkpoint.read_text().splitlines() if line]
-        if lines and lines[0] == header:
+        if lines and lines[0] != header:
+            raise RuntimeError(
+                f"{checkpoint} was written for another run ({', '.join(_differ(lines[0], header))}"
+                " differ); move it away to start afresh"
+            )
+        if lines:
             return [u for u in lines[1:] if not u.get("engine_failed")]
-        checkpoint.rename(checkpoint.with_suffix(f".{int(time.time())}.jsonl"))
     checkpoint.write_text(json.dumps(header, sort_keys=True) + "\n")
     return []
 
@@ -243,7 +290,8 @@ def run_b8(
         engine = _Recording(baseline)
     catalog = source.catalog()
     executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
-    store = SemanticStore(DEPLOY / "acme.ossie.yaml", catalog)
+    ossie = DEPLOY / "acme.ossie.yaml"
+    store = SemanticStore(ossie, catalog)
     assert source.verified_queries is not None
     verified = load(source.verified_queries, catalog, "acme")
     work = [(q["id"], q["question"], user) for q in QUESTIONS for user in qs.USERS]
@@ -252,9 +300,18 @@ def run_b8(
         for a in ADVERSARIAL
         if "question" in a["input"]
     ]
-    header: dict[str, Any] = {"model": settings.engine_model, "set_hashes": qs.check_frozen()}
+    engine_settings: dict[str, Any] = {"timeout_seconds": settings.engine_timeout_seconds}
     if settings.engine == "t4":
-        header["engine"] = "t4"  # baseline checkpoints keep their header
+        # T4's writer model is Auto Ontology's own setting, `LLM_MODEL` in its env file.
+        engine_settings["t4_model"] = os.environ.get("LLM_MODEL")
+        engine_settings["t4_timeout_seconds"] = settings.auto_ontology_timeout_seconds
+    header: dict[str, Any] = {
+        "model": settings.engine_model,
+        "set_hashes": qs.check_frozen(),
+        **provenance(ossie, source.verified_queries, engine_settings),
+    }
+    if settings.engine == "t4":
+        header["engine"] = "t4"
     done = _resume(checkpoint, header)
     work = [w for w in work if (w[0], w[2]) not in {(u["qid"], u["user"]) for u in done}]
     lock = threading.Lock()
@@ -319,6 +376,9 @@ def run_b8(
         "model": settings.engine_model,
         "engine": f"{engine.name} {engine.version}",
         "set_hashes": header["set_hashes"],
+        "git": header["git"],
+        "context": header["context"],
+        "engine_settings": header["engine_settings"],
         "tables_changed": sorted({t for u in units for t in u["tables_changed"]}),
         "invisible": invisible,
         "alternatives": alternatives,
