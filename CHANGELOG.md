@@ -4,6 +4,8 @@
 
 Fix: on the Keycloak login pages, switching between light and dark now also switches `color-scheme`, so password-manager autofill, scrollbars and form controls follow the toggle instead of the scheme the page loaded with. The recovery-codes page copies the codes with the Clipboard API (`navigator.clipboard.writeText`) instead of the deprecated `document.execCommand("copy")`. Both were found by applying the rules of Google's Modern Web Guidance legacy scan to the frontends.
 
+Tooling: a `shadcn` MCP server for coding agents in `.mcp.json`, pinned to shadcn 4.21.0 (the newest release at least 90 days old) and pointed at `web/`. It only reads: it lists, searches and shows shadcn registry items and prints the `add` command, which `web/README.md` says to run with the pinned version. A test now fails any `npx` server in `.mcp.json` that is not pinned to an exact version, as the 2026-11-11 security audit asked.
+
 Dependencies: the API image builds with `uv` 0.13.13 (was 0.13.8) and the identity image runs Keycloak 26.8.2-3 (was 26.8.2-2). From Dependabot's #696, without its Python 3.13 to 3.15 runtime, Node 22 to 26 and Java 21 to 27 jumps, which need their own tested upgrades.
 
 Dependencies: minor and patch npm updates for the web app and the Keycloak theme (lucide-react 1.83.0, tailwind-merge 3.7.1, @vitejs/plugin-react 6.3.0, vitest 5.1.2, prettier 3.10.1, axe-core 4.14.1, type packages; in `web/` also eslint 10.16.0, typescript-eslint 8.74.0 and @playwright/test 1.65.1). From Dependabot's #697 and #698, without Tailwind 4.3.5 (its wasm package bundles dependencies, which the lockfile check refuses), vite 8.4.0 (it adds a dependency first published 24 days ago) and the major versions (TypeScript 7, jsdom 31, jest-dom 8, i18next 27, react-i18next 18).

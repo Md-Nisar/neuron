@@ -1,7 +1,10 @@
 # neuron web
 
 The browser application for neuron (ADR 0010). React, Vite, strict TypeScript, Tailwind CSS and
-shadcn/ui (copied source; add components with `npx shadcn@latest add <name>` and review the diff).
+shadcn/ui (copied source; add components from `web/` with `npx shadcn@4.21.0 add <name>`, the
+version `.mcp.json` pins, and review the diff). The `shadcn` MCP server in `.mcp.json` lets a coding
+agent search and view the registry; it only reads, and the `add` command it suggests says
+`shadcn@latest`, so run it with the pinned version instead.
 
 Needs Node from `.nvmrc` and the npm in `package.json` (`packageManager`). Run from the repo root:
 
