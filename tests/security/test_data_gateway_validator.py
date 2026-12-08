@@ -200,7 +200,9 @@ def test_comments_are_not_emitted() -> None:
         "/* hello */ SELECT region_id -- why\nFROM acme.complaints /*; DROP TABLE x */"
     )
     assert reason is None
-    assert "--" not in emitted and "/*" not in emitted and "DROP" not in emitted
+    assert "--" not in emitted
+    assert "/*" not in emitted
+    assert "DROP" not in emitted
 
 
 def test_unknown_identifier_detail_never_leaves_the_verdict_reason() -> None:

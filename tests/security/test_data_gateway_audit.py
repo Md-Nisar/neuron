@@ -97,12 +97,15 @@ def test_every_call_leaves_exactly_one_record_and_no_text(
     assert len(sink.records) == 1
     record = sink.records[0]
     assert (record.status, record.reason_code) == (status, reason)
-    assert len(record.query_id) == 32 and record.duration_ms >= 0
+    assert len(record.query_id) == 32
+    assert record.duration_ms >= 0
     assert (record.subject_hash is None) == (scopes is None)
     events = [e for e in logs if e.get("event") == "data_gateway_call"]
-    assert len(events) == 1 and events[0]["query_id"] == record.query_id
+    assert len(events) == 1
+    assert events[0]["query_id"] == record.query_id
     scanned = json.dumps(logs, default=str) + json.dumps(record.fields(), default=str)
-    assert "MARKER-7f3a" not in scanned and "user-1" not in scanned
+    assert "MARKER-7f3a" not in scanned
+    assert "user-1" not in scanned
 
 
 def test_a_record_names_the_source_and_role_only_once_permitted() -> None:
@@ -113,7 +116,8 @@ def test_a_record_names_the_source_and_role_only_once_permitted() -> None:
     forbidden, permitted = sink.records
     assert (forbidden.source_id, forbidden.role) == (None, None)
     assert (permitted.source_id, permitted.role) == ("acme", "acme_mortgage_lead")
-    assert permitted.tool == "ask" and permitted.subject_hash == forbidden.subject_hash
+    assert permitted.tool == "ask"
+    assert permitted.subject_hash == forbidden.subject_hash
 
 
 def test_no_record_means_no_answer() -> None:
@@ -162,7 +166,8 @@ def test_a_crash_is_recorded_as_an_error_and_leaks_nothing() -> None:
         reply = TestClient(app, raise_server_exceptions=False).post(
             "/v1/search_semantics", json={"source_id": "acme", "query": "x"}, headers=headers(LEAD)
         )
-    assert reply.status_code == 500 and "MARKER" not in reply.text
+    assert reply.status_code == 500
+    assert "MARKER" not in reply.text
     assert [(r.status, r.reason_code) for r in sink.records] == [
         (Status.ERROR, ReasonCode.INTERNAL)
     ]

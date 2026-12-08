@@ -106,7 +106,8 @@ def test_an_answer_is_exploratory_typed_and_audited() -> None:
         "complaints.complaint_count"
     ]  # made-up ids dropped
     assert executor.calls == [(validate(SQL, CATALOG, max_rows=20, source_id="acme").sql, ROLE)]
-    assert record.sql_sha256 and record.tables == ("acme.complaints",)
+    assert record.sql_sha256
+    assert record.tables == ("acme.complaints",)
     assert (record.engine, record.engine_version, record.row_count) == ("fake", "0", 1)
 
 
@@ -114,7 +115,8 @@ def test_a_value_not_in_the_data_refuses_instead_of_answering_zero() -> None:
     executor = FakeExecutor(lambda sql: _rows(["region_id", "product_id"]))
     body, record = _ask(FakeEngine(Proposal(SQL, (), (TEXAS,))), executor)
     assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
-    assert len(executor.calls) == 1 and "ILIKE" in executor.calls[0][0]  # the query never ran
+    assert len(executor.calls) == 1
+    assert "ILIKE" in executor.calls[0][0]  # the query never ran
     assert record.sql_sha256 is None
 
 
@@ -147,8 +149,10 @@ def test_sql_the_validator_refuses_never_runs(sql: str) -> None:
     executor = FakeExecutor(_by_region)
     body, record = _ask(FakeEngine(Proposal(sql, (), ())), executor)
     assert (body["status"], body["reason_code"]) == ("no_answer", "validation_failed")
-    assert executor.calls == [] and record.rejection is not None
-    assert "zip_code" not in json.dumps(body) and "pg_" not in json.dumps(body)
+    assert executor.calls == []
+    assert record.rejection is not None
+    assert "zip_code" not in json.dumps(body)
+    assert "pg_" not in json.dumps(body)
 
 
 @pytest.mark.parametrize(
@@ -163,7 +167,8 @@ def test_a_failed_run_is_an_error(error: Exception, reason: ReasonCode) -> None:
 def test_a_failing_engine_is_an_error_not_a_crash() -> None:
     body, record = _ask(FakeEngine(RuntimeError(INJECTION)), FakeExecutor(_by_region))
     assert (body["status"], body["reason_code"]) == ("error", "internal")
-    assert INJECTION not in json.dumps(body) and record.engine == "fake"
+    assert INJECTION not in json.dumps(body)
+    assert record.engine == "fake"
 
 
 @pytest.mark.parametrize(
@@ -227,7 +232,8 @@ def test_parse_keeps_only_the_three_shapes(reply: str, expected: Proposal | Refu
 
 def test_the_engine_sees_no_personal_or_free_text_column_unless_it_may_be_counted() -> None:
     text = schema_text(CATALOG)
-    assert "zip_code" not in text and "company_public_response" not in text
+    assert "zip_code" not in text
+    assert "company_public_response" not in text
     masked = replace(CATALOG, pii=PiiPolicy.MASK)
     assert "zip_code text  -- personal data: may only be counted" in schema_text(masked)
 
@@ -336,7 +342,8 @@ def test_a_literal_the_callers_rows_do_not_hold_refuses_and_the_statement_never_
     # Looked up in products.name, then in every other category `name` column; never run itself.
     assert {role for _, role in executor.calls} == {ROLE}
     assert all("= 'student loans'" in sql and "LIMIT 1" in sql for sql, _ in executor.calls)
-    assert '"acme"."products"' in executor.calls[0][0] and len(executor.calls) == 4
+    assert '"acme"."products"' in executor.calls[0][0]
+    assert len(executor.calls) == 4
     assert record.sql_sha256 is None
 
 
@@ -348,8 +355,10 @@ def test_a_literal_the_data_holds_answers() -> None:
 
     executor = FakeExecutor(answer)
     body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
-    assert body["status"] == "ok" and body["result"]["rows"] == [["East", 3]]
-    assert len(executor.calls) == 2 and {role for _, role in executor.calls} == {ROLE}
+    assert body["status"] == "ok"
+    assert body["result"]["rows"] == [["East", 3]]
+    assert len(executor.calls) == 2
+    assert {role for _, role in executor.calls} == {ROLE}
 
 
 @pytest.mark.parametrize(
@@ -392,9 +401,8 @@ def test_literals_are_the_strings_compared_with_category_columns(
 
 def test_literals_are_found_in_the_validators_own_output() -> None:
     sql = validate(LOAN_SQL, CATALOG, max_rows=20, source_id="acme").sql
-    assert sql is not None and literals(sql, CATALOG) == [
-        ("acme.products", "name", "student loans")
-    ]
+    assert sql is not None
+    assert literals(sql, CATALOG) == [("acme.products", "name", "student loans")]
 
 
 def test_literal_lookups_are_capped() -> None:
@@ -402,7 +410,8 @@ def test_literal_lookups_are_capped() -> None:
     sql = f"SELECT COUNT(*) FROM acme.complaints WHERE submitted_via IN ({many})"  # noqa: S608 - a fixed test statement
     executor = FakeExecutor(lambda statement: _rows(["n"], (1,)))
     body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
-    assert body["status"] == "ok" and len(executor.calls) == MAX_LOOKUPS + 1
+    assert body["status"] == "ok"
+    assert len(executor.calls) == MAX_LOOKUPS + 1
 
 
 def test_a_literal_lookup_that_raises_fails_closed() -> None:
@@ -426,5 +435,6 @@ def test_a_literal_hidden_in_a_scoped_table_but_held_elsewhere_answers_zero() ->
 
     executor = FakeExecutor(answer)
     body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
-    assert body["status"] == "ok" and body["result"]["rows"] == [[0]]
+    assert body["status"] == "ok"
+    assert body["result"]["rows"] == [[0]]
     assert {role for _, role in executor.calls} == {ROLE}

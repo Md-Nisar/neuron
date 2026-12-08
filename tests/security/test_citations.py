@@ -294,7 +294,8 @@ def test_a_citation_without_pages_or_title_reaches_the_response_and_history() ->
     response = AgentResponse(
         request_id="r", thread_id="t", answer="a", used_tools=[], confidence=0.9, **fields
     )
-    assert response.citations is not None and response.citations[0].page_start is None
+    assert response.citations is not None
+    assert response.citations[0].page_start is None
     assert ThreadMessage(role="assistant", content="a", **fields).grounded is True
 
 

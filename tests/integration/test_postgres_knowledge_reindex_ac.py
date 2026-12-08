@@ -84,7 +84,8 @@ async def test_while_a_reindex_runs_search_uses_the_old_profile_only(
     assert await _statuses(db) == [(1, "active"), (2, "building")]
 
     result, old, new = await _search(db)
-    assert result.passages and result.path != "none"
+    assert result.passages
+    assert result.path != "none"
     assert (old, new) == (1, 0)
 
 
@@ -100,7 +101,8 @@ async def test_after_the_swap_the_next_search_uses_the_new_profile_only(
     assert await _statuses(db) == [(1, "retired"), (2, "active")]
 
     result, old, new = await _search(db)
-    assert result.passages and result.path != "none"
+    assert result.passages
+    assert result.path != "none"
     assert (old, new) == (0, 1)
     # The old profile is cleaned up: its vectors by the worker, its index by the next setup.
     assert await reindexer.purge_retired(batch=7) > 0
@@ -121,7 +123,8 @@ async def test_after_a_failed_reindex_the_old_profile_stays_and_the_new_one_is_c
     assert await _statuses(db) == [(1, "active"), (2, "retired")]
 
     result, old, new = await _search(db)
-    assert result.passages and (old, new) == (1, 0)
+    assert result.passages
+    assert (old, new) == (1, 0)
     assert await reindexer.purge_retired() > 0
     assert list(await _stored(db)) == [1]
     await _setup(db, knowledge=True)

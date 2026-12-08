@@ -32,7 +32,8 @@ def _ask_to_remember(client: httpx.Client, text: str) -> tuple[str, str]:
     """Run `remember: ...` and return the thread and approval ids it paused on."""
     events = _run(client, f"remember: {text}")
     names = [name for name, _ in events]
-    assert names[-2:] == ["approval_required", "done"] and "final" not in names
+    assert names[-2:] == ["approval_required", "done"]
+    assert "final" not in names
     approval = dict(events[-2][1])["approval"]
     assert approval["actions"] == [{"name": "remember", "args": {"text": text}}]
     return _thread_id(events), str(approval["approval_id"])
@@ -51,9 +52,13 @@ def test_chat_streams_an_answer_and_the_conversation_resumes(user: Make) -> None
     client = user("chat")
     events = _run(client, "What is 2+2?")
     names = [name for name, _ in events]
-    assert names[0] == "run_started" and names[-2:] == ["final", "done"] and "token" in names
+    assert names[0] == "run_started"
+    assert names[-2:] == ["final", "done"]
+    assert "token" in names
     final = dict(events[-2][1])
-    assert final["status"] == "completed" and final["answer"] and not final["refused"]
+    assert final["status"] == "completed"
+    assert final["answer"]
+    assert not final["refused"]
     thread_id = _thread_id(events)
 
     _run(client, "And 3+3?", thread_id)
@@ -150,7 +155,8 @@ def test_a_user_can_export_and_then_erase_their_data(user: Make) -> None:
     assert [m["text"] for m in export["memories"]] == ["export me"]
 
     erased = client.delete("/v1/me/threads").json()
-    assert erased["erased_count"] == 2 and erased["complete"] is True
+    assert erased["erased_count"] == 2
+    assert erased["complete"] is True
     assert client.get("/v1/me/threads").json()["total"] == 0
     assert client.get("/v1/me/memories").json()["total"] == 0
 

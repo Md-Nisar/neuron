@@ -126,7 +126,8 @@ def test_rows_and_bytes_are_capped(executor: Executor) -> None:
         max_rows=50,
         max_bytes=40,
     )
-    assert small.truncated and len(small.rows) < 50
+    assert small.truncated
+    assert len(small.rows) < 50
 
 
 def test_a_role_with_no_login_runs_nothing(executor: Executor) -> None:
@@ -206,7 +207,8 @@ def test_the_row_guard_keeps_order_duplicate_names_and_a_with_clause(executor: E
         max_rows=20,
     )
     ids = [row[0] for row in ordered.rows]
-    assert ids == sorted(ids, reverse=True) and len(ids) == 20
+    assert ids == sorted(ids, reverse=True)
+    assert len(ids) == 20
     assert all(first == second for first, second in ordered.rows)
     assert ordered.columns == ["complaint_id", "complaint_id"]
 

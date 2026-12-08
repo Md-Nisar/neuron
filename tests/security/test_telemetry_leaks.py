@@ -88,7 +88,8 @@ def test_an_approved_remember_and_a_recall_leave_only_names_and_counts(
         api.client.get("/v1/me/memories", headers=bearer(token))
 
     # Positive control: the search strings are really there to be found where they belong.
-    assert _NOTE in paused.text and decided.status_code == 200
+    assert _NOTE in paused.text
+    assert decided.status_code == 200
     # The approval ID is an opaque handle that the audit event carries on purpose.
     forbidden = [_NOTE, _SUBJECT, json.dumps({"text": _NOTE})]
 

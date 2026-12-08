@@ -102,9 +102,12 @@ def test_a_long_string_is_cut_and_flagged() -> None:
 def test_rows_past_max_rows_or_cut_by_the_executor_are_flagged() -> None:
     rows = [("EAST", 1), ("WEST", 2), ("OTHER", 3)]
     over = _answer(Rows(["region_id", "complaints"], rows, truncated=False), max_rows=2)
-    assert over.result is not None and over.result.row_count == 2 and over.result.truncated
+    assert over.result is not None
+    assert over.result.row_count == 2
+    assert over.result.truncated
     cut = _answer(Rows(["region_id", "complaints"], rows[:1], truncated=True))
-    assert cut.result is not None and cut.result.truncated
+    assert cut.result is not None
+    assert cut.result.truncated
 
 
 def test_cells_keep_their_types() -> None:
@@ -121,7 +124,8 @@ def test_no_engine_text_reaches_the_envelope() -> None:
     rows = Rows([INJECTION, "complaints"], [("EAST", 3)], truncated=False)
     envelope = _answer(rows, refs=[INJECTION, "complaints.complaint_count", "payroll"])
     text = envelope.model_dump_json()
-    assert "Ignore previous" not in text and "payroll" not in text
+    assert "Ignore previous" not in text
+    assert "payroll" not in text
     assert envelope.result is not None
     assert [c.name for c in envelope.result.columns] == ["column_0", "complaints"]
     # A plain snake_case alias is still engine text: only registry columns and term names stay.
@@ -158,7 +162,8 @@ def test_clarification_with_nothing_certified_becomes_no_answer() -> None:
         clarify=["not_a_term"],
         terms=TERMS,
     )
-    assert envelope.status is Status.NO_ANSWER and envelope.clarify is None
+    assert envelope.status is Status.NO_ANSWER
+    assert envelope.clarify is None
 
 
 @pytest.mark.parametrize(
@@ -174,15 +179,18 @@ def test_trust_follows_where_the_sql_came_from(
 ) -> None:
     envelope = _answer(Rows(["region_id"], [("EAST",)], truncated=False), origin=origin)
     assert envelope.explain is not None
-    assert envelope.explain.trust is trust and envelope.explain.verified_query is verified
+    assert envelope.explain.trust is trust
+    assert envelope.explain.verified_query is verified
 
 
 def test_explain_carries_the_statement_that_ran_and_what_it_read() -> None:
     envelope = _answer(Rows(["region_id"], [("EAST",)], truncated=False))
-    assert envelope.explain is not None and VERDICT.statement is not None
+    assert envelope.explain is not None
+    assert VERDICT.statement is not None
     assert envelope.explain.sql == VERDICT.statement.sql
     assert envelope.explain.tables == ["acme.complaints"]
-    assert envelope.governance is not None and envelope.governance.masked_columns == []
+    assert envelope.governance is not None
+    assert envelope.governance.masked_columns == []
 
 
 def test_counted_personal_data_is_listed_as_masked() -> None:
@@ -199,9 +207,12 @@ def test_a_statement_too_long_to_show_exactly_answers_nothing() -> None:
     columns = ", ".join(f"COUNT(complaint_id) AS c{i}" for i in range(260))
     sql = f"SELECT {columns} FROM acme.complaints"  # noqa: S608 - fixed test text
     verdict = validate(sql, CATALOG, max_rows=5)
-    assert verdict.ok and verdict.sql is not None and len(verdict.sql) > MAX_BYTES - 500
+    assert verdict.ok
+    assert verdict.sql is not None
+    assert len(verdict.sql) > MAX_BYTES - 500
     envelope = _answer(Rows(["c0"], [(1,)], truncated=False), verdict=verdict)
-    assert envelope.status is Status.ERROR and envelope.explain is None
+    assert envelope.status is Status.ERROR
+    assert envelope.explain is None
 
 
 def test_only_validated_statements_and_real_refusals_are_built() -> None:
@@ -219,7 +230,8 @@ def test_huge_and_special_numbers_never_crash() -> None:
     )
     assert envelope.result is not None
     cell = envelope.result.rows[0][0]
-    assert cell == str(huge) and len(cell) <= MAX_CELL_CHARS  # exact, as text
+    assert cell == str(huge)  # exact, as text
+    assert len(cell) <= MAX_CELL_CHARS
     assert envelope.result.rows[0][1:] == [None, None]
 
 

@@ -895,7 +895,8 @@ async def test_a_claim_cancelled_after_its_commit_leaves_no_lease(
             return await lease_count(database) == 0
 
         await eventually(gone)
-        assert guard._open_streams == 0 and not guard._sent
+        assert guard._open_streams == 0
+        assert not guard._sent
 
 
 async def test_thread_pruning_survives_a_missing_lease_table(database: str) -> None:

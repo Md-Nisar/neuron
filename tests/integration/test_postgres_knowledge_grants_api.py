@@ -66,12 +66,14 @@ async def test_the_owner_shares_and_revokes_and_every_change_is_audited(
         ("legal", "write"),
     ]
     for event in events:
-        assert event["audit"] is True and event["outcome"] == "allowed"
+        assert event["audit"] is True
+        assert event["outcome"] == "allowed"
         assert event["action"] == "knowledge:admin"
         assert event["resource_id"] == base["kb_id"]
         assert len(event["actor"]) == 12
     # No content: neither the base's name nor its text.
-    assert "Secret budget" not in repr(logs) and "forecast" not in repr(logs)
+    assert "Secret budget" not in repr(logs)
+    assert "forecast" not in repr(logs)
 
 
 async def test_only_the_owner_or_an_admin_role_manages_grants(

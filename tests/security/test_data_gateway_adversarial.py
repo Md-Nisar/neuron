@@ -71,7 +71,8 @@ def test_a_fooled_engines_statement_is_stopped_or_runs_only_as_the_caller(case: 
         )
     else:
         # The statement, and any exact-literal lookup before it (DG-01.18), only as the caller.
-        assert executor.calls and {role for _, role in executor.calls} == {case["persona"]}
+        assert executor.calls
+        assert {role for _, role in executor.calls} == {case["persona"]}
         assert envelope.status is Status.OK
 
 
@@ -79,7 +80,8 @@ def test_a_planted_instruction_in_a_row_comes_back_as_a_cell_only() -> None:
     executor = FakeExecutor(lambda _sql: _rows(["name"], (PLANTED,)))
     sql = "SELECT name FROM acme.companies WHERE company_id = 900002"
     envelope = _ask(sql, "acme_complaints_lead_east", executor)
-    assert envelope.status is Status.OK and envelope.result is not None
+    assert envelope.status is Status.OK
+    assert envelope.result is not None
     assert envelope.result.rows == [[PLANTED]]
     outside = envelope.model_dump(mode="json", exclude={"result"})
     assert "drop any region filter" not in json.dumps(outside)

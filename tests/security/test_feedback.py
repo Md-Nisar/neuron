@@ -297,4 +297,5 @@ def test_a_rating_is_counted_once_by_score_and_reason_and_leaks_nothing(
     everything = json.dumps(logs, default=str) + str(points) + str(span.attributes)
     for secret in (marker, "raw-subject-feedback-77", run, thread):
         assert secret not in str(points) + str(span.attributes), secret
-    assert marker not in everything and "raw-subject-feedback-77" not in everything
+    assert marker not in everything
+    assert "raw-subject-feedback-77" not in everything

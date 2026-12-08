@@ -50,7 +50,8 @@ def _npy(path: Path) -> list[list[float]]:
     (length,) = struct.unpack("<H", data[8:10])
     header = data[10 : 10 + length].decode("latin-1")
     rows, cols = map(int, re.findall(r"\d+", header.split("shape")[1])[:2])
-    assert "'<f4'" in header and "False" in header
+    assert "'<f4'" in header
+    assert "False" in header
     values = array("f", data[10 + length :])
     return [list(values[i * cols : (i + 1) * cols]) for i in range(rows)]
 

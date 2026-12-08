@@ -68,7 +68,8 @@ def test_default_acme_has_no_auto_ontology_login_rows() -> None:
                 " FROM pg_roles WHERE rolname = %s",
                 (_LOGIN,),
             ).fetchone()
-        assert mapped == (0,) and connect in (None, (False,))
+        assert mapped == (0,)
+        assert connect in (None, (False,))
     finally:
         with psycopg.connect(_DSN, autocommit=True) as admin:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
