@@ -1,0 +1,136 @@
+# Copyright 2026 Md Nisar Ahmed
+# SPDX-License-Identifier: Apache-2.0
+
+"""Settings of the `neuron-data-gateway` process (ADR 0016, DG-01.03).
+
+Separate from `Settings`: the gateway is its own process and never sees the API's settings,
+and the API never sees the gateway's database credentials.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from neuron_agent import __version__
+from neuron_agent.config.settings import Environment
+
+
+class DataGatewaySettings(BaseSettings):
+    """Environment-backed settings, prefix `APP_DATA_GATEWAY_`."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="APP_DATA_GATEWAY_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    name: str = "neuron-data-gateway"
+    version: str = __version__
+    env: Environment = Field(
+        default="development", validation_alias=AliasChoices("APP_DATA_GATEWAY_ENV", "APP_ENV")
+    )
+    # Loopback unless set: only Neuron's API process should reach the gateway.
+    host: str = "127.0.0.1"
+    port: int = Field(default=8100, ge=1, le=65_535)
+    log_level: str = "INFO"
+    # Who may call (DG-01.05): Neuron's service token, and where its identity assertions come
+    # from. Without all three every `/v1` request is refused; staging and production refuse to
+    # start without them.
+    service_token: SecretStr | None = None
+    assertion_issuer: str | None = None
+    assertion_jwks_url: str | None = None
+    jwks_cache_seconds: int = Field(default=300, ge=1, le=86_400)
+    # Sources and the data roles each scope maps to (a JSON file; `data_gateway/sources.py`).
+    sources_file: Path | None = None
+    # Data-role login passwords (DG-01.07): one file `<source_id>__<login>` per login in this
+    # directory, a mounted secret. Never in an environment variable or a `.env` file, which
+    # Neuron's API process could share.
+    secrets_dir: Path | None = None
+    # The audit table (DG-01.13): a libpq DSN with no password. The password is the secret file
+    # `_audit_password`, and the key that hashes subjects is `_audit_subject_key` (names no
+    # source login can take). Staging and production refuse to start without all three.
+    audit_dsn: str | None = None
+    # The `baseline` engine behind `ask` (DG-01.09): an OpenAI-compatible endpoint and model. Its
+    # key is the secret file `_engine_api_key`. Without all three, `ask` answers `disabled`.
+    engine_base_url: str | None = None
+    engine_model: str | None = None
+    engine_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+
+    @field_validator(
+        "service_token",
+        "assertion_issuer",
+        "assertion_jwks_url",
+        "audit_dsn",
+        "engine_base_url",
+        "engine_model",
+        mode="before",
+    )
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    def login_password(self, source_id: str, login: str) -> SecretStr | None:
+        return self._secret(f"{source_id}__{login}")
+
+    def _secret(self, name: str) -> SecretStr | None:
+        if self.secrets_dir is not None and (self.secrets_dir / name).is_file():
+            value = (self.secrets_dir / name).read_text(encoding="utf-8").strip()
+            return SecretStr(value) if value else None
+        return None
+
+    def audit_password(self) -> SecretStr | None:
+        return self._secret("_audit_password")
+
+    def engine_api_key(self) -> SecretStr | None:
+        return self._secret("_engine_api_key")
+
+    def audit_subject_key(self) -> SecretStr | None:
+        key = self._secret("_audit_subject_key")
+        return key if key is not None and len(key.get_secret_value()) >= 32 else None
+
+    @property
+    def auth_configured(self) -> bool:
+        return bool(self.service_token and self.assertion_issuer and self.assertion_jwks_url)
+
+    @model_validator(mode="after")
+    def _require_auth_outside_development(self) -> DataGatewaySettings:
+        if self.service_token is not None and len(self.service_token.get_secret_value()) < 32:
+            raise ValueError("APP_DATA_GATEWAY_SERVICE_TOKEN must be at least 32 characters")
+        if self.env in {"staging", "production"}:
+            if not self.auth_configured:
+                raise ValueError(
+                    "the Data Gateway needs APP_DATA_GATEWAY_SERVICE_TOKEN, "
+                    "APP_DATA_GATEWAY_ASSERTION_ISSUER and APP_DATA_GATEWAY_ASSERTION_JWKS_URL "
+                    "in staging/production"
+                )
+            url = urlsplit(str(self.assertion_jwks_url))
+            if url.scheme != "https" or not url.hostname:
+                raise ValueError("APP_DATA_GATEWAY_ASSERTION_JWKS_URL must be an HTTPS URL")
+            if not (self.audit_dsn and self.audit_password() and self.audit_subject_key()):
+                raise ValueError(
+                    "the Data Gateway needs APP_DATA_GATEWAY_AUDIT_DSN and the secret files "
+                    "_audit_password and _audit_subject_key (32+ characters) in "
+                    "staging/production"
+                )
+            if (
+                self.engine_base_url is not None
+                and urlsplit(self.engine_base_url).scheme != "https"
+            ):
+                raise ValueError("APP_DATA_GATEWAY_ENGINE_BASE_URL must be an HTTPS URL")
+        elif self.assertion_jwks_url is not None:
+            url = urlsplit(self.assertion_jwks_url)
+            if url.scheme not in {"http", "https"} or not url.hostname:
+                raise ValueError("APP_DATA_GATEWAY_ASSERTION_JWKS_URL must be an HTTP(S) URL")
+        return self
+
+
+@lru_cache
+def get_data_gateway_settings() -> DataGatewaySettings:
+    return DataGatewaySettings()

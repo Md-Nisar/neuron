@@ -23,6 +23,18 @@
 - docling-serve parses files on an internal network with no route out. The embedding provider is the only hosted step, and each base's processing setting governs it (`hosted` or `self_hosted`; `SECURITY.md`, "Knowledge Embedding Egress").
 - Operating it: `OPERATIONS.md`, "Knowledge Engine" (runbooks) and "Runbook: knowledge queue".
 
+## Data Gateway Boundaries
+
+`data_gateway/` is the Data Gateway (ADR 0016, `docs/decisions/0016-structured-data-gateway.md`), built in DG-E01 and off by default. It runs as its own process, `neuron-data-gateway`, because it holds database credentials and drivers, which do not belong in the process that handles untrusted model output. `tests/unit/test_data_gateway_boundaries.py` enforces the import rules.
+
+- It never imports `api/`, `services/`, `graphs/`, `agents/`, `models/` or `knowledge/`.
+- Nothing outside it imports it, except `tools/`, which may import `data_gateway/contract.py` (request and envelope models only) for Neuron's data tools. Those tools reach the gateway over HTTP at `APP_DATA_GATEWAY_URL`, with a service credential and a short-lived identity assertion; the user's bearer token is never forwarded.
+- SQL rule (decision 3): model-written SQL never reaches a connected database directly. Only the gateway executes, one validated `SELECT` in a read-only transaction, under the database role mapped from the caller's scopes (no default role), with a statement timeout set inside the transaction and a row cap. The agent gets no `run_sql` tool. The uploaded-tables sandbox (`query_table`) is unchanged.
+- Database hardening (decision 5): forced row-level security keyed on the database role through an administrator-written mapping table, one login per data role. No policy reads a session setting.
+- Engines return a SQL proposal or a refusal code, never prose, and never get a database connection. Every answer carries `trust` (`certified` or `exploratory`).
+- Egress (decisions 2 and 8): in staging and production the gateway's address is the only private address the API process may call; engines send the model only the schema and certified terms unless the source's policy allows more.
+- Test data: Acme, a simulated organisation (`deploy/acme/README.md`), in its own database, never Neuron's.
+
 ## Commands
 
 Run before delivery:

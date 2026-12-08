@@ -1,0 +1,75 @@
+# Auto Ontology's stack: security review (DG-01.16, #693)
+
+Reviewed 2026-12-06, by Claude under the owner's standing delegation. The owner has not yet
+read it.
+
+**Verdict: conditional GO** for the Auto Ontology adapter (DG-E03), with the seven controls
+below. The adapter may be built only with every control in place. One control (C6) is an
+exception to ADR 0016 decision 7, and it needs the owner's approval before DG-E03 starts. If the
+owner refuses C6, the verdict is NO-GO.
+
+**Owner decision (2026-12-06, D37): C6 approved.** The adapter is a GO for DG-E03, with all
+seven controls in place and tested.
+
+This answers the decision record's last open NO-GO condition ("the tools need the full stack, and
+the stack fails a security review"): the stack does not fail, if these controls hold. No adapter
+code was written; that is DG-E03.
+
+## What was reviewed
+
+| Item | Value |
+| --- | --- |
+| Pinned commit | `NVIDIA/auto-ontology` `7dac5ff7bce3daf42e2115ef392146a542fa15d2` (1.3.0, 2026-11-17), as in P0 (D17) |
+| Upstream now | `main` at `d1bc33e` (2026-12-03), version 1.4.0, still no release tags. The files behind F6, F8, F9 and F14 were compared with the pin: none of the findings is fixed or changed in substance |
+| Method | Source read at the pin, against F6, F8, F9 and F14 from P0's spike log (`data-gateway-p0/design-spike-log.md`, sections 7 and 8), Neuron's `SECURITY.md` and ADR 0016 decisions 2, 5, 7 and 8. P0's runtime evidence (egress log, write attempts, connection shortage) is reused, not re-run |
+| Stack | Four services: the FastAPI backend (port 3001), the ingestion service (3002), the Next.js gateway (3000) and the pgvector metadata store; the reference Compose also runs pgAdmin (5050) |
+
+## Findings and verdicts
+
+| Finding | What the code does at the pin | Verdict | Control |
+| --- | --- | --- | --- |
+| **F6.** Its queries need `set_config` | `connectors/postgres.py` `execute()` runs `SELECT set_config('transaction_read_only', 'on', true)` and `set_config('statement_timeout', …)` in a transaction whenever `read_only` or a timeout is asked. All text-to-SQL and profiling ask. Decision 5's hardening revokes `set_config` from PUBLIC, so these queries fail | Conditional pass | C1 |
+| **F8.** The backend trusts an unauthenticated header | `server/identity.py` takes the caller from `x-auto-ontology-user-id` without checking it; no FastAPI route checks a token. Both Python services bind `0.0.0.0` (`server/__main__.py`, `ingestion_service/__main__.py`), and the reference Compose publishes 3001, 3002, 5050 and the metadata store's port. The ingestion service's `/ingest`, `/ingest/delete`, `/semantic/reset` and `/semantic/compile` take no credential at all. Upstream says port 3001 must stay private (`docs/conversation-api.md`, "Trust boundary") | Conditional pass | C2 |
+| **F9.** Compilation sends data, not only schema | `semantic/attribute_descriptions.py` puts each column's sample values in the description prompt. PII detection tags columns and does not stop the sampling. The table allow and deny patterns (`catalog/table_filter.py`) work per table, not per column | Conditional pass, as decision 8 already allows on a source whose policy permits it | C3 |
+| **F14.** Connections and query history | One pool of up to 4 connections per connected database in each process (`connectors/postgres.py`). P0 ran out of connections with 13 databases, and the shortage showed up as empty answers. Ingestion reads `pg_stat_activity` (`catalog/extract.py`, `get_queries`); with `pg_read_all_stats`, that hands it every user's SQL | Conditional pass | C4, C5 |
+| **F16 (new).** It runs SQL while answering and shows the rows to the model | The ReAct agent's `run_sql` tool (`retrieval/text_to_sql/react/run_sql.py`) runs drafts and `SELECT DISTINCT` probes against the source under Auto Ontology's own login, and returns the first rows to the model as text. `retrieve.py` and `information.py` also put stored sample values in question-time prompts. So, while answering one user's question, the model sees rows under the engine's login, not the caller's. Values from those rows can come back as literals in the SQL it proposes, and the gateway shows that SQL to the caller (`explain.sql`). The read-only transaction and a function deny-list (`set_config`, `pg_*`, `dblink`, `lo_*`, `query_to_xml`) limit what these probes can do | Conditional pass, only with an exception to decision 7 | C5, C6 |
+
+Also relevant, already recorded in P0:
+
+- **F7:** the MCP server takes per-user OAuth only, so the adapter would use a viewer's API token on the REST routes.
+- **F15:** a model failure looks like a refusal, so the adapter must tell them apart.
+
+Neither blocks the adapter. Both go into DG-E03's acceptance criteria.
+
+## Controls required before the adapter is used
+
+| Control | Requirement | Finding |
+| --- | --- | --- |
+| C1 | **Login.** Auto Ontology gets a login of its own. It is granted `EXECUTE` on `set_config` (as D18 did in P0) and is a member of no other role, so `set_config('role', …)` can switch to nothing. It is read-only by default, has a statement timeout, and never logs in as a user's data role | F6 |
+| C2 | **Network.** FastAPI (3001), the ingestion service (3002), pgAdmin and the metadata store are reachable from no network but the stack's own. The gateway calls only the Next.js gateway, with a viewer API token held as a secret file. The deployment check fails if any of those ports answers from outside the stack | F8 |
+| C3 | **Sample values.** Auto Ontology connects only to sources whose policy allows sample values to reach the model, as decision 8 requires. Columns the policy excludes are hidden from its login by column-level grants, since it has no per-column switch. Its model endpoint is Neuron's configured model, and its egress is limited to that host | F9 |
+| C4 | **Capacity.** The source's and the metadata store's `max_connections` are sized for 4 connections per process per connected database. The adapter treats an empty reply as a failure, not an answer (F15) | F14 |
+| C5 | **Its login's reach.** It holds no `pg_read_all_stats` and no `pg_monitor`, so `pg_stat_activity` shows only its own SQL. Its row scope and column grants are no wider than the policy allows to reach the model | F14, F16 |
+| C6 | **Exception to decision 7.** It needs an owner decision. Decision 7 says engines never execute against the governed source. Auto Ontology does, under its own login, while compiling and answering. The exception is acceptable only because Neuron never returns those rows: the adapter takes the proposed SQL alone, and the gateway validates it and runs it under the caller's role as for every engine. Not approved: NO-GO | F16 |
+| C7 | **Literals in its SQL.** Every literal in the adapter's SQL goes through the value check under the caller's role before the SQL or its result is shown. The literals include values the engine did not declare. A value the caller cannot see refuses the question (`not_in_data` or `out_of_scope`), so the SQL text cannot carry values from outside the caller's scope | F16 |
+
+## Against Neuron's `SECURITY.md`
+
+- **Model-written SQL never reaches a connected database directly.** This holds for Neuron's path: Auto Ontology's proposal goes through the validator and the executor like the baseline's. Auto Ontology's own probes do reach the source, under its own login; C1, C5 and C6 bound them.
+- **Model output is untrusted.** Its reply is parsed for SQL only. Prose is never passed on (decision 7).
+- **The single-origin egress rule** (`security/egress.py`) covers the agent process, not the gateway's engine. Auto Ontology's egress is set by C3 and was observed in P0: NVIDIA's host only.
+
+## Spike S1's open item: a non-NVIDIA OpenAI-compatible endpoint
+
+**Now available.** On 2026-12-06 this environment has keys for two OpenAI-compatible endpoints
+that are not NVIDIA's:
+
+- Google's Gemini API (`generativelanguage.googleapis.com`, `/v1beta/openai`);
+- OpenRouter (`openrouter.ai/api/v1`).
+
+Both listed their models with the key (HTTP 200). xAI's endpoint did not answer the same request (400). Both keys are free tier, though: Gemini allows 20 requests a day per model, and OpenRouter's free models about 50. That is enough to try an endpoint, not to run a stack or an evaluation.
+
+Auto Ontology was **not** run on either, because that needs its four-service stack. S1's "runs with
+no NVIDIA key" condition is therefore still untested: it is now testable, and stays a DG-E03
+acceptance check. Auto Ontology's embeddings and rerank models default to NVIDIA hosts too, so a
+no-NVIDIA run also needs an embeddings endpoint.

@@ -1,0 +1,58 @@
+{
+  "queries": [
+    {
+      "id": "complaints_by_region",
+      "owner": "acme-complaints-data",
+      "reviewed": "2026-12-05",
+      "patterns": [
+        "how many complaints (?:are there |were there |did we get )?(?:by|per|in each) region",
+        "complaints? (?:count )?(?:by|per) region"
+      ],
+      "sql": "SELECT r.name AS region, COUNT(*) AS complaints FROM acme.complaints c JOIN acme.regions r ON r.region_id = c.region_id GROUP BY r.name ORDER BY complaints DESC",
+      "terms": ["complaints.complaint_count", "regions"]
+    },
+    {
+      "id": "complaints_by_product",
+      "owner": "acme-complaints-data",
+      "reviewed": "2026-12-05",
+      "patterns": [
+        "how many complaints (?:are there |were there |did we get )?(?:by|per|for each) product",
+        "complaints? (?:count )?(?:by|per) product"
+      ],
+      "sql": "SELECT p.name AS product, COUNT(*) AS complaints FROM acme.complaints c JOIN acme.products p ON p.product_id = c.product_id GROUP BY p.name ORDER BY complaints DESC",
+      "terms": ["complaints.complaint_count", "products"]
+    },
+    {
+      "id": "complaints_in_state",
+      "owner": "acme-complaints-data",
+      "reviewed": "2026-12-05",
+      "patterns": [
+        "how many complaints (?:came |were there |are there )?(?:from|in) (?P<state>[A-Za-z]{2})"
+      ],
+      "sql": "SELECT COUNT(*) AS complaints FROM acme.complaints WHERE state_code = UPPER(:state)",
+      "params": {"state": "text"},
+      "terms": ["complaints.complaint_count", "states"]
+    },
+    {
+      "id": "complaints_received_since",
+      "owner": "acme-complaints-data",
+      "reviewed": "2026-12-05",
+      "patterns": [
+        "how many complaints (?:were |have been )?received (?:since|from) (?P<since>\\d{4}-\\d{2}-\\d{2})"
+      ],
+      "sql": "SELECT COUNT(*) AS complaints FROM acme.complaints WHERE date_received >= :since",
+      "params": {"since": "date"},
+      "terms": ["complaints.complaint_count", "complaints.date_received"]
+    },
+    {
+      "id": "timely_response_rate",
+      "owner": "acme-complaints-data",
+      "reviewed": "2026-12-05",
+      "patterns": [
+        "what (?:is|was) (?:the |our )?timely response rate"
+      ],
+      "sql": "SELECT ROUND(100.0 * AVG(CASE WHEN r.timely_response THEN 1 ELSE 0 END), 1) AS timely_response_rate_pct FROM acme.complaints c JOIN acme.responses r ON r.complaint_id = c.complaint_id",
+      "terms": ["timely_response_rate"]
+    }
+  ]
+}

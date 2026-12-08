@@ -11,9 +11,11 @@ writes no product code.
 
 The gateway itself (phase P1) may start only when all three hold:
 
-1. the hosted deployment (roadmap item F0.2) has run;
+1. ~~the hosted deployment (roadmap item F0.2) has run;~~ **Amended (2026-12-05, owner
+   approval, D32):** moved from a start gate to a release gate. See "Amendment: gates 1 and 3" below;
 2. P0's decision record in `docs/releases/` shows the B8 thresholds met on at least one engine;
-3. a first database and user are named in this file.
+3. a first database and user are named in this file. **Amended (2026-12-05, owner approval,
+   D32):** named as a simulated organisation, Acme. See "Amendment: gates 1 and 3" below.
 
 P0 outcome (2026-11-24, final): the proof ran, and gate 2 is **not met**. No engine met every B8
 release threshold. The kill criterion was not triggered: the baseline engine scored 71.0% on D3,
@@ -23,7 +25,15 @@ above 60%. Auto Ontology remains a conditional GO as an engine behind the gatewa
 Gate 2 accepted (2026-11-26, owner decision, D31): the live T4 result, 82.5% accuracy on a fresh
 set against the 85% threshold, measured on a free-tier model only, with refusal and wrong answers
 met. Before the gateway's first release, B8 is re-measured on the deployment's model with no
-exception. Gates 1 and 3 still hold P1. See the decision record's last section.
+exception. See the decision record's last section.
+
+Deployment model chosen (2026-12-06, owner decision, D36): NVIDIA's free tier, Nemotron 3 Ultra.
+Gate 1's re-measurement of B8 (D31) is on this model, with the p95 latency threshold set aside for
+it, because free-tier rate limits set the latency. Every other B8 threshold applies unchanged.
+
+Gates 1 and 3 amended (2026-12-05, owner approval, D32): gate 1 now holds the gateway's first
+release, not the start of P1, and gate 3 names Acme, a simulated organisation. With gate 2
+accepted, P1 may start. See "Amendment: gates 1 and 3" below.
 
 Amended (2026-11-25, owner approval, D30): decisions 3, 5, 7 and 8, the product requirement and the
 consequences were corrected from the P0 findings. The corrections and their evidence are in
@@ -120,6 +130,11 @@ release thresholds hold on Neuron's own question set.
    - NVIDIA Auto Ontology is an optional adapter, pinned to a commit, and only after spike S2
      passes. It is loaded one way, from Neuron's Ossie files; Neuron never relies on exporting a
      model back out of it.
+     **Status (2026-12-06, DG-01.16): conditional GO.** The stack review passes only with seven
+     controls, one of which (C6, an exception to decision 7 for its own probe queries) needs the
+     owner's approval; refused, the adapter is NO-GO. See
+     [`data-gateway-auto-ontology-security-review.md`](../releases/data-gateway-auto-ontology-security-review.md).
+     **Status (2026-12-06, D37): GO with all seven controls.** The owner approved C6.
    - MCP Toolbox is a source adapter only after a trigger in B3 fires.
    - No engine is required by the contract, the evaluation or the default configuration.
 8. **Model and egress.** Engines use Neuron's configured model. By default an engine sends the
@@ -173,3 +188,63 @@ reference code
 ([`nl2data-ref`](../research/data-analytics/reference-code/nl2data-ref/): 27 attacks refused by
 the guard, 12 Postgres 16 tests holding with the guard bypassed), and the reconciliation
 (2026-11-22).
+
+## Amendments
+
+### Amendment: gates 1 and 3 (2026-12-05, owner approval, D32)
+
+**Gate 1, hosted deployment: from a start gate to a release gate.**
+
+- *Why.* Roadmap item F0.2 is deferred with no date, so as written, gate 1 keeps P1 from ever
+  starting. Every Neuron release from v1.0.0 to v1.4.0 was built and verified on the local Docker
+  Compose reference stack, and the gateway can be too. The risk gate 1 guards against, a second
+  service that has never run hosted, matters when the gateway is offered for use, not while it is
+  built. Gate 2's acceptance (D31) already puts the deployment-dependent check at release.
+- *New text.* P1 may start once gates 2 and 3 hold. Development and verification use the local
+  reference stack. Gateway code may merge to `main` only off by default and labelled
+  experimental. The gateway's **first release**, meaning the first tag whose release notes offer
+  it as a usable feature or the first time it is enabled outside a local stack, waits for all of:
+  1. the hosted deployment (F0.2) has run with the gateway as a second deployable;
+  2. decision 2's egress rule (the gateway's address is the only private address the API process
+     may call) is verified in that deployment, not only in tests;
+  3. B8 is re-measured, without exception, on the deployment's model (D31's condition, unchanged).
+
+**Gate 3, first database and user: Acme, a simulated organisation.**
+
+- *Named.* There is no real design partner yet. The first organisation is **Acme**, a fictitious
+  company Neuron's team simulates, with realistic test users.
+- *Database.* PostgreSQL 16, in its own database on the reference stack's Postgres server, with
+  Acme's tables in a separate schema, `acme`. It is never Neuron's application database (which
+  holds threads and the knowledge engine) and never the D3 mart. Hardened as decision 5 requires.
+- *Data.* A public, verified dataset is preferred over synthetic data. It qualifies if it has:
+  - a licence that allows use and redistribution in this repository's tests;
+  - documented provenance (who publishes it, how it was collected);
+  - a domain different from D3 (sales and skills), so P1 is not tuned to the P0 data;
+  - no use in P0 (not D1, Wide World Importers, nor D2, BIRD), and ideally no use as a common
+    NL-to-SQL benchmark, whose questions a model may have seen in training.
+
+  Regions and access columns the roles below need may be added on top of the public data, and
+  each addition is recorded. If no dataset qualifies, the fallback is synthetic data for a B2B
+  subscription business (accounts, subscriptions, invoices, support tickets, three regions). The
+  choice, with its licence and source, is the first DG-E01 story. The users below are adapted to
+  the chosen data.
+- *Users.* Each maps to one data role and login under decision 5:
+
+  | Test user | Data role | Sees |
+  | --- | --- | --- |
+  | Finance analyst | `acme_finance` | All regions; no support ticket text |
+  | EMEA support lead | `acme_support_emea` | EMEA accounts and tickets; no invoices |
+  | Americas account manager | `acme_sales_amer` | Americas accounts, subscriptions and invoices |
+  | Signed-in user with no data scope | none | Nothing: refused, since there is no default role |
+
+- *Limits, stated openly.* A simulated user does not validate the product requirement: the people
+  asking and the questions are both written by the team. So:
+  - Acme's question set is written, double-annotated and frozen (hashes recorded) before any
+    engine runs on it, and is kept apart from D3;
+  - no public claim uses Acme's results as customer evidence;
+  - the feature stays experimental and off by default;
+  - when a real organisation and database are available, gate 3 is named again here and B8 is
+    measured on their questions before any claim about them.
+
+*Unchanged:* gate 2 and its D31 conditions, decisions 1 to 10, and the Auto Ontology adapter's
+conditional GO.
