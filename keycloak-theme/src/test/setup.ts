@@ -24,9 +24,15 @@ export function setPrefersDark(dark: boolean): void {
 vi.stubGlobal(
     "ResizeObserver",
     class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
+        observe() {
+            /* nothing to observe in jsdom */
+        }
+        unobserve() {
+            /* nothing to stop observing */
+        }
+        disconnect() {
+            /* nothing to disconnect */
+        }
     }
 );
 

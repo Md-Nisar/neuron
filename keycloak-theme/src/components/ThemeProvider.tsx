@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 type Theme = "dark" | "light" | "system";
 
@@ -21,12 +21,16 @@ const initialState: ThemeProviderState = {
 
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
 
+function systemTheme(): "dark" | "light" {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 export function ThemeProvider({
     children,
     defaultTheme = "system",
     storageKey = "isDarkMode",
     ...props
-}: ThemeProviderProps) {
+}: Readonly<ThemeProviderProps>) {
     const [theme, setTheme] = useState<Theme>(
         () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
     );
@@ -36,12 +40,7 @@ export function ThemeProvider({
 
         root.classList.remove("light", "dark");
 
-        const resolved =
-            theme === "system"
-                ? window.matchMedia("(prefers-color-scheme: dark)").matches
-                    ? "dark"
-                    : "light"
-                : theme;
+        const resolved = theme === "system" ? systemTheme() : theme;
 
         root.classList.add(resolved);
         // Native controls, scrollbars and autofill follow color-scheme, not the class; this
@@ -49,13 +48,16 @@ export function ThemeProvider({
         root.style.colorScheme = resolved;
     }, [theme]);
 
-    const value = {
-        theme,
-        setTheme: (theme: Theme) => {
-            localStorage.setItem(storageKey, theme);
-            setTheme(theme);
-        }
-    };
+    const value = useMemo(
+        () => ({
+            theme,
+            setTheme: (theme: Theme) => {
+                localStorage.setItem(storageKey, theme);
+                setTheme(theme);
+            }
+        }),
+        [theme, storageKey]
+    );
 
     return (
         <ThemeProviderContext.Provider {...props} value={value}>
