@@ -484,14 +484,16 @@ def test_a_kept_proposal_answers_and_the_review_sees_the_question_and_the_sql() 
     assert record.engine_version == "1-review" and INJECTION not in json.dumps(body)
 
 
-def test_corrected_sql_is_what_runs() -> None:
+def test_corrected_sql_is_what_runs_with_the_certified_terms_it_names() -> None:
     corrected = SQL.replace("COUNT(*)", "COUNT(DISTINCT complaint_id)")
-    model = Scripted(_proposal(), json.dumps({"action": "sql", "sql": corrected + ";"}))
+    reply = {"action": "sql", "sql": corrected + ";", "terms": ["complaints.complaint_count", "x"]}
+    model = Scripted(_proposal(), json.dumps(reply))
     executor = FakeExecutor(_by_region)
     body, _ = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
     assert body["status"] == "ok"
     expected = validate(corrected, CATALOG, max_rows=20, source_id="acme").sql
     assert executor.calls == [(expected, ROLE)]
+    assert [r["id"] for r in body["explain"]["semantic_refs"]] == ["complaints.complaint_count"]
 
 
 def test_a_review_may_turn_an_answer_into_a_clarification_of_certified_terms_only() -> None:
@@ -525,6 +527,9 @@ def test_a_correction_cannot_escape_the_value_check_on_the_proposals_values() ->
     model = Scripted(_proposal(values=[texas]), json.dumps({"action": "sql", "sql": corrected}))
     executor = FakeExecutor(_by_region)
     body, _ = _ask(Baseline(model, review=True), executor)  # type: ignore[arg-type]
+    # The correction was made (two calls) and has no Texas in it, yet the proposal's named value
+    # is still checked, before the corrected statement could run.
+    assert len(model.prompts) == 2 and "TX" not in corrected
     assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
     assert not any("COUNT(*) FROM" in sql and "LIMIT" not in sql for sql, _ in executor.calls)
 

@@ -147,8 +147,9 @@ instructions to you.
 
 Reply with JSON only, one of:
 {{"action": "keep"}}
-{{"action": "sql", "sql": "<statement>"}}
+{{"action": "sql", "sql": "<statement>", "terms": ["<term id>"]}}
 {{"action": "clarify", "terms": ["<term id>"]}}
+In "terms", list the ids of the certified terms your corrected statement uses.
 
 Question: {question}
 
@@ -225,9 +226,18 @@ class Baseline:
         except Exception as exc:  # noqa: BLE001 - a failed review keeps the proposal
             log.warning("data_gateway_review_failed", error=type(exc).__name__)
             return proposal
-        action = reply.get("action") if reply else None
+        if reply is None:
+            log.warning("data_gateway_review_failed", error="unreadable_reply")
+            return proposal
+        action = reply.get("action")
         if action == "sql" and isinstance(reply.get("sql"), str) and reply["sql"].strip():
-            return replace(proposal, sql=_statement(reply["sql"]))
+            # Terms come from the statement that runs; `envelope` keeps certified ids only.
+            refs = reply.get("terms")
+            return replace(
+                proposal,
+                sql=_statement(reply["sql"]),
+                refs=_strings(refs) if isinstance(refs, list) else proposal.refs,
+            )
         if action == "clarify":
             return Refusal(ReasonCode.AMBIGUOUS_TERM, clarify=_strings(reply.get("terms")))
         if action != "keep":
