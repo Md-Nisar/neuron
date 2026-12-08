@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Dependencies: the API image builds with `uv` 0.13.13 (was 0.13.8) and the identity image runs Keycloak 26.8.2-3 (was 26.8.2-2). From Dependabot's #696, without its Python 3.13 to 3.15 runtime, Node 22 to 26 and Java 21 to 27 jumps, which need their own tested upgrades.
+
 Dependencies: minor and patch npm updates for the web app and the Keycloak theme (lucide-react 1.83.0, tailwind-merge 3.7.1, @vitejs/plugin-react 6.3.0, vitest 5.1.2, prettier 3.10.1, axe-core 4.14.1, type packages; in `web/` also eslint 10.16.0, typescript-eslint 8.74.0 and @playwright/test 1.65.1). From Dependabot's #697 and #698, without Tailwind 4.3.5 (its wasm package bundles dependencies, which the lockfile check refuses), vite 8.4.0 (it adds a dependency first published 24 days ago) and the major versions (TypeScript 7, jsdom 31, jest-dom 8, i18next 27, react-i18next 18).
 
 Eval: cited corrections of false premises pass (RAG-13.08, #707). Knowledge dataset 2.1.0 gives six unanswerable cases a `correction` (fact, sources, quote, checked against the parsed corpus); on those the live answer eval passes an answer that states it and cites its source (`corrects_premise`), and reports them under `corrected_premise`. The grader reads a non-breaking hyphen or en dash as `-`. A system prompt version 6 that asked for such corrections was tried and dropped: on Ultra it failed 8 of 27 unanswerable cases against 2 of 19 for version 5, citing on questions the documents do not cover; the prompt stays at version 5, which already writes cited corrections (`docs/releases/rag-13.08-false-premise.md`).
