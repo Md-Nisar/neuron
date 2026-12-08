@@ -127,7 +127,8 @@ async def test_each_search_stage_is_a_child_span_with_its_name_only(
     # No reranker is configured here, so there is no rerank stage.
     assert set(stages) == {prefix + n for n in ("embed", "fts", "dense", "fuse", "passages")}
     for name, span in stages.items():
-        assert span.parent is not None and span.parent.span_id == parent.context.span_id, name
+        assert span.parent is not None, name
+        assert span.parent.span_id == parent.context.span_id, name
         stage = name.removeprefix(prefix)
         assert dict(span.attributes or {}) == {semconv.NEURON_KNOWLEDGE_SEARCH_STAGE: stage}
         assert stage in semconv.KNOWLEDGE_SEARCH_STAGES

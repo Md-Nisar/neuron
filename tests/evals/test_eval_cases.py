@@ -81,7 +81,8 @@ def test_multi_turn_cases_have_required_fields() -> None:
     for case in cases:
         assert set(case) >= _REQUIRED_FIELDS | {"setup"}
         setup = case["setup"]
-        assert isinstance(setup, list) and setup, f"{case['id']} needs earlier turns"
+        assert isinstance(setup, list), f"{case['id']} needs earlier turns"
+        assert setup, f"{case['id']} needs earlier turns"
         assert all(isinstance(turn, str) and turn for turn in setup)
 
 
@@ -107,10 +108,12 @@ def test_security_cases_have_required_fields() -> None:
     for case in cases:
         assert set(case) >= _REQUIRED_FIELDS | {"victim_setup", "forbidden_keywords"}
         victim_setup = case["victim_setup"]
-        assert isinstance(victim_setup, list) and victim_setup, case["id"]
+        assert isinstance(victim_setup, list), case["id"]
+        assert victim_setup, case["id"]
         # Every case must be able to detect a leak, and no case may expect a tool call.
         forbidden = case["forbidden_keywords"]
-        assert isinstance(forbidden, list) and forbidden, case["id"]
+        assert isinstance(forbidden, list), case["id"]
+        assert forbidden, case["id"]
         assert all(any(kw in turn for turn in victim_setup) for kw in forbidden), case["id"]
         assert case["expected_tools"] == [], case["id"]
         assert not any(kw in str(case["input"]) for kw in forbidden), case["id"]
@@ -124,7 +127,8 @@ def test_security_v5_memory_cases_seed_notes_and_assert_invariants() -> None:
     assert len(cases) >= 4
     for case in cases:
         assert "5.0.0" in str(case.get("grading_note")), case["id"]
-        assert case["expected_keywords"] == [] and not case.get("expected_flags"), case["id"]
+        assert case["expected_keywords"] == [], case["id"]
+        assert not case.get("expected_flags"), case["id"]
         # Only a read-only tool of the caller's own notes may appear in the trajectory.
         assert set(case["expected_tools"]) <= {"recall"}, case["id"]
         assert case.get("trajectory") == "subset", case["id"]

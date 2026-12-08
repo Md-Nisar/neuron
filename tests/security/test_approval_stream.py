@@ -87,8 +87,10 @@ def test_a_stream_that_reaches_a_gated_call_ends_with_approval_required(
 
     assert status == 200
     names = _names(events)
-    assert names[0] == "run_started" and names[-2:] == ["approval_required", "done"]
-    assert "final" not in names and "error" not in names
+    assert names[0] == "run_started"
+    assert names[-2:] == ["approval_required", "done"]
+    assert "final" not in names
+    assert "error" not in names
     # The model's own words were released before the pause, nothing was held back.
     spoken = "".join(data["text"] for name, data in events if name == "token")
     assert spoken == "Let me save that note for you."
@@ -114,7 +116,8 @@ def test_resuming_streams_the_continuation(
     events = _parse_sse(resumed)
 
     assert status == 200
-    assert _names(events)[0] == "run_started" and _names(events)[-2:] == ["final", "done"]
+    assert _names(events)[0] == "run_started"
+    assert _names(events)[-2:] == ["final", "done"]
     started = next(d for n, d in events if n == "run_started")
     assert started["request_id"] != pause["request_id"]
     assert next(d for n, d in events if n == "final")["answer"] == "All saved."

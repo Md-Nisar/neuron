@@ -241,7 +241,8 @@ def test_the_schemas_have_no_identity_field_and_the_tools_taint_the_run() -> Non
         fields = set(spec.tool.tool_call_schema.model_json_schema().get("properties", {}))
         assert not {f for f in fields if re.search("user|owner|tenant|subject|runtime", f)}
         assert (spec.risk, spec.source, spec.taints_run) == ("read", "builtin", True)
-        assert spec.scope == f"tools:{spec.name}" and spec.scope in DEV_PERMISSIONS
+        assert spec.scope == f"tools:{spec.name}"
+        assert spec.scope in DEV_PERMISSIONS
 
 
 async def test_a_sixth_search_in_one_run_gets_the_limit_error(

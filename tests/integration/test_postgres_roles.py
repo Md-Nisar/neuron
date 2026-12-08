@@ -410,7 +410,8 @@ async def test_identity_check_value_is_written_once_and_rotation_is_explicit(
     await _setup(role_db, identity_hash_key=_KEY_A)
     assert await _rows(role_db.migrator_dsn, select) == [(identity_check_value(_KEY_A),)]
     stored = identity_check_value(_KEY_A)
-    assert stored != _KEY_A and _KEY_A not in stored
+    assert stored != _KEY_A
+    assert _KEY_A not in stored
 
     await _setup(role_db, identity_hash_key=_KEY_A)  # same key: verified, nothing written
     with pytest.raises(IdentityKeyMismatch) as caught:
@@ -646,7 +647,8 @@ async def test_identity_key_audit_events_carry_no_key_or_value(role_db: RoleData
         await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
     audits = [e for e in logs if e.get("audit") is True or e["event"].startswith("identity_key")]
     events = [e["event"] for e in audits if e["event"].startswith("identity_key_check_")]
-    assert "identity_key_check_written" in events and "identity_key_check_rotated" in events
+    assert "identity_key_check_written" in events
+    assert "identity_key_check_rotated" in events
     text = repr(audits)
     for secret in (_KEY_A, _KEY_B, identity_check_value(_KEY_A), identity_check_value(_KEY_B)):
         assert secret not in text
@@ -722,7 +724,8 @@ async def test_startup_identity_check_accepts_the_recorded_key_only(role_db: Rol
     text = repr(logs) + str(caught.value)
     for secret in (_KEY_A, _KEY_B, identity_check_value(_KEY_A), identity_check_value(_KEY_B)):
         assert secret not in text
-    assert role_db.roles.app_password not in text and role_db.app_dsn not in text
+    assert role_db.roles.app_password not in text
+    assert role_db.app_dsn not in text
 
 
 async def test_startup_identity_check_without_the_function_is_unrecorded(
@@ -811,7 +814,8 @@ async def test_prune_cli_applies_the_same_checks_and_exits_non_zero(
     assert exit_info.value.code == 1
     err = capsys.readouterr().err
     assert "tls_required" in err
-    assert role_db.roles.app_password not in err and _KEY_A not in err
+    assert role_db.roles.app_password not in err
+    assert _KEY_A not in err
 
 
 @pytest.mark.parametrize(

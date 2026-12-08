@@ -97,7 +97,8 @@ def test_a_gated_call_returns_the_pending_action_in_full(
     assert body["status"] == "approval_required"
     assert body["approval"]["actions"] == [{"name": "note_taker", "args": {"text": "buy milk"}}]
     assert body["approval"]["allowed_decisions"] == ["approve", "reject"]
-    assert body["approval"]["approval_id"] and body["thread_id"]
+    assert body["approval"]["approval_id"]
+    assert body["thread_id"]
     assert "answer" not in body
     assert _ran == []
     [event] = [log for log in logs if log["event"] == "approval_requested" and log.get("audit")]
@@ -228,7 +229,8 @@ def test_the_route_is_documented_with_both_response_shapes() -> None:
     operation = schema["paths"]["/v1/threads/{thread_id}/approvals/{approval_id}"]["post"]
     assert "ApprovalDecisionRequest" in str(operation["requestBody"])
     responses = str(operation["responses"]["200"])
-    assert "AgentResponse" in responses and "ApprovalRequiredResponse" in responses
+    assert "AgentResponse" in responses
+    assert "ApprovalRequiredResponse" in responses
     invoke = str(schema["paths"]["/v1/agent/invoke"]["post"]["responses"]["200"])
     assert "ApprovalRequiredResponse" in invoke
 

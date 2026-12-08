@@ -99,7 +99,8 @@ async def budget_on(
 
 async def _admit(budget: TokenBudget, key: str, tokens: int) -> BudgetReservation:
     decision = await budget.reserve(key, tokens)
-    assert decision.allowed and decision.reservation is not None
+    assert decision.allowed
+    assert decision.reservation is not None
     return decision.reservation
 
 
@@ -128,14 +129,16 @@ async def test_reserve_settle_and_refuse_on_both_implementations(any_budget: Tok
     await any_budget.settle(second, 0)
     assert (await any_budget.reserve("a", 90)).allowed is True
     capped = await any_budget.reserve("c", 5_000)  # a reservation never exceeds the budget
-    assert capped.reservation is not None and capped.reservation.tokens == 100
+    assert capped.reservation is not None
+    assert capped.reservation.tokens == 100
 
 
 async def test_usage_charged_on_one_replica_is_refused_on_the_other(database: str) -> None:
     async with budget_on(database) as one, budget_on(database) as two:
         await one.settle(await _admit(one, "a", 100), 100)
         denied = await two.reserve("a", 1)
-        assert denied.allowed is False and denied.retry_after_seconds > 0
+        assert denied.allowed is False
+        assert denied.retry_after_seconds > 0
 
     # The same scenario with the in-memory budget: each replica grants the full budget.
     mem_one = InMemoryRollingTokenBudget(token_limit=100, window_seconds=3600)

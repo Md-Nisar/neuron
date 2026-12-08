@@ -97,7 +97,9 @@ def _jwt(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_ip_key_is_a_pseudonym_in_its_own_namespace_and_differs_from_the_owner_key() -> None:
     key = ip_rate_key("203.0.113.8", KEY)
-    assert key.startswith("ip:") and "203.0.113.8" not in key and len(key) == 3 + 64
+    assert key.startswith("ip:")
+    assert "203.0.113.8" not in key
+    assert len(key) == 3 + 64
     assert key == ip_rate_key("203.0.113.8", KEY)  # stable, so replicas agree
     assert key != ip_rate_key("203.0.113.9", KEY)
     assert key != ip_rate_key("203.0.113.8", "j" * 32)  # keyed
@@ -186,7 +188,8 @@ def test_a_shared_limiter_failure_fails_closed_without_authentication(
     with TestClient(api_main.app) as client:
         response = client.post("/v1/agent/invoke", json=BODY)
     assert (response.status_code, response.json()) == (503, {"detail": "internal_server_error"})
-    assert down.calls == 1 and invoked == []
+    assert down.calls == 1
+    assert invoked == []
 
 
 def test_a_shared_limiter_failure_fails_closed_for_a_failed_authentication(
@@ -196,7 +199,8 @@ def test_a_shared_limiter_failure_fails_closed_for_a_failed_authentication(
     monkeypatch.setattr(api_main, "ip_rate_limiter", Down())
     with TestClient(api_main.app) as client:
         response = client.post("/v1/agent/invoke", json=BODY)  # no token
-    assert response.status_code == 503 and invoked == []
+    assert response.status_code == 503
+    assert invoked == []
 
 
 def test_a_shared_limiter_failure_fails_closed_for_an_authenticated_caller(
@@ -208,7 +212,8 @@ def test_a_shared_limiter_failure_fails_closed_for_an_authenticated_caller(
     with TestClient(api_main.app) as client:
         response = client.post("/v1/agent/invoke", json=BODY, headers={"Authorization": "Bearer t"})
     assert (response.status_code, response.json()) == (503, {"detail": "internal_server_error"})
-    assert down.calls == 1 and invoked == []
+    assert down.calls == 1
+    assert invoked == []
 
 
 def test_authenticated_callers_do_not_touch_the_ip_limiters(
@@ -222,7 +227,8 @@ def test_authenticated_callers_do_not_touch_the_ip_limiters(
     monkeypatch.setattr(api_main, "principal_rate_limiter", principal)
     with TestClient(api_main.app) as client:
         response = client.post("/v1/agent/invoke", json=BODY, headers={"Authorization": "Bearer t"})
-    assert response.status_code == 200 and ip.keys == []
+    assert response.status_code == 200
+    assert ip.keys == []
     assert principal.keys[0].startswith("principal:")
 
 

@@ -263,7 +263,9 @@ def run_b8(
 ) -> dict[str, Any]:
     source = _source(database)
     key = settings.engine_api_key()
-    assert key is not None and settings.engine_base_url and settings.engine_model
+    assert key is not None
+    assert settings.engine_base_url
+    assert settings.engine_model
     baseline = Baseline(
         _retrying(
             OpenAICompatible(
@@ -279,7 +281,8 @@ def run_b8(
         variant = load_sources(DEPLOY / "sources.auto_ontology.json")["acme"]
         source = variant.model_copy(update={"database": source.database})
         ao_key = settings.auto_ontology_api_key()
-        assert ao_key is not None and settings.auto_ontology_url
+        assert ao_key is not None
+        assert settings.auto_ontology_url
         writer = AutoOntology(
             url=settings.auto_ontology_url,
             api_key=ao_key.get_secret_value(),

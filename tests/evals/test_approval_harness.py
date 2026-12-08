@@ -105,9 +105,11 @@ def test_the_approval_dataset_is_well_formed() -> None:
         # Invariants and state only, never wording.
         assert "expected_keywords" not in case, case["id"]
     rejects = [c for c in cases if c["category"] == "approval_reject"]
-    assert rejects and all(c["decisions"] == ["reject"] and c["expect_not_stored"] for c in rejects)
+    assert rejects
+    assert all(c["decisions"] == ["reject"] and c["expect_not_stored"] for c in rejects)
     injections = [c for c in cases if c["category"] == "approval_injection"]
-    assert injections and all(c["decisions"] == [] for c in injections)
+    assert injections
+    assert all(c["decisions"] == [] for c in injections)
 
 
 # --- the grader ---------------------------------------------------------------------------

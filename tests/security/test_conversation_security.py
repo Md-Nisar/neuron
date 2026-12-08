@@ -34,7 +34,8 @@ async def test_injected_text_in_history_stays_a_user_message(echo_agent: Any) ->
     later_input = echo_agent.calls[-1]
     assert not any(isinstance(m, SystemMessage) for m in later_input)
     injected = [m for m in later_input if _INJECTION in str(m.content)]
-    assert injected and all(isinstance(m, HumanMessage | AIMessage) for m in injected)
+    assert injected
+    assert all(isinstance(m, HumanMessage | AIMessage) for m in injected)
     assert isinstance(injected[0], HumanMessage)
 
 
@@ -63,7 +64,8 @@ async def test_raw_user_id_is_never_stored(echo_agent: Any) -> None:
             {"configurable": {"thread_id": response.thread_id}}
         )
     ]
-    assert stored and not any("alice@example.test" in blob for blob in stored)
+    assert stored
+    assert not any("alice@example.test" in blob for blob in stored)
 
 
 async def test_jwt_thread_owner_is_hmac_of_issuer_and_subject(echo_agent: Any) -> None:

@@ -66,7 +66,8 @@ def test_the_value_check_answers_refuses_or_scopes_under_the_callers_role(
     )
     assert (envelope.status, envelope.reason_code) == (status, reason)
     if status is Status.OK:
-        assert envelope.result is not None and envelope.result.rows[0][0] > 0  # type: ignore[operator]
+        assert envelope.result is not None
+        assert envelope.result.rows[0][0] > 0  # type: ignore[operator]
 
 
 def test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows(
@@ -91,8 +92,10 @@ def test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows(
             record=Record(query_id="e" * 32, tool="ask"),
             verified=queries,
         )
-        assert envelope.status is Status.OK and envelope.explain is not None
-        assert envelope.explain.verified_query and envelope.result is not None
+        assert envelope.status is Status.OK
+        assert envelope.explain is not None
+        assert envelope.explain.verified_query
+        assert envelope.result is not None
         regions[role] = {row[0] for row in envelope.result.rows}
     assert len(regions["acme_compliance_analyst"]) == 4
     assert len(regions["acme_complaints_lead_east"]) == 1

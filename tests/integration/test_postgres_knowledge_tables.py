@@ -359,8 +359,10 @@ async def test_profile_one_is_seeded_once_with_its_hnsw_index(role_db: RoleDatab
         "SELECT i.indisvalid, pg_get_indexdef(i.indexrelid) FROM pg_index i"
         " WHERE i.indexrelid = to_regclass('knowledge.embeddings_p1_hnsw')",
     )
-    assert index and index[0][0] is True
-    assert "hnsw" in index[0][1] and "halfvec(1024)" in index[0][1]
+    assert index
+    assert index[0][0] is True
+    assert "hnsw" in index[0][1]
+    assert "halfvec(1024)" in index[0][1]
     assert "WHERE (profile_id = 1)" in index[0][1]
     assert await _setup(role_db, knowledge=True) == []
     with pytest.raises(StartupCheckError) as caught:

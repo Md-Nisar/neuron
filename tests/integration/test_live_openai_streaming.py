@@ -19,7 +19,8 @@ async def test_live_openai_streaming_smoke(live_provider: str) -> None:
     events = [event async for event in service.stream(run)]
 
     names = [event.event for event in events]
-    assert names[0] == "run_started" and names[-2:] == ["final", "done"]
+    assert names[0] == "run_started"
+    assert names[-2:] == ["final", "done"]
     assert "token" in names, "the live model should stream at least one answer token"
     tokens = "".join(e.data["text"] for e in events if e.event == "token")
     assert events[-2].data["answer"].strip().lower() == "ok"

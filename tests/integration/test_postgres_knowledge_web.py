@@ -224,7 +224,8 @@ async def test_a_second_run_racing_the_first_ingests_the_stored_copy(
     assert await ingestor.ingest(doc) == "ready"
     row = await _row(db, doc)
     assert await ingestor.blobs.get(row["blob_key"], row["sha256"]) == other
-    assert "Day XX" in (text := await _text(db, doc)) and "Day 29" not in text
+    assert "Day XX" in (text := await _text(db, doc))
+    assert "Day 29" not in text
 
 
 async def test_the_schema_requires_a_file_or_a_url_and_keeps_a_file_once_set(

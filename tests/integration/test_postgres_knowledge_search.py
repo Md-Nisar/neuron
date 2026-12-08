@@ -129,7 +129,8 @@ async def test_the_scope_does_not_outlive_the_search(role_db: RoleDatabase) -> N
         row = await (
             await conn.execute("SELECT current_setting('neuron.kb_ids', true) AS s")
         ).fetchone()
-        assert row is not None and not row["s"]
+        assert row is not None
+        assert not row["s"]
         assert (
             await (await conn.execute("SELECT count(*) AS n FROM knowledge.chunks")).fetchone()
         ) == {"n": 0}

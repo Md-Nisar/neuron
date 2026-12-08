@@ -164,7 +164,8 @@ async def test_postgres_thread_index_pages_without_scanning_checkpoints() -> Non
 
         persistence = service._persistence
         checkpointer = persistence.checkpointer
-        assert checkpointer is not None and persistence.pool is not None
+        assert checkpointer is not None
+        assert persistence.pool is not None
         async with persistence.pool.connection() as conn:
             cursor = await conn.execute(
                 "SELECT 1 FROM pg_indexes WHERE indexname = 'neuron_checkpoints_owner_idx'"

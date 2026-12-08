@@ -81,7 +81,8 @@ def test_the_sql_is_the_writers_and_the_terms_are_the_baselines() -> None:
     assert (record.engine, record.engine_version) == ("t4", "1")
     question, said, target = writer.calls[0]
     assert (question, target) == ("How many complaints by region?", "acme")
-    assert ROLE in said and "SELECT" not in said  # a caller line, no rows or values
+    assert ROLE in said  # a caller line, no rows or values
+    assert "SELECT" not in said
 
 
 @pytest.mark.parametrize(
@@ -165,7 +166,8 @@ def test_t4_answers_only_on_the_sources_that_name_a_database(tmp_path: Path) -> 
     chosen = _engines(
         _settings(tmp_path, engine="t4", auto_ontology_url="http://ao.test"), sources, baseline
     )
-    assert isinstance(chosen["acme"], T4) and chosen["other"] is baseline
+    assert isinstance(chosen["acme"], T4)
+    assert chosen["other"] is baseline
     assert _engines(_settings(tmp_path), sources, baseline) == dict.fromkeys(sources, baseline)
     assert _engines(_settings(tmp_path, engine="t4"), {"other": sources["other"]}, baseline) == {
         "other": baseline
@@ -321,7 +323,8 @@ def test_names_it_writes_are_neutral_in_the_sql_shown() -> None:
     shown = body["explain"]["sql"]
     for secret in ("WEST", "Wells", "4411", "TX"):
         assert secret not in shown
-    assert "region_id" in shown and "acme" in shown  # catalog names stay
+    assert "region_id" in shown  # catalog names stay
+    assert "acme" in shown
 
 
 def _acme_sql() -> list[str]:

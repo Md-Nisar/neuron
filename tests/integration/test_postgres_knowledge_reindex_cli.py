@@ -54,7 +54,8 @@ async def test_start_builds_the_profile_queues_each_live_base_and_the_worker_swa
 
     progress = await reindex.status(db.migrator_dsn)
     assert (progress.profile_id, progress.active, progress.bases, progress.covered) == (2, 1, 2, 0)
-    assert progress.chunks > 0 and progress.jobs == 2
+    assert progress.chunks > 0
+    assert progress.jobs == 2
 
     reindexer = _reindexer(ingestor, _Other(1024))
     for kb in (first, second):

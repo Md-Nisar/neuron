@@ -120,7 +120,8 @@ async def test_the_route_returns_what_the_retriever_does_and_never_logs_the_quer
     with structlog.testing.capture_logs() as logs:
         status, body = _search(client, alice, query=query, limit=5)
     assert status == 200
-    assert query not in repr(logs) and "sentinel-q-7731" not in repr(logs)
+    assert query not in repr(logs)
+    assert "sentinel-q-7731" not in repr(logs)
     direct = await api_main.retriever().search(await _owner_of(db, base["kb_id"]), query, k=5)
     assert _ids(body) == [str(p.chunk_id) for p in direct.passages]
 

@@ -52,14 +52,16 @@ def test_acme_ships_verified_queries_that_all_load() -> None:
 def test_a_matching_question_runs_the_approved_sql_and_is_certified() -> None:
     body, record, executor = _ask("  How many complaints   by region? ")  # no engine needed
     assert body["status"] == "ok"
-    assert body["explain"]["trust"] == Trust.CERTIFIED and body["explain"]["verified_query"]
+    assert body["explain"]["trust"] == Trust.CERTIFIED
+    assert body["explain"]["verified_query"]
     assert body["engine"] == {"adapter": "verified_query", "version": "complaints_by_region"}
     assert [r["id"] for r in body["explain"]["semantic_refs"]] == [
         "complaints.complaint_count",
         "regions",
     ]
     ((sql, role),) = executor.calls
-    assert role == ROLE and '"acme"."regions"' in sql
+    assert role == ROLE
+    assert '"acme"."regions"' in sql
     assert (record.engine, record.engine_version) == ("verified_query", "complaints_by_region")
     assert record.tables == ("acme.complaints", "acme.regions")
 
@@ -67,7 +69,8 @@ def test_a_matching_question_runs_the_approved_sql_and_is_certified() -> None:
 def test_parameters_are_typed_literals_that_cannot_change_the_statement() -> None:
     (verified,) = [q for q in QUERIES if q.query.id == "complaints_in_state"]
     hostile = verified.bind({"state": "x') OR 1=1 --"}, CATALOG, max_rows=20, source_id="acme")
-    assert hostile is not None and hostile.statement is not None
+    assert hostile is not None
+    assert hostile.statement is not None
     assert "'x'') OR 1=1 --'" in hostile.statement.sql  # one quoted string literal
     (since,) = [q for q in QUERIES if q.query.id == "complaints_received_since"]
     assert since.bind({"since": "2025-13-01"}, CATALOG, max_rows=20, source_id="acme") is None
@@ -79,7 +82,8 @@ def test_a_question_matching_nothing_goes_to_the_engine_or_is_disabled() -> None
     body, record, _ = _ask(
         "How many complaints received since 2025-02-30?", FakeEngine(Proposal(SQL, (), ()))
     )
-    assert body["status"] == "ok" and body["explain"]["trust"] == Trust.EXPLORATORY
+    assert body["status"] == "ok"
+    assert body["explain"]["trust"] == Trust.EXPLORATORY
     assert record.engine == "fake"  # an impossible date never binds: the engine answered
 
 
@@ -113,7 +117,8 @@ def test_a_query_that_fails_validation_is_rejected_and_logged(
         loaded = load(path, CATALOG, "acme")
     assert [q.query.id for q in loaded] == ["good"]
     (event,) = [e for e in logs if e["event"] == "data_gateway_verified_query_rejected"]
-    assert event["id"] == "bad" and event["log_level"] == "error"
+    assert event["id"] == "bad"
+    assert event["log_level"] == "error"
     assert event["reason"] == reason
 
 
