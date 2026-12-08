@@ -40,6 +40,10 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+APACHE_2 = "Apache-2.0"
+
+MTRAG_ZIP = "mtrag.zip"
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests/fixtures/knowledge/hard"
 SEED = 20261127
@@ -74,7 +78,7 @@ GIT_SOURCES = {
     "mtrag": (
         "https://github.com/IBM/mt-rag-benchmark.git",
         "e0970de1b1207c2a9506adf238e6e1a22037e38a",
-        "mtrag.zip",
+        MTRAG_ZIP,
         ("LICENSE", "mtrag-human", "corpora/passage_level/clapnq.jsonl.zip"),
     ),
     "clapnq": (
@@ -148,22 +152,22 @@ BENCHMARKS = {
     "2wiki": {
         "name": "2WikiMultihopQA",
         "url": "https://github.com/Alab-NII/2wikimultihop",
-        "licence": "Apache-2.0",
+        "licence": APACHE_2,
     },
     "frames": {
         "name": "FRAMES",
         "url": "https://huggingface.co/datasets/google/frames-benchmark",
-        "licence": "Apache-2.0",
+        "licence": APACHE_2,
     },
     "mtrag": {
         "name": "MTRAG (human), ClapNQ domain",
         "url": "https://github.com/IBM/mt-rag-benchmark",
-        "licence": "Apache-2.0",
+        "licence": APACHE_2,
     },
     "clapnq": {
         "name": "ClapNQ",
         "url": "https://github.com/primeqa/clapnq",
-        "licence": "Apache-2.0",
+        "licence": APACHE_2,
     },
 }
 
@@ -465,7 +469,7 @@ def _frames(src: Path, rng: random.Random, corpus: Corpus) -> list[dict[str, Any
 
 def _clapnq_corpus(src: Path) -> dict[str, list[tuple[str, str]]]:
     """ClapNQ passages by article title: (passage id, text), from MTRAG's passage-level corpus."""
-    with zipfile.ZipFile(src / "mtrag.zip") as z:
+    with zipfile.ZipFile(src / MTRAG_ZIP) as z:
         name = next(n for n in z.namelist() if n.endswith("corpora/passage_level/clapnq.jsonl.zip"))
         with zipfile.ZipFile(io.BytesIO(z.read(name))) as inner:
             lines = inner.read(inner.namelist()[0]).decode().splitlines()
@@ -484,7 +488,7 @@ def _article(corpus: Corpus, source: str, title: str, passages: list[tuple[str, 
 def _mtrag(
     src: Path, rng: random.Random, corpus: Corpus, articles: dict[str, list[tuple[str, str]]]
 ) -> list[dict[str, Any]]:
-    with zipfile.ZipFile(src / "mtrag.zip") as z:
+    with zipfile.ZipFile(src / MTRAG_ZIP) as z:
 
         def lines(suffix: str) -> list[str]:
             name = next(n for n in z.namelist() if n.endswith(suffix))

@@ -926,8 +926,8 @@ _UserIdHeader = Header(default=None, alias="X-User-Id", max_length=128)
 async def get_thread_messages(
     thread_id: uuid.UUID,
     principal: Annotated[Principal | None, Depends(require_permission("threads:read"))] = None,
-    limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
     user_id: str | None = _UserIdHeader,
 ) -> ThreadHistoryResponse:
     """Return a page of a thread's user/assistant turns (ADR 0005, decision 7)."""
@@ -1091,8 +1091,8 @@ async def stream_approval_decision(
 @app.get("/v1/me/threads", response_model=UserThreadsResponse)
 async def list_my_threads(
     principal: Annotated[Principal | None, Depends(require_permission("threads:read"))] = None,
-    limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
     user_id: str | None = _UserIdHeader,
 ) -> UserThreadsResponse:
     """List this caller's threads without exposing conversation contents."""
@@ -1107,10 +1107,10 @@ async def list_my_threads(
 @app.get("/v1/me/export", response_model=UserDataExportResponse)
 async def export_my_data(
     principal: Annotated[Principal | None, Depends(require_permission("threads:read"))] = None,
-    limit: int = Query(default=5, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    message_limit: int = Query(default=20, ge=1, le=100),
-    message_offset: int = Query(default=0, ge=0),
+    limit: Annotated[int, Query(ge=1, le=100)] = 5,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    message_limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    message_offset: Annotated[int, Query(ge=0)] = 0,
     user_id: str | None = _UserIdHeader,
 ) -> UserDataExportResponse:
     """Export paginated user/assistant turns, capped by APP_USER_DATA_EXPORT_MAX_BYTES."""
@@ -1130,8 +1130,8 @@ async def export_my_data(
 @app.get("/v1/me/memories", response_model=MemoriesResponse)
 async def list_my_memories(
     principal: Annotated[Principal | None, Depends(require_permission("memories:read"))] = None,
-    limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
     user_id: str | None = _UserIdHeader,
 ) -> MemoriesResponse:
     """The caller's memories, oldest first (ADR 0009, decision 7)."""
@@ -1383,9 +1383,9 @@ async def add_knowledge_web_page(
 async def list_knowledge_documents(
     kb_id: uuid.UUID,
     principal: Annotated[Principal | None, Depends(require_permission("knowledge:read"))] = None,
-    limit: int = Query(default=50, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    q: str | None = Query(default=None, max_length=300),
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str | None, Query(max_length=300)] = None,
     status: DocumentStatusGroup | None = None,
     sort: DocumentSort = "oldest",
     user_id: str | None = _UserIdHeader,
@@ -1431,7 +1431,7 @@ async def get_knowledge_chunk(
     doc_id: uuid.UUID,
     chunk_id: uuid.UUID,
     principal: Annotated[Principal | None, Depends(require_permission("knowledge:read"))] = None,
-    neighbours: int = Query(default=0, ge=0, le=3),
+    neighbours: Annotated[int, Query(ge=0, le=3)] = 0,
     user_id: str | None = _UserIdHeader,
 ) -> KnowledgeChunk:
     """The passage behind a citation, as extracted text, with up to `neighbours` chunks on each

@@ -40,6 +40,10 @@ from neuron_agent.persistence.startup_checks import (
     StartupCheckError,
 )
 
+_DROP_INDEX = "DROP INDEX CONCURRENTLY IF EXISTS {}"
+
+_GRANT_DML = "GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}"
+
 logger = structlog.get_logger(__name__)
 
 # The Procrastinate release whose schema migration 25 installs (pinned in `pyproject.toml`).
@@ -1125,20 +1129,14 @@ def table_grant_statements(
             )
         )
     if dml is not None:
-        statements.append(
-            sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(dml, role)
-        )
+        statements.append(sql.SQL(_GRANT_DML).format(dml, role))
     if memory is not None:
-        statements.append(
-            sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(memory, role)
-        )
+        statements.append(sql.SQL(_GRANT_DML).format(memory, role))
     if leases is not None:
         statements.append(sql.SQL("GRANT SELECT, INSERT, DELETE ON {} TO {}").format(leases, role))
         statements.append(sql.SQL("REVOKE UPDATE ON {} FROM {}").format(leases, role))
     if ledger is not None:
-        statements.append(
-            sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO {}").format(ledger, role)
-        )
+        statements.append(sql.SQL(_GRANT_DML).format(ledger, role))
     if bookkeeping is not None:
         statements.append(sql.SQL("REVOKE ALL ON {} FROM {}").format(bookkeeping, role))
     return statements
@@ -1492,7 +1490,7 @@ async def _seed_profile(
             profile_id = int(str(row["profile_id"]))
             if row["status"] == "retired":  # never searched again (RAG-09.04)
                 await conn.execute(
-                    sql.SQL("DROP INDEX CONCURRENTLY IF EXISTS {}").format(
+                    sql.SQL(_DROP_INDEX).format(
                         sql.Identifier(KNOWLEDGE_SCHEMA, f"embeddings_p{profile_id}_hnsw")
                     )
                 )
@@ -1515,11 +1513,7 @@ async def _build_hnsw(
     index = f"embeddings_p{profile_id}_hnsw"
     if await _index_is_invalid(conn, f"{KNOWLEDGE_SCHEMA}.{index}"):
         logger.warning("invalid_index_rebuilt", index=index)
-        await conn.execute(
-            sql.SQL("DROP INDEX CONCURRENTLY IF EXISTS {}").format(
-                sql.Identifier(KNOWLEDGE_SCHEMA, index)
-            )
-        )
+        await conn.execute(sql.SQL(_DROP_INDEX).format(sql.Identifier(KNOWLEDGE_SCHEMA, index)))
     await conn.execute(
         sql.SQL(
             "CREATE INDEX CONCURRENTLY IF NOT EXISTS {index} ON {table}"
@@ -1573,9 +1567,7 @@ async def _apply(
             await _set_lock_timeout(conn, concurrent_ms)
             try:
                 await conn.execute(
-                    sql.SQL("DROP INDEX CONCURRENTLY IF EXISTS {}").format(
-                        sql.Identifier(*migration.index.split("."))
-                    )
+                    sql.SQL(_DROP_INDEX).format(sql.Identifier(*migration.index.split(".")))
                 )
             finally:
                 await _set_lock_timeout(conn, timeout_ms)

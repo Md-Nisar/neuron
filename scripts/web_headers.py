@@ -28,6 +28,10 @@ import re
 import sys
 from urllib.parse import urlsplit
 
+ASSETS = "/assets/*"
+
+INDEX_HTML = "/index.html"
+
 _LOOPBACK = {"localhost", "127.0.0.1", "[::1]"}
 _HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
 
@@ -121,8 +125,8 @@ def security_headers(*, api_origin: str, issuer: str, development: bool = False)
 # Cache rules by path: the HTML must be revalidated (it names the hashed files); the hashed
 # files never change.
 CACHE_RULES: dict[str, str] = {
-    "/index.html": "no-cache",
-    "/assets/*": "public, max-age=31536000, immutable",
+    INDEX_HTML: "no-cache",
+    ASSETS: "public, max-age=31536000, immutable",
 }
 
 
@@ -145,16 +149,16 @@ def render_nginx(headers: dict[str, str]) -> str:
         return [*lines, "}"]
 
     lines = ["# Reference headers for web/dist (scripts/web_headers.py)."]
-    lines += block("location = /index.html {", CACHE_RULES["/index.html"])
-    lines += block("location /assets/ {", CACHE_RULES["/assets/*"])
+    lines += block("location = /index.html {", CACHE_RULES[INDEX_HTML])
+    lines += block("location /assets/ {", CACHE_RULES[ASSETS])
     lines += block("location / {", None)
     return "\n".join(lines) + "\n"
 
 
 def render_headers_file(headers: dict[str, str]) -> str:
     lines = ["/*"] + [f"  {name}: {value}" for name, value in headers.items()]
-    lines += ["/index.html", f"  Cache-Control: {CACHE_RULES['/index.html']}"]
-    lines += ["/assets/*", f"  Cache-Control: {CACHE_RULES['/assets/*']}"]
+    lines += [INDEX_HTML, f"  Cache-Control: {CACHE_RULES['/index.html']}"]
+    lines += [ASSETS, f"  Cache-Control: {CACHE_RULES['/assets/*']}"]
     return "\n".join(lines) + "\n"
 
 

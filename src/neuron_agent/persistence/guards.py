@@ -20,6 +20,8 @@ from neuron_agent.security.rate_limiter import InMemoryTokenBucketRateLimiter, R
 from neuron_agent.security.run_guard import InMemoryRunGuard, RunGuard
 from neuron_agent.security.usage_budget import InMemoryRollingTokenBudget, TokenBudget
 
+_NO_POOL = "APP_LIMITS_BACKEND=postgres needs the persistence connection pool"
+
 
 def build_rate_limiter(settings: Settings, persistence: Persistence | None = None) -> RateLimiter:
     """Build one request rate limiter (the API keeps one per key namespace).
@@ -29,7 +31,7 @@ def build_rate_limiter(settings: Settings, persistence: Persistence | None = Non
     """
     if settings.limits_backend == "postgres":
         if persistence is None or persistence.pool is None:
-            raise ValueError("APP_LIMITS_BACKEND=postgres needs the persistence connection pool")
+            raise ValueError(_NO_POOL)
         if settings.rate_limit_enabled and settings.identity_hash_key is None:
             raise ValueError("APP_IDENTITY_HASH_KEY is required for shared rate limits")
         return PostgresRateLimiter(
@@ -60,7 +62,7 @@ def build_token_budget(settings: Settings, persistence: Persistence | None = Non
     """Build the token budget; `postgres` shares its ledger through the persistence pool."""
     if settings.limits_backend == "postgres":
         if persistence is None or persistence.pool is None:
-            raise ValueError("APP_LIMITS_BACKEND=postgres needs the persistence connection pool")
+            raise ValueError(_NO_POOL)
         return PostgresTokenBudget(
             persistence.pool,
             token_limit=settings.user_token_budget,
@@ -77,7 +79,7 @@ def build_run_guard(settings: Settings, persistence: Persistence | None = None) 
     """Build the run guard; `postgres` shares its leases through the persistence pool."""
     if settings.limits_backend == "postgres":
         if persistence is None or persistence.pool is None:
-            raise ValueError("APP_LIMITS_BACKEND=postgres needs the persistence connection pool")
+            raise ValueError(_NO_POOL)
         return PostgresRunGuard(
             persistence.pool,
             max_concurrent_streams=settings.max_concurrent_streams,

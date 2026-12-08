@@ -21,6 +21,8 @@ from neuron_agent import __version__
 from neuron_agent.errors.base import AuthorizationError, ValidationAppError
 from neuron_agent.security.input_policy import validate_safe_url
 
+_HTTPS = "https://"
+
 Environment = Literal["development", "staging", "production", "test"]
 CheckpointerBackend = Literal["auto", "memory", "postgres", "none"]
 LimitsBackend = Literal["auto", "memory", "postgres"]
@@ -920,7 +922,7 @@ class Settings(BaseSettings):
         issuer = self.identity_assertion_issuer
         if not issuer:
             raise ValueError("APP_IDENTITY_ASSERTION_ISSUER is required with the assertion key")
-        if self.env in {"staging", "production"} and not issuer.startswith("https://"):
+        if self.env in {"staging", "production"} and not issuer.startswith(_HTTPS):
             raise ValueError("APP_IDENTITY_ASSERTION_ISSUER must use HTTPS in staging/production")
         return self
 
@@ -970,7 +972,7 @@ class Settings(BaseSettings):
             raise ValueError("APP_AUTH_AUDIENCE is required when APP_AUTH_MODE=jwt")
         if not self.auth_jwks_url:
             raise ValueError("APP_AUTH_JWKS_URL is required when APP_AUTH_MODE=jwt")
-        if self.env != "development" and not self.auth_jwks_url.startswith("https://"):
+        if self.env != "development" and not self.auth_jwks_url.startswith(_HTTPS):
             raise ValueError("APP_AUTH_JWKS_URL must use HTTPS outside development")
         if self.env in {"staging", "production"} and _is_internal_host(self.auth_jwks_url):
             raise ValueError(
@@ -1112,7 +1114,7 @@ class Settings(BaseSettings):
         if (
             self.env in {"staging", "production"}
             and any(value is not None and value.get_secret_value() for value in headers)
-            and not endpoint.startswith("https://")
+            and not endpoint.startswith(_HTTPS)
             and urlsplit(endpoint).hostname not in {"localhost", "127.0.0.1", "::1"}
         ):
             raise ValueError(

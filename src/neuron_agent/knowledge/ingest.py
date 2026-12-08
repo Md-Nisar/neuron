@@ -49,6 +49,8 @@ from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.persistence.migrations import KnowledgeProfile
 from neuron_agent.security.egress import FetchedResponse, FetchError, fetch_public_https
 
+_SKIPPED = "knowledge.ingest.skipped"
+
 log = structlog.get_logger(__name__)
 
 Connect = Callable[[], Awaitable[psycopg.AsyncConnection[dict[str, Any]]]]
@@ -170,7 +172,7 @@ class Ingestor:
         async with await self.connect() as conn:
             row = await self._start(conn, doc_id)
         if row is None:
-            log.info("knowledge.ingest.skipped", doc_id=str(doc_id))
+            log.info(_SKIPPED, doc_id=str(doc_id))
             return "skipped"
         span.set_attribute(semconv.NEURON_KNOWLEDGE_KB_ID, str(row["kb_id"]))
         try:
@@ -179,7 +181,7 @@ class Ingestor:
             with _stage("policy"):
                 models = self._models(row)
             if row["blob_key"] is None and not await self._download(doc_id, row):
-                log.info("knowledge.ingest.skipped", doc_id=str(doc_id))
+                log.info(_SKIPPED, doc_id=str(doc_id))
                 return "skipped"
             chunks, parsed, tables = await self._parse(row, doc_id)
             span.set_attribute(semconv.NEURON_KNOWLEDGE_CHUNKS, len(chunks))
@@ -207,7 +209,7 @@ class Ingestor:
         except _RefusedError as exc:
             return await self.fail(doc_id, exc.code)
         if not written:
-            log.info("knowledge.ingest.skipped", doc_id=str(doc_id))  # tombstoned meanwhile
+            log.info(_SKIPPED, doc_id=str(doc_id))  # tombstoned meanwhile
             return "skipped"
         log.info("knowledge.ingest.ready", doc_id=str(doc_id), chunks=len(chunks))
         return "ready"
