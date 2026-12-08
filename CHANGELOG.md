@@ -4,6 +4,8 @@
 
 Data Gateway, gate 1's B8 under D38 (2026-12-08): **met** by the baseline on Nemotron 3 Ultra (NVIDIA's free tier, chosen on the held-out probe, D40): per-question accuracy 81.0%, wrong answers 4.2%, correct refusals 92.2%, S3 zero, no errors. Nemotron 3.5 Super, run beside it, missed (56.0%, 7.1%, 93.3%): it spent the engine's whole 4,000-token budget on reasoning in 84 units. A Kimi K3.1 Pro run stopped in a provider outage. Gate 1 still needs a hosted deployment, so the gateway stays off and experimental (`docs/releases/data-gateway-v1-gate/b8-d38-record.md`). The held-out probe gained 12 ambiguous questions (H-01 to H-12, #725) for DG-04.03.
 
+Data Gateway, no hosted deployment (owner decision, D43, 2026-12-08): none is planned, so gate 1's first two conditions stay unmet and the gateway is not released. It stays off by default and experimental; gate 1's B8 under D38 stands as the recorded measurement.
+
 Data Gateway, DG-E04 (context quality):
 
 - **A review step for proposed SQL, measured and dropped (DG-04.03, #715).** A second model call that kept, corrected or turned the baseline's proposal into a clarification was built off by default and measured on the held-out probe (Nemotron 3 Ultra, free tier): 68/81 without it, 70/81 with it, at 48% more model calls and double the median time. It never asked to clarify, and the gain came from run-to-run variation, so the owner dropped it and the code was removed (`docs/releases/data-gateway-v1-gate/dg-04.03-review-step-record.md`).
