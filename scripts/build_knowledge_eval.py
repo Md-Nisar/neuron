@@ -26,6 +26,7 @@ import asyncio
 import gzip
 import hashlib
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -90,6 +91,18 @@ def _write_vectors(model: str, dimensions: int, vectors: dict[str, tuple[float, 
     VECTORS_INDEX.write_text(json.dumps(index, indent=0) + "\n", encoding="utf-8")
 
 
+_DOC_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+
+
+def reply_path(replies: Path, doc_id: str) -> Path:
+    """The recorded Docling reply for a document: its id must be a plain slug, and the file
+    must stay inside `replies` (the dataset is a file, so its ids are not trusted as paths)."""
+    path = (replies / f"{doc_id}.docling.json.gz").resolve()
+    if not _DOC_ID.fullmatch(doc_id) or not path.is_relative_to(replies.resolve()):
+        sys.exit(f"{doc_id!r}: not a valid document id")
+    return path
+
+
 async def parse(corpus: Path, replies: Path) -> None:
     dataset = json.loads(DATASET.read_text(encoding="utf-8"))
     limits = Limits.from_settings(Settings(env="test"))
@@ -105,7 +118,7 @@ async def parse(corpus: Path, replies: Path) -> None:
                 path.read_bytes(), doc["media_type"], limits, [PlainTextParser()]
             )
         else:
-            reply = gzip.decompress((replies / f"{doc['id']}.docling.json.gz").read_bytes())
+            reply = gzip.decompress(reply_path(replies, doc["id"]).read_bytes())
             parsed = DoclingServeParser._normalise(reply, limits)
         documents[doc["id"]] = parsed.model_dump(mode="json", exclude_none=True)
         print(f"{doc['id']}: {len(parsed.blocks)} blocks, {parsed.page_count} pages")
