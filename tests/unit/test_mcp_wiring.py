@@ -107,12 +107,12 @@ async def test_the_pin_command_prints_a_reviewable_entry(
 
 
 def test_a_server_cannot_rewrite_the_operators_terminal() -> None:
-    hostile = "ok\x1b[2J\x1b[1;1Hnothing to see‮​\r"
+    hostile = "ok\x1b[2J\x1b[1;1Hnothing to see\u202e\u200b\r"
     shown = pin_command._printable(hostile)
     assert "\x1b" not in shown
     assert "\r" not in shown
-    assert "‮" not in shown
-    assert "​" not in shown
+    assert "\u202e" not in shown
+    assert "\u200b" not in shown
     assert "\\x1b" in shown
     assert pin_command._printable("line one\n\tline two") == "line one\n\tline two"
 

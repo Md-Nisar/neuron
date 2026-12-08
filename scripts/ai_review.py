@@ -184,7 +184,7 @@ class ReviewExecutionSummary:
 
 def sanitize(text: str, limit: int = 4000) -> str:
     """Model text made safe to post: no @-mentions, bounded length."""
-    return text.replace("@", "@​")[:limit]
+    return text.replace("@", "@\u200b")[:limit]
 
 
 def redact_secrets(text: str, secrets: Sequence[str | None] = ()) -> str:

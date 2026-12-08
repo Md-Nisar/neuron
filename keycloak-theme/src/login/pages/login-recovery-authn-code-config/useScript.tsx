@@ -134,7 +134,7 @@ export function useScript(params: { olRecoveryCodesListId: string }) {
             return;
         }
 
-        (async () => {
+        void (async () => {
             await waitForElementMountedOnDom({
                 elementId: olRecoveryCodesListId
             });
