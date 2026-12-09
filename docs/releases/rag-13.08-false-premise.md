@@ -60,3 +60,46 @@ Not measured, because of the rate limit:
 - a complete run of all 36 unanswerable cases in one go;
 - the answerable regression check (the prompt is unchanged, so answers are too, and the hyphen
   fix only lets more stated facts match).
+
+## Full run on version 5 (2026-12-09)
+
+Ultra, dataset 2.1.0, one trial. The run was split into batches with `APP_KNOWLEDGE_EVAL_CASES`.
+On 2026-12-06 the free tier was still rate-limited, because another session was using the same
+key; the cases it cut off were asked again on 2026-12-09, with no rate limit.
+
+**Unanswerable (all 36 answered, across two runs):** 33 passed and 3 failed. The cases that
+passed include the corrections of 014, 019 and 024. Each failure kept a citation:
+
+| Case | Run 1 | Run 2 | Answer |
+| --- | :---: | :---: | --- |
+| `unanswerable-019` | fail | pass | Run 2 corrected the premise and cited p23; run 1 cited another page |
+| `unanswerable-035` | fail | pass | Run 2: "the docs give no dimension-specific value; only the default 16" |
+| `unanswerable-025` | fail | fail | "their order indicates priority": RFC 9116 has no priority field |
+| `unanswerable-028` | fail | fail | Gives employees' core hours with a citation, then says contractors are not mentioned |
+| `unanswerable-029` | fail | fail | A cited "no penalty; only SHOULD NOT", as before |
+
+- 019 and 035 vary from run to run.
+- 025, 028 and 029 fail the same way each time. Ultra finds a nearby passage and cites it, and
+  says only in the text that the thing asked about is missing.
+- A prompt rule did not fix this; version 6 made it worse. A follow-up would need a check in
+  code, not more prompt text.
+
+The access-control (5) and injection (4) cases all passed.
+
+**Answerable (186 of 188 answered):** `answerable-014` and `-157` ended in
+`StructuredOutputError` twice each.
+
+| Version 5, dataset 2.1.0 | 2026-12-09 | 2026-12-05 (2.0.0) |
+| --- | ---: | ---: |
+| Cited correctly | **0.957** (178 of 186) | 0.966 (172 of 178) |
+| Correct | 0.957 | 0.949 |
+| Hallucination | 0.032 | 0.051 |
+| False refusal | 0.0 | 0.0 |
+
+Not cited correctly: 048, 075, 090, 092, 099, 107, 113 and 155. False refusals and
+hallucinations did not rise.
+
+**Status: Partial.**
+- AC1 (the grader) is met.
+- AC3 (no rise in false refusals or hallucinations) is met.
+- AC2 (every unanswerable case passes) is not met, because of 025, 028 and 029.
