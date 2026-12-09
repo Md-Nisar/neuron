@@ -298,6 +298,22 @@ async def test_the_code_forces_the_dense_path_it_chose(role_db: RoleDatabase) ->
     assert "hnsw" not in exact
 
 
+async def test_the_hnsw_search_runs_with_ef_search_400_in_its_transaction_only(
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    # RAG-14.02: 400 lifted recall@10 at 1M chunks from 0.73 to 0.95 at no measured p95 cost.
+    await _knowledge_db(role_db)
+    async with await psycopg.AsyncConnection.connect(role_db.app_dsn) as conn:
+        async with conn.transaction():
+            await conn.execute(retrieval._ANN_SETTINGS)
+            inside = await (await conn.execute("SHOW hnsw.ef_search")).fetchone()
+            order = await (await conn.execute("SHOW hnsw.iterative_scan")).fetchone()
+        after = await (await conn.execute("SHOW hnsw.ef_search")).fetchone()
+    assert inside == ("400",)
+    assert order == ("relaxed_order",)
+    assert after != ("400",)  # SET LOCAL: gone with the transaction
+
+
 async def test_the_text_search_uses_its_index_which_rls_would_forbid(
     role_db: RoleDatabase,  # noqa: F811
 ) -> None:

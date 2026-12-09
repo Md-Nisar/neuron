@@ -116,9 +116,11 @@ _ANN = sql.SQL(
     + _LIVE
     + " ORDER BY a.distance, c.chunk_id"
 )
+# ef_search 400 (RAG-14.02): at 1M chunks, recall@10 on a large allowed set was 0.73 at 100 and
+# 0.95 at 400, with no measured p95 cost (docs/releases/rag-14.02-scale-benchmark.md).
 _ANN_SETTINGS = (
     "SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true),"
-    " set_config('hnsw.ef_search', '100', true),"
+    " set_config('hnsw.ef_search', '400', true),"
     " set_config('enable_bitmapscan', 'off', true), set_config('enable_sort', 'off', true)"
 )
 # A web page's URL and fetch time, for its citations (RAG-10.02); NULL for a file.

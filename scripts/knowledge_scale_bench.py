@@ -60,7 +60,7 @@ BASES = {"small": 2_000, "edge": 10_000, "mid": 20_000}  # "big" takes the rest
 QUERIES = 40
 CONCURRENCY = 8
 EF_SEARCH = (40, 100, 200, 400)
-DEFAULT_EF = "'hnsw.ef_search', '100'"  # as retrieval._ANN_SETTINGS sets it
+DEFAULT_EF = "'hnsw.ef_search', '400'"  # as retrieval._ANN_SETTINGS sets it
 IN_FLIGHT = (8, 32)
 SHARED_ROLES = tuple(f"bench-role-{i:02d}" for i in range(50))  # mid and big are shared to all
 HEAD = (
@@ -398,7 +398,7 @@ async def sweep() -> None:
     truths: dict[tuple[str, str], set[Any]] = {}
     default = retrieval._ANN_SETTINGS
     if DEFAULT_EF not in default:
-        raise SystemExit("retrieval no longer sets hnsw.ef_search to 100; update the sweep")
+        raise SystemExit("retrieval no longer sets hnsw.ef_search as DEFAULT_EF says; update it")
     try:
         for ef in EF_SEARCH:
             retrieval._ANN_SETTINGS = default.replace(DEFAULT_EF, f"'hnsw.ef_search', '{ef}'")
