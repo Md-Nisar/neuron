@@ -1,0 +1,18 @@
+[
+  {"file": "nist-cswp-29", "variant": "ocr_accurate", "pages": 32, "seconds": 78.08, "tables": 4, "words": 9499, "baseline_words_kept": 1.0},
+  {"file": "nist-cswp-29", "variant": "ocr_fast", "pages": 32, "seconds": 66.07, "tables": 4, "words": 9499, "baseline_words_kept": 1.0},
+  {"file": "nist-cswp-29", "variant": "noocr_accurate", "pages": 32, "seconds": 40.04, "tables": 4, "words": 9332, "baseline_words_kept": 0.9824},
+  {"file": "nist-cswp-29", "variant": "noocr_fast", "pages": 32, "seconds": 38.04, "tables": 4, "words": 9332, "baseline_words_kept": 0.9824},
+  {"file": "nist-sp-800-218", "variant": "ocr_accurate", "pages": 36, "seconds": 106.1, "tables": 23, "words": 14263, "baseline_words_kept": 1.0},
+  {"file": "nist-sp-800-218", "variant": "ocr_fast", "pages": 36, "seconds": 126.11, "tables": 23, "words": 14189, "baseline_words_kept": 0.9948},
+  {"file": "nist-sp-800-218", "variant": "noocr_accurate", "pages": 36, "seconds": 70.32, "tables": 23, "words": 14244, "baseline_words_kept": 0.9987},
+  {"file": "nist-sp-800-218", "variant": "noocr_fast", "pages": 36, "seconds": 92.12, "tables": 23, "words": 14170, "baseline_words_kept": 0.9935},
+  {"file": "nist-ai-100-1", "variant": "ocr_accurate", "pages": 48, "seconds": 96.09, "tables": 13, "words": 16230, "baseline_words_kept": 1.0},
+  {"file": "nist-ai-100-1", "variant": "ocr_fast", "pages": 48, "seconds": 90.07, "tables": 13, "words": 16228, "baseline_words_kept": 0.9999},
+  {"file": "nist-ai-100-1", "variant": "noocr_accurate", "pages": 48, "seconds": 64.08, "tables": 13, "words": 15688, "baseline_words_kept": 0.9666},
+  {"file": "nist-ai-100-1", "variant": "noocr_fast", "pages": 48, "seconds": 56.81, "tables": 13, "words": 15641, "baseline_words_kept": 0.9637},
+  {"file": "nist-sp-800-63b", "variant": "ocr_accurate", "pages": 80, "seconds": 294.28, "tables": 19, "words": 27228, "baseline_words_kept": 1.0},
+  {"file": "nist-sp-800-63b", "variant": "ocr_fast", "pages": 80, "seconds": 280.2, "tables": 19, "words": 27223, "baseline_words_kept": 0.9998},
+  {"file": "nist-sp-800-63b", "variant": "noocr_accurate", "pages": 80, "seconds": 128.71, "tables": 19, "words": 27169, "baseline_words_kept": 0.9978},
+  {"file": "nist-sp-800-63b", "variant": "noocr_fast", "pages": 80, "seconds": 96.58, "tables": 19, "words": 27164, "baseline_words_kept": 0.9976}
+]
