@@ -1,6 +1,7 @@
 name: docker-build
 
-# Pull requests only: on main, image-publish.yml builds, scans and attests the same Dockerfile.
+# Pull requests only: builds and scans the image without pushing it. On main, image-publish.yml
+# builds, scans and attests the same Dockerfile.
 on:
   pull_request:
     paths:
@@ -10,6 +11,7 @@ on:
       - uv.lock
       - src/**
       - tests/integration/test_image_layout.py
+      - .trivyignore.yaml
       - .github/workflows/docker-build.yml
 
 permissions:
@@ -35,6 +37,19 @@ jobs:
         run: |
           VERSION="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")"
           docker build --build-arg "GIT_SHA=$GIT_SHA" --build-arg "VERSION=$VERSION" -t neuron-test .
+      # The same scan as image-publish.yml (tests/unit/test_workflows.py keeps the settings equal),
+      # so a fixable HIGH or CRITICAL finding shows on the pull request, not only after the merge.
+      - name: Scan image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: neuron-test
+          version: v0.70.0
+          cache: false
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore.yaml
       # The venv's interpreter must resolve in the runtime stage; the defaults need no env.
       - name: Import smoke
         run: docker run --rm --entrypoint python neuron-test -c "import neuron_agent, neuron_agent.api.main; from neuron_agent.prompts.loader import load_prompt; assert load_prompt('system/main.md'); print(neuron_agent.__version__)"

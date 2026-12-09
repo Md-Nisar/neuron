@@ -78,8 +78,9 @@ docker build \
 
 The `docker-build` workflow builds the image on every change that can affect it, checks its
 layout with `tests/integration/test_image_layout.py` (run it locally with
-`NEURON_TEST_IMAGE=neuron-agent uv run pytest tests/integration/test_image_layout.py -m docker`)
-and checks that a stale `uv.lock` fails the build. It pushes nothing.
+`NEURON_TEST_IMAGE=neuron-agent uv run pytest tests/integration/test_image_layout.py -m docker`),
+scans it with the same Trivy settings as `image-publish` and checks that a stale `uv.lock` fails
+the build. It pushes nothing.
 
 ### Deploy pipeline
 

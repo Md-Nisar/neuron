@@ -567,6 +567,27 @@ def test_the_weekly_rescan_uses_the_publish_scan_settings_and_only_reads() -> No
     assert not [s for s in job["steps"] if "build-push-action" in s.get("uses", "")]
 
 
+def test_pull_requests_scan_the_built_image_with_the_publish_scan_settings() -> None:
+    # #676: image-publish failed its scan for two weeks after merges nobody saw fail.
+    workflow = _load("docker-build.yml")
+    assert ".trivyignore.yaml" in workflow[True]["pull_request"]["paths"]
+    steps = workflow["jobs"]["docker-build"]["steps"]
+    names = [step.get("name") for step in steps]
+    assert names.index("Scan image") == names.index("Build image") + 1
+    published = _step_with(_publish_jobs()["scan"], "aquasecurity/trivy-action@")
+    ours = _step_with(workflow["jobs"]["docker-build"], "aquasecurity/trivy-action@")
+    assert ours["image-ref"] == "neuron-test"
+    assert {k: v for k, v in ours.items() if k != "image-ref"} == {
+        k: v for k, v in published.items() if k != "image-ref"
+    }
+    assert [s["uses"] for s in steps if "trivy-action" in s.get("uses", "")] == [
+        s["uses"] for s in _publish_jobs()["scan"]["steps"] if "trivy-action" in s.get("uses", "")
+    ]
+    text = (WORKFLOWS / "docker-build.yml").read_text("utf-8").lower()
+    assert "continue-on-error" not in text
+    assert "|| true" not in text
+
+
 def test_scheduled_failures_open_an_issue_and_a_pass_closes_it() -> None:
     alerts = _load("scheduled-alerts.yml")
     scheduled = {
