@@ -285,6 +285,8 @@ Configuration is in `OPERATIONS.md#opentelemetry`.
 
 The service is stateless except for provider clients and graph construction. Horizontal scaling is supported for the HTTP layer. Durable thread state requires Agent Server managed persistence or a configured production checkpointer.
 
+The Knowledge Engine's capacity model (unit costs, three reference sizes, how each component scales, failure modes and SLOs) is in [`docs/operations/knowledge-capacity.md`](docs/operations/knowledge-capacity.md) (RAG-14.04).
+
 ## Extensible Agent Platform (v0.7.0)
 
 Designed in [ADR 0009](docs/decisions/0009-extensible-agent-platform.md). The request flow is unchanged; what changed is what the agent harness is built from:

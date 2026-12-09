@@ -60,8 +60,8 @@ Definition of Done in the backlog is met. Do not change unrelated features.
 | RAG-E11 | Specialised knowledge tools | 4 | v1.4.0 (proposed) | 5 | 1 | 0 | 0 | 4 | None picked |
 | RAG-E12 | Platform and scale | 5 | later | 5 | 0 | 0 | 0 | 5 | — (evidence-gated) |
 | RAG-E13 | Advanced retrieval | 7 | later (approved) | 8 | 2 | 1 | 0 | 2 | RAG-13.08 AC2 (open); multi-hop: RAG-11.05 |
-| RAG-E14 | Optimisation, system design and scale | 6 | later (approved) | 6 | 2 | 1 | 0 | 3 | RAG-14.04 |
-| **Total** | | | | **70** | **49** | **2** | **0** | **16** | **RAG-14.04; RAG-11.05 for multi-hop** |
+| RAG-E14 | Optimisation, system design and scale | 6 | later (approved) | 6 | 2 | 2 | 0 | 2 | RAG-14.04 owner acceptance |
+| **Total** | | | | **70** | **49** | **3** | **0** | **15** | **RAG-14.04 owner acceptance; RAG-11.05 for multi-hop** |
 
 v1.1.0 scope (E00–E08): 33 stories, 33 done. v1.1.0 released 2026-11-10.
 v1.2.0 scope (E09): 8 stories, 8 done. v1.2.0 released 2026-11-13 from `97072d8`.
@@ -472,14 +472,15 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 ### RAG-E14 Optimisation, system design and scale
 
-- **Stories:** 6 total · 1 done · 0 in progress · 0 blocked · 5 pending
+- **Stories:** 6 total · 2 done · 2 in progress · 0 blocked · 2 pending
 - **Implemented functionality:** RAG-13.01, the hard-question eval set: 72 cases in `tests/fixtures/knowledge/hard/` (15 multi-hop, 12 comparison, 10 synthesis, 15 follow-up, 10 vocabulary mismatch, 10 unanswerable), selected from MuSiQue, 2WikiMultihopQA, FRAMES, MTRAG and ClapNQ by `scripts/build_hard_eval.py` with a fixed seed, over 628 documents in their own corpus. `tests/unit/test_knowledge_hard_cases.py` checks counts, sources, quotes, turns, withheld evidence and licences.
 - **Outstanding work:** all. Approved by the owner 2026-11-27; issues exist for the measurement stories only, the gated ones get an issue when their trigger is measured.
 - **Blockers and decisions:** RAG-14.01 to RAG-14.04 measure and design; RAG-14.05 and RAG-14.06 start only where those numbers show a stage over budget. All figures are from the reference stack until a hosted deployment exists.
 - **RAG-14.01 (Done, 2026-11-30):** per-stage spans (`neuron.knowledge.search.<stage>`, `neuron.citations.validate`), `scripts/knowledge_profile.py`, and the profile in `docs/releases/rag-14.01-latency-cost-profile.md`. Model turns are about 88% of an answer's time. In a search, the reranker is 57% of the p50 and its p95 (3.3 s) is the one stage over budget (1.5 s). Per answer: input tokens p50 5.1k and p95 28.4k, 2.8 turns on average. **Budget (agreed by the owner 2026-11-30), all at p95:** embed 500 ms, Postgres stages 150 ms, rerank 1,500 ms, search 2,000 ms, citations 5 ms, model turn 15 s, answer 45 s, at most 6 turns, input tokens 30k and output 2k per answer.
 - **RAG-14.02 (Partial, 2026-12-09):** 1M chunks measured on a 4-vCPU, 15 GB host with pgvector 0.8.7; the record is `docs/releases/rag-14.02-scale-benchmark.md` and the generator `scripts/knowledge_scale_bench.py` (`sweep`). HNSW build 550 s, index 2.6 GB, database 10.7 GB. Recall@10 on a 978k-chunk set is 0.73 at `ef_search` 100 and 0.95 at 400 with no measured p95 cost; a 1% filtered set tops out at 0.79 on HNSW, so the 10,000-chunk exact threshold stays. Search p95 is missed only under concurrency (32 in flight, or 8 for a reader of bases shared with 50 roles), not in the vector stage: the RAG-12.04 trigger is not met at 1M. 5M is deferred by the owner (needs about 100 GB of disk). The owner raised the `ef_search` default from 100 to 400 (2026-12-09).
 - **RAG-14.03 (Done, 2026-12-09):** docling-serve 1.38.2 on 4 vCPUs and NVIDIA's trial embeddings ingest about 21 to 26 pages a minute; parse is the limiting stage (92 to 95% of worker time, 2.6 s a page alone), embedding 5 to 8%, chunk and write under 1%. The worker's `chunk` stage now has its own span. The free tier's content screening refused two NIST papers (`embedding_provider_rejected`); docling-serve peaked at 7.6 GB. Record: `docs/releases/rag-14.03-ingestion-throughput.md`; script: `scripts/knowledge_ingest_bench.py`.
-- **Next recommended story:** RAG-14.04 (#665).
+- **RAG-14.04 (Partial, 2026-12-09):** the capacity model and scaling design is `docs/operations/knowledge-capacity.md`, linked from `ARCHITECTURE.md` ("Scaling"). It builds on the measured unit costs of RAG-14.01 to RAG-14.03, sizes three deployments (60k, 600k and 6M chunks), names each component's limit, signal and next step, and sets search and ingestion SLOs. No ADR is needed: it adds no component. Every number is marked measured or estimated. Waiting for the owner to accept the design (the Definition of Done).
+- **Next recommended story:** RAG-14.04 owner acceptance; then RAG-14.05 or RAG-14.06 only if a measured stage is over budget (parse is, for a large first upload).
 
 ## Story status
 
@@ -552,7 +553,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-14.01 | Latency and cost profile per answer | 6 | P1 | Done | #662 | #666 | `docs/releases/rag-14.01-latency-cost-profile.md` (213 answers, 2026-11-28); `tests/unit/test_knowledge_profile.py`, stage-span and citation-span tests. Budget agreed by the owner (2026-11-30) |
 | RAG-14.02 | Scale benchmark for vectors and filtered search | 6 | P1 | Partial | #663 | — | `docs/releases/rag-14.02-scale-benchmark.md` (1M, 2026-12-09); `tests/unit/test_knowledge_scale_bench.py`. 5M deferred (owner); `ef_search` 400 (owner), `test_the_hnsw_search_runs_with_ef_search_400_in_its_transaction_only` |
 | RAG-14.03 | Ingestion throughput with the real parser and embeddings | 6 | P1 | Done | #664 | #747, #748 | `docs/releases/rag-14.03-ingestion-throughput.md` (2026-12-09): rate, per-stage time, provider and limits; limiting stage named (parse). `tests/unit/test_knowledge_ingest_bench.py`; `chunk` stage span in `test_an_ingestion_has_a_span_per_stage_and_leaks_no_text` |
-| RAG-14.04 | Capacity model and scaling design | 6 | P1 | Pending | #665 | — | — |
+| RAG-14.04 | Capacity model and scaling design | 6 | P1 | Partial | #665 | PR pending | `docs/operations/knowledge-capacity.md`; awaiting owner acceptance |
 | RAG-14.05 | Retrieval hot-path tuning | 6 | P2 | Pending | — | — | — |
 | RAG-14.06 | Ingestion scaling | 6 | P2 | Pending | — | — | — |
 
@@ -560,6 +561,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-09 | RAG-14.04 (#665) Partial: capacity model and scaling design in `docs/operations/knowledge-capacity.md`, linked from `ARCHITECTURE.md`; waiting for owner acceptance. #748 merged and #664 closed. | Claude session |
 | 2026-12-09 | Tracker synced against `main` (`180e4c3`) and the `rag` issues: RAG-14.02 Partial (1M; 5M deferred; `ef_search` 400, #744, #745), RAG-14.03 Done (#747, #748). The E13 row now counts RAG-13.08 (Partial since 2026-11-30): 8 stories, 1 in progress; totals 70 stories, 49 done, 2 in progress, 16 pending, 3 dropped. #660 (RAG-13.01) and #661 (RAG-13.02), Done here since 2026-11-28, closed on GitHub | Claude session |
 | 2026-12-06 | RAG-13.08 (#707, added by the owner): of Ultra's four missed abstentions, three were cited corrections of a false premise. Dataset 2.1.0 gives six unanswerable cases a `correction` and the eval passes a cited correction on them (`corrects_premise`); the grader reads Unicode hyphens as `-`. Prompt version 6 was tried and dropped (8 of 27 failed vs 2 of 19 on version 5). On version 5, `unanswerable-025` and `-029` still fail. Status Partial: the full unanswerable set and the answerable check wait on the rate limit | Claude session |
 | 2026-12-09 | RAG-13.08 (#707): full run on version 5 with Ultra, dataset 2.1.0, batched after the shared key's rate limit cleared. Unanswerable: 33 of 36 pass; `unanswerable-025`, `-028`, `-029` fail repeatably (a cited nearby passage), 019 and 035 vary from run to run. Answerable: cited correctly 0.957 (178 of 186), false refusal 0.0, hallucination 0.032. AC1 and AC3 met, AC2 not met; status stays Partial | Claude session |
