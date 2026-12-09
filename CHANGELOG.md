@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Docs: Knowledge Engine capacity model and scaling design (RAG-14.04), `docs/operations/knowledge-capacity.md`. It takes the measured unit costs from RAG-14.01 to RAG-14.03, sizes three reference deployments (60k, 600k and 6M chunks), says for each component what limits it, which signal shows it and what to do next, and sets search and ingestion SLOs. Every number is marked measured or estimated. `ARCHITECTURE.md` links it from "Scaling".
+
 Eval: ingestion throughput with docling-serve and real embeddings (RAG-14.03). `scripts/knowledge_ingest_bench.py` uploads PDF and DOCX files through the knowledge service and runs the real worker. On 4 vCPUs with docling-serve 1.38.2 and NVIDIA's trial embeddings: about 21 to 26 pages a minute; parse is the limiting stage (92 to 95% of worker time), embedding 5 to 8%. NVIDIA's free tier refused two NIST papers by content screening (`embedding_provider_rejected`), and docling-serve peaked at 7.6 GB (`docs/releases/rag-14.03-ingestion-throughput.md`).
 
 Observability: ingestion times chunking as its own stage, `neuron.knowledge.ingest.chunk`, instead of inside `parse` (RAG-14.03), so `no_text` and `too_many_chunks` now count under the `chunk` stage. `scripts/knowledge_ingest_bench.py` uploads PDF and DOCX files through the knowledge service, runs the real worker, and reports pages a minute, time per stage, queue wait and the limiting stage.
