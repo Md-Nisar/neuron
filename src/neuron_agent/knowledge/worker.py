@@ -63,6 +63,8 @@ from neuron_agent.persistence.dsn_redaction import install_dsn_redaction
 from neuron_agent.persistence.roles import AppRoleError, role_problems
 from neuron_agent.persistence.startup_checks import ROLE_NOT_APP_USER, StartupCheckError
 
+_INVALID_ARGUMENT = "knowledge.job.invalid_argument"
+
 log = structlog.get_logger(__name__)
 
 # A job released by a drain or a failure runs again; jobs are idempotent (ADR 0014 K4).
@@ -155,7 +157,7 @@ def build_app(
         try:
             parsed = uuid.UUID(doc_id)
         except ValueError:
-            log.warning("knowledge.job.invalid_argument")  # retrying cannot fix it
+            log.warning(_INVALID_ARGUMENT)  # retrying cannot fix it
             return
         last_attempt = context.job.attempts + 1 >= MAX_ATTEMPTS
         try:
@@ -205,7 +207,7 @@ def build_app(
         try:
             parsed = uuid.UUID(kb_id)
         except ValueError:
-            log.warning("knowledge.job.invalid_argument")
+            log.warning(_INVALID_ARGUMENT)
             return
         try:
             done = await reindexer.reindex_base(parsed)
@@ -276,7 +278,7 @@ async def _purge(purge: Callable[[uuid.UUID], Awaitable[int]], value: str) -> No
     try:
         parsed = uuid.UUID(value)
     except ValueError:
-        log.warning("knowledge.job.invalid_argument")  # retrying cannot fix it
+        log.warning(_INVALID_ARGUMENT)  # retrying cannot fix it
         return
     try:
         removed = await purge(parsed)

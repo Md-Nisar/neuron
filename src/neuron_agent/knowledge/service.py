@@ -59,6 +59,12 @@ from neuron_agent.schemas.knowledge import (
     KnowledgeLanguage,
 )
 
+_ADVISORY_LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"
+
+_DOCUMENT_NOT_FOUND = "knowledge document not found"
+
+_BASE_NOT_FOUND = "knowledge base not found"
+
 log = structlog.get_logger(__name__)
 
 _READ, _WRITE, _ADMIN = "knowledge:read", "knowledge:write", "knowledge:admin"
@@ -302,7 +308,7 @@ _EXPORT_DOCUMENTS = _DOCUMENT_COLUMNS + _DOCUMENT_FILTER + " ORDER BY d.created_
 def _require(allowed: AllowedKbs, kb_id: uuid.UUID, needed: frozenset[uuid.UUID]) -> None:
     """`404` for a base the caller cannot see; `403` for one they see without this access."""
     if kb_id not in allowed.read:
-        raise KnowledgeBaseNotFoundError("knowledge base not found")
+        raise KnowledgeBaseNotFoundError(_BASE_NOT_FOUND)
     if kb_id not in needed:
         raise KnowledgeAccessDeniedError("knowledge base access denied")
 
@@ -373,7 +379,7 @@ class KnowledgeBases:
         async with self._transaction() as conn:
             # Serialises one owner's creates, so concurrent requests cannot pass the limit.
             await conn.execute(
-                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                _ADVISORY_LOCK_SQL,
                 (f"knowledge.bases:{owner_key}",),
             )
             cursor = await conn.execute(_COUNT, (owner_key,))
@@ -400,7 +406,7 @@ class KnowledgeBases:
             cursor = await conn.execute(_RENAME, (name, kb_id))
             row = await cursor.fetchone()
         if row is None:
-            raise KnowledgeBaseNotFoundError("knowledge base not found")
+            raise KnowledgeBaseNotFoundError(_BASE_NOT_FOUND)
         self._audit("knowledge_base_renamed", owner_key, _WRITE, kb_id)
         return KnowledgeBase(**row, access=_access(allowed, kb_id))
 
@@ -457,7 +463,7 @@ class KnowledgeBases:
             _require(allowed, kb_id, allowed.owned)
             cursor = await conn.execute(_TOMBSTONE, (kb_id, owner_key))
             if await cursor.fetchone() is None:
-                raise KnowledgeBaseNotFoundError("knowledge base not found")
+                raise KnowledgeBaseNotFoundError(_BASE_NOT_FOUND)
             await conn.execute(_TOMBSTONE_DOCUMENTS, (kb_id,))
             await jobs.defer(conn, jobs.Task.PURGE_KNOWLEDGE_BASE, kb_id=kb_id)
         self._audit("knowledge_base_deleted", owner_key, _WRITE, kb_id)
@@ -549,7 +555,7 @@ class KnowledgeBases:
             async with self._transaction() as conn:
                 # Again under the owner's lock, so concurrent uploads cannot pass a quota together.
                 await conn.execute(
-                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    _ADVISORY_LOCK_SQL,
                     (f"knowledge.documents:{owner_key}",),
                 )
                 await self._check_quota(conn, owner_key, blob.size)
@@ -584,7 +590,7 @@ class KnowledgeBases:
             log.info("knowledge_upload_not_inserted", kb_id=str(kb_id))
             existing = await self._existing(owner_key, roles, kb_id, sha256, idempotency_key)
             if existing is None:
-                raise KnowledgeBaseNotFoundError("knowledge base not found")
+                raise KnowledgeBaseNotFoundError(_BASE_NOT_FOUND)
             return existing
         self._audit(
             "knowledge_document_uploaded", owner_key, _WRITE, doc_id, resource="knowledge_document"
@@ -614,7 +620,7 @@ class KnowledgeBases:
         doc_id = uuid.uuid4()
         async with self._transaction() as conn:
             await conn.execute(
-                "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                _ADVISORY_LOCK_SQL,
                 (f"knowledge.documents:{owner_key}",),
             )
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
@@ -650,7 +656,7 @@ class KnowledgeBases:
                 params = {"kb": kb_id, "kbs": [*allowed.write], "ref": url}
                 row = await (await conn.execute(_BY_URL, params)).fetchone()
             if row is None:
-                raise KnowledgeBaseNotFoundError("knowledge base not found")
+                raise KnowledgeBaseNotFoundError(_BASE_NOT_FOUND)
             return _accepted(row)
         self._audit(
             "knowledge_web_page_added", owner_key, _WRITE, doc_id, resource="knowledge_document"
@@ -715,7 +721,7 @@ class KnowledgeBases:
         async with self._transaction() as conn:
             kbs = await self._readable(conn, owner_key, roles)
             if kb_id not in kbs:
-                raise KnowledgeBaseNotFoundError("knowledge base not found")
+                raise KnowledgeBaseNotFoundError(_BASE_NOT_FOUND)
             params = {
                 "kbs": kbs,
                 "kb": kb_id,
@@ -741,7 +747,7 @@ class KnowledgeBases:
             cursor = await conn.execute(_DOCUMENT, {"kbs": kbs, "doc": doc_id})
             row = await cursor.fetchone()
         if row is None:
-            raise KnowledgeDocumentNotFoundError("knowledge document not found")
+            raise KnowledgeDocumentNotFoundError(_DOCUMENT_NOT_FOUND)
         return KnowledgeDocument(**row)
 
     async def chunk(
@@ -778,7 +784,7 @@ class KnowledgeBases:
             kbs = await self._readable(conn, owner_key, roles)
             row = await (await conn.execute(_FILE, {"kbs": kbs, "doc": doc_id})).fetchone()
         if row is None:
-            raise KnowledgeDocumentNotFoundError("knowledge document not found")
+            raise KnowledgeDocumentNotFoundError(_DOCUMENT_NOT_FOUND)
         assert self._blobs is not None  # nosec B101 - wired with knowledge on
         data = await self._blobs().get(row["blob_key"], row["sha256"])
         self._audit(
@@ -801,7 +807,7 @@ class KnowledgeBases:
                 cursor = await conn.execute(_DOCUMENT, {"kbs": [*allowed.read], "doc": doc_id})
                 if await cursor.fetchone() is not None:
                     raise KnowledgeAccessDeniedError("knowledge base access denied")
-                raise KnowledgeDocumentNotFoundError("knowledge document not found")
+                raise KnowledgeDocumentNotFoundError(_DOCUMENT_NOT_FOUND)
             await jobs.defer(conn, jobs.Task.PURGE_DOCUMENT, doc_id=doc_id)
         self._audit(
             "knowledge_document_deleted", owner_key, _WRITE, doc_id, resource="knowledge_document"
@@ -843,7 +849,7 @@ class KnowledgeBases:
             # the second, so the order cannot deadlock.
             for lock in ("knowledge.bases", "knowledge.documents"):
                 await conn.execute(
-                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    _ADVISORY_LOCK_SQL,
                     (f"{lock}:{owner_key}",),
                 )
             cursor = await conn.execute(_ERASE_BASES, (owner_key,))

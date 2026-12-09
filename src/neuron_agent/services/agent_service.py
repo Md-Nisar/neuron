@@ -97,6 +97,14 @@ from neuron_agent.security.usage_budget import BudgetReservation, TokenBudget
 from neuron_agent.services.streaming import AnswerTokenExtractor, StreamEvent, tool_call_names
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 
+_THREAD_NOT_FOUND = "thread not found"
+
+_APPROVAL_NOT_FOUND = "approval not found"
+
+_SHUTTING_DOWN = "server is shutting down"
+
+_AGENT_INVOKE = "agent:invoke"
+
 logger = structlog.get_logger(__name__)
 
 
@@ -287,7 +295,7 @@ class AgentService:
     ) -> PreparedRun:
         """Validate, resolve and claim the request's thread. Raises `AppError` before any output."""
         if self._refusing_new_runs():
-            raise ShuttingDownError("server is shutting down")
+            raise ShuttingDownError(_SHUTTING_DOWN)
         request_id = str(uuid.uuid4())
         run_id = str(uuid.uuid4())
         owner_key = self._owner_key(request.user_id, principal)
@@ -368,7 +376,7 @@ class AgentService:
                 outcome="allowed",
                 actor=run.budget_key[:12] if self._settings.auth_mode == "jwt" else None,
                 issuer_id=self._settings.auth_issuer_id,
-                action="agent:invoke",
+                action=_AGENT_INVOKE,
                 resource_type="thread",
                 resource_id=run.thread_id,
                 request_id=run.request_id,
@@ -391,7 +399,7 @@ class AgentService:
                 outcome="denied",
                 actor=budget_key[:12] if self._settings.auth_mode == "jwt" else None,
                 issuer_id=self._settings.auth_issuer_id,
-                action="agent:invoke",
+                action=_AGENT_INVOKE,
                 resource_type="agent",
                 reason="token_budget",
             )
@@ -421,10 +429,10 @@ class AgentService:
             try:
                 snapshot = await self._owned_snapshot(thread_id, owner_key)
             except ThreadNotFoundError:
-                raise ApprovalNotFoundError("approval not found") from None
+                raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND) from None
         interrupts = [i for task in snapshot.tasks for i in task.interrupts]
         if not interrupts:
-            raise ApprovalNotFoundError("approval not found")
+            raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND)
         approval = _approval_request(interrupts[0])
         audit(
             "approval_read",
@@ -459,7 +467,7 @@ class AgentService:
             outcome="allowed",
             actor=run.budget_key[:12] if self._settings.auth_mode == "jwt" else None,
             issuer_id=self._settings.auth_issuer_id,
-            action="agent:invoke",
+            action=_AGENT_INVOKE,
             resource_type="approval",
             resource_id=approval.approval_id,
             request_id=run.request_id,
@@ -523,7 +531,7 @@ class AgentService:
         already-decided approval is the same `ApprovalNotFoundError`.
         """
         if self._refusing_new_runs():
-            raise ShuttingDownError("server is shutting down")
+            raise ShuttingDownError(_SHUTTING_DOWN)
         owner_key = self._owner_key(user_id, principal)
         request_id, run_id = str(uuid.uuid4()), str(uuid.uuid4())
         bind_correlation_context(request_id=request_id, thread_id=thread_id, run_id=run_id)
@@ -581,13 +589,13 @@ class AgentService:
             try:
                 snapshot = await self._owned_snapshot(thread_id, owner_key)
             except ThreadNotFoundError:
-                raise ApprovalNotFoundError("approval not found") from None
+                raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND) from None
         for task in snapshot.tasks:
             for interrupt in task.interrupts:
                 if interrupt.id == approval_id:
                     return interrupt
         logger.info("approval_not_found")
-        raise ApprovalNotFoundError("approval not found")
+        raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND)
 
     def _authorization(
         self,
@@ -703,7 +711,7 @@ class AgentService:
                     getter.cancel()
                     await _cancel(producer)
                     stats.termination = "shutdown"
-                    yield stats.record(_error_event(ShuttingDownError("server is shutting down")))
+                    yield stats.record(_error_event(ShuttingDownError(_SHUTTING_DOWN)))
                     break
                 event = getter.result()
                 if event is None:
@@ -855,7 +863,7 @@ class AgentService:
             outcome="denied",
             actor=owner_key[:12] if self._settings.auth_mode == "jwt" else None,
             issuer_id=self._settings.auth_issuer_id,
-            action="agent:invoke",
+            action=_AGENT_INVOKE,
             resource_type="agent",
             reason=reason,
         )
@@ -961,7 +969,7 @@ class AgentService:
         with self._persistence_errors():
             await self._owned_thread_state(thread_id, owner_key)
             if owner_key is None:  # an anonymous thread is not listed, so it has no title
-                raise ThreadNotFoundError("thread not found")
+                raise ThreadNotFoundError(_THREAD_NOT_FOUND)
             await self._persistence.thread_titles.rename(owner_key, thread_id, title)
         audit(
             "thread_renamed",
@@ -995,14 +1003,14 @@ class AgentService:
         with self._persistence_errors():
             snapshot = await self._owned_snapshot(thread_id, owner_key)
             if owner_key is None:  # an anonymous thread has no owner to file a rating under
-                raise ThreadNotFoundError("thread not found")
+                raise ThreadNotFoundError(_THREAD_NOT_FOUND)
             if not _thread_has_answer(snapshot.values.get("messages", []), run_id):
-                raise ThreadNotFoundError("thread not found")
+                raise ThreadNotFoundError(_THREAD_NOT_FOUND)
             stored = await self._persistence.feedback.record(
                 owner_key, thread_id, run_id, score, reason
             )
         if stored.thread_id != thread_id:
-            raise ThreadNotFoundError("thread not found")
+            raise ThreadNotFoundError(_THREAD_NOT_FOUND)
         if stored.created:
             label = "up" if stored.score > 0 else "down"
             with telemetry.start_span(
@@ -1390,7 +1398,7 @@ class AgentService:
     async def _owned_snapshot(self, thread_id: str, owner_key: str | None) -> StateSnapshot:
         """`_owned_thread_state` with the whole snapshot (state and pending tasks)."""
         if self._persistence.checkpointer is None:
-            raise ThreadNotFoundError("thread not found")
+            raise ThreadNotFoundError(_THREAD_NOT_FOUND)
         snapshot = await self.graph.aget_state({"configurable": {"thread_id": thread_id}})
         owner_field = "owner_key" if self._settings.auth_mode == "jwt" else "user_id_hash"
         if not snapshot.values or snapshot.values.get(owner_field) != owner_key:
@@ -1405,7 +1413,7 @@ class AgentService:
                 resource_id=thread_id,
                 reason="thread_not_found",
             )
-            raise ThreadNotFoundError("thread not found")
+            raise ThreadNotFoundError(_THREAD_NOT_FOUND)
         return snapshot  # type: ignore[no-any-return]
 
     def _owner_key(self, user_id: str | None, principal: Principal | None) -> str | None:

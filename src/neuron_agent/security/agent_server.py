@@ -18,6 +18,8 @@ from neuron_agent.security.auth import (
 )
 from neuron_agent.security.authorization import DEV_PERMISSIONS
 
+_AGENT_INVOKE = "agent:invoke"
+
 settings = get_settings()
 token_verifier = get_shared_token_verifier(settings)
 auth = Auth()
@@ -95,12 +97,12 @@ async def deny_unregistered_actions(ctx: Auth.types.AuthContext, value: Any) -> 
 
 @auth.on.threads.create
 async def create_thread(ctx: Auth.types.AuthContext, value: Any) -> dict[str, str]:
-    return _stamp_owner(ctx, value, "agent:invoke")
+    return _stamp_owner(ctx, value, _AGENT_INVOKE)
 
 
 @auth.on.threads.create_run
 async def create_thread_run(ctx: Auth.types.AuthContext, value: Any) -> dict[str, str]:
-    return _owner_filter(ctx, "agent:invoke")
+    return _owner_filter(ctx, _AGENT_INVOKE)
 
 
 @auth.on.threads.read
@@ -130,12 +132,12 @@ async def create_assistant(ctx: Auth.types.AuthContext, value: Any) -> dict[str,
 
 @auth.on.assistants.read
 async def read_assistant(ctx: Auth.types.AuthContext, value: Any) -> dict[str, str]:
-    return _owner_filter(ctx, "agent:invoke")
+    return _owner_filter(ctx, _AGENT_INVOKE)
 
 
 @auth.on.assistants.search
 async def search_assistants(ctx: Auth.types.AuthContext, value: Any) -> dict[str, str]:
-    return _owner_filter(ctx, "agent:invoke")
+    return _owner_filter(ctx, _AGENT_INVOKE)
 
 
 @auth.on.assistants.update

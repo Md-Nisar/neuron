@@ -42,6 +42,8 @@ from psycopg_pool import AsyncConnectionPool
 from neuron_agent.errors.base import PersistenceError
 from neuron_agent.security.rate_limiter import RateLimitDecision
 
+_UNAVAILABLE = "rate limiter unavailable"
+
 logger = structlog.get_logger(__name__)
 
 # Short: the only contention is one hot key's row, and a waiting check holds a pool connection.
@@ -137,7 +139,7 @@ class PostgresRateLimiter:
             cursor = await conn.execute(_BUCKET, {**self._params, "key": key})
             row = await cursor.fetchone()
         if row is None:  # an upsert always returns its row
-            raise PersistenceError("rate limiter unavailable")
+            raise PersistenceError(_UNAVAILABLE)
         self._checks += 1
         if self._checks % self._cleanup_every == 0:
             await self._cleanup()
@@ -162,7 +164,7 @@ class PostgresRateLimiter:
                 async with asyncio.timeout(SLOT_WAIT_SECONDS):
                     await self._slots.acquire()
             except TimeoutError:
-                raise PersistenceError("rate limiter unavailable") from None
+                raise PersistenceError(_UNAVAILABLE) from None
             try:
                 async with self._pool.connection() as conn, conn.transaction():
                     await conn.execute(_ISOLATION)
@@ -174,7 +176,7 @@ class PostgresRateLimiter:
             raise
         except Exception as exc:  # noqa: BLE001 - psycopg, OS and timeout failures all fail closed
             logger.warning("rate_limiter_db_unavailable", error_type=type(exc).__name__)
-            raise PersistenceError("rate limiter unavailable") from exc
+            raise PersistenceError(_UNAVAILABLE) from exc
 
 
 async def delete_idle_buckets(

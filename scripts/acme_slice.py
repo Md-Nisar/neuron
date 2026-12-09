@@ -23,12 +23,14 @@ import sys
 import zipfile
 from pathlib import Path
 
+COMPLAINT_ID = "Complaint ID"
+
 SOURCE_URL = "https://files.consumerfinance.gov/ccdb/complaints.csv.zip"
 YEAR = "2025"
 SAMPLE_EVERY = 100
 SLICE_NAME = "complaints_2025_1pct.csv.gz"
 COLUMNS = (
-    "Complaint ID",
+    COMPLAINT_ID,
     "Date received",
     "Product",
     "Sub-product",
@@ -57,9 +59,9 @@ def cut(rows: csv.DictReader[str]) -> list[dict[str, str]]:
     kept = [
         {c: row[c] for c in COLUMNS}
         for row in rows
-        if row["Date received"].startswith(YEAR) and sampled(row["Complaint ID"])
+        if row["Date received"].startswith(YEAR) and sampled(row[COMPLAINT_ID])
     ]
-    return sorted(kept, key=lambda r: int(r["Complaint ID"]))
+    return sorted(kept, key=lambda r: int(r[COMPLAINT_ID]))
 
 
 def write_slice(rows: list[dict[str, str]], path: Path) -> None:

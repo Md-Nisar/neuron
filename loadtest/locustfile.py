@@ -29,6 +29,8 @@ from loadtest.identity import KNOWLEDGE_FIRST_USER, TokenSource, username
 from loadtest.shape import StepShape  # noqa: F401  (Locust finds the shape by class)
 from loadtest.sse import RunResult, parse_events, summarise
 
+STREAM_PATH = "/v1/agent/stream"
+
 SCENARIO = os.environ.get("LOAD_SCENARIO", "mix")
 HOSTS = os.environ.get("LOAD_HOSTS", "http://127.0.0.1:8101,http://127.0.0.1:8102").split(",")
 POOL = int(os.environ.get("LOAD_USERS", "50"))
@@ -100,25 +102,23 @@ class _Session(User):
         )
 
     def new_thread(self) -> None:
-        result = self._stream("new_thread", "/v1/agent/stream", {"message": "hello"})
+        result = self._stream("new_thread", STREAM_PATH, {"message": "hello"})
         if result is not None:
             self.thread_id, self.follow_ups = result.thread_id, 0
 
     def follow_up(self) -> None:
         if self.thread_id is None or self.follow_ups >= _FOLLOW_UPS_PER_THREAD:
-            result = self._stream("follow_up_seed", "/v1/agent/stream", {"message": "hello"})
+            result = self._stream("follow_up_seed", STREAM_PATH, {"message": "hello"})
             self.thread_id = result.thread_id if result else None
             self.follow_ups = 0
             return
         self.follow_ups += 1
         self._stream(
-            "follow_up", "/v1/agent/stream", {"message": "and again", "thread_id": self.thread_id}
+            "follow_up", STREAM_PATH, {"message": "and again", "thread_id": self.thread_id}
         )
 
     def approval(self) -> None:
-        result = self._stream(
-            "approval_pause", "/v1/agent/stream", {"message": "remember: load note"}
-        )
+        result = self._stream("approval_pause", STREAM_PATH, {"message": "remember: load note"})
         if result is None or result.outcome != "approval_required":
             return
         self._stream(
