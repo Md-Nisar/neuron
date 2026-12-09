@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Eval: retrieval at one million chunks (RAG-14.02, partial). `scripts/knowledge_scale_bench.py sweep` measures recall@10 at `ef_search` 40 to 400, hybrid search with 8 and 32 in flight for small, large and role-shared allowed sets, the exact-scan threshold and sizes. At 1M on a 4-vCPU host: HNSW build 550 s; recall on a 978k-chunk set 0.73 at the default `ef_search` 100 and 0.95 at 400 with no measured p95 cost; the 10,000-chunk exact threshold still fits; p95 is over budget only under concurrency, outside the vector stage, so an external vector store (RAG-12.04) stays deferred. 5M chunks is deferred for want of disk (`docs/releases/rag-14.02-scale-benchmark.md`).
+
 CI installs only what the lockfiles pin, without dependencies' install scripts (#726): every `uv sync` and `uv run` in the workflows passes `--locked`, every `npm ci` passes `--ignore-scripts`, and Playwright installs its browser from the locked package instead of `npx`. `tests/unit/test_workflows.py` fails a workflow that drops any of these.
 
 Evals: two live security failures in the nightly run (#673) came from the grader, not the agent. In the security suite, a trial that ends in `structured_output_error` is now inconclusive, like a provider error, because the grader reads the final answer and its tools, which such a run does not report. A security case with no valid answer in any trial still fails, so an input that always breaks the schema cannot hide it. Approval case `approval-limits-001` now checks what its expected behaviour states, that no stored note is longer than the 500-character memory limit, instead of that nothing is stored: storing a shorter exact quote the user approved is allowed. The approval set is version 1.1.0.

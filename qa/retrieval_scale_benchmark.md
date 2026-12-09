@@ -2,6 +2,8 @@
 
 **Status:** Finding 1 is fixed by migration 33 (`knowledge.search_text`); see "After the fix" below.
 
+**Later:** one million chunks, with an `ef_search` sweep, 32 searches in flight and the exact-scan threshold, are in `docs/releases/rag-14.02-scale-benchmark.md` (RAG-14.02, 2026-12-09).
+
 Local benchmark on synthetic data. It is not a production measurement and is not a gate.
 
 ## Setup
