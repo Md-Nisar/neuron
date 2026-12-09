@@ -59,9 +59,9 @@ Definition of Done in the backlog is met. Do not change unrelated features.
 | RAG-E10 | External knowledge sources | 3 | v1.3.0 (proposed) | 5 | 3 | 0 | 0 | 2 | — (v1.3.0 release) |
 | RAG-E11 | Specialised knowledge tools | 4 | v1.4.0 (proposed) | 5 | 1 | 0 | 0 | 4 | None picked |
 | RAG-E12 | Platform and scale | 5 | later | 5 | 0 | 0 | 0 | 5 | — (evidence-gated) |
-| RAG-E13 | Advanced retrieval | 7 | later (approved) | 7 | 2 | 0 | 0 | 2 | none (multi-hop: RAG-11.05) |
+| RAG-E13 | Advanced retrieval | 7 | later (approved) | 8 | 2 | 1 | 0 | 2 | RAG-13.08 AC2 (open); multi-hop: RAG-11.05 |
 | RAG-E14 | Optimisation, system design and scale | 6 | later (approved) | 6 | 2 | 1 | 0 | 3 | RAG-14.04 |
-| **Total** | | | | **69** | **49** | **1** | **0** | **16** | **RAG-14.02; RAG-11.05 for multi-hop** |
+| **Total** | | | | **70** | **49** | **2** | **0** | **16** | **RAG-14.04; RAG-11.05 for multi-hop** |
 
 v1.1.0 scope (E00–E08): 33 stories, 33 done. v1.1.0 released 2026-11-10.
 v1.2.0 scope (E09): 8 stories, 8 done. v1.2.0 released 2026-11-13 from `97072d8`.
@@ -551,7 +551,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-13.08 | Cited corrections for false-premise questions | 6 | P1 | Partial | #707 | — | Dataset 2.1.0 and `corrects_premise` (`tests/unit/test_retrieval_metrics.py`, `tests/unit/test_knowledge_cases.py`); prompt version 6 dropped (8 of 27 failed vs 2 of 19 on version 5). AC1 met; AC3 met (2026-12-09: cited correctly 0.957 on 186 of 188, false refusal 0.0, hallucination 0.032); AC2 not met (all 36 unanswerable answered: `unanswerable-025`, `-028`, `-029` fail repeatably, each a cited near miss). `docs/releases/rag-13.08-false-premise.md` |
 | RAG-14.01 | Latency and cost profile per answer | 6 | P1 | Done | #662 | #666 | `docs/releases/rag-14.01-latency-cost-profile.md` (213 answers, 2026-11-28); `tests/unit/test_knowledge_profile.py`, stage-span and citation-span tests. Budget agreed by the owner (2026-11-30) |
 | RAG-14.02 | Scale benchmark for vectors and filtered search | 6 | P1 | Partial | #663 | — | `docs/releases/rag-14.02-scale-benchmark.md` (1M, 2026-12-09); `tests/unit/test_knowledge_scale_bench.py`. 5M deferred (owner); `ef_search` 400 (owner), `test_the_hnsw_search_runs_with_ef_search_400_in_its_transaction_only` |
-| RAG-14.03 | Ingestion throughput with the real parser and embeddings | 6 | P1 | Done | #664 | — | `docs/releases/rag-14.03-ingestion-throughput.md` (2026-12-09): rate, per-stage time, provider and limits; limiting stage named (parse). `tests/unit/test_knowledge_ingest_bench.py`; `chunk` stage span in `test_an_ingestion_has_a_span_per_stage_and_leaks_no_text` |
+| RAG-14.03 | Ingestion throughput with the real parser and embeddings | 6 | P1 | Done | #664 | #747, #748 | `docs/releases/rag-14.03-ingestion-throughput.md` (2026-12-09): rate, per-stage time, provider and limits; limiting stage named (parse). `tests/unit/test_knowledge_ingest_bench.py`; `chunk` stage span in `test_an_ingestion_has_a_span_per_stage_and_leaks_no_text` |
 | RAG-14.04 | Capacity model and scaling design | 6 | P1 | Pending | #665 | — | — |
 | RAG-14.05 | Retrieval hot-path tuning | 6 | P2 | Pending | — | — | — |
 | RAG-14.06 | Ingestion scaling | 6 | P2 | Pending | — | — | — |
@@ -560,6 +560,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-09 | Tracker synced against `main` (`180e4c3`) and the `rag` issues: RAG-14.02 Partial (1M; 5M deferred; `ef_search` 400, #744, #745), RAG-14.03 Done (#747, #748). The E13 row now counts RAG-13.08 (Partial since 2026-11-30): 8 stories, 1 in progress; totals 70 stories, 49 done, 2 in progress, 16 pending, 3 dropped. #660 (RAG-13.01) and #661 (RAG-13.02), Done here since 2026-11-28, closed on GitHub | Claude session |
 | 2026-12-06 | RAG-13.08 (#707, added by the owner): of Ultra's four missed abstentions, three were cited corrections of a false premise. Dataset 2.1.0 gives six unanswerable cases a `correction` and the eval passes a cited correction on them (`corrects_premise`); the grader reads Unicode hyphens as `-`. Prompt version 6 was tried and dropped (8 of 27 failed vs 2 of 19 on version 5). On version 5, `unanswerable-025` and `-029` still fail. Status Partial: the full unanswerable set and the answerable check wait on the rate limit | Claude session |
 | 2026-12-09 | RAG-13.08 (#707): full run on version 5 with Ultra, dataset 2.1.0, batched after the shared key's rate limit cleared. Unanswerable: 33 of 36 pass; `unanswerable-025`, `-028`, `-029` fail repeatably (a cited nearby passage), 019 and 035 vary from run to run. Answerable: cited correctly 0.957 (178 of 186), false refusal 0.0, hallucination 0.032. AC1 and AC3 met, AC2 not met; status stays Partial | Claude session |
 | 2026-12-05 | RAG-11.05: Ultra answering again. Main answer eval on Ultra, dataset 2.0.0: 194 of 224 cases before rate limits; cited correctly 0.966 (0.904 counting the 12 unanswered answerable cases as misses; gate 0.90 met), correct 0.949, abstained 14 of 16 (`unanswerable-014`, `-024`, false premises; AC4 not met). A rerun of the 32 unfinished cases got 6 through: pooled 172 of 178 cited correctly, 16 of 20 abstained (also `-023`, `-025`; all four false premises), 10 answerable and 16 unanswerable cases never answered. On Super's 50 cases Ultra cited 50 correctly (Super 43). Model fallback made reachable on a hang (start-up check, 60 s skip of a failed default model) | Claude session |
