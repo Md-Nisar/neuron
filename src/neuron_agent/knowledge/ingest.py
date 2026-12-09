@@ -287,6 +287,7 @@ class Ingestor:
             data = await self.blobs.get(row["blob_key"], row["sha256"])
         with _stage("parse"):
             parsed = await parse_document(data, row["mime_type"], self.limits, self.parsers)
+        with _stage("chunk"):
             chunks = chunk_document(parsed, self.chunk_max_tokens)
             if not chunks:
                 raise _RefusedError("no_text")
