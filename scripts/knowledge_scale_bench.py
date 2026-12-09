@@ -13,11 +13,15 @@ a throwaway pgvector database; never point it at a database holding real documen
     uv run --with numpy python -m scripts.knowledge_scale_bench load 100000
     uv run --with numpy python -m scripts.knowledge_scale_bench index
     uv run --with numpy python -m scripts.knowledge_scale_bench bench > figures.json
+    uv run --with numpy python -m scripts.knowledge_scale_bench sweep > sweep.json
 
-`load N` grows the corpus to N chunks: a small base (2,000 chunks, the exact path), a mid base
-(20,000, HNSW filtered to a fraction of the table) and a big base (the rest), each owned by a
-different user. `index` drops and rebuilds the HNSW index through `run_setup`, as an upgrade
-does. Vectors are 1,024-dimensional, clustered by topic around a shared direction; text is
+`load N` grows the corpus to N chunks: a small base (2,000 chunks, the exact path), an edge base
+(10,000, the exact path at `knowledge_exact_scan_max_chunks`), a mid base (20,000, HNSW filtered
+to a fraction of the table) and a big base (the rest), each owned by a different user. `index`
+drops and rebuilds the HNSW index through `run_setup`, as an upgrade does. `sweep` (RAG-14.02)
+adds recall@10 and latency at each `hnsw.ef_search`, hybrid searches with 8 and 32 in flight for
+a small (mid) and a large (big) allowed set, the edge base's exact scan, and table and index
+sizes. Vectors are 1,024-dimensional, clustered by topic around a shared direction; text is
 Zipf-distributed English-like words. Both are synthetic: real embeddings and prose differ.
 """
 
@@ -43,6 +47,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
 from neuron_agent.config.settings import Settings
+from neuron_agent.knowledge import retrieval
 from neuron_agent.knowledge.providers import EmbeddingProvider
 from neuron_agent.knowledge.retrieval import Retriever
 from neuron_agent.persistence.migrations import KnowledgeProfile, run_setup
@@ -51,9 +56,12 @@ DIMS = 1024
 CHUNKS_PER_DOC = 50
 WORDS_PER_CHUNK = 300  # about 400 tokens, the default chunk size
 TOPICS = 2_000
-BASES = {"small": 2_000, "mid": 20_000}  # "big" takes the rest
+BASES = {"small": 2_000, "edge": 10_000, "mid": 20_000}  # "big" takes the rest
 QUERIES = 40
 CONCURRENCY = 8
+EF_SEARCH = (40, 100, 200, 400)
+DEFAULT_EF = "'hnsw.ef_search', '100'"  # as retrieval._ANN_SETTINGS sets it
+IN_FLIGHT = (8, 32)
 HEAD = (
     "the of and to a in is that for it as was with be by on not he this are or his from at which"
     " but have an they you were her she there been one all we their has would when if so no will"
@@ -238,7 +246,10 @@ def _summary(times: list[float]) -> dict[str, float]:
     return {"p50_ms": _pct(times, 0.5), "p95_ms": _pct(times, 0.95), "max_ms": _pct(times, 1.0)}
 
 
-async def bench() -> None:
+async def _open(
+    pool_size: int,
+) -> tuple[Retriever, Retriever, Retriever, AsyncConnectionPool[Any], Any]:
+    """The app's retriever, ones that always take the exact scan or HNSW, the pool, the queries."""
     queries = _Queries()
     model = EmbeddingProvider(
         queries, queries, dimensions=DIMS, locality="hosted", batch_size=1, max_retries=0
@@ -253,26 +264,71 @@ async def bench() -> None:
     exact_settings = settings.model_copy(update={"knowledge_exact_scan_max_chunks": 10_000_000})
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
         os.environ["BENCH_APP_DSN"],
-        min_size=CONCURRENCY,
-        max_size=CONCURRENCY,
+        min_size=pool_size,
+        max_size=pool_size,
         open=False,
         kwargs={"row_factory": psycopg.rows.dict_row, "autocommit": True},
     )
     await pool.open()
     retriever = Retriever(settings, lambda: pool, model)
     exact = Retriever(exact_settings, lambda: pool, model)
+    hnsw_settings = settings.model_copy(update={"knowledge_exact_scan_max_chunks": 0})
+    hnsw = Retriever(hnsw_settings, lambda: pool, model)
     with psycopg.connect(os.environ["BENCH_SUPER_DSN"]) as conn:
         total = conn.execute("SELECT count(*) FROM knowledge.embeddings").fetchone()
-        sets = {name: _queries(conn, name) for name in ("small", "mid", "big")}
+        sets = {name: _queries(conn, name) for name in ("small", "edge", "mid", "big")}
     for qs in sets.values():
         queries.by_text.update(qs)
-    common = ["the"] * QUERIES  # the worst full-text case
-    figures: dict[str, Any] = {"chunks": total[0] if total else 0, "bases": {}}
+    return retriever, exact, hnsw, pool, (total[0] if total else 0, sets)
 
-    async def run(r: Retriever, who: str, text: str, mode: str) -> tuple[float, Any]:
-        started = time.perf_counter()
-        result = await r.search(owner(who), text, k=10, mode=mode)  # type: ignore[arg-type]
-        return time.perf_counter() - started, result
+
+async def run(r: Retriever, who: str, text: str, mode: str) -> tuple[float, Any]:
+    started = time.perf_counter()
+    result = await r.search(owner(who), text, k=10, mode=mode)  # type: ignore[arg-type]
+    return time.perf_counter() - started, result
+
+
+async def _recall(
+    r: Retriever,
+    exact: Retriever,
+    name: str,
+    qs: list[Any],
+    truths: dict[tuple[str, str], set[Any]],
+) -> tuple[float, list[float]]:
+    """Mean recall@10 of `r`'s dense search against the exact scan, and `r`'s dense times.
+    `truths` keeps each query's exact top 10, which does not depend on `ef_search`."""
+    recalls, times = [], []
+    for text, _ in qs:
+        elapsed, result = await run(r, name, text, "dense")
+        times.append(elapsed)
+        if (name, text) not in truths:
+            _, truth = await run(exact, name, text, "dense")
+            truths[name, text] = {p.chunk_id for p in truth.passages}
+        want = truths[name, text]
+        recalls.append(len(want & {p.chunk_id for p in result.passages}) / len(want))
+    return round(statistics.mean(recalls), 3), times
+
+
+async def _in_flight(r: Retriever, name: str, qs: list[Any], width: int) -> dict[str, Any]:
+    """Hybrid searches over one allowed set, `width` at a time, each query four times."""
+    gate = asyncio.Semaphore(width)
+    times: list[float] = []
+
+    async def one(text: str) -> None:
+        async with gate:
+            times.append((await run(r, name, text, "hybrid"))[0])
+
+    started = time.perf_counter()
+    await asyncio.gather(*(one(text) for text, _ in qs * 4))
+    wall = time.perf_counter() - started
+    return {"searches": len(times), "per_second": round(len(times) / wall, 1), **_summary(times)}
+
+
+async def bench() -> None:
+    retriever, exact, _, pool, (total, sets) = await _open(CONCURRENCY)
+    sets = {name: qs for name, qs in sets.items() if name != "edge"}
+    common = ["the"] * QUERIES  # the worst full-text case
+    figures: dict[str, Any] = {"chunks": total, "bases": {}}
 
     for name, qs in sets.items():
         await run(retriever, name, qs[0][0], "hybrid")  # warm the cache
@@ -320,6 +376,59 @@ async def bench() -> None:
     print(json.dumps(figures, indent=2))
 
 
+_SIZES = (
+    "SELECT c.relname, pg_relation_size(c.oid) FROM pg_class c"
+    " JOIN pg_namespace n ON n.oid = c.relnamespace"
+    " WHERE n.nspname = 'knowledge' AND c.relkind IN ('r', 'i', 't')"
+    " AND pg_relation_size(c.oid) > 100 * 1024 * 1024 ORDER BY 2 DESC"
+)
+
+
+async def sweep() -> None:
+    """RAG-14.02: ef_search, searches in flight, the exact-scan threshold, and sizes."""
+    retriever, exact, hnsw, pool, (total, sets) = await _open(max(IN_FLIGHT))
+    figures: dict[str, Any] = {"chunks": total, "ef_search": {}, "in_flight": {}}
+    for name, qs in sets.items():
+        await run(retriever, name, qs[0][0], "hybrid")  # warm the cache
+    truths: dict[tuple[str, str], set[Any]] = {}
+    default = retrieval._ANN_SETTINGS
+    if DEFAULT_EF not in default:
+        raise SystemExit("retrieval no longer sets hnsw.ef_search to 100; update the sweep")
+    try:
+        for ef in EF_SEARCH:
+            retrieval._ANN_SETTINGS = default.replace(DEFAULT_EF, f"'hnsw.ef_search', '{ef}'")
+            row: dict[str, Any] = {}
+            for name in ("edge", "mid", "big"):
+                recall, times = await _recall(hnsw, exact, name, sets[name], truths)
+                hybrid = [(await run(hnsw, name, text, "hybrid"))[0] for text, _ in sets[name]]
+                row[name] = {
+                    "recall_at_10": recall,
+                    "dense": _summary(times),
+                    "hybrid": _summary(hybrid),
+                }
+            figures["ef_search"][ef] = row
+            print(f"ef_search {ef}: {json.dumps(row)}", file=sys.stderr)
+    finally:
+        retrieval._ANN_SETTINGS = default
+    # The exact path at the threshold, against the default search.
+    exact_times = [(await run(retriever, "edge", text, "dense"))[0] for text, _ in sets["edge"]]
+    figures["edge_exact_dense"] = _summary(exact_times)
+    figures["edge_exact_hybrid"] = _summary(
+        [(await run(retriever, "edge", text, "hybrid"))[0] for text, _ in sets["edge"]]
+    )
+    for width in IN_FLIGHT:
+        figures["in_flight"][width] = {
+            name: await _in_flight(retriever, name, sets[name], width) for name in ("mid", "big")
+        }
+        print(f"in flight {width}: {json.dumps(figures['in_flight'][width])}", file=sys.stderr)
+    await pool.close()
+    with psycopg.connect(os.environ["BENCH_SUPER_DSN"]) as conn:
+        figures["relation_bytes"] = dict(conn.execute(_SIZES).fetchall())
+        size = conn.execute("SELECT pg_database_size(current_database())").fetchone()
+        figures["database_bytes"] = size[0] if size else 0
+    print(json.dumps(figures, indent=2))
+
+
 def main() -> None:
     # The app's log and audit lines go to stderr, so `bench > figures.json` is valid JSON.
     structlog.configure(logger_factory=structlog.PrintLoggerFactory(sys.stderr))
@@ -332,6 +441,8 @@ def main() -> None:
         asyncio.run(index())
     elif command == "bench":
         asyncio.run(bench())
+    elif command == "sweep":
+        asyncio.run(sweep())
 
 
 if __name__ == "__main__":
