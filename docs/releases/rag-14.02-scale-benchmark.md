@@ -112,7 +112,7 @@ The 2026-11-18 run, with 8 in flight across its three bases at 300k: 19.7/s, p95
 
 1. **HNSW recall on the large base falls with size at the default `ef_search`:** 0.975 at 78k,
    0.94 at 278k and 0.73 at 978k. At 400 it is 0.95, with no measurable cost in latency, alone
-   or under load. Raising the default to 400 is the recommended change (see "Decisions").
+   or under load. The default is now 400 (see "Decisions").
 2. **Filtered HNSW over about 1% of the table tops out at 0.79 recall**, whatever `ef_search` is.
    It is 0.998 at 2%. The 10,000-chunk exact threshold keeps such sets on the exact path
    (p95 176 ms dense), so it still fits and should not be lowered. Raising it to 20,000 would
@@ -150,8 +150,8 @@ a hosted deployment with real embeddings.
 
 ## Decisions
 
-- **`ef_search` default:** for the owner. The recommendation is 400 (recall 0.73 to 0.95 at 1M
-  on a large set, no measured p95 cost).
+- **`ef_search` default: 400** (owner, 2026-12-09; it was 100). The reason: recall 0.73 to
+  0.95 at 1M on a large set, with no measured p95 cost.
   - The existing retrieval eval is the check, but its corpora are under the exact-scan
     threshold, so it never reaches HNSW. It shows only that nothing else changes.
 - **5M chunks:** deferred (owner, 2026-12-09). It needs about 100 GB of disk and about 32 GB of
