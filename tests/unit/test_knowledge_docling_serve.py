@@ -399,8 +399,9 @@ async def test_one_deadline_covers_both_passes() -> None:
         await anyio.sleep(0.3)
         return httpx2.Response(200, content=_scan(12, 1))
 
+    parser = _parser(handler, timeout=0.5)
     with pytest.raises(ParseError, match="parser_timeout"):
-        await _parser(handler, timeout=0.5).parse(b"%PDF", PDF, _LIMITS)
+        await parser.parse(b"%PDF", PDF, _LIMITS)
     first, second = (float(_form(request, "document_timeout")) for request in seen)
     assert first == pytest.approx(0.45, abs=0.02)
     assert second < first - 0.25
@@ -414,6 +415,7 @@ def test_the_ocr_setting_is_one_of_two_values() -> None:
 
 async def test_a_reply_past_the_caps_is_refused_before_an_ocr_pass() -> None:
     seen, handler = _recording(_scan(12, 1))
+    parser, limits = _parser(handler), Limits(50_000_000, 10, 50_000)
     with pytest.raises(ParseError, match="too_many_pages"):
-        await _parser(handler).parse(b"%PDF", PDF, Limits(50_000_000, 10, 50_000))
+        await parser.parse(b"%PDF", PDF, limits)
     assert len(seen) == 1
