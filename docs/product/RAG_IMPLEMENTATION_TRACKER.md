@@ -553,7 +553,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-14.01 | Latency and cost profile per answer | 6 | P1 | Done | #662 | #666 | `docs/releases/rag-14.01-latency-cost-profile.md` (213 answers, 2026-11-28); `tests/unit/test_knowledge_profile.py`, stage-span and citation-span tests. Budget agreed by the owner (2026-11-30) |
 | RAG-14.02 | Scale benchmark for vectors and filtered search | 6 | P1 | Partial | #663 | — | `docs/releases/rag-14.02-scale-benchmark.md` (1M, 2026-12-09); `tests/unit/test_knowledge_scale_bench.py`. 5M deferred (owner); `ef_search` 400 (owner), `test_the_hnsw_search_runs_with_ef_search_400_in_its_transaction_only` |
 | RAG-14.03 | Ingestion throughput with the real parser and embeddings | 6 | P1 | Done | #664 | #747, #748 | `docs/releases/rag-14.03-ingestion-throughput.md` (2026-12-09): rate, per-stage time, provider and limits; limiting stage named (parse). `tests/unit/test_knowledge_ingest_bench.py`; `chunk` stage span in `test_an_ingestion_has_a_span_per_stage_and_leaks_no_text` |
-| RAG-14.04 | Capacity model and scaling design | 6 | P1 | Partial | #665 | PR pending | `docs/operations/knowledge-capacity.md`; awaiting owner acceptance |
+| RAG-14.04 | Capacity model and scaling design | 6 | P1 | Partial | #665 | #749 | `docs/operations/knowledge-capacity.md`; awaiting owner acceptance |
 | RAG-14.05 | Retrieval hot-path tuning | 6 | P2 | Pending | — | — | — |
 | RAG-14.06 | Ingestion scaling | 6 | P2 | Pending | — | — | — |
 
