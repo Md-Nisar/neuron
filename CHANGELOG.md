@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Security: the runtime image upgrades OpenSSL (`libssl3t64`, `openssl`, `openssl-provider-legacy`) to Debian's fixed 3.5.10-1~deb13u1 (CVE-2026-107494 and CVE-2026-124709, both HIGH, denial of service in QUIC) until the pinned base digest ships it. `image-publish` had failed its scan on them since 2026-11-23, so no image was published from `main` and the weekly rescan kept failing on the last one (#676). Pull requests that can change the image now get the same Trivy scan in `docker-build`, so a fixable HIGH or CRITICAL finding shows before the merge.
+Security: the runtime image upgrades OpenSSL (`libssl3t64`, `openssl`, `openssl-provider-legacy`) to Debian's fixed 3.5.10-1~deb13u1 (CVE-2026-107494 and CVE-2026-124709, both HIGH, denial of service in QUIC), and glibc (`libc6`, `libc-bin`) to 2.41-12+deb13u6 (CVE-2026-136270, HIGH), until the pinned base digest ships them. `image-publish` had failed its scan on them since 2026-11-23, so no image was published from `main` and the weekly rescan kept failing on the last one (#676). Pull requests that can change the image now get the same Trivy scan in `docker-build`, so a fixable HIGH or CRITICAL finding shows before the merge.
 
 CI installs only what the lockfiles pin, without dependencies' install scripts (#726): every `uv sync` and `uv run` in the workflows passes `--locked`, every `npm ci` passes `--ignore-scripts`, and Playwright installs its browser from the locked package instead of `npx`. `tests/unit/test_workflows.py` fails a workflow that drops any of these.
 
