@@ -99,7 +99,20 @@ The access-control (5) and injection (4) cases all passed.
 Not cited correctly: 048, 075, 090, 092, 099, 107, 113 and 155. False refusals and
 hallucinations did not rise.
 
-**Status: Partial.**
+**Status: Deferred (owner, 2026-12-09).**
 - AC1 (the grader) is met.
 - AC3 (no rise in false refusals or hallucinations) is met.
 - AC2 (every unanswerable case passes) is not met, because of 025, 028 and 029.
+
+## Known limits
+
+The owner deferred the story on 2026-12-09 rather than try another prompt change;
+#707 is closed as not planned. Prompt version 5 stays. Until it is reopened:
+
+- `unanswerable-025`, `-028` and `-029` fail on every run: the agent answers from a
+  cited passage near the question instead of correcting its false premise.
+- `unanswerable-019` and `-035` pass on some runs and fail on others.
+- The other 31 unanswerable cases, and the six with a `correction`, pass.
+
+Reopen it with a change that passes these three cases without raising false refusals
+or hallucinations on the answerable set.
