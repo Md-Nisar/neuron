@@ -59,9 +59,9 @@ Definition of Done in the backlog is met. Do not change unrelated features.
 | RAG-E10 | External knowledge sources | 3 | v1.3.0 (proposed) | 5 | 3 | 0 | 0 | 2 | — (v1.3.0 release) |
 | RAG-E11 | Specialised knowledge tools | 4 | v1.4.0 (proposed) | 5 | 1 | 0 | 0 | 4 | None picked |
 | RAG-E12 | Platform and scale | 5 | later | 5 | 0 | 0 | 0 | 5 | — (evidence-gated) |
-| RAG-E13 | Advanced retrieval | 7 | later (approved) | 8 | 2 | 1 | 0 | 2 | RAG-13.08 AC2 (open); multi-hop: RAG-11.05 |
+| RAG-E13 | Advanced retrieval | 7 | later (approved) | 8 | 2 | 0 | 0 | 3 | RAG-13.08 deferred; multi-hop: RAG-11.05 |
 | RAG-E14 | Optimisation, system design and scale | 6 | later (approved) | 6 | 4 | 0 | 0 | 2 | RAG-14.05 only if a search stage is over budget; RAG-14.02 5M deferred |
-| **Total** | | | | **70** | **51** | **1** | **0** | **15** | **RAG-11.05 for multi-hop (owner and ADR first)** |
+| **Total** | | | | **70** | **51** | **0** | **0** | **16** | **RAG-11.05 for multi-hop (owner and ADR first)** |
 
 v1.1.0 scope (E00–E08): 33 stories, 33 done. v1.1.0 released 2026-11-10.
 v1.2.0 scope (E09): 8 stories, 8 done. v1.2.0 released 2026-11-13 from `97072d8`.
@@ -459,7 +459,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 ### RAG-E13 Advanced retrieval
 
-- **Stories:** 7 total · 2 done · 0 in progress · 0 blocked · 2 pending · 3 dropped
+- **Stories:** 8 total · 2 done · 0 in progress · 0 blocked · 3 pending (RAG-13.08 deferred) · 3 dropped
 - **Implemented functionality:** RAG-13.01, the hard-question eval set: 72 cases in `tests/fixtures/knowledge/hard/` (15 multi-hop, 12 comparison, 10 synthesis, 15 follow-up, 10 vocabulary mismatch, 10 unanswerable), selected from MuSiQue, 2WikiMultihopQA, FRAMES, MTRAG and ClapNQ by `scripts/build_hard_eval.py` with a fixed seed, over 628 documents in their own corpus. `tests/unit/test_knowledge_hard_cases.py` checks counts, sources, quotes, turns, withheld evidence and licences.
 - **Outstanding work:** all. Approved by the owner 2026-11-27; issues exist for the measurement stories only, the gated ones get an issue when their trigger is measured.
 - **Blockers and decisions:** measurement first. RAG-13.03 to RAG-13.06 each start only if RAG-13.02 measures the failure they address, and ship only on the gain their acceptance criteria name.
@@ -468,6 +468,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 - **RAG-13.07 (Dropped, #674, 2026-11-30):** added by the owner for the 19 abstention failures in RAG-13.02, and dropped on its own failure study: 15 of them came from five flawed cases (two "unanswerable" cases the corpus answers, three whose evidence does not support the label), where the agent was right. The hard set is now 1.1.0 with those five `retired`; re-scored, abstention fails 4 runs of 198, each once. The correction is in `docs/releases/rag-13.02-hard-question-baseline.md`.
 - **RAG-13.06 (Dropped, 2026-11-30):** reading the answers first showed the grader marked right answers wrong ("6 (Boston)", "20% of the company.", dates in one format). Hard set 1.2.0 grades them fairly; a new baseline (71 runs) has synthesis 0.966 correct, so there is nothing for it to fix.
 - **Multi-hop search-rule experiment (2026-11-30, owner-approved):** a prompt rule to search for what a passage names, instead of answering after two searches, gained two correct runs of 42 (0.548 to 0.595, within trial variation) and pushed input tokens p95 to 40.2k, over the 30k budget. Not shipped; recorded in `docs/releases/rag-13.02-hard-question-baseline.md`.
+- **RAG-13.08 (Deferred, 2026-12-09):** added by the owner for Ultra's missed abstentions. Dataset 2.1.0 and the `corrects_premise` grader (AC1) and the answerable check (AC3: cited correctly 0.957, false refusal 0.0, hallucination 0.032) are met. AC2 is not: `unanswerable-025`, `-028` and `-029` fail repeatably, each a cited near miss, and prompt version 6 made it worse. The owner deferred it rather than try another prompt change; #707 is closed as not planned and the known limits are in `docs/releases/rag-13.08-false-premise.md`.
 - **Next recommended story:** none in RAG-E13. Multi-hop (0.548 correct; the second hop is not found) is the one real failure left, which is RAG-11.05's case: a subgraph, so it needs the owner and an ADR first. RAG-13.03 and RAG-13.05 stay not started.
 
 ### RAG-E14 Optimisation, system design and scale
@@ -550,7 +551,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-13.05 | Contextual chunk enrichment | 6 | P2 | Pending | — | — | — |
 | RAG-13.06 | Context assembly for synthesis | 6 | P2 | Dropped | — | — | Its trigger was the grader: on hard set 1.2.0, synthesis is 28 of 29 correct (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction 2; `tests/unit/test_knowledge_hard_cases.py`) |
 | RAG-13.07 | Abstention calibration | 6 | P1 | Dropped | #674 | — | Its failure study found 15 of the 19 failures were five flawed cases; hard set 1.1.0 retires them (`tests/unit/test_knowledge_hard_cases.py`); re-scored, 4 abstention failures of 198 runs (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction) |
-| RAG-13.08 | Cited corrections for false-premise questions | 6 | P1 | Partial | #707 | — | Dataset 2.1.0 and `corrects_premise` (`tests/unit/test_retrieval_metrics.py`, `tests/unit/test_knowledge_cases.py`); prompt version 6 dropped (8 of 27 failed vs 2 of 19 on version 5). AC1 met; AC3 met (2026-12-09: cited correctly 0.957 on 186 of 188, false refusal 0.0, hallucination 0.032); AC2 not met (all 36 unanswerable answered: `unanswerable-025`, `-028`, `-029` fail repeatably, each a cited near miss). `docs/releases/rag-13.08-false-premise.md` |
+| RAG-13.08 | Cited corrections for false-premise questions | 6 | P1 | Deferred | #707 | — | Dataset 2.1.0 and `corrects_premise` (`tests/unit/test_retrieval_metrics.py`, `tests/unit/test_knowledge_cases.py`); prompt version 6 dropped (8 of 27 failed vs 2 of 19 on version 5). AC1 met; AC3 met (2026-12-09: cited correctly 0.957 on 186 of 188, false refusal 0.0, hallucination 0.032); AC2 not met (all 36 unanswerable answered: `unanswerable-025`, `-028`, `-029` fail repeatably, each a cited near miss). `docs/releases/rag-13.08-false-premise.md` |
 | RAG-14.01 | Latency and cost profile per answer | 6 | P1 | Done | #662 | #666 | `docs/releases/rag-14.01-latency-cost-profile.md` (213 answers, 2026-11-28); `tests/unit/test_knowledge_profile.py`, stage-span and citation-span tests. Budget agreed by the owner (2026-11-30) |
 | RAG-14.02 | Scale benchmark for vectors and filtered search | 6 | P1 | Deferred (1M done) | #663 | #744, #745 | `docs/releases/rag-14.02-scale-benchmark.md` (1M, 2026-12-09); `tests/unit/test_knowledge_scale_bench.py`. 5M deferred (owner); `ef_search` 400 (owner), `test_the_hnsw_search_runs_with_ef_search_400_in_its_transaction_only` |
 | RAG-14.03 | Ingestion throughput with the real parser and embeddings | 6 | P1 | Done | #664 | #747, #748 | `docs/releases/rag-14.03-ingestion-throughput.md` (2026-12-09): rate, per-stage time, provider and limits; limiting stage named (parse). `tests/unit/test_knowledge_ingest_bench.py`; `chunk` stage span in `test_an_ingestion_has_a_span_per_stage_and_leaks_no_text` |
@@ -562,6 +563,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-09 | RAG-13.08 deferred by the owner: AC1 and AC3 met, AC2 not (`unanswerable-025`, `-028`, `-029` fail repeatably). #707 closed as not planned; the three cases are recorded as known limits in `docs/releases/rag-13.08-false-premise.md`. Counted as pending; no RAG story is in progress. | Claude session |
 | 2026-12-09 | RAG-14.02 deferred by the owner: 1M measured and recorded, AC2 (RAG-12.04 trigger) and AC3 (`ef_search` 400) met; the 5M run needs a larger host. #663 closed as not planned, to reopen when one is available. Counted as pending. | Claude session |
 | 2026-12-09 | Tracker synced against `main` (`59d8a26`) and the `rag` issues after #749 and #751: RAG-14.04 and RAG-14.06 Done (#665, #750 closed). Open: RAG-13.08 (#707) and RAG-14.02 (#663) Partial; RAG-10.03 and RAG-10.04 deferred. The E14 section's stale "implemented" and "outstanding" lines rewritten. | Claude session |
 | 2026-12-09 | RAG-14.06 (#750) Done: PDFs parsed without OCR unless over a tenth of the pages have no text; RAG-14.03's run repeated at 29.8 pages a minute (was 20.0), no job lost or duplicated. Issue #750 created (the gated story's trigger was measured in RAG-14.03). | Claude session |
