@@ -2207,6 +2207,9 @@ assistant to say so and show me the passage, not just say the documents do not h
 - [x] Live comparison (`docs/releases/rag-13.08-false-premise.md`). Two cases still fail on
   version 5: `unanswerable-025` (a real miss) and `-029` (a cited "no penalty" answer to a
   premise the documents do not contradict in words).
+- [x] Full run on version 5 (2026-12-09): 33 of 36 unanswerable pass; `unanswerable-025`,
+  `-028` and `-029` fail repeatably, each citing a nearby passage. Answerable: cited correctly
+  0.957, false refusal 0.0, hallucination 0.032. AC2 is not met.
 
 **Changes.** Prompt, the knowledge dataset and the eval's grading. API: none.
 
