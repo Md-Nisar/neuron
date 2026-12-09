@@ -62,6 +62,7 @@ CONCURRENCY = 8
 EF_SEARCH = (40, 100, 200, 400)
 DEFAULT_EF = "'hnsw.ef_search', '100'"  # as retrieval._ANN_SETTINGS sets it
 IN_FLIGHT = (8, 32)
+SHARED_ROLES = tuple(f"bench-role-{i:02d}" for i in range(50))  # mid and big are shared to all
 HEAD = (
     "the of and to a in is that for it as was with be by on not he this are or his from at which"
     " but have an they you were her she there been one all we their has would when if so no will"
@@ -282,9 +283,11 @@ async def _open(
     return retriever, exact, hnsw, pool, (total[0] if total else 0, sets)
 
 
-async def run(r: Retriever, who: str, text: str, mode: str) -> tuple[float, Any]:
+async def run(
+    r: Retriever, who: str, text: str, mode: str, roles: frozenset[str] = frozenset()
+) -> tuple[float, Any]:
     started = time.perf_counter()
-    result = await r.search(owner(who), text, k=10, mode=mode)  # type: ignore[arg-type]
+    result = await r.search(owner(who), text, k=10, mode=mode, roles=roles)  # type: ignore[arg-type]
     return time.perf_counter() - started, result
 
 
@@ -309,14 +312,16 @@ async def _recall(
     return round(statistics.mean(recalls), 3), times
 
 
-async def _in_flight(r: Retriever, name: str, qs: list[Any], width: int) -> dict[str, Any]:
+async def _in_flight(
+    r: Retriever, name: str, qs: list[Any], width: int, roles: frozenset[str] = frozenset()
+) -> dict[str, Any]:
     """Hybrid searches over one allowed set, `width` at a time, each query four times."""
     gate = asyncio.Semaphore(width)
     times: list[float] = []
 
     async def one(text: str) -> None:
         async with gate:
-            times.append((await run(r, name, text, "hybrid"))[0])
+            times.append((await run(r, name, text, "hybrid", roles))[0])
 
     started = time.perf_counter()
     await asyncio.gather(*(one(text) for text, _ in qs * 4))
@@ -416,10 +421,24 @@ async def sweep() -> None:
     figures["edge_exact_hybrid"] = _summary(
         [(await run(retriever, "edge", text, "hybrid"))[0] for text, _ in sets["edge"]]
     )
+    # A reader holding one of the SHARED_ROLES roles reads mid and big through role grants.
+    with psycopg.connect(os.environ["BENCH_SUPER_DSN"]) as conn:
+        for name in ("mid", "big"):
+            for role in SHARED_ROLES:
+                conn.execute(
+                    "INSERT INTO knowledge.grants (kb_id, subject_type, subject, access,"
+                    " granted_by) VALUES (%s, 'role', %s, 'read', %s) ON CONFLICT DO NOTHING",
+                    (kb_id(name), role, owner(name)),
+                )
+    reader = frozenset({SHARED_ROLES[7]})
+    shared = sets["mid"][: QUERIES // 2] + sets["big"][: QUERIES // 2]
     for width in IN_FLIGHT:
         figures["in_flight"][width] = {
             name: await _in_flight(retriever, name, sets[name], width) for name in ("mid", "big")
         }
+        figures["in_flight"][width]["shared_by_role"] = await _in_flight(
+            retriever, "reader", shared, width, reader
+        )
         print(f"in flight {width}: {json.dumps(figures['in_flight'][width])}", file=sys.stderr)
     await pool.close()
     with psycopg.connect(os.environ["BENCH_SUPER_DSN"]) as conn:
