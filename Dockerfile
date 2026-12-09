@@ -35,7 +35,7 @@ WORKDIR /app
 # Upgrade only those packages; remove each once the base digest ships its fixed version.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends --only-upgrade \
-        zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy \
+        libssl3t64 libzstd1 openssl openssl-provider-legacy zlib1g \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
