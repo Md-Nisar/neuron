@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Observability: ingestion times chunking as its own stage, `neuron.knowledge.ingest.chunk`, instead of inside `parse` (RAG-14.03), so `no_text` and `too_many_chunks` now count under the `chunk` stage. `scripts/knowledge_ingest_bench.py` uploads PDF and DOCX files through the knowledge service, runs the real worker, and reports pages a minute, time per stage, queue wait and the limiting stage.
+
 Search: HNSW searches run with `hnsw.ef_search` 400 instead of 100 (RAG-14.02, owner's decision). At one million synthetic chunks, recall@10 on a large allowed set rose from 0.73 to 0.95 with no measured p95 cost, alone or with 8 and 32 searches in flight. Bases under the 10,000-chunk exact-scan threshold, which is every current eval corpus, are unaffected.
 
 Eval: retrieval at one million chunks (RAG-14.02, partial). `scripts/knowledge_scale_bench.py sweep` measures recall@10 at `ef_search` 40 to 400, hybrid search with 8 and 32 in flight for small, large and role-shared allowed sets, the exact-scan threshold and sizes. At 1M on a 4-vCPU host: HNSW build 550 s; recall on a 978k-chunk set 0.73 at the default `ef_search` 100 and 0.95 at 400 with no measured p95 cost; the 10,000-chunk exact threshold still fits; p95 is over budget only under concurrency, outside the vector stage, so an external vector store (RAG-12.04) stays deferred. 5M chunks is deferred for want of disk (`docs/releases/rag-14.02-scale-benchmark.md`).

@@ -278,7 +278,8 @@ APP_OTEL_TRACES_SAMPLE_RATIO=1.0                             # head sampling for
     `neuron.knowledge.doc_id`, `neuron.knowledge.kb_id`, `neuron.knowledge.chunks` and
     `neuron.outcome` (`ready`, `failed`, `skipped`, or `retry` when the attempt is raised for
     the queue to retry), and a child span per stage, `neuron.knowledge.ingest.<stage>` (`policy`,
-    `fetch`, `parse`, `embed`, `write`) with `neuron.knowledge.ingest.stage`. A failed stage sets
+    `fetch`, `parse`, `chunk`, `embed`, `write`; `download` before `fetch` for a web page) with
+    `neuron.knowledge.ingest.stage`. A failed stage sets
     `error.type` to the document's stable error code (`parser_unavailable`, `no_text`,
     `embedding_provider_unavailable`, ...), or `ingest_failed` for an error without one. The worker
     exports only when `APP_OTEL_ENABLED=true`; give it its own `APP_OTEL_SERVICE_NAME` (for

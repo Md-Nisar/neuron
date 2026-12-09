@@ -249,7 +249,7 @@ async def test_an_ingestion_has_a_span_per_stage_and_leaks_no_text(
         assert await ingestor.ingest(doc) == "ready"
 
     spans = {s.name: s for s in exporter.get_finished_spans()}
-    stages = ("policy", "fetch", "parse", "embed", "write")
+    stages = ("policy", "fetch", "parse", "chunk", "embed", "write")
     assert set(spans) == {semconv.KNOWLEDGE_INGEST_SPAN} | {
         f"{semconv.KNOWLEDGE_INGEST_SPAN}.{stage}" for stage in stages
     }
