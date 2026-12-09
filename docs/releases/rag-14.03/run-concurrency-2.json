@@ -1,0 +1,53 @@
+{
+  "documents": 11,
+  "ready": 9,
+  "pages": 383,
+  "chunks": 1164,
+  "wall_s": 1149.2,
+  "pages_per_minute": 20.0,
+  "stage_total_s": {
+    "policy": 0.0,
+    "fetch": 0.0,
+    "parse": 1690.8,
+    "chunk": 0.0,
+    "embed": 89.3,
+    "write": 2.4
+  },
+  "stage_share": {
+    "policy": 0.0,
+    "fetch": 0.0,
+    "parse": 0.949,
+    "chunk": 0.0,
+    "embed": 0.05,
+    "write": 0.001
+  },
+  "parse_s_per_page": 4.41,
+  "embed_s_per_chunk": 0.077,
+  "queue_wait_s": {
+    "p50": 304.0,
+    "max": 796.5
+  },
+  "limiting_stage": "parse",
+  "upload_s": 0.1,
+  "settings": {
+    "worker_concurrency": 2,
+    "embedding": "nvidia:nvidia/nemotron-3.5-embed-1b",
+    "embedding_dimensions": 1024,
+    "embedding_batch_size": 1,
+    "chunk_max_tokens": 400,
+    "cpus": 4
+  },
+  "per_document": [
+    {"title": "lumora-employee-handbook-2027.docx", "status": "ready", "error_code": null, "pages": null, "chunks": 14, "queue_wait_s": 0.6, "ingest_s": 5.5, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 4.02, "chunk": 0.0, "embed": 1.39, "write": 0.04}},
+    {"title": "nist-sp-800-61r3.pdf", "status": "ready", "error_code": null, "pages": 48, "chunks": 148, "queue_wait_s": 574.6, "ingest_s": 221.9, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 210.16, "chunk": 0.0, "embed": 11.42, "write": 0.3}},
+    {"title": "nist-ai-100-1.pdf", "status": "failed", "error_code": "embedding_provider_rejected", "pages": null, "chunks": 127, "queue_wait_s": 5.5, "ingest_s": 167.0, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 164.79, "chunk": 0.0, "embed": 2.15, "write": 0.0}},
+    {"title": "nist-sp-800-207.pdf", "status": "ready", "error_code": null, "pages": 59, "chunks": 179, "queue_wait_s": 304.9, "ingest_s": 176.7, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 162.19, "chunk": 0.0, "embed": 14.13, "write": 0.36}},
+    {"title": "larkspur-handbook.docx", "status": "ready", "error_code": null, "pages": null, "chunks": 5, "queue_wait_s": 0.6, "ingest_s": 4.9, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 4.02, "chunk": 0.0, "embed": 0.77, "write": 0.02}},
+    {"title": "nist-sp-800-190.pdf", "status": "ready", "error_code": null, "pages": 63, "chunks": 188, "queue_wait_s": 304.0, "ingest_s": 270.6, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 256.22, "chunk": 0.0, "embed": 13.99, "write": 0.36}},
+    {"title": "nist-cswp-29.pdf", "status": "ready", "error_code": null, "pages": 32, "chunks": 91, "queue_wait_s": 172.4, "ingest_s": 131.6, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 124.73, "chunk": 0.0, "embed": 6.69, "write": 0.15}},
+    {"title": "nist-sp-800-63b.pdf", "status": "ready", "error_code": null, "pages": 80, "chunks": 241, "queue_wait_s": 654.9, "ingest_s": 445.4, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 426.97, "chunk": 0.0, "embed": 17.89, "write": 0.48}},
+    {"title": "nist-ai-600-1.pdf", "status": "failed", "error_code": "embedding_provider_rejected", "pages": null, "chunks": 178, "queue_wait_s": 6.1, "ingest_s": 298.8, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 290.23, "chunk": 0.0, "embed": 8.53, "write": 0.0}},
+    {"title": "nist-sp-800-218.pdf", "status": "ready", "error_code": null, "pages": 36, "chunks": 115, "queue_wait_s": 481.6, "ingest_s": 173.4, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 164.14, "chunk": 0.01, "embed": 8.86, "write": 0.32}},
+    {"title": "nist-sp-800-88r1.pdf", "status": "ready", "error_code": null, "pages": 65, "chunks": 183, "queue_wait_s": 796.5, "ingest_s": 352.9, "stages_s": {"policy": 0.0, "fetch": 0.0, "parse": 338.33, "chunk": 0.0, "embed": 14.17, "write": 0.36}}
+  ]
+}

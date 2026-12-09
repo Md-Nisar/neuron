@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Eval: ingestion throughput with docling-serve and real embeddings (RAG-14.03). `scripts/knowledge_ingest_bench.py` uploads PDF and DOCX files through the knowledge service and runs the real worker. On 4 vCPUs with docling-serve 1.38.2 and NVIDIA's trial embeddings: about 21 to 26 pages a minute; parse is the limiting stage (92 to 95% of worker time), embedding 5 to 8%. NVIDIA's free tier refused two NIST papers by content screening (`embedding_provider_rejected`), and docling-serve peaked at 7.6 GB (`docs/releases/rag-14.03-ingestion-throughput.md`).
+
 Observability: ingestion times chunking as its own stage, `neuron.knowledge.ingest.chunk`, instead of inside `parse` (RAG-14.03), so `no_text` and `too_many_chunks` now count under the `chunk` stage. `scripts/knowledge_ingest_bench.py` uploads PDF and DOCX files through the knowledge service, runs the real worker, and reports pages a minute, time per stage, queue wait and the limiting stage.
 
 Search: HNSW searches run with `hnsw.ef_search` 400 instead of 100 (RAG-14.02, owner's decision). At one million synthetic chunks, recall@10 on a large allowed set rose from 0.73 to 0.95 with no measured p95 cost, alone or with 8 and 32 searches in flight. Bases under the 10,000-chunk exact-scan threshold, which is every current eval corpus, are unaffected.
