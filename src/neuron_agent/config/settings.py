@@ -312,6 +312,10 @@ class Settings(BaseSettings):
     knowledge_parser_max_response_bytes: int = Field(
         default=64_000_000, ge=1_000_000, le=512_000_000
     )
+    # OCR for PDFs (RAG-14.06): `if_needed` parses without it, about twice as fast, and parses
+    # again with it when over a tenth of the pages have no text (a scan); `always` OCRs every PDF,
+    # which also reads text inside figures.
+    knowledge_parser_ocr: Literal["if_needed", "always"] = "if_needed"
     knowledge_blob_backend: Literal["local", "s3"] = "local"
     knowledge_blob_root: str = Field(default="var/knowledge-blobs", min_length=1)
     knowledge_blob_local_allowed: bool = False

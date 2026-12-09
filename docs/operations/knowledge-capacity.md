@@ -15,6 +15,7 @@ RAG-14.03 (ingestion with the real parser) and RAG-09.06 (load on the reference 
   - **P:** `docs/releases/rag-14.01-latency-cost-profile.md`
   - **S:** `docs/releases/rag-14.02-scale-benchmark.md`
   - **I:** `docs/releases/rag-14.03-ingestion-throughput.md`
+  - **G:** `docs/releases/rag-14.06-ingestion-scaling.md`
   - **L:** `docs/releases/v1.2.0-gate/knowledge-load-baseline.json` and its `knowledge-load-steps/`
   - **Q:** `qa/retrieval_scale_benchmark.md`
   - **C:** a default in `config/settings.py`
@@ -39,6 +40,8 @@ production telemetry.
 | Search throughput, 1M chunks, Postgres only | 10–24 searches/s on 4 vCPUs | [M] S |
 | Page ingested: parse (docling-serve, CPU) | 2.6 s with 4 vCPUs to itself | [M] I |
 | Page ingested: whole pipeline | 21–26 pages a minute per 4-vCPU parser | [M] I |
+| Page ingested: whole pipeline, born-digital PDFs with OCR only if needed (the default since RAG-14.06) | about 39 pages a minute per 4-vCPU parser | [M] G |
+| Page ingested: parse, scanned PDF (full-page OCR) | about 15 s | [M] G |
 | Page → chunks | 3.0 chunks per page (400-token chunks) | [M] I (1,145 chunks / 383 pages) |
 | Chunk: embedding, one request stream | 0.075 s | [M] I |
 | Chunk: Postgres size, tables and indexes | about 11 KB | [M] Q, S |
@@ -69,7 +72,7 @@ production telemetry.
 | Answers in flight at peak | U × q × 17.5 s ÷ 3,600 | [E] from [M] P |
 | Searches a second at peak | U × q × 1.7 ÷ 3,600 | [E] from [M] P |
 | Input tokens an hour at peak | U × q × 8.2k | [E] from [M] P |
-| First ingestion of D pages | D ÷ (22 × parsers) minutes | [E] from [M] I |
+| First ingestion of D pages | D ÷ (22 × parsers) minutes; D ÷ (39 × parsers) for born-digital PDFs | [E] from [M] I, G |
 
 ### Three sizes [E]
 
@@ -85,6 +88,7 @@ production telemetry.
 | Searches a second | 0.14 | 1.4 | 14 |
 | Input tokens an hour | 2.5M | 25M | 246M |
 | First ingestion, 1 parser | 15 h | 6.3 days | 63 days |
+| First ingestion, 1 parser, born-digital PDFs (G) | 8.5 h | 3.6 days | 36 days |
 | First ingestion, 4 parsers | 3.8 h | 38 h | 16 days |
 | Within measured range? | yes | yes (1M measured) | **no**: 6M chunks; 5M was not run (S) |
 

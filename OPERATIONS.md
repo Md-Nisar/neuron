@@ -1104,7 +1104,7 @@ Symptoms: PDF and Office uploads stay in `parsing` and then fail; text and Markd
 | `error_code` | Meaning | Action |
 | --- | --- | --- |
 | `parser_unavailable` | docling-serve refused the connection or answered 408, 429, 502, 503 or 504; retried for about 13 minutes | Check the docling-serve service and its health endpoint, its memory (it loads models at start, about 2.5 minutes on 4 CPUs) and the internal network between it and the worker. |
-| `parser_timeout` | No answer within `APP_KNOWLEDGE_PARSER_TIMEOUT_SECONDS` (default 900); not retried | One large or complex document, or an overloaded parser. Look at its load; give it more CPU, or raise the timeout (`NeuronKnowledgeQueueStuck` is tied to twice the default). |
+| `parser_timeout` | No answer within `APP_KNOWLEDGE_PARSER_TIMEOUT_SECONDS` (default 900); not retried | One large or complex document, or an overloaded parser. A scanned PDF is parsed twice within this deadline (without OCR, then with it; `APP_KNOWLEDGE_PARSER_OCR`). Look at its load; give it more CPU, or raise the timeout (`NeuronKnowledgeQueueStuck` is tied to twice the default). |
 | `parser_not_configured` | `APP_KNOWLEDGE_PARSER_URL` is empty on the worker | Set it, or accept that PDF and Office files are refused. In the local stack: `COMPOSE_PROFILES=pdf` (README). |
 | `parser_failed`, `parser_output_invalid`, `parser_output_too_large` | The parser answered, but not with a usable document | A file problem in most cases; if every PDF fails, check the docling-serve version against the one pinned in the reference stack. |
 

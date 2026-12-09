@@ -128,7 +128,8 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_KNOWLEDGE_REINDEX_EMBEDDING_LOCALITY` | `hosted` \| `self_hosted` | `hosted` | Locality of target model. Refused if any live base is `self_hosted` only. |
 | `APP_KNOWLEDGE_PROCESSING_POLICY` | `allow_hosted` \| `self_hosted_only` | `allow_hosted` | Global egress policy. `self_hosted_only` forbids hosted embedding or reranking in staging/production. |
 | `APP_KNOWLEDGE_PARSER_URL` | string (URL) | `None` | Endpoint of `docling-serve` container on internal network. Must be `https` in production. |
-| `APP_KNOWLEDGE_PARSER_TIMEOUT_SECONDS` | integer (10–7200) | `900` | Total parsing deadline per file sent to `docling-serve`. |
+| `APP_KNOWLEDGE_PARSER_TIMEOUT_SECONDS` | integer (10–7200) | `900` | Total parsing deadline per file sent to `docling-serve`, both passes included when a PDF is parsed again with OCR. |
+| `APP_KNOWLEDGE_PARSER_OCR` | `if_needed` \| `always` | `if_needed` | OCR for PDFs. `if_needed` parses without OCR (about twice as fast) and again with it when over a tenth of the pages have no text, as in a scan. `always` OCRs every PDF, which also reads text inside figures. |
 | `APP_KNOWLEDGE_PARSE_MAX_BYTES` | integer | `50000000` | Maximum uploaded document file size (50 MB). |
 | `APP_KNOWLEDGE_PARSE_MAX_PAGES` | integer | `2000` | Maximum page count parsed from a single document. |
 | `APP_KNOWLEDGE_PARSE_MAX_PAGE_CHARS` | integer | `50000` | Maximum extracted characters allowed per page. |

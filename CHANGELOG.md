@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Knowledge: PDFs are parsed without OCR, and again with it only when over a tenth of their pages have no text, as in a scan (RAG-14.06). On RAG-14.03's run, ingestion went from 20.0 to 29.8 pages a minute with no job lost or duplicated. Text inside raster figures (1.2% of words) is no longer read; `APP_KNOWLEDGE_PARSER_OCR=always` restores OCR on every PDF. A scan takes about 16% longer. Record: `docs/releases/rag-14.06-ingestion-scaling.md`.
+
 Docs: Knowledge Engine capacity model and scaling design (RAG-14.04), `docs/operations/knowledge-capacity.md`. It takes the measured unit costs from RAG-14.01 to RAG-14.03, sizes three reference deployments (60k, 600k and 6M chunks), says for each component what limits it, which signal shows it and what to do next, and sets search and ingestion SLOs. Every number is marked measured or estimated. `ARCHITECTURE.md` links it from "Scaling".
 
 Eval: ingestion throughput with docling-serve and real embeddings (RAG-14.03). `scripts/knowledge_ingest_bench.py` uploads PDF and DOCX files through the knowledge service and runs the real worker. On 4 vCPUs with docling-serve 1.38.2 and NVIDIA's trial embeddings: about 21 to 26 pages a minute; parse is the limiting stage (92 to 95% of worker time), embedding 5 to 8%. NVIDIA's free tier refused two NIST papers by content screening (`embedding_provider_rejected`), and docling-serve peaked at 7.6 GB (`docs/releases/rag-14.03-ingestion-throughput.md`).

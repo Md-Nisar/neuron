@@ -46,6 +46,13 @@ _LENGTH = re.compile(r"\d{1,18}", re.ASCII)
 # retried, because a file that crashes the converter would crash it again.
 _RETRYABLE_STATUS = frozenset({408, 429, 502, 503, 504})
 _Coordinate = Annotated[float, Field(allow_inf_nan=False)]
+# Without OCR, a born-digital PDF keeps its text but a scan has none (RAG-14.06). Over a tenth of
+# the pages without text is a scan or part of one; a blank or figure-only page now and then is not.
+_PAGES_WITHOUT_TEXT_FOR_OCR = 0.1
+
+
+class _NeedsOcr(Exception):
+    """A pass without OCR found too little text: parse the file again with it."""
 
 
 class _Box(BaseModel):
@@ -133,11 +140,13 @@ class DoclingServeParser:
         *,
         timeout_seconds: float,
         max_response_bytes: int,
+        ocr: Literal["if_needed", "always"] = "if_needed",
         transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         self._base_url = base_url
         self._timeout = timeout_seconds
         self._max_response = max_response_bytes
+        self._ocr = ocr
         self._transport = transport
 
     @classmethod
@@ -148,27 +157,41 @@ class DoclingServeParser:
             settings.knowledge_parser_url,
             timeout_seconds=settings.knowledge_parser_timeout_seconds,
             max_response_bytes=settings.knowledge_parser_max_response_bytes,
+            ocr=settings.knowledge_parser_ocr,
         )
 
     async def parse(self, data: bytes, media_type: str, limits: Limits) -> ParsedDocument:
+        # OCR is about half of a PDF's parse time (RAG-14.06), so a PDF is first parsed without
+        # it. Office files are converted as before. One deadline covers both passes.
+        ocr = self._ocr == "always" or media_type != PDF
         try:
-            with anyio.fail_after(self._timeout):
-                body = await self._convert(data, media_type, limits)
+            with anyio.fail_after(self._timeout) as scope:
+                try:
+                    return await self._parse(data, media_type, limits, ocr, scope.deadline)
+                except _NeedsOcr:
+                    return await self._parse(data, media_type, limits, True, scope.deadline)
         except TimeoutError:
             # The same file would time out again: the document fails, the job is not retried.
             raise ParseError("parser_timeout") from None
-        return await anyio.to_thread.run_sync(self._normalise, body, limits)
 
-    async def _convert(self, data: bytes, media_type: str, limits: Limits) -> bytes:
+    async def _parse(
+        self, data: bytes, media_type: str, limits: Limits, ocr: bool, deadline: float
+    ) -> ParsedDocument:
+        body = await self._convert(data, media_type, limits, ocr, deadline - anyio.current_time())
+        return await anyio.to_thread.run_sync(self._normalise, body, limits, not ocr)
+
+    async def _convert(
+        self, data: bytes, media_type: str, limits: Limits, ocr: bool, seconds_left: float
+    ) -> bytes:
         form = {
             "to_formats": "json",
-            "do_ocr": "true",
+            "do_ocr": "true" if ocr else "false",
             "table_mode": "accurate",
             "image_export_mode": "placeholder",
             # One page past the cap, so a longer document is refused rather than cut short.
             "page_range": ["1", str(limits.max_pages + 1)],
             # docling-serve stops first, so it does not keep converting after the client gives up.
-            "document_timeout": str(self._timeout * 0.9),
+            "document_timeout": str(max(seconds_left, 0.1) * 0.9),
         }
         async with httpx2.AsyncClient(
             base_url=self._base_url,
@@ -206,7 +229,7 @@ class DoclingServeParser:
         return bytes(body)
 
     @staticmethod
-    def _normalise(body: bytes, limits: Limits) -> ParsedDocument:
+    def _normalise(body: bytes, limits: Limits, ocr_check: bool) -> ParsedDocument:
         try:
             reply = _Reply.model_validate_json(body)
         except ValidationError:
@@ -219,7 +242,11 @@ class DoclingServeParser:
             if len(blocks) == limits.max_blocks:
                 raise ParseError("too_many_blocks")
             blocks.append(block)
-        return validate_output(
+        if ocr_check and not blocks:
+            raise _NeedsOcr  # no text at all; an empty document is not valid output
+        # Validated first, so a reply past the caps is refused before an OCR pass is paid for,
+        # and every block's page is one of the document's.
+        parsed = validate_output(
             {
                 "parser_version": f"docling/{document.version}",
                 "page_count": len(document.pages) or None,
@@ -227,6 +254,15 @@ class DoclingServeParser:
             },
             limits,
         )
+        if ocr_check and _needs_ocr(parsed):
+            raise _NeedsOcr
+        return parsed
+
+
+def _needs_ocr(parsed: ParsedDocument) -> bool:
+    pages = parsed.page_count or 0
+    with_text = {block.page for block in parsed.blocks if block.page is not None}
+    return pages - len(with_text) > pages * _PAGES_WITHOUT_TEXT_FOR_OCR
 
 
 def _walk(document: _Document) -> Iterator[dict[str, object]]:

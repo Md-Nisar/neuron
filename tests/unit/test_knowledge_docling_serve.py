@@ -32,11 +32,14 @@ _LIMITS = Limits(max_bytes=50_000_000, max_pages=2_000, max_page_chars=50_000)
 _Handler = Callable[[httpx2.Request], Any]
 
 
-def _parser(handler: _Handler, *, timeout: float = 5, max_response: int = 50_000_000) -> Any:
+def _parser(
+    handler: _Handler, *, timeout: float = 5, max_response: int = 50_000_000, ocr: Any = "if_needed"
+) -> Any:
     return DoclingServeParser(
         "http://docling:5001",
         timeout_seconds=timeout,
         max_response_bytes=max_response,
+        ocr=ocr,
         transport=httpx2.MockTransport(handler),
     )
 
@@ -333,3 +336,84 @@ async def test_a_table_with_no_text_is_dropped_not_invalid_output() -> None:
 
     (block,) = (await _parser(handler).parse(b"PK", XLSX, _LIMITS)).blocks
     assert block.text == "Notes"
+
+
+def _scan(pages: int, with_text: int) -> bytes:
+    """A reply for `pages` pages, of which the first `with_text` have a paragraph."""
+    texts = [
+        {"label": "text", "text": f"Page {page}", "prov": [{"page_no": page}]}
+        for page in range(1, with_text + 1)
+    ]
+    size = {"size": {"width": 600.0, "height": 800.0}}
+    return _reply(texts, pages={str(page): size for page in range(1, pages + 1)})
+
+
+def _form(request: httpx2.Request, name: str) -> str:
+    match = re.search(rb'name="' + name.encode() + rb'"\r\n\r\n([^\r]*)', request.content)
+    assert match is not None
+    return match[1].decode()
+
+
+def _recording(*replies: bytes) -> tuple[list[httpx2.Request], _Handler]:
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, content=replies[min(len(seen), len(replies)) - 1])
+
+    return seen, handler
+
+
+@pytest.mark.parametrize(
+    ("pages", "with_text", "ocr_passes"),
+    [(32, 32, 0), (20, 18, 0), (12, 1, 1), (20, 17, 1), (1, 0, 1)],
+    ids=["born-digital", "two-blank-pages-in-twenty", "scan", "three-in-twenty", "one-page-scan"],
+)
+async def test_a_pdf_is_parsed_again_with_ocr_only_when_pages_have_no_text(
+    pages: int, with_text: int, ocr_passes: int
+) -> None:
+    ocred = _scan(pages, pages)
+    seen, handler = _recording(_scan(pages, with_text), ocred)
+    parsed = await _parser(handler).parse(b"%PDF", PDF, _LIMITS)
+    assert [_form(request, "do_ocr") for request in seen] == ["false"] + ["true"] * ocr_passes
+    assert len({block.page for block in parsed.blocks}) == (pages if ocr_passes else with_text)
+
+
+async def test_always_ocrs_a_pdf_in_one_pass() -> None:
+    seen, handler = _recording(_scan(12, 1))
+    await _parser(handler, ocr="always").parse(b"%PDF", PDF, _LIMITS)
+    assert [_form(request, "do_ocr") for request in seen] == ["true"]
+
+
+async def test_office_files_are_converted_as_before() -> None:
+    seen, handler = _recording(_reply([{"label": "text", "text": "Notes"}]))
+    await _parser(handler).parse(b"PK", XLSX, _LIMITS)
+    assert [_form(request, "do_ocr") for request in seen] == ["true"]
+
+
+async def test_one_deadline_covers_both_passes() -> None:
+    seen: list[httpx2.Request] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        await anyio.sleep(0.3)
+        return httpx2.Response(200, content=_scan(12, 1))
+
+    with pytest.raises(ParseError, match="parser_timeout"):
+        await _parser(handler, timeout=0.5).parse(b"%PDF", PDF, _LIMITS)
+    first, second = (float(_form(request, "document_timeout")) for request in seen)
+    assert first == pytest.approx(0.45, abs=0.02)
+    assert second < first - 0.25
+
+
+def test_the_ocr_setting_is_one_of_two_values() -> None:
+    assert Settings(_env_file=None).knowledge_parser_ocr == "if_needed"
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, knowledge_parser_ocr="never")
+
+
+async def test_a_reply_past_the_caps_is_refused_before_an_ocr_pass() -> None:
+    seen, handler = _recording(_scan(12, 1))
+    with pytest.raises(ParseError, match="too_many_pages"):
+        await _parser(handler).parse(b"%PDF", PDF, Limits(50_000_000, 10, 50_000))
+    assert len(seen) == 1
