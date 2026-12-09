@@ -556,7 +556,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-14.03 | Ingestion throughput with the real parser and embeddings | 6 | P1 | Done | #664 | #747, #748 | `docs/releases/rag-14.03-ingestion-throughput.md` (2026-12-09): rate, per-stage time, provider and limits; limiting stage named (parse). `tests/unit/test_knowledge_ingest_bench.py`; `chunk` stage span in `test_an_ingestion_has_a_span_per_stage_and_leaks_no_text` |
 | RAG-14.04 | Capacity model and scaling design | 6 | P1 | Done | #665 | #749 | `docs/operations/knowledge-capacity.md`; owner accepted 2026-12-09 |
 | RAG-14.05 | Retrieval hot-path tuning | 6 | P2 | Pending | — | — | — |
-| RAG-14.06 | Ingestion scaling | 6 | P2 | Done | #750 | PR pending | `docs/releases/rag-14.06-ingestion-scaling.md` (2026-12-09): OCR only if needed; 20.0 → 29.8 pages a minute on RAG-14.03's run, no job lost or duplicated |
+| RAG-14.06 | Ingestion scaling | 6 | P2 | Done | #750 | #751 | `docs/releases/rag-14.06-ingestion-scaling.md` (2026-12-09): OCR only if needed; 20.0 → 29.8 pages a minute on RAG-14.03's run, no job lost or duplicated |
 
 ## Change log
 
