@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Eval: retrieval at one million chunks (RAG-14.02, partial). `scripts/knowledge_scale_bench.py sweep` measures recall@10 at `ef_search` 40 to 400, hybrid search with 8 and 32 in flight for small, large and role-shared allowed sets, the exact-scan threshold and sizes. At 1M on a 4-vCPU host: HNSW build 550 s; recall on a 978k-chunk set 0.73 at the default `ef_search` 100 and 0.95 at 400 with no measured p95 cost; the 10,000-chunk exact threshold still fits; p95 is over budget only under concurrency, outside the vector stage, so an external vector store (RAG-12.04) stays deferred. 5M chunks is deferred for want of disk (`docs/releases/rag-14.02-scale-benchmark.md`).
+
 Security: the runtime image upgrades OpenSSL (`libssl3t64`, `openssl`, `openssl-provider-legacy`) to Debian's fixed 3.5.10-1~deb13u1 (CVE-2026-107494 and CVE-2026-124709, both HIGH, denial of service in QUIC), and glibc (`libc6`, `libc-bin`) to 2.41-12+deb13u6 (CVE-2026-136270, HIGH), until the pinned base digest ships them. `image-publish` had failed its scan on them since 2026-11-23, so no image was published from `main` and the weekly rescan kept failing on the last one (#676). Pull requests that can change the image now get the same Trivy scan in `docker-build`, so a fixable HIGH or CRITICAL finding shows before the merge.
 
 CI installs only what the lockfiles pin, without dependencies' install scripts (#726): every `uv sync` and `uv run` in the workflows passes `--locked`, every `npm ci` passes `--ignore-scripts`, and Playwright installs its browser from the locked package instead of `npx`. `tests/unit/test_workflows.py` fails a workflow that drops any of these.
