@@ -5,7 +5,9 @@
 Proposed (2026-12-01). Not accepted, not implemented. **On hold (2026-12-01):** a throwaway
 prototype of this path scored 4 of 14 multi-hop questions (7 of 14 deciding each step after the
 last), while the unchanged tool loop on the same model scored 12 of 14. The evidence points at
-the model, not the graph: [`rag-11.05-plan-prototype.md`](../releases/rag-11.05-plan-prototype.md). Backlog story: RAG-11.05. It would amend
+the model, not the graph: [`rag-11.05-plan-prototype.md`](../releases/rag-11.05-plan-prototype.md). Five models on the same tool loop
+(2026-12-10, [`rag-11.05-model-comparison.md`](../releases/rag-11.05-model-comparison.md)) score
+0.07 to 0.85 on multi-hop: the gap follows the model, so the hold stands. Backlog story: RAG-11.05. It would amend
 ADR 0001 (decision 4, "multi-agent/subgraph architecture: rejected") for this one path only, and
 ADR 0014's module boundary (see decision P5). No code may be written for it until the owner
 accepts this ADR. Number 0015 stays reserved for the product-direction ADR; 0016 is the Data

@@ -538,7 +538,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-11.02 | `research_web` tool | 4 | P2 | Pending | — | — | — |
 | RAG-11.03 | Mutating knowledge tools with approval | 4 | P2 | Pending | — | — | — |
 | RAG-11.04 | `search_repository` tool | 4 | P2 | Pending | — | — | — |
-| RAG-11.05 | Optional plan-and-verify retrieval subgraph | 4 | P2 | Pending (ADR 0017 on hold: prototype loses to the tool loop) | — | — | — |
+| RAG-11.05 | Optional plan-and-verify retrieval subgraph | 4 | P2 | Pending (ADR 0017 on hold: prototype loses to the tool loop) | — | — | `docs/releases/rag-11.05-plan-prototype.md`; `docs/releases/rag-11.05-model-comparison.md` (five models, 2026-12-10: the multi-hop gap follows the model; Ultra stays the default) |
 | RAG-12.01 | Semantic recall over memory notes | 5 | P2 | Pending | — | — | — |
 | RAG-12.02 | Sandboxed code execution evaluation | 5 | P2 | Pending | — | — | — |
 | RAG-12.03 | GraphRAG trial | 5 | P2 | Pending | — | — | — |
@@ -563,6 +563,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-10 | RAG-11.05, the model route (owner): five free-tier models on the unchanged tool loop, `main` at `6e39dba`. Hard set, three trials: multi-hop Ultra 0.643, Super 0.854; follow-ups both 0.82. Answer eval 2.1.0: cited correctly Ultra 0.973, Super 0.904; false refusal 0.0 and 0.064. Multi-hop screen: Mistral Large 4 20 of 23 graded (5 timeouts; 66 to 69 s a typical answer), Lightning 30B 0.714, Bolt 4B 0.071. Ultra stays the default, ADR 0017 stays on hold; the owner stopped Mistral's full run. `docs/releases/rag-11.05-model-comparison.md` | Claude session |
 | 2026-12-09 | RAG-13.08 deferred by the owner: AC1 and AC3 met, AC2 not (`unanswerable-025`, `-028`, `-029` fail repeatably). #707 closed as not planned; the three cases are recorded as known limits in `docs/releases/rag-13.08-false-premise.md`. Counted as pending; no RAG story is in progress. | Claude session |
 | 2026-12-09 | RAG-14.02 deferred by the owner: 1M measured and recorded, AC2 (RAG-12.04 trigger) and AC3 (`ef_search` 400) met; the 5M run needs a larger host. #663 closed as not planned, to reopen when one is available. Counted as pending. | Claude session |
 | 2026-12-09 | Tracker synced against `main` (`59d8a26`) and the `rag` issues after #749 and #751: RAG-14.04 and RAG-14.06 Done (#665, #750 closed). Open: RAG-13.08 (#707) and RAG-14.02 (#663) Partial; RAG-10.03 and RAG-10.04 deferred. The E14 section's stale "implemented" and "outstanding" lines rewritten. | Claude session |
