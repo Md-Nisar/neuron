@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "written": "2026-12-10, before any run (DG-02.06, #763)",
+  "source_id": "acme",
+  "role": "acme_analyst",
+  "handbook": "acme_handbook.md",
+  "pass": "a kept citation of the handbook and a kept data citation",
+  "cases": [
+    {
+      "id": "C01",
+      "question": "Did debt collection complaints rise in the quarter after Collections Care took over intake, compared with the quarter before?",
+      "section": "1. Intake teams",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 773 in Q3 2025 against 647 in Q2 2025."
+    },
+    {
+      "id": "C02",
+      "question": "In which quarters of 2025 would the East region have been escalated to the board?",
+      "section": "2. Board escalation",
+      "metric": "complaints.complaint_count",
+      "expected": "Only Q4 2025 (7,110); Q3 had 6,952, Q1 5,966 and Q2 5,960."
+    },
+    {
+      "id": "C03",
+      "question": "Did Acme meet its company-wide timely response target in 2025?",
+      "section": "3. Timeliness",
+      "metric": "timely_response_rate",
+      "expected": "Yes: 99.58% against a target of 99.5%."
+    },
+    {
+      "id": "C04",
+      "question": "Did the East region meet its own timeliness target in 2025?",
+      "section": "3. Timeliness",
+      "metric": "timely_response_rate",
+      "expected": "No: 99.54% against its target of 99.6%."
+    },
+    {
+      "id": "C05",
+      "question": "Did untimely responses stay within the compliance budget in 2025?",
+      "section": "3. Timeliness",
+      "metric": "untimely_response_count",
+      "expected": "Yes: 227 untimely responses against a budget of 250."
+    },
+    {
+      "id": "C06",
+      "question": "How many complaints did the region handled by the Pacific desk receive in 2025?",
+      "section": "4. Regional desks",
+      "metric": "complaints.complaint_count",
+      "expected": "7,916 (the West region)."
+    },
+    {
+      "id": "C07",
+      "question": "How many credit card complaints received during the card remediation programme were closed with monetary relief?",
+      "section": "5. Card remediation programme",
+      "metric": "responses.monetary_relief_count",
+      "expected": "57 (July to December 2025)."
+    },
+    {
+      "id": "C08",
+      "question": "Which submission channels were minor in 2025?",
+      "section": "6. Submission channels",
+      "metric": "complaints.complaint_count",
+      "expected": "Phone (152), Referral (119) and Postal mail (73), of 54,376 complaints."
+    },
+    {
+      "id": "C09",
+      "question": "Were student loan complaints lower in the three months after the servicer transfer than in the three months before?",
+      "section": "7. Student loan servicer transfer",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 48 from April to June 2025 against 95 from January to March."
+    },
+    {
+      "id": "C10",
+      "question": "How many mortgage complaints did the mortgage quality review look at?",
+      "section": "8. Mortgage quality review",
+      "metric": "complaints.complaint_count",
+      "expected": "50 (Q3 2025)."
+    },
+    {
+      "id": "C11",
+      "question": "Which month of 2025 was peak season, and how many complaints arrived in it?",
+      "section": "9. Peak season",
+      "metric": "complaints.complaint_count",
+      "expected": "October 2025, with 5,347 complaints."
+    },
+    {
+      "id": "C12",
+      "question": "Which companies would be on Acme's watchlist for 2025?",
+      "section": "10. Company watchlist",
+      "metric": "complaints.complaint_count",
+      "expected": "EQUIFAX, INC. (16,913) and TRANSUNION INTERMEDIATE HOLDINGS, INC. (15,980)."
+    }
+  ]
+}
