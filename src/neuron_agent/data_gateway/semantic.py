@@ -302,8 +302,9 @@ class SemanticStore:
         self._lock = threading.Lock()
         self._reloading = False
         self._checked = 0.0
-        self._terms, self._model = load(path, catalog)  # must start valid
+        # The version is read before the file, so a change made while it loads is seen later.
         self._loaded: tuple[int, int] | None = self._version()
+        self._terms, self._model = load(path, catalog)  # must start valid
 
     def _version(self) -> tuple[int, int]:
         info = self._path.stat()
