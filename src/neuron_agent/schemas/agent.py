@@ -65,6 +65,10 @@ class AgentAnswer(BaseModel):
         default_factory=list,
         description="The cite_id of each knowledge passage the answer relies on.",
     )
+    data_citations: list[str] = Field(
+        default_factory=list,
+        description="The query_id of each data reply the answer relies on.",
+    )
     not_in_documents: bool = Field(
         default=False,
         description=(
@@ -94,11 +98,30 @@ class Citation(BaseModel):
     table: str | None = None  # user text, as `title`
 
 
+class DataCitation(BaseModel):
+    """A data reply an answer cites, validated by the server (DG-02.03, ADR 0016 amendment).
+    Every field is from the gateway's `ok` envelope, kept beside the run's tool message; none
+    from the model. `sql` is the statement the gateway ran, under the role `executed_as`."""
+
+    query_id: str
+    source_id: str
+    sql: str
+    dialect: str
+    tables: list[str]
+    terms: list[str]  # the certified terms the statement used
+    trust: Literal["certified", "exploratory"]
+    verified_query: bool
+    executed_as: str
+    masked_columns: list[str]
+
+
 class CitationFields(BaseModel):
-    """An answer's citations (RAG-05.02). Set only when the run searched or read knowledge;
-    `grounded` is then whether any citation was kept. All null otherwise."""
+    """An answer's citations (RAG-05.02, DG-02.03). `citations` is set when the run searched or
+    read knowledge, `data_citations` when a data tool answered; `grounded` is then whether any
+    citation of either kind was kept. All null otherwise."""
 
     citations: list[Citation] | None = None
+    data_citations: list[DataCitation] | None = None
     citation_schema_version: Literal[1] | None = None
     grounded: bool | None = None
 

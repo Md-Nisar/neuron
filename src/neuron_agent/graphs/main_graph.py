@@ -43,7 +43,7 @@ from neuron_agent.observability.audit import audit
 from neuron_agent.observability.langsmith_governance import configure_langsmith
 from neuron_agent.observability.logging import configure_logging
 from neuron_agent.observability.telemetry import configure_telemetry
-from neuron_agent.schemas.agent import AgentAnswer, Citation
+from neuron_agent.schemas.agent import AgentAnswer, Citation, CitationFields, DataCitation
 from neuron_agent.security.authorization import AuthorizationContext, TokenUsageAccumulator
 from neuron_agent.security.output_policy import (
     POLICY_RULE,
@@ -51,6 +51,7 @@ from neuron_agent.security.output_policy import (
     leaks_system_prompt,
 )
 from neuron_agent.state.main import MainGraphState
+from neuron_agent.tools import data_citations
 from neuron_agent.tools.registry import ToolRegistry
 
 logger = structlog.get_logger(__name__)
@@ -115,7 +116,7 @@ async def call_agent(
             invocation["context"] = authorization
         result = await agent.ainvoke({"messages": history}, **invocation)
         run_messages = result.get("messages", [])[len(history) :]
-        answer, cited = _final_answer(result, run_messages=run_messages)
+        answer, cited, data_cited = _final_answer(result, run_messages=run_messages)
         tainted = is_tainted(result.get("messages", []), tainting)
     except GraphBubbleUp:
         # A tool is waiting for a human decision: the run pauses, it did not fail.
@@ -139,7 +140,7 @@ async def call_agent(
 
     guarded = _guard_answer(answer, state, authorization)
     if guarded is not answer:
-        cited = []  # the refusal cites nothing
+        cited, data_cited = [], []  # the refusal cites nothing
     answer = guarded
     logger.info(
         "agent_execution_completed",
@@ -158,7 +159,7 @@ async def call_agent(
     stamp = {
         **_run_stamp(run_id),
         **({TAINT_KEY: True} if tainted else {}),
-        **citations.stamp(cited, run_messages),
+        **_citation_stamp(cited, data_cited, run_messages),
     }
     turn = [*new_turn, AIMessage(content=answer.answer, additional_kwargs=stamp)]
     evicted = evict_oldest_turns(
@@ -169,6 +170,25 @@ async def call_agent(
         "answer": answer,
         "user_message": None,
     }
+
+
+def _citation_stamp(
+    cited: list[Citation], data_cited: list[DataCitation], run_messages: list[BaseMessage]
+) -> dict[str, Any]:
+    """The citation fields stored on the answer: the document ones (`citations.stamp`), and,
+    when a data tool answered in the run, its kept data citations, with `grounded` true if any
+    citation of either kind was kept (DG-02.03)."""
+    fields = citations.stamp(cited, run_messages)
+    if not data_citations.answered(run_messages):
+        return fields
+    merged = CitationFields.model_validate(fields).model_copy(
+        update={
+            "data_citations": data_cited,
+            "citation_schema_version": 1,
+            "grounded": bool(cited or data_cited),
+        }
+    )
+    return merged.model_dump(mode="json")
 
 
 def _run_stamp(run_id: object) -> dict[str, Any]:
@@ -224,7 +244,7 @@ def _turn(state: MainGraphState) -> int:
 
 def _final_answer(
     result: dict[str, Any], *, run_messages: list[BaseMessage]
-) -> tuple[AgentAnswer, list[Citation]]:
+) -> tuple[AgentAnswer, list[Citation], list[DataCitation]]:
     """The run's answer, with `used_tools` taken from the tool calls that actually ran and only
     the `citations` a knowledge tool returned in this run.
 
@@ -253,10 +273,17 @@ def _final_answer(
         # it describes on the way: the model's own abstention drops them (RAG-08.01).
         logger.info("citations_dropped_by_abstention", dropped=len(cited))
         cited = []
+    data_cited, data_rejected = data_citations.validate(answer.data_citations, run_messages)
+    if data_rejected:
+        logger.warning("data_citations_rejected", rejected=data_rejected, kept=len(data_cited))
     kept = answer.model_copy(
-        update={"used_tools": _tools_run(run_messages), "citations": [c.cite_id for c in cited]}
+        update={
+            "used_tools": _tools_run(run_messages),
+            "citations": [c.cite_id for c in cited],
+            "data_citations": [c.query_id for c in data_cited],
+        }
     )
-    return kept, cited
+    return kept, cited, data_cited
 
 
 def _tools_run(messages: list[BaseMessage]) -> list[str]:

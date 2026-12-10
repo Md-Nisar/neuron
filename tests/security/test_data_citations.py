@@ -1,0 +1,133 @@
+"""Server-validated data citations (DG-02.03, #760; ADR 0016 amendment "data citations"): only
+`query_id`s a data tool returned `ok` in the run survive into the answer, and everything they
+carry comes from the gateway's envelope, never from the model."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langgraph.checkpoint.memory import InMemorySaver
+from tests.security.test_data_gateway_tools import (
+    ROLE,
+    _context,
+    _payload,
+    _settings,
+    data_specs,
+    gateway_url,
+)
+from tests.security.test_mcp_abuse import _call, _RecordingModel
+
+from neuron_agent.graphs import main_graph
+from neuron_agent.models import factory
+from neuron_agent.tools import data_citations
+from neuron_agent.tools.registry import ToolRegistry, builtin_registry
+
+pytestmark = pytest.mark.anyio
+__all__ = ["gateway_url"]  # the shared gateway fixture
+FORGED = "f" * 32
+METRIC = {"source_id": "acme", "metric": "complaints.complaint_count"}
+
+
+def _scripted(monkeypatch: pytest.MonkeyPatch, cite: Any) -> _RecordingModel:
+    """A model that runs a certified metric, then answers citing `cite(query_id)`: the id the
+    gateway minted is known only once the tool has replied."""
+    holder: dict[str, _RecordingModel] = {}
+
+    def replies() -> Iterator[AIMessage]:
+        yield _call("data_query_metric", **METRIC)
+        seen = [m for m in holder["model"].seen[-1] if isinstance(m, ToolMessage)]
+        query_id = _payload(str(seen[-1].content))["query_id"]
+        yield _call(
+            "AgentAnswer", answer="3 complaints.", confidence=0.9, data_citations=cite(query_id)
+        )
+
+    model = _RecordingModel(messages=replies())
+    holder["model"] = model
+    monkeypatch.setattr(factory, "create_chat_model", lambda _: model)
+    return model
+
+
+async def _answer(url: str, thread: str | None = None) -> AIMessage:
+    settings = _settings(url)
+    registry = ToolRegistry([*builtin_registry(), *data_specs(settings)])
+    graph = main_graph.build_graph(settings, checkpointer=_SAVER, registry=registry)
+    result = await graph.ainvoke(
+        {"messages": [HumanMessage(content="How many complaints?")]},
+        {"configurable": {"thread_id": thread or str(uuid.uuid4())}},
+        context=_context(),
+    )
+    message = result["messages"][-1]
+    assert isinstance(message, AIMessage)
+    return message
+
+
+_SAVER = InMemorySaver()
+
+
+async def test_a_cited_query_id_carries_the_envelopes_sql_trust_and_role(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _scripted(monkeypatch, lambda real: [FORGED, real, real])
+    stamp = (await _answer(gateway_url)).additional_kwargs
+    (cited,) = stamp["data_citations"]  # the forged id dropped, the repeat merged
+    assert cited["query_id"] != FORGED
+    assert cited["trust"] == "certified"
+    assert cited["executed_as"] == ROLE
+    assert '"complaints"' in cited["sql"]
+    assert cited["terms"] == ["complaints.complaint_count"]
+    assert stamp["grounded"] is True
+    assert stamp["citations"] is None  # no knowledge tool ran
+
+
+async def test_a_data_run_citing_nothing_it_returned_is_not_grounded(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _scripted(monkeypatch, lambda _real: [FORGED])
+    stamp = (await _answer(gateway_url)).additional_kwargs
+    assert (stamp["data_citations"], stamp["grounded"]) == ([], False)
+
+
+async def test_an_id_from_an_earlier_run_of_the_thread_is_dropped(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    thread, earlier = str(uuid.uuid4()), []
+    _scripted(monkeypatch, lambda real: earlier.append(real) or [real])
+    first = (await _answer(gateway_url, thread)).additional_kwargs
+    assert first["grounded"] is True
+    _scripted(monkeypatch, lambda _real: list(earlier))  # cites only the first run's id
+    second = (await _answer(gateway_url, thread)).additional_kwargs
+    assert (second["data_citations"], second["grounded"]) == ([], False)
+
+
+def _tool_message(name: str, artifact: Any, status: str = "success") -> ToolMessage:
+    return ToolMessage(content="x", name=name, tool_call_id="c", artifact=artifact, status=status)
+
+
+def test_only_an_answering_tools_well_formed_artifact_can_be_cited() -> None:
+    fields = {
+        "source_id": "acme",
+        "sql": "SELECT 1",
+        "dialect": "postgres",
+        "tables": [],
+        "terms": [],
+        "trust": "exploratory",
+        "verified_query": False,
+        "executed_as": ROLE,
+        "masked_columns": [],
+    }
+    messages = [
+        _tool_message("data_ask", {"a" * 32: fields}),
+        _tool_message("data_ask", {"b" * 32: fields}, status="error"),
+        _tool_message("search_knowledge", {"c" * 32: fields}),
+        _tool_message("data_query_metric", {"d" * 32: {**fields, "trust": "made up"}}),
+    ]
+    kept, rejected = data_citations.validate(["a" * 32, "b" * 32, "c" * 32, "d" * 32], messages)
+    assert [c.query_id for c in kept] == ["a" * 32]
+    assert rejected == 3
