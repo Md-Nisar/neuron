@@ -222,10 +222,11 @@ metrics:
 nonportable_extensions:
   - vendor_name: neuron
     data:
-      certified_by: "Claude, DG-01.08; owner to confirm"
+      certified_by: "Claude, DG-01.08 (names: DG-02.01); owner to confirm"
       authored_at: "2026-12-05"
       certified_terms: [regions, states, companies, products, sub_products, issues, complaints,
         responses, complaints.date_received, complaints.submitted_via, complaints.tags,
         responses.company_response, responses.timely_response, complaints.complaint_count,
         responses.timely_response_count, responses.monetary_relief_count, timely_response_rate,
-        untimely_response_count]
+        untimely_response_count, regions.region_name, companies.company_name,
+        products.product_name]

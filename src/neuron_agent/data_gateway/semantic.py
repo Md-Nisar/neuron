@@ -229,6 +229,12 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
     unknown = certified - set(terms)
     if unknown:
         raise InvalidModel(f"certified term not in the model: {_name(min(unknown))}")
+    for term_id in sorted(certified & set(fields_by_id)):
+        # A text value is checked against the caller's rows only in a category column.
+        field = fields_by_id[term_id]
+        tag = catalog.tables[parts[field.dataset].table][field.column].tag
+        if field.datatype == "String" and tag is not Tag.CATEGORY:
+            raise InvalidModel(f"certified text field {_name(term_id)} is not a category")
     relationships = tuple(
         Relationship(
             r["from"], r["to"], tuple(zip(r["from_columns"], r["to_columns"], strict=True))

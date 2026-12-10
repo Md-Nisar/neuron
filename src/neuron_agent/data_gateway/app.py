@@ -6,16 +6,16 @@
 Every `/v1` call needs Neuron's service token and a valid identity assertion (`auth.py`); the
 tool scope for the operation; `data:source.<id>`; and exactly one mapped data role. Unknown and
 forbidden sources get the same answer. `search_semantics` serves a source's certified terms
-(DG-01.08). Engines come later (DG-01.09), so a permitted `ask` is `disabled` for now, as
-`query_metric` is until DG-E02. Every `/v1` call, whatever its outcome, leaves exactly one
-audit record (DG-01.13).
+(DG-01.08). `ask` needs a database; `query_metric` needs a database and the source's model, and
+compiles a certified metric without a model call (DG-02.01). Every `/v1` call, whatever its
+outcome, leaves exactly one audit record (DG-01.13).
 """
 
 from __future__ import annotations
 
 import secrets
 import time
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 from uuid import uuid4
 
 import anyio
@@ -44,6 +44,7 @@ from neuron_agent.data_gateway.contract import (
 )
 from neuron_agent.data_gateway.engine import T4, Baseline, Engine, OpenAICompatible
 from neuron_agent.data_gateway.executor import Executor
+from neuron_agent.data_gateway.query_metric import query_metric as metric
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
 from neuron_agent.data_gateway.verified import Verified
@@ -253,6 +254,12 @@ def _verified_queries(sources: dict[str, SourceConfig]) -> dict[str, list[Verifi
     }
 
 
+def _capabilities(connected: bool, modelled: bool) -> list[Literal["ask", "metrics"]]:
+    if not connected:
+        return []
+    return ["ask", "metrics"] if modelled else ["ask"]
+
+
 def _semantic_stores(sources: dict[str, SourceConfig]) -> dict[str, SemanticStore]:
     """One store per source with a model; an invalid model at start stops the start."""
     return {
@@ -352,8 +359,8 @@ def create_app(
                 source_id=s.source_id,
                 title=s.title,
                 description=s.description,
-                # `ask` needs a database: without one every question is refused.
-                capabilities=["ask"] if s.source_id in executors else [],
+                # Both need a database; a metric needs the source's model as well.
+                capabilities=_capabilities(s.source_id in executors, s.source_id in semantic),
             )
             for s in sources.values()
             if can_use(who.scopes, s) and mapped_role(who.scopes, s) is not None
@@ -410,12 +417,24 @@ def create_app(
 
     @app.post("/v1/query_metric")
     def query_metric(request: QueryMetricRequest, who: Who, record: Audit) -> Envelope:
-        permitted(who, "query_metric", request.source_id, record)
-        record.status, record.reason_code = Status.DISABLED, ReasonCode.FEATURE_DISABLED
-        return Envelope(
-            status=Status.DISABLED,
-            reason_code=ReasonCode.FEATURE_DISABLED,
-            source_id=request.source_id,
+        role = permitted(who, "query_metric", request.source_id, record)
+        executor, store = executors.get(request.source_id), semantic.get(request.source_id)
+        if executor is None or store is None:
+            record.status, record.reason_code = Status.DISABLED, ReasonCode.FEATURE_DISABLED
+            return Envelope(
+                status=Status.DISABLED,
+                reason_code=ReasonCode.FEATURE_DISABLED,
+                source_id=request.source_id,
+            )
+        envelope = metric(
+            request,
+            role=role,
+            source=sources[request.source_id],
+            executor=executor,
+            store=store,
+            record=record,
         )
+        record.status, record.reason_code = envelope.status, envelope.reason_code
+        return envelope
 
     return app
