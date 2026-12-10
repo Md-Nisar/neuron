@@ -548,13 +548,13 @@
                 "type": "string"
               },
               {
+                "type": "boolean"
+              },
+              {
                 "type": "integer"
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "boolean"
               },
               {
                 "items": {
@@ -564,13 +564,13 @@
                       "type": "string"
                     },
                     {
+                      "type": "boolean"
+                    },
+                    {
                       "type": "integer"
                     },
                     {
                       "type": "number"
-                    },
-                    {
-                      "type": "boolean"
                     }
                   ]
                 },
