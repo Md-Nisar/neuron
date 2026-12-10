@@ -58,6 +58,7 @@ MAX_REFS = 20
 MAX_CLARIFY_OPTIONS = 5
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9_.-]{0,62}")
 _SAFE_DIGITS = 15
+_CENTS = 3  # the units digit and two decimal places
 MAX_ROWS = 50
 
 Cell = str | int | float | bool | None
@@ -203,9 +204,10 @@ def _cell(value: Any) -> tuple[Cell, bool]:
         if not value.is_finite():
             return None, False
         integral = value == value.to_integral_value()
-        # Past a double, maybe past `int` printing, or more digits than a double keeps: as text.
+        # Past a double, maybe past `int` printing, or too large for a double to keep its cents
+        # (99999999999999.99): as text. A ratio's long fraction stays a number.
         if value.adjusted() >= _SAFE_DIGITS or (
-            not integral and len(value.normalize().as_tuple().digits) > _SAFE_DIGITS
+            not integral and value.adjusted() + _CENTS > _SAFE_DIGITS
         ):
             text = str(value)
             return text[:MAX_CELL_CHARS], len(text) > MAX_CELL_CHARS

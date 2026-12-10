@@ -120,12 +120,13 @@ def test_cells_keep_their_types() -> None:
 
 
 def test_a_decimal_past_a_doubles_precision_stays_exact_and_a_number() -> None:
-    rows = [(Decimal("99999999999999.99"),), (Decimal("2.5"),)]
+    rate = Decimal("0.85714285714285714286")  # a numeric ratio: its fraction may round
+    rows = [(Decimal("99999999999999.99"),), (Decimal("2.5"),), (rate,)]
     envelope = _answer(Rows(["a"], rows, truncated=False))
     assert envelope.result is not None
-    assert envelope.result.rows == [["99999999999999.99"], [2.5]]
+    assert envelope.result.rows == [["99999999999999.99"], [2.5], [float(rate)]]
     assert [c.type for c in envelope.result.columns] == ["number"]
-    long = _answer(Rows(["a"], [(Decimal("0." + "1" * 20_000),)], truncated=False))
+    long = _answer(Rows(["a"], [(Decimal("9" * 14 + "." + "1" * 20_000),)], truncated=False))
     assert long.result is not None
     assert len(long.result.rows[0][0]) <= MAX_CELL_CHARS
     assert long.result.truncated
