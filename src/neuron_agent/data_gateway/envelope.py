@@ -202,13 +202,15 @@ def _cell(value: Any) -> tuple[Cell, bool]:
     if isinstance(value, Decimal):
         if not value.is_finite():
             return None, False
-        if value.adjusted() >= _SAFE_DIGITS:  # past a double, and maybe past `int` printing
+        integral = value == value.to_integral_value()
+        # Past a double, maybe past `int` printing, or more digits than a double keeps: as text.
+        if value.adjusted() >= _SAFE_DIGITS or (
+            not integral and len(value.normalize().as_tuple().digits) > _SAFE_DIGITS
+        ):
             text = str(value)
             return text[:MAX_CELL_CHARS], len(text) > MAX_CELL_CHARS
-        if value == value.to_integral_value():
+        if integral:
             value = int(value)
-        elif len(value.normalize().as_tuple().digits) > _SAFE_DIGITS:
-            return str(value), False  # more digits than a double keeps: exact, as text
     if isinstance(value, int):
         return (value, False) if abs(value) < 2**53 else (str(value), False)  # JSON precision
     if isinstance(value, (float, Decimal)):

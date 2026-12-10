@@ -125,6 +125,10 @@ def test_a_decimal_past_a_doubles_precision_stays_exact_and_a_number() -> None:
     assert envelope.result is not None
     assert envelope.result.rows == [["99999999999999.99"], [2.5]]
     assert [c.type for c in envelope.result.columns] == ["number"]
+    long = _answer(Rows(["a"], [(Decimal("0." + "1" * 20_000),)], truncated=False))
+    assert long.result is not None
+    assert len(long.result.rows[0][0]) <= MAX_CELL_CHARS
+    assert long.result.truncated
 
 
 def test_no_engine_text_reaches_the_envelope() -> None:
