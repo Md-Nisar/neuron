@@ -1195,6 +1195,11 @@ filters, and as whom it ran.
 `docs/releases/data-gateway-e02/dg-02.06-combined-record.md`. The run found #778 (data tools cut
 at the generic tool timeout). Combined-answer guidance would be a new story.
 
+**Rebaselined (DG-02.07, #781, 2026-12-10): 4 of 12 on `main`, 33.3% [13.8, 60.9].** Record
+`docs/releases/data-gateway-e02/dg-02.07-combined-rebaseline.md`. No code changed. The gains are
+the agent's sampling (whether it queried the data), not a fix. The #778 fix held live: five
+`data_ask` calls ran past 20 s and none failed. Follow-ups: #782, #783 (epic #784).
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

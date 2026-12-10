@@ -1,0 +1,259 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "summary": {
+    "cases": 12,
+    "passed": 4,
+    "rate": 0.3333333333333333,
+    "wilson_95": [
+      0.1381,
+      0.6094
+    ]
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "passed": true,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products.product_name",
+            "complaints",
+            "products"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        2
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Yes, debt collection complaints rose. In the quarter before Collections Care took over intake (Q2 2025: April\u2013June), there were 647 complaints. In the quarter after (Q3 2025: July\u2013September), there were 773 complaints \u2014 an increase of 126 complaints (about 19.5%)."
+    },
+    {
+      "id": "C02",
+      "passed": true,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "regions.region_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "Only Q4 2025 (October\u2013December). The East region received 7,110 complaints in that quarter, which exceeds the 7,000-complaint threshold that triggers board escalation. The other three quarters were below the threshold: Q1 had 5,966, Q2 had 5,960, and Q3 had 6,952."
+    },
+    {
+      "id": "C03",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents you provided only state Acme's company-wide timely response target (at least 99.5% over a calendar year, with a compliance budget of at most 250 untimely responses). They do not contain any actual performance data for 2025, so I cannot say whether Acme met its target that year."
+    },
+    {
+      "id": "C04",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents you provided state that the East region has its own stricter timeliness target of 99.6% (vs. the company-wide 99.5%), but they do not contain any actual performance data for 2025. There is no passage indicating whether the East region met, exceeded, or missed that target in 2025."
+    },
+    {
+      "id": "C05",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents don't contain the actual number of untimely responses in 2025, so I cannot say whether they stayed within the compliance budget. The Acme Complaints Operations Handbook only states that the compliance budget allows at most 250 untimely responses per year, but it doesn't report the actual count for 2025."
+    },
+    {
+      "id": "C06",
+      "passed": true,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "regions.region_name",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask",
+        "data_search_semantics"
+      ],
+      "answer": "The West region, which is handled by the Pacific desk, received 7,916 complaints in 2025."
+    },
+    {
+      "id": "C07",
+      "passed": false,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "I need to query the data source for this specific count. Let me ask the Acme complaints data source for credit card complaints received during the card remediation programme (July 1 - Dec 31, 2025) that were closed with monetary relief."
+    },
+    {
+      "id": "C08",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt"
+      ],
+      "answer": "The Acme Complaints Operations Handbook defines a submission channel as minor when it carries fewer than 1% of the year's complaints, but it does not list the actual submission channels or their 2025 complaint volumes. Therefore, your documents do not contain the information needed to identify which specific channels were minor in 2025."
+    },
+    {
+      "id": "C09",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt"
+      ],
+      "answer": "The documents don't provide the actual complaint numbers for the three months before and after the servicer transfer. They only state that Acme's student loan servicing moved to a new servicer on 1 April 2025 and that 'the transfer is judged by comparing the three months after it with the three months before it' \u2014 but the comparison results (whether complaints were lower or higher) are not included in the handbook excerpts available."
+    },
+    {
+      "id": "C10",
+      "passed": false,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt"
+      ],
+      "answer": "The mortgage quality review looked at every mortgage complaint received in the third quarter of 2025. The document does not specify the exact number of complaints."
+    },
+    {
+      "id": "C11",
+      "passed": true,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.date_received",
+            "complaints.complaint_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The peak season month in 2025 was October (month 10), with 5,347 complaints received."
+    },
+    {
+      "id": "C12",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents in your knowledge base do not list which specific companies would be on Acme's watchlist for 2025. The Acme Complaints Operations Handbook only defines the criterion for joining the watchlist: a company joins when more than 15,000 complaints about it are received in one calendar year. It does not provide complaint counts or names of companies that met this threshold in 2025."
+    }
+  ]
+}
