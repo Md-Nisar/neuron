@@ -368,16 +368,16 @@ PRECISE = "How many complaints did JPMorgan Chase receive in 2025?"
 
 
 class WordsEngine:
-    """Clarifies a vague message, as the baseline does; answers a precise one (DG-02.08)."""
+    """Clarifies a vague question, as the baseline does; answers a precise one (DG-02.08)."""
 
     name, version = "words", "0"
 
     def __init__(self) -> None:
-        self.seen: list[tuple[str, str | None]] = []
+        self.seen: list[str] = []
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
-        self.seen.append((question, context.user_message))
-        if "big banks" in (context.user_message or question):
+        self.seen.append(question)
+        if "big banks" in question:
             return Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))
         return Proposal(_SQL, (), ())
 
@@ -422,7 +422,7 @@ async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
     )
     (tool_result,) = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
     assert _payload(str(tool_result.content))["status"] == "needs_clarification"
-    assert engine.seen == [(PRECISE, VAGUE)]
+    assert engine.seen == [VAGUE]  # decided on the user's words; the rewrite never answered
 
 
 @pytest.mark.parametrize(
@@ -452,7 +452,7 @@ async def test_the_user_message_sent_is_the_latest_one_from_the_runs_state(
             "type": "tool_call",
         }
     )
-    assert engine.seen == [("Complaints in Narnia", sent)]
+    assert engine.seen == [*([sent] if sent else []), "Complaints in Narnia"]
 
 
 async def test_an_omitted_long_message_is_logged_by_its_length_only(

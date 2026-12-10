@@ -77,8 +77,8 @@ def test_the_sql_is_the_writers_and_the_terms_are_the_baselines() -> None:
     expected = validate(neutral_names(first, catalog), catalog, max_rows=20, source_id="acme").sql
     assert executor.calls == [(expected, ROLE)]  # the writer's SQL, not the baseline's
     assert [r["id"] for r in body["explain"]["semantic_refs"]] == ["complaints.complaint_count"]
-    assert body["engine"] == {"adapter": "t4", "version": "2"}
-    assert (record.engine, record.engine_version) == ("t4", "2")
+    assert body["engine"] == {"adapter": "t4", "version": "1"}
+    assert (record.engine, record.engine_version) == ("t4", "1")
     question, said, target = writer.calls[0]
     assert (question, target) == ("How many complaints by region?", "acme")
     assert ROLE in said  # a caller line, no rows or values

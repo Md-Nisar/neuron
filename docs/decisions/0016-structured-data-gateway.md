@@ -422,8 +422,11 @@ the reply to the model.
 Through the agent, B8's correct clarifications fell from 68.3% to 3.3% (DG-02.02): the model made a
 vague or out-of-scope question precise before `data_ask`, so the engine answered it. `AskRequest`
 gains an optional `user_message` (up to 4,000 characters), which Neuron's `data_ask` fills in code
-with the user's latest message from the run, never from a tool argument. The baseline engine
-(version 2, and T4 version 2 through it) gets it as a JSON string and decides "clarify" and
-"refuse" on it; without it the prompt is unchanged. The verified-query match and T4's writer still
-read only the question, and `query_metric` has no step that asks back. The engine's provider now
-receives the user's own message: the gateway engine's data-residency choices apply to it.
+with the user's latest message from the run, never from a tool argument. When it differs from the
+question, `ask` first gives the engine the message alone, before any verified query: an
+`ambiguous_term` or `out_of_scope` decision is the reply. Anything else, `not_in_data` included
+(the term may come from the user's documents), goes on to the question as before. A first design
+that put the message beside the question in one prompt did not help: the engine followed the
+precise question (`docs/releases/data-gateway-e02/dg-02.08-own-words-record.md`). The engine's
+provider now receives the user's own message: the gateway engine's data-residency choices apply
+to it.

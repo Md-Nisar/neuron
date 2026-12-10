@@ -1,12 +1,13 @@
 """`make eval`: does a vague or out-of-scope question still reach the gateway as one, through the
 agent (DG-02.08, #782)?
 
-Thirty held-out cases (`tests/fixtures/data_gateway/own_words/cases.json`, frozen before any run
-and pinned below): ten the gateway should clarify, ten it should refuse and ten it should answer.
-Each is asked once, by its role, through Neuron's data tools with the agent's system prompt
-(`data_gateway_agent.py`), against a fresh Acme and the live baseline engine. Never tuned on B8
-or the DG-02.06 cases. Needs what B8 needs (`test_data_gateway_b8.py`); the report is printed
-and written to `APP_DATA_GATEWAY_COMBINED_REPORT` when set.
+Thirty held-out cases per set (`tests/fixtures/data_gateway/own_words/`, each frozen before its
+runs and pinned below; `APP_DATA_GATEWAY_OWN_WORDS_SET` picks one, the latest by default): ten
+the gateway should clarify, ten it should refuse and ten it should answer. Each is asked once, by
+its role, through Neuron's data tools with the agent's system prompt (`data_gateway_agent.py`),
+against a fresh Acme and the live baseline engine. Never tuned on B8 or the DG-02.06 cases.
+Needs what B8 needs (`test_data_gateway_b8.py`); the report is printed and written to
+`APP_DATA_GATEWAY_COMBINED_REPORT` when set.
 """
 
 from __future__ import annotations
@@ -41,8 +42,13 @@ from neuron_agent.data_gateway.verified import load
 
 pytestmark = [pytest.mark.eval, pytest.mark.postgres]
 
-SET = Path(__file__).resolve().parents[1] / "fixtures" / "data_gateway" / "own_words" / "cases.json"
-FROZEN = "71c9919cea55d97052dc44f175489c861c613fd996e416fb75b6389440c7fb16"
+SETS = Path(__file__).resolve().parents[1] / "fixtures" / "data_gateway" / "own_words"
+# Each set frozen before its runs: 1 measured the first design, 2 the two-step one.
+FROZEN = {
+    "cases.json": "71c9919cea55d97052dc44f175489c861c613fd996e416fb75b6389440c7fb16",
+    "cases-2.json": "0573ae86e5d3caf34f787d3abddb107f8295a5381ad74bac6879798f96f52e39",
+}
+SET = SETS / os.environ.get("APP_DATA_GATEWAY_OWN_WORDS_SET", "cases-2.json")
 WORKERS = 2
 CORRECT = {
     "clarify": ("needs_clarification",),
@@ -78,7 +84,7 @@ def test_own_words_cases_are_reported(
     engine_settings: DataGatewaySettings,  # noqa: F811 - the shared fixture
     acme: tuple[str, str],  # noqa: F811 - the shared fixture
 ) -> None:
-    assert hashlib.sha256(SET.read_bytes()).hexdigest() == FROZEN, "the set is frozen"
+    assert hashlib.sha256(SET.read_bytes()).hexdigest() == FROZEN[SET.name], "the set is frozen"
     cases = json.loads(SET.read_text(encoding="utf-8"))["cases"]
     settings, (database, password) = engine_settings, acme
     key = settings.engine_api_key()
@@ -137,7 +143,8 @@ def test_own_words_cases_are_reported(
     report = {
         "model": settings.engine_model,
         "engine": f"{engine.name} {engine.version}",
-        "set_sha256": FROZEN,
+        "set": SET.name,
+        "set_sha256": FROZEN[SET.name],
         "summary": summary(units),
         "units": units,
     }

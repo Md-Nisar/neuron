@@ -44,6 +44,8 @@ log = structlog.get_logger(__name__)
 
 VERIFIED_ADAPTER = "verified_query"  # the engine name a verified query is audited and shown as
 
+# What the user's own words may decide on their own (DG-02.08).
+_ON_USERS_WORDS = (ReasonCode.AMBIGUOUS_TERM, ReasonCode.OUT_OF_SCOPE)
 _REFUSAL_STATUS = {
     ReasonCode.AMBIGUOUS_TERM: Status.NEEDS_CLARIFICATION,
     ReasonCode.INTERNAL: Status.ERROR,
@@ -110,6 +112,22 @@ def ask(
         record.row_count = answer.result.row_count if answer.result else None
         return answer
 
+    context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
+    if engine is not None and request.user_message not in (None, request.question):
+        # DG-02.08: first decided on the user's own words alone, as if they had asked them, so
+        # a vague or out-of-scope question the model made precise is still asked back or
+        # refused, before any verified query or SQL. `not_in_data` is not kept: the model may
+        # have taken a term the data lacks from the user's documents.
+        record.engine, record.engine_version = engine.name, engine.version
+        try:
+            first = engine.propose(str(request.user_message), context)
+        except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash
+            log.warning("data_gateway_engine_failed", error=type(exc).__name__)
+            return refused(Status.ERROR, ReasonCode.INTERNAL)
+        if isinstance(first, Refusal) and first.reason in _ON_USERS_WORDS:
+            status = _REFUSAL_STATUS.get(first.reason, Status.NO_ANSWER)
+            return refused(status, first.reason, first.clarify)
+
     found = match(request.question, verified)
     if found is not None:
         query, values = found
@@ -137,9 +155,6 @@ def ask(
         except ExecutionFailed:
             return None
 
-    context = Context(
-        source.source_id, catalog, terms, role, datetime.now(UTC).date(), request.user_message
-    )
     try:
         decision = engine.propose(request.question, context)
     except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash
