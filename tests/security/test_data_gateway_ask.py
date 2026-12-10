@@ -385,6 +385,39 @@ def test_a_literal_the_data_holds_answers() -> None:
         ("SELECT COUNT(*) FROM acme.products p WHERE p.name = 'Mortgage' OR p.name = 'typo'", []),
         ("SELECT COUNT(*) FROM acme.products p WHERE p.name NOT IN ('Unknown')", []),
         ("SELECT SUM(CASE WHEN p.name = 'typo' THEN 1 ELSE 0 END) FROM acme.products p", []),
+        # Nor under FILTER, a negated or conditional subquery, or an outer join's ON.
+        ("SELECT COUNT(*) FILTER (WHERE c.submitted_via = 'Fax') FROM acme.complaints c", []),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE NOT EXISTS"
+            " (SELECT 1 FROM acme.products p WHERE p.name = 'Zed' AND p.product_id = c.product_id)",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE c.product_id NOT IN"
+            " (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')",
+            [],
+        ),
+        (
+            "SELECT CASE WHEN EXISTS (SELECT 1 FROM acme.products p WHERE p.name = 'Zed')"
+            " THEN 1 ELSE 0 END FROM acme.complaints c",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c LEFT JOIN acme.products p"
+            " ON p.product_id = c.product_id AND p.name = 'Zed'",
+            [],
+        ),
+        # An inner join's ON and a positive subquery in a WHERE still are.
+        (
+            "SELECT COUNT(*) FROM acme.complaints c JOIN acme.products p"
+            " ON p.product_id = c.product_id AND p.name = 'Mortgage'",
+            [("acme.products", "name", "Mortgage")],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE c.product_id IN"
+            " (SELECT p.product_id FROM acme.products p WHERE p.name = 'Mortgage')",
+            [("acme.products", "name", "Mortgage")],
+        ),
         # One alias naming two tables in two scopes is not resolved.
         (
             "SELECT (SELECT COUNT(*) FROM acme.regions x WHERE x.name = 'East'),"

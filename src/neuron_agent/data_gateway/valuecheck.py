@@ -140,9 +140,9 @@ def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
 
 def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
-    column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, `ON` or
-    `HAVING`, so never under `OR`, `NOT`, `CASE` or `FILTER`, where a string absent from the data
-    can be right. A column under a function, in a pattern, or behind an alias that is unknown or
+    column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, an inner
+    join's `ON` or a `HAVING`, so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join's
+    `ON`, or in a subquery under any of them, where a string absent from the data can be right. A column under a function, in a pattern, or behind an alias that is unknown or
     names two tables is not included."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
     named: dict[str, set[str]] = {}
@@ -156,7 +156,12 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
         parent = node.parent
         while isinstance(parent, exp.And | exp.Paren):
             parent = parent.parent
-        return isinstance(parent, exp.Where | exp.Having | exp.Join)
+        if isinstance(parent, exp.Join) and parent.side:
+            return False  # an outer join's ON keeps the rows it does not match
+        if not isinstance(parent, exp.Where | exp.Having | exp.Join):
+            return False
+        # The clause's own query must be required too: not under FILTER, NOT, OR or CASE.
+        return parent.find_ancestor(exp.Filter, exp.Not, exp.Or, exp.Case, exp.If) is None
 
     def add(column: exp.Expression, value: exp.Expression) -> None:
         if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
