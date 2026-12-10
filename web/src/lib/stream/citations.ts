@@ -85,6 +85,7 @@ export function parseGrounding(source: Record<string, unknown>): Grounding {
   const { citations, citation_schema_version: version, grounded } = source;
   if (grounded !== null && grounded !== undefined && typeof grounded !== "boolean") shape();
   if (version !== 1) return { citations: [], grounded: null };
-  if (!Array.isArray(citations)) shape();
-  return { citations: citations.map(parseCitation), grounded: grounded ?? null };
+  // Null when only a data tool answered (DG-02.03): its citations are `data_citations`.
+  if (citations !== null && !Array.isArray(citations)) shape();
+  return { citations: (citations ?? []).map(parseCitation), grounded: grounded ?? null };
 }
