@@ -10,6 +10,7 @@ import { displaySafe } from "./displaySafe";
  * How each number of an answer was made (DG-02.05): one card per data citation the server
  * kept, built from the validated citation fields, outside the Markdown renderer. Every field is
  * rendered as React text, never as HTML: SQL and term names can hold text from a question.
+ * Every string shown goes through `displaySafe`; ids are not shown (a new one would need it).
  */
 export function DataCards({
   citations,
@@ -19,8 +20,9 @@ export function DataCards({
   return (
     <div className="space-y-2">
       <ul aria-label="Data used" className="space-y-2">
-        {citations.map((citation) => (
-          <li key={citation.query_id}>
+        {citations.map((citation, index) => (
+          // The server keeps each id once; the position keeps keys unique regardless.
+          <li key={`${String(index)}:${citation.query_id}`}>
             <DataCard citation={citation} />
           </li>
         ))}
