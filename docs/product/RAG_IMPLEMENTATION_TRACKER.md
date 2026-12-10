@@ -59,9 +59,9 @@ Definition of Done in the backlog is met. Do not change unrelated features.
 | RAG-E10 | External knowledge sources | 3 | v1.3.0 (proposed) | 5 | 3 | 0 | 0 | 2 | — (v1.3.0 release) |
 | RAG-E11 | Specialised knowledge tools | 4 | v1.4.0 (proposed) | 5 | 1 | 0 | 0 | 4 | None picked |
 | RAG-E12 | Platform and scale | 5 | later | 5 | 0 | 0 | 0 | 5 | — (evidence-gated) |
-| RAG-E13 | Advanced retrieval | 7 | later (approved) | 8 | 2 | 0 | 0 | 3 | RAG-13.08 deferred; multi-hop: RAG-11.05 |
+| RAG-E13 | Advanced retrieval | 7 | later (approved) | 8 | 2 | 0 | 0 | 2 | RAG-13.08 deferred; multi-hop: RAG-11.05 |
 | RAG-E14 | Optimisation, system design and scale | 6 | later (approved) | 6 | 4 | 0 | 0 | 2 | RAG-14.05 only if a search stage is over budget; RAG-14.02 5M deferred |
-| **Total** | | | | **70** | **51** | **0** | **0** | **16** | **RAG-11.05 for multi-hop (owner and ADR first)** |
+| **Total** | | | | **70** | **51** | **0** | **0** | **15** | **RAG-11.05 for multi-hop (owner and ADR first)** |
 
 v1.1.0 scope (E00–E08): 33 stories, 33 done. v1.1.0 released 2026-11-10.
 v1.2.0 scope (E09): 8 stories, 8 done. v1.2.0 released 2026-11-13 from `97072d8`.
@@ -459,7 +459,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 ### RAG-E13 Advanced retrieval
 
-- **Stories:** 8 total · 2 done · 0 in progress · 0 blocked · 3 pending (RAG-13.08 deferred) · 3 dropped
+- **Stories:** 8 total · 2 done · 0 in progress · 0 blocked · 2 pending (RAG-13.08 deferred) · 4 dropped
 - **Implemented functionality:** RAG-13.01, the hard-question eval set: 72 cases in `tests/fixtures/knowledge/hard/` (15 multi-hop, 12 comparison, 10 synthesis, 15 follow-up, 10 vocabulary mismatch, 10 unanswerable), selected from MuSiQue, 2WikiMultihopQA, FRAMES, MTRAG and ClapNQ by `scripts/build_hard_eval.py` with a fixed seed, over 628 documents in their own corpus. `tests/unit/test_knowledge_hard_cases.py` checks counts, sources, quotes, turns, withheld evidence and licences.
 - **Outstanding work:** all. Approved by the owner 2026-11-27; issues exist for the measurement stories only, the gated ones get an issue when their trigger is measured.
 - **Blockers and decisions:** measurement first. RAG-13.03 to RAG-13.06 each start only if RAG-13.02 measures the failure they address, and ship only on the gain their acceptance criteria name.
@@ -469,7 +469,8 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 - **RAG-13.06 (Dropped, 2026-11-30):** reading the answers first showed the grader marked right answers wrong ("6 (Boston)", "20% of the company.", dates in one format). Hard set 1.2.0 grades them fairly; a new baseline (71 runs) has synthesis 0.966 correct, so there is nothing for it to fix.
 - **Multi-hop search-rule experiment (2026-11-30, owner-approved):** a prompt rule to search for what a passage names, instead of answering after two searches, gained two correct runs of 42 (0.548 to 0.595, within trial variation) and pushed input tokens p95 to 40.2k, over the 30k budget. Not shipped; recorded in `docs/releases/rag-13.02-hard-question-baseline.md`.
 - **RAG-13.08 (Deferred, 2026-12-09):** added by the owner for Ultra's missed abstentions. Dataset 2.1.0 and the `corrects_premise` grader (AC1) and the answerable check (AC3: cited correctly 0.957, false refusal 0.0, hallucination 0.032) are met. AC2 is not: `unanswerable-025`, `-028` and `-029` fail repeatably, each a cited near miss, and prompt version 6 made it worse. The owner deferred it rather than try another prompt change; #707 is closed as not planned and the known limits are in `docs/releases/rag-13.08-false-premise.md`.
-- **Next recommended story:** none in RAG-E13. Multi-hop (0.548 correct; the second hop is not found) is the one real failure left, which is RAG-11.05's case: a subgraph, so it needs the owner and an ADR first. RAG-13.03 and RAG-13.05 stay not started.
+- **RAG-13.03 (Dropped, 2026-12-10):** started on RAG-11.05's follow-up misses (Ultra 31 of 38, Super 32 of 39). Its ceiling was measured first, retrieval only: the human standalone rewrite searched with the original and fused by RRF, as the story designs it, gains 0.000 complete recall@5 on the 13 follow-up cases (0.538 both; 0.10 needed). The misses left need a second or third source that ranks 7 to 20 however the question is worded, the multi-hop failure. The owner dropped it; no code was written. The record is `docs/releases/rag-13.03-follow-up-rewriting.md`.
+- **Next recommended story:** none in RAG-E13. Multi-hop (the second source is not found) is the one real failure left, which is RAG-11.05's case: a subgraph, so it needs the owner and an ADR first (ADR 0017, on hold). RAG-13.05 stays not started: its failure is not measured.
 
 ### RAG-E14 Optimisation, system design and scale
 
@@ -546,7 +547,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 | RAG-12.05 | Organisation knowledge spaces | 5 | P2 | Pending | — | — | — |
 | RAG-13.01 | Hard-question eval set | 6 | P1 | Done | #660 | #666 | `tests/unit/test_knowledge_hard_cases.py` (7 tests); offline retrieval baseline holds; live baseline holds (recall@5 0.989, MRR 0.936, 2026-11-28) |
 | RAG-13.02 | Baseline and failure analysis on hard questions | 6 | P1 | Done | #661 | #666 | `docs/releases/rag-13.02-hard-question-baseline.md` (3 live trials, 213 runs, 2026-11-28); `tests/unit/test_retrieval_metrics.py`. Owner picked RAG-13.04, then RAG-13.06 (2026-11-28) |
-| RAG-13.03 | Follow-up question rewriting | 6 | P2 | Pending | — | — | — |
+| RAG-13.03 | Follow-up question rewriting | 6 | P2 | Dropped | — | — | `docs/releases/rag-13.03-follow-up-rewriting.md`: a perfect rewrite fused with the original gains 0.000 complete recall@5 on follow-ups (0.10 needed); dropped by the owner 2026-12-10 |
 | RAG-13.04 | Multi-query and decomposition in search | 6 | P2 | Dropped | #667 | #666 | `docs/releases/rag-13.04-multi-query-comparison.md`: multi-hop +0.035 (0.10 needed); the agent did not use `also`. Dropped by the owner and the code removed (2026-11-30) |
 | RAG-13.05 | Contextual chunk enrichment | 6 | P2 | Pending | — | — | — |
 | RAG-13.06 | Context assembly for synthesis | 6 | P2 | Dropped | — | — | Its trigger was the grader: on hard set 1.2.0, synthesis is 28 of 29 correct (`docs/releases/rag-13.02-hard-question-baseline.md`, Correction 2; `tests/unit/test_knowledge_hard_cases.py`) |
@@ -563,6 +564,7 @@ RAG-10.02: a page added by URL (`POST /v1/knowledge/bases/{kb_id}/web-pages`, or
 
 | Date | Change | By |
 | --- | --- | --- |
+| 2026-12-10 | RAG-13.03 Dropped (owner): its ceiling, a human standalone rewrite searched with the original and fused by RRF, gains 0.000 complete recall@5 on the 13 follow-up cases (0.10 needed); the misses left are second sources ranked 7 to 20, the multi-hop failure. No code; record `docs/releases/rag-13.03-follow-up-rewriting.md`. | Claude session |
 | 2026-12-10 | RAG-11.05, the model route (owner): five free-tier models on the unchanged tool loop, `main` at `6e39dba`. Hard set, three trials: multi-hop Ultra 0.643, Super 0.854; follow-ups both 0.82. Answer eval 2.1.0: cited correctly Ultra 0.973, Super 0.904; false refusal 0.0 and 0.064. Multi-hop screen: Mistral Large 4 20 of 23 graded (5 timeouts; 66 to 69 s a typical answer), Lightning 30B 0.714, Bolt 4B 0.071. Ultra stays the default, ADR 0017 stays on hold; the owner stopped Mistral's full run. `docs/releases/rag-11.05-model-comparison.md` | Claude session |
 | 2026-12-09 | RAG-13.08 deferred by the owner: AC1 and AC3 met, AC2 not (`unanswerable-025`, `-028`, `-029` fail repeatably). #707 closed as not planned; the three cases are recorded as known limits in `docs/releases/rag-13.08-false-premise.md`. Counted as pending; no RAG story is in progress. | Claude session |
 | 2026-12-09 | RAG-14.02 deferred by the owner: 1M measured and recorded, AC2 (RAG-12.04 trigger) and AC3 (`ef_search` 400) met; the 5M run needs a larger host. #663 closed as not planned, to reopen when one is available. Counted as pending. | Claude session |
