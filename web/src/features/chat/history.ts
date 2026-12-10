@@ -68,6 +68,8 @@ export function toChatMessages(history: HistoryMessage[], newId: () => string): 
       approval: null,
       citations: message.citations,
       grounded: message.grounded,
+      dataCitations: message.dataCitations,
+      numbersUnmatched: message.numbersUnmatched,
     };
   });
 }

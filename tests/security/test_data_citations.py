@@ -91,7 +91,8 @@ async def test_a_cited_query_id_carries_the_envelopes_sql_trust_and_role(
     assert cited["trust"] == "certified"
     assert cited["executed_as"] == ROLE
     assert '"complaints"' in cited["sql"]
-    assert cited["terms"] == ["complaints.complaint_count"]
+    assert [term["id"] for term in cited["terms"]] == ["complaints.complaint_count"]
+    assert (cited["row_count"], cited["truncated"]) == (1, False)
     assert stamp["grounded"] is True
     assert stamp["citations"] is None  # no knowledge tool ran
 
@@ -133,6 +134,8 @@ def test_only_an_answering_tools_well_formed_artifact_can_be_cited() -> None:
         "verified_query": False,
         "executed_as": ROLE,
         "masked_columns": [],
+        "row_count": 0,
+        "truncated": False,
     }
     messages = [
         _tool_message("data_ask", {"a" * 32: fields}),
