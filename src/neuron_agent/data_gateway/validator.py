@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -91,6 +92,9 @@ _ALLOWED_CAST_TYPES = frozenset(
 _SYSTEM_SCHEMAS = frozenset({"pg_catalog", "information_schema", "pg_toast"})
 # Untagged columns are usable only with one of these types; any other type (text, json, arrays,
 # user-defined) needs a tag, so a new column is denied until someone classifies it.
+# A size or precision, as in `numeric(12,2)` or `timestamp(3) with time zone`, does not change
+# what a type holds.
+_TYPE_MODIFIER = re.compile(r"\(\s*\d+\s*(?:,\s*\d+\s*)?\)")
 _UNTAGGED_TYPES = frozenset(
     {
         *("smallint", "int", "integer", "bigint", "int2", "int4", "int8", "numeric", "decimal"),
@@ -349,7 +353,10 @@ def readable(column: Column) -> bool:
     of a type that could hold free text."""
     if column.tag is Tag.FREE_TEXT:
         return False
-    return column.tag is not None or column.type.strip().lower() in _UNTAGGED_TYPES
+    if column.tag is not None:
+        return True
+    kind = " ".join(_TYPE_MODIFIER.sub(" ", column.type).lower().split())
+    return kind in _UNTAGGED_TYPES
 
 
 def _check_columns(tree: exp.Expr, catalog: Catalog, counted: set[str]) -> Verdict | None:
