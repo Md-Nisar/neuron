@@ -125,6 +125,15 @@ describe("sources under an answer", () => {
     expect(screen.queryByText(/Not grounded/)).toBeNull();
   });
 
+  it("shows an answer only a data tool grounded, with no document sources", async () => {
+    const { ask } = setup({ citations: null, data_citations: [], grounded: true });
+    await ask();
+
+    expect(await screen.findByText(CITED.answer)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
+  });
+
   it("refuses a citation whose ids are not the server's UUIDs", async () => {
     const { send } = setup({ citations: [{ ...SECOND, chunk_id: "../../files" }] });
     await send();
