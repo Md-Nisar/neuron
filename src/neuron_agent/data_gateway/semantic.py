@@ -67,6 +67,54 @@ class Term:
         return 3 * len(words & name) + 2 * len(words & synonyms) + len(words & definition)
 
 
+@dataclass(frozen=True)
+class ModelField:
+    """A dataset's field: one plain column of the dataset's table (`_check_field`)."""
+
+    dataset: str
+    name: str
+    column: str
+    datatype: str | None
+    is_time: bool
+
+
+@dataclass(frozen=True)
+class ModelDataset:
+    name: str
+    table: str  # "schema.table", a registry table
+    primary_key: tuple[str, ...]  # field names
+    columns: frozenset[str]  # the registry columns of `table`
+
+
+@dataclass(frozen=True)
+class ModelMetric:
+    """A metric's expression, unchecked: `metrics.py` compiles it and the validator checks it.
+    `dataset` is None for a model-level metric."""
+
+    dataset: str | None
+    name: str
+    sql: str | None  # None when the expression is not a plain `sql` string
+
+
+@dataclass(frozen=True)
+class Relationship:
+    from_dataset: str
+    to_dataset: str
+    pairs: tuple[tuple[str, str], ...]  # (from field, to field)
+
+
+@dataclass(frozen=True)
+class Model:
+    """What `query_metric` compiles from: every dataset, field, metric and relationship of the
+    model, keyed by term id, and the ids it certifies."""
+
+    datasets: Mapping[str, ModelDataset]
+    fields: Mapping[str, ModelField]
+    metrics: Mapping[str, ModelMetric]
+    relationships: tuple[Relationship, ...]
+    certified: frozenset[str]
+
+
 def _refuse_aliases_and_duplicate_keys(text: str) -> None:
     """Scan the YAML without constructing anything. Anchors and aliases are refused: a model
     needs none, and they let a small file expand into a huge one."""
@@ -99,6 +147,11 @@ def _schema_validator() -> jsonschema.Draft202012Validator:
 
 def load_terms(path: Path, catalog: Catalog) -> tuple[Term, ...]:
     """The certified terms of the model at `path`, or `InvalidModel` for any problem."""
+    return load(path, catalog)[0]
+
+
+def load(path: Path, catalog: Catalog) -> tuple[tuple[Term, ...], Model]:
+    """The certified terms and the model at `path`, or `InvalidModel` for any problem."""
     try:
         if not stat.S_ISREG(path.stat().st_mode):
             raise InvalidModel("the model is not a regular file")
@@ -121,11 +174,14 @@ def load_terms(path: Path, catalog: Catalog) -> tuple[Term, ...]:
         raise InvalidModel(f"unreadable model ({type(exc).__name__})") from exc
 
 
-def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[Term, ...]:
+def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...], Model]:
     datasets = {d["name"]: d for d in model["datasets"]}
     if len(datasets) != len(model["datasets"]):
         raise InvalidModel("duplicate dataset name")
     terms: dict[str, Term] = {}
+    parts: dict[str, ModelDataset] = {}
+    fields_by_id: dict[str, ModelField] = {}
+    metrics_by_id: dict[str, ModelMetric] = {}
 
     def add(term: Term) -> None:
         if term.id in terms:  # `a.b` the dataset and `b` in dataset `a` would collide
@@ -143,11 +199,23 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[Term, ...]:
         if not set(dataset.get("primary_key", [])) <= set(fields):
             raise InvalidModel(f"dataset {_name(name)} keys an undeclared field")
         add(_term(name, name, "entity", dataset))
+        parts[name] = ModelDataset(
+            name, dataset["source"], tuple(dataset.get("primary_key", [])), frozenset(columns)
+        )
         for field in fields.values():
             _check_field(name, field, columns)
             add(_term(f"{name}.{field['name']}", field["name"], "dimension", field))
+            dimension = field.get("dimension")
+            fields_by_id[f"{name}.{field['name']}"] = ModelField(
+                name,
+                field["name"],
+                field["expression"]["sql"],
+                field.get("datatype"),
+                isinstance(dimension, dict) and dimension.get("is_time") is True,
+            )
         for metric in metrics.values():
             add(_term(f"{name}.{metric['name']}", metric["name"], "metric", metric))
+            metrics_by_id[f"{name}.{metric['name']}"] = _metric(name, metric)
     for relationship in model.get("relationships", []):
         for side, keys in (("from", "from_columns"), ("to", "to_columns")):
             dataset = datasets.get(relationship[side])
@@ -156,11 +224,26 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[Term, ...]:
                 raise InvalidModel(f"relationship {_name(relationship['name'])} is unresolved")
     for metric in model.get("metrics", []):
         add(_term(metric["name"], metric["name"], "metric", metric))
+        metrics_by_id[metric["name"]] = _metric(None, metric)
     certified = _certified_names(model)
     unknown = certified - set(terms)
     if unknown:
         raise InvalidModel(f"certified term not in the model: {_name(min(unknown))}")
-    return tuple(terms[name] for name in sorted(certified))
+    relationships = tuple(
+        Relationship(
+            r["from"], r["to"], tuple(zip(r["from_columns"], r["to_columns"], strict=True))
+        )
+        for r in model.get("relationships", [])
+        if len(r["from_columns"]) == len(r["to_columns"])
+    )
+    shape = Model(parts, fields_by_id, metrics_by_id, relationships, frozenset(certified))
+    return tuple(terms[name] for name in sorted(certified)), shape
+
+
+def _metric(dataset: str | None, node: dict[str, Any]) -> ModelMetric:
+    expression = node.get("expression")
+    sql = expression.get("sql") if isinstance(expression, dict) else None
+    return ModelMetric(dataset, node["name"], sql if isinstance(sql, str) else None)
 
 
 def _check_field(dataset: str, field: dict[str, Any], columns: Mapping[str, Column]) -> None:
@@ -213,7 +296,7 @@ class SemanticStore:
         self._lock = threading.Lock()
         self._reloading = False
         self._checked = 0.0
-        self._terms: tuple[Term, ...] = load_terms(path, catalog)  # must start valid
+        self._terms, self._model = load(path, catalog)  # must start valid
         self._loaded: tuple[int, int] | None = self._version()
 
     def _version(self) -> tuple[int, int]:
@@ -221,6 +304,13 @@ class SemanticStore:
         return info.st_mtime_ns, info.st_size
 
     def terms(self) -> tuple[Term, ...]:
+        return self.current()[0]
+
+    def model(self) -> Model:
+        return self.current()[1]
+
+    def current(self) -> tuple[tuple[Term, ...], Model]:
+        """The terms and the model of one version, reloading first if the file changed."""
         with self._lock:
             now = time.monotonic()
             due = not self._reloading and now - self._checked >= _RELOAD_CHECK_SECONDS
@@ -233,7 +323,7 @@ class SemanticStore:
                 with self._lock:
                     self._reloading = False
         with self._lock:
-            return self._terms
+            return self._terms, self._model
 
     def _reload_if_changed(self) -> None:
         try:
@@ -246,13 +336,13 @@ class SemanticStore:
         # Whatever happens, this version is not tried again until the file changes once more.
         self._loaded = version
         try:
-            terms = load_terms(self._path, self._catalog)
+            terms, model = load(self._path, self._catalog)
         except InvalidModel as exc:
             # Keep serving the previous version.
             log.error("semantic_model_reload_failed", path=str(self._path), error=str(exc))
             return
         with self._lock:
-            self._terms = terms
+            self._terms, self._model = terms, model
         log.info("semantic_model_reloaded", path=str(self._path), terms=len(terms))
 
     def search(self, query: str, limit: int) -> list[Term]:
