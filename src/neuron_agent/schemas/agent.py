@@ -104,6 +104,8 @@ class DataCitation(BaseModel):
     from the model. `sql` is the statement the gateway ran, under the role `executed_as`.
     `sql` and `terms` can hold text from the user's question: render them as text only."""
 
+    model_config = ConfigDict(extra="forbid")  # the result cells behind it are never sent
+
     query_id: str
     source_id: str
     sql: str
@@ -119,10 +121,15 @@ class DataCitation(BaseModel):
 class CitationFields(BaseModel):
     """An answer's citations (RAG-05.02, DG-02.03). `citations` is set when the run searched or
     read knowledge, `data_citations` when a data tool answered; `grounded` is then whether any
-    citation of either kind was kept. All null otherwise."""
+    citation of either kind was kept. All null otherwise. With data citations kept,
+    `numbers_checked` counts the numbers in the answer compared with their results and
+    `numbers_unmatched` those no cited value holds (DG-02.04): such an answer is flagged, not
+    hidden."""
 
     citations: list[Citation] | None = None
     data_citations: list[DataCitation] | None = None
+    numbers_checked: int | None = None
+    numbers_unmatched: int | None = None
     citation_schema_version: Literal[1] | None = None
     grounded: bool | None = None
 

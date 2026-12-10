@@ -176,8 +176,17 @@ def _citable(parsed: BaseModel) -> Citable:
             "verified_query": explain.verified_query,
             "executed_as": governance.executed_as,
             "masked_columns": list(governance.masked_columns),
+            # what the numeric check reads (DG-02.04); never sent to the client
+            "values": _values(parsed),
         }
     }
+
+
+def _values(parsed: Envelope) -> list[object]:
+    """Every cell of the result, and its row count."""
+    if parsed.result is None:
+        return []
+    return [*(cell for row in parsed.result.rows for cell in row), parsed.result.row_count]
 
 
 def _request(model: type[BaseModel], **values: Any) -> BaseModel:

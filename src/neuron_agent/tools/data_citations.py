@@ -48,10 +48,21 @@ def validate(
         if query_id in kept:
             continue
         try:
-            kept[query_id] = DataCitation(query_id=query_id, **known[query_id])
+            fields = {k: v for k, v in known[query_id].items() if k != "values"}
+            kept[query_id] = DataCitation(query_id=query_id, **fields)
         except (KeyError, TypeError, ValidationError):
             rejected += 1
     return list(kept.values()), rejected
+
+
+def values(cited: Sequence[DataCitation], run_messages: Sequence[BaseMessage]) -> list[object]:
+    """The result cells and row counts of the data replies `cited` (DG-02.04)."""
+    known = returned(run_messages)
+    found: list[object] = []
+    for citation in cited:
+        cells = known[citation.query_id].get("values")
+        found.extend(cells if isinstance(cells, list) else [])
+    return found
 
 
 def answered(run_messages: Sequence[BaseMessage]) -> bool:

@@ -1132,8 +1132,10 @@ a citation the run did not produce to be dropped.
   when rounded to the precision written, as a percentage of a cell from 0 to 1, or with thousands
   separators.
 - Years, dates, ordinals and numbers in the question itself are not checked.
-- Each data citation gets `numbers_checked` and `numbers_unmatched` (counts, never values, in
-  telemetry). An answer with an unmatched number is not hidden; it is flagged.
+- The answer gets `numbers_checked` and `numbers_unmatched` (counts, never values, in
+  telemetry). An answer with an unmatched number is not hidden; it is flagged. (Built per
+  answer, not per citation: a number is checked against every cited result together, as the
+  text does not say which result it came from.)
 
 **Acceptance criteria**
 

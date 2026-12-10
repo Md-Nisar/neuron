@@ -34,7 +34,7 @@ METRIC = {"source_id": "acme", "metric": "complaints.complaint_count"}
 
 
 def _scripted(
-    monkeypatch: pytest.MonkeyPatch, cite: Any, text: str = "3 complaints."
+    monkeypatch: pytest.MonkeyPatch, cite: Any, text: Any = "3 complaints."
 ) -> _RecordingModel:
     """A model that runs a certified metric, then answers citing `cite(query_id)`: the id the
     gateway minted is known only once the tool has replied."""
@@ -43,8 +43,14 @@ def _scripted(
     def replies() -> Iterator[AIMessage]:
         yield _call("data_query_metric", **METRIC)
         seen = [m for m in holder["model"].seen[-1] if isinstance(m, ToolMessage)]
-        query_id = _payload(str(seen[-1].content))["query_id"]
-        yield _call("AgentAnswer", answer=text, confidence=0.9, data_citations=cite(query_id))
+        envelope = _payload(str(seen[-1].content))
+        written = text(envelope) if callable(text) else text
+        yield _call(
+            "AgentAnswer",
+            answer=written,
+            confidence=0.9,
+            data_citations=cite(envelope["query_id"]),
+        )
 
     model = _RecordingModel(messages=replies())
     holder["model"] = model
@@ -148,3 +154,21 @@ async def test_a_refused_leak_keeps_none_of_its_data_citations(
     result = await _run(gateway_url)
     assert result["answer"].data_citations == []
     assert result["messages"][-1].additional_kwargs["data_citations"] == []
+
+
+@pytest.mark.parametrize(("written", "unmatched"), [("{:,}", 0), ("{:,}0", 1)])
+async def test_each_number_in_the_answer_is_checked_against_the_cited_result(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    written: str,
+    unmatched: int,
+) -> None:
+    """DG-02.04: a number no cited result holds flags the answer; the flag is stored with it."""
+
+    def text(envelope: dict[str, Any]) -> str:
+        count = envelope["result"]["rows"][0][-1]
+        return f"In 2025 there were {written.format(count)} complaints."
+
+    _scripted(monkeypatch, lambda real: [real], text=text)
+    stamp = (await _answer(gateway_url)).additional_kwargs
+    assert (stamp["numbers_checked"], stamp["numbers_unmatched"]) == (1, unmatched)

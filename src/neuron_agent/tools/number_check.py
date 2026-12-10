@@ -1,0 +1,109 @@
+# Copyright 2026 Md Nisar Ahmed
+# SPDX-License-Identifier: Apache-2.0
+
+"""Numbers in an answer checked against the data it cites, in code (DG-02.04, #761).
+
+A number written in the answer matches a cited value when the value, rounded to the precision
+written, equals it: "1,204" matches 1204 and 1203.6, "1.2 million" matches 1,234,567, and "61%"
+matches 61.2 or, for a share from 0 to 1, 0.612. Years, dates, times, ordinals, list markers
+numbers the question itself holds and numbers inside code (the SQL an answer quotes) are not
+checked. A miss is reported, never hidden.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
+
+MAX_NUMBERS = 200  # numbers checked per answer; the rest are skipped, not flagged
+_MAX_DIGITS = 30  # longer digit runs are ids, not figures
+_WINDOW = 40  # characters read either side of a number for a month name or a list marker
+_SCALES = {"thousand": 3, "million": 6, "billion": 9}
+_MONTHS = re.compile(r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$", re.I)
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)  # a fenced block, open or closed, or a span
+_NUMBER = re.compile(
+    r"(?<![\w.,/:\u2010\u2011-])"  # not part of a word, an id, a decimal, a date or a time
+    r"(?P<digits>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+    r"(?P<suffix>%|st|nd|rd|th)?"
+    r"(?![\w/:\u2010\u2011-]|[.,]\d)"
+    r"(?:\s+(?P<scale>thousand|million|billion)\b)?",
+    re.I,
+)
+
+
+def check(answer: str, question: str, values: Iterable[object]) -> tuple[int, int]:
+    """How many numbers in `answer` were checked against `values`, and how many matched none."""
+    asked = {number for number, *_ in _numbers(question)}
+    cells = [cell for cell in map(_decimal, values) if cell is not None]
+    checked = unmatched = 0
+    for number, unit, percent in _numbers(answer):
+        if number in asked:
+            continue
+        checked += 1
+        if not any(_matches(number, unit, percent, cell) for cell in cells):
+            unmatched += 1
+    return checked, unmatched
+
+
+def _numbers(text: str) -> list[tuple[Decimal, Decimal, bool]]:
+    """Each checkable number in `text`: its value, the unit it was written to, and whether it
+    was written as a percentage."""
+    found: list[tuple[Decimal, Decimal, bool]] = []
+    text = _CODE.sub(lambda code: " " * len(code[0]), text)
+    for match in _NUMBER.finditer(text):
+        if len(found) == MAX_NUMBERS:
+            break
+        digits, suffix = match["digits"].replace(",", ""), (match["suffix"] or "").lower()
+        line = text.rfind("\n", 0, match.start()) + 1
+        before = text[max(line, match.start() - _WINDOW) : match.start()]
+        after = text[match.end() : match.end() + _WINDOW]
+        if (
+            len(digits) > _MAX_DIGITS
+            or suffix not in ("", "%")
+            or _is_date_or_marker(digits, match, before, after, at_line_start=line)
+        ):
+            continue
+        places = len(digits.partition(".")[2])
+        shift = _SCALES.get((match["scale"] or "").lower(), 0)
+        unit = Decimal(1).scaleb(shift - places)
+        found.append((Decimal(digits).scaleb(shift), unit, suffix == "%"))
+    return found
+
+
+def _is_date_or_marker(
+    digits: str, match: re.Match[str], before: str, after: str, *, at_line_start: int
+) -> bool:
+    if match["suffix"] is None and match["scale"] is None and "." not in digits:
+        if len(digits) == 4 and 1900 <= int(digits) <= 2100:
+            return True  # a year
+        words_before, words_after = before.split()[-1:], after.split()[:1]
+        if any(_MONTHS.match(word.strip(",")) for word in words_before + words_after):
+            return True  # "March 3", "3 March"
+    line_start = match.start() - at_line_start <= _WINDOW and before.strip() in ("", "-", "*")
+    return line_start and after[:1] in (".", ")")  # a list marker
+
+
+def _matches(number: Decimal, unit: Decimal, percent: bool, cell: Decimal) -> bool:
+    """Whether `cell` rounds to `number`; a value too large to compare matches nothing."""
+    with localcontext() as context:
+        context.prec = 2 * _MAX_DIGITS
+        try:
+            candidates = [cell, cell * 100] if percent and abs(cell) <= 1 else [cell]
+            return any(_rounded(abs(c), unit) == number for c in candidates)
+        except DecimalException:
+            return False
+
+
+def _rounded(value: Decimal, unit: Decimal) -> Decimal:
+    return (value / unit).quantize(Decimal(1), rounding=ROUND_HALF_UP) * unit
+
+
+def _decimal(value: object) -> Decimal | None:
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        number = Decimal(str(value)[: _MAX_DIGITS * 2])
+    except DecimalException:
+        return None
+    return number if number.is_finite() and abs(number.adjusted()) <= _MAX_DIGITS else None

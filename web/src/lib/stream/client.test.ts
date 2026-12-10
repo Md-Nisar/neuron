@@ -92,8 +92,10 @@ describe("streamRun: events", () => {
     const events = await collect(run(respond(sseResponse(streamOf(wire)))));
 
     expect(types(events)).toEqual(["run_started", "final", "done"]);
-    const { citations, citation_schema_version, status, data_citations, ...known } = cited;
-    expect(data_citations).toBeNull(); // read by the client from DG-02.05 on
+    const { citations, citation_schema_version, status, data_citations, ...rest } = cited;
+    const { numbers_checked, numbers_unmatched, ...known } = rest;
+    // read by the client from DG-02.05 on
+    expect([data_citations, numbers_checked, numbers_unmatched]).toEqual([null, null, null]);
     const kept = citations.map((c) => ({ ...c, cite_id: undefined }));
     expect([citation_schema_version, status]).toEqual([1, "completed"]);
     // `toEqual` treats an undefined key as absent: `cite_id` is not kept.
