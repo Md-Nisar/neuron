@@ -45,6 +45,10 @@ first two conditions still wait for a hosted deployment, so the gateway is not r
 
 No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
 
+Amendment accepted (2026-12-10, under the owner's instruction to build DG-E02; owner to confirm;
+DG-02.03, #760): data citations on the answer, validated in code. See "Amendment: data citations
+on the answer" below.
+
 Amendment accepted (2026-12-07, owner approval, D39; DG-04.04, #716): promoting a reviewed
 `ask` answer into a verified query, with Git as the only approval path. See "Amendment:
 promoting a reviewed answer into a verified query" below.
@@ -377,3 +381,38 @@ and the audit.
 
 *Unchanged:* decisions 1 to 5 and 7 to 10; the verified-query format and its load checks; trust
 labels; the audit, which still never stores SQL text or rows.
+
+### Amendment: data citations on the answer (2026-12-10, DG-02.03, #760)
+
+**Status.** Accepted (2026-12-10) under the owner's instruction of that date to build DG-E02 end
+to end; owner to confirm. DG-02.03 may be built.
+
+- *Why.* A document answer cites the passages it rests on, and the server keeps only citations a
+  knowledge tool returned in the run (RAG-05.01). A data answer has no such link: a number in the
+  answer cannot be traced to the query that produced it, and nothing stops the model from naming
+  a query it never ran. Every product studied ties a data answer to its query
+  ([landscape](../research/data-analytics/landscape/DG_E02_TRUST_LANDSCAPE.md)); none checks it
+  in code.
+- *New text (decision 7, the envelope in Neuron).*
+  1. **Kept beside the reply.** `data_ask` and `data_query_metric` keep, for each `ok` envelope,
+     its `query_id`, `source_id`, `explain` (SQL, dialect, tables, certified terms, whether it
+     was a verified query, trust) and `governance` (the role it ran as, the masked columns) in the
+     tool message's artifact, which the model never sees, as the knowledge tools keep their
+     passages. A refusal leaves nothing to cite.
+  2. **Cited by id.** `AgentAnswer` gains `data_citations`: the `query_id`s the answer relies on.
+  3. **Validated in code.** The server keeps a data citation only if an artifact of this run
+     holds its `query_id`; everything a kept citation carries comes from that artifact, never
+     from the model. Artifacts are not stored with the thread, so an id from an earlier run, or
+     copied from text, matches nothing.
+  4. **Carried where document citations are.** The answer's stored citation fields gain
+     `data_citations`, so they reach the caller in the HTTP response, in the stream's final
+     answer event and in thread history. No new event type.
+  5. **Grounded.** A run that called a knowledge tool or a data answering tool is `grounded`
+     only if at least one document or data citation is kept.
+- *Consequences.* A client can show how a number was calculated (DG-02.05), and numbers in the
+  answer can be checked against the cited results (DG-02.04). A `query_id` is the gateway's
+  random identifier and carries no data; the SQL and role in a citation are what the envelope
+  already showed. The gateway itself is unchanged.
+
+*Unchanged:* decisions 1 to 6 and 8 to 10; the contract and the envelope; the tools' framing of
+the reply to the model.
