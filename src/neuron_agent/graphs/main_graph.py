@@ -51,7 +51,7 @@ from neuron_agent.security.output_policy import (
     leaks_system_prompt,
 )
 from neuron_agent.state.main import MainGraphState
-from neuron_agent.tools import data_citations
+from neuron_agent.tools import data_citations, number_check
 from neuron_agent.tools.registry import ToolRegistry
 
 logger = structlog.get_logger(__name__)
@@ -159,7 +159,7 @@ async def call_agent(
     stamp = {
         **_run_stamp(run_id),
         **({TAINT_KEY: True} if tainted else {}),
-        **_citation_stamp(cited, data_cited, run_messages),
+        **_citation_stamp(cited, data_cited, run_messages, checked=(answer.answer, history)),
     }
     turn = [*new_turn, AIMessage(content=answer.answer, additional_kwargs=stamp)]
     evicted = evict_oldest_turns(
@@ -173,11 +173,16 @@ async def call_agent(
 
 
 def _citation_stamp(
-    cited: list[Citation], data_cited: list[DataCitation], run_messages: list[BaseMessage]
+    cited: list[Citation],
+    data_cited: list[DataCitation],
+    run_messages: list[BaseMessage],
+    *,
+    checked: tuple[str, list[BaseMessage]],
 ) -> dict[str, Any]:
     """The citation fields stored on the answer: the document ones (`citations.stamp`), and,
     when a data tool answered in the run, its kept data citations, with `grounded` true if any
-    citation of either kind was kept (DG-02.03)."""
+    citation of either kind was kept (DG-02.03), and how the numbers of the answer in `checked`
+    compare with the kept data citations' results (DG-02.04)."""
     fields = citations.stamp(cited, run_messages)
     if not data_citations.answered(run_messages):
         return fields
@@ -186,9 +191,30 @@ def _citation_stamp(
             "data_citations": data_cited,
             "citation_schema_version": 1,
             "grounded": bool(cited or data_cited),
+            **_numbers(data_cited, run_messages, *checked),
         }
     )
     return merged.model_dump(mode="json")
+
+
+def _numbers(
+    data_cited: list[DataCitation],
+    run_messages: list[BaseMessage],
+    answer: str,
+    history: list[BaseMessage],
+) -> dict[str, int]:
+    """The numeric check of `answer` against its kept data citations, skipping the numbers of
+    the user's latest turn in `history`; logged as counts, never values."""
+    if not data_cited:
+        return {}
+    question = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), "")
+    checked, unmatched = number_check.check(
+        answer,
+        question if isinstance(question, str) else "",
+        data_citations.values(data_cited, run_messages),
+    )
+    logger.info("answer_numbers_checked", checked=checked, unmatched=unmatched)
+    return {"numbers_checked": checked, "numbers_unmatched": unmatched}
 
 
 def _run_stamp(run_id: object) -> dict[str, Any]:

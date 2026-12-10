@@ -5,6 +5,8 @@
     "final": {
       "citations": null,
       "data_citations": null,
+      "numbers_checked": null,
+      "numbers_unmatched": null,
       "citation_schema_version": null,
       "grounded": null,
       "status": "completed",
@@ -57,6 +59,8 @@
         }
       ],
       "data_citations": null,
+      "numbers_checked": null,
+      "numbers_unmatched": null,
       "citation_schema_version": 1,
       "grounded": true,
       "status": "completed",
