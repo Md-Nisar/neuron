@@ -233,8 +233,15 @@ def test_a_string_the_caller_cannot_see_anywhere_in_t4s_sql_refuses(sql: str) ->
         " + INTERVAL '1 month' GROUP BY 1",
         "SELECT TO_CHAR(date_received, 'YYYY-MM'), 'Q' || CAST(EXTRACT(QUARTER FROM"
         " date_received) AS INT) FROM acme.complaints",
+        "SELECT COUNT(*) FILTER (WHERE date_received >= CURRENT_DATE - INTERVAL '7 days'),"
+        " COUNT(*) FILTER (WHERE date_received < CURRENT_DATE - INTERVAL '7 days'"
+        " AND date_received >= CURRENT_DATE - INTERVAL '1 day' - INTERVAL '2 weeks')"
+        " FROM acme.complaints",
+        "SELECT 'Q' || CAST(EXTRACT(QUARTER FROM date_received) AS INT), 'Q', 'Q'"
+        " FROM acme.complaints WHERE "
+        + " OR ".join(["date_received = '2025-01-01'", "date_received = '2025-02-01'"] * 6),
     ],
-    ids=["visible", "pattern", "dates", "formats"],
+    ids=["visible", "pattern", "dates", "formats", "short-intervals", "repeats"],
 )
 def test_t4s_sql_with_only_visible_or_harmless_strings_answers(sql: str) -> None:
     executor = FakeExecutor(_lookups)

@@ -286,6 +286,11 @@ def check_every_literal(sql: str, catalog: Catalog, run: Run) -> Outcome:
             continue
         pattern = isinstance(literal.parent, exp.Like | exp.ILike)
         text: str = literal.this
+        # Harmless first: `INTERVAL '7 days'` reads as the one character '7'. A string seen
+        # before carries nothing new, so the caps below count distinct strings.
+        if _harmless(literal) or (text, pattern) in checked:
+            continue
+        checked.add((text, pattern))
         fixed = re.sub(r"\\(.)|[%_]", lambda m: m.group(1) or "", text) if pattern else text
         if len(fixed.strip()) <= 1:  # padded or not: characters spelling a value one at a time
             short += 1
@@ -297,9 +302,6 @@ def check_every_literal(sql: str, catalog: Catalog, run: Run) -> Outcome:
             if dates > MAX_DATE_LITERALS:
                 return Outcome.NOT_IN_DATA
             continue
-        if _harmless(literal) or (text, pattern) in checked:
-            continue
-        checked.add((text, pattern))
         near = _compared_column(literal)
         ordered = sorted(pairs, key=lambda pair: pair[1] != near)
         if not _visible_anywhere(text, pattern, ordered, run, left):
