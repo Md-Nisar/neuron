@@ -53,3 +53,14 @@ def test_years_dates_times_ordinals_and_markers_are_not_checked(answer: str) -> 
 
 def test_a_number_the_question_holds_is_not_checked() -> None:
     assert check("The top 5 regions had 40 complaints.", "Top 5 regions?", [40]) == (1, 0)
+
+
+@pytest.mark.parametrize("cell", ["1e999999999", "9" * 5000, float("inf"), "NaN"])
+def test_a_cell_too_large_to_compare_matches_nothing_and_raises_nothing(cell: object) -> None:
+    assert check("There were 3.", "", [cell, 3]) == (1, 0)
+
+
+def test_a_long_answer_is_checked_in_bounded_time() -> None:
+    answer = "x " * 200_000 + " ".join(["7"] * 5_000) + " " + "1" * 10_000
+    checked, unmatched = check(answer, "", [7])
+    assert (checked, unmatched) == (200, 0)  # capped; the 10,000-digit run is not a figure

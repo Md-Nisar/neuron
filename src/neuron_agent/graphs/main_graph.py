@@ -208,11 +208,15 @@ def _numbers(
     if not data_cited:
         return {}
     question = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), "")
-    checked, unmatched = number_check.check(
-        answer,
-        question if isinstance(question, str) else "",
-        data_citations.values(data_cited, run_messages),
-    )
+    try:
+        checked, unmatched = number_check.check(
+            answer,
+            question if isinstance(question, str) else "",
+            data_citations.values(data_cited, run_messages),
+        )
+    except Exception as exc:  # noqa: BLE001 - the answer stands; only its check is lost
+        logger.warning("answer_numbers_check_failed", error_type=type(exc).__name__)
+        return {}
     logger.info("answer_numbers_checked", checked=checked, unmatched=unmatched)
     return {"numbers_checked": checked, "numbers_unmatched": unmatched}
 

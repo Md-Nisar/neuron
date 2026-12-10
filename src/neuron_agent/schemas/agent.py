@@ -104,6 +104,8 @@ class DataCitation(BaseModel):
     from the model. `sql` is the statement the gateway ran, under the role `executed_as`.
     `sql` and `terms` can hold text from the user's question: render them as text only."""
 
+    model_config = ConfigDict(extra="forbid")  # the result cells behind it are never sent
+
     query_id: str
     source_id: str
     sql: str

@@ -13,8 +13,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
 
+MAX_NUMBERS = 200  # numbers checked per answer; the rest are skipped, not flagged
+_MAX_DIGITS = 30  # longer digit runs are ids, not figures
+_WINDOW = 40  # characters read either side of a number for a month name or a list marker
 _SCALES = {"thousand": 3, "million": 6, "billion": 9}
 _MONTHS = re.compile(r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$", re.I)
 _NUMBER = re.compile(
@@ -44,11 +47,19 @@ def check(answer: str, question: str, values: Iterable[object]) -> tuple[int, in
 def _numbers(text: str) -> list[tuple[Decimal, Decimal, bool]]:
     """Each checkable number in `text`: its value, the unit it was written to, and whether it
     was written as a percentage."""
-    found = []
+    found: list[tuple[Decimal, Decimal, bool]] = []
     for match in _NUMBER.finditer(text):
+        if len(found) == MAX_NUMBERS:
+            break
         digits, suffix = match["digits"].replace(",", ""), (match["suffix"] or "").lower()
-        before, after = text[: match.start()], text[match.end() :]
-        if suffix not in ("", "%") or _is_date_or_marker(digits, match, before, after):
+        line = text.rfind("\n", 0, match.start()) + 1
+        before = text[max(line, match.start() - _WINDOW) : match.start()]
+        after = text[match.end() : match.end() + _WINDOW]
+        if (
+            len(digits) > _MAX_DIGITS
+            or suffix not in ("", "%")
+            or _is_date_or_marker(digits, match, before, after, at_line_start=line)
+        ):
             continue
         places = len(digits.partition(".")[2])
         shift = _SCALES.get((match["scale"] or "").lower(), 0)
@@ -57,20 +68,28 @@ def _numbers(text: str) -> list[tuple[Decimal, Decimal, bool]]:
     return found
 
 
-def _is_date_or_marker(digits: str, match: re.Match[str], before: str, after: str) -> bool:
+def _is_date_or_marker(
+    digits: str, match: re.Match[str], before: str, after: str, *, at_line_start: int
+) -> bool:
     if match["suffix"] is None and match["scale"] is None and "." not in digits:
         if len(digits) == 4 and 1900 <= int(digits) <= 2100:
             return True  # a year
         words_before, words_after = before.split()[-1:], after.split()[:1]
         if any(_MONTHS.match(word.strip(",")) for word in words_before + words_after):
             return True  # "March 3", "3 March"
-    line_start = before.rpartition("\n")[2].strip() in ("", "-", "*")
+    line_start = match.start() - at_line_start <= _WINDOW and before.strip() in ("", "-", "*")
     return line_start and after[:1] in (".", ")")  # a list marker
 
 
 def _matches(number: Decimal, unit: Decimal, percent: bool, cell: Decimal) -> bool:
-    candidates = [cell, cell * 100] if percent and abs(cell) <= 1 else [cell]
-    return any(_rounded(abs(c), unit) == number for c in candidates)
+    """Whether `cell` rounds to `number`; a value too large to compare matches nothing."""
+    with localcontext() as context:
+        context.prec = 2 * _MAX_DIGITS
+        try:
+            candidates = [cell, cell * 100] if percent and abs(cell) <= 1 else [cell]
+            return any(_rounded(abs(c), unit) == number for c in candidates)
+        except DecimalException:
+            return False
 
 
 def _rounded(value: Decimal, unit: Decimal) -> Decimal:
@@ -81,7 +100,7 @@ def _decimal(value: object) -> Decimal | None:
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
     try:
-        number = Decimal(str(value))
-    except InvalidOperation:
+        number = Decimal(str(value)[: _MAX_DIGITS * 2])
+    except DecimalException:
         return None
-    return number if number.is_finite() else None
+    return number if number.is_finite() and abs(number.adjusted()) <= _MAX_DIGITS else None
