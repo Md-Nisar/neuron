@@ -39,12 +39,16 @@ def test_a_number_matches_a_cited_value_at_the_precision_written(
         "In 2025 there were 3.",  # a year
         "On 2025-03-04 there were 3.",  # an ISO date
         "On 3/4/2025 there were 3.",
+        "On 2025\u201103\u201104 there were 3.",  # written with no-break hyphens
         "On March 4 there were 3.",
         "On 4 March, there were 3.",
         "At 10:30 there were 3.",  # a time
         "East came 2nd with 3.",  # an ordinal
         "1. East: 3\n2) West",  # list markers
         "In Q4 there were 3.",  # part of a word
+        "There were 3, from `... LIMIT 21`.",  # inline code is not a claim
+        "There were 3.\n```sql\nSELECT 1 LIMIT 20\n```",  # nor is a fenced block
+        "There were 3.\n```sql\nSELECT 1 LIMIT 20",  # even one left open
     ],
 )
 def test_years_dates_times_ordinals_and_markers_are_not_checked(answer: str) -> None:

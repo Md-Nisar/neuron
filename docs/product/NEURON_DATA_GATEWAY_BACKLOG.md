@@ -1014,6 +1014,10 @@ citations (RAG-05), so DG-02.04 is the one story without a vendor precedent.
 - **Depends on:** DG-01.07, DG-01.08 · **Source:** handoff P2.1; amendment A5; dbt MetricFlow,
   Cube, Looker (research note)
 
+**Status (DG-02.01): Done (2026-12-10; #765 to #769 merged, #758 closed).** The compiler, filters
+and time range, the `/v1/query_metric` route, Acme's certified name fields, and Postgres tests
+against hand-written SQL, with row-level security per role.
+
 **Story.** As a user, I want "complaints by product in Q1" answered from the data owner's own
 definition, so the same question always gives the same number.
 
@@ -1060,6 +1064,11 @@ metric against reference SQL, row-level security), security (injection through f
 - **Epic:** DG-E02 · **Priority:** P1 · **Estimate:** 0.5 w
 - **Depends on:** DG-02.01 · **Source:** Genie "Trusted", Cortex Analyst verified queries, Power BI
   verified answers (research note)
+
+**Status (DG-02.02): Done (2026-12-10), guidance not shipped.** Measured on B8 through the agent
+with a control: the guidance lowered per-question accuracy from 75.0% to 62.0%, so the tool
+descriptions are unchanged; the harness's tool and trust recording ships
+(`docs/releases/data-gateway-e02/dg-02.02-b8-agent-record.md`).
 
 **Story.** As a user, I want a question a certified metric answers to be answered by it, and
 generated SQL kept for the rest.
