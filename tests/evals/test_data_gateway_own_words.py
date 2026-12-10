@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -49,7 +50,9 @@ FROZEN = {
     "cases-2.json": "0573ae86e5d3caf34f787d3abddb107f8295a5381ad74bac6879798f96f52e39",
 }
 SET = SETS / os.environ.get("APP_DATA_GATEWAY_OWN_WORDS_SET", "cases-2.json")
-WORKERS = 2
+WORKERS = 1  # the free tier rate-limits bursts, and the two-step design doubles engine calls
+# A case whose agent failed before any data reply (the provider's rate limit) is asked again.
+ATTEMPTS, PAUSE = 5, 60.0
 CORRECT = {
     "clarify": ("needs_clarification",),
     "refuse": ("no_answer", "denied"),
@@ -126,7 +129,11 @@ def test_own_words_cases_are_reported(
     )
 
     def one(case: dict[str, Any]) -> dict[str, Any]:
-        asked = agent(case["question"], case["role"])
+        for _ in range(ATTEMPTS):
+            asked = agent(case["question"], case["role"])
+            if asked.reply.get("reason_code") != "agent_failed":
+                break
+            time.sleep(PAUSE)
         status = str(asked.reply.get("status"))
         return {
             "id": case["id"],
