@@ -146,8 +146,9 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
     column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, an inner
     join's `ON` or a `HAVING`, so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join's
-    `ON`, or in a subquery under any of them, where a string absent from the data can be right. A column under a function, in a pattern, or behind an alias that is unknown or
-    names two tables is not included."""
+    `ON`, or in a subquery under any of them, where a string absent from the data can be right.
+    A column under a function, in a pattern, or behind an alias that is unknown or names two
+    tables is not included."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
     named: dict[str, set[str]] = {}
     for t in tree.find_all(exp.Table):

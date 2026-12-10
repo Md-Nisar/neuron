@@ -41,8 +41,8 @@ MAX_BYTES = 256 * 1024
 _SIGNAL = f"neuron_row_over_cap_{secrets.token_hex(8)}"
 _SIGNAL_MESSAGE = f'invalid input syntax for type integer: "{_SIGNAL}"'
 _ROW_GUARD = sql.SQL(
-    "SELECT q.* FROM (\n{statement}\n) AS q WHERE CAST(CASE WHEN octet_length(ROW(q.*)::text) <= {cap}"
-    " THEN '1' ELSE {signal} END AS integer) = 1"
+    "SELECT q.* FROM (\n{statement}\n) AS q WHERE CAST(CASE WHEN"
+    " octet_length(ROW(q.*)::text) <= {cap} THEN '1' ELSE {signal} END AS integer) = 1"
 )
 MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5
