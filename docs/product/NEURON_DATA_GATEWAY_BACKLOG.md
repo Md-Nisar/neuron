@@ -1026,8 +1026,9 @@ definition, so the same question always gives the same number.
     exclusive);
   - joins follow declared relationships only, from the many side to the one side (`from` to
     `to`), so a join never multiplies rows; a dimension with no such path is refused;
-  - filters use the closed `FilterOp` set; values are bound as parameters, typed from the field's
-    `datatype`, never spliced into the text;
+  - filters use the closed `FilterOp` set; each value becomes a typed literal from the field's
+    `datatype`, built as a syntax-tree node (as verified queries bind theirs), never spliced into
+    the text (amendment A5);
   - output columns are the dimensions then the metric, ordered by the dimensions, capped by
     `limit`.
 - The SQL passes the source's validator and runs through its executor under the caller's role, as
