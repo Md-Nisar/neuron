@@ -144,11 +144,41 @@ def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
 # answer, so the question is refused instead. It also covers values the engine did not name.
 
 
+def _every_row_must_meet(clause: exp.Expr) -> bool:
+    """Whether every row of the answer passes through `clause`: each step up to the root is a
+    `WHERE`, `HAVING`, inner join or `FROM` of a query reached the same way, or a positive
+    `IN`/`EXISTS` in one. Anything else (OR, NOT, CASE, FILTER, a select list, ALL, a set
+    operation, a CTE, an outer join's optional side) may hold a string absent from the data."""
+    node = clause
+    while (above := node.parent) is not None:
+        key = node.arg_key
+        if isinstance(above, exp.Join):
+            if above.side:
+                return False
+        elif isinstance(above, exp.Select):
+            joins = above.args.get("joins") or []
+            if key not in {"where", "having", "joins", "from_"}:
+                return False
+            if key == "from_" and any(j.side in {"RIGHT", "FULL"} for j in joins):
+                return False
+        elif isinstance(above, exp.In):
+            if key != "query":
+                return False
+        elif not isinstance(
+            above,
+            exp.And | exp.Paren | exp.Where | exp.Having | exp.From | exp.Subquery | exp.Exists,
+        ):
+            return False
+        node = above
+    return True
+
+
 def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
     column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, an inner
-    join's `ON` or a `HAVING`, so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join's
-    `ON`, or in a subquery under any of them, where a string absent from the data can be right.
+    join's `ON` or a `HAVING` that every row of the answer passes through (`_every_row_must_meet`),
+    so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set operation, a CTE or a
+    select list, where a string absent from the data can be right.
     A column under a function, in a pattern, or behind an alias that is unknown or names two
     tables is not included."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
@@ -167,18 +197,7 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
             return False  # an outer join's ON keeps the rows it does not match
         if not isinstance(parent, exp.Where | exp.Having | exp.Join):
             return False
-        # The clause's own query must be required too: not under FILTER, NOT, OR or CASE, on an
-        # outer join's side, or on the side EXCEPT takes away.
-        clause: exp.Expr = parent
-        while (above := clause.parent) is not None:
-            if isinstance(above, exp.Filter | exp.Not | exp.Or | exp.Case | exp.If):
-                return False
-            if isinstance(above, exp.Join) and above.side:
-                return False
-            if isinstance(above, exp.Except) and clause is above.expression:
-                return False
-            clause = above
-        return True
+        return _every_row_must_meet(parent)
 
     def add(column: exp.Expression, value: exp.Expression) -> None:
         if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):

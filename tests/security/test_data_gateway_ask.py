@@ -436,6 +436,32 @@ def test_a_literal_the_data_holds_answers() -> None:
             " FROM acme.complaints WHERE submitted_via = 'Fax'",
             [],
         ),
+        (
+            "SELECT c.region_id FROM (SELECT p.product_id FROM acme.products p"
+            " WHERE p.name = 'Zed') AS s RIGHT JOIN acme.complaints c"
+            " ON s.product_id = c.product_id",
+            [],
+        ),
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')"
+            " SELECT COUNT(*) FROM acme.complaints c LEFT JOIN s ON s.product_id = c.product_id",
+            [],
+        ),
+        (
+            "SELECT region_id FROM acme.complaints UNION SELECT region_id"
+            " FROM acme.complaints WHERE submitted_via = 'Fax'",
+            [],
+        ),
+        (
+            "SELECT (SELECT COUNT(*) FROM acme.products p WHERE p.name = 'Zed'), COUNT(*)"
+            " FROM acme.complaints c",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE c.product_id <> ALL"
+            " (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')",
+            [],
+        ),
         # An inner join's ON and a positive subquery in a WHERE still are.
         (
             "SELECT COUNT(*) FROM acme.complaints c JOIN acme.products p"
@@ -446,6 +472,11 @@ def test_a_literal_the_data_holds_answers() -> None:
             "SELECT COUNT(*) FROM acme.complaints c WHERE c.product_id IN"
             " (SELECT p.product_id FROM acme.products p WHERE p.name = 'Mortgage')",
             [("acme.products", "name", "Mortgage")],
+        ),
+        (
+            "SELECT COUNT(*) FROM (SELECT c.region_id FROM acme.complaints c"
+            " WHERE c.submitted_via = 'Web') AS s",
+            [("acme.complaints", "submitted_via", "Web")],
         ),
         # One alias naming two tables in two scopes is not resolved.
         (
