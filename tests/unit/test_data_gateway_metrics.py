@@ -1,0 +1,182 @@
+"""`query_metric` compiled from the Ossie model (DG-02.01, #758; ADR 0016 amendment A5)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Status
+from neuron_agent.data_gateway.metrics import Compiled, Refused, compile_metric
+from neuron_agent.data_gateway.semantic import Model, SemanticStore, load
+from neuron_agent.data_gateway.sources import load_sources
+from neuron_agent.data_gateway.validator import validate
+
+DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
+MODEL = DEPLOY / "acme.ossie.yaml"
+CATALOG = load_sources(DEPLOY / "sources.json")["acme"].catalog()
+NAMES = ["products.product_name", "regions.region_name", "companies.company_name"]
+
+
+def _model(tmp_path: Path, certify: list[str] = (), edit: Any = None) -> Model:  # type: ignore[assignment]
+    raw = yaml.safe_load(MODEL.read_text())
+    raw["nonportable_extensions"][0]["data"]["certified_terms"].extend(certify)
+    if edit is not None:
+        edit(raw)
+    path = tmp_path / "model.ossie.yaml"
+    path.write_text(yaml.safe_dump(raw, sort_keys=False))
+    return load(path, CATALOG)[1]
+
+
+def _request(metric: str, **kwargs: Any) -> QueryMetricRequest:
+    return QueryMetricRequest(source_id="acme", metric=metric, **kwargs)
+
+
+def _compiled(request: QueryMetricRequest, model: Model) -> Compiled:
+    result = compile_metric(request, model)
+    assert isinstance(result, Compiled), result
+    return result
+
+
+def _refused(request: QueryMetricRequest, model: Model) -> tuple[Status, ReasonCode]:
+    result = compile_metric(request, model)
+    assert isinstance(result, Refused), result
+    return result.status, result.reason
+
+
+@pytest.fixture
+def model(tmp_path: Path) -> Model:
+    return _model(tmp_path, NAMES)
+
+
+def test_the_same_request_compiles_to_byte_identical_sql(model: Model) -> None:
+    request = _request(
+        "timely_response_rate", dimensions=["products.product_name", "complaints.submitted_via"]
+    )
+    assert _compiled(request, model).sql == _compiled(request, model).sql
+
+
+def test_every_certified_metric_by_every_reachable_dimension_passes_the_validator(
+    model: Model,
+) -> None:
+    metrics = [m for m in model.metrics if m in model.certified]
+    dimensions = [f for f in model.fields if f in model.certified]
+    compiled = 0
+    for metric in metrics:
+        for dimensions_asked in [[], *([d] for d in dimensions)]:
+            result = compile_metric(_request(metric, dimensions=dimensions_asked), model)
+            if isinstance(result, Refused):  # only a dimension the metric cannot reach
+                assert result.reason is ReasonCode.OUT_OF_SCOPE, (metric, dimensions_asked)
+                continue
+            verdict = validate(result.sql, CATALOG, max_rows=50, source_id="acme")
+            assert verdict.statement is not None, (metric, dimensions_asked, verdict.reason)
+            compiled += 1
+    assert compiled >= 2 * len(metrics)
+
+
+def test_joins_follow_relationships_to_the_one_side_only(model: Model) -> None:
+    sql = _compiled(_request("timely_response_rate", dimensions=["products.product_name"]), model)
+    assert "LEFT JOIN acme.complaints" in sql.sql
+    assert "LEFT JOIN acme.products" in sql.sql
+    asked = _request("complaints.complaint_count", dimensions=["responses.company_response"])
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.OUT_OF_SCOPE)
+
+
+def test_two_shortest_paths_are_ambiguous(tmp_path: Path) -> None:
+    def twice(raw: dict[str, Any]) -> None:
+        raw["relationships"].append(
+            {
+                "name": "complaints_to_regions_again",
+                "from": "complaints",
+                "to": "regions",
+                "from_columns": ["region_id"],
+                "to_columns": ["region_id"],
+            }
+        )
+
+    model = _model(tmp_path, NAMES, twice)
+    asked = _request("complaints.complaint_count", dimensions=["regions.region_name"])
+    assert _refused(asked, model) == (Status.NEEDS_CLARIFICATION, ReasonCode.AMBIGUOUS_TERM)
+
+
+def test_a_relationship_not_keyed_by_the_primary_key_is_not_followed(tmp_path: Path) -> None:
+    def rekey(raw: dict[str, Any]) -> None:
+        for r in raw["relationships"]:
+            if r["name"] == "complaints_to_states":  # region_id is not states' primary key
+                r["from_columns"], r["to_columns"] = ["region_id"], ["region_id"]
+
+    model = _model(tmp_path, [*NAMES, "states.state_code"], rekey)
+    asked = _request("complaints.complaint_count", dimensions=["states.state_code"])
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.OUT_OF_SCOPE)
+
+
+@pytest.mark.parametrize(
+    ("metric", "dimensions", "expected"),
+    [
+        ("payroll_total", [], ReasonCode.AMBIGUOUS_METRIC),
+        ("complaints.complaint_count", ["issues.issue"], ReasonCode.AMBIGUOUS_TERM),
+    ],
+)
+def test_a_term_the_model_does_not_certify_asks_for_clarification(
+    model: Model, metric: str, dimensions: list[str], expected: ReasonCode
+) -> None:
+    result = compile_metric(_request(metric, dimensions=dimensions), model)
+    assert isinstance(result, Refused)
+    assert (result.status, result.reason) == (Status.NEEDS_CLARIFICATION, expected)
+    assert result.unknown == (dimensions or [metric])[0]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"dimensions": ["complaints.submitted_via", "complaints.submitted_via"]},
+        {"filters": [{"dimension": "complaints.submitted_via", "op": "eq", "value": "Web"}]},
+        {"time_grain": "month"},  # filters and time are the story's second part
+    ],
+)
+def test_a_shape_it_cannot_compile_is_refused(model: Model, changes: dict[str, Any]) -> None:
+    asked = _request("untimely_response_count", **changes)
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.INVALID_REQUEST)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "COUNT(responses.complaint_id) + COUNT(complaints.complaint_id)",  # two datasets
+        "COUNT(complaint_id)",  # a model-level metric names no dataset
+        "(SELECT COUNT(*) FROM acme.complaints)",
+        "COUNT(responses.salary)",  # not a column of the table
+        "responses.complaint_id",  # not an aggregate: it would return rows
+        "COUNT(responses.complaint_id) OVER ()",  # a window
+        "COUNT(responses.complaint_id) FROM acme.complaints",  # a clause
+        "COUNT(responses.complaint_id); DROP TABLE acme.complaints",
+        "COUNT(acme.responses.complaint_id)",  # a schema-qualified column
+        "COUNT(" * 600 + "responses.complaint_id" + ")" * 600,  # too long
+    ],
+)
+def test_a_metric_expression_outside_the_rules_does_not_compile(
+    tmp_path: Path, expression: str
+) -> None:
+    def rewrite(raw: dict[str, Any]) -> None:
+        raw["metrics"][0]["expression"] = {"sql": expression}
+
+    model = _model(tmp_path, NAMES, rewrite)
+    asked = _request("timely_response_rate")
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
+
+
+def test_two_dimensions_with_one_name_are_refused(tmp_path: Path) -> None:
+    model = _model(tmp_path, ["complaints.product_id", "products.product_id"])
+    asked = _request(
+        "complaints.complaint_count", dimensions=["complaints.product_id", "products.product_id"]
+    )
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.INVALID_REQUEST)
+
+
+def test_the_store_serves_the_model_of_the_terms_it_serves(tmp_path: Path) -> None:
+    store = SemanticStore(MODEL, CATALOG)
+    terms, model = store.current()
+    assert {t.id for t in terms} == set(model.certified)
+    assert model.datasets["complaints"].table == "acme.complaints"
