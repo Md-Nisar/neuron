@@ -237,11 +237,8 @@ def test_a_string_the_caller_cannot_see_anywhere_in_t4s_sql_refuses(sql: str) ->
         " COUNT(*) FILTER (WHERE date_received < CURRENT_DATE - INTERVAL '7 days'"
         " AND date_received >= CURRENT_DATE - INTERVAL '1 day' - INTERVAL '2 weeks')"
         " FROM acme.complaints",
-        "SELECT 'Q' || CAST(EXTRACT(QUARTER FROM date_received) AS INT), 'Q', 'Q'"
-        " FROM acme.complaints WHERE "
-        + " OR ".join(["date_received = '2025-01-01'", "date_received = '2025-02-01'"] * 6),
     ],
-    ids=["visible", "pattern", "dates", "formats", "short-intervals", "repeats"],
+    ids=["visible", "pattern", "dates", "formats", "short-intervals"],
 )
 def test_t4s_sql_with_only_visible_or_harmless_strings_answers(sql: str) -> None:
     executor = FakeExecutor(_lookups)
@@ -308,11 +305,15 @@ def test_a_string_form_the_check_does_not_read_fails_closed(sql: str) -> None:
     [
         "SELECT CONCAT('W', 'E', 'S', 'T') FROM acme.complaints",
         "SELECT 'W' || 'E' || 'S' AS r FROM acme.complaints",
+        "SELECT 'A' || 'B' || 'B' || 'A' AS r FROM acme.complaints",  # two letters as a code
+        "SELECT COUNT(*) FROM acme.complaints WHERE date_received IN ("  # noqa: S608
+        + ", ".join(["'2025-01-01'", "'2025-01-02'"] * 6)
+        + ")",
         "SELECT COUNT(*) FROM acme.complaints WHERE date_received < CAST('2025-04-01' AS DATE)"
         " + INTERVAL '5 westsecret'",
         "SELECT COUNT(*) FROM acme.complaints WHERE date_received::text = '2025-13-45'",
     ],
-    ids=["concat", "pipes", "interval-word", "not-a-date"],
+    ids=["concat", "pipes", "binary", "binary-dates", "interval-word", "not-a-date"],
 )
 def test_values_spelled_in_harmless_looking_pieces_refuse(sql: str) -> None:
     body, _ = _ask(_t4(sql), FakeExecutor(_lookups))
