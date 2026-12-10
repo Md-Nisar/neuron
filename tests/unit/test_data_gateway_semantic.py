@@ -196,3 +196,34 @@ def test_the_first_unknown_certified_term_is_named(tmp_path: Path) -> None:
     path.write_text(yaml.safe_dump(model))
     with pytest.raises(InvalidModel, match="certified term not in the model: 'bonus'"):
         load_terms(path, TABLES)
+
+
+def test_the_store_serves_the_model_of_the_terms_it_serves() -> None:
+    """What `query_metric` compiles from (DG-02.01, #758): every dataset, field, metric and
+    relationship, beside the certified ids."""
+    terms, model = SemanticStore(MODEL, TABLES).current()
+    assert {t.id for t in terms} == set(model.certified)
+    assert model.datasets["complaints"].table == "acme.complaints"
+    assert model.datasets["complaints"].primary_key == ("complaint_id",)
+    assert model.fields["regions.region_name"].column == "name"  # uncertified, still modelled
+    assert model.fields["complaints.date_received"].is_time
+    assert not model.fields["complaints.submitted_via"].is_time
+    assert model.metrics["complaints.complaint_count"].sql == "COUNT(complaint_id)"
+    assert model.metrics["timely_response_rate"].dataset is None
+    assert ("complaint_id", "complaint_id") in next(
+        r.pairs for r in model.relationships if r.from_dataset == "responses"
+    )
+
+
+def test_a_reload_swaps_the_terms_and_the_model_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(semantic, "_RELOAD_CHECK_SECONDS", 0.0)
+    path = _edited(tmp_path)
+    store = SemanticStore(path, TABLES)
+    assert "timely_response_rate" in store.model().certified
+    _edited(tmp_path, "uncertify_rate")
+    os.utime(path, ns=(2, 2))
+    terms, model = store.current()
+    assert "timely_response_rate" not in model.certified
+    assert "timely_response_rate" not in {t.id for t in terms}
