@@ -10,7 +10,7 @@ import json
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
@@ -81,6 +81,7 @@ from neuron_agent.prompts.loader import load_prompt
 from neuron_agent.schemas.agent import AgentAnswer
 from neuron_agent.security.authorization import AuthorizationContext, require_permission
 from neuron_agent.security.input_policy import audit_tool_name
+from neuron_agent.tools.data_gateway import DATA_TOOL_SCOPES
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 
 logger = structlog.get_logger(__name__)
@@ -429,21 +430,24 @@ def tool_failure_isolation_middleware() -> AgentMiddleware:
     return isolate_tool_failure
 
 
-def tool_timeout_middleware(timeout_seconds: float) -> AgentMiddleware:
-    """Bound every tool call to `timeout_seconds`, raising ToolExecutionError past it."""
+def tool_timeout_middleware(
+    timeout_seconds: float, per_tool: Mapping[str, float] | None = None
+) -> AgentMiddleware:
+    """Bound every tool call to `timeout_seconds`, or to its own bound in `per_tool`, raising
+    ToolExecutionError past it."""
+    bounds = dict(per_tool or {})
 
     @wrap_tool_call
     async def enforce_tool_timeout(
         request: ToolCallRequest,
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
     ) -> ToolMessage | Command[Any]:
+        tool_name = request.tool_call.get("name", "unknown")
+        limit = bounds.get(tool_name, timeout_seconds)
         try:
-            return await asyncio.wait_for(handler(request), timeout=timeout_seconds)
+            return await asyncio.wait_for(handler(request), timeout=limit)
         except TimeoutError as exc:
-            tool_name = request.tool_call.get("name", "unknown")
-            raise ToolExecutionError(
-                f"tool '{tool_name}' exceeded {timeout_seconds}s timeout"
-            ) from exc
+            raise ToolExecutionError(f"tool '{tool_name}' exceeded {limit}s timeout") from exc
 
     return enforce_tool_timeout
 
@@ -822,6 +826,16 @@ def _throttled(inner: AgentMiddleware, settings: Settings) -> AgentMiddleware:
     return inner if limit is None else ThrottledModelCalls(inner, shared_throttle(limit))
 
 
+def _data_tool_bounds(settings: Settings) -> dict[str, float]:
+    """The data tools time out on their own, after `APP_DATA_GATEWAY_TIMEOUT_SECONDS`, and say
+    the data service is unavailable, so the run goes on. Their bound here sits above that, by
+    the usual tool budget, so it only catches a call the tool's own timeout did not end."""
+    if not settings.data_gateway_url:
+        return {}
+    bound = settings.data_gateway_timeout_seconds + settings.tool_timeout_seconds
+    return dict.fromkeys(DATA_TOOL_SCOPES, bound)
+
+
 def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMiddleware]:
     """The agent's middleware, outermost first."""
     fallback = model_fallback_middleware(settings)
@@ -838,7 +852,7 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         query_after_find_middleware(),
         *([approval] if approval else []),
         tool_failure_isolation_middleware(),
-        tool_timeout_middleware(settings.tool_timeout_seconds),
+        tool_timeout_middleware(settings.tool_timeout_seconds, _data_tool_bounds(settings)),
         # Directly outside the provider retries: a model is retried, then the next is tried.
         *([fallback] if fallback else []),
         _throttled(provider_retry_middleware(settings), settings),
