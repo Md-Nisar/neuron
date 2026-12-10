@@ -1094,6 +1094,10 @@ generated SQL kept for the rest.
 - **Epic:** DG-E02 · **Priority:** P1 · **Estimate:** 1 w
 - **Depends on:** DG-01.12 · **Source:** handoff P2.3; RAG-05.01 (document citations)
 
+**Status (DG-02.03): Done (2026-12-10; #772 merged).** ADR 0016 amendment "data citations";
+`data_citations` on the answer, in the stream and in thread history; only ids a data tool returned
+in the run are kept.
+
 **Story.** As a user, I want every number from data to point to the query that produced it, and
 a citation the run did not produce to be dropped.
 
@@ -1122,6 +1126,10 @@ a citation the run did not produce to be dropped.
 
 - **Epic:** DG-E02 · **Priority:** P1 · **Estimate:** 0.75 w
 - **Depends on:** DG-02.03 · **Source:** AggChecker, ClaimDB (research note)
+
+**Status (DG-02.04): Done (2026-12-10; #773 and the replay record #777 merged).** Replayed over
+the DG-02.02 B8 answers, a flagged answer was wrong 34.1% of the time against 14.7% unflagged
+(`docs/releases/data-gateway-e02/dg-02.04-number-check-replay.md`).
 
 **Story.** As a user, I want to know when a number in the answer is not in the data it cites.
 
@@ -1154,6 +1162,10 @@ answers have an unmatched number.
 - **Depends on:** DG-02.03 · **Source:** handoff P2.4; Looker "How was this calculated?",
   ThoughtSpot tokens, Genie "Trusted" (research note)
 
+**Status (DG-02.05): Done (2026-12-10; #774 and #775 merged).** The end-to-end test intercepts
+the stream with a recorded data answer instead of calling a local-stack Data Gateway; the cards'
+inputs are the same validated citation event.
+
 **Story.** As a user, I want to open how a number was made: which data, which definition, which
 filters, and as whom it ran.
 
@@ -1178,6 +1190,10 @@ filters, and as whom it ran.
 
 - **Epic:** DG-E02 · **Priority:** P2 · **Estimate:** 0.5 w
 - **Depends on:** DG-02.03 · **Source:** handoff P2.5; Snowflake Cortex Agents (research note)
+
+**Status (DG-02.06): Done (2026-12-10), 1 of 12 passed.** Set #771, live test #779, record
+`docs/releases/data-gateway-e02/dg-02.06-combined-record.md`. The run found #778 (data tools cut
+at the generic tool timeout). Combined-answer guidance would be a new story.
 
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
