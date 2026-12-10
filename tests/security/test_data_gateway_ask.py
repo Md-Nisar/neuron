@@ -223,6 +223,15 @@ def test_clarification_offers_only_certified_terms() -> None:
             'In {short}: {"action": "refuse", "reason": "out_of_scope"}',
             Refusal(ReasonCode.OUT_OF_SCOPE),
         ),
+        # Two decisions, such as an example then the answer, are not guessed between.
+        (
+            'Format: {"action": "refuse"}. Answer: {"action": "sql", "sql": "SELECT 1"}',
+            Refusal(ReasonCode.INTERNAL),
+        ),
+        (
+            '{"action": "sql", "sql": "SELECT 1", "n": ' + "9" * 5000 + "}",
+            Refusal(ReasonCode.INTERNAL),
+        ),
         (
             'Sure! {"action": "sql", "sql": "SELECT 1;", "terms": ["regions", 3],'
             ' "values": [{"text": "Texas", "table": "acme.complaints", "columns": ["state_code"]},'
