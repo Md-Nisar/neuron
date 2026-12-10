@@ -6,7 +6,8 @@
 A number written in the answer matches a cited value when the value, rounded to the precision
 written, equals it: "1,204" matches 1204 and 1203.6, "1.2 million" matches 1,234,567, and "61%"
 matches 61.2 or, for a share from 0 to 1, 0.612. Years, dates, times, ordinals, list markers
-and numbers the question itself holds are not checked. A miss is reported, never hidden.
+numbers the question itself holds and numbers inside code (the SQL an answer quotes) are not
+checked. A miss is reported, never hidden.
 """
 
 from __future__ import annotations
@@ -20,11 +21,12 @@ _MAX_DIGITS = 30  # longer digit runs are ids, not figures
 _WINDOW = 40  # characters read either side of a number for a month name or a list marker
 _SCALES = {"thousand": 3, "million": 6, "billion": 9}
 _MONTHS = re.compile(r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$", re.I)
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)  # a fenced block, open or closed, or a span
 _NUMBER = re.compile(
-    r"(?<![\w.,/:-])"  # not part of a word, an id, a decimal, a date or a time
+    r"(?<![\w.,/:\u2010\u2011-])"  # not part of a word, an id, a decimal, a date or a time
     r"(?P<digits>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     r"(?P<suffix>%|st|nd|rd|th)?"
-    r"(?![\w/:-]|[.,]\d)"
+    r"(?![\w/:\u2010\u2011-]|[.,]\d)"
     r"(?:\s+(?P<scale>thousand|million|billion)\b)?",
     re.I,
 )
@@ -48,6 +50,7 @@ def _numbers(text: str) -> list[tuple[Decimal, Decimal, bool]]:
     """Each checkable number in `text`: its value, the unit it was written to, and whether it
     was written as a percentage."""
     found: list[tuple[Decimal, Decimal, bool]] = []
+    text = _CODE.sub(lambda code: " " * len(code[0]), text)
     for match in _NUMBER.finditer(text):
         if len(found) == MAX_NUMBERS:
             break
