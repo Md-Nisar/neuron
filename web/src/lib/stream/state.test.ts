@@ -20,6 +20,8 @@ const final = (answer: string): StreamEvent => ({
     clarification_needed: false,
     citations: [],
     grounded: null,
+    dataCitations: [],
+    numbersUnmatched: null,
   },
 });
 const fold = (events: StreamEvent[]): RunState => events.reduce(reduceRunState, initialRunState);

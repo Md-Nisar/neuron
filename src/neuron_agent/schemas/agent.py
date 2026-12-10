@@ -98,6 +98,16 @@ class Citation(BaseModel):
     table: str | None = None  # user text, as `title`
 
 
+class DataTerm(BaseModel):
+    """A certified term a data citation's statement used: a metric, dimension or entity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str
+    kind: Literal["metric", "dimension", "entity"]
+
+
 class DataCitation(BaseModel):
     """A data reply an answer cites, validated by the server (DG-02.03, ADR 0016 amendment).
     Every field is from the gateway's `ok` envelope, kept beside the run's tool message; none
@@ -111,11 +121,13 @@ class DataCitation(BaseModel):
     sql: str
     dialect: str
     tables: list[str]
-    terms: list[str]  # the certified terms the statement used
+    terms: list[DataTerm]  # the certified terms the statement used
     trust: Literal["certified", "exploratory"]
     verified_query: bool
     executed_as: str
     masked_columns: list[str]
+    row_count: int
+    truncated: bool
 
 
 class CitationFields(BaseModel):

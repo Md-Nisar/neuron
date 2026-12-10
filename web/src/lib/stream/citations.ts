@@ -5,6 +5,8 @@
  * `cite_id` is not kept: it means nothing after the run.
  */
 
+import { parseDataGrounding, type DataGrounding } from "./dataCitations";
+
 export interface Citation {
   doc_id: string;
   /** Null for a table `query_table` read (RAG-11.01): there is no passage to fetch. */
@@ -22,7 +24,7 @@ export interface Citation {
   table: string | null;
 }
 
-export interface Grounding {
+export interface Grounding extends DataGrounding {
   citations: Citation[];
   /** Null when the run did not search knowledge; false when it did and kept no citation. */
   grounded: boolean | null;
@@ -84,8 +86,13 @@ function parseCitation(value: unknown): Citation {
 export function parseGrounding(source: Record<string, unknown>): Grounding {
   const { citations, citation_schema_version: version, grounded } = source;
   if (grounded !== null && grounded !== undefined && typeof grounded !== "boolean") shape();
-  if (version !== 1) return { citations: [], grounded: null };
+  if (version !== 1)
+    return { citations: [], grounded: null, dataCitations: [], numbersUnmatched: null };
   // Null when only a data tool answered (DG-02.03): its citations are `data_citations`.
   if (citations !== null && !Array.isArray(citations)) shape();
-  return { citations: (citations ?? []).map(parseCitation), grounded: grounded ?? null };
+  return {
+    citations: (citations ?? []).map(parseCitation),
+    grounded: grounded ?? null,
+    ...parseDataGrounding(source),
+  };
 }

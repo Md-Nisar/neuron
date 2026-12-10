@@ -2,6 +2,7 @@ import {
   displayText,
   type ApprovalRequired,
   type Citation,
+  type DataCitation,
   type Decision,
   type RunState,
 } from "@/lib/stream";
@@ -45,6 +46,9 @@ export interface ChatMessage {
   /** From the validated `final` event or history, never from the answer's text. */
   citations: Citation[];
   grounded: boolean | null;
+  /** From the validated `final` event or history (DG-02.03, DG-02.04). */
+  dataCitations: DataCitation[];
+  numbersUnmatched: number | null;
 }
 
 export interface ChatState {
@@ -104,6 +108,8 @@ function newMessage(
     approval: null,
     citations: [],
     grounded: null,
+    dataCitations: [],
+    numbersUnmatched: null,
   };
 }
 
@@ -157,6 +163,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           runId: run.ids?.runId ?? message.runId,
           citations: run.final?.citations ?? [],
           grounded: run.final?.grounded ?? null,
+          dataCitations: run.final?.dataCitations ?? [],
+          numbersUnmatched: run.final?.numbersUnmatched ?? null,
           status: statusOf(run),
           failure,
           approval:

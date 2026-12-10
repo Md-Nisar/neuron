@@ -177,11 +177,15 @@ def _citable(parsed: BaseModel) -> Citable:
             "sql": explain.sql,
             "dialect": explain.dialect,
             "tables": list(explain.tables),
-            "terms": [ref.id for ref in explain.semantic_refs],
+            "terms": [
+                {"id": ref.id, "name": ref.name, "kind": ref.kind} for ref in explain.semantic_refs
+            ],
             "trust": explain.trust.value,
             "verified_query": explain.verified_query,
             "executed_as": governance.executed_as,
             "masked_columns": list(governance.masked_columns),
+            "row_count": parsed.result.row_count if parsed.result else 0,
+            "truncated": parsed.result.truncated if parsed.result else False,
             # what the numeric check reads (DG-02.04); never sent to the client
             "values": _values(parsed),
         }
