@@ -690,6 +690,20 @@
           }
         ],
         "default": null
+      },
+      "user_message": {
+        "anyOf": [
+          {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "User Message"
       }
     },
     "required": [

@@ -119,6 +119,8 @@ class QueryMetricRequest(_Model):
     time_grain: Literal["day", "week", "month", "quarter", "year"] | None = None
     time_range: TimeRange | None = None
     limit: int = Field(default=20, ge=1, le=50)
+    # As on `AskRequest` (DG-02.08): set by Neuron's tool from the run, never by the model.
+    user_message: str | None = Field(default=None, min_length=1, max_length=4000)
 
 
 # --- Responses --------------------------------------------------------------------------

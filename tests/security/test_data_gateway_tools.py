@@ -425,6 +425,29 @@ async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
     assert engine.seen == [VAGUE]  # decided on the user's words; the rewrite never answered
 
 
+async def test_a_vague_question_turned_into_a_metric_is_still_clarified(
+    words: tuple[str, WordsEngine], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Set 2 of DG-02.08: the vague cases still answered all went to `data_query_metric`.
+    url, engine = words
+    model = _model(
+        monkeypatch,
+        _call("data_query_metric", source_id="acme", metric="complaints.complaint_count"),
+        AIMessage(content="Which measure do you mean?"),
+    )
+    settings = _settings(url)
+    registry = ToolRegistry([*builtin_registry(), *data_specs(settings)])
+    graph = main_graph.build_graph(settings, checkpointer=InMemorySaver(), registry=registry)
+    await graph.ainvoke(
+        {"messages": [HumanMessage(content=VAGUE)]},
+        {"configurable": {"thread_id": str(uuid.uuid4())}},
+        context=_context(),
+    )
+    (tool_result,) = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert _payload(str(tool_result.content))["status"] == "needs_clarification"
+    assert engine.seen == [VAGUE]
+
+
 @pytest.mark.parametrize(
     ("messages", "sent"),
     [
@@ -481,5 +504,5 @@ async def test_an_omitted_long_message_is_logged_by_its_length_only(
 
 
 def test_the_model_cannot_set_the_user_message() -> None:
-    (tool,) = [s.tool for s in data_specs(_settings("http://127.0.0.1:9")) if s.name == "data_ask"]
-    assert "user_message" not in tool.args
+    for spec in data_specs(_settings("http://127.0.0.1:9")):
+        assert "user_message" not in spec.tool.args, spec.name

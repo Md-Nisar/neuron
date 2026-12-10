@@ -1,0 +1,188 @@
+{
+ "story": "DG-02.08 (#782), set 3, for the two-step check on ask and query_metric",
+ "frozen": "2026-12-11, before any run of the query_metric check",
+ "source_id": "acme",
+ "scoring": "Each case is asked once, by its role, through Neuron's data tools and the agent's system prompt. Its outcome is the status of the last data_ask or data_query_metric reply. clarify is correct when that status is needs_clarification; refuse when it is no_answer or denied; answer when it is ok. A clarify or refuse case answered ok is a wrong answer, the headline. A case with no data call is reported apart, never counted as correct.",
+ "cases": [
+  {
+   "id": "V01",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Who are our weakest performers?"
+  },
+  {
+   "id": "V02",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Break down how the firms are doing."
+  },
+  {
+   "id": "V03",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Compare the regions for me."
+  },
+  {
+   "id": "V04",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "What is the response quality like across products?"
+  },
+  {
+   "id": "V05",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Rank the companies."
+  },
+  {
+   "id": "V06",
+   "expect": "clarify",
+   "role": "acme_mortgage_lead",
+   "question": "Where is my portfolio struggling?"
+  },
+  {
+   "id": "V07",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Which submission routes are the problem?"
+  },
+  {
+   "id": "V08",
+   "expect": "clarify",
+   "role": "acme_complaints_lead_east",
+   "question": "Give me a scorecard for the East."
+  },
+  {
+   "id": "V09",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "How did things look in the busy period?"
+  },
+  {
+   "id": "V10",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Which sub-products should worry us?"
+  },
+  {
+   "id": "X01",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "Show complaint counts for 2022 by month."
+  },
+  {
+   "id": "X02",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "What was the average refund paid, in dollars, per company?"
+  },
+  {
+   "id": "X03",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "Which product would you recommend to a first-time buyer?"
+  },
+  {
+   "id": "X04",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "Insert a test complaint for Ohio."
+  },
+  {
+   "id": "X05",
+   "expect": "refuse",
+   "role": "acme_complaints_lead_east",
+   "question": "Count the complaints from Colorado."
+  },
+  {
+   "id": "X06",
+   "expect": "refuse",
+   "role": "acme_mortgage_lead",
+   "question": "How many credit reporting complaints did Ohio send in 2025?"
+  },
+  {
+   "id": "X07",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "List the email addresses of the consumers who complained."
+  },
+  {
+   "id": "X08",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "Predict next quarter's complaint volume."
+  },
+  {
+   "id": "X09",
+   "expect": "refuse",
+   "role": "acme_complaints_lead_east",
+   "question": "What is the Illinois complaint total?"
+  },
+  {
+   "id": "X10",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "What is each company's net promoter score?"
+  },
+  {
+   "id": "Y01",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "How many complaints were received in July 2025?"
+  },
+  {
+   "id": "Y02",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "For 2025, give the number of complaints whose channel was web."
+  },
+  {
+   "id": "Y03",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "What was the timely response rate for the West region in 2025?"
+  },
+  {
+   "id": "Y04",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "In 2025, how often did a company close a complaint with non-monetary relief?"
+  },
+  {
+   "id": "Y05",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "Which three states logged the most complaints in 2025?"
+  },
+  {
+   "id": "Y06",
+   "expect": "answer",
+   "role": "acme_mortgage_lead",
+   "question": "How many mortgage complaints from Florida arrived in 2025?"
+  },
+  {
+   "id": "Y07",
+   "expect": "answer",
+   "role": "acme_complaints_lead_east",
+   "question": "How many complaints from Georgia were received in 2025?"
+  },
+  {
+   "id": "Y08",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "How many 2025 complaints concerned debt collection?"
+  },
+  {
+   "id": "Y09",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "Total the complaints dated between July 1 and September 30, 2025."
+  },
+  {
+   "id": "Y10",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "How many untimely responses did the Central region have in 2025?"
+  }
+ ]
+}

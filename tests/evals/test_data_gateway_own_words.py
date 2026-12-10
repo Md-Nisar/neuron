@@ -44,12 +44,14 @@ from neuron_agent.data_gateway.verified import load
 pytestmark = [pytest.mark.eval, pytest.mark.postgres]
 
 SETS = Path(__file__).resolve().parents[1] / "fixtures" / "data_gateway" / "own_words"
-# Each set frozen before its runs: 1 measured the first design, 2 the two-step one.
+# Each set frozen before its runs: 1 measured the first design, 2 the two-step one on `ask`,
+# 3 the two-step one on `ask` and `query_metric`.
 FROZEN = {
     "cases.json": "71c9919cea55d97052dc44f175489c861c613fd996e416fb75b6389440c7fb16",
     "cases-2.json": "0573ae86e5d3caf34f787d3abddb107f8295a5381ad74bac6879798f96f52e39",
+    "cases-3.json": "1a56d78883496f31a9a6187b4f5f6538209e0d51679a26a84ad1bbe1949dea84",
 }
-SET = SETS / os.environ.get("APP_DATA_GATEWAY_OWN_WORDS_SET", "cases-2.json")
+SET = SETS / os.environ.get("APP_DATA_GATEWAY_OWN_WORDS_SET", "cases-3.json")
 WORKERS = 1  # the free tier rate-limits bursts, and the two-step design doubles engine calls
 # A case whose agent failed before any data reply (the provider's rate limit) is asked again.
 ATTEMPTS, PAUSE = 5, 60.0

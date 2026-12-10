@@ -158,6 +158,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             time_grain=time_grain,
             time_range=time_range,
             limit=limit,
+            user_message=_user_message(runtime),
         )
         return await gateway.answer("/v1/query_metric", body, runtime)
 

@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
 from tests.security.test_data_gateway_ask import (
+    ANSWER,
     SOURCE,
     STORE,
+    ByQuestion,
+    FakeEngine,
     FakeExecutor,
     _rows,
 )
@@ -17,7 +21,8 @@ from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.auth import Verifier
-from neuron_agent.data_gateway.contract import QueryMetricRequest, Trust
+from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Trust
+from neuron_agent.data_gateway.engine import Refusal
 from neuron_agent.data_gateway.executor import ExecutionTimeout, Rows
 from neuron_agent.data_gateway.query_metric import query_metric
 
@@ -30,7 +35,9 @@ def _answer(sql: str) -> Rows:
     return _rows(["region_name", "complaint_count"], ("EAST", 3))
 
 
-def _query(executor: FakeExecutor, **kwargs: Any) -> tuple[dict[str, Any], Record]:
+def _query(
+    executor: FakeExecutor, engine: Any = None, **kwargs: Any
+) -> tuple[dict[str, Any], Record]:
     record = Record(query_id="m" * 32, tool="query_metric")
     request = QueryMetricRequest(source_id="acme", **kwargs)
     envelope = query_metric(
@@ -40,6 +47,7 @@ def _query(executor: FakeExecutor, **kwargs: Any) -> tuple[dict[str, Any], Recor
         executor=executor,
         store=STORE,
         record=record,  # type: ignore[arg-type]
+        engine=engine,
     )
     return envelope.model_dump(mode="json", exclude_none=True), record
 
@@ -128,3 +136,49 @@ def test_a_source_offers_metrics_only_with_a_database_and_a_model() -> None:
     assert offered(app(semantic={"acme": STORE}, executors={})) == []
     assert offered(app(semantic={"acme": STORE}, **database)) == ["ask", "metrics"]
     assert metric(app(semantic={"acme": STORE}, **database)) == "ok"
+
+
+COUNT = {"metric": "complaints.complaint_count", "dimensions": ["regions.region_name"]}
+
+
+@pytest.mark.parametrize(
+    ("first", "status"),
+    [
+        (Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",)), "needs_clarification"),
+        (Refusal(ReasonCode.OUT_OF_SCOPE), "no_answer"),
+    ],
+)
+def test_a_vague_message_turned_into_a_metric_is_asked_back_and_nothing_runs(
+    first: Refusal, status: str
+) -> None:
+    # DG-02.08, set 2: every clarify case the agent still answered went through this tool.
+    executor, engine = FakeExecutor(_answer), ByQuestion({"Which lenders do well?": first})
+    body, record = _query(executor, engine, user_message="Which lenders do well?", **COUNT)
+    assert (body["status"], body["reason_code"]) == (status, first.reason.value)
+    assert engine.asked == ["Which lenders do well?"]
+    assert executor.calls == []
+    assert (record.engine, record.engine_version) == ("fake", "0")  # the engine refused it
+
+
+@pytest.mark.parametrize(
+    "engine",
+    [
+        ByQuestion({"Complaints by region?": ANSWER}),
+        ByQuestion({"Complaints by region?": Refusal(ReasonCode.NOT_IN_DATA)}),
+        FakeEngine(RuntimeError("down")),
+    ],
+    ids=["answerable", "not_in_data", "failed"],
+)
+def test_otherwise_the_metric_is_computed_and_certified_as_before(engine: Any) -> None:
+    body, record = _query(
+        FakeExecutor(_answer), engine, user_message="Complaints by region?", **COUNT
+    )
+    assert body["status"] == "ok"
+    assert body["explain"]["trust"] == Trust.CERTIFIED
+    assert body["engine"] == {"adapter": "metric_compiler", "version": "1"}
+
+
+def test_without_the_users_message_no_engine_is_asked() -> None:
+    engine = ByQuestion({})
+    assert _query(FakeExecutor(_answer), engine, **COUNT)[0]["status"] == "ok"
+    assert engine.asked == []

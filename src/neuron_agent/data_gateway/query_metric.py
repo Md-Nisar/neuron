@@ -10,18 +10,23 @@
 2. The validator checks that SQL like any other; each string it compares with a category column
    is looked up exactly under the caller's role; the executor runs it read-only under that role,
    so row-level security scopes a metric as it scopes `ask`.
-3. The answer is `certified`: no model wrote any of it.
+3. The answer is `certified`: no model wrote any of it. With the user's own message and an
+   engine, the engine is first asked whether that message needs asking back or is out of scope
+   (DG-02.08); it can only refuse, never shape the metric.
 """
 
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime
 
 import structlog
 
 from neuron_agent.data_gateway import envelope, valuecheck
+from neuron_agent.data_gateway.ask import on_users_words
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import Envelope, QueryMetricRequest, ReasonCode, Status
+from neuron_agent.data_gateway.engine import Context, Engine
 from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Executor, Rows
 from neuron_agent.data_gateway.metrics import Refused, compile_metric
 from neuron_agent.data_gateway.semantic import SemanticStore
@@ -43,6 +48,7 @@ def query_metric(
     executor: Executor,
     store: SemanticStore,
     record: Record,
+    engine: Engine | None = None,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -60,6 +66,13 @@ def query_metric(
             terms=by_id,
             engine=(ADAPTER, VERSION),
         )
+
+    if engine is not None and request.user_message is not None:
+        context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
+        first = on_users_words(request.user_message, engine, context)
+        if first is not None:
+            record.engine, record.engine_version = engine.name, engine.version  # who refused
+            return refused(*first)
 
     compiled = compile_metric(request, model)
     if isinstance(compiled, Refused):
