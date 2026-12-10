@@ -91,6 +91,8 @@ def test_a_long_answer_is_checked_in_bounded_time() -> None:
         ("Between 5\u201310% of users.", [7.3], (0, 0)),  # an en-dash range
         ("The query took 30m.", [7], (0, 0)),  # minutes or metres, not millions
         ("There were `12k` rows.", [12_000], (1, 0)),  # a lone figure with its scale
+        ("There were `12K` rows.", [12_000], (1, 0)),
+        ("Total 42\u2014a record.", [7], (1, 1)),  # an em dash is punctuation, not a range
     ],
 )
 def test_figures_once_skipped_are_checked(

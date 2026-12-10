@@ -30,15 +30,15 @@ _MONTHS = re.compile(  # a whole month name, matched in full
 # A fenced block, open or closed, or a span holding more than a figure: "`4,200,000`" is a claim.
 # Possessive, so a backtick before a long run of spaces cannot backtrack.
 _CODE = re.compile(
-    r"```.*?(?:```|\Z)|`(?![-\s$\u20ac\u00a3\d.,%]*+(?:(?:k|M|bn)\s*+)?`)[^`\n]*`", re.S
+    r"```.*?(?:```|\Z)|`(?![-\s$\u20ac\u00a3\d.,%]*+(?:(?:(?i:k|bn)|M)\s*+)?`)[^`\n]*`", re.S
 )
 _NUMBER = re.compile(
-    r"(?:(?<![^\s(])-|(?<![\w.,/:\u2010-\u2014-]))"  # a sign after a space or bracket, or no
+    r"(?:(?<![^\s(])-|(?<![\w.,/:\u2010\u2011\u2013-]))"  # a sign after a space or bracket, or no
     # sign and not part of a word, an id, a decimal, a range, a date or a time
     r"(?P<digits>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     r"(?P<suffix>%|st|nd|rd|th|k|(?-i:M)|bn)?+"  # possessive: "5%-10%" is a range, not a 5;
     # a capital M only, since "30m" is minutes or metres
-    r"(?![\w/:\u2010-\u2014-]|[.,]\d)"
+    r"(?![\w/:\u2010\u2011\u2013-]|[.,]\d)"
     r"(?:\s+(?P<scale>thousand|million|billion|percent)\b)?",
     re.I,
 )
