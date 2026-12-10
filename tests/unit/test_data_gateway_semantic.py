@@ -233,3 +233,23 @@ def test_a_reload_swaps_the_terms_and_the_model_together(
     terms, model = store.current()
     assert "timely_response_rate" not in model.certified
     assert "timely_response_rate" not in {t.id for t in terms}
+
+
+def test_a_change_made_while_the_store_starts_is_picked_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(semantic, "_RELOAD_CHECK_SECONDS", 0.0)
+    path = _edited(tmp_path)
+    load = semantic.load
+
+    def changed_while_loading(*args: object) -> object:
+        loaded = load(*args)  # type: ignore[arg-type]
+        if not getattr(changed_while_loading, "done", False):
+            changed_while_loading.done = True  # type: ignore[attr-defined]
+            _edited(tmp_path, "uncertify_rate")
+            os.utime(path, ns=(5, 5))
+        return loaded
+
+    monkeypatch.setattr(semantic, "load", changed_while_loading)
+    store = SemanticStore(path, TABLES)
+    assert "timely_response_rate" not in {t.id for t in store.terms()}

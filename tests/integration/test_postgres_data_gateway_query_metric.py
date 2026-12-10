@@ -184,3 +184,20 @@ def test_every_join_target_is_unique_on_its_declared_key(acme: tuple[str, str]) 
         }
     assert targets
     assert targets <= unique
+
+
+@pytest.mark.parametrize(("limit", "truncated"), [(2, True), (4, False)])
+def test_a_breakdown_cut_at_the_limit_says_so(
+    acme: tuple[str, str],  # noqa: F811
+    limit: int,
+    truncated: bool,
+) -> None:
+    by_region = _metric(
+        acme,
+        "acme_compliance_analyst",
+        metric="complaints.complaint_count",
+        dimensions=["regions.region_name"],
+        limit=limit,
+    )
+    assert by_region.status is Status.OK, by_region.reason_code
+    assert (len(by_region.result.rows), by_region.result.truncated) == (min(limit, 4), truncated)

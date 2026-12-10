@@ -58,6 +58,7 @@ MAX_REFS = 20
 MAX_CLARIFY_OPTIONS = 5
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9_.-]{0,62}")
 _SAFE_DIGITS = 15
+_CENTS = 3  # the units digit and two decimal places
 MAX_ROWS = 50
 
 Cell = str | int | float | bool | None
@@ -202,10 +203,15 @@ def _cell(value: Any) -> tuple[Cell, bool]:
     if isinstance(value, Decimal):
         if not value.is_finite():
             return None, False
-        if value.adjusted() >= _SAFE_DIGITS:  # past a double, and maybe past `int` printing
+        integral = value == value.to_integral_value()
+        # Past a double, maybe past `int` printing, or too large for a double to keep its cents
+        # (99999999999999.99): as text. A ratio's long fraction stays a number.
+        if value.adjusted() >= _SAFE_DIGITS or (
+            not integral and value.adjusted() + _CENTS > _SAFE_DIGITS
+        ):
             text = str(value)
             return text[:MAX_CELL_CHARS], len(text) > MAX_CELL_CHARS
-        if value == value.to_integral_value():
+        if integral:
             value = int(value)
     if isinstance(value, int):
         return (value, False) if abs(value) < 2**53 else (str(value), False)  # JSON precision
@@ -225,8 +231,8 @@ def _type(raw: list[tuple[Any, ...]], cells: list[list[Cell]], index: int) -> Ce
         return "null"
     if kinds == {bool}:
         return "boolean"
-    if kinds <= {int, float}:
-        return "number"
+    if kinds <= {int, float} or originals <= {int, float, Decimal}:
+        return "number"  # a Decimal sent as text to stay exact is still a number
     if originals == {date}:
         return "date"
     if originals == {datetime}:

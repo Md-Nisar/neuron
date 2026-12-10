@@ -36,12 +36,13 @@ MAX_BYTES = 256 * 1024
 # statement timeout, so each row is capped in the database: the guard's cast fails on a row over
 # the cap, at DECLARE for a statement of constants, otherwise when the row is fetched. Its
 # signal is random per process, so the model cannot raise it. The statement stays a subquery,
-# with its LIMIT, and Postgres keeps its order under a plain filter.
+# with its LIMIT, and Postgres keeps its order under a plain filter. The row is measured as
+# `ROW(q.*)`: a bare `q` would resolve to a column the statement names `q`.
 _SIGNAL = f"neuron_row_over_cap_{secrets.token_hex(8)}"
 _SIGNAL_MESSAGE = f'invalid input syntax for type integer: "{_SIGNAL}"'
 _ROW_GUARD = sql.SQL(
-    "SELECT q.* FROM (\n{statement}\n) AS q WHERE CAST(CASE WHEN octet_length(q::text) <= {cap}"
-    " THEN '1' ELSE {signal} END AS integer) = 1"
+    "SELECT q.* FROM (\n{statement}\n) AS q WHERE CAST(CASE WHEN"
+    " octet_length(ROW(q.*)::text) <= {cap} THEN '1' ELSE {signal} END AS integer) = 1"
 )
 MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5

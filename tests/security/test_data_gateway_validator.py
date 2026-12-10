@@ -13,6 +13,7 @@ from neuron_agent.data_gateway.validator import (
     PiiPolicy,
     Rejection,
     Tag,
+    readable,
     validate,
 )
 
@@ -227,3 +228,18 @@ def test_what_runs_is_what_was_checked_for_non_ascii_function_names() -> None:
     reason, emitted = _check("SELECT ſum(complaint_id) FROM acme.complaints")
     assert reason is None
     assert emitted.startswith('SELECT SUM("complaints"."complaint_id")')
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        ("numeric(12,2)", True),
+        ("NUMERIC(10, 0)", True),
+        ("timestamp(3)", True),
+        ("timestamp(0) with time zone", True),
+        ("varchar(20)", False),  # text with a length is still text
+        ("text", False),
+    ],
+)
+def test_an_untagged_type_is_read_without_its_size_or_precision(kind: str, expected: bool) -> None:
+    assert readable(Column(kind)) is expected

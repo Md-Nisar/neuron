@@ -214,6 +214,30 @@ def test_clarification_offers_only_certified_terms() -> None:
         ('{"action": "refuse", "reason": "anything"}', Refusal(ReasonCode.NOT_IN_DATA)),
         ('{"action": "sql", "sql": "  "}', Refusal(ReasonCode.INTERNAL)),
         ("[1, 2]", Refusal(ReasonCode.INTERNAL)),
+        # Braces in prose before or after the reply do not hide it.
+        (
+            '{"action": "refuse", "reason": "out_of_scope"} Note: codes look like {code}.',
+            Refusal(ReasonCode.OUT_OF_SCOPE),
+        ),
+        (
+            'In {short}: {"action": "refuse", "reason": "out_of_scope"}',
+            Refusal(ReasonCode.OUT_OF_SCOPE),
+        ),
+        # The same decision repeated, as in a fence after the reply, is that decision.
+        (
+            '{"action": "refuse", "reason": "out_of_scope"}\n```json\n'
+            '{"action": "refuse", "reason": "out_of_scope"}\n```',
+            Refusal(ReasonCode.OUT_OF_SCOPE),
+        ),
+        # Two decisions, such as an example then the answer, are not guessed between.
+        (
+            'Format: {"action": "refuse"}. Answer: {"action": "sql", "sql": "SELECT 1"}',
+            Refusal(ReasonCode.INTERNAL),
+        ),
+        (
+            '{"action": "sql", "sql": "SELECT 1", "n": ' + "9" * 5000 + "}",
+            Refusal(ReasonCode.INTERNAL),
+        ),
         (
             'Sure! {"action": "sql", "sql": "SELECT 1;", "terms": ["regions", 3],'
             ' "values": [{"text": "Texas", "table": "acme.complaints", "columns": ["state_code"]},'
@@ -385,6 +409,81 @@ def test_a_literal_the_data_holds_answers() -> None:
         ("SELECT COUNT(*) FROM acme.products p WHERE p.name = 'Mortgage' OR p.name = 'typo'", []),
         ("SELECT COUNT(*) FROM acme.products p WHERE p.name NOT IN ('Unknown')", []),
         ("SELECT SUM(CASE WHEN p.name = 'typo' THEN 1 ELSE 0 END) FROM acme.products p", []),
+        # Nor under FILTER, a negated or conditional subquery, or an outer join's ON.
+        ("SELECT COUNT(*) FILTER (WHERE c.submitted_via = 'Fax') FROM acme.complaints c", []),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE NOT EXISTS"
+            " (SELECT 1 FROM acme.products p WHERE p.name = 'Zed' AND p.product_id = c.product_id)",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE c.product_id NOT IN"
+            " (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')",
+            [],
+        ),
+        (
+            "SELECT CASE WHEN EXISTS (SELECT 1 FROM acme.products p WHERE p.name = 'Zed')"
+            " THEN 1 ELSE 0 END FROM acme.complaints c",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c LEFT JOIN acme.products p"
+            " ON p.product_id = c.product_id AND p.name = 'Zed'",
+            [],
+        ),
+        (
+            "SELECT c.region_id, s.n FROM acme.complaints c LEFT JOIN (SELECT p.product_id,"
+            " COUNT(*) AS n FROM acme.products p WHERE p.name = 'Zed' GROUP BY 1) AS s"
+            " ON s.product_id = c.product_id",
+            [],
+        ),
+        (
+            "SELECT region_id FROM acme.complaints EXCEPT SELECT region_id"
+            " FROM acme.complaints WHERE submitted_via = 'Fax'",
+            [],
+        ),
+        (
+            "SELECT c.region_id FROM (SELECT p.product_id FROM acme.products p"
+            " WHERE p.name = 'Zed') AS s RIGHT JOIN acme.complaints c"
+            " ON s.product_id = c.product_id",
+            [],
+        ),
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')"
+            " SELECT COUNT(*) FROM acme.complaints c LEFT JOIN s ON s.product_id = c.product_id",
+            [],
+        ),
+        (
+            "SELECT region_id FROM acme.complaints UNION SELECT region_id"
+            " FROM acme.complaints WHERE submitted_via = 'Fax'",
+            [],
+        ),
+        (
+            "SELECT (SELECT COUNT(*) FROM acme.products p WHERE p.name = 'Zed'), COUNT(*)"
+            " FROM acme.complaints c",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE c.product_id <> ALL"
+            " (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')",
+            [],
+        ),
+        # An inner join's ON and a positive subquery in a WHERE still are.
+        (
+            "SELECT COUNT(*) FROM acme.complaints c JOIN acme.products p"
+            " ON p.product_id = c.product_id AND p.name = 'Mortgage'",
+            [("acme.products", "name", "Mortgage")],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c WHERE c.product_id IN"
+            " (SELECT p.product_id FROM acme.products p WHERE p.name = 'Mortgage')",
+            [("acme.products", "name", "Mortgage")],
+        ),
+        (
+            "SELECT COUNT(*) FROM (SELECT c.region_id FROM acme.complaints c"
+            " WHERE c.submitted_via = 'Web') AS s",
+            [("acme.complaints", "submitted_via", "Web")],
+        ),
         # One alias naming two tables in two scopes is not resolved.
         (
             "SELECT (SELECT COUNT(*) FROM acme.regions x WHERE x.name = 'East'),"
@@ -438,3 +537,26 @@ def test_a_literal_hidden_in_a_scoped_table_but_held_elsewhere_answers_zero() ->
     assert body["status"] == "ok"
     assert body["result"]["rows"] == [[0]]
     assert {role for _, role in executor.calls} == {ROLE}
+
+
+@pytest.mark.parametrize("products", [15, 500])
+def test_a_value_seen_in_many_scopes_is_not_refused_for_the_first_few(products: int) -> None:
+    """The caller sees only the last product a value appears under: the scope step must see it,
+    or, past what one lookup returns, not judge."""
+
+    def run(sql: str, limit: int) -> Rows:
+        if "ILIKE" in sql:
+            cap = int(sql.rsplit("LIMIT", 1)[1])
+            matched = [(p,) for p in range(1, products + 1)][:cap]
+            return Rows(["product_id"], matched[:limit], truncated=len(matched) > limit)
+        assert sql.startswith("SELECT DISTINCT product_id")
+        return _rows(["product_id"], (products,))
+
+    billing = NamedValue("billing", None, "acme.issues", ("issue",))
+    assert check([billing], CATALOG, SOURCE.value_scope, run) is Outcome.FOUND
+
+
+def test_a_lookup_cut_before_any_row_is_inconclusive_not_absent() -> None:
+    """A row over the byte cap comes back as no rows, cut: nothing was learned."""
+    cut = Rows(["region_id", "product_id"], [], truncated=True)
+    assert check([TEXAS], CATALOG, SOURCE.value_scope, lambda _sql, _n: cut) is Outcome.FOUND

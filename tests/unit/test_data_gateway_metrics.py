@@ -10,7 +10,7 @@ import sqlglot
 import yaml
 from sqlglot import exp
 
-from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Status
+from neuron_agent.data_gateway.contract import MetricFilter, QueryMetricRequest, ReasonCode, Status
 from neuron_agent.data_gateway.metrics import Compiled, Refused, compile_metric
 from neuron_agent.data_gateway.semantic import Model, SemanticStore, load
 from neuron_agent.data_gateway.sources import load_sources
@@ -238,3 +238,21 @@ def test_the_store_serves_the_model_of_the_terms_it_serves(tmp_path: Path) -> No
     terms, model = store.current()
     assert {t.id for t in terms} == set(model.certified)
     assert model.datasets["complaints"].table == "acme.complaints"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("true", True), ("1", 1), ("1.5", 1.5), ('"Web"', "Web"), ("[true, false]", [True, False])],
+)
+def test_a_filter_value_keeps_its_json_type(raw: str, expected: object) -> None:
+    sent = f'{{"dimension": "responses.timely_response", "op": "eq", "value": {raw}}}'
+    value = MetricFilter.model_validate_json(sent).value
+    assert (value, type(value)) == (expected, type(expected))
+
+
+def test_a_boolean_filter_compiles(model: Model) -> None:
+    sent = '{"dimension": "responses.timely_response", "op": "eq", "value": true}'
+    request = _request(
+        "responses.monetary_relief_count", filters=[MetricFilter.model_validate_json(sent)]
+    )
+    assert "TRUE" in _compiled(request, model).sql

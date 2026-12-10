@@ -18,13 +18,14 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 CONTRACT_VERSION: Final = "1.1"
 SourceId = Field(pattern=r"^[a-z][a-z0-9_]{0,62}$")
 # Names of metrics and dimensions: identifiers, never free text.
 Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.]{0,99}$")]
-Scalar = Annotated[str, Field(max_length=200)] | int | float | bool
+# Strict, so a left-to-right union keeps JSON `true` a bool rather than reading it as the int 1.
+Scalar = Annotated[str, Field(max_length=200)] | StrictBool | StrictInt | float
 
 
 class _Model(BaseModel):

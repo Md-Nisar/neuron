@@ -158,15 +158,34 @@ class Baseline:
         return parse(self._complete(self.prompt(question, context)))
 
 
+_MAX_OBJECT_STARTS = 50
+
+
+def _decision(text: str) -> object:
+    """The one JSON object in `text` that makes a decision (has an `action`); prose around it,
+    braces included, is skipped; the same decision repeated is that decision. None when there is
+    no such object, or two that differ."""
+    decoder = json.JSONDecoder()
+    found: list[dict[str, object]] = []
+    start = text.find("{")
+    for _ in range(_MAX_OBJECT_STARTS):
+        if start < 0:
+            break
+        try:
+            reply, end = decoder.raw_decode(text, start)
+        except (ValueError, RecursionError):  # ValueError: JSONDecodeError, or a huge integer
+            start = text.find("{", start + 1)
+            continue
+        if isinstance(reply, dict) and "action" in reply:
+            found.append(reply)
+        start = text.find("{", end)
+    return found[0] if found and all(f == found[0] for f in found) else None
+
+
 def parse(text: str) -> Proposal | Refusal:
     """The engine's decision. Any reply that is not one of the three shapes is an error; prose
     anywhere in it is dropped."""
-    text = _THINKING.sub("", text[:_MAX_REPLY_CHARS])
-    match = re.search(r"\{.*\}", text, flags=re.S)
-    try:
-        reply = json.loads(match.group(0)) if match else None
-    except (json.JSONDecodeError, RecursionError):
-        reply = None
+    reply = _decision(_THINKING.sub("", text[:_MAX_REPLY_CHARS]))
     if not isinstance(reply, dict):
         return Refusal(ReasonCode.INTERNAL)
     action = reply.get("action")

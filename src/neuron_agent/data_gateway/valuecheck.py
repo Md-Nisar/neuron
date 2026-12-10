@@ -32,6 +32,7 @@ from neuron_agent.data_gateway.sources import ValueScope
 from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
 
 SCOPE_ROWS = 200
+LOOKUP_ROWS = 10  # an unscoped lookup only asks whether any visible row holds the value
 MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
 _WORD = re.compile(r"[\w+#.-]+")
 
@@ -55,8 +56,13 @@ def check(
         if not columns:
             continue  # inconclusive
         scoped = [c for c in (scope.columns if scope else ()) if c in catalog.tables[value.table]]
-        rows = run(_lookup(value, columns, scoped), 10)
+        limit = SCOPE_ROWS if scoped else LOOKUP_ROWS
+        rows = run(_lookup(value, columns, scoped, limit), limit)
         if rows is None:
+            continue
+        if rows.truncated:
+            # Cut: more scopes than one lookup returns, or a row over the byte cap. The scope
+            # step cannot judge, and no rows here does not mean the value is absent.
             continue
         if not rows.rows:
             return Outcome.NOT_IN_DATA
@@ -105,7 +111,7 @@ def _like(fragment: str) -> exp.Expr:
     return exp.Literal.string(f"%{escaped}%")
 
 
-def _lookup(value: NamedValue, columns: list[str], scoped: list[str]) -> str:
+def _lookup(value: NamedValue, columns: list[str], scoped: list[str], limit: int) -> str:
     def anywhere(fragment: str) -> exp.Expr:
         return exp.or_(
             *(exp.ILike(this=exp.column(c), expression=_like(fragment)) for c in columns)
@@ -118,7 +124,7 @@ def _lookup(value: NamedValue, columns: list[str], scoped: list[str]) -> str:
     query = exp.select(*(scoped or ["1"])).from_(exp.table_(table, db=schema)).where(condition)
     if scoped:
         query = query.distinct()
-    return query.limit(10).sql(dialect=DIALECT)
+    return query.limit(limit + 1).sql(dialect=DIALECT)  # one over, so a cut shows
 
 
 def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
@@ -138,12 +144,43 @@ def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
 # answer, so the question is refused instead. It also covers values the engine did not name.
 
 
+def _every_row_must_meet(clause: exp.Expr) -> bool:
+    """Whether every row of the answer passes through `clause`: each step up to the root is a
+    `WHERE`, `HAVING`, inner join or `FROM` of a query reached the same way, or a positive
+    `IN`/`EXISTS` in one. Anything else (OR, NOT, CASE, FILTER, a select list, ALL, a set
+    operation, a CTE, an outer join's optional side) may hold a string absent from the data."""
+    node = clause
+    while (above := node.parent) is not None:
+        key = node.arg_key
+        if isinstance(above, exp.Join):
+            if above.side:
+                return False
+        elif isinstance(above, exp.Select):
+            joins = above.args.get("joins") or []
+            if key not in {"where", "having", "joins", "from_"}:
+                return False
+            if key == "from_" and any(j.side in {"RIGHT", "FULL"} for j in joins):
+                return False
+        elif isinstance(above, exp.In):
+            if key != "query":
+                return False
+        elif not isinstance(
+            above,
+            exp.And | exp.Paren | exp.Where | exp.Having | exp.From | exp.Subquery | exp.Exists,
+        ):
+            return False
+        node = above
+    return True
+
+
 def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
-    column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, `ON` or
-    `HAVING`, so never under `OR`, `NOT`, `CASE` or `FILTER`, where a string absent from the data
-    can be right. A column under a function, in a pattern, or behind an alias that is unknown or
-    names two tables is not included."""
+    column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, an inner
+    join's `ON` or a `HAVING` that every row of the answer passes through (`_every_row_must_meet`),
+    so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set operation, a CTE or a
+    select list, where a string absent from the data can be right.
+    A column under a function, in a pattern, or behind an alias that is unknown or names two
+    tables is not included."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
     named: dict[str, set[str]] = {}
     for t in tree.find_all(exp.Table):
@@ -156,7 +193,11 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
         parent = node.parent
         while isinstance(parent, exp.And | exp.Paren):
             parent = parent.parent
-        return isinstance(parent, exp.Where | exp.Having | exp.Join)
+        if isinstance(parent, exp.Join) and parent.side:
+            return False  # an outer join's ON keeps the rows it does not match
+        if not isinstance(parent, exp.Where | exp.Having | exp.Join):
+            return False
+        return _every_row_must_meet(parent)
 
     def add(column: exp.Expression, value: exp.Expression) -> None:
         if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
@@ -281,7 +322,11 @@ def check_every_literal(sql: str, catalog: Catalog, run: Run) -> Outcome:
             continue
         pattern = isinstance(literal.parent, exp.Like | exp.ILike)
         text: str = literal.this
+        if _harmless(literal):  # first: `INTERVAL '7 days'` reads as the one character '7'
+            continue
         fixed = re.sub(r"\\(.)|[%_]", lambda m: m.group(1) or "", text) if pattern else text
+        # The caps count every occurrence, repeats included: the order of two letters, or of a
+        # few dates, repeated, would spell a value as a code.
         if len(fixed.strip()) <= 1:  # padded or not: characters spelling a value one at a time
             short += 1
             if short > MAX_SHORT_LITERALS:
@@ -292,7 +337,7 @@ def check_every_literal(sql: str, catalog: Catalog, run: Run) -> Outcome:
             if dates > MAX_DATE_LITERALS:
                 return Outcome.NOT_IN_DATA
             continue
-        if _harmless(literal) or (text, pattern) in checked:
+        if (text, pattern) in checked:
             continue
         checked.add((text, pattern))
         near = _compared_column(literal)

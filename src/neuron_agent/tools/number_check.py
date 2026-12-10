@@ -5,9 +5,11 @@
 
 A number written in the answer matches a cited value when the value, rounded to the precision
 written, equals it: "1,204" matches 1204 and 1203.6, "1.2 million" matches 1,234,567, and "61%"
-matches 61.2 or, for a share from 0 to 1, 0.612. Years, dates, times, ordinals, list markers
-numbers the question itself holds and numbers inside code (the SQL an answer quotes) are not
-checked. A miss is reported, never hidden.
+matches 61.2 or, for a share from 0 to 1, 0.612; "1.5M", "12k" and "61 percent" are read with
+their scale. A number is compared without its sign, since "fell by 12" states -12. Years, dates,
+times, ordinals, list markers, ranges, numbers the question itself holds and numbers inside code
+(the SQL an answer quotes; a lone figure in backticks is still checked) are not checked. A miss is
+reported, never hidden.
 """
 
 from __future__ import annotations
@@ -19,15 +21,25 @@ from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
 MAX_NUMBERS = 200  # numbers checked per answer; the rest are skipped, not flagged
 _MAX_DIGITS = 30  # longer digit runs are ids, not figures
 _WINDOW = 40  # characters read either side of a number for a month name or a list marker
-_SCALES = {"thousand": 3, "million": 6, "billion": 9}
-_MONTHS = re.compile(r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$", re.I)
-_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)  # a fenced block, open or closed, or a span
+_SCALES = {"thousand": 3, "million": 6, "billion": 9, "k": 3, "m": 6, "bn": 9}
+_MONTHS = re.compile(  # a whole month name, matched in full
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+    r"|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?",
+    re.I,
+)
+# A fenced block, open or closed, or a span holding more than a figure: "`4,200,000`" is a claim.
+# Possessive, so a backtick before a long run of spaces cannot backtrack.
+_CODE = re.compile(
+    r"```.*?(?:```|\Z)|`(?![-\s$\u20ac\u00a3\d.,%]*+(?:(?:(?i:k|bn)|M)\s*+)?`)[^`\n]*`", re.S
+)
 _NUMBER = re.compile(
-    r"(?<![\w.,/:\u2010\u2011-])"  # not part of a word, an id, a decimal, a date or a time
+    r"(?:(?<![^\s(])-|(?<![\w.,/:\u2010\u2011\u2013-]))"  # a sign after a space or bracket, or no
+    # sign and not part of a word, an id, a decimal, a range, a date or a time
     r"(?P<digits>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
-    r"(?P<suffix>%|st|nd|rd|th)?"
-    r"(?![\w/:\u2010\u2011-]|[.,]\d)"
-    r"(?:\s+(?P<scale>thousand|million|billion)\b)?",
+    r"(?P<suffix>%|st|nd|rd|th|k|(?-i:M)|bn)?+"  # possessive: "5%-10%" is a range, not a 5;
+    # a capital M only, since "30m" is minutes or metres
+    r"(?![\w/:\u2010\u2011\u2013-]|[.,]\d)"
+    r"(?:\s+(?P<scale>thousand|million|billion|percent)\b)?",
     re.I,
 )
 
@@ -58,16 +70,18 @@ def _numbers(text: str) -> list[tuple[Decimal, Decimal, bool]]:
         line = text.rfind("\n", 0, match.start()) + 1
         before = text[max(line, match.start() - _WINDOW) : match.start()]
         after = text[match.end() : match.end() + _WINDOW]
+        scale = (match["scale"] or "").lower()
         if (
             len(digits) > _MAX_DIGITS
-            or suffix not in ("", "%")
+            or suffix in ("st", "nd", "rd", "th")
             or _is_date_or_marker(digits, match, before, after, at_line_start=line)
         ):
             continue
         places = len(digits.partition(".")[2])
-        shift = _SCALES.get((match["scale"] or "").lower(), 0)
+        shift = _SCALES.get(suffix, 0) or _SCALES.get(scale, 0)
         unit = Decimal(1).scaleb(shift - places)
-        found.append((Decimal(digits).scaleb(shift), unit, suffix == "%"))
+        percent = suffix == "%" or scale == "percent"
+        found.append((Decimal(digits).scaleb(shift), unit, percent))
     return found
 
 
@@ -75,13 +89,16 @@ def _is_date_or_marker(
     digits: str, match: re.Match[str], before: str, after: str, *, at_line_start: int
 ) -> bool:
     if match["suffix"] is None and match["scale"] is None and "." not in digits:
-        if len(digits) == 4 and 1900 <= int(digits) <= 2100:
+        if "," not in match["digits"] and len(digits) == 4 and 1900 <= int(digits) <= 2100:
             return True  # a year
         words_before, words_after = before.split()[-1:], after.split()[:1]
-        if any(_MONTHS.match(word.strip(",")) for word in words_before + words_after):
+        if len(digits) <= 2 and any(
+            _MONTHS.fullmatch(word.strip(",")) for word in words_before + words_after
+        ):
             return True  # "March 3", "3 March"
     line_start = match.start() - at_line_start <= _WINDOW and before.strip() in ("", "-", "*")
-    return line_start and after[:1] in (".", ")")  # a list marker
+    marker = match["digits"].isdigit() and len(digits) <= 3
+    return line_start and marker and after[:1] in (".", ")")  # a list marker
 
 
 def _matches(number: Decimal, unit: Decimal, percent: bool, cell: Decimal) -> bool:
