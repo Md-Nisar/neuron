@@ -232,6 +232,8 @@ def _guard_answer(
             "refused": True,
             "clarification_needed": False,
             "confidence": min(answer.confidence, 0.5),
+            "citations": [],
+            "data_citations": [],
         }
     )
 

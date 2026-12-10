@@ -101,7 +101,8 @@ class Citation(BaseModel):
 class DataCitation(BaseModel):
     """A data reply an answer cites, validated by the server (DG-02.03, ADR 0016 amendment).
     Every field is from the gateway's `ok` envelope, kept beside the run's tool message; none
-    from the model. `sql` is the statement the gateway ran, under the role `executed_as`."""
+    from the model. `sql` is the statement the gateway ran, under the role `executed_as`.
+    `sql` and `terms` can hold text from the user's question: render them as text only."""
 
     query_id: str
     source_id: str

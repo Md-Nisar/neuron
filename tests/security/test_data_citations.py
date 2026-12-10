@@ -23,6 +23,7 @@ from tests.security.test_mcp_abuse import _call, _RecordingModel
 
 from neuron_agent.graphs import main_graph
 from neuron_agent.models import factory
+from neuron_agent.prompts.loader import load_prompt
 from neuron_agent.tools import data_citations
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 
@@ -32,7 +33,9 @@ FORGED = "f" * 32
 METRIC = {"source_id": "acme", "metric": "complaints.complaint_count"}
 
 
-def _scripted(monkeypatch: pytest.MonkeyPatch, cite: Any) -> _RecordingModel:
+def _scripted(
+    monkeypatch: pytest.MonkeyPatch, cite: Any, text: str = "3 complaints."
+) -> _RecordingModel:
     """A model that runs a certified metric, then answers citing `cite(query_id)`: the id the
     gateway minted is known only once the tool has replied."""
     holder: dict[str, _RecordingModel] = {}
@@ -41,9 +44,7 @@ def _scripted(monkeypatch: pytest.MonkeyPatch, cite: Any) -> _RecordingModel:
         yield _call("data_query_metric", **METRIC)
         seen = [m for m in holder["model"].seen[-1] if isinstance(m, ToolMessage)]
         query_id = _payload(str(seen[-1].content))["query_id"]
-        yield _call(
-            "AgentAnswer", answer="3 complaints.", confidence=0.9, data_citations=cite(query_id)
-        )
+        yield _call("AgentAnswer", answer=text, confidence=0.9, data_citations=cite(query_id))
 
     model = _RecordingModel(messages=replies())
     holder["model"] = model
@@ -52,6 +53,12 @@ def _scripted(monkeypatch: pytest.MonkeyPatch, cite: Any) -> _RecordingModel:
 
 
 async def _answer(url: str, thread: str | None = None) -> AIMessage:
+    message = (await _run(url, thread))["messages"][-1]
+    assert isinstance(message, AIMessage)
+    return message
+
+
+async def _run(url: str, thread: str | None = None) -> dict[str, Any]:
     settings = _settings(url)
     registry = ToolRegistry([*builtin_registry(), *data_specs(settings)])
     graph = main_graph.build_graph(settings, checkpointer=_SAVER, registry=registry)
@@ -60,9 +67,8 @@ async def _answer(url: str, thread: str | None = None) -> AIMessage:
         {"configurable": {"thread_id": thread or str(uuid.uuid4())}},
         context=_context(),
     )
-    message = result["messages"][-1]
-    assert isinstance(message, AIMessage)
-    return message
+    assert isinstance(result, dict)
+    return result
 
 
 _SAVER = InMemorySaver()
@@ -131,3 +137,14 @@ def test_only_an_answering_tools_well_formed_artifact_can_be_cited() -> None:
     kept, rejected = data_citations.validate(["a" * 32, "b" * 32, "c" * 32, "d" * 32], messages)
     assert [c.query_id for c in kept] == ["a" * 32]
     assert rejected == 3
+
+
+async def test_a_refused_leak_keeps_none_of_its_data_citations(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The output guard's refusal is stored and returned: the leak's real ids must not ride on."""
+    _scripted(monkeypatch, lambda real: [real], text=load_prompt("system/main.md"))
+    result = await _run(gateway_url)
+    assert result["answer"].data_citations == []
+    assert result["messages"][-1].additional_kwargs["data_citations"] == []
