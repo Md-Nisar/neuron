@@ -125,19 +125,25 @@ def test_query_metric_is_disabled(client: TestClient) -> None:
     assert reply.json()["reason_code"] == "feature_disabled"
 
 
-def test_a_source_offers_ask_only_when_it_has_a_database() -> None:
+def test_a_source_offers_ask_only_when_it_has_a_database_and_something_to_answer() -> None:
     def capabilities(client: TestClient) -> list[list[str]]:
         sources = client.post("/v1/list_sources", headers=_as_analyst()).json()["sources"]
         return [s["capabilities"] for s in sources]
 
+    def connected(**answering: Any) -> TestClient:
+        app = create_app(
+            DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+            verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+            sources={"acme": ACME},
+            executors={"acme": object()},  # type: ignore[dict-item]
+            **answering,
+        )
+        return TestClient(app)
+
     assert capabilities(gateway()) == [[]]  # the test Acme names no database
-    connected = create_app(
-        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
-        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
-        sources={"acme": ACME},
-        executors={"acme": object()},  # type: ignore[dict-item]
-    )
-    assert capabilities(TestClient(connected)) == [["ask"]]
+    assert capabilities(connected()) == [[]]  # no engine and no verified query: ask is disabled
+    assert capabilities(connected(engine=object())) == [["ask"]]
+    assert capabilities(connected(verified={"acme": [object()]})) == [["ask"]]
 
 
 def test_without_sources_nothing_is_answered() -> None:

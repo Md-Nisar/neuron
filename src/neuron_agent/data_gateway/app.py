@@ -254,10 +254,15 @@ def _verified_queries(sources: dict[str, SourceConfig]) -> dict[str, list[Verifi
     }
 
 
-def _capabilities(connected: bool, modelled: bool) -> list[Literal["ask", "metrics"]]:
+def _capabilities(
+    connected: bool, answers: bool, modelled: bool
+) -> list[Literal["ask", "metrics"]]:
+    """`ask` needs an engine or a verified query to answer with, `metrics` the source's model;
+    both need a database."""
     if not connected:
         return []
-    return ["ask", "metrics"] if modelled else ["ask"]
+    found: list[Literal["ask", "metrics"]] = ["ask"] if answers else []
+    return [*found, "metrics"] if modelled else found
 
 
 def _semantic_stores(sources: dict[str, SourceConfig]) -> dict[str, SemanticStore]:
@@ -359,8 +364,11 @@ def create_app(
                 source_id=s.source_id,
                 title=s.title,
                 description=s.description,
-                # Both need a database; a metric needs the source's model as well.
-                capabilities=_capabilities(s.source_id in executors, s.source_id in semantic),
+                capabilities=_capabilities(
+                    s.source_id in executors,
+                    engines.get(s.source_id) is not None or bool(verified.get(s.source_id)),
+                    s.source_id in semantic,
+                ),
             )
             for s in sources.values()
             if can_use(who.scopes, s) and mapped_role(who.scopes, s) is not None
