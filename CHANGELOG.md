@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Data tools are no longer cut off at `APP_TOOL_TIMEOUT_SECONDS` (20 s by default) before their own `APP_DATA_GATEWAY_TIMEOUT_SECONDS` (60 s): a slow `data_ask` ended the whole run with `tool_execution_error` instead of answering, or saying the data service was unavailable. Each data tool is now bounded at the sum of the two, so its own timeout ends it first and the run goes on. Found on the DG-02.06 combined run.
+
 Data citations on the answer (DG-02.03, #760; ADR 0016 amendment "data citations"). `data_ask` and `data_query_metric` keep each `ok` envelope beside their reply, and the answer lists the `query_id`s it relies on in `data_citations`. The server keeps only ids a data tool returned in the run, resolved to the envelope's SQL, tables, certified terms, trust label and the role it ran as; the HTTP response, the stream's final event and thread history carry them as `data_citations`. A run that used a data tool is `grounded` only if a document or data citation was kept. System prompt version 7 asks the model to list the ids.
 
 Numbers in the answer checked against its data citations (DG-02.04, #761). With a data citation kept, every number in the answer is compared, in code, with the cited results' cells and row counts, rounded to the precision written, as a share from 0 to 1 for a percentage, or with thousands separators; years, dates, times, ordinals, list markers and numbers in the question are skipped. The answer carries `numbers_checked` and `numbers_unmatched`: an unmatched number flags the answer, it does not hide it. Only the counts are logged.
