@@ -23,10 +23,10 @@ _SCALES = {"thousand": 3, "million": 6, "billion": 9}
 _MONTHS = re.compile(r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$", re.I)
 _CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)  # a fenced block, open or closed, or a span
 _NUMBER = re.compile(
-    r"(?<![\w.,/:-])"  # not part of a word, an id, a decimal, a date or a time
+    r"(?<![\w.,/:\u2010\u2011-])"  # not part of a word, an id, a decimal, a date or a time
     r"(?P<digits>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     r"(?P<suffix>%|st|nd|rd|th)?"
-    r"(?![\w/:-]|[.,]\d)"
+    r"(?![\w/:\u2010\u2011-]|[.,]\d)"
     r"(?:\s+(?P<scale>thousand|million|billion)\b)?",
     re.I,
 )

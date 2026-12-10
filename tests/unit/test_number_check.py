@@ -39,6 +39,7 @@ def test_a_number_matches_a_cited_value_at_the_precision_written(
         "In 2025 there were 3.",  # a year
         "On 2025-03-04 there were 3.",  # an ISO date
         "On 3/4/2025 there were 3.",
+        "On 2025\u201103\u201104 there were 3.",  # written with no-break hyphens
         "On March 4 there were 3.",
         "On 4 March, there were 3.",
         "At 10:30 there were 3.",  # a time
