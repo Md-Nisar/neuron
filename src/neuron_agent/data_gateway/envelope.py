@@ -207,6 +207,8 @@ def _cell(value: Any) -> tuple[Cell, bool]:
             return text[:MAX_CELL_CHARS], len(text) > MAX_CELL_CHARS
         if value == value.to_integral_value():
             value = int(value)
+        elif len(value.normalize().as_tuple().digits) > _SAFE_DIGITS:
+            return str(value), False  # more digits than a double keeps: exact, as text
     if isinstance(value, int):
         return (value, False) if abs(value) < 2**53 else (str(value), False)  # JSON precision
     if isinstance(value, (float, Decimal)):
@@ -225,8 +227,8 @@ def _type(raw: list[tuple[Any, ...]], cells: list[list[Cell]], index: int) -> Ce
         return "null"
     if kinds == {bool}:
         return "boolean"
-    if kinds <= {int, float}:
-        return "number"
+    if kinds <= {int, float} or originals <= {int, float, Decimal}:
+        return "number"  # a Decimal sent as text to stay exact is still a number
     if originals == {date}:
         return "date"
     if originals == {datetime}:
