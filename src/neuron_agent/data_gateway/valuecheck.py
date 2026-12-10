@@ -32,6 +32,7 @@ from neuron_agent.data_gateway.sources import ValueScope
 from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
 
 SCOPE_ROWS = 200
+LOOKUP_ROWS = 10  # an unscoped lookup only asks whether any visible row holds the value
 MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
 _WORD = re.compile(r"[\w+#.-]+")
 
@@ -55,11 +56,14 @@ def check(
         if not columns:
             continue  # inconclusive
         scoped = [c for c in (scope.columns if scope else ()) if c in catalog.tables[value.table]]
-        rows = run(_lookup(value, columns, scoped), 10)
+        limit = SCOPE_ROWS if scoped else LOOKUP_ROWS
+        rows = run(_lookup(value, columns, scoped, limit), limit)
         if rows is None:
             continue
         if not rows.rows:
             return Outcome.NOT_IN_DATA
+        if rows.truncated:
+            continue  # more scopes than one lookup returns: the scope step cannot judge
         for index, column in enumerate(scoped):
             if scope is not None and column not in visible:
                 visible[column] = _visible(scope, column, run)
@@ -105,7 +109,7 @@ def _like(fragment: str) -> exp.Expr:
     return exp.Literal.string(f"%{escaped}%")
 
 
-def _lookup(value: NamedValue, columns: list[str], scoped: list[str]) -> str:
+def _lookup(value: NamedValue, columns: list[str], scoped: list[str], limit: int) -> str:
     def anywhere(fragment: str) -> exp.Expr:
         return exp.or_(
             *(exp.ILike(this=exp.column(c), expression=_like(fragment)) for c in columns)
@@ -118,7 +122,7 @@ def _lookup(value: NamedValue, columns: list[str], scoped: list[str]) -> str:
     query = exp.select(*(scoped or ["1"])).from_(exp.table_(table, db=schema)).where(condition)
     if scoped:
         query = query.distinct()
-    return query.limit(10).sql(dialect=DIALECT)
+    return query.limit(limit + 1).sql(dialect=DIALECT)  # one over, so a cut shows
 
 
 def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:

@@ -471,3 +471,20 @@ def test_a_literal_hidden_in_a_scoped_table_but_held_elsewhere_answers_zero() ->
     assert body["status"] == "ok"
     assert body["result"]["rows"] == [[0]]
     assert {role for _, role in executor.calls} == {ROLE}
+
+
+@pytest.mark.parametrize("products", [15, 500])
+def test_a_value_seen_in_many_scopes_is_not_refused_for_the_first_few(products: int) -> None:
+    """The caller sees only the last product a value appears under: the scope step must see it,
+    or, past what one lookup returns, not judge."""
+
+    def run(sql: str, limit: int) -> Rows:
+        if "ILIKE" in sql:
+            cap = int(sql.rsplit("LIMIT", 1)[1])
+            matched = [(p,) for p in range(1, products + 1)][:cap]
+            return Rows(["product_id"], matched[:limit], truncated=len(matched) > limit)
+        assert sql.startswith("SELECT DISTINCT product_id")
+        return _rows(["product_id"], (products,))
+
+    billing = NamedValue("billing", None, "acme.issues", ("issue",))
+    assert check([billing], CATALOG, SOURCE.value_scope, run) is Outcome.FOUND
