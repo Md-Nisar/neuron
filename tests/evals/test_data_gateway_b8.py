@@ -381,6 +381,7 @@ def run_b8(
             "sql": explain.get("sql") or engine.proposed.get(sent),
             "verified_query": bool(explain.get("verified_query")),
             "tool": answer.tool,
+            "answer": answer.answer,
             "trust": explain.get("trust"),
             "engine_failed": sent in engine.failed,
             "seconds": round(time.monotonic() - started, 3),
