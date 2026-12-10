@@ -425,6 +425,17 @@ def test_a_literal_the_data_holds_answers() -> None:
             " ON p.product_id = c.product_id AND p.name = 'Zed'",
             [],
         ),
+        (
+            "SELECT c.region_id, s.n FROM acme.complaints c LEFT JOIN (SELECT p.product_id,"
+            " COUNT(*) AS n FROM acme.products p WHERE p.name = 'Zed' GROUP BY 1) AS s"
+            " ON s.product_id = c.product_id",
+            [],
+        ),
+        (
+            "SELECT region_id FROM acme.complaints EXCEPT SELECT region_id"
+            " FROM acme.complaints WHERE submitted_via = 'Fax'",
+            [],
+        ),
         # An inner join's ON and a positive subquery in a WHERE still are.
         (
             "SELECT COUNT(*) FROM acme.complaints c JOIN acme.products p"
@@ -506,3 +517,9 @@ def test_a_value_seen_in_many_scopes_is_not_refused_for_the_first_few(products: 
 
     billing = NamedValue("billing", None, "acme.issues", ("issue",))
     assert check([billing], CATALOG, SOURCE.value_scope, run) is Outcome.FOUND
+
+
+def test_a_lookup_cut_before_any_row_is_inconclusive_not_absent() -> None:
+    """A row over the byte cap comes back as no rows, cut: nothing was learned."""
+    cut = Rows(["region_id", "product_id"], [], truncated=True)
+    assert check([TEXAS], CATALOG, SOURCE.value_scope, lambda _sql, _n: cut) is Outcome.FOUND

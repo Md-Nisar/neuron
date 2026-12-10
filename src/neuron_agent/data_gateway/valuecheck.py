@@ -60,10 +60,12 @@ def check(
         rows = run(_lookup(value, columns, scoped, limit), limit)
         if rows is None:
             continue
+        if rows.truncated:
+            # Cut: more scopes than one lookup returns, or a row over the byte cap. The scope
+            # step cannot judge, and no rows here does not mean the value is absent.
+            continue
         if not rows.rows:
             return Outcome.NOT_IN_DATA
-        if rows.truncated:
-            continue  # more scopes than one lookup returns: the scope step cannot judge
         for index, column in enumerate(scoped):
             if scope is not None and column not in visible:
                 visible[column] = _visible(scope, column, run)
@@ -165,8 +167,18 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
             return False  # an outer join's ON keeps the rows it does not match
         if not isinstance(parent, exp.Where | exp.Having | exp.Join):
             return False
-        # The clause's own query must be required too: not under FILTER, NOT, OR or CASE.
-        return parent.find_ancestor(exp.Filter, exp.Not, exp.Or, exp.Case, exp.If) is None
+        # The clause's own query must be required too: not under FILTER, NOT, OR or CASE, on an
+        # outer join's side, or on the side EXCEPT takes away.
+        clause: exp.Expr = parent
+        while (above := clause.parent) is not None:
+            if isinstance(above, exp.Filter | exp.Not | exp.Or | exp.Case | exp.If):
+                return False
+            if isinstance(above, exp.Join) and above.side:
+                return False
+            if isinstance(above, exp.Except) and clause is above.expression:
+                return False
+            clause = above
+        return True
 
     def add(column: exp.Expression, value: exp.Expression) -> None:
         if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
