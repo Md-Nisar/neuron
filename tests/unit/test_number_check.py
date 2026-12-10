@@ -68,3 +68,27 @@ def test_a_long_answer_is_checked_in_bounded_time() -> None:
     answer = "x " * 200_000 + " ".join(["7"] * 5_000) + " " + "1" * 10_000
     checked, unmatched = check(answer, "", [7])
     assert (checked, unmatched) == (200, 0)  # capped; the 10,000-digit run is not a figure
+
+
+@pytest.mark.parametrize(
+    ("answer", "values", "expected"),
+    [
+        ("We had 1,950 orders.", [1200], (1, 1)),  # a count, not a year
+        ("There are 42 markets.", [7], (1, 1)),  # a word starting like a month
+        ("Revenue decreased 300 units.", [7], (1, 1)),
+        ("In March 48,000 units shipped.", [7], (1, 1)),  # no day of the month
+        ("Growth was -12.5% this year.", [3.0], (1, 1)),  # a negative number
+        ("Growth was -12.5% this year.", [-12.5], (1, 0)),
+        ("Revenue was `4,200,000`.", [7], (1, 1)),  # a figure in backticks is still a figure
+        ("Between 5%-10% of cases.", [0.05, 0.10], (0, 0)),  # a range is not checked
+        ("Revenue was 1.5M.", [1_480_000], (1, 0)),  # short scales
+        ("Revenue was 1.5M.", [7], (1, 1)),
+        ("About 12k complaints.", [12_400], (1, 0)),
+        ("About 61 percent were resolved.", [0.612], (1, 0)),
+        ("Total complaints:\n1,204.", [7], (1, 1)),  # a figure, not a list marker
+    ],
+)
+def test_figures_once_skipped_are_checked(
+    answer: str, values: list[object], expected: tuple[int, int]
+) -> None:
+    assert check(answer, "How many?", values) == expected
