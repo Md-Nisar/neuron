@@ -174,7 +174,22 @@ def score(run: dict[str, Any], questions: list[dict[str, Any]]) -> dict[str, Any
         "statuses": {
             s: sum(u["status"] == s for u in units) for s in sorted({u["status"] for u in units})
         },
+        # DG-02.02: which tool answered, and how many units were answered `certified`. Runs
+        # recorded before it carry neither, and score as they were recorded.
+        **(
+            {
+                "certified": rate(sum(u.get("trust") == "certified" for u in units), len(units)),
+                "tools": _counts(u.get("tool") or "none" for u in units),
+            }
+            if any("tool" in u for u in units)
+            else {}
+        ),
     }
+
+
+def _counts(values: Any) -> dict[str, int]:
+    listed = list(values)
+    return {v: listed.count(v) for v in sorted(set(listed))}
 
 
 _ROWS = (
@@ -212,4 +227,10 @@ def report(result: dict[str, Any]) -> str:
         "",
         "Statuses: " + ", ".join(f"{k} {v}" for k, v in result["statuses"].items()) + ".",
     ]
+    if "tools" in result:
+        lines.append(
+            f"Answered `certified`: {pct(result['certified'])}. Answered by: "
+            + ", ".join(f"{k} {v}" for k, v in result["tools"].items())
+            + "."
+        )
     return "\n".join(lines) + "\n"
