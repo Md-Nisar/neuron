@@ -425,7 +425,7 @@ gains an optional `user_message` (up to 4,000 characters), which Neuron's `data_
 with the user's latest message from the run, never from a tool argument. When it differs from the
 question, `ask` first gives the engine the message alone, before any verified query: an
 `ambiguous_term` or `out_of_scope` decision is the reply. Anything else, `not_in_data` included
-(the term may come from the user's documents), goes on to the question as before. A first design
+(the term may come from the user's documents), goes on to the question as before. The step only adds a refusal: a failed or unreadable call skips it. It costs one engine call more per such `ask`, a verified query's included, within the same engine timeout and concurrency as any `ask`. A first design
 that put the message beside the question in one prompt did not help: the engine followed the
 precise question (`docs/releases/data-gateway-e02/dg-02.08-own-words-record.md`). The engine's
 provider now receives the user's own message: the gateway engine's data-residency choices apply

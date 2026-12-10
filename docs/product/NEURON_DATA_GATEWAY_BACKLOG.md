@@ -1206,6 +1206,11 @@ frozen cases. The engine alone, asked the raw words, clarified 10 of 10. Beside 
 it follows the question. Record `docs/releases/data-gateway-e02/dg-02.08-own-words-record.md`.
 The story stays open; the next design needs a new frozen set.
 
+**DG-02.08, second attempt (two-step), 2026-12-10:** `ask` decides on the user's words alone
+first. On 30 more new frozen cases, wrong answers fell from 9 of 20 to 7 of 20 (not
+significant). Every vague question sent to `data_ask` was clarified; the four clarify cases still
+answered went through `data_query_metric`, which has no such check. Same record.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

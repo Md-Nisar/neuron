@@ -28,7 +28,7 @@ import structlog
 from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
-from neuron_agent.data_gateway.engine import T4, Context, Engine, Refusal
+from neuron_agent.data_gateway.engine import T4, Context, Engine, Proposal, Refusal
 from neuron_agent.data_gateway.executor import (
     ExecutionFailed,
     ExecutionTimeout,
@@ -118,12 +118,15 @@ def ask(
         # a vague or out-of-scope question the model made precise is still asked back or
         # refused, before any verified query or SQL. `not_in_data` is not kept: the model may
         # have taken a term the data lacks from the user's documents.
+        # This step only adds a refusal: a failed call skips it, as an unreadable reply does,
+        # so an engine outage never blocks a verified query, and the question is checked as
+        # before. Its SQL, if any, is never used.
         record.engine, record.engine_version = engine.name, engine.version
         try:
-            first = engine.propose(str(request.user_message), context)
-        except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash
+            first: Proposal | Refusal | None = engine.propose(str(request.user_message), context)
+        except Exception as exc:  # noqa: BLE001 - a failed model call skips this step
             log.warning("data_gateway_engine_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
+            first = None
         if isinstance(first, Refusal) and first.reason in _ON_USERS_WORDS:
             status = _REFUSAL_STATUS.get(first.reason, Status.NO_ANSWER)
             return refused(status, first.reason, first.clarify)

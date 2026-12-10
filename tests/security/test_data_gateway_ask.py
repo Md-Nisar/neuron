@@ -26,6 +26,7 @@ from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
 from neuron_agent.data_gateway.valuecheck import MAX_LOOKUPS, Outcome, check, forms, literals
+from neuron_agent.data_gateway.verified import load
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 SOURCE = load_sources(DEPLOY / "sources.json")["acme"]
@@ -574,7 +575,9 @@ class ByQuestion(FakeEngine):
         return self._decisions[question]
 
 
-def _ask_with(engine: FakeEngine, user_message: str | None, question: str = "precise") -> dict:  # type: ignore[type-arg]
+def _ask_with(
+    engine: FakeEngine | None, user_message: str | None, question: str = "precise"
+) -> dict:  # type: ignore[type-arg]
     reply = ask(
         AskRequest(source_id="acme", question=question, user_message=user_message),
         role=ROLE,
@@ -583,6 +586,7 @@ def _ask_with(engine: FakeEngine, user_message: str | None, question: str = "pre
         executor=FakeExecutor(_by_region),  # type: ignore[arg-type]
         store=STORE,
         record=Record(query_id="a" * 32, tool="ask"),
+        verified=load(SOURCE.verified_queries, CATALOG, "acme"),  # type: ignore[arg-type]
     )
     return reply.model_dump(mode="json", exclude_none=True)
 
@@ -626,8 +630,32 @@ def test_without_other_words_the_engine_is_asked_once(user_message: str | None) 
     assert engine.asked == ["precise"]
 
 
-def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_is_an_error() -> None:
+def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_skips_the_step() -> None:
     question = "How many complaints by region?"  # matches a verified query
     vague = ByQuestion({"Regions?": Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))})
     assert _ask_with(vague, "Regions?", question)["status"] == "needs_clarification"
-    assert _ask_with(FakeEngine(RuntimeError("down")), "Regions?", question)["status"] == "error"
+    # The step only adds a refusal: a failed call or an unreadable reply never blocks an answer.
+    down = ByQuestion({"Regions?": Refusal(ReasonCode.INTERNAL)})
+    assert _ask_with(down, "Regions?", question)["status"] == "ok"
+
+    class Failing(FakeEngine):
+        def propose(self, question: str, context: Context) -> Proposal | Refusal:
+            if question == "Regions?":
+                raise RuntimeError("down")
+            return ANSWER
+
+    assert _ask_with(Failing(ANSWER), "Regions?", question)["status"] == "ok"
+    assert _ask_with(Failing(ANSWER), "Regions?")["status"] == "ok"
+
+
+def test_without_an_engine_the_words_change_nothing() -> None:
+    reply = ask(
+        AskRequest(source_id="acme", question="precise", user_message="Regions?"),
+        role=ROLE,
+        source=SOURCE,
+        engine=None,
+        executor=FakeExecutor(_by_region),  # type: ignore[arg-type]
+        store=STORE,
+        record=Record(query_id="a" * 32, tool="ask"),
+    )
+    assert reply.status == Status.DISABLED

@@ -13,6 +13,7 @@ from tests.security.test_data_gateway_ask import (
     SOURCE,
     STORE,
     TEXAS,
+    ByQuestion,
     FakeEngine,
     FakeExecutor,
     _by_region,
@@ -24,7 +25,7 @@ from neuron_agent.data_gateway.app import _engines
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.auto_ontology import AutoOntologyFailed
-from neuron_agent.data_gateway.contract import AskRequest, ReasonCode
+from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status
 from neuron_agent.data_gateway.engine import T4, Proposal, Refusal, evidence
 from neuron_agent.data_gateway.executor import ExecutionFailed, Rows
 from neuron_agent.data_gateway.sources import SourceConfig
@@ -383,3 +384,21 @@ def test_unquoted_names_fold_and_renames_never_collide() -> None:
     out = neutral_names("SELECT Region_ID AS a, 1 AS b, 2 AS c FROM acme.complaints", catalog)
     assert "Region_ID" in out  # a real column, folded, so not renamed
     assert {"n1", "n2", "n3"} <= set(re.findall(r"n\d+", out))
+
+
+def test_a_refusal_on_the_words_is_audited_as_the_engines_and_t4_never_writes() -> None:
+    writer = FakeWriter(AO_SQL)
+    engine = T4(ByQuestion({"Regions?": Refusal(ReasonCode.OUT_OF_SCOPE)}), writer, "acme")
+    record = Record(query_id="a" * 32, tool="ask")
+    reply = ask(
+        AskRequest(source_id="acme", question="precise", user_message="Regions?"),
+        role=ROLE,
+        source=SOURCE,
+        engine=engine,
+        executor=FakeExecutor(_by_region),  # type: ignore[arg-type]
+        store=STORE,
+        record=record,
+    )
+    assert (reply.status, reply.reason_code) == (Status.NO_ANSWER, ReasonCode.OUT_OF_SCOPE)
+    assert (record.engine, record.engine_version) == ("t4", "1")
+    assert writer.calls == []
