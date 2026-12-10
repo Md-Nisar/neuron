@@ -176,9 +176,8 @@ _GROWING = (
 )
 
 
-def test_a_row_over_the_byte_cap_never_leaves_the_database(
-    executor: Executor, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _recording_fetches(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The size of each row the database sends, as the cursor fetches it."""
     received: list[int] = []
     for name in ("fetchone", "fetchmany"):
         original = getattr(psycopg.ServerCursor, name)
@@ -190,10 +189,33 @@ def test_a_row_over_the_byte_cap_never_leaves_the_database(
             return got
 
         monkeypatch.setattr(psycopg.ServerCursor, name, recording)
+    return received
+
+
+def test_a_row_over_the_byte_cap_never_leaves_the_database(
+    executor: Executor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received = _recording_fetches(monkeypatch)
     rows = executor.run(
         _validated(_GROWING), role="acme_compliance_analyst", max_rows=50, max_bytes=1_000
     )
     # The database refuses the whole fetch rather than send the 10 kB row.
+    assert (rows.rows, rows.truncated) == ([], True)
+    assert received == []
+
+
+def test_a_column_named_like_the_guard_alias_does_not_shrink_what_it_measures(
+    executor: Executor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    received = _recording_fetches(monkeypatch)
+    # Postgres resolves a bare `q` to a column before the whole-row alias `q`.
+    statement = _GROWING.replace(
+        "SELECT 'small' AS v UNION ALL SELECT v FROM d UNION ALL SELECT 'after' AS v",
+        "SELECT 1 AS q, v FROM d",
+    )
+    rows = executor.run(
+        _validated(statement), role="acme_compliance_analyst", max_rows=50, max_bytes=1_000
+    )
     assert (rows.rows, rows.truncated) == ([], True)
     assert received == []
 
