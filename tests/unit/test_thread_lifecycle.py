@@ -524,6 +524,7 @@ def test_get_messages_endpoint(client: TestClient) -> None:
         "messages": [
             {
                 "citations": None,
+                "data_citations": None,
                 "citation_schema_version": None,
                 "grounded": None,
                 "role": "user",

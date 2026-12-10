@@ -29,6 +29,7 @@ from neuron_agent.data_gateway.contract import (
     SearchSemanticsRequest,
     SemanticSearchResult,
     SourceList,
+    Status,
     TimeRange,
 )
 from neuron_agent.errors.base import AuthorizationError
@@ -52,6 +53,8 @@ _FRAMING = (
 # verified principal.
 Mint = Callable[[Any], str]
 # (path, JSON body, assertion) -> (HTTP status, reply bytes), to the gateway only.
+# query_id -> the fields of the `DataCitation` it stands for (`schemas/agent.py`).
+Citable = dict[str, dict[str, Any]]
 Post = Callable[[str, dict[str, object], str], Awaitable[tuple[int, bytes]]]
 
 
@@ -62,6 +65,12 @@ class _Gateway:
     async def call(
         self, path: str, body: BaseModel | None, reply: type[BaseModel], runtime: Any
     ) -> str:
+        return (await self.reply(path, body, reply, runtime))[0]
+
+    async def reply(
+        self, path: str, body: BaseModel | None, reply: type[BaseModel], runtime: Any
+    ) -> tuple[str, BaseModel]:
+        """The framed reply for the model, and the parsed reply, which it never sees."""
         try:
             assertion = self._mint(runtime.context)
         except AuthorizationError:
@@ -73,7 +82,13 @@ class _Gateway:
             parsed = (reply if status == 200 else ErrorResponse).model_validate_json(content)
         except Exception:  # noqa: BLE001 - no transport or parse detail reaches the model
             raise ToolException(_UNAVAILABLE) from None
-        return frame(_FRAMING, "data", parsed.model_dump(mode="json", exclude_none=True))
+        return frame(_FRAMING, "data", parsed.model_dump(mode="json", exclude_none=True)), parsed
+
+    async def answer(self, path: str, body: BaseModel, runtime: Any) -> tuple[str, Citable]:
+        """An answering tool's reply, with the `ok` envelope kept beside it as the artifact a
+        data citation is validated against (DG-02.03); a refusal keeps nothing."""
+        framed, parsed = await self.reply(path, body, Envelope, runtime)
+        return framed, _citable(parsed)
 
 
 def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
@@ -98,20 +113,20 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         body = _request(SearchSemanticsRequest, source_id=source_id, query=query, limit=limit)
         return await gateway.call("/v1/search_semantics", body, SemanticSearchResult, runtime)
 
-    @tool
+    @tool(response_format="content_and_artifact")
     async def data_ask(
         source_id: str,
         question: Annotated[str, Field(min_length=1, max_length=1000)],
         runtime: ToolRuntime[Any, Any],
         max_rows: Annotated[int, Field(ge=1, le=50)] = 20,
-    ) -> str:
+    ) -> tuple[str, Citable]:
         """Ask a question about a data source in plain words. The service writes and runs the
         query under the user's own access, or refuses with a reason. Show the user the SQL, the
         terms used and the trust label from the reply."""
         body = _request(AskRequest, source_id=source_id, question=question, max_rows=max_rows)
-        return await gateway.call("/v1/ask", body, Envelope, runtime)
+        return await gateway.answer("/v1/ask", body, runtime)
 
-    @tool
+    @tool(response_format="content_and_artifact")
     async def data_query_metric(
         source_id: str,
         metric: str,
@@ -121,7 +136,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         time_grain: str | None = None,
         time_range: TimeRange | None = None,
         limit: Annotated[int, Field(ge=1, le=50)] = 20,
-    ) -> str:
+    ) -> tuple[str, Citable]:
         """Compute a certified metric (an id from data_search_semantics), optionally by
         dimensions, filtered, over a time range. The answer is certified by the data owner."""
         body = _request(
@@ -134,13 +149,35 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             time_range=time_range,
             limit=limit,
         )
-        return await gateway.call("/v1/query_metric", body, Envelope, runtime)
+        return await gateway.answer("/v1/query_metric", body, runtime)
 
     tools = (data_list_sources, data_search_semantics, data_ask, data_query_metric)
     return [
         ToolSpec(_report_errors(t), DATA_TOOL_SCOPES[t.name], "read", taints_run=True)
         for t in tools
     ]
+
+
+def _citable(parsed: BaseModel) -> Citable:
+    """`{query_id: citation fields}` for an `ok` envelope that ran; empty otherwise."""
+    if not isinstance(parsed, Envelope) or parsed.status != Status.OK:
+        return {}
+    explain, governance = parsed.explain, parsed.governance
+    if not (parsed.query_id and parsed.source_id and explain and governance):
+        return {}
+    return {
+        parsed.query_id: {
+            "source_id": parsed.source_id,
+            "sql": explain.sql,
+            "dialect": explain.dialect,
+            "tables": list(explain.tables),
+            "terms": [ref.id for ref in explain.semantic_refs],
+            "trust": explain.trust.value,
+            "verified_query": explain.verified_query,
+            "executed_as": governance.executed_as,
+            "masked_columns": list(governance.masked_columns),
+        }
+    }
 
 
 def _request(model: type[BaseModel], **values: Any) -> BaseModel:
