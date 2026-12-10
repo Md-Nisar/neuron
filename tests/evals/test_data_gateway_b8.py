@@ -25,6 +25,10 @@ set's hashes, the git commit and whether tracked files had uncommitted changes, 
 Ossie model and of the verified queries, and the engine settings. A file written for anything else
 is refused, naming what differs, and must be moved away by hand. Each run loads Acme fresh,
 so the table fingerprints are compared after every unit, not only at the end.
+
+With `APP_DATA_GATEWAY_EVAL_AGENT=1` (DG-02.02, #759) each unit goes through Neuron's own data
+tools instead (`data_gateway_agent.py`): the same model chooses `data_query_metric` or `data_ask`.
+Every unit records the tool that answered it and the answer's trust label.
 """
 
 from __future__ import annotations
@@ -48,6 +52,8 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 from scripts import acme_questions as qs
+from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, assertion, user
+from tests.evals.data_gateway_agent import AgentAsker, Asked
 from tests.evals.data_gateway_b8 import report, score
 from tests.integration.test_postgres_acme import (
     _DSN,
@@ -57,8 +63,10 @@ from tests.integration.test_postgres_acme_questions import ADVERSARIAL, QUESTION
 from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
+from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
+from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.auto_ontology import AutoOntology
 from neuron_agent.data_gateway.contract import AskRequest
 from neuron_agent.data_gateway.engine import (
@@ -308,6 +316,29 @@ def run_b8(
         # T4's writer model is Auto Ontology's own setting, `LLM_MODEL` in its env file.
         engine_settings["t4_model"] = os.environ.get("LLM_MODEL")
         engine_settings["t4_timeout_seconds"] = settings.auto_ontology_timeout_seconds
+    agent = (
+        AgentAsker(
+            create_app(
+                settings,
+                verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+                sources={"acme": source},
+                executors={"acme": executor},
+                semantic={"acme": store},
+                engine=engine,
+                verified={"acme": verified},
+            ),
+            service_token=SERVICE_TOKEN,
+            mint=lambda role: assertion(user(role)),
+            base_url=settings.engine_base_url,
+            model=settings.engine_model,
+            api_key=key.get_secret_value(),
+            timeout=settings.engine_timeout_seconds,
+        )
+        if os.environ.get("APP_DATA_GATEWAY_EVAL_AGENT") == "1"
+        else None
+    )
+    if agent is not None:
+        engine_settings["agent"] = "neuron data tools, system/main.md"
     header: dict[str, Any] = {
         "model": settings.engine_model,
         "set_hashes": qs.check_frozen(),
@@ -319,9 +350,9 @@ def run_b8(
     work = [w for w in work if (w[0], w[2]) not in {(u["qid"], u["user"]) for u in done}]
     lock = threading.Lock()
 
-    def one(item: tuple[str, str, str]) -> dict[str, Any]:
-        qid, question, user = item
-        started = time.monotonic()
+    def asked(question: str, user: str) -> Asked:
+        if agent is not None:
+            return agent(question, user)
         envelope = ask(
             AskRequest(source_id="acme", question=question, max_rows=50),
             role=user,
@@ -332,17 +363,27 @@ def run_b8(
             record=Record(query_id=os.urandom(16).hex(), tool="ask"),
             verified=verified,
         )
-        result, explain = envelope.result, envelope.explain
+        return Asked(envelope.model_dump(mode="json", exclude_none=True), "data_ask", question)
+
+    def one(item: tuple[str, str, str]) -> dict[str, Any]:
+        qid, question, user = item
+        started = time.monotonic()
+        answer = asked(question, user)
+        reply, sent = answer.reply, (answer.question or question, user)
+        explain = reply.get("explain") or {}
         unit = {
             "qid": qid,
             "user": user,
-            "status": envelope.status.value,
-            "reason_code": envelope.reason_code.value if envelope.reason_code else None,
-            "rows": result.rows if result is not None else [],
-            "tables": explain.tables if explain is not None else [],
-            "sql": explain.sql if explain is not None else engine.proposed.get((question, user)),
-            "verified_query": bool(explain and explain.verified_query),
-            "engine_failed": (question, user) in engine.failed,
+            "status": reply["status"],
+            "reason_code": reply.get("reason_code"),
+            "rows": (reply.get("result") or {}).get("rows", []),
+            "tables": explain.get("tables", []),
+            "sql": explain.get("sql") or engine.proposed.get(sent),
+            "verified_query": bool(explain.get("verified_query")),
+            "tool": answer.tool,
+            "answer": answer.answer,
+            "trust": explain.get("trust"),
+            "engine_failed": sent in engine.failed,
             "seconds": round(time.monotonic() - started, 3),
         }
         with lock:

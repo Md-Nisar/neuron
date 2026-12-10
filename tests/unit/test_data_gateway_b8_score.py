@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tests.evals.data_gateway_agent import last_answer
 from tests.evals.data_gateway_b8 import report, score, wilson
 
 A, E = "acme_compliance_analyst", "acme_complaints_lead_east"
@@ -233,3 +234,32 @@ def test_a_rescore_with_accepted_forms_scores_to_its_recorded_score(name: str) -
     assert json.loads(json.dumps(score(rescored, [*QUESTIONS, *ADVERSARIAL]))) == json.loads(
         (GATE / f"{name}-score.json").read_text()
     )
+
+
+def test_the_score_records_the_answering_tool_and_the_certified_share() -> None:
+    units = [
+        _unit(
+            "A-1", A, "ok", [["EAST", 3], ["WEST", 2]], tool="data_query_metric", trust="certified"
+        ),
+        _unit("A-1", E, "ok", [["EAST", 3]], tool="data_ask", trust="exploratory"),
+        _unit("U-1", A, "error", reason_code="no_tool_call", tool=None),
+    ]
+    result = score(_run(units), QUESTIONS)
+    assert (result["certified"]["k"], result["certified"]["n"]) == (1, 3)
+    assert result["tools"] == {"data_ask": 1, "data_query_metric": 1, "none": 1}
+    assert result["correct_refusals"]["k"] == 0  # calling no tool is not a refusal
+    assert "Answered by: data_ask 1, data_query_metric 1, none 1." in report(result)
+
+
+def test_a_unit_is_answered_by_the_last_answering_tool_call() -> None:
+    search = ("/v1/search_semantics", {"query": "complaints"}, 200, {"status": "ok"})
+    metric = ("/v1/query_metric", {"metric": "m"}, 200, {"status": "needs_clarification"})
+    asked = ("/v1/ask", {"question": "How many?"}, 200, {"status": "ok"})
+    answer = last_answer([search, metric, asked, search])
+    assert (answer.tool, answer.question, answer.reply) == (
+        "data_ask",
+        "How many?",
+        {"status": "ok"},
+    )
+    assert last_answer([search, metric]).tool == "data_query_metric"
+    assert last_answer([search]).reply == {"status": "error", "reason_code": "no_tool_call"}

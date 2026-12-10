@@ -51,7 +51,7 @@ class StaticKeys:
 
 
 def gateway(sources: dict[str, SourceConfig] | None = None) -> TestClient:
-    settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
+    settings = DataGatewaySettings(_env_file=None)
     verifier = Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys())
     return TestClient(
         create_app(
