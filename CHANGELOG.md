@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+Data Gateway review fixes. Security:
+- The executor's row-size guard measured only a column named `q` when a statement had one, so a row of any size could reach gateway memory. It now measures the whole row.
+
+Wrong refusals:
+- The exact-literal check no longer treats a string as required under `FILTER`, `NOT`, `OR`, `CASE`, an outer join or `EXCEPT`, where an absent value can be right. Acme's certified `monetary_relief_count` was refused as `not_in_data` where the answer was 0.
+- The scope step now reads up to 200 scopes and does not judge a cut lookup.
+- In T4, intervals are no longer counted as one-character strings.
+- A boolean `query_metric` filter stays a boolean.
+- `numeric(12,2)` and `timestamp(3)` columns are readable.
+
+Wrong results:
+- `query_metric` now reports a breakdown cut at its limit as truncated.
+- A Decimal too large for a double to keep its cents is sent as exact text.
+
+Numeric check: it now reads negative numbers, comma counts from 1,900 to 2,100, numbers next to words that start like a month, "1.5M", "12k", "61 percent" and a lone figure in backticks. It skips "5%-10%" and "5–10%" as ranges.
+
+Also:
+- The engine's reply must hold exactly one decision.
+- The semantic store reads the model file's version before the file.
+- `list_sources` offers `ask` only when an engine or a verified query can answer.
+
 Data tools are no longer cut off at `APP_TOOL_TIMEOUT_SECONDS` (20 s by default) before their own `APP_DATA_GATEWAY_TIMEOUT_SECONDS` (60 s): a slow `data_ask` ended the whole run with `tool_execution_error` instead of answering, or saying the data service was unavailable. Each data tool is now bounded at the sum of the two, so its own timeout ends it first and the run goes on. Found on the DG-02.06 combined run.
 
 Data citations on the answer (DG-02.03, #760; ADR 0016 amendment "data citations"). `data_ask` and `data_query_metric` keep each `ok` envelope beside their reply, and the answer lists the `query_id`s it relies on in `data_citations`. The server keeps only ids a data tool returned in the run, resolved to the envelope's SQL, tables, certified terms, trust label and the role it ran as; the HTTP response, the stream's final event and thread history carry them as `data_citations`. A run that used a data tool is `grounded` only if a document or data citation was kept. System prompt version 7 asks the model to list the ids.
