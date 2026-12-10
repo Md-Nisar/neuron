@@ -15,11 +15,12 @@ can see. The agent uses four read-only tools:
 - `data_list_sources`: the sources you may use;
 - `data_search_semantics`: the source's certified business terms;
 - `data_ask`: a question in plain language;
-- `data_query_metric`: a certified metric. Not yet served: it answers `disabled`.
+- `data_query_metric`: a certified metric, such as "complaint count by region", computed from the
+  data owner's own definition. No model writes its SQL.
 
 **The trust label.** Every answer says where its SQL came from:
 
-- `certified`: a verified query that the source's data owner wrote and approved. The SQL is the approved query, with your values filled in.
+- `certified`: a verified query that the source's data owner wrote and approved, with your values filled in; or a certified metric, compiled from the data owner's model with no model call.
 - `exploratory`: SQL a model wrote for this question. It was validated and run under your role, but no one reviewed it. Check the SQL shown with the answer before relying on it.
 
 The agent shows the SQL, the tables read and the trust label with every answer.
@@ -131,6 +132,28 @@ writes the SQL, which the gateway validates and runs under the caller's role lik
 - Run Auto Ontology with the controls of its security review
   ([`data-gateway-auto-ontology-security-review.md`](../../releases/data-gateway-auto-ontology-security-review.md)):
   its own login, private ports, and capacity for its connections.
+
+### Certified metrics (DG-02.01)
+
+`query_metric` needs a source with a database and a semantic model (`semantic_model` in the
+sources file); `list_sources` then offers `metrics`. Only the terms listed in the model's
+`certified_terms` can be used. The gateway compiles the SQL from the model alone:
+
+- each dimension is joined along declared relationships only, from the `from` side to a `to`
+  side keyed by its whole primary key, so a join never multiplies rows. A field reachable only
+  the other way, or along two equally short paths, is refused. Keep each `to` side's key unique
+  in the database (a primary key or unique index);
+- the time grain and range apply to the certified time field nearest the metric, in whole days,
+  with both ends of the range included;
+- a text field takes only `eq` and `in`, and every value is looked up exactly under the caller's
+  role, as in `ask`. A certified text field must be a `category` column, or the model does not
+  load;
+- joins are `LEFT JOIN`s: if row-level security hides a joined row while the row it describes
+  stays visible, that dimension shows as an empty value, not as a refusal.
+
+The SQL then passes the same validator and runs read-only under the caller's role. The answer is
+`certified`, its engine `metric_compiler`. Certify a field or metric only after checking its
+definition with the data owner.
 
 ### Roles and logins (decision 5)
 

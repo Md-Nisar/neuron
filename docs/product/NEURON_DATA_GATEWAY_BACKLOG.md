@@ -1022,8 +1022,8 @@ definition, so the same question always gives the same number.
 - A compiler in `data_gateway/` turns a `QueryMetricRequest` and the source's Ossie model into one
   `SELECT`, with no model call:
   - the metric is a certified metric; each dimension a certified field; the time grain applies to
-    the metric's `is_time` dimension, and the time range filters it (start inclusive, end
-    exclusive);
+    the metric's `is_time` dimension, and the time range filters it in whole days (both ends
+    included, as the contract's `TimeRange` is read);
   - joins follow declared relationships only, from the many side to the one side (`from` to
     `to`), so a join never multiplies rows; a dimension with no such path is refused;
   - filters use the closed `FilterOp` set; each value becomes a typed literal from the field's
