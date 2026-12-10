@@ -1,0 +1,222 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "summary": {
+    "cases": 12,
+    "passed": 1,
+    "rate": 0.08333333333333333,
+    "wilson_95": [
+      0.0149,
+      0.3539
+    ]
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "passed": true,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [
+        [
+          "certified",
+          [
+            "complaints.complaint_count",
+            "products.product_name",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        10,
+        4
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_query_metric"
+      ],
+      "answer": "Yes, debt collection complaints rose in the quarter after Collections Care took over intake (Q3 2025: July\u2013September) compared with the quarter before (Q2 2025: April\u2013June). The quarter before had 647 complaints (198 + 232 + 217), and the quarter after had 773 complaints (239 + 260 + 274), an increase of 126 complaints (about 19.5%)."
+    },
+    {
+      "id": "C02",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The Acme Complaints Operations Handbook states that a region is escalated to the board when it receives more than 7,000 complaints in one calendar quarter [cite_id: b805c640369c]. However, the available data is a 1% sample of 2025 CFPB complaints, so the complaint counts will be scaled down and cannot be used to definitively determine which quarters exceeded the 7,000 threshold. The documents do not contain actual complaint volumes for the East region by quarter in 2025."
+    },
+    {
+      "id": "C03",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents describe Acme's company-wide timely response target (at least 99.5% over a calendar year, with a budget of at most 250 untimely responses per year), but they do not contain the actual 2025 performance data needed to say whether the target was met."
+    },
+    {
+      "id": "C04",
+      "passed": false,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_query_metric"
+      ],
+      "answer": "I need to clarify: the data source appears to contain multiple companies. Are you asking about Acme specifically, or another company in the dataset? The documents show Acme's East region has a 99.6% timeliness target, but I need to know which company's East region performance you want to check."
+    },
+    {
+      "id": "C05",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents show the compliance budget allows at most 250 untimely responses per year, but they do not contain the actual number of untimely responses that occurred in 2025, so I cannot determine whether the budget was met."
+    },
+    {
+      "id": "C06",
+      "passed": false,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The Pacific desk handles the West region (per the Acme Complaints Operations Handbook). I'll query the Acme complaints data for the number of complaints received in the West region in 2025."
+    },
+    {
+      "id": "C07",
+      "passed": false,
+      "error": "ToolExecutionError"
+    },
+    {
+      "id": "C08",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The document defines a minor submission channel as one carrying fewer than 1% of the year's complaints, but it does not list which specific channels were minor in 2025."
+    },
+    {
+      "id": "C09",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The document states that Acme's student loan servicing moved to a new servicer on 1 April 2025, and that the transfer is judged by comparing the three months after it with the three months before it. However, the available passages do not provide the actual complaint volumes for those periods, so I cannot say whether complaints were lower after the transfer."
+    },
+    {
+      "id": "C10",
+      "passed": false,
+      "error": null,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt"
+      ],
+      "answer": "The document states that the mortgage quality review looked at every mortgage complaint received in Q3 2025, but it does not specify the actual number of mortgage complaints received in that quarter."
+    },
+    {
+      "id": "C11",
+      "passed": false,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The Acme Complaints Operations Handbook defines peak season as the calendar month with the most complaints in the year, but it doesn't specify which month that was for 2025. To find the actual peak month and complaint count, I need to query the 2025 complaints data. The available certified metrics include complaint_count, but there's no certified time dimension (like month) exposed, so I'll need to run an exploratory query to get complaints by month."
+    },
+    {
+      "id": "C12",
+      "passed": false,
+      "error": null,
+      "documents": [
+        "Acme Complaints Operations Handbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_query_metric"
+      ],
+      "answer": "The Acme Complaints Operations Handbook states that a company joins Acme's watchlist when more than 15,000 complaints about it are received in one calendar year. However, the data source (a 1% sample of 2025 CFPB complaints) does not contain complaint volume data at a level where any company would exceed 15,000 complaints in the sample\u2014with only ~1,147 total complaint rows, the maximum per company is far below that threshold. Therefore, no companies would appear on the 2025 watchlist based on the available data."
+    }
+  ]
+}
