@@ -28,7 +28,10 @@ _MONTHS = re.compile(  # a whole month name, matched in full
     re.I,
 )
 # A fenced block, open or closed, or a span holding more than a figure: "`4,200,000`" is a claim.
-_CODE = re.compile(r"```.*?(?:```|\Z)|`(?![-\s$\u20ac\u00a3\d.,%]*(?:k|M|bn)?\s*`)[^`\n]*`", re.S)
+# Possessive, so a backtick before a long run of spaces cannot backtrack.
+_CODE = re.compile(
+    r"```.*?(?:```|\Z)|`(?![-\s$\u20ac\u00a3\d.,%]*+(?:(?:k|M|bn)\s*+)?`)[^`\n]*`", re.S
+)
 _NUMBER = re.compile(
     r"(?:(?<![^\s(])-|(?<![\w.,/:\u2010-\u2014-]))"  # a sign after a space or bracket, or no
     # sign and not part of a word, an id, a decimal, a range, a date or a time

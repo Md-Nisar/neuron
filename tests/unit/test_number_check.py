@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from neuron_agent.tools.number_check import check
@@ -95,3 +97,10 @@ def test_figures_once_skipped_are_checked(
     answer: str, values: list[object], expected: tuple[int, int]
 ) -> None:
     assert check(answer, "How many?", values) == expected
+
+
+def test_an_open_backtick_before_a_long_run_of_spaces_is_checked_in_bounded_time() -> None:
+    answer = "There were 3. `" + " " * 200_000 + "x"
+    started = time.perf_counter()
+    assert check(answer, "", [3]) == (1, 0)
+    assert time.perf_counter() - started < 2  # quadratic backtracking took about 30 s
