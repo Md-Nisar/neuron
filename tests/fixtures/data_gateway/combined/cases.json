@@ -2,7 +2,7 @@
   "version": 1,
   "written": "2026-12-10, before any run (DG-02.06, #763)",
   "source_id": "acme",
-  "role": "acme_analyst",
+  "role": "acme_compliance_analyst",
   "handbook": "acme_handbook.md",
   "pass": "a kept citation of the handbook and a kept data citation",
   "cases": [

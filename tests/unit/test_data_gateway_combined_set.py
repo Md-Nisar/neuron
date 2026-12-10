@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from tests.evals.data_gateway_combined import (
     HANDBOOK_TITLE,
+    ROOT,
     handbook,
     load_set,
     metric_ids,
@@ -26,6 +29,12 @@ def test_each_case_needs_a_handbook_section_and_a_certified_metric(case: dict[st
     assert f"\n## {case['section']}\n" in handbook()
     assert case["metric"] in metric_ids()
     assert case["question"].strip() and case["expected"].strip()
+
+
+def test_the_set_asks_as_a_role_acme_defines() -> None:
+    sources = json.loads((ROOT / "deploy" / "acme" / "sources.json").read_text(encoding="utf-8"))
+    (acme,) = (s for s in sources["sources"] if s["source_id"] == load_set()["source_id"])
+    assert load_set()["role"] in acme["roles"]
 
 
 def test_the_handbook_is_titled_as_the_pass_rule_reads_it() -> None:
