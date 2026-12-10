@@ -86,6 +86,9 @@ def test_a_long_answer_is_checked_in_bounded_time() -> None:
         ("About 12k complaints.", [12_400], (1, 0)),
         ("About 61 percent were resolved.", [0.612], (1, 0)),
         ("Total complaints:\n1,204.", [7], (1, 1)),  # a figure, not a list marker
+        ("Between 5\u201310% of users.", [7.3], (0, 0)),  # an en-dash range
+        ("The query took 30m.", [7], (0, 0)),  # minutes or metres, not millions
+        ("There were `12k` rows.", [12_000], (1, 0)),  # a lone figure with its scale
     ],
 )
 def test_figures_once_skipped_are_checked(
