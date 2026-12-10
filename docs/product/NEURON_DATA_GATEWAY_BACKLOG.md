@@ -1200,6 +1200,12 @@ at the generic tool timeout). Combined-answer guidance would be a new story.
 the agent's sampling (whether it queried the data), not a fix. The #778 fix held live: five
 `data_ask` calls ran past 20 s and none failed. Follow-ups: #782, #783 (epic #784).
 
+**DG-02.08 (#782), first attempt, 2026-12-10: no improvement.** Sending the user's own message
+beside the model's question left wrong answers at 9 of 20 against 8 of 20 on `main`, on 30 new
+frozen cases. The engine alone, asked the raw words, clarified 10 of 10. Beside a precise question
+it follows the question. Record `docs/releases/data-gateway-e02/dg-02.08-own-words-record.md`.
+The story stays open; the next design needs a new frozen set.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 
