@@ -55,6 +55,11 @@ def _edited(tmp_path: Path, change: str = "", text: str | None = None) -> Path:
                 "datatype": "String",
             }
         )
+    elif change == "untagged_text":  # certified text the value check could not look up
+        model["datasets"][6]["fields"].append(
+            {"name": "id_text", "expression": {"sql": "complaint_id"}, "datatype": "String"}
+        )
+        model["nonportable_extensions"][0]["data"]["certified_terms"].append("complaints.id_text")
     elif change == "computed_field":
         model["datasets"][0]["fields"][1]["expression"] = {"sql": "(SELECT 1 FROM pg_roles)"}
     elif change == "colliding_id":
@@ -107,6 +112,7 @@ def test_an_uncertified_term_is_never_returned(tmp_path: Path) -> None:
         ("pii_field", None),
         ("free_text_field", None),
         ("computed_field", None),
+        ("untagged_text", None),
         ("colliding_id", None),
         ("", "version: 0.3.0.dev0\nname: &a x\ndatasets: [*a]\n"),  # anchors and aliases
         ("", "? [a]\n: x\n"),  # a complex key
