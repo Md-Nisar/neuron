@@ -151,7 +151,7 @@ def _compile(request: QueryMetricRequest, model: Model) -> Compiled:
     if grouped:
         keys = [g.this.copy() for g in grouped]
         select = select.group_by(*keys).order_by(*(k.copy() for k in keys))
-    select = select.limit(request.limit)
+    select = select.limit(request.limit + 1)  # one over, so the executor can see a cut
     return Compiled(select.sql(dialect=DIALECT), tuple(refs))
 
 
