@@ -223,6 +223,12 @@ def test_clarification_offers_only_certified_terms() -> None:
             'In {short}: {"action": "refuse", "reason": "out_of_scope"}',
             Refusal(ReasonCode.OUT_OF_SCOPE),
         ),
+        # The same decision repeated, as in a fence after the reply, is that decision.
+        (
+            '{"action": "refuse", "reason": "out_of_scope"}\n```json\n'
+            '{"action": "refuse", "reason": "out_of_scope"}\n```',
+            Refusal(ReasonCode.OUT_OF_SCOPE),
+        ),
         # Two decisions, such as an example then the answer, are not guessed between.
         (
             'Format: {"action": "refuse"}. Answer: {"action": "sql", "sql": "SELECT 1"}',

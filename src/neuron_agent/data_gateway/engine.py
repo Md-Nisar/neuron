@@ -163,7 +163,8 @@ _MAX_OBJECT_STARTS = 50
 
 def _decision(text: str) -> object:
     """The one JSON object in `text` that makes a decision (has an `action`); prose around it,
-    braces included, is skipped. None when there is no such object, or more than one."""
+    braces included, is skipped; the same decision repeated is that decision. None when there is
+    no such object, or two that differ."""
     decoder = json.JSONDecoder()
     found: list[dict[str, object]] = []
     start = text.find("{")
@@ -178,7 +179,7 @@ def _decision(text: str) -> object:
         if isinstance(reply, dict) and "action" in reply:
             found.append(reply)
         start = text.find("{", end)
-    return found[0] if len(found) == 1 else None
+    return found[0] if found and all(f == found[0] for f in found) else None
 
 
 def parse(text: str) -> Proposal | Refusal:
