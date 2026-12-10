@@ -137,7 +137,9 @@ def ask(
         except ExecutionFailed:
             return None
 
-    context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
+    context = Context(
+        source.source_id, catalog, terms, role, datetime.now(UTC).date(), request.user_message
+    )
     try:
         decision = engine.propose(request.question, context)
     except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash

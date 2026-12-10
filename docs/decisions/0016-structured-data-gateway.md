@@ -416,3 +416,14 @@ to end; owner to confirm. DG-02.03 may be built.
 
 *Unchanged:* decisions 1 to 6 and 8 to 10; the contract and the envelope; the tools' framing of
 the reply to the model.
+
+### Amendment: `ask` decides on the user's own words (2026-12-10, DG-02.08, #782)
+
+Through the agent, B8's correct clarifications fell from 68.3% to 3.3% (DG-02.02): the model made a
+vague or out-of-scope question precise before `data_ask`, so the engine answered it. `AskRequest`
+gains an optional `user_message` (up to 4,000 characters), which Neuron's `data_ask` fills in code
+with the user's latest message from the run, never from a tool argument. The baseline engine
+(version 2, and T4 version 2 through it) gets it as a JSON string and decides "clarify" and
+"refuse" on it; without it the prompt is unchanged. The verified-query match and T4's writer still
+read only the question, and `query_metric` has no step that asks back. The engine's provider now
+receives the user's own message: the gateway engine's data-residency choices apply to it.

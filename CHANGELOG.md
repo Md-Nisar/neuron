@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The data gateway's `ask` sees the user's own words (DG-02.08, #782). `data_ask` now sends the user's latest message from the run, taken in code and never from a tool argument, as `user_message` beside the model's question (up to 4,000 characters; a longer one is not sent). The engine decides whether to clarify or refuse on that message, so a vague or out-of-scope question the model made precise is still asked back or refused. A term the question defines, such as a threshold from the user's documents, does not count as vague. The baseline and T4 engines are now version 2. Their prompt is unchanged when no message is sent. System prompt version 8 asks the model to pass the user's wording, or the part of it the data answers, with no filter, period, value or measure the user did not give. `data_query_metric` is unchanged: it has no step that asks back.
+
 Data Gateway review fixes. Security:
 - The executor's row-size guard measured only a column named `q` when a statement had one, so a row of any size could reach gateway memory. It now measures the whole row.
 

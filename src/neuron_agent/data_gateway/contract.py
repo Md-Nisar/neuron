@@ -79,6 +79,9 @@ class AskRequest(_Model):
     source_id: str = SourceId
     question: str = Field(min_length=1, max_length=1000)
     max_rows: int = Field(default=20, ge=1, le=50)
+    # The user's own message the question was taken from (DG-02.08): set by Neuron's tool from
+    # the run, never by the model, so the engine can clarify or refuse on what was really asked.
+    user_message: str | None = Field(default=None, min_length=1, max_length=4000)
 
 
 class FilterOp(StrEnum):
