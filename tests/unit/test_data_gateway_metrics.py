@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import sqlglot
 import yaml
+from sqlglot import exp
 
 from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Status
 from neuron_agent.data_gateway.metrics import Compiled, Refused, compile_metric
@@ -53,7 +55,11 @@ def model(tmp_path: Path) -> Model:
 
 def test_the_same_request_compiles_to_byte_identical_sql(model: Model) -> None:
     request = _request(
-        "timely_response_rate", dimensions=["products.product_name", "complaints.submitted_via"]
+        "timely_response_rate",
+        dimensions=["products.product_name"],
+        filters=[{"dimension": "complaints.submitted_via", "op": "in", "value": ["Web", "Phone"]}],
+        time_grain="month",
+        time_range={"start": "2025-01-01", "end": "2025-03-31"},
     )
     assert _compiled(request, model).sql == _compiled(request, model).sql
 
@@ -74,6 +80,39 @@ def test_every_certified_metric_by_every_reachable_dimension_passes_the_validato
             assert verdict.statement is not None, (metric, dimensions_asked, verdict.reason)
             compiled += 1
     assert compiled >= 2 * len(metrics)
+
+
+def test_a_filter_value_holding_sql_stays_one_literal(model: Model) -> None:
+    hostile = "Web'); DROP TABLE acme.complaints; --"
+    request = _request(
+        "complaints.complaint_count",
+        filters=[{"dimension": "complaints.submitted_via", "op": "eq", "value": hostile}],
+    )
+    sql = _compiled(request, model).sql
+    statements = sqlglot.parse(sql, dialect="postgres")
+    assert len(statements) == 1
+    assert [n.this for n in statements[0].find_all(exp.Literal) if n.is_string] == [hostile]
+    assert validate(sql, CATALOG, max_rows=50, source_id="acme").statement is not None
+
+
+def test_time_applies_to_the_nearest_certified_time_field_in_whole_days(
+    model: Model, tmp_path: Path
+) -> None:
+    request = _request(
+        "timely_response_rate",
+        time_grain="quarter",
+        time_range={"start": "2025-01-01", "end": "2025-06-30"},
+    )
+    sql = _compiled(request, model)
+    assert 'DATE_TRUNC(\'QUARTER\', "complaints"."date_received")' in sql.sql
+    assert "BETWEEN CAST('2025-01-01' AS DATE) AND CAST('2025-06-30' AS DATE)" in sql.sql
+    assert sql.refs == ("timely_response_rate", "complaints.date_received")
+
+    def timestamp(raw: dict[str, Any]) -> None:
+        raw["datasets"][6]["fields"][1]["datatype"] = "DateTime"  # complaints.date_received
+
+    stamped = _compiled(request, _model(tmp_path, NAMES, timestamp)).sql
+    assert 'CAST("complaints"."date_received" AS DATE) BETWEEN' in stamped
 
 
 def test_joins_follow_relationships_to_the_one_side_only(model: Model) -> None:
@@ -132,8 +171,20 @@ def test_a_term_the_model_does_not_certify_asks_for_clarification(
     "changes",
     [
         {"dimensions": ["complaints.submitted_via", "complaints.submitted_via"]},
-        {"filters": [{"dimension": "complaints.submitted_via", "op": "eq", "value": "Web"}]},
-        {"time_grain": "month"},  # filters and time are the story's second part
+        {"filters": [{"dimension": "responses.timely_response", "op": "eq", "value": "yes"}]},
+        {"filters": [{"dimension": "complaints.submitted_via", "op": "in", "value": "Web"}]},
+        {"filters": [{"dimension": "complaints.submitted_via", "op": "eq", "value": ["Web"]}]},
+        {"filters": [{"dimension": "complaints.submitted_via", "op": "ne", "value": "Web"}]},
+        {"filters": [{"dimension": "complaints.submitted_via", "op": "eq", "value": "W\\eb"}]},
+        {"filters": [{"dimension": "complaints.submitted_via", "op": "eq", "value": "Web\nPhone"}]},
+        {
+            "filters": [
+                {"dimension": "complaints.date_received", "op": "between", "value": ["2025-01-01"]}
+            ]
+        },
+        {"filters": [{"dimension": "complaints.date_received", "op": "gt", "value": "soon"}]},
+        {"time_range": {"start": "2025-03-01", "end": "2025-01-01"}},
+        {"dimensions": ["complaints.date_received"], "time_grain": "month"},
     ],
 )
 def test_a_shape_it_cannot_compile_is_refused(model: Model, changes: dict[str, Any]) -> None:
@@ -165,6 +216,13 @@ def test_a_metric_expression_outside_the_rules_does_not_compile(
     model = _model(tmp_path, NAMES, rewrite)
     asked = _request("timely_response_rate")
     assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
+
+
+def test_an_integer_beyond_64_bits_is_refused(tmp_path: Path) -> None:
+    model = _model(tmp_path, ["complaints.complaint_id"])
+    big = {"dimension": "complaints.complaint_id", "op": "eq", "value": 2**70}
+    asked = _request("complaints.complaint_count", filters=[big])
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.INVALID_REQUEST)
 
 
 def test_two_dimensions_with_one_name_are_refused(tmp_path: Path) -> None:
