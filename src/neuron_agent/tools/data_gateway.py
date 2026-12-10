@@ -94,9 +94,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         limit: Annotated[int, Field(ge=1, le=10)] = 5,
     ) -> str:
         """Find a source's certified business terms (metrics, dimensions, entities) matching
-        `query`, to see what can be asked and how the data owner defines it. Search before
-        answering a question about the data: if a certified metric answers it, use
-        data_query_metric."""
+        `query`, to see what can be asked and how the data owner defines it."""
         body = _request(SearchSemanticsRequest, source_id=source_id, query=query, limit=limit)
         return await gateway.call("/v1/search_semantics", body, SemanticSearchResult, runtime)
 
@@ -108,8 +106,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         max_rows: Annotated[int, Field(ge=1, le=50)] = 20,
     ) -> str:
         """Ask a question about a data source in plain words. The service writes and runs the
-        query under the user's own access, or refuses with a reason. Use it when no certified
-        metric answers the question; its answer is exploratory. Show the user the SQL, the
+        query under the user's own access, or refuses with a reason. Show the user the SQL, the
         terms used and the trust label from the reply."""
         body = _request(AskRequest, source_id=source_id, question=question, max_rows=max_rows)
         return await gateway.call("/v1/ask", body, Envelope, runtime)
@@ -126,10 +123,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         limit: Annotated[int, Field(ge=1, le=50)] = 20,
     ) -> str:
         """Compute a certified metric (an id from data_search_semantics), optionally by
-        certified dimensions, filtered, over a time range. Prefer it to data_ask whenever a
-        certified metric answers the question: the data owner defines it and the answer is
-        certified. Name only ids data_search_semantics returned; a text filter takes `eq` or
-        `in` with the exact value."""
+        dimensions, filtered, over a time range. The answer is certified by the data owner."""
         body = _request(
             QueryMetricRequest,
             source_id=source_id,
