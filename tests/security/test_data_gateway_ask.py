@@ -214,6 +214,15 @@ def test_clarification_offers_only_certified_terms() -> None:
         ('{"action": "refuse", "reason": "anything"}', Refusal(ReasonCode.NOT_IN_DATA)),
         ('{"action": "sql", "sql": "  "}', Refusal(ReasonCode.INTERNAL)),
         ("[1, 2]", Refusal(ReasonCode.INTERNAL)),
+        # Braces in prose before or after the reply do not hide it.
+        (
+            '{"action": "refuse", "reason": "out_of_scope"} Note: codes look like {code}.',
+            Refusal(ReasonCode.OUT_OF_SCOPE),
+        ),
+        (
+            'In {short}: {"action": "refuse", "reason": "out_of_scope"}',
+            Refusal(ReasonCode.OUT_OF_SCOPE),
+        ),
         (
             'Sure! {"action": "sql", "sql": "SELECT 1;", "terms": ["regions", 3],'
             ' "values": [{"text": "Texas", "table": "acme.complaints", "columns": ["state_code"]},'
