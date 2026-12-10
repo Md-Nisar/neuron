@@ -1,10 +1,10 @@
 # Neuron Data Gateway backlog (structured data questions)
 
-Status: **Built, not released**, updated 2026-12-08. DG-E00, DG-E01, DG-E03 and DG-E04 are done. Gate 1's B8 is met under D38, but no hosted deployment is planned (D43), so the gateway stays off by default and experimental ([release record](../releases/data-gateway-v1-release-verification.md), signed off, D34). The deployment model is Nemotron on NVIDIA's free tier (D36); Acme's set is at freeze 2 (D35). Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
+Status: **Built, not released**, updated 2026-12-10. DG-E00, DG-E01, DG-E03 and DG-E04 are done; DG-E02 started 2026-12-10 (owner). Gate 1's B8 is met under D38, but no hosted deployment is planned (D43), so the gateway stays off by default and experimental ([release record](../releases/data-gateway-v1-release-verification.md), signed off, D34). The deployment model is Nemotron on NVIDIA's free tier (D36); Acme's set is at freeze 2 (D35). Derived from [ADR 0016](../decisions/0016-structured-data-gateway.md),
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
-Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706; DG-E04 epic #712, stories #713 to #716.
+Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706; DG-E04 epic #712, stories #713 to #716. DG-E02 epic #757, stories #758 to #763.
 
 ## Conventions
 
@@ -18,11 +18,11 @@ Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 t
 | --- | --- | --- | --- |
 | **DG-E00 Proof** (#644) | P0 | Datasets, arms, spikes S1 to S4, decision record. No product code. | Now |
 | **DG-E01 Gateway MVP** (#677) | P1 | Contract 1.1, Postgres executor, validator, baseline engine, verified queries, native tools, identity assertion, audit, evaluation suite (handoff tasks P1.1 to P1.14 with reconciliation amendments) | Now (ADR 0016 amended, D32); first release waits for the hosted deployment |
-| DG-E02 Trust | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | After DG-E01 |
+| **DG-E02 Trust** (#757) | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | Now (owner, 2026-12-10) |
 | **DG-E03 Reach** (#701) | P3 | Auto Ontology adapter (stories below, started under D37); Toolbox source adapter and second source type later | Auto Ontology adapter now (D37); the others on their own trigger |
 | **DG-E04 Context quality** (#712) | P2 | Drift check, run provenance, an optional SQL review step, promoting reviewed answers into verified queries (from the Claude Data learnings) | Now; DG-04.04 after an ADR 0016 amendment |
 
-DG-E00 and DG-E01 are broken into stories below. The later epics get stories when their gates hold.
+DG-E00 to DG-E04 are broken into stories below.
 
 ## DG-E00 Proof
 
@@ -966,6 +966,225 @@ declares, not every literal in its SQL (C7).
 A failure refuses `error`/`internal`, as the value check does. The security review found no high or critical issue; its medium and low findings are fixed, with tests.
 
 On B8, replayed over the Nemotron run (`scripts/b8_replay_literal_check.py`): wrong answers fell from 6.9% to 5.3%, and no right answer changed. A live run on a second model, Gemini 3.5 Flash, stopped at its free tier's 20 requests a day.
+
+## DG-E02 Trust: certified metrics, data citations and the explanation card (#757)
+
+Started 2026-12-10 by the owner, after DG-E01, DG-E03 and DG-E04. The research behind it is
+[`DG_E02_TRUST_LANDSCAPE.md`](../research/data-analytics/landscape/DG_E02_TRUST_LANDSCAPE.md):
+dbt, Cube, Snowflake, Databricks, Looker, Power BI and ThoughtSpot all compile governed metrics
+instead of writing SQL, mark curated answers, and let the user open how a number was made. None
+checks the numbers in the prose against the query in code; Neuron already does so for document
+citations (RAG-05), so DG-02.04 is the one story without a vendor precedent.
+
+**Goal.** A number Neuron states from data is:
+
+1. computed by a certified metric where one exists, compiled from the Ossie model without a model;
+2. cited by the `query_id` that produced it, validated in code;
+3. present in that query's result, checked in code;
+4. explained in the web client: SQL, tables, terms, filters, trust and the role it ran as.
+
+**Exit gate.**
+
+- Every story is Done or Dropped with a recorded reason.
+- `query_metric` answers Acme's metric questions with `trust: certified`; same input, same SQL.
+- An answer that states a number its cited results do not hold is flagged, in a test.
+- Off by default: nothing changes while `APP_DATA_GATEWAY_URL` is unset. Releasing still needs a
+  hosted deployment and a new owner decision (D43).
+
+**Rules for every story.** DG-E01's rules apply. In addition:
+
+- `query_metric` SQL comes from the model file and the request only, never from a model. It
+  passes the same validator and executor as `ask` (ADR 0016 decisions 3 and 4).
+- Changes to `AgentAnswer`, the API's events or the web client are critical tier: an ADR 0016
+  amendment first (DG-02.03), and the security reviewer on every PR.
+- Runs that call a model use NVIDIA's free tier (D36); no prompt is tuned on the frozen set.
+
+| Story | Title | Priority | Estimate | Depends on |
+| --- | --- | --- | --- | --- |
+| DG-02.01 | `query_metric` compiled from the Ossie model | P1 | 1 w | DG-01.07, DG-01.08 |
+| DG-02.02 | Certified first: tool guidance, measured on Acme | P1 | 0.5 w | DG-02.01 |
+| DG-02.03 | Data citations on the answer, validated in code | P1 | 1 w | DG-01.12 |
+| DG-02.04 | Numbers in the answer checked against cited results | P1 | 0.75 w | DG-02.03 |
+| DG-02.05 | Explanation card in the web client | P2 | 1 w | DG-02.03 |
+| DG-02.06 | Combined document and data answers, evaluated | P2 | 0.5 w | DG-02.03 |
+
+### DG-02.01 `query_metric` compiled from the Ossie model (#758)
+
+- **Epic:** DG-E02 · **Priority:** P1 · **Estimate:** 1 w
+- **Depends on:** DG-01.07, DG-01.08 · **Source:** handoff P2.1; amendment A5; dbt MetricFlow,
+  Cube, Looker (research note)
+
+**Story.** As a user, I want "complaints by product in Q1" answered from the data owner's own
+definition, so the same question always gives the same number.
+
+**Requirements**
+
+- A compiler in `data_gateway/` turns a `QueryMetricRequest` and the source's Ossie model into one
+  `SELECT`, with no model call:
+  - the metric is a certified metric; each dimension a certified field; the time grain applies to
+    the metric's `is_time` dimension, and the time range filters it (start inclusive, end
+    exclusive);
+  - joins follow declared relationships only, from the many side to the one side (`from` to
+    `to`), so a join never multiplies rows; a dimension with no such path is refused;
+  - filters use the closed `FilterOp` set; each value becomes a typed literal from the field's
+    `datatype`, built as a syntax-tree node (as verified queries bind theirs), never spliced into
+    the text (amendment A5);
+  - output columns are the dimensions then the metric, ordered by the dimensions, capped by
+    `limit`.
+- The SQL passes the source's validator and runs through its executor under the caller's role, as
+  `ask` does. The envelope has `trust: certified`, `verified_query: false`, and the metric and
+  dimensions as `semantic_refs`.
+- An unknown or uncertified metric or dimension answers `needs_clarification` with up to five
+  close certified terms. A source with no model answers `disabled`.
+- `list_sources` adds `metrics` to a source's capabilities when it has a model and a database.
+
+**Acceptance criteria**
+
+- Given the same request twice, when it is compiled, then the SQL is byte-identical.
+- Given each of Acme's certified metrics, alone and by each certified dimension, when it runs on
+  the test mart, then the result equals a hand-written reference query's.
+- Given a filter value holding a quote, a semicolon or SQL text, when it runs, then it is matched
+  as a literal value and the statement is unchanged.
+- Given a dimension reachable only from the one side to the many side, when it is requested, then
+  the request is refused and nothing runs.
+- Given an uncertified or unknown term, when it is requested, then the answer is
+  `needs_clarification` and nothing runs.
+- Given a caller whose role sees only some regions, when a metric runs, then it counts only those
+  rows (row-level security, as for `ask`).
+
+**Tests.** Unit (compiler, parameters, join paths, refusals), Postgres integration (every Acme
+metric against reference SQL, row-level security), security (injection through filter values).
+
+### DG-02.02 Certified first: tool guidance, measured on Acme (#759)
+
+- **Epic:** DG-E02 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-02.01 · **Source:** Genie "Trusted", Cortex Analyst verified queries, Power BI
+  verified answers (research note)
+
+**Story.** As a user, I want a question a certified metric answers to be answered by it, and
+generated SQL kept for the rest.
+
+**Requirements**
+
+- The data tools' descriptions tell the model to look for a certified metric
+  (`data_search_semantics`) and use `data_query_metric` when one fits, and `data_ask` otherwise.
+  No prompt text is tuned on the frozen set.
+- The B8 harness records which tool answered each unit and its `trust`.
+
+**Acceptance criteria**
+
+- Given Acme's frozen set, when B8 runs with the change, then the share of units answered
+  `certified` is recorded, and accuracy, wrong answers and refusals are no worse than the
+  recorded baseline under D38 beyond the Wilson interval. If they are worse, the guidance does
+  not ship and the comparison is recorded.
+
+**Tests.** Unit (harness fields), the recorded B8 run.
+
+### DG-02.03 Data citations on the answer, validated in code (#760)
+
+- **Epic:** DG-E02 · **Priority:** P1 · **Estimate:** 1 w
+- **Depends on:** DG-01.12 · **Source:** handoff P2.3; RAG-05.01 (document citations)
+
+**Story.** As a user, I want every number from data to point to the query that produced it, and
+a citation the run did not produce to be dropped.
+
+**Requirements**
+
+- An ADR 0016 amendment, approved by the owner before code: data citations on `AgentAnswer`, the
+  event that carries them, and what "grounded" means for a data answer.
+- `AgentAnswer` gains `data_citations`: the `query_id`s the answer relies on.
+- The server keeps a citation only if a `data_ask` or `data_query_metric` call in this run
+  returned an `ok` envelope with that `query_id`. The kept citation carries the envelope's
+  `explain` and `governance` from the run's tool messages, never from the model.
+- A run that used a data tool is `grounded` only if at least one data or document citation is
+  kept.
+
+**Acceptance criteria**
+
+- Given an answer citing a `query_id` no tool returned in the run, when it is validated, then the
+  citation is removed.
+- Given an answer citing a real `query_id`, when it is validated, then the citation carries the
+  SQL, trust and "ran as" from that envelope.
+- Given a data run with no kept citation, when the answer is built, then `grounded` is false.
+
+**Tests.** Unit (validation), security (forged and cross-run ids), API contract.
+
+### DG-02.04 Numbers in the answer checked against cited results (#761)
+
+- **Epic:** DG-E02 · **Priority:** P1 · **Estimate:** 0.75 w
+- **Depends on:** DG-02.03 · **Source:** AggChecker, ClaimDB (research note)
+
+**Story.** As a user, I want to know when a number in the answer is not in the data it cites.
+
+**Requirements**
+
+- After citations are validated, every number in the answer text is compared with the cited
+  results' cells and row counts, in code, without a model. A number matches if it equals a cell
+  when rounded to the precision written, as a percentage of a cell from 0 to 1, or with thousands
+  separators.
+- Years, dates, ordinals and numbers in the question itself are not checked.
+- Each data citation gets `numbers_checked` and `numbers_unmatched` (counts, never values, in
+  telemetry). An answer with an unmatched number is not hidden; it is flagged.
+
+**Acceptance criteria**
+
+- Given "1,204 complaints" and a cited cell 1204, when it is checked, then it matches.
+- Given "61%" and a cited cell 0.612, when it is checked, then it matches; given "71%", it does
+  not.
+- Given a number no cited result holds, when it is checked, then the answer is flagged, and the
+  flag reaches the API response.
+
+**Tests.** Unit (number extraction and matching, table-driven), a B8 replay reporting how many
+answers have an unmatched number.
+
+### DG-02.05 Explanation card in the web client (#762)
+
+- **Epic:** DG-E02 · **Priority:** P2 · **Estimate:** 1 w
+- **Depends on:** DG-02.03 · **Source:** handoff P2.4; Looker "How was this calculated?",
+  ThoughtSpot tokens, Genie "Trusted" (research note)
+
+**Story.** As a user, I want to open how a number was made: which data, which definition, which
+filters, and as whom it ran.
+
+**Requirements**
+
+- Each kept data citation renders a card under the answer: the trust label (Certified or
+  Exploratory), metric and dimension names, tables, filters, the SQL (collapsed, monospace), "ran
+  as", row count and truncation, and any unmatched-number flag from DG-02.04.
+- The card is built from the validated citation event only, outside the Markdown renderer; no
+  field is rendered as HTML.
+
+**Acceptance criteria**
+
+- Given a certified and an exploratory citation, when the answer renders, then each card shows its
+  label, and the SQL is shown only when expanded.
+- Given SQL or a term holding markup, when the card renders, then it is shown as text.
+- Given an answer with an unmatched number, when it renders, then the card says so.
+
+**Tests.** Web unit tests, an end-to-end test on the local stack.
+
+### DG-02.06 Combined document and data answers, evaluated (#763)
+
+- **Epic:** DG-E02 · **Priority:** P2 · **Estimate:** 0.5 w
+- **Depends on:** DG-02.03 · **Source:** handoff P2.5; Snowflake Cortex Agents (research note)
+
+**Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
+answered from the handbook and the data together, each part cited.
+
+**Requirements**
+
+- A small set (10 to 20 cases) over Acme's data and a knowledge base written for it, each case
+  needing one document passage and one query. Written before any run.
+- Both kinds of citation are validated as above. The data tools are native: the after-taint approval
+  gates only MCP read tools (`tools/registry.py`), so a data call after a knowledge search does
+  not pause.
+
+**Acceptance criteria**
+
+- Given the set, when it runs on the free tier, then each case's pass needs a kept document
+  citation and a kept data citation, and the pass rate is recorded.
+
+**Tests.** The eval set's checks (unit), the recorded run.
 
 ## DG-E03 Reach: the Auto Ontology adapter (#701)
 
