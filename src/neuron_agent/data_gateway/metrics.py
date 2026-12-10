@@ -4,14 +4,17 @@
 """`query_metric` compiled from a source's Ossie model, without a model call (ADR 0016
 decisions 6 and 7, amendment A5; DG-02.01, #758).
 
-The request names a certified metric and certified dimensions; the SQL comes from the
+The request names a certified metric, certified dimensions and filters; the SQL comes from the
 model file and the request only:
 
 - each table is aliased by its dataset's name, and every column is qualified by one;
 - joins follow declared relationships only, from the `from` side to a `to` side keyed by its
   whole primary key, so a join never multiplies rows; a dataset is joined along its one
   shortest path from the metric's dataset, and two shortest paths are refused as ambiguous;
-- filters and a time grain or range are refused until their part of the story lands.
+- the time grain and range apply to the certified time field nearest the metric's dataset,
+  counted in whole days with both ends included;
+- each filter value becomes a typed literal node (`FilterOp` is closed), never text spliced in;
+  a text field takes only `eq` and `in`, so the exact-value check covers every text value.
 
 The result is SQL text for the validator, which checks it like any other statement before it
 runs. Same request, same model: byte-identical SQL.
@@ -21,16 +24,32 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+from datetime import date
 
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
-from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Status
+from neuron_agent.data_gateway.contract import (
+    FilterOp,
+    MetricFilter,
+    QueryMetricRequest,
+    ReasonCode,
+    Status,
+)
 from neuron_agent.data_gateway.semantic import Model, ModelField, Relationship
 from neuron_agent.data_gateway.validator import DIALECT
 
 MAX_EXPRESSION_CHARS = 2_000
+_MAX_TEXT = 200
+_COMPARE = {
+    FilterOp.EQ: exp.EQ,
+    FilterOp.NE: exp.NEQ,
+    FilterOp.LT: exp.LT,
+    FilterOp.LTE: exp.LTE,
+    FilterOp.GT: exp.GT,
+    FilterOp.GTE: exp.GTE,
+}
 
 
 @dataclass(frozen=True)
@@ -64,8 +83,6 @@ def compile_metric(request: QueryMetricRequest, model: Model) -> Compiled | Refu
 
 
 def _compile(request: QueryMetricRequest, model: Model) -> Compiled:
-    if request.filters or request.time_grain is not None or request.time_range is not None:
-        raise _invalid()  # filters and time come next (DG-02.01, second part)
     metric = model.metrics.get(request.metric) if request.metric in model.certified else None
     if metric is None:
         raise _Refuse(
@@ -91,9 +108,24 @@ def _compile(request: QueryMetricRequest, model: Model) -> Compiled:
         raise _invalid()
     dimensions = [field(d) for d in request.dimensions]
     grouped = [exp.alias_(_column(d), d.name, quoted=True) for d in dimensions]
+    time = None
+    if request.time_grain is not None or request.time_range is not None:
+        time = field(_time_field(model, paths))
+    if time is not None and request.time_grain is not None:
+        if time in dimensions:  # by itself and truncated, it would be named twice
+            raise _invalid()
+        truncated = exp.func("DATE_TRUNC", exp.Literal.string(request.time_grain), _day(time))
+        grouped.append(exp.alias_(_as_date(truncated), time.name, quoted=True))
     names = [g.alias for g in grouped] + [metric.name]
     if len(set(names)) != len(names):
         raise _invalid()
+    conditions = [_condition(field(f.dimension), f) for f in request.filters]
+    if time is not None and request.time_range is not None:
+        start, end = request.time_range.start, request.time_range.end
+        if start > end:
+            raise _invalid()
+        # Whole days, both ends included, whether the field is a date or a timestamp.
+        conditions.append(exp.Between(this=_day(time), low=_date(start), high=_date(end)))
 
     joined = _joins([model.fields[r].dataset for r in refs[1:]], paths)
     select = exp.select(*grouped, exp.alias_(measure, metric.name, quoted=True)).from_(
@@ -114,6 +146,8 @@ def _compile(request: QueryMetricRequest, model: Model) -> Compiled:
             )
         )
         select = select.join(_table(model, relationship.to_dataset), on=on, join_type="left")
+    if conditions:
+        select = select.where(exp.and_(*conditions))
     if grouped:
         keys = [g.this.copy() for g in grouped]
         select = select.group_by(*keys).order_by(*(k.copy() for k in keys))
@@ -188,6 +222,21 @@ def _paths(base: str, model: Model) -> dict[str, tuple[Relationship, ...] | None
     return {d: (path[d] if count[d] == 1 else None) for d in depth}
 
 
+def _time_field(model: Model, paths: dict[str, tuple[Relationship, ...] | None]) -> str:
+    """The certified time field nearest the metric's dataset."""
+    nearest: dict[int, list[str]] = {}
+    for term_id, f in model.fields.items():
+        route = paths.get(f.dataset)
+        if f.is_time and term_id in model.certified and route is not None:
+            nearest.setdefault(len(route), []).append(term_id)
+    if not nearest:
+        raise _Refuse(Refused(Status.NO_ANSWER, ReasonCode.OUT_OF_SCOPE))
+    closest = nearest[min(nearest)]
+    if len(closest) > 1:
+        raise _Refuse(Refused(Status.NEEDS_CLARIFICATION, ReasonCode.AMBIGUOUS_TERM))
+    return closest[0]
+
+
 def _joins(
     datasets: list[str], paths: dict[str, tuple[Relationship, ...] | None]
 ) -> list[Relationship]:
@@ -198,6 +247,61 @@ def _joins(
             if relationship not in joined:
                 joined.append(relationship)
     return joined
+
+
+def _condition(target: ModelField, f: MetricFilter) -> exp.Expr:
+    """One filter. A text field takes only `eq` and `in`: the exact-value check covers those, so
+    a misspelt value is reported as not in the data instead of matching everything."""
+    column = _column(target)
+    if target.datatype == "String" and f.op not in {FilterOp.EQ, FilterOp.IN}:
+        raise _invalid()
+    if f.op in _COMPARE:
+        if isinstance(f.value, list):
+            raise _invalid()
+        return _COMPARE[f.op](this=column, expression=_literal(target, f.value))
+    if not isinstance(f.value, list) or not f.value:
+        raise _invalid()
+    values = [_literal(target, v) for v in f.value]
+    if f.op is FilterOp.BETWEEN:
+        if len(values) != 2:
+            raise _invalid()
+        return exp.Between(this=column, low=values[0], high=values[1])
+    inside = exp.In(this=column, expressions=values)
+    return inside if f.op is FilterOp.IN else exp.Not(this=inside)
+
+
+def _literal(target: ModelField, value: str | int | float | bool) -> exp.Expr:
+    """`value` as a literal of the field's type, or a refusal when it is not one."""
+    kind = target.datatype
+    if kind == "String" and isinstance(value, str):
+        if 0 < len(value) <= _MAX_TEXT and value.isprintable() and "\\" not in value:
+            return exp.Literal.string(value)
+    elif kind == "Boolean" and isinstance(value, bool):
+        return exp.Boolean(this=value)
+    elif kind == "Integer" and isinstance(value, int) and not isinstance(value, bool):
+        if abs(value) < 2**63:
+            return exp.Literal.number(value)
+    elif kind in {"Decimal", "Float"} and isinstance(value, int | float):
+        if not isinstance(value, bool) and value == value and abs(value) < 1e15:  # not NaN
+            return exp.Literal.number(value)
+    elif kind == "Date" and isinstance(value, str):
+        try:
+            return _date(date.fromisoformat(value))
+        except ValueError:
+            pass
+    raise _invalid()
+
+
+def _date(value: date) -> exp.Expr:
+    return _as_date(exp.Literal.string(value.isoformat()))
+
+
+def _as_date(node: exp.Expr) -> exp.Expr:
+    return exp.Cast(this=node, to=exp.DataType.build("date"))
+
+
+def _day(target: ModelField) -> exp.Expr:
+    return _as_date(_column(target)) if target.datatype != "Date" else _column(target)
 
 
 def _column(target: ModelField) -> exp.Column:
