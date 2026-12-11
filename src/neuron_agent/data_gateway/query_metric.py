@@ -56,7 +56,12 @@ def query_metric(
     by_id = {term.id: term for term in terms}
     record.engine, record.engine_version = ADAPTER, VERSION
 
-    def refused(status: Status, reason: ReasonCode, clarify: tuple[str, ...] = ()) -> Envelope:
+    def refused(
+        status: Status,
+        reason: ReasonCode,
+        clarify: tuple[str, ...] = (),
+        by: tuple[str, str] = (ADAPTER, VERSION),
+    ) -> Envelope:
         return envelope.refusal(
             status,
             reason,
@@ -64,7 +69,7 @@ def query_metric(
             source_id=source.source_id,
             clarify=clarify,
             terms=by_id,
-            engine=(ADAPTER, VERSION),
+            engine=by,
         )
 
     if engine is not None and request.user_message is not None:
@@ -72,7 +77,7 @@ def query_metric(
         first = on_users_words(request.user_message, engine, context)
         if first is not None:
             record.engine, record.engine_version = engine.name, engine.version  # who refused
-            return refused(*first)
+            return refused(*first, by=(engine.name, engine.version))
 
     compiled = compile_metric(request, model)
     if isinstance(compiled, Refused):

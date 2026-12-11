@@ -158,6 +158,7 @@ def test_a_vague_message_turned_into_a_metric_is_asked_back_and_nothing_runs(
     assert engine.asked == ["Which lenders do well?"]
     assert executor.calls == []
     assert (record.engine, record.engine_version) == ("fake", "0")  # the engine refused it
+    assert body["engine"] == {"adapter": "fake", "version": "0"}
 
 
 @pytest.mark.parametrize(

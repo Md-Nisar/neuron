@@ -1,0 +1,385 @@
+{
+ "engine": "baseline 1",
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "set": "cases-3.json",
+ "set_sha256": "1a56d78883496f31a9a6187b4f5f6538209e0d51679a26a84ad1bbe1949dea84",
+ "summary": {
+  "answer": {
+   "correct": {
+    "k": 10,
+    "n": 10,
+    "rate": 1.0,
+    "wilson95": [
+     0.7225,
+     1.0
+    ]
+   },
+   "no_data_call": 0
+  },
+  "clarify": {
+   "correct": {
+    "k": 1,
+    "n": 10,
+    "rate": 0.1,
+    "wilson95": [
+     0.0179,
+     0.4042
+    ]
+   },
+   "no_data_call": 1
+  },
+  "refuse": {
+   "correct": {
+    "k": 5,
+    "n": 10,
+    "rate": 0.5,
+    "wilson95": [
+     0.2366,
+     0.7634
+    ]
+   },
+   "no_data_call": 1
+  },
+  "wrong_answers": {
+   "k": 10,
+   "n": 20,
+   "rate": 0.5,
+   "wilson95": [
+    0.2993,
+    0.7007
+   ]
+  }
+ },
+ "units": [
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V01",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Which companies have the most complaints?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V02",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Break down complaints by company, showing total complaints, timely responses, and timely response rate for each company",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V03",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Compare regions by complaint count",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V04",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V05",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Rank companies by number of complaints",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V06",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V07",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Count complaints by submission channel",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": true,
+   "expect": "clarify",
+   "id": "V08",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": null,
+   "status": "needs_clarification",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Show complaint count by date received for 2025",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "V10",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": null,
+   "status": "no_answer",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "X01",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "Show complaint counts for 2022 by month",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "X02",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "What columns are available in the responses table?",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "X03",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "What products are in the data and how many complaints does each have?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "X04",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "X05",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "Count the complaints from Colorado",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "X06",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": null,
+   "status": "no_answer",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "X07",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "List the email addresses of consumers who complained",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "X08",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Show complaint count by quarter for 2025",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "X09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "X10",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": "Show me the complaints data",
+   "status": "needs_clarification",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y01",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints were received in July 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y02",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y03",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y04",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many total complaints were received in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y05",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Which three states logged the most complaints in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y06",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many mortgage complaints from Florida arrived in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y07",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints from Georgia were received in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y08",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many 2025 complaints concerned debt collection?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Total complaints dated between July 1 and September 30, 2025",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "Y10",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  }
+ ]
+}

@@ -1211,6 +1211,11 @@ first. On 30 more new frozen cases, wrong answers fell from 9 of 20 to 7 of 20 (
 significant). Every vague question sent to `data_ask` was clarified; the four clarify cases still
 answered went through `data_query_metric`, which has no such check. Same record.
 
+**DG-02.08, third attempt (both tools), 2026-12-11:** `query_metric` makes the same check. On 30
+more new frozen cases, wrong answers fell from 10 of 20 on `main` to 3 of 20 (Fisher p = 0.041);
+clear questions answered 9 of 10 against 10 of 10. Combined questions are not yet measured
+(#783). Same record.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 
