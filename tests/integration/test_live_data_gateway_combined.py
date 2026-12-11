@@ -34,6 +34,7 @@ import anyio
 import psycopg
 import pytest
 from pydantic import SecretStr
+from structlog.testing import capture_logs
 from test_postgres_acme import acme  # noqa: F401 - the shared fixture
 from test_postgres_data_gateway_executor import _source
 from test_postgres_knowledge_tables import _knowledge_db
@@ -237,6 +238,27 @@ async def test_combined_answers_cite_the_handbook_and_the_data(
 
 
 async def _ask(service: AgentService, principal: Principal, case: dict[str, str]) -> dict[str, Any]:
+    """One case, with what its attempts did beside the answer: each data call's reply from the
+    gateway's audit, each tool that answered with an error, and the provider's retries."""
+    with capture_logs() as logs:
+        row = await _attempt(service, principal, case)
+    row.update(
+        gateway=[
+            [log["tool"], log["status"], log.get("reason_code")]
+            for log in logs
+            if log.get("event") == "data_gateway_call"
+        ],
+        tool_errors=[
+            log["tool_name"] for log in logs if log.get("event") == "tool_call_returned_error"
+        ],
+        retries=sum(log.get("event") == "provider_call_retry_candidate" for log in logs),
+    )
+    return row
+
+
+async def _attempt(
+    service: AgentService, principal: Principal, case: dict[str, str]
+) -> dict[str, Any]:
     row: dict[str, Any] = {"id": case["id"], "passed": False, "error": None, "attempts": 0}
     while True:
         row["attempts"] += 1

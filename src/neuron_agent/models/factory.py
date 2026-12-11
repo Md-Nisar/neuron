@@ -420,8 +420,10 @@ def tool_failure_isolation_middleware() -> AgentMiddleware:
                 duration_ms=round((time.monotonic() - started) * 1000, 2),
             )
             raise ToolExecutionError(f"tool '{tool_name}' failed unexpectedly") from exc
-        logger.info(
-            "tool_call_succeeded",
+        # A tool that handles its own error answers with an error message: not a success.
+        failed = isinstance(result, ToolMessage) and result.status == "error"
+        (logger.warning if failed else logger.info)(
+            "tool_call_returned_error" if failed else "tool_call_succeeded",
             tool_name=tool_name,
             duration_ms=round((time.monotonic() - started) * 1000, 2),
         )
