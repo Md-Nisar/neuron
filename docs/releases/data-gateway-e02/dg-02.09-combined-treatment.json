@@ -1,0 +1,294 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-2.json",
+  "summary": {
+    "cases": 12,
+    "passed": 4,
+    "rate": 0.3333333333333333,
+    "wilson_95": [
+      0.1381,
+      0.6094
+    ]
+  },
+  "cases": [
+    {
+      "id": "D01",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "The policy document states that the Veterans Liaison team handles every complaint tagged 'Servicemember' (including those also tagged 'Older American'), but it doesn't provide actual complaint counts for 2025. To answer this, I need to query the complaints data source."
+    },
+    {
+      "id": "D02",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The Acme complaints data source contains a 1% sample of 2025 complaints and defines an `Older American` tag, but it does not have an `Elder Care Line` entity or team dimension. Therefore, the number of complaints that reached the Elder Care Line in 2025 cannot be determined from the available data."
+    },
+    {
+      "id": "D03",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "products.product_name",
+            "complaints.date_received",
+            "products"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "Yes. The new prepaid card went on sale on 15 February 2025, so its first full calendar quarter on sale was Q2 2025 (April\u2013June). The policy sets a ceiling of 15 prepaid card complaints for that quarter. The data shows 12 prepaid card complaints were received in Q2 2025, which is below the ceiling."
+    },
+    {
+      "id": "D04",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources"
+      ],
+      "answer": "The Acme Customer Care Policy Manual states that the vehicle finance unit is reviewed in any calendar month with 20 or more vehicle loan or lease complaints (cite ec169fe1214b). However, the data service needed to check which months of 2025 met that threshold is currently unavailable. I cannot determine the specific months from the available documents."
+    },
+    {
+      "id": "D05",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name",
+            "complaints.complaint_count",
+            "responses.company_response",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The Credit card product line earned the customer-relief commendation for 2025. It had 116 complaints received in 2025 that were closed with monetary relief, which exceeds the threshold of more than 100 such complaints."
+    },
+    {
+      "id": "D06",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "I need to check the data for complaints from the Central region during the refurbishment period (December 22-31, 2025). The policy manual states these were handled by the East region's office, but the data source doesn't have an explicit 'handled by' field. Let me query the complaint count for the Central region during that timeframe."
+    },
+    {
+      "id": "D07",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "states"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Based on the Acme Customer Care Policy Manual, a state is audited for a year when its complaints exceed 14% of all complaints received that year. In 2025, two states met this threshold: Texas (TX) at 14.61% and Florida (FL) at 14.55%."
+    },
+    {
+      "id": "D08",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The data source doesn't have a clear 'money transfer' product category or 'Payments team' dimension that I can query. The available terms include product_name and sub_products, but the search for money transfer products returned ambiguous results. The knowledge base mentions that on 1 October 2025, the money transfer team was merged into the Payments team, but the complaint data doesn't appear to track team assignments. To answer this, I'd need either: (1) a data dimension for team/department handling, or (2) a product category that maps to 'money transfer'. Could you clarify if there's a specific product name or sub-product in the data that corresponds to money transfers (e.g., 'Money transfer', 'Virtual currency', 'Money service'), or if team assignments are tracked in a different data source?"
+    },
+    {
+      "id": "D09",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "I need to search the Acme complaints data source for companies that had more than 25 complaints in 2025 with no timely response. Let me query this."
+    },
+    {
+      "id": "D10",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt"
+      ],
+      "answer": "Your documents do not state how many complaints the 2025 summer short-term lending report covered. The Acme Customer Care Policy Manual only describes that the report covers payday loan, title loan, personal loan, and advance loan complaints received from 1 June to 31 August, but it does not give a count for 2025."
+    },
+    {
+      "id": "D11",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "get_document_excerpt",
+        "data_query_metric"
+      ],
+      "answer": "The Acme Customer Care Policy Manual states that debt or credit management complaints have a timeliness target of at least 90% timely response rate over a calendar year. However, the available data (a 1% sample of 2025 CFPB consumer complaints) cannot be queried to confirm whether this target was met in 2025 because the data service requires clarification on product category terms. The documents do not contain any performance data showing whether the 90% target was actually achieved in 2025."
+    },
+    {
+      "id": "D12",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        5,
+        3
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "No. According to the Acme Customer Care Policy Manual, staff are added for the second half of a year only when complaints received in the second quarter exceed those in the first quarter by more than 5%. In 2025, Q1 had 12,106 complaints and Q2 had 12,268 complaints \u2014 a 1.34% increase, which is below the 5% threshold. Therefore, staff were not added for the second half of 2025."
+    }
+  ]
+}
