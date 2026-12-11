@@ -696,6 +696,72 @@ _QUERY_FIRST = (
 )
 
 
+def data_after_search_middleware() -> AgentMiddleware:
+    """Ask once more when the model answers from a knowledge search without querying the data.
+
+    In DG-02.07's live run, 8 of 12 combined questions ended after a knowledge search with no
+    `data_ask` or `data_query_metric` call: the model said the documents lack the figure, or
+    that it would query and stopped. When the model answers after a successful
+    `search_knowledge` with no such call this run, the call is made again with a note saying
+    why, offering those two tools and the answer, so the model may still answer from the
+    documents; the note is not kept in the thread. If the model queries, that reply is kept and
+    the first answer set aside, its tokens charged; otherwise the first answer stands. Once per
+    run: after a query the condition no longer holds, and an answer ends the run. Inside tool
+    authorization, so only for callers who may use those tools; the final-answer step offers no
+    tools, so the run's last call answers.
+    """
+    return _DataAfterSearchMiddleware()
+
+
+class _DataAfterSearchMiddleware(AgentMiddleware[Any, Any]):
+    async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        response = await handler(request)
+        query = [tool for tool in request.tools if _tool_name(tool) in _DATA_QUERY]
+        if (
+            getattr(response, "structured_response", None) is None
+            or not query
+            or not _searched_not_queried(request.messages)
+        ):
+            return response
+        logger.warning("data_query_suggested")
+        # The answer stays offered: `response_format` is kept.
+        second = await handler(
+            request.override(messages=[*request.messages, HumanMessage(_QUERY_DATA)], tools=query)
+        )
+        queried = any(
+            isinstance(m, AIMessage) and any(c["name"] in _DATA_QUERY for c in m.tool_calls)
+            for m in getattr(second, "result", [])
+        )
+        if not queried:
+            logger.info("data_query_declined")
+        kept, discarded = (second, response) if queried else (response, second)
+        for message in getattr(discarded, "result", []):
+            if isinstance(message, AIMessage):
+                _charge_discarded_attempt(request, message)
+        return kept
+
+
+_DATA_QUERY = frozenset({"data_ask", "data_query_metric"})
+_QUERY_DATA = (
+    "You answered from the documents without querying the data. If a passage you found sets a "
+    "rule that needs a figure from the data, such as a threshold, target, period or group, call "
+    "data_ask or data_query_metric now. If the documents alone answer the question, give your "
+    "answer again."
+)
+
+
+def _searched_not_queried(messages: Sequence[Any]) -> bool:
+    """Whether `search_knowledge` succeeded this run and no data query was made this run."""
+    searched = False
+    for message in messages[_run_start(messages) :]:
+        if not isinstance(message, ToolMessage):
+            continue
+        if message.name in _DATA_QUERY:
+            return False
+        searched |= message.name == _KNOWLEDGE_SEARCH and message.status != "error"
+    return searched
+
+
 def _tables_found_not_queried(messages: Sequence[Any]) -> bool:
     """Whether `find_tables` returned a table this run that no later model reply queried.
 
@@ -850,6 +916,7 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         tool_authorization_middleware(registry),
         knowledge_first_middleware(),
         query_after_find_middleware(),
+        data_after_search_middleware(),
         *([approval] if approval else []),
         tool_failure_isolation_middleware(),
         tool_timeout_middleware(settings.tool_timeout_seconds, _data_tool_bounds(settings)),

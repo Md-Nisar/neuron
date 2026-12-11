@@ -1,0 +1,155 @@
+"""An answer after a knowledge search with no data query is asked once more (DG-02.09, #783)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+import structlog.testing
+from langchain.agents.middleware import ModelResponse
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+from neuron_agent.config.settings import Settings
+from neuron_agent.models.factory import agent_middleware, data_after_search_middleware
+from neuron_agent.security.authorization import AuthorizationContext, TokenUsageAccumulator
+from neuron_agent.tools.registry import builtin_registry
+
+pytestmark = pytest.mark.anyio
+
+_USAGE = {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15}
+_TOOLS = [
+    {"name": "search_knowledge"},
+    {"name": "data_search_semantics"},
+    {"name": "data_ask"},
+    {"name": "data_query_metric"},
+]
+
+
+@dataclass
+class _Request:
+    messages: list[Any]
+    tools: list[Any] = field(default_factory=lambda: list(_TOOLS))
+    runtime: Any = field(default_factory=lambda: SimpleNamespace(context=None))
+    tool_choice: Any = None
+    response_format: Any = "AgentAnswer"
+
+    def override(self, **changes: Any) -> _Request:
+        return replace(self, **changes)
+
+
+def _tool(name: str, status: str = "success") -> ToolMessage:
+    return ToolMessage("result", tool_call_id=name, name=name, status=status)
+
+
+def _answer(text: str) -> ModelResponse:
+    reply = AIMessage(content=text, usage_metadata=_USAGE)  # type: ignore[arg-type]
+    return ModelResponse(result=[reply], structured_response={"answer": text})
+
+
+def _calls(name: str) -> ModelResponse:
+    return ModelResponse(result=[AIMessage("", tool_calls=[{"name": name, "args": {}, "id": "c"}])])
+
+
+async def _run(request: _Request, *replies: ModelResponse) -> tuple[Any, list[_Request]]:
+    seen: list[_Request] = []
+    queue = list(replies)
+
+    async def handler(r: _Request) -> ModelResponse:
+        seen.append(r)
+        return queue.pop(0)
+
+    return await data_after_search_middleware().awrap_model_call(request, handler), seen
+
+
+_QUESTION = HumanMessage("Which companies were put on notice for 2025?")
+_LACKS = "The handbook defines the rule but does not list the companies."
+
+
+@pytest.mark.parametrize("tool", ["data_ask", "data_query_metric"])
+@pytest.mark.parametrize(
+    "earlier",
+    [
+        [],  # answered straight after the search, as in 7 of DG-02.07's 8 misses
+        [_tool("data_search_semantics")],  # looked up the terms, never queried (C07)
+    ],
+)
+async def test_an_answer_without_a_query_is_asked_again_and_a_query_kept(
+    tool: str, earlier: list[Any]
+) -> None:
+    usage = TokenUsageAccumulator()
+    context = AuthorizationContext(frozenset(), usage=usage)
+    request = _Request(
+        [_QUESTION, _tool("search_knowledge"), *earlier], runtime=SimpleNamespace(context=context)
+    )
+    query = _calls(tool)
+
+    with structlog.testing.capture_logs() as logs:
+        response, seen = await _run(request, _answer(_LACKS), query)
+
+    assert response is query
+    assert len(seen) == 2
+    assert seen[1].tools == [{"name": "data_ask"}, {"name": "data_query_metric"}]
+    assert seen[1].response_format == "AgentAnswer"  # the model may still answer
+    assert seen[1].tool_choice is None
+    assert "data_ask or data_query_metric" in seen[1].messages[-1].content
+    assert request.messages == seen[0].messages  # the note is not kept in the thread
+    assert usage.total_tokens == _USAGE["total_tokens"]  # the set-aside answer is charged
+    assert any(log["event"] == "data_query_suggested" for log in logs)
+
+
+async def test_an_answer_given_again_keeps_the_first_and_charges_the_second() -> None:
+    usage = TokenUsageAccumulator()
+    context = AuthorizationContext(frozenset(), usage=usage)
+    request = _Request(
+        [_QUESTION, _tool("search_knowledge")], runtime=SimpleNamespace(context=context)
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        response, seen = await _run(request, _answer("Policy text."), _answer("Again."))
+
+    assert response.structured_response == {"answer": "Policy text."}
+    assert len(seen) == 2
+    assert usage.total_tokens == _USAGE["total_tokens"]
+    assert any(log["event"] == "data_query_declined" for log in logs)
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        _Request([_QUESTION, _tool("search_knowledge"), _tool("data_ask")]),  # queried
+        _Request([_QUESTION, _tool("search_knowledge"), _tool("data_query_metric")]),
+        _Request([_QUESTION, _tool("search_knowledge"), _tool("data_ask", "error")]),  # tried
+        _Request([_QUESTION, _tool("search_knowledge", "error")]),  # the search failed
+        _Request([_QUESTION]),  # no search
+        _Request([_tool("search_knowledge"), _QUESTION]),  # searched in an earlier turn
+        _Request([_QUESTION, _tool("search_knowledge")], tools=[]),  # the run's last call
+        _Request(  # a caller who may not query the data
+            [_QUESTION, _tool("search_knowledge")],
+            tools=[{"name": "search_knowledge"}, {"name": "data_search_semantics"}],
+        ),
+    ],
+)
+async def test_the_answer_stands_otherwise(request_: _Request) -> None:
+    response, seen = await _run(request_, _answer("Done."))
+
+    assert response.structured_response == {"answer": "Done."}
+    assert len(seen) == 1
+
+
+async def test_a_tool_call_is_never_asked_again() -> None:
+    request = _Request([_QUESTION, _tool("search_knowledge")])
+    call = _calls("get_document_excerpt")
+
+    response, seen = await _run(request, call)
+
+    assert response is call
+    assert len(seen) == 1
+
+
+def test_it_sits_inside_tool_authorization_and_the_final_answer_step() -> None:
+    kinds = [type(m).__name__ for m in agent_middleware(Settings(env="test"), builtin_registry())]
+    middle = kinds.index("_DataAfterSearchMiddleware")
+    assert kinds.index("_ToolAuthorizationMiddleware") < middle
+    assert kinds.index("_FinalAnswerMiddleware") < middle
