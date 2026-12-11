@@ -34,8 +34,18 @@ CREATE TABLE IF NOT EXISTS gateway_audit.calls (
     tables         text[] NOT NULL DEFAULT '{}' CHECK (cardinality(tables) <= 128),
     row_count      integer CHECK (row_count >= 0),
     role           text CHECK (role ~ '^[a-z_][a-z0-9_]{0,62}$'),
-    duration_ms    integer NOT NULL CHECK (duration_ms >= 0)
+    duration_ms    integer NOT NULL CHECK (duration_ms >= 0),
+    passages_found boolean,
+    users_words    boolean NOT NULL DEFAULT false
 );
+-- Added by DG-02.10: a table made by an earlier version of this script gains them here. Run
+-- this before deploying a gateway that writes them; an older gateway keeps working after it.
+-- `passages_found` is what the agent reported, not something the gateway checked;
+-- `users_words` is false also when that check did not run.
+SET lock_timeout = '5s';  -- never queue the gateway's inserts behind a long transaction
+ALTER TABLE gateway_audit.calls ADD COLUMN IF NOT EXISTS passages_found boolean;
+ALTER TABLE gateway_audit.calls
+    ADD COLUMN IF NOT EXISTS users_words boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS calls_at ON gateway_audit.calls (at);
 
 DO $$

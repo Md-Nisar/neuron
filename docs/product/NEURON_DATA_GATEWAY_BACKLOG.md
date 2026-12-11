@@ -1230,6 +1230,19 @@ held-out set, data queries rose from 1 to 7 of 12 (p = 0.027) and passes from 1 
 Left: the gateway's check on the user's own words asks back about terms defined only in the
 user's document (D11 certain, D08 likely), and the model still ends on a promise to query at times.
 
+**DG-02.10, 2026-12-11 (owner's choice of design):** when the run found passages with
+`search_knowledge`, Neuron's data tools set `passages_found`, and the check on the user's own words
+keeps only `out_of_scope`, no longer `ambiguous_term` (ADR 0016, DG-02.08 amendment, addendum).
+Held-out set `tests/fixtures/data_gateway/combined/cases-3.json` over a new fictional document,
+`acme_service_charter.md`: 12 cases, each naming a team, programme or label only the document
+defines, frozen by hash before any run. **Measured** (`docs/releases/data-gateway-e02/dg-02.10-combined-record.md`):
+3 of 12 on the branch and 3 of 12 on `main` (p = 1.0); no effect shown. The branch still got 3
+ambiguous-term replies, and the audit event does not say which check raised them or whether
+passages were found. The audit now records both (`passages_found`, `users_words`). **Left:** from the product survey
+(`docs/research/data-analytics/landscape/products/`), promote document definitions into the
+Ossie model through review, ask back with readings, and fix the agent's claims that the data
+service is unavailable, its wrong source ids and its promises to query.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

@@ -62,14 +62,16 @@ def test_the_gateway_appends_records_it_cannot_change(audit_db: tuple[str, str])
         tables=("acme.complaints",),
         row_count=3,
         role="acme_mortgage_lead",
+        passages_found=True,
     )
     sink.write(record)
     with psycopg.connect(make_conninfo(_DSN, dbname=database)) as admin:
         row = admin.execute(
-            "SELECT tool, status, tables, row_count FROM gateway_audit.calls WHERE query_id = %s",
+            "SELECT tool, status, tables, row_count, passages_found, users_words"
+            " FROM gateway_audit.calls WHERE query_id = %s",
             (record.query_id,),
         ).fetchone()
-    assert row == ("ask", "ok", ["acme.complaints"], 3)
+    assert row == ("ask", "ok", ["acme.complaints"], 3, True, False)
     conninfo = make_conninfo(_writer_dsn(database), password=password)
     for statement in (
         "UPDATE gateway_audit.calls SET status = 'denied'",

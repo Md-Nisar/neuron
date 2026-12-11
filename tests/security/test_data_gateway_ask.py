@@ -576,10 +576,19 @@ class ByQuestion(FakeEngine):
 
 
 def _ask_with(
-    engine: FakeEngine | None, user_message: str | None, question: str = "precise"
+    engine: FakeEngine | None,
+    user_message: str | None,
+    question: str = "precise",
+    *,
+    passages_found: bool = False,
 ) -> dict:  # type: ignore[type-arg]
     reply = ask(
-        AskRequest(source_id="acme", question=question, user_message=user_message),
+        AskRequest(
+            source_id="acme",
+            question=question,
+            user_message=user_message,
+            passages_found=passages_found,
+        ),
         role=ROLE,
         source=SOURCE,
         engine=engine,
@@ -621,6 +630,52 @@ def test_otherwise_the_question_is_answered_and_not_in_data_from_the_words_is_no
     engine = ByQuestion({"Who is on the watchlist?": first, "precise": ANSWER})
     assert _ask_with(engine, "Who is on the watchlist?")["status"] == "ok"
     assert engine.asked == ["Who is on the watchlist?", "precise"]
+
+
+def test_after_passages_were_found_only_out_of_scope_words_are_kept() -> None:
+    # DG-02.10: "the Harbour team" is defined only in the user's documents, which the run found;
+    # the engine, seeing the words alone, would ask back about it.
+    harbour = Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))
+    vague = ByQuestion({"Harbour team?": harbour, "precise": ANSWER})
+    assert _ask_with(vague, "Harbour team?", passages_found=True)["status"] == "ok"
+    assert vague.asked == ["Harbour team?", "precise"]
+    outside = ByQuestion({"Write a poem": Refusal(ReasonCode.OUT_OF_SCOPE), "precise": ANSWER})
+    body = _ask_with(outside, "Write a poem", passages_found=True)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
+    assert outside.asked == ["Write a poem"]
+
+
+@pytest.mark.parametrize(
+    ("words", "passages_found", "users_words"),
+    [
+        (Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",)), False, True),
+        (ANSWER, True, False),
+    ],
+    ids=["asked-back-on-the-words", "asked-back-on-the-question"],
+)
+def test_the_audit_says_which_step_asked_back_and_whether_passages_were_found(
+    words: Proposal | Refusal, passages_found: bool, users_words: bool
+) -> None:
+    # The DG-02.10 run could not tell these two apart.
+    vague = Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))
+    engine = ByQuestion({"Harbour team?": words, "precise": vague})
+    record = Record(query_id="a" * 32, tool="ask")
+    reply = ask(
+        AskRequest(
+            source_id="acme",
+            question="precise",
+            user_message="Harbour team?",
+            passages_found=passages_found,
+        ),
+        role=ROLE,
+        source=SOURCE,
+        engine=engine,
+        executor=FakeExecutor(_by_region),  # type: ignore[arg-type]
+        store=STORE,
+        record=record,
+    )
+    assert reply.status == Status.NEEDS_CLARIFICATION
+    assert (record.passages_found, record.users_words) == (passages_found, users_words)
 
 
 @pytest.mark.parametrize("user_message", [None, "precise"])

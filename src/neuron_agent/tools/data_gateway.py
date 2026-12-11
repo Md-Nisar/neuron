@@ -18,7 +18,7 @@ from typing import Annotated, Any
 
 import structlog
 from langchain.tools import ToolRuntime, tool
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, ToolException
 from pydantic import BaseModel, Field, ValidationError
 
@@ -133,6 +133,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             question=question,
             max_rows=max_rows,
             user_message=_user_message(runtime),
+            passages_found=_passages_found(runtime),
         )
         return await gateway.answer("/v1/ask", body, runtime)
 
@@ -159,6 +160,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             time_range=time_range,
             limit=limit,
             user_message=_user_message(runtime),
+            passages_found=_passages_found(runtime),
         )
         return await gateway.answer("/v1/query_metric", body, runtime)
 
@@ -218,6 +220,26 @@ def _user_message(runtime: Any) -> str | None:
                 return None
             return text or None
     return None
+
+
+def _passages_found(runtime: Any) -> bool:
+    """Whether `search_knowledge` found passages since the user's latest message, read from the
+    run's state and never from a tool argument (DG-02.10): its artifact holds one entry per
+    passage, and is empty when nothing scored high enough."""
+    state = runtime.state
+    messages = state.get("messages", []) if isinstance(state, dict) else []
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            return False
+        if (
+            isinstance(message, ToolMessage)
+            and message.name == "search_knowledge"
+            and message.status != "error"
+            and isinstance(message.artifact, dict)
+            and message.artifact
+        ):
+            return True
+    return False
 
 
 def _request(model: type[BaseModel], **values: Any) -> BaseModel:

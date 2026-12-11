@@ -217,7 +217,10 @@ Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`dat
 
 - the query id, an HMAC of the subject, the role and the tool;
 - the status, the reason, the validator's internal code;
-- the SQL hash, the tables, the row count and the duration.
+- the SQL hash, the tables, the row count and the duration;
+- for `ask` and `query_metric`, whether the agent reported passages found by a knowledge search (`passages_found`), and whether the check on the user's own words gave the reply (`users_words`).
+
+Run `deploy/data_gateway/audit.sql` again before deploying this version: it adds the last two columns to a table made by an earlier version, and a gateway that cannot write its row answers nothing. `passages_found` is what the agent reported; `users_words` is also false when that check did not run (no engine, or no separate user message).
 
 It never holds the question, the SQL or any row. If the row cannot be written, the caller gets an error and no answer.
 

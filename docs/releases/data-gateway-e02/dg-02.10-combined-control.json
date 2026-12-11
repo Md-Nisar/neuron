@@ -1,0 +1,267 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-3.json",
+  "summary": {
+    "cases": 12,
+    "passed": 3,
+    "rate": 0.25,
+    "wilson_95": [
+      0.0889,
+      0.5323
+    ]
+  },
+  "cases": [
+    {
+      "id": "E01",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents do not contain the number of complaints the Harbour team handled in 2025. The Acme Service Desk Charter describes which complaints the Harbour team handles (those submitted by referral or phone), but it does not provide any complaint volume counts, metrics, or statistics for 2025 or any other year."
+    },
+    {
+      "id": "E02",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt",
+        "data_ask",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "The documents state that Project Lantern looked at every checking or savings account complaint received from 1 March to 31 May 2025 (both days included), but they do not specify the total number of complaints examined. I attempted to query the Acme complaints data source for this count, but access was denied."
+    },
+    {
+      "id": "E03",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The documents show that the Mortgage Assurance group has a timeliness goal of at least 99.5% timely response rate on mortgage complaints for a year. However, the knowledge base does not contain any information about whether this goal was actually met in 2025 \u2014 no performance data, actual results, or status report for 2025 is present. The available data source (Acme complaints) contains 2025 complaint data with timely response metrics, but the question cannot be answered from the documents alone without querying that data."
+    },
+    {
+      "id": "E04",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies",
+            "companies.company_name",
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        2
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Based on the Acme Service Desk Charter, a key account is a company that Acme received between 300 and 500 complaints about in a year. In 2025, three companies met this threshold:"
+    },
+    {
+      "id": "E05",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The Northstar desk opened on 1 October 2025 and takes every complaint from the West region that was submitted on the web. To get the exact count, I need to query the complaints data for West region web submissions from October 1, 2025 onwards. The data service requires clarification on terms - it's suggesting I specify region_name and submitted_via filters. Let me query with those parameters."
+    },
+    {
+      "id": "E06",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask",
+        "data_search_semantics"
+      ],
+      "answer": "I need to check the data for credit card complaints by month in 2025. Let me query the complaints data filtered to the 'Credit card' product category."
+    },
+    {
+      "id": "E07",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The data service is currently unavailable, so I cannot query the number of debt collection complaints closed with monetary relief in 2025. According to the Acme Service Desk Charter, the Relief Fund pays out on every debt collection complaint closed with monetary relief, but the actual count for 2025 requires querying the complaints data, which failed."
+    },
+    {
+      "id": "E08",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        2
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Yes, the Q3 surge review was triggered in 2025. The rule states it triggers when Q3 complaints exceed Q2 complaints by more than 15%. In 2025, Q2 had 12,268 complaints and Q3 had 14,542 complaints \u2014 an 18.5% increase."
+    },
+    {
+      "id": "E09",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "Your documents do not contain the number of complaints the Overseas unit took in 2025. The Acme Service Desk Charter only describes which complaints the Overseas unit handles (those from territories, military addresses, and unknown regions), but it does not provide any complaint counts or volume data for 2025."
+    },
+    {
+      "id": "E10",
+      "passed": false,
+      "error": "RateLimitError",
+      "attempts": 5
+    },
+    {
+      "id": "E11",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The Tier 2 product lines in 2025 were: Credit card (869 complaints), Money transfer, virtual currency, or money service (866 complaints), and Checking or savings account (788 complaints)."
+    },
+    {
+      "id": "E12",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Service Desk Charter"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources"
+      ],
+      "answer": "The data service is currently unavailable, so I cannot retrieve the complaint count for the Winter Line in 2025. Based on the Acme Service Desk Charter, the Winter Line handles payday loan, title loan, personal loan, or advance loan complaints received in January, February, or December. You would need to query the Acme complaints data source for the exact count when the service is restored."
+    }
+  ]
+}

@@ -179,6 +179,23 @@ def test_otherwise_the_metric_is_computed_and_certified_as_before(engine: Any) -
     assert body["engine"] == {"adapter": "metric_compiler", "version": "1"}
 
 
+def test_after_passages_were_found_only_out_of_scope_words_refuse_a_metric() -> None:
+    # DG-02.10: the run found passages that may define the user's terms.
+    words = "Did the Student Desk stay within its allowance?"
+    vague = ByQuestion({words: Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))})
+    body, _ = _query(FakeExecutor(_answer), vague, user_message=words, passages_found=True, **COUNT)
+    assert body["status"] == "ok"
+    assert body["explain"]["trust"] == Trust.CERTIFIED
+    executor = FakeExecutor(_answer)
+    outside = ByQuestion({"Write a poem": Refusal(ReasonCode.OUT_OF_SCOPE)})
+    body, record = _query(
+        executor, outside, user_message="Write a poem", passages_found=True, **COUNT
+    )
+    assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
+    assert executor.calls == []
+    assert (record.passages_found, record.users_words) == (True, True)  # audited as such
+
+
 def test_without_the_users_message_no_engine_is_asked() -> None:
     engine = ByQuestion({})
     assert _query(FakeExecutor(_answer), engine, **COUNT)[0]["status"] == "ok"
