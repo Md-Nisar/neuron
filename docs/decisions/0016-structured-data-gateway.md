@@ -430,3 +430,14 @@ that put the message beside the question in one prompt did not help: the engine 
 precise question (`docs/releases/data-gateway-e02/dg-02.08-own-words-record.md`). The engine's
 provider now receives the user's own message: the gateway engine's data-residency choices apply
 to it.
+
+*Addendum (2026-12-11, DG-02.10, owner's choice):* both requests gain `passages_found`, a boolean
+Neuron's tools set in code when `search_knowledge` found passages since the user's latest message,
+never from a tool argument. Then only `out_of_scope` from the user's words is kept: a term the
+words leave ambiguous may be one the user's documents define, as with `not_in_data` above
+(DG-02.09's D11 was asked back about "debt or credit management", which its manual defined). No
+document text is sent. Any search with at least one passage counts, relevant to the term or not,
+and the model decides when to search: in a run with such a search, a vague question the model
+made precise is no longer asked back. The tools send the field on every call, so a gateway from
+before this change refuses every `ask` and `query_metric` as `invalid_request`: upgrade it with or
+before the agent.

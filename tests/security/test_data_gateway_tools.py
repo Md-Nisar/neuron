@@ -491,6 +491,49 @@ async def test_an_omitted_long_message_is_logged_by_its_length_only(
     assert "secret" not in json.dumps(logs)
 
 
+def _searched(artifact: object, *, status: str = "success", name: str = "search_knowledge") -> Any:
+    return ToolMessage(
+        content="passages", tool_call_id="s-1", name=name, status=status, artifact=artifact
+    )
+
+
+_PASSAGE = {"k1": {"doc_id": "d", "title": "Acme Service Desk Charter"}}
+
+
+@pytest.mark.parametrize(
+    ("messages", "status"),
+    [
+        # DG-02.10: a passage found this run may define the user's terms; no ask-back on them.
+        ([HumanMessage(VAGUE), _searched(_PASSAGE)], "ok"),
+        ([HumanMessage(VAGUE), _searched({})], "needs_clarification"),  # nothing scored
+        ([HumanMessage(VAGUE), _searched(_PASSAGE, status="error")], "needs_clarification"),
+        ([HumanMessage(VAGUE), _searched(_PASSAGE, name="find_tables")], "needs_clarification"),
+        # Passages found for an earlier message do not count for this one.
+        (
+            [HumanMessage("Earlier"), _searched(_PASSAGE), AIMessage("ok"), HumanMessage(VAGUE)],
+            "needs_clarification",
+        ),
+    ],
+)
+async def test_passages_found_this_run_relax_the_ask_back_on_the_users_words(
+    words: tuple[str, WordsEngine], messages: list[Any], status: str
+) -> None:
+    url, _ = words
+    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == "data_ask"]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = messages
+    reply = await tool.ainvoke(
+        {
+            "name": "data_ask",
+            "args": {"source_id": "acme", "question": PRECISE, "runtime": runtime},
+            "id": "call-1",
+            "type": "tool_call",
+        }
+    )
+    assert _payload(str(reply.content))["status"] == status
+
+
 def test_the_model_cannot_set_the_user_message() -> None:
     for spec in data_specs(_settings("http://127.0.0.1:9")):
         assert "user_message" not in spec.tool.args, spec.name
+        assert "passages_found" not in spec.tool.args, spec.name

@@ -82,6 +82,10 @@ class AskRequest(_Model):
     # The user's own message the question was taken from (DG-02.08): set by Neuron's tool from
     # the run, never by the model, so the engine can clarify or refuse on what was really asked.
     user_message: str | None = Field(default=None, min_length=1, max_length=4000)
+    # Whether a knowledge search found passages earlier in the run (DG-02.10): set by Neuron's
+    # tool from the run, never by the model. A term the user's documents define is then not
+    # asked back on the user's words alone; out-of-scope questions are still refused.
+    passages_found: StrictBool = False
 
 
 class FilterOp(StrEnum):
@@ -119,8 +123,9 @@ class QueryMetricRequest(_Model):
     time_grain: Literal["day", "week", "month", "quarter", "year"] | None = None
     time_range: TimeRange | None = None
     limit: int = Field(default=20, ge=1, le=50)
-    # As on `AskRequest` (DG-02.08): set by Neuron's tool from the run, never by the model.
+    # As on `AskRequest` (DG-02.08, DG-02.10): set by Neuron's tool from the run, not the model.
     user_message: str | None = Field(default=None, min_length=1, max_length=4000)
+    passages_found: StrictBool = False
 
 
 # --- Responses --------------------------------------------------------------------------

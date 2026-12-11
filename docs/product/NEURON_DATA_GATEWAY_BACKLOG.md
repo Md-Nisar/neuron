@@ -1230,6 +1230,13 @@ held-out set, data queries rose from 1 to 7 of 12 (p = 0.027) and passes from 1 
 Left: the gateway's check on the user's own words asks back about terms defined only in the
 user's document (D11 certain, D08 likely), and the model still ends on a promise to query at times.
 
+**DG-02.10, 2026-12-11 (owner's choice of design):** when the run found passages with
+`search_knowledge`, Neuron's data tools set `passages_found`, and the check on the user's own words
+keeps only `out_of_scope`, no longer `ambiguous_term` (ADR 0016, DG-02.08 amendment, addendum).
+Held-out set `tests/fixtures/data_gateway/combined/cases-3.json` over a new fictional document,
+`acme_service_charter.md`: 12 cases, each naming a team, programme or label only the document
+defines, frozen by hash before any run.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

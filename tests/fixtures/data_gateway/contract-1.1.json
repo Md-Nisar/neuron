@@ -9,6 +9,11 @@
         "title": "Max Rows",
         "type": "integer"
       },
+      "passages_found": {
+        "default": false,
+        "title": "Passages Found",
+        "type": "boolean"
+      },
       "question": {
         "maxLength": 1000,
         "minLength": 1,
@@ -655,6 +660,11 @@
         "pattern": "^[a-z][a-z0-9_.]{0,99}$",
         "title": "Metric",
         "type": "string"
+      },
+      "passages_found": {
+        "default": false,
+        "title": "Passages Found",
+        "type": "boolean"
       },
       "source_id": {
         "pattern": "^[a-z][a-z0-9_]{0,62}$",
