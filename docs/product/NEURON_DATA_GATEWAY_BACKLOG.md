@@ -1243,6 +1243,15 @@ passages were found. The audit now records both (`passages_found`, `users_words`
 Ossie model through review, ask back with readings, and fix the agent's claims that the data
 service is unavailable, its wrong source ids and its promises to query.
 
+**DG-02.11, 2026-12-11:** a data tool refuses a `source_id` the user cannot use with the ids they
+can use (at most 20, read from `list_sources` as the caller), and logs `data_gateway_unavailable`
+with the error's type when the gateway cannot be reached. Held-out set `cases-4.json` over
+`acme_review_guide.md`, frozen before any run. **Measured**
+(`docs/releases/data-gateway-e02/dg-02.11-combined-record.md`): 3 of 12 on the branch and 2 of 12
+on `main` (p = 1.0); no effect shown. **Left:** the tool's "unavailable" replies (likely the
+gateway client's timeout under the free tier's rate limit; the new log will tell), and answers
+that end without querying the data.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

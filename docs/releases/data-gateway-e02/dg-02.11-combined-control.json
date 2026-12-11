@@ -1,0 +1,514 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-4.json",
+  "summary": {
+    "cases": 12,
+    "passed": 2,
+    "rate": 0.16666666666666666,
+    "wilson_95": [
+      0.047,
+      0.448
+    ]
+  },
+  "cases": [
+    {
+      "id": "F01",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask",
+        "list_knowledge_bases"
+      ],
+      "answer": "The Acme Complaint Review Guide describes the Lighthouse team's scope (it handles every complaint submitted by postal mail), but it does not state how many complaints the team handled in 2025 or any other year. No complaint-volume data for the Lighthouse team is present in the knowledge base, and the available data source could not be queried.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "retries": 3
+    },
+    {
+      "id": "F02",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Review Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "utc_now"
+      ],
+      "answer": "The document states that Project Kestrel looked at every vehicle loan or lease complaint received from 1 July to 31 December 2025 (both days included), but it does not give the number of such complaints. I attempted to query the Acme complaints data source (a 1% sample of 2025 complaints) for that count, but the data service is currently unavailable.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the data service is unavailable. Do not answer from memory."
+      ],
+      "retries": 7
+    },
+    {
+      "id": "F03",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "The documents available to me do not contain the actual timely response rate for the Credit Reporting Standards board in 2025, so I cannot say whether it met its timeliness goal that year. The guide states the goal is a timely response rate of at least 99.9% on credit reporting complaints, but it does not provide the 2025 performance figure.",
+      "gateway": [
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge",
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: the data service is unavailable. Do not answer from memory."
+      ],
+      "retries": 6
+    },
+    {
+      "id": "F04",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Review Guide"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies.company_name",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "According to the Acme Complaint Review Guide, a company is bureau-scale for a year when Acme received more than 10,000 complaints about it that year. In 2025, three companies met this threshold: EQUIFAX, INC. (16,913 complaints), TRANSUNION INTERMEDIATE HOLDINGS, INC. (15,980 complaints), and Experian Information Solutions Inc. (13,856 complaints).",
+      "gateway": [
+        [
+          "ask",
+          "error",
+          "internal"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "retries": 3
+    },
+    {
+      "id": "F05",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The documents don't provide the number of complaints the Granite desk took in 2025. The Acme Complaint Review Guide states that 'The Granite desk takes every prepaid card complaint from the Central region' (cite_id: 7bfceae75fe1), but the data source doesn't have a 'desk' dimension to filter by, and the knowledge base doesn't contain complaint counts for 2025.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "retries": 4
+    },
+    {
+      "id": "F06",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Review Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources"
+      ],
+      "answer": "I cannot answer this question because the data service is currently unavailable. The knowledge base defines a busy month on the collections desk as any calendar month with more than 265 debt collection complaints received, but I'm unable to query the Acme complaints data source to determine which months of 2025 met that threshold.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the data service is unavailable. Do not answer from memory."
+      ],
+      "retries": 3
+    },
+    {
+      "id": "F07",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Review Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "The data source you have access to is 'acme' (Acme complaints - CFPB consumer complaints, a 1% sample of 2025). The Card Goodwill scheme pays out on every credit card complaint that is closed with monetary relief (per the Acme Complaint Review Guide). To answer your question, I need to query the data source 'acme' for the number of credit card complaints closed with monetary relief in 2025.",
+      "gateway": [
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "retries": 7
+    },
+    {
+      "id": "F08",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Review Guide"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        5,
+        3
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "No, the second-half staffing trigger did not fire in 2025. The rule states it fires when July\u2013December complaints exceed January\u2013June complaints by more than 25%. In 2025, first-half complaints were 24,374 and second-half complaints were 30,002 \u2014 an increase of 23.1%, which is below the 25% threshold.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "retries": 4
+    },
+    {
+      "id": "F09",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents I searched do not contain the number of complaints the Lone Star desk took in 2025. The guide only states that the Lone Star desk takes every complaint from Texas, but does not provide a count for 2025.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "retries": 4
+    },
+    {
+      "id": "F10",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents state that the Debt Advice desk's late-reply allowance for a year is 10 debt or credit management complaints that did not get a timely response, but they do not contain any data on how many late replies the desk actually had in 2025. Without that figure, it is not possible to say whether the desk stayed within its allowance.",
+      "gateway": [],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "retries": 8
+    },
+    {
+      "id": "F11",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Review Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "I found the definition of a niche product line in your documents: a product line is niche for a year when Acme received fewer than 150 complaints about it that year. However, I'm unable to access the complaints data source to determine which specific product lines met this threshold in 2025 (the data service returned 'source_forbidden').",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "retries": 5
+    },
+    {
+      "id": "F12",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The document defines the Spring Line as taking every student loan complaint received in March, April, or May, but it does not state how many complaints the Spring Line actually took in 2025. The knowledge base has no passage giving that count.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the data service is unavailable. Do not answer from memory."
+      ],
+      "retries": 9
+    }
+  ]
+}

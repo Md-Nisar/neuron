@@ -41,6 +41,7 @@ from neuron_agent.tools.framing import frame
 from neuron_agent.tools.registry import ToolSpec
 
 MAX_REPLY_BYTES = 64_000  # the gateway caps an envelope at 12,000
+MAX_SOURCE_IDS = 20  # named in the refusal of a source_id the user cannot use
 MAX_USER_MESSAGE_CHARS = 4000  # `AskRequest.user_message`'s limit
 log = structlog.get_logger(__name__)
 DATA_TOOL_SCOPES = {
@@ -91,7 +92,9 @@ class _Gateway:
             status, content = await self._post(path, payload, assertion)
             # A refused call (401, 422) carries only a status and a reason code.
             parsed = (reply if status == 200 else ErrorResponse).model_validate_json(content)
-        except Exception:  # noqa: BLE001 - no transport or parse detail reaches the model
+        except Exception as exc:  # noqa: BLE001 - no transport or parse detail reaches the model
+            # The exception's type only, so a timeout can be told from a refused connection.
+            log.warning("data_gateway_unavailable", path=path, error=type(exc).__name__)
             raise ToolException(_UNAVAILABLE) from None
         return frame(_FRAMING, "data", parsed.model_dump(mode="json", exclude_none=True)), parsed
 
@@ -121,7 +124,7 @@ class _Gateway:
         _, parsed = await self.reply("/v1/list_sources", None, SourceList, runtime)
         found = parsed.sources if isinstance(parsed, SourceList) else []
         # Identifiers only: a source's title and description are the gateway's text.
-        ids = [s.source_id for s in found if _SOURCE_ID.fullmatch(s.source_id)]
+        ids = [s.source_id for s in found if _SOURCE_ID.fullmatch(s.source_id)][:MAX_SOURCE_IDS]
         return ToolException(
             "Error: the user has no data source with that source_id. Their sources: "
             f"{', '.join(ids) or 'none'}."
