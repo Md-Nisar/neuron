@@ -726,22 +726,33 @@ def test_without_other_words_the_engine_is_asked_once(user_message: str | None) 
     assert engine.asked == ["precise"]
 
 
-def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_skips_the_step() -> None:
+def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_fails_closed() -> None:
     question = "How many complaints by region?"  # matches a verified query
     vague = ByQuestion({"Regions?": Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))})
     assert _ask_with(vague, "Regions?", question)["status"] == "needs_clarification"
-    # The step only adds a refusal: a failed call or an unreadable reply never blocks an answer.
-    down = ByQuestion({"Regions?": Refusal(ReasonCode.INTERNAL)})
-    assert _ask_with(down, "Regions?", question)["status"] == "ok"
 
     class Failing(FakeEngine):
+        def __init__(self, error: Exception) -> None:
+            super().__init__(ANSWER)
+            self.error = error
+
         def propose(self, question: str, context: Context) -> Proposal | Refusal:
             if question == "Regions?":
-                raise RuntimeError("down")
+                raise self.error
             return ANSWER
 
-    assert _ask_with(Failing(ANSWER), "Regions?", question)["status"] == "ok"
-    assert _ask_with(Failing(ANSWER), "Regions?")["status"] == "ok"
+    # DG-02.12: a failed or unreadable check is an error, never an answer, so a slow or
+    # rate-limited model provider cannot turn the check off, on a verified query neither.
+    unreadable = ByQuestion({"Regions?": Refusal(ReasonCode.INTERNAL)})
+    for engine, reason in (
+        (unreadable, "internal"),
+        (Failing(RuntimeError("down")), "internal"),
+        (Failing(EngineTimeout()), "timeout"),
+    ):
+        for asked in (question, None):
+            reply = _ask_with(engine, "Regions?", *(() if asked is None else (asked,)))
+            assert (reply["status"], reply["reason_code"]) == ("error", reason)
+            assert "result" not in reply
 
 
 def test_without_an_engine_the_words_change_nothing() -> None:

@@ -1255,7 +1255,9 @@ that end without querying the data.
 **DG-02.12, 2026-12-11:** the gateway's model calls for one request share one timeout
 (`engine_timeout_seconds`), and a spent budget answers `error` / `timeout`. Cause found in code
 from DG-02.11's run: `ask` made up to two model calls of 30 s each, retries included, against the
-agent's 60 s wait. **Left:** measure on a new frozen set.
+agent's 60 s wait. From the security review, by the owner's choice: a failed or unreadable check on
+the user's own words is an error, no longer skipped (ADR 0016 addendum). Held-out set `cases-5.json`
+over `acme_audit_calendar.md`, frozen before any run. **Left:** measure on it.
 
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.

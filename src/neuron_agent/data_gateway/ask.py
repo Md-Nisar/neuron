@@ -62,12 +62,19 @@ def on_users_words(
     metric, is still asked back or refused. Only `ambiguous_term` and `out_of_scope` count:
     `not_in_data` may be a term the user's documents define. When the run found passages in the
     user's documents, only `out_of_scope` counts, for the same reason (DG-02.10). It only adds a
-    refusal: a failed or unreadable call is skipped, and the SQL of an answer is never used."""
+    refusal, and the SQL of an answer is never used. A failed or unreadable call is an error,
+    never a skipped check (DG-02.12): otherwise a slow or rate-limited model provider would turn
+    the check off."""
     try:
         first = engine.propose(user_message, context)
-    except Exception as exc:  # noqa: BLE001 - a failed model call skips this step
+    except EngineTimeout:
+        log.warning("data_gateway_engine_failed", error="EngineTimeout")
+        return Status.ERROR, ReasonCode.TIMEOUT, ()
+    except Exception as exc:  # noqa: BLE001 - a failed model call fails closed
         log.warning("data_gateway_engine_failed", error=type(exc).__name__)
-        return None
+        return Status.ERROR, ReasonCode.INTERNAL, ()
+    if isinstance(first, Refusal) and first.reason == ReasonCode.INTERNAL:  # an unreadable reply
+        return Status.ERROR, ReasonCode.INTERNAL, ()
     counted = _ON_DOCUMENTS if passages_found else _ON_USERS_WORDS
     if isinstance(first, Refusal) and first.reason in counted:
         return _REFUSAL_STATUS.get(first.reason, Status.NO_ANSWER), first.reason, first.clarify
