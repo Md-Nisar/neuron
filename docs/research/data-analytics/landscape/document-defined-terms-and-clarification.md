@@ -12,6 +12,8 @@ page and Microsoft's best-practices page. On long arXiv pages the later sections
 summary, and claims resting on them are marked. Vendor accuracy claims are the vendors' own. Product
 names and features change quickly, so check the linked page before relying on a detail.
 
+The full product studies that followed are in [`products/`](products/README.md).
+
 ## The problem in one line
 
 A data agent must ask back when a question is ambiguous. It must not ask back when the ambiguity
