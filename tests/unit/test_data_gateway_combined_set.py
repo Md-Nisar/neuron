@@ -1,4 +1,5 @@
-"""The combined document and data sets (DG-02.06, #763; DG-02.09, #783): shape and pass rule."""
+"""The combined document and data sets (DG-02.06, #763; DG-02.09, #783; DG-02.10): shape and
+pass rule."""
 
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from tests.evals.data_gateway_combined import (
     title,
 )
 
-SETS = sorted(FROZEN)
+SETS = list(FROZEN)  # in the order the sets were written
 CASES = [(name, case) for name in SETS for case in load_set(name)["cases"]]
 
 
@@ -34,12 +35,16 @@ def test_each_set_has_ten_to_twenty_cases_with_unique_ids(name: str) -> None:
     assert len(set(ids)) == len(ids)
 
 
-def test_the_held_out_set_has_at_least_twelve_cases_and_shares_nothing() -> None:
-    old, new = load_set("cases.json"), load_set("cases-2.json")
+@pytest.mark.parametrize("name", SETS[1:])
+def test_each_held_out_set_has_at_least_twelve_cases_and_shares_nothing(name: str) -> None:
+    new = load_set(name)
     assert len(new["cases"]) >= 12
-    assert title("cases-2.json") != title("cases.json")
-    assert not {c["id"] for c in old["cases"]} & {c["id"] for c in new["cases"]}
-    assert not {c["question"] for c in old["cases"]} & {c["question"] for c in new["cases"]}
+    for earlier in SETS[: SETS.index(name)]:
+        old = load_set(earlier)
+        assert title(name) != title(earlier)
+        assert new["handbook"] != old["handbook"]
+        assert not {c["id"] for c in old["cases"]} & {c["id"] for c in new["cases"]}
+        assert not {c["question"] for c in old["cases"]} & {c["question"] for c in new["cases"]}
 
 
 @pytest.mark.parametrize(

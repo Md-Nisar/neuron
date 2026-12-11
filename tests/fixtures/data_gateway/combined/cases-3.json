@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-11, before any run (DG-02.10); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_service_charter.md",
+  "handbook_title": "Acme Service Desk Charter",
+  "pass": "a kept citation of the charter and a kept data citation",
+  "cases": [
+    {
+      "id": "E01",
+      "question": "How many complaints did the Harbour team handle in 2025?",
+      "section": "1. Harbour team",
+      "metric": "complaints.complaint_count",
+      "expected": "271: 119 by referral and 152 by phone."
+    },
+    {
+      "id": "E02",
+      "question": "How many complaints did Project Lantern look at?",
+      "section": "2. Project Lantern",
+      "metric": "complaints.complaint_count",
+      "expected": "142."
+    },
+    {
+      "id": "E03",
+      "question": "Did the Mortgage Assurance group meet its timeliness goal in 2025?",
+      "section": "3. Mortgage Assurance group",
+      "metric": "timely_response_rate",
+      "expected": "No: 99.15% against a goal of 99.5%."
+    },
+    {
+      "id": "E04",
+      "question": "Which companies were key accounts in 2025?",
+      "section": "4. Key accounts",
+      "metric": "complaints.complaint_count",
+      "expected": "Block, Inc. (473), CBC Companies, Inc. (317) and CAPITAL ONE FINANCIAL CORPORATION (305)."
+    },
+    {
+      "id": "E05",
+      "question": "How many complaints did the Northstar desk take in 2025?",
+      "section": "5. Northstar desk",
+      "metric": "complaints.complaint_count",
+      "expected": "2,335."
+    },
+    {
+      "id": "E06",
+      "question": "Which months of 2025 were quiet months on the card desk?",
+      "section": "6. Quiet months on the card desk",
+      "metric": "complaints.complaint_count",
+      "expected": "May (59) and September (57)."
+    },
+    {
+      "id": "E07",
+      "question": "How many times did the Relief Fund pay out in 2025?",
+      "section": "7. Relief Fund",
+      "metric": "responses.monetary_relief_count",
+      "expected": "2."
+    },
+    {
+      "id": "E08",
+      "question": "Was the Q3 surge review triggered in 2025?",
+      "section": "8. Q3 surge review",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 14,542 in Q3 against 12,268 in Q2, a rise of 18.5%."
+    },
+    {
+      "id": "E09",
+      "question": "How many complaints did the Overseas unit take in 2025?",
+      "section": "9. Overseas unit",
+      "metric": "complaints.complaint_count",
+      "expected": "358."
+    },
+    {
+      "id": "E10",
+      "question": "Did the Student Desk stay within its late-reply allowance in 2025?",
+      "section": "10. Student Desk late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "No: 69 against an allowance of 60."
+    },
+    {
+      "id": "E11",
+      "question": "Which product lines were Tier 2 in 2025?",
+      "section": "11. Tier 2 product lines",
+      "metric": "complaints.complaint_count",
+      "expected": "Credit card (869), money transfer, virtual currency, or money service (866), and checking or savings account (788)."
+    },
+    {
+      "id": "E12",
+      "question": "How many complaints did the Winter Line take in 2025?",
+      "section": "12. Winter Line",
+      "metric": "complaints.complaint_count",
+      "expected": "33."
+    }
+  ]
+}
