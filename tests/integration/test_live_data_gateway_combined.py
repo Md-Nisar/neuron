@@ -30,6 +30,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import anyio
 import psycopg
 import pytest
 from pydantic import SecretStr
@@ -58,7 +59,7 @@ from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.engine import Baseline, OpenAICompatible
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.errors.base import AgentStepLimitError
+from neuron_agent.errors.base import AgentStepLimitError, AppError
 from neuron_agent.evaluation import (
     DEFAULT_MAX_REQUESTS_PER_MINUTE,
     RequestThrottle,
@@ -75,6 +76,8 @@ from neuron_agent.services.agent_service import AgentService
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 ACME = Path(__file__).resolve().parents[2] / "deploy" / "acme"
+# A case whose run fails retryably (a provider rate limit) is asked again, as in DG-02.08.
+ATTEMPTS, PAUSE = 5, 60.0
 KNOWLEDGE = {"tools:list_knowledge_bases", "tools:search_knowledge", "tools:get_document_excerpt"}
 
 
@@ -234,15 +237,27 @@ async def test_combined_answers_cite_the_handbook_and_the_data(
 
 
 async def _ask(service: AgentService, principal: Principal, case: dict[str, str]) -> dict[str, Any]:
-    row: dict[str, Any] = {"id": case["id"], "passed": False, "error": None}
-    try:
-        reply = await service.invoke(AgentRequest(message=case["question"]), principal=principal)
-    except AgentStepLimitError:  # a miss, as in the live knowledge evaluation
-        row["stopped"] = "step_limit"
-        return row
-    except Exception as exc:  # noqa: BLE001 - recorded; the run is then inconclusive
-        row["error"] = type(exc).__name__
-        return row
+    row: dict[str, Any] = {"id": case["id"], "passed": False, "error": None, "attempts": 0}
+    while True:
+        row["attempts"] += 1
+        try:
+            reply = await service.invoke(
+                AgentRequest(message=case["question"]), principal=principal
+            )
+        except AgentStepLimitError:  # a miss, as in the live knowledge evaluation
+            row["stopped"] = "step_limit"
+            return row
+        except AppError as exc:
+            # A free-tier rate limit fails the whole run: ask the case again after a pause.
+            if exc.context.retryable and row["attempts"] < ATTEMPTS:
+                await anyio.sleep(PAUSE)
+                continue
+            row["error"] = type(exc).__name__
+            return row
+        except Exception as exc:  # noqa: BLE001 - recorded; the run is then inconclusive
+            row["error"] = type(exc).__name__
+            return row
+        break
     assert isinstance(reply, AgentResponse)
     stamp = reply.model_dump(mode="json")
     row.update(
