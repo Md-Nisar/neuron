@@ -52,7 +52,6 @@ from tests.evals.data_gateway_combined import (
     report,
     title,
 )
-from tests.evals.test_data_gateway_b8 import _retrying
 from tests.unit.test_mcp_client import serve
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
@@ -150,14 +149,14 @@ def _gateway(database_and_password: tuple[str, str], settings: DataGatewaySettin
     source = _source(database)
     key = settings.engine_api_key()
     assert key is not None and settings.engine_base_url and settings.engine_model
+    # As deployed: the client's own retries within its timeout, and no harness retries on top,
+    # which held an `ask` for minutes past the agent's wait (DG-02.12).
     engine = Baseline(
-        _retrying(
-            OpenAICompatible(
-                base_url=settings.engine_base_url,
-                model=settings.engine_model,
-                api_key=key.get_secret_value(),
-                timeout=settings.engine_timeout_seconds,
-            )
+        OpenAICompatible(
+            base_url=settings.engine_base_url,
+            model=settings.engine_model,
+            api_key=key.get_secret_value(),
+            timeout=settings.engine_timeout_seconds,
         )
     )
     executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
