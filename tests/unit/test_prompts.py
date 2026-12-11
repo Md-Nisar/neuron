@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (8, "f82763392eb079fe856bd93a86f0413926734468cd8520c683537345bd56c766")
+_PINNED = (9, "ae6af22123a1345afa15bd8056eb7fe6234d29d3948f06928761fcee10eeaf3f")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:
@@ -45,4 +45,14 @@ def test_the_prompt_asks_to_pass_the_users_own_words_to_data_ask() -> None:
     # the gateway answered what it would have clarified or refused (DG-02.02).
     prompt = load_prompt("system/main.md")
     assert "Give `data_ask` the user's question in their own words" in prompt
-    assert "do not add a filter, period, value or measure the user did not give" in prompt
+    # Version 9 (DG-02.09, #783): a found passage may give the period or group to ask about.
+    assert "do not add a filter, period, value or measure that neither the user nor a" in prompt
+
+
+def test_the_prompt_asks_to_query_the_data_for_a_figure_a_passage_needs() -> None:
+    # Version 9 (DG-02.09, #783): in DG-02.07, 8 of 12 combined answers said the documents lack
+    # a figure, or promised to query, without calling a data tool.
+    prompt = load_prompt("system/main.md")
+    assert "sets a rule that needs a figure from the data" in prompt
+    assert "Do not tell the user their documents lack a figure the data tools can give" in prompt
+    assert "never end your answer on a promise to query" in prompt

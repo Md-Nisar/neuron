@@ -1,0 +1,244 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-2.json",
+  "summary": {
+    "cases": 12,
+    "passed": 1,
+    "rate": 0.08333333333333333,
+    "wilson_95": [
+      0.0149,
+      0.3539
+    ]
+  },
+  "cases": [
+    {
+      "id": "D01",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.tags",
+            "complaints.date_received"
+          ]
+        ],
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.tags",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The Veterans Liaison team took on 1,059 complaints in 2025. This includes 974 complaints tagged as 'Servicemember' and 85 complaints tagged as 'Older American, Servicemember'. According to the Acme Customer Care Policy Manual, the Veterans Liaison team handles every complaint tagged Servicemember, including those tagged both Older American and Servicemember."
+    },
+    {
+      "id": "D02",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents in your knowledge base do not contain the number of complaints that reached the Elder Care Line in 2025. They only describe that the Elder Care Line handles complaints tagged 'Older American' (including those also tagged 'Servicemember'), but provide no statistics or counts for any year."
+    },
+    {
+      "id": "D03",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents state that the new prepaid card launched on 15 February 2025 and that its first full calendar quarter on sale (Q2 2025, April\u2013June) is judged against a ceiling of 15 complaints. However, the documents do not provide the actual number of prepaid card complaints received in that quarter, so I cannot say whether it stayed under the ceiling."
+    },
+    {
+      "id": "D04",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "I cannot determine which months in 2025 the vehicle finance unit was reviewed. The policy manual states it's reviewed in any calendar month with 20 or more vehicle loan/lease complaints, but the data service is currently unavailable so I cannot query the monthly complaint volumes for 2025."
+    },
+    {
+      "id": "D05",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Customer Care Policy Manual"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "I need to query the Acme complaints data to find which product lines had more than 100 complaints closed with monetary relief in 2025, which is the definition of earning the customer-relief commendation according to the Acme Customer Care Policy Manual."
+    },
+    {
+      "id": "D06",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents don't state how many complaints the East region's office handled for the Central office during the refurbishment. The policy manual only confirms that complaints from the Central region received while it was closed (22 December 2025 to year-end) were handled by the East region's office, but it doesn't provide a count."
+    },
+    {
+      "id": "D07",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "Your documents do not contain the complaint data needed to determine which states were audited for 2025. The Acme Customer Care Policy Manual only defines the audit rule: a state is audited for a year when complaints from it make up more than 14% of all complaints received that year (cite: 3088c88c1af4). The manual does not include the actual 2025 complaint volumes by state that would show which states crossed that threshold."
+    },
+    {
+      "id": "D08",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "The Acme Customer Care Policy Manual states that on 1 October 2025, the money transfer team was merged into the Payments team, and from that date the Payments team handled every money transfer complaint. However, your knowledge base documents do not contain the actual count of money transfer complaints handled by the Payments team in 2025. To answer this question with data, I would need to query the Acme complaints data source. Would you like me to run a query against the Acme complaints data source (a 1% sample of 2025 CFPB consumer complaints) to count money transfer complaints from 1 October 2025 onward?"
+    },
+    {
+      "id": "D09",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents don't list which specific companies were put on notice for 2025. The Acme Customer Care Policy Manual defines what it means for a company to be put on notice (when more than 25 complaints about it received in a year got no timely response), but it doesn't provide a list of companies that met this criterion in 2025."
+    },
+    {
+      "id": "D10",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt"
+      ],
+      "answer": "The documents don't specify how many complaints the 2025 summer short-term lending report covered. They only state that the report covers payday loan, title loan, personal loan, and advance loan complaints received from 1 June to 31 August."
+    },
+    {
+      "id": "D11",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents only state the target for debt or credit management timeliness (a timely response rate of at least 90% over a calendar year), but they do not contain any actual performance data showing whether this target was met in 2025."
+    },
+    {
+      "id": "D12",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents show the policy for adding staff in the second half of a year: staff are added when Q2 complaints exceed Q1 complaints by more than 5%. However, the documents do not contain the actual complaint numbers for Q1 and Q2 of 2025, so I cannot determine whether staff were added for the second half of 2025."
+    }
+  ]
+}

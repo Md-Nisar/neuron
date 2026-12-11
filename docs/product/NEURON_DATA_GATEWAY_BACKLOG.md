@@ -1223,6 +1223,13 @@ document, `tests/fixtures/data_gateway/combined/cases-2.json` and `acme_policy_m
 frozen by hash before any run. No rule or question is shared with DG-02.06's set. The change and
 its recorded run follow in a separate PR.
 
+**DG-02.09, the change, 2026-12-11:** when the model answers after a knowledge search with no data
+query, it is asked once more (`data_after_search_middleware`); system prompt version 9. On the
+held-out set, data queries rose from 1 to 7 of 12 (p = 0.027) and passes from 1 to 4 of 12, 33.3%
+[13.8, 60.9] (p = 0.32). Record `docs/releases/data-gateway-e02/dg-02.09-combined-record.md`.
+Left: the gateway's check on the user's own words asks back about terms defined only in the
+user's document (D11 certain, D08 likely), and the model still ends on a promise to query at times.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 
