@@ -400,16 +400,27 @@ def words() -> Iterator[tuple[str, WordsEngine]]:
         yield url.removesuffix("/mcp"), engine
 
 
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("data_ask", {"question": PRECISE}),
+        # Set 2 of DG-02.08: the vague cases still answered all went to this tool.
+        ("data_query_metric", {"metric": "complaints.complaint_count"}),
+    ],
+)
 async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
-    words: tuple[str, WordsEngine], monkeypatch: pytest.MonkeyPatch
+    words: tuple[str, WordsEngine],
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    args: dict[str, Any],
 ) -> None:
-    # DG-02.02: the agent rewrote vague questions before `data_ask`, so the gateway answered
-    # what it would have asked back. The user's own message now reaches the engine from the
-    # run's state, whatever question the model wrote.
+    # DG-02.02: the agent rewrote vague questions before calling a data tool, so the gateway
+    # answered what it would have asked back. The user's own message now reaches the engine
+    # from the run's state, whatever the model wrote.
     url, engine = words
     model = _model(
         monkeypatch,
-        _call("data_ask", source_id="acme", question=PRECISE),
+        _call(name, source_id="acme", **args),
         AIMessage(content="Which measure do you mean?"),
     )
     settings = _settings(url)
@@ -423,29 +434,6 @@ async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
     (tool_result,) = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
     assert _payload(str(tool_result.content))["status"] == "needs_clarification"
     assert engine.seen == [VAGUE]  # decided on the user's words; the rewrite never answered
-
-
-async def test_a_vague_question_turned_into_a_metric_is_still_clarified(
-    words: tuple[str, WordsEngine], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Set 2 of DG-02.08: the vague cases still answered all went to `data_query_metric`.
-    url, engine = words
-    model = _model(
-        monkeypatch,
-        _call("data_query_metric", source_id="acme", metric="complaints.complaint_count"),
-        AIMessage(content="Which measure do you mean?"),
-    )
-    settings = _settings(url)
-    registry = ToolRegistry([*builtin_registry(), *data_specs(settings)])
-    graph = main_graph.build_graph(settings, checkpointer=InMemorySaver(), registry=registry)
-    await graph.ainvoke(
-        {"messages": [HumanMessage(content=VAGUE)]},
-        {"configurable": {"thread_id": str(uuid.uuid4())}},
-        context=_context(),
-    )
-    (tool_result,) = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
-    assert _payload(str(tool_result.content))["status"] == "needs_clarification"
-    assert engine.seen == [VAGUE]
 
 
 @pytest.mark.parametrize(
