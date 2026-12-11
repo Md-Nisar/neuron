@@ -29,10 +29,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 import anyio
 import psycopg
 import pytest
+from langchain_core.tools import base as tool_base
 from pydantic import SecretStr
 from structlog.testing import capture_logs
 from test_postgres_acme import acme  # noqa: F401 - the shared fixture
@@ -239,8 +241,16 @@ async def test_combined_answers_cite_the_handbook_and_the_data(
 
 async def _ask(service: AgentService, principal: Principal, case: dict[str, str]) -> dict[str, Any]:
     """One case, with what its attempts did beside the answer: each data call's reply from the
-    gateway's audit, each tool that answered with an error, and the provider's retries."""
-    with capture_logs() as logs:
+    gateway's audit, each tool that answered with an error and what it said, and the
+    provider's retries."""
+    said: list[str] = []
+    handle = tool_base._handle_tool_error
+
+    def _said(exc: Any, *, flag: Any) -> str:
+        said.append(text := handle(exc, flag=flag))
+        return text
+
+    with capture_logs() as logs, mock.patch.object(tool_base, "_handle_tool_error", _said):
         row = await _attempt(service, principal, case)
     row.update(
         gateway=[
@@ -251,6 +261,7 @@ async def _ask(service: AgentService, principal: Principal, case: dict[str, str]
         tool_errors=[
             log["tool_name"] for log in logs if log.get("event") == "tool_call_returned_error"
         ],
+        tool_error_texts=[text[:120] for text in said],
         retries=sum(log.get("event") == "provider_call_retry_candidate" for log in logs),
     )
     return row

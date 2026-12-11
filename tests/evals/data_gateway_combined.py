@@ -6,8 +6,8 @@ citation of that document and a data citation: both validated by the server, as 
 `data_citations` on the answer. Pure: it reads a recorded answer, never a model.
 
 `APP_DATA_GATEWAY_COMBINED_SET` picks the set (default `cases.json`, DG-02.06's). Each set and
-its document are frozen by hash: `cases-2.json` (DG-02.09, #783) and `cases-3.json` (DG-02.10)
-were merged before any run.
+its document are frozen by hash: `cases-2.json` (DG-02.09, #783), `cases-3.json` (DG-02.10)
+and `cases-4.json` (DG-02.11) were merged before any run.
 """
 
 from __future__ import annotations
@@ -39,6 +39,10 @@ FROZEN = {
     "cases-3.json": (
         "571c33d5cd7167ceca26f09e5c1337cbf37335de9bead0132b1c0567be3bb574",
         "debea91b9a4269558e28675f60024fbe2f30fa49fbb268f8f1b12db21e4ee1fe",
+    ),
+    "cases-4.json": (
+        "3d460ec4b945c2356417e25647bf1737aad93d436223fdd2edf08d09dbb4847b",
+        "78d5c8502d73bf9918f042b3ebaa77c36eade6a55cc70a2aa3da1e985c17356a",
     ),
 }
 

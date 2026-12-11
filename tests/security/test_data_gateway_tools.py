@@ -161,16 +161,14 @@ async def test_a_refusal_reaches_the_model_framed_with_its_reason_and_no_number(
 async def test_without_the_data_scope_the_gateway_refuses_and_without_a_user_nothing_is_sent(
     gateway_url: str,
 ) -> None:
-    reply = _payload(
-        await _invoke(
-            gateway_url,
-            "data_ask",
-            _context(PERMISSIONS - {"data:source.acme"}),
-            source_id="acme",
-            question="q",
-        )
+    text = await _invoke(
+        gateway_url,
+        "data_ask",
+        _context(PERMISSIONS - {"data:source.acme"}),
+        source_id="acme",
+        question="q",
     )
-    assert (reply["status"], reply["reason_code"]) == ("denied", "source_forbidden")
+    assert text == "Error: the user has no data source with that source_id. Their sources: none."
     text = await _invoke(
         gateway_url, "data_ask", _context(signed_in=False), source_id="acme", question="q"
     )
@@ -178,8 +176,28 @@ async def test_without_the_data_scope_the_gateway_refuses_and_without_a_user_not
 
 
 async def test_arguments_the_gateway_would_refuse_are_refused_unsent() -> None:
-    text = await _invoke("http://127.0.0.1:9", "data_ask", source_id="Acme; DROP", question="q")
+    text = await _invoke(
+        "http://127.0.0.1:9", "data_query_metric", source_id="acme", metric="Count; DROP"
+    )
     assert text.startswith("Error: invalid arguments")
+
+
+@pytest.mark.parametrize("source_id", ["acme_complaints", "Acme Complaints"])
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("data_ask", {"question": "How many complaints?"}),
+        ("data_search_semantics", {"query": "complaints"}),
+        ("data_query_metric", {"metric": "complaint_count"}),
+    ],
+)
+async def test_a_source_id_the_user_cannot_use_is_refused_with_the_ones_they_can(
+    gateway_url: str, source_id: str, name: str, args: dict[str, Any]
+) -> None:
+    # Seen live (DG-02.10): the model guessed a source id, was refused, and told the user the
+    # data service was unavailable.
+    text = await _invoke(gateway_url, name, source_id=source_id, **args)
+    assert text == "Error: the user has no data source with that source_id. Their sources: acme."
 
 
 def test_each_tool_offers_the_model_exactly_the_gateways_limits() -> None:

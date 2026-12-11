@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-11, before any run (DG-02.11); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_review_guide.md",
+  "handbook_title": "Acme Complaint Review Guide",
+  "pass": "a kept citation of the guide and a kept data citation",
+  "cases": [
+    {
+      "id": "F01",
+      "question": "How many complaints did the Lighthouse team handle in 2025?",
+      "section": "1. Lighthouse team",
+      "metric": "complaints.complaint_count",
+      "expected": "73."
+    },
+    {
+      "id": "F02",
+      "question": "How many complaints did Project Kestrel look at?",
+      "section": "2. Project Kestrel",
+      "metric": "complaints.complaint_count",
+      "expected": "102."
+    },
+    {
+      "id": "F03",
+      "question": "Did the Credit Reporting Standards board meet its timeliness goal in 2025?",
+      "section": "3. Credit Reporting Standards board",
+      "metric": "timely_response_rate",
+      "expected": "Yes: 99.91% against a goal of 99.9%."
+    },
+    {
+      "id": "F04",
+      "question": "Which companies were bureau-scale in 2025?",
+      "section": "4. Bureau-scale companies",
+      "metric": "complaints.complaint_count",
+      "expected": "EQUIFAX, INC. (16,913), TRANSUNION INTERMEDIATE HOLDINGS, INC. (15,980) and Experian Information Solutions Inc. (13,856)."
+    },
+    {
+      "id": "F05",
+      "question": "How many complaints did the Granite desk take in 2025?",
+      "section": "5. Granite desk",
+      "metric": "complaints.complaint_count",
+      "expected": "14."
+    },
+    {
+      "id": "F06",
+      "question": "Which months of 2025 were busy months on the collections desk?",
+      "section": "6. Busy months on the collections desk",
+      "metric": "complaints.complaint_count",
+      "expected": "September (274), December (271) and November (270)."
+    },
+    {
+      "id": "F07",
+      "question": "How many times did the Card Goodwill scheme pay out in 2025?",
+      "section": "7. Card Goodwill scheme",
+      "metric": "responses.monetary_relief_count",
+      "expected": "116."
+    },
+    {
+      "id": "F08",
+      "question": "Did the second-half staffing trigger fire in 2025?",
+      "section": "8. Second-half staffing trigger",
+      "metric": "complaints.complaint_count",
+      "expected": "No: 30,002 from July to December against 24,374 from January to June, a rise of 23.1%."
+    },
+    {
+      "id": "F09",
+      "question": "How many complaints did the Lone Star desk take in 2025?",
+      "section": "9. Lone Star desk",
+      "metric": "complaints.complaint_count",
+      "expected": "7,943."
+    },
+    {
+      "id": "F10",
+      "question": "Did the Debt Advice desk stay within its late-reply allowance in 2025?",
+      "section": "10. Debt Advice late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "Yes: 7 against an allowance of 10."
+    },
+    {
+      "id": "F11",
+      "question": "Which product lines were niche in 2025?",
+      "section": "11. Niche product lines",
+      "metric": "complaints.complaint_count",
+      "expected": "Debt or credit management (46), prepaid card (69) and payday loan, title loan, personal loan, or advance loan (125)."
+    },
+    {
+      "id": "F12",
+      "question": "How many complaints did the Spring Line take in 2025?",
+      "section": "12. Spring Line",
+      "metric": "complaints.complaint_count",
+      "expected": "68."
+    }
+  ]
+}
