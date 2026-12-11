@@ -19,7 +19,9 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
@@ -274,6 +276,30 @@ _MAX_PAUSE = 8.0
 _MIN_ATTEMPT = 5.0
 
 
+class EngineTimeout(Exception):  # noqa: N818 - named for what the reply says: `timeout`
+    """The request's time for model calls is spent."""
+
+
+@dataclass
+class _Budget:
+    deadline: float | None = None  # set by the request's first model call, on its engine's clock
+
+
+_BUDGET: ContextVar[_Budget | None] = ContextVar("data_gateway_engine_budget", default=None)
+
+
+@contextmanager
+def one_budget() -> Iterator[None]:
+    """Every model call inside shares one deadline: the engine's timeout from the first call
+    (DG-02.12). A request that makes several calls, such as `ask` checking the user's own words
+    and then proposing, so answers within one timeout rather than outlasting its client's wait."""
+    token = _BUDGET.set(_Budget())
+    try:
+        yield
+    finally:
+        _BUDGET.reset(token)
+
+
 class OpenAICompatible:
     """`complete` over an OpenAI-compatible chat endpoint (Neuron's provider, set for the gateway
     in its own settings), at temperature 0.
@@ -300,9 +326,20 @@ class OpenAICompatible:
         self._sleep, self._clock = sleep, clock
 
     def __call__(self, prompt: str) -> str:
-        from openai import APIConnectionError, InternalServerError, RateLimitError
+        from openai import (
+            APIConnectionError,
+            APITimeoutError,
+            InternalServerError,
+            RateLimitError,
+        )
 
         deadline = self._clock() + self._timeout
+        if (budget := _BUDGET.get()) is not None:
+            if budget.deadline is None:
+                budget.deadline = deadline
+            elif budget.deadline - self._clock() < _MIN_ATTEMPT:
+                raise EngineTimeout
+            deadline = budget.deadline
         attempt = 0
         while True:
             try:
@@ -316,9 +353,11 @@ class OpenAICompatible:
                 )
             # A timed-out attempt (APITimeoutError is an APIConnectionError) used the time left,
             # so the deadline check below re-raises it.
-            except (RateLimitError, InternalServerError, APIConnectionError):
+            except (RateLimitError, InternalServerError, APIConnectionError) as exc:
                 pause = min(2.0**attempt, _MAX_PAUSE)
                 if self._clock() + pause + _MIN_ATTEMPT > deadline:
+                    if isinstance(exc, APITimeoutError):
+                        raise EngineTimeout from exc
                     raise
                 self._sleep(pause)
                 attempt += 1

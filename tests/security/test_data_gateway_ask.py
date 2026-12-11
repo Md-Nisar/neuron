@@ -15,6 +15,7 @@ from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status, T
 from neuron_agent.data_gateway.engine import (
     Baseline,
     Context,
+    EngineTimeout,
     NamedValue,
     Proposal,
     Refusal,
@@ -163,6 +164,46 @@ def test_sql_the_validator_refuses_never_runs(sql: str) -> None:
 def test_a_failed_run_is_an_error(error: Exception, reason: ReasonCode) -> None:
     body, _ = _ask(FakeEngine(Proposal(SQL, (), ())), FakeExecutor(lambda sql: error))
     assert (body["status"], body["reason_code"]) == ("error", reason)
+
+
+def test_spent_model_time_is_a_timeout_not_an_internal_error() -> None:
+    # DG-02.12: the reply says why, so the agent need not call the service unavailable.
+    body, _ = _ask(FakeEngine(EngineTimeout()), FakeExecutor(_by_region))
+    assert (body["status"], body["reason_code"]) == ("error", "timeout")
+
+
+def test_the_routes_give_each_request_one_budget_for_its_model_calls() -> None:
+    from fastapi.testclient import TestClient
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
+
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+    from neuron_agent.data_gateway import engine as engines
+    from neuron_agent.data_gateway.app import create_app
+    from neuron_agent.data_gateway.auth import Verifier
+
+    budgets: list[object] = []
+
+    class Watching(FakeEngine):
+        def propose(self, question: str, context: Context) -> Proposal | Refusal:
+            budgets.append(engines._BUDGET.get())
+            return super().propose(question, context)
+
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(_by_region)},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=Watching(Refusal(ReasonCode.NOT_IN_DATA)),
+    )
+    client = TestClient(app)
+    for question in ("Which states complain most?", "Which states?"):
+        body = {"source_id": "acme", "question": question, "user_message": "Which states?"}
+        client.post("/v1/ask", json=body, headers=headers(user(ROLE)))
+    # One budget per request, shared by the check on the user's words and the proposal.
+    assert len(budgets) == 3
+    assert budgets[0] is budgets[1] is not None
+    assert budgets[2] is not None and budgets[2] is not budgets[0]
 
 
 def test_a_failing_engine_is_an_error_not_a_crash() -> None:

@@ -28,7 +28,7 @@ import structlog
 from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
-from neuron_agent.data_gateway.engine import T4, Context, Engine, Refusal
+from neuron_agent.data_gateway.engine import T4, Context, Engine, EngineTimeout, Refusal
 from neuron_agent.data_gateway.executor import (
     ExecutionFailed,
     ExecutionTimeout,
@@ -175,6 +175,8 @@ def ask(
 
     try:
         decision = engine.propose(request.question, context)
+    except EngineTimeout:
+        return refused(Status.ERROR, ReasonCode.TIMEOUT)
     except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash
         log.warning("data_gateway_engine_failed", error=type(exc).__name__)  # a message may echo
         decision = Refusal(ReasonCode.INTERNAL)

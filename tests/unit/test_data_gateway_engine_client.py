@@ -8,7 +8,7 @@ import httpx
 import openai
 import pytest
 
-from neuron_agent.data_gateway.engine import OpenAICompatible
+from neuron_agent.data_gateway.engine import EngineTimeout, OpenAICompatible, one_budget
 
 _REQUEST = httpx.Request("POST", "https://models.test/v1/chat/completions")
 
@@ -102,3 +102,44 @@ def test_other_errors_fail_at_once(kind: type[openai.APIStatusError], code: int)
     with pytest.raises(kind):
         engine("q")
     assert pauses == []
+
+
+def test_one_requests_model_calls_share_one_timeout() -> None:
+    """DG-02.12: `ask` checks the user's own words, then proposes. Each call had its own 30 s,
+    so a rate-limited request outlasted the agent's 60 s wait and was reported unavailable."""
+    engine, client, _ = _engine(["first", "second"], timeout=30.0)
+
+    with one_budget():
+        assert engine("q") == "first"
+        client.clock[0] += 20.0  # e.g. the value check's lookups
+        assert engine("q") == "second"
+    # The second call gets what is left of the request's 30 s, not 30 s of its own.
+    assert client.timeouts == [30.0, 9.0]
+
+
+def test_a_spent_budget_refuses_the_next_call_as_a_timeout_unsent() -> None:
+    engine, client, _ = _engine(["first", "never"], timeout=30.0)
+
+    with one_budget():
+        engine("q")
+        client.clock[0] += 26.0  # under 5 s left: no attempt fits
+        with pytest.raises(EngineTimeout):
+            engine("q")
+    assert client.outcomes == ["never"]
+
+
+def test_an_attempt_timing_out_at_the_deadline_is_a_timeout() -> None:
+    timed_out = openai.APITimeoutError(request=_REQUEST)
+    engine, _, _ = _engine([timed_out] * 10, timeout=30.0)
+
+    with pytest.raises(EngineTimeout):
+        engine("q")
+
+
+def test_without_a_budget_each_call_keeps_its_own_timeout() -> None:
+    engine, client, _ = _engine(["first", "second"], timeout=30.0)
+
+    engine("q")
+    client.clock[0] += 20.0
+    engine("q")
+    assert client.timeouts == [30.0, 30.0]

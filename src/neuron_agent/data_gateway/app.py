@@ -42,7 +42,7 @@ from neuron_agent.data_gateway.contract import (
     SourceList,
     Status,
 )
-from neuron_agent.data_gateway.engine import T4, Baseline, Engine, OpenAICompatible
+from neuron_agent.data_gateway.engine import T4, Baseline, Engine, OpenAICompatible, one_budget
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.query_metric import query_metric as metric
 from neuron_agent.data_gateway.semantic import SemanticStore
@@ -410,16 +410,17 @@ def create_app(
                 reason_code=ReasonCode.FEATURE_DISABLED,
                 source_id=request.source_id,
             )
-        envelope = answer(
-            request,
-            role=role,
-            source=sources[request.source_id],
-            engine=engines.get(request.source_id),
-            executor=executor,
-            store=semantic.get(request.source_id),
-            record=record,
-            verified=verified.get(request.source_id, ()),
-        )
+        with one_budget():  # one timeout for all of the request's model calls (DG-02.12)
+            envelope = answer(
+                request,
+                role=role,
+                source=sources[request.source_id],
+                engine=engines.get(request.source_id),
+                executor=executor,
+                store=semantic.get(request.source_id),
+                record=record,
+                verified=verified.get(request.source_id, ()),
+            )
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope
 
@@ -434,15 +435,16 @@ def create_app(
                 reason_code=ReasonCode.FEATURE_DISABLED,
                 source_id=request.source_id,
             )
-        envelope = metric(
-            request,
-            role=role,
-            source=sources[request.source_id],
-            executor=executor,
-            store=store,
-            record=record,
-            engine=engines.get(request.source_id),
-        )
+        with one_budget():
+            envelope = metric(
+                request,
+                role=role,
+                source=sources[request.source_id],
+                executor=executor,
+                store=store,
+                record=record,
+                engine=engines.get(request.source_id),
+            )
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope
 

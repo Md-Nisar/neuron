@@ -1252,6 +1252,11 @@ on `main` (p = 1.0); no effect shown. **Left:** the tool's "unavailable" replies
 gateway client's timeout under the free tier's rate limit; the new log will tell), and answers
 that end without querying the data.
 
+**DG-02.12, 2026-12-11:** the gateway's model calls for one request share one timeout
+(`engine_timeout_seconds`), and a spent budget answers `error` / `timeout`. Cause found in code
+from DG-02.11's run: `ask` made up to two model calls of 30 s each, retries included, against the
+agent's 60 s wait. **Left:** measure on a new frozen set.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

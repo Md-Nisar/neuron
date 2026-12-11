@@ -68,7 +68,8 @@ class DataGatewaySettings(BaseSettings):
     # source login can take). Staging and production refuse to start without all three.
     audit_dsn: str | None = None
     # The `baseline` engine behind `ask` (DG-01.09): an OpenAI-compatible endpoint and model. Its
-    # key is the secret file `_engine_api_key`. Without all three, `ask` answers `disabled`.
+    # key is the secret file `_engine_api_key`. Without all three, `ask` answers `disabled`. The
+    # timeout covers all of one request's model calls together (DG-02.12).
     engine_base_url: str | None = None
     engine_model: str | None = None
     engine_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
