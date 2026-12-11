@@ -120,6 +120,18 @@ describe("the knowledge picker", () => {
     expect(await toggle()).toHaveTextContent("All knowledge");
   });
 
+  it("loads the list again when it is opened, not when it is closed", async () => {
+    const { fetch, user } = setup([jsonResponse(200, { bases: [kb(1)] })]);
+    await user.click(await toggle());
+    await screen.findByRole("checkbox", { name: "Base 1" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    await user.click(await toggle());
+    await act(() => Promise.resolve());
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("drops a base deleted on another screen before the next question, unopened", async () => {
     const { changes, revisit } = setup(
       [jsonResponse(200, { bases: [kb(1), kb(2)] }), jsonResponse(200, { bases: [kb(1)] })],

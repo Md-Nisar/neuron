@@ -228,6 +228,24 @@ class TestFormats:
 # --- the hosted build ships the policy for its own origins (audit L-05) ---------------------
 
 
+def test_the_local_nginx_compresses_and_caches_by_the_same_rules() -> None:
+    """The local stack's nginx serves the bundle compressed, with the hosted cache rules, and
+    sets every header at server level, so no location silently drops the CSP."""
+    text = (WEB / "nginx.conf").read_text(encoding="utf-8")
+    rules = dict(re.findall(r'^\s+(\S+) "([^"]+)";$', text, re.MULTILINE))
+
+    assert rules == {
+        "~^/assets/": web_headers.CACHE_RULES[web_headers.ASSETS],
+        "default": web_headers.CACHE_RULES[web_headers.INDEX_HTML],
+    }
+    assert re.search(r"^\s+gzip on;$", text, re.MULTILINE)
+    assert "application/javascript" in text
+    assert "text/css" in text
+    assert "add_header Cache-Control $cache_control always;" in text
+    for location in re.findall(r"location [^{]+\{(.*?)\}", text, re.DOTALL):
+        assert "add_header" not in location
+
+
 def test_no_hand_written_headers_file_ships_with_every_build() -> None:
     """Vite copies `public/` into every build, so a fixed `_headers` would carry origins that
     are not the deployment's (it once hardcoded loopback) and bypass this generator."""
