@@ -262,6 +262,11 @@ async def _ask(service: AgentService, principal: Principal, case: dict[str, str]
             log["tool_name"] for log in logs if log.get("event") == "tool_call_returned_error"
         ],
         tool_error_texts=[text[:120] for text in said],
+        unavailable=[
+            [log["path"], log["error"]]
+            for log in logs
+            if log.get("event") == "data_gateway_unavailable"
+        ],
         retries=sum(log.get("event") == "provider_call_retry_candidate" for log in logs),
     )
     return row
