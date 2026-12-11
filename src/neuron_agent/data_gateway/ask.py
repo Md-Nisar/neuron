@@ -176,6 +176,7 @@ def ask(
     try:
         decision = engine.propose(request.question, context)
     except EngineTimeout:
+        log.warning("data_gateway_engine_failed", error="EngineTimeout")
         return refused(Status.ERROR, ReasonCode.TIMEOUT)
     except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash
         log.warning("data_gateway_engine_failed", error=type(exc).__name__)  # a message may echo

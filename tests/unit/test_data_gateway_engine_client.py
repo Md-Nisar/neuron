@@ -122,7 +122,7 @@ def test_a_spent_budget_refuses_the_next_call_as_a_timeout_unsent() -> None:
 
     with one_budget():
         engine("q")
-        client.clock[0] += 26.0  # under 5 s left: no attempt fits
+        client.clock[0] += 29.0  # the request's 30 s are spent
         with pytest.raises(EngineTimeout):
             engine("q")
     assert client.outcomes == ["never"]
@@ -143,3 +143,13 @@ def test_without_a_budget_each_call_keeps_its_own_timeout() -> None:
     client.clock[0] += 20.0
     engine("q")
     assert client.timeouts == [30.0, 30.0]
+
+
+def test_a_short_timeout_still_lets_a_second_call_use_what_is_left() -> None:
+    # A timeout under the 5 s a retry needs must not refuse every request's second call.
+    engine, client, _ = _engine(["first", "second"], timeout=3.0)
+
+    with one_budget():
+        engine("q")
+        assert engine("q") == "second"
+    assert client.timeouts == [3.0, 2.0]

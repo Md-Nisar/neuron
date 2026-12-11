@@ -337,7 +337,7 @@ class OpenAICompatible:
         if (budget := _BUDGET.get()) is not None:
             if budget.deadline is None:
                 budget.deadline = deadline
-            elif budget.deadline - self._clock() < _MIN_ATTEMPT:
+            elif budget.deadline <= self._clock():
                 raise EngineTimeout
             deadline = budget.deadline
         attempt = 0
