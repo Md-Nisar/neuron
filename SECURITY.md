@@ -161,7 +161,11 @@ Dependabot (`.github/dependabot.yml`) opens weekly, grouped update PRs for `uv`,
 - **The 90-day rule applies to new packages only.** The `new-dependencies` job still rejects a package missing from PyPI or under 90 days old when a PR adds one; a version bump of a package already locked is not held to it.
 - **`langgraph-checkpoint-postgres` bumps** also need the rollback test in `docs/rollback-test-checkpoint-postgres.md` (#143, ADR 0008 decision 7) before merging.
 
-Current ignores: none.
+Current ignores:
+
+| Advisory | Package | Why it is ignored | Review by |
+| -------- | ------- | ----------------- | --------- |
+| PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406 | `orjson` 3.12.0 (hash-collision key substitution in `loads()`; heap overflows in `dumps()` of lists and nested arrays; use-after-free on a released `memoryview`) | No fixed release exists: every version up to 3.13.0 is affected. Neuron's own code never imports `orjson`, but the path is reachable through dependencies: `AsyncPostgresStore` (per-user memory, ADR 0009) and LangGraph Agent Server (`langgraph-api`, `langgraph-sdk`) serialize and parse user-derived content with it. FastAPI request and response bodies in `api/` are not parsed or written with it. Accepted risk, not a "does not apply": upgrade as soon as a fixed `orjson` is released (`uv lock --upgrade-package orjson`). | 2027-01-10 |
 
 The npm packages (`web/`, `keycloak-theme/`) follow the same two steps. `npm audit` cannot ignore a single advisory, so CI runs `scripts/npm_audit_gate.py`, which fails on any advisory not listed in `.npm-audit-ignore.json`. Each entry there needs `id` (the GHSA ID), `statement` (why it does not apply, naming the package) and `expired_at`, no more than 90 days out; an expired entry stops ignoring, so the job fails again on that date.
 
