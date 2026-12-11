@@ -188,9 +188,12 @@ def test_after_passages_were_found_only_out_of_scope_words_refuse_a_metric() -> 
     assert body["explain"]["trust"] == Trust.CERTIFIED
     executor = FakeExecutor(_answer)
     outside = ByQuestion({"Write a poem": Refusal(ReasonCode.OUT_OF_SCOPE)})
-    body, _ = _query(executor, outside, user_message="Write a poem", passages_found=True, **COUNT)
+    body, record = _query(
+        executor, outside, user_message="Write a poem", passages_found=True, **COUNT
+    )
     assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
     assert executor.calls == []
+    assert (record.passages_found, record.users_words) == (True, True)  # audited as such
 
 
 def test_without_the_users_message_no_engine_is_asked() -> None:

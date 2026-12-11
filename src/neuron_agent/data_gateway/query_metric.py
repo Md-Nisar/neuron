@@ -72,6 +72,7 @@ def query_metric(
             engine=by,
         )
 
+    record.passages_found = request.passages_found
     if engine is not None and request.user_message is not None:
         context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
         first = on_users_words(
@@ -79,6 +80,7 @@ def query_metric(
         )
         if first is not None:
             record.engine, record.engine_version = engine.name, engine.version  # who refused
+            record.users_words = True
             return refused(*first, by=(engine.name, engine.version))
 
     compiled = compile_metric(request, model)

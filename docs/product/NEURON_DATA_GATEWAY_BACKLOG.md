@@ -1238,7 +1238,7 @@ Held-out set `tests/fixtures/data_gateway/combined/cases-3.json` over a new fict
 defines, frozen by hash before any run. **Measured** (`docs/releases/data-gateway-e02/dg-02.10-combined-record.md`):
 3 of 12 on the branch and 3 of 12 on `main` (p = 1.0); no effect shown. The branch still got 3
 ambiguous-term replies, and the audit event does not say which check raised them or whether
-passages were found. **Left:** record that in the audit event; and, from the product survey
+passages were found. The audit now records both (`passages_found`, `users_words`). **Left:** from the product survey
 (`docs/research/data-analytics/landscape/products/`), promote document definitions into the
 Ossie model through review, ask back with readings, and fix the agent's claims that the data
 service is unavailable, its wrong source ids and its promises to query.

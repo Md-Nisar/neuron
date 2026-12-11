@@ -5,7 +5,9 @@
 
 A record says who asked (an HMAC of the subject, never the subject), which tool and source,
 which engine, how it ended, and what ran: the SHA-256 of the SQL, the tables, the row count, the
-data role and the duration. It never holds question text, SQL text or row data. Only the
+data role and the duration; for `ask` and `query_metric`, also whether passages were reported
+found and whether the check on the user's own words decided (DG-02.10). It never holds question
+text, SQL text or row data. Only the
 middleware in `app.py` writes records, once per call whatever its outcome; if the table cannot
 be written, the caller gets an error instead of an answer (fail closed).
 """
@@ -67,6 +69,10 @@ class Record:
     row_count: int | None = None
     role: str | None = None
     duration_ms: int = 0
+    # DG-02.10: what the agent said about the run's knowledge search, and whether the check on
+    # the user's own words (DG-02.08) gave the reply; `None` where the tool has no such field.
+    passages_found: bool | None = None
+    users_words: bool = False
 
     def fields(self) -> dict[str, Any]:
         values = asdict(self)
@@ -109,10 +115,11 @@ class PostgresSink:
             conn.execute(
                 "INSERT INTO gateway_audit.calls (query_id, at, subject_hash, source_id, tool,"
                 " engine, engine_version, status, reason_code, rejection, sql_sha256, tables,"
-                " row_count, role, duration_ms) VALUES (%(query_id)s, %(at)s,"
-                " %(subject_hash)s, %(source_id)s, %(tool)s, %(engine)s, %(engine_version)s,"
-                " %(status)s, %(reason_code)s, %(rejection)s, %(sql_sha256)s, %(tables)s,"
-                " %(row_count)s, %(role)s, %(duration_ms)s)",
+                " row_count, role, duration_ms, passages_found, users_words) VALUES"
+                " (%(query_id)s, %(at)s, %(subject_hash)s, %(source_id)s, %(tool)s, %(engine)s,"
+                " %(engine_version)s, %(status)s, %(reason_code)s, %(rejection)s,"
+                " %(sql_sha256)s, %(tables)s, %(row_count)s, %(role)s, %(duration_ms)s,"
+                " %(passages_found)s, %(users_words)s)",
                 values,
             )
 

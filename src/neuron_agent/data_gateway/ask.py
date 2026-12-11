@@ -135,6 +135,7 @@ def ask(
         return answer
 
     context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
+    record.passages_found = request.passages_found
     if engine is not None and request.user_message not in (None, request.question):
         # DG-02.08: decided first on the user's own words, before any verified query or SQL.
         record.engine, record.engine_version = engine.name, engine.version
@@ -142,6 +143,7 @@ def ask(
             str(request.user_message), engine, context, passages_found=request.passages_found
         )
         if first is not None:
+            record.users_words = True
             return refused(*first)
 
     found = match(request.question, verified)
