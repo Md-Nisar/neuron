@@ -81,7 +81,13 @@ make the SQL independent of rows the writer saw:
 
 - **Numbers are not checked.** A number, or the digits of a date, in the writer's SQL could encode
   a value from rows outside the caller's scope. Dates must be real ISO dates, at most 10 per
-  statement, which bounds that channel without closing it.
+  statement, which bounds that channel without closing it. **Accepted risk** by the owner's
+  decision (2026-12-11, #708 B2), while T4 stays experimental and off by default. The query still
+  runs under the caller's role and its row-level security; the risk is that the SQL text shown with
+  an answer, or a value it filters on, could carry one number taken from rows the writer saw. Not
+  closed now because legitimate numbers the user never typed (the months of a quarter, a year, a
+  `LIMIT`) would be refused, and a digit budget cannot close a channel of one number. **Revisit**
+  before T4 is enabled for real users, or if the set of T4 writers grows beyond Auto Ontology.
 - **Which visible value is chosen** can itself reflect what the writer saw elsewhere, for example
   comparing with a region the caller can see because another region holds no rows.
 - **Lookups are bounded in number** (60 per question), not in wall-clock time. Each runs under the
