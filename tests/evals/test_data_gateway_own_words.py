@@ -147,8 +147,28 @@ def test_own_words_cases_are_reported(
             **outcome(case, status, asked.tool),
         }
 
+    # Each case is kept as it ends, beside the report, so a run cut short resumes where it
+    # stopped; a file kept for another set is ignored.
+    report_path = os.environ.get("APP_DATA_GATEWAY_COMBINED_REPORT")
+    kept = Path(f"{report_path}.units.jsonl") if report_path else None
+    done: dict[str, dict[str, Any]] = {}
+    if kept is not None and kept.is_file():
+        for line in kept.read_text(encoding="utf-8").splitlines():
+            unit = json.loads(line)
+            if unit.pop("set_sha256", None) == FROZEN[SET.name]:
+                done[unit["id"]] = unit
+
+    def kept_one(case: dict[str, Any]) -> dict[str, Any]:
+        if case["id"] in done:
+            return done[case["id"]]
+        unit = one(case)
+        if kept is not None:
+            with kept.open("a", encoding="utf-8") as file:
+                file.write(json.dumps({**unit, "set_sha256": FROZEN[SET.name]}) + "\n")
+        return unit
+
     with ThreadPoolExecutor(WORKERS) as pool:
-        units = list(pool.map(one, cases))
+        units = list(pool.map(kept_one, cases))
     report = {
         "model": settings.engine_model,
         "engine": f"{engine.name} {engine.version}",
@@ -159,6 +179,6 @@ def test_own_words_cases_are_reported(
     }
     text = json.dumps(report, indent=1, sort_keys=True)
     print(text)
-    if path := os.environ.get("APP_DATA_GATEWAY_COMBINED_REPORT"):
-        Path(path).write_text(text + "\n", encoding="utf-8")
+    if report_path:
+        Path(report_path).write_text(text + "\n", encoding="utf-8")
     assert len(units) == len(cases) == 30
