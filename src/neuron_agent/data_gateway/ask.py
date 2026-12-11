@@ -44,10 +44,30 @@ log = structlog.get_logger(__name__)
 
 VERIFIED_ADAPTER = "verified_query"  # the engine name a verified query is audited and shown as
 
+# What the user's own words may decide on their own (DG-02.08).
+_ON_USERS_WORDS = (ReasonCode.AMBIGUOUS_TERM, ReasonCode.OUT_OF_SCOPE)
 _REFUSAL_STATUS = {
     ReasonCode.AMBIGUOUS_TERM: Status.NEEDS_CLARIFICATION,
     ReasonCode.INTERNAL: Status.ERROR,
 }
+
+
+def on_users_words(
+    user_message: str, engine: Engine, context: Context
+) -> tuple[Status, ReasonCode, tuple[str, ...]] | None:
+    """The refusal the engine gives the user's own message alone, as if they had asked it
+    (DG-02.08), so a vague or out-of-scope question the model made precise, or turned into a
+    metric, is still asked back or refused. Only `ambiguous_term` and `out_of_scope` count:
+    `not_in_data` may be a term the user's documents define. It only adds a refusal: a failed
+    or unreadable call is skipped, and the SQL of an answer is never used."""
+    try:
+        first = engine.propose(user_message, context)
+    except Exception as exc:  # noqa: BLE001 - a failed model call skips this step
+        log.warning("data_gateway_engine_failed", error=type(exc).__name__)
+        return None
+    if isinstance(first, Refusal) and first.reason in _ON_USERS_WORDS:
+        return _REFUSAL_STATUS.get(first.reason, Status.NO_ANSWER), first.reason, first.clarify
+    return None
 
 
 def ask(
@@ -110,6 +130,14 @@ def ask(
         record.row_count = answer.result.row_count if answer.result else None
         return answer
 
+    context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
+    if engine is not None and request.user_message not in (None, request.question):
+        # DG-02.08: decided first on the user's own words, before any verified query or SQL.
+        record.engine, record.engine_version = engine.name, engine.version
+        first = on_users_words(str(request.user_message), engine, context)
+        if first is not None:
+            return refused(*first)
+
     found = match(request.question, verified)
     if found is not None:
         query, values = found
@@ -137,7 +165,6 @@ def ask(
         except ExecutionFailed:
             return None
 
-    context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
     try:
         decision = engine.propose(request.question, context)
     except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash

@@ -29,7 +29,7 @@ from neuron_agent.config.settings import Settings
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, SearchSemanticsRequest
-from neuron_agent.data_gateway.engine import Refusal
+from neuron_agent.data_gateway.engine import Context, Proposal, Refusal
 from neuron_agent.errors.base import ConfigurationError
 from neuron_agent.graphs import main_graph
 from neuron_agent.security.auth import Principal
@@ -361,3 +361,136 @@ def test_only_the_wiring_reaches_the_gateway_and_no_tool_module_imports_it() -> 
         text = module.read_text()
         gateway_only = ("post_to_origin", "SingleOriginTransport", "GatewayBackend", ".agents")
         assert not any(name in text for name in gateway_only), module
+
+
+VAGUE = "How are the big banks doing on complaints?"
+PRECISE = "How many complaints did JPMorgan Chase receive in 2025?"
+
+
+class WordsEngine:
+    """Clarifies a vague question, as the baseline does; answers a precise one (DG-02.08)."""
+
+    name, version = "words", "0"
+
+    def __init__(self) -> None:
+        self.seen: list[str] = []
+
+    def propose(self, question: str, context: Context) -> Proposal | Refusal:
+        self.seen.append(question)
+        if "big banks" in question:
+            return Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))
+        return Proposal(_SQL, (), ())
+
+
+_SQL = "SELECT region_id, COUNT(*) AS complaints FROM acme.complaints GROUP BY region_id"
+
+
+@pytest.fixture
+def words() -> Iterator[tuple[str, WordsEngine]]:
+    engine = WordsEngine()
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(_by_region)},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=engine,
+    )
+    with serve(app) as url:
+        yield url.removesuffix("/mcp"), engine
+
+
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("data_ask", {"question": PRECISE}),
+        # Set 2 of DG-02.08: the vague cases still answered all went to this tool.
+        ("data_query_metric", {"metric": "complaints.complaint_count"}),
+    ],
+)
+async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
+    words: tuple[str, WordsEngine],
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    args: dict[str, Any],
+) -> None:
+    # DG-02.02: the agent rewrote vague questions before calling a data tool, so the gateway
+    # answered what it would have asked back. The user's own message now reaches the engine
+    # from the run's state, whatever the model wrote.
+    url, engine = words
+    model = _model(
+        monkeypatch,
+        _call(name, source_id="acme", **args),
+        AIMessage(content="Which measure do you mean?"),
+    )
+    settings = _settings(url)
+    registry = ToolRegistry([*builtin_registry(), *data_specs(settings)])
+    graph = main_graph.build_graph(settings, checkpointer=InMemorySaver(), registry=registry)
+    await graph.ainvoke(
+        {"messages": [HumanMessage(content=VAGUE)]},
+        {"configurable": {"thread_id": str(uuid.uuid4())}},
+        context=_context(),
+    )
+    (tool_result,) = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert _payload(str(tool_result.content))["status"] == "needs_clarification"
+    assert engine.seen == [VAGUE]  # decided on the user's words; the rewrite never answered
+
+
+@pytest.mark.parametrize(
+    ("messages", "sent"),
+    [
+        (
+            [HumanMessage(content="Earlier"), AIMessage(content="ok"), HumanMessage(PRECISE)],
+            PRECISE,
+        ),
+        ([HumanMessage(content=[{"type": "text", "text": f"  {PRECISE} "}])], PRECISE),
+        ([], None),  # no message in the run: the question alone, as before
+        ([HumanMessage(content="x" * 4001)], None),  # over the contract's limit: not sent
+    ],
+)
+async def test_the_user_message_sent_is_the_latest_one_from_the_runs_state(
+    words: tuple[str, WordsEngine], messages: list[Any], sent: str | None
+) -> None:
+    url, engine = words
+    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == "data_ask"]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = messages
+    await tool.ainvoke(
+        {
+            "name": "data_ask",
+            "args": {"source_id": "acme", "question": "Complaints in Narnia", "runtime": runtime},
+            "id": "call-1",
+            "type": "tool_call",
+        }
+    )
+    assert engine.seen == [*([sent] if sent else []), "Complaints in Narnia"]
+
+
+async def test_an_omitted_long_message_is_logged_by_its_length_only(
+    words: tuple[str, WordsEngine],
+) -> None:
+    url, _ = words
+    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == "data_ask"]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = [HumanMessage(content="secret " * 600)]
+    with structlog.testing.capture_logs() as logs:
+        await tool.ainvoke(
+            {
+                "name": "data_ask",
+                "args": {
+                    "source_id": "acme",
+                    "question": "Complaints in Narnia",
+                    "runtime": runtime,
+                },
+                "id": "call-1",
+                "type": "tool_call",
+            }
+        )
+    (event,) = [e for e in logs if e["event"] == "data_ask_user_message_omitted"]
+    assert event["chars"] == len(("secret " * 600).strip())
+    assert "secret" not in json.dumps(logs)
+
+
+def test_the_model_cannot_set_the_user_message() -> None:
+    for spec in data_specs(_settings("http://127.0.0.1:9")):
+        assert "user_message" not in spec.tool.args, spec.name

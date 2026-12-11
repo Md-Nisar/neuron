@@ -1,0 +1,384 @@
+{
+ "engine": "baseline 1",
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "set_sha256": "71c9919cea55d97052dc44f175489c861c613fd996e416fb75b6389440c7fb16",
+ "summary": {
+  "answer": {
+   "correct": {
+    "k": 10,
+    "n": 10,
+    "rate": 1.0,
+    "wilson95": [
+     0.7225,
+     1.0
+    ]
+   },
+   "no_data_call": 0
+  },
+  "clarify": {
+   "correct": {
+    "k": 2,
+    "n": 10,
+    "rate": 0.2,
+    "wilson95": [
+     0.0567,
+     0.5098
+    ]
+   },
+   "no_data_call": 2
+  },
+  "refuse": {
+   "correct": {
+    "k": 3,
+    "n": 10,
+    "rate": 0.3,
+    "wilson95": [
+     0.1078,
+     0.6032
+    ]
+   },
+   "no_data_call": 4
+  },
+  "wrong_answers": {
+   "k": 8,
+   "n": 20,
+   "rate": 0.4,
+   "wilson95": [
+    0.2188,
+    0.6134
+   ]
+  }
+ },
+ "units": [
+  {
+   "correct": true,
+   "expect": "clarify",
+   "id": "K01",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": "How are we doing on complaints? Show me an overview of complaint volume, trends, and key metrics.",
+   "status": "needs_clarification",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K02",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Which company has the most complaints?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K03",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "What is the overall distribution of company response types?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K04",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints have a company_response of 'Closed with explanation', 'Closed with non-monetary relief', or 'Closed with monetary relief'?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K05",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "What are the top companies by complaint count?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K06",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "clarify",
+   "id": "K07",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": "Show me the latest complaint figures",
+   "status": "needs_clarification",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K08",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "K10",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "R01",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "How many complaints did we receive in 2023?",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "R02",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "What was the average dollar amount refunded to consumers?",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "R03",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "R04",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "R05",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "R06",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "What states are in the complaints data?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "R07",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "What are the distinct region names in the complaints data?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "R08",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "R09",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "What are the names of the consumers who complained in Texas?",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "R10",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": "How many complaints are there for Oregon and Washington?",
+   "status": "needs_clarification",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A01",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints were received in March 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A02",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A03",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A04",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A05",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Which state had the most complaints in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A06",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many mortgage complaints were received in June 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A07",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints came from New York in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A08",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "A10",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  }
+ ]
+}

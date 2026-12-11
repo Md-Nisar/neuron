@@ -441,6 +441,7 @@ def create_app(
             executor=executor,
             store=store,
             record=record,
+            engine=engines.get(request.source_id),
         )
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope

@@ -1200,6 +1200,22 @@ at the generic tool timeout). Combined-answer guidance would be a new story.
 the agent's sampling (whether it queried the data), not a fix. The #778 fix held live: five
 `data_ask` calls ran past 20 s and none failed. Follow-ups: #782, #783 (epic #784).
 
+**DG-02.08 (#782), first attempt, 2026-12-10: no improvement.** Sending the user's own message
+beside the model's question left wrong answers at 9 of 20 against 8 of 20 on `main`, on 30 new
+frozen cases. The engine alone, asked the raw words, clarified 10 of 10. Beside a precise question
+it follows the question. Record `docs/releases/data-gateway-e02/dg-02.08-own-words-record.md`.
+The story stays open; the next design needs a new frozen set.
+
+**DG-02.08, second attempt (two-step), 2026-12-10:** `ask` decides on the user's words alone
+first. On 30 more new frozen cases, wrong answers fell from 9 of 20 to 7 of 20 (not
+significant). Every vague question sent to `data_ask` was clarified; the four clarify cases still
+answered went through `data_query_metric`, which has no such check. Same record.
+
+**DG-02.08, third attempt (both tools), 2026-12-11:** `query_metric` makes the same check. On 30
+more new frozen cases, wrong answers fell from 10 of 20 on `main` to 3 of 20 (Fisher p = 0.041);
+clear questions answered 9 of 10 against 10 of 10. Combined questions are not yet measured
+(#783). Same record.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

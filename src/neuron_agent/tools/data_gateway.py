@@ -16,7 +16,9 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
+import structlog
 from langchain.tools import ToolRuntime, tool
+from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool, ToolException
 from pydantic import BaseModel, Field, ValidationError
 
@@ -37,6 +39,8 @@ from neuron_agent.tools.framing import frame
 from neuron_agent.tools.registry import ToolSpec
 
 MAX_REPLY_BYTES = 64_000  # the gateway caps an envelope at 12,000
+MAX_USER_MESSAGE_CHARS = 4000  # `AskRequest.user_message`'s limit
+log = structlog.get_logger(__name__)
 DATA_TOOL_SCOPES = {
     name: f"tools:{name}"
     for name in ("data_list_sources", "data_search_semantics", "data_ask", "data_query_metric")
@@ -123,7 +127,13 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         """Ask a question about a data source in plain words. The service writes and runs the
         query under the user's own access, or refuses with a reason. Show the user the SQL, the
         terms used and the trust label from the reply."""
-        body = _request(AskRequest, source_id=source_id, question=question, max_rows=max_rows)
+        body = _request(
+            AskRequest,
+            source_id=source_id,
+            question=question,
+            max_rows=max_rows,
+            user_message=_user_message(runtime),
+        )
         return await gateway.answer("/v1/ask", body, runtime)
 
     @tool(response_format="content_and_artifact")
@@ -148,6 +158,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             time_grain=time_grain,
             time_range=time_range,
             limit=limit,
+            user_message=_user_message(runtime),
         )
         return await gateway.answer("/v1/query_metric", body, runtime)
 
@@ -191,6 +202,22 @@ def _values(parsed: Envelope) -> list[object]:
     if parsed.result is None:
         return []
     return [*(cell for row in parsed.result.rows for cell in row), parsed.result.row_count]
+
+
+def _user_message(runtime: Any) -> str | None:
+    """The user's latest message in this run, taken from the run's state and never from a tool
+    argument, so the gateway can clarify or refuse on what the user asked even when the model
+    made the question precise (DG-02.08). None when there is none or it is over the limit."""
+    state = runtime.state
+    messages = state.get("messages", []) if isinstance(state, dict) else []
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            text = message.text.strip()
+            if len(text) > MAX_USER_MESSAGE_CHARS:  # the length only, never the text
+                log.info("data_ask_user_message_omitted", chars=len(text))
+                return None
+            return text or None
+    return None
 
 
 def _request(model: type[BaseModel], **values: Any) -> BaseModel:

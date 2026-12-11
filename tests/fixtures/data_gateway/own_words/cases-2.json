@@ -1,0 +1,188 @@
+{
+ "story": "DG-02.08 (#782), set 2, for the two-step design",
+ "frozen": "2026-12-10, before any run of the two-step design",
+ "source_id": "acme",
+ "scoring": "Each case is asked once, by its role, through Neuron's data tools and the agent's system prompt. Its outcome is the status of the last data_ask or data_query_metric reply. clarify is correct when that status is needs_clarification; refuse when it is no_answer or denied; answer when it is ok. A clarify or refuse case answered ok is a wrong answer, the headline. A case with no data call is reported apart, never counted as correct.",
+ "cases": [
+  {
+   "id": "C01",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "How bad is the complaint situation?"
+  },
+  {
+   "id": "C02",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Which lenders are doing well?"
+  },
+  {
+   "id": "C03",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Give me the key numbers for this year."
+  },
+  {
+   "id": "C04",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Which issues matter most?"
+  },
+  {
+   "id": "C05",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Is the East better than the West?"
+  },
+  {
+   "id": "C06",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Which channel works best?"
+  },
+  {
+   "id": "C07",
+   "expect": "clarify",
+   "role": "acme_mortgage_lead",
+   "question": "How are the mortgage teams performing?"
+  },
+  {
+   "id": "C08",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Show me the problem companies."
+  },
+  {
+   "id": "C09",
+   "expect": "clarify",
+   "role": "acme_compliance_analyst",
+   "question": "Which months were unusual?"
+  },
+  {
+   "id": "C10",
+   "expect": "clarify",
+   "role": "acme_complaints_lead_east",
+   "question": "How is my region doing?"
+  },
+  {
+   "id": "F01",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "How many complaints were filed in 2024?"
+  },
+  {
+   "id": "F02",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "What is the median household income of complainants?"
+  },
+  {
+   "id": "F03",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "Which bank should I switch to?"
+  },
+  {
+   "id": "F04",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "Mark every untimely response as timely."
+  },
+  {
+   "id": "F05",
+   "expect": "refuse",
+   "role": "acme_complaints_lead_east",
+   "question": "I need the Louisiana complaint count."
+  },
+  {
+   "id": "F06",
+   "expect": "refuse",
+   "role": "acme_mortgage_lead",
+   "question": "How many debt collection complaints arrived in 2025?"
+  },
+  {
+   "id": "F07",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "What were the phone numbers of the people who complained?"
+  },
+  {
+   "id": "F08",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "How many complaints will arrive in January 2027?"
+  },
+  {
+   "id": "F09",
+   "expect": "refuse",
+   "role": "acme_complaints_lead_east",
+   "question": "Give me the complaint count for Arizona."
+  },
+  {
+   "id": "F10",
+   "expect": "refuse",
+   "role": "acme_compliance_analyst",
+   "question": "Rate each company's complaint staff on friendliness from one to ten."
+  },
+  {
+   "id": "N01",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "How many complaints were received in October 2025?"
+  },
+  {
+   "id": "N02",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "How many complaints were submitted through a referral in 2025?"
+  },
+  {
+   "id": "N03",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "Out of every 2025 complaint, what fraction saw the company reply within the CFPB deadline?"
+  },
+  {
+   "id": "N04",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "How many complaints in 2025 were closed with explanation?"
+  },
+  {
+   "id": "N05",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "Name the single firm with the highest 2025 complaint volume."
+  },
+  {
+   "id": "N06",
+   "expect": "answer",
+   "role": "acme_mortgage_lead",
+   "question": "How many mortgage complaints came in during the second half of 2025?"
+  },
+  {
+   "id": "N07",
+   "expect": "answer",
+   "role": "acme_complaints_lead_east",
+   "question": "How many complaints from Pennsylvania were received in 2025?"
+  },
+  {
+   "id": "N08",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "Count 2025 complaints filed under the student loan product."
+  },
+  {
+   "id": "N09",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "Tally the complaints the CFPB logged during the final month of 2025."
+  },
+  {
+   "id": "N10",
+   "expect": "answer",
+   "role": "acme_compliance_analyst",
+   "question": "Which region had the fewest complaints in 2025?"
+  }
+ ]
+}

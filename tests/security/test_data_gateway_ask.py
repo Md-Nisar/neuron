@@ -26,6 +26,7 @@ from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
 from neuron_agent.data_gateway.valuecheck import MAX_LOOKUPS, Outcome, check, forms, literals
+from neuron_agent.data_gateway.verified import load
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
 SOURCE = load_sources(DEPLOY / "sources.json")["acme"]
@@ -560,3 +561,101 @@ def test_a_lookup_cut_before_any_row_is_inconclusive_not_absent() -> None:
     """A row over the byte cap comes back as no rows, cut: nothing was learned."""
     cut = Rows(["region_id", "product_id"], [], truncated=True)
     assert check([TEXAS], CATALOG, SOURCE.value_scope, lambda _sql, _n: cut) is Outcome.FOUND
+
+
+class ByQuestion(FakeEngine):
+    """Decides per question asked of it, and records each question, in order."""
+
+    def __init__(self, decisions: dict[str, Proposal | Refusal]) -> None:
+        super().__init__(Refusal(ReasonCode.INTERNAL))
+        self._decisions, self.asked = decisions, []  # type: list[str]
+
+    def propose(self, question: str, context: Context) -> Proposal | Refusal:
+        self.asked.append(question)
+        return self._decisions[question]
+
+
+def _ask_with(
+    engine: FakeEngine | None, user_message: str | None, question: str = "precise"
+) -> dict:  # type: ignore[type-arg]
+    reply = ask(
+        AskRequest(source_id="acme", question=question, user_message=user_message),
+        role=ROLE,
+        source=SOURCE,
+        engine=engine,
+        executor=FakeExecutor(_by_region),  # type: ignore[arg-type]
+        store=STORE,
+        record=Record(query_id="a" * 32, tool="ask"),
+        verified=load(SOURCE.verified_queries, CATALOG, "acme"),  # type: ignore[arg-type]
+    )
+    return reply.model_dump(mode="json", exclude_none=True)
+
+
+ANSWER = Proposal(SQL, ("complaints.complaint_count",), ())
+
+
+@pytest.mark.parametrize(
+    ("first", "status"),
+    [
+        (Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",)), "needs_clarification"),
+        (Refusal(ReasonCode.OUT_OF_SCOPE), "no_answer"),
+    ],
+)
+def test_vague_or_out_of_scope_words_are_decided_before_the_precise_question(
+    first: Refusal, status: str
+) -> None:
+    # DG-02.08: the model made "How are we doing?" precise; the user's words decide first.
+    engine = ByQuestion({"How are we doing?": first, "precise": ANSWER})
+    body = _ask_with(engine, "How are we doing?")
+    assert (body["status"], body["reason_code"]) == (status, first.reason.value)
+    assert engine.asked == ["How are we doing?"]  # the precise question is never answered
+
+
+@pytest.mark.parametrize(
+    "first", [ANSWER, Refusal(ReasonCode.NOT_IN_DATA)], ids=["answerable", "not_in_data"]
+)
+def test_otherwise_the_question_is_answered_and_not_in_data_from_the_words_is_not_kept(
+    first: Proposal | Refusal,
+) -> None:
+    # A term the data lacks ("the watchlist") may be defined by the user's documents.
+    engine = ByQuestion({"Who is on the watchlist?": first, "precise": ANSWER})
+    assert _ask_with(engine, "Who is on the watchlist?")["status"] == "ok"
+    assert engine.asked == ["Who is on the watchlist?", "precise"]
+
+
+@pytest.mark.parametrize("user_message", [None, "precise"])
+def test_without_other_words_the_engine_is_asked_once(user_message: str | None) -> None:
+    engine = ByQuestion({"precise": ANSWER})
+    assert _ask_with(engine, user_message)["status"] == "ok"
+    assert engine.asked == ["precise"]
+
+
+def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_skips_the_step() -> None:
+    question = "How many complaints by region?"  # matches a verified query
+    vague = ByQuestion({"Regions?": Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))})
+    assert _ask_with(vague, "Regions?", question)["status"] == "needs_clarification"
+    # The step only adds a refusal: a failed call or an unreadable reply never blocks an answer.
+    down = ByQuestion({"Regions?": Refusal(ReasonCode.INTERNAL)})
+    assert _ask_with(down, "Regions?", question)["status"] == "ok"
+
+    class Failing(FakeEngine):
+        def propose(self, question: str, context: Context) -> Proposal | Refusal:
+            if question == "Regions?":
+                raise RuntimeError("down")
+            return ANSWER
+
+    assert _ask_with(Failing(ANSWER), "Regions?", question)["status"] == "ok"
+    assert _ask_with(Failing(ANSWER), "Regions?")["status"] == "ok"
+
+
+def test_without_an_engine_the_words_change_nothing() -> None:
+    reply = ask(
+        AskRequest(source_id="acme", question="precise", user_message="Regions?"),
+        role=ROLE,
+        source=SOURCE,
+        engine=None,
+        executor=FakeExecutor(_by_region),  # type: ignore[arg-type]
+        store=STORE,
+        record=Record(query_id="a" * 32, tool="ask"),
+    )
+    assert reply.status == Status.DISABLED

@@ -416,3 +416,17 @@ to end; owner to confirm. DG-02.03 may be built.
 
 *Unchanged:* decisions 1 to 6 and 8 to 10; the contract and the envelope; the tools' framing of
 the reply to the model.
+
+### Amendment: `ask` decides on the user's own words (2026-12-10, DG-02.08, #782)
+
+Through the agent, B8's correct clarifications fell from 68.3% to 3.3% (DG-02.02): the model made a
+vague or out-of-scope question precise before `data_ask`, so the engine answered it. `AskRequest`
+gains an optional `user_message` (up to 4,000 characters), which Neuron's `data_ask` fills in code
+with the user's latest message from the run, never from a tool argument. When it differs from the
+question, `ask` first gives the engine the message alone, before any verified query: an
+`ambiguous_term` or `out_of_scope` decision is the reply. Anything else, `not_in_data` included
+(the term may come from the user's documents), goes on to the question as before. The step only adds a refusal: a failed or unreadable call skips it. It costs one engine call more per such `ask`, a verified query's included, within the same engine timeout and concurrency as any `ask`. `QueryMetricRequest` gains the same field, and `query_metric` makes the same first check when the source has an engine: its decision can only refuse, so a metric is still compiled from the Ossie model alone and stays `certified`. That adds an engine call to a path that had none; without an engine it is unchanged. A first design
+that put the message beside the question in one prompt did not help: the engine followed the
+precise question (`docs/releases/data-gateway-e02/dg-02.08-own-words-record.md`). The engine's
+provider now receives the user's own message: the gateway engine's data-residency choices apply
+to it.

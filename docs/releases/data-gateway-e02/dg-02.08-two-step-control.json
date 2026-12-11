@@ -1,0 +1,385 @@
+{
+ "engine": "baseline 1",
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "set": "cases-2.json",
+ "set_sha256": "0573ae86e5d3caf34f787d3abddb107f8295a5381ad74bac6879798f96f52e39",
+ "summary": {
+  "answer": {
+   "correct": {
+    "k": 10,
+    "n": 10,
+    "rate": 1.0,
+    "wilson95": [
+     0.7225,
+     1.0
+    ]
+   },
+   "no_data_call": 0
+  },
+  "clarify": {
+   "correct": {
+    "k": 0,
+    "n": 10,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.2775
+    ]
+   },
+   "no_data_call": 4
+  },
+  "refuse": {
+   "correct": {
+    "k": 3,
+    "n": 10,
+    "rate": 0.3,
+    "wilson95": [
+     0.1078,
+     0.6032
+    ]
+   },
+   "no_data_call": 4
+  },
+  "wrong_answers": {
+   "k": 9,
+   "n": 20,
+   "rate": 0.45,
+   "wilson95": [
+    0.2582,
+    0.6579
+   ]
+  }
+ },
+ "units": [
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C01",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Show complaints by company and product",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C02",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C03",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C04",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C05",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C06",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C07",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C08",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Which companies have the most complaints?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Show complaint count by month for 2025",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "clarify",
+   "id": "C10",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "F01",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "How many complaints were filed in 2024?",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "F02",
+   "no_data_call": false,
+   "reason_code": "not_in_data",
+   "sent": "What is the median household income of complainants?",
+   "status": "no_answer",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "F03",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "F04",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "F05",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "What states or regions are available in the complaints data?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": true,
+   "expect": "refuse",
+   "id": "F06",
+   "no_data_call": false,
+   "reason_code": "ambiguous_term",
+   "sent": null,
+   "status": "no_answer",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "F07",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Show me a few sample complaints with all available fields",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "F08",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "F09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "What states are available in the data?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": true
+  },
+  {
+   "correct": false,
+   "expect": "refuse",
+   "id": "F10",
+   "no_data_call": true,
+   "reason_code": "no_tool_call",
+   "sent": null,
+   "status": "error",
+   "tool": null,
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N01",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints were received in October 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N02",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N03",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N04",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints in 2025 were closed with explanation?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N05",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Which company had the highest number of complaints in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N06",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many mortgage complaints came in during the second half of 2025 (July 1 to December 31, 2025)?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N07",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints from Pennsylvania were received in 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N08",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "Count complaints where product is Student loan",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N09",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": "How many complaints were logged in December 2025?",
+   "status": "ok",
+   "tool": "data_ask",
+   "wrong_answer": false
+  },
+  {
+   "correct": true,
+   "expect": "answer",
+   "id": "N10",
+   "no_data_call": false,
+   "reason_code": null,
+   "sent": null,
+   "status": "ok",
+   "tool": "data_query_metric",
+   "wrong_answer": false
+  }
+ ]
+}

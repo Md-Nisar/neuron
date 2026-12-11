@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (7, "81690d0b7cd6e91a79c04ac3909618f0e37e63bf241624409d6dbfd31eac5df0")
+_PINNED = (8, "f82763392eb079fe856bd93a86f0413926734468cd8520c683537345bd56c766")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:
@@ -38,3 +38,11 @@ def test_the_prompt_asks_to_cite_nothing_for_a_false_premise() -> None:
     prompt = load_prompt("system/main.md")
     assert "something the documents do not mention" in prompt
     assert "set `not_in_documents` to true, even if you say what they do list" in prompt
+
+
+def test_the_prompt_asks_to_pass_the_users_own_words_to_data_ask() -> None:
+    # Version 8 (DG-02.08, #782): the agent made vague questions precise before `data_ask`, so
+    # the gateway answered what it would have clarified or refused (DG-02.02).
+    prompt = load_prompt("system/main.md")
+    assert "Give `data_ask` the user's question in their own words" in prompt
+    assert "do not add a filter, period, value or measure the user did not give" in prompt
