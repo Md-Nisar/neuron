@@ -137,4 +137,13 @@ def main(argv: list[str] | None = None) -> None:
         version=settings.version,
         environment=settings.env,
     )
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, access_log=False)
+    # Exactly one process: the `jti` replay cache is in this process's memory (DG-01.05, #708
+    # B1), so a second worker could accept a captured assertion again. An explicit worker count
+    # makes uvicorn ignore `WEB_CONCURRENCY`.
+    uvicorn.run(
+        create_app(settings),
+        host=settings.host,
+        port=settings.port,
+        workers=1,
+        access_log=False,
+    )
