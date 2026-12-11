@@ -1,4 +1,4 @@
-"""The combined document and data set (DG-02.06, #763): its shape and its pass rule."""
+"""The combined document and data sets (DG-02.06, #763; DG-02.09, #783): shape and pass rule."""
 
 from __future__ import annotations
 
@@ -6,39 +6,61 @@ import json
 
 import pytest
 from tests.evals.data_gateway_combined import (
+    FROZEN,
     HANDBOOK_TITLE,
     ROOT,
     handbook,
+    hashes,
     load_set,
     metric_ids,
     passed,
     report,
+    title,
 )
 
-CASES = load_set()["cases"]
+SETS = sorted(FROZEN)
+CASES = [(name, case) for name in SETS for case in load_set(name)["cases"]]
 
 
-def test_the_set_has_ten_to_twenty_cases_with_unique_ids() -> None:
-    ids = [case["id"] for case in CASES]
+@pytest.mark.parametrize("name", SETS)
+def test_each_set_and_its_document_are_frozen(name: str) -> None:
+    assert hashes(name) == FROZEN[name]
+
+
+@pytest.mark.parametrize("name", SETS)
+def test_each_set_has_ten_to_twenty_cases_with_unique_ids(name: str) -> None:
+    ids = [case["id"] for case in load_set(name)["cases"]]
     assert 10 <= len(ids) <= 20
     assert len(set(ids)) == len(ids)
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
-def test_each_case_needs_a_handbook_section_and_a_certified_metric(case: dict[str, str]) -> None:
-    assert f"\n## {case['section']}\n" in handbook()
+def test_the_held_out_set_has_at_least_twelve_cases_and_shares_nothing() -> None:
+    old, new = load_set("cases.json"), load_set("cases-2.json")
+    assert len(new["cases"]) >= 12
+    assert title("cases-2.json") != title("cases.json")
+    assert not {c["id"] for c in old["cases"]} & {c["id"] for c in new["cases"]}
+    assert not {c["question"] for c in old["cases"]} & {c["question"] for c in new["cases"]}
+
+
+@pytest.mark.parametrize(
+    ("name", "case"), CASES, ids=lambda v: v if isinstance(v, str) else v["id"]
+)
+def test_each_case_needs_a_section_and_a_certified_metric(name: str, case: dict[str, str]) -> None:
+    assert f"\n## {case['section']}\n" in handbook(name)
     assert case["metric"] in metric_ids()
     assert case["question"].strip() and case["expected"].strip()
 
 
-def test_the_set_asks_as_a_role_acme_defines() -> None:
+@pytest.mark.parametrize("name", SETS)
+def test_each_set_asks_as_a_role_acme_defines(name: str) -> None:
     sources = json.loads((ROOT / "deploy" / "acme" / "sources.json").read_text(encoding="utf-8"))
-    (acme,) = (s for s in sources["sources"] if s["source_id"] == load_set()["source_id"])
-    assert load_set()["role"] in acme["roles"]
+    (acme,) = (s for s in sources["sources"] if s["source_id"] == load_set(name)["source_id"])
+    assert load_set(name)["role"] in acme["roles"]
 
 
-def test_the_handbook_is_titled_as_the_pass_rule_reads_it() -> None:
-    assert handbook().startswith(f"# {HANDBOOK_TITLE}\n")
+@pytest.mark.parametrize("name", SETS)
+def test_each_document_is_titled_as_the_pass_rule_reads_it(name: str) -> None:
+    assert handbook(name).startswith(f"# {title(name)}\n")
 
 
 HANDBOOK = {"title": HANDBOOK_TITLE, "doc_id": "d"}
@@ -60,6 +82,12 @@ def test_a_case_passes_only_with_a_kept_handbook_and_data_citation(
     stamp: dict[str, object], expected: bool
 ) -> None:
     assert passed(stamp) is expected
+
+
+def test_the_pass_rule_reads_the_sets_own_document() -> None:
+    manual = {"citations": [{"title": title("cases-2.json")}], "data_citations": [DATA]}
+    assert passed(manual, title("cases-2.json"))
+    assert not passed(manual)  # the DG-02.06 handbook's title is not cited
 
 
 def test_the_report_gives_the_rate_with_its_interval() -> None:

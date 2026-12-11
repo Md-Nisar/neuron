@@ -1216,6 +1216,13 @@ more new frozen cases, wrong answers fell from 10 of 20 on `main` to 3 of 20 (Fi
 clear questions answered 9 of 10 against 10 of 10. Combined questions are not yet measured
 (#783). Same record.
 
+**DG-02.08: Done (2026-12-11), merged in #787.**
+
+**DG-02.09 (#783), held-out set, 2026-12-11:** 12 new combined cases over a new fictional Acme
+document, `tests/fixtures/data_gateway/combined/cases-2.json` and `acme_policy_manual.md`,
+frozen by hash before any run. No rule or question is shared with DG-02.06's set. The change and
+its recorded run follow in a separate PR.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

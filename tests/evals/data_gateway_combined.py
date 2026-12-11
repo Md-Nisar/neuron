@@ -1,15 +1,20 @@
-"""Combined document and data answers on Acme (DG-02.06, #763): the set and its pass rule.
+"""Combined document and data answers on Acme (DG-02.06, #763): the sets and their pass rule.
 
-Each case of `tests/fixtures/data_gateway/combined/cases.json` needs one passage of Acme's
-(fictional) operations handbook and one query of Acme's data. A case passes only if the answer
-kept a citation of the handbook and a data citation: both validated by the server, as
-`citations` and `data_citations` on the answer. Pure: it reads a recorded answer, never a model.
+Each case of a set in `tests/fixtures/data_gateway/combined/` needs one passage of the set's
+(fictional) Acme document and one query of Acme's data. A case passes only if the answer kept a
+citation of that document and a data citation: both validated by the server, as `citations` and
+`data_citations` on the answer. Pure: it reads a recorded answer, never a model.
+
+`APP_DATA_GATEWAY_COMBINED_SET` picks the set (default `cases.json`, DG-02.06's). Each set and
+its document are frozen by hash: `cases-2.json` (DG-02.09, #783) was merged before any run.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -19,14 +24,41 @@ ROOT = Path(__file__).resolve().parents[2]
 SET_DIR = ROOT / "tests" / "fixtures" / "data_gateway" / "combined"
 MODEL = ROOT / "deploy" / "acme" / "acme.ossie.yaml"
 HANDBOOK_TITLE = "Acme Complaints Operations Handbook"
+SET_NAME = os.environ.get("APP_DATA_GATEWAY_COMBINED_SET", "cases.json")
+# Each set's cases and document, by SHA-256: a set is frozen once merged.
+FROZEN = {
+    "cases.json": (
+        "2382b48eab9e1af1d798418e9782f9a3eca54fbf6633134dfdb947d05f1be180",
+        "91e56f8fef016b181a7cc7af17af6ffe52421f50c3b8cc3e93cd495493f1b3ef",
+    ),
+    "cases-2.json": (
+        "d5aa531800df2056bca7fa08b311f64083eced8aa4dcaaf7fd038cb3311c5edb",
+        "3e5e883f30b485507b664700ff7d1ba316efac5309e44ef9be66f32f80d900cc",
+    ),
+}
 
 
-def load_set() -> dict[str, Any]:
-    return json.loads((SET_DIR / "cases.json").read_text(encoding="utf-8"))  # type: ignore[no-any-return]
+def load_set(name: str = SET_NAME) -> dict[str, Any]:
+    return json.loads((SET_DIR / name).read_text(encoding="utf-8"))  # type: ignore[no-any-return]
 
 
-def handbook() -> str:
-    return (SET_DIR / str(load_set()["handbook"])).read_text(encoding="utf-8")
+def handbook(name: str = SET_NAME) -> str:
+    return (SET_DIR / str(load_set(name)["handbook"])).read_text(encoding="utf-8")
+
+
+def title(name: str = SET_NAME) -> str:
+    """The set's document title: DG-02.06's set predates the field."""
+    return str(load_set(name).get("handbook_title", HANDBOOK_TITLE))
+
+
+def hashes(name: str) -> tuple[str, str]:
+    """The SHA-256 of a set's cases file and of its document, as `FROZEN` pins them."""
+    cases, document = SET_DIR / name, SET_DIR / str(load_set(name)["handbook"])
+    return _sha256(cases), _sha256(document)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def metric_ids() -> set[str]:
@@ -38,12 +70,10 @@ def metric_ids() -> set[str]:
     return found
 
 
-def passed(stamp: dict[str, Any]) -> bool:
-    """Whether an answer's stored citation fields hold a handbook citation and a data one."""
+def passed(stamp: dict[str, Any], document: str = HANDBOOK_TITLE) -> bool:
+    """Whether an answer's stored citation fields hold a citation of `document` and a data one."""
     documents = stamp.get("citations") or []
-    cites_handbook = any(
-        HANDBOOK_TITLE in str(citation.get("title") or "") for citation in documents
-    )
+    cites_handbook = any(document in str(citation.get("title") or "") for citation in documents)
     return cites_handbook and bool(stamp.get("data_citations"))
 
 
