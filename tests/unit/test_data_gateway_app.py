@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.data_gateway_support import (
     ACME,
@@ -205,6 +206,36 @@ def test_health_command_fails_when_nothing_listens(monkeypatch: pytest.MonkeyPat
         assert exit_.value.code == 1
     finally:
         get_data_gateway_settings.cache_clear()
+
+
+def test_run_serves_one_process_so_the_replay_cache_is_shared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #708 B1: the `jti` replay cache is per process; a second worker could replay an assertion.
+    from neuron_agent.data_gateway import main as entry
+
+    served: list[tuple[Any, dict[str, Any]]] = []
+    app = object()
+    monkeypatch.setattr(entry, "get_data_gateway_settings", lambda: _settings())
+    monkeypatch.setattr(entry, "configure_logging", lambda **_: None)
+    monkeypatch.setattr(entry, "create_app", lambda settings: app)
+    monkeypatch.setattr(entry.uvicorn, "run", lambda target, **kw: served.append((target, kw)))
+
+    main(["run"])
+
+    ((target, options),) = served
+    assert options["workers"] == 1
+    assert target is app  # the factory's app: there is no import string to start elsewhere
+
+
+def test_no_launcher_can_import_a_ready_gateway() -> None:
+    # #708 B1: `uvicorn module:app` or gunicorn could start several workers on a module-level app;
+    # the gateway has none, and its factory needs settings, so only `neuron-data-gateway` runs it.
+    from neuron_agent.data_gateway import app as module
+
+    assert not any(isinstance(value, FastAPI) for value in vars(module).values())
+    with pytest.raises(TypeError):
+        create_app()  # type: ignore[call-arg]
 
 
 @pytest.mark.parametrize(

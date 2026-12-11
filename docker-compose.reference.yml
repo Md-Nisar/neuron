@@ -185,6 +185,7 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: ["data-gateway"]
+    # One replica: its assertion replay cache is in process memory (one process, #708 B1).
     command: ["neuron-data-gateway"]
     # A bound on what model-written SQL can make it hold: rows are capped in the database,
     # but a database error can echo a large value back (docs/product_documentation/how-to/data-gateway.md).
