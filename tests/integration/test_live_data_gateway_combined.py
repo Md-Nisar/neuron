@@ -11,7 +11,8 @@ knowledge search does not pause.
 A case passes only with a kept handbook citation and a kept data citation (`passed` in
 `tests/evals/data_gateway_combined.py`). The pass rate is recorded, not gated: with
 `APP_DATA_GATEWAY_COMBINED_REPORT` set, each case's outcome, citations, numeric check and answer
-are written there. `APP_DATA_GATEWAY_COMBINED_CASES` (ids, comma-separated) asks only those.
+are written there. `APP_DATA_GATEWAY_COMBINED_CASES` (ids, comma-separated) asks only those, and
+`APP_DATA_GATEWAY_COMBINED_SET` picks the set (`cases-2.json`: DG-02.09's held-out set).
 
 Live and billed, so marked `integration`; it skips without the model's key, the gateway's engine
 settings (`APP_DATA_GATEWAY_ENGINE_*`, as for B8) or `APP_TEST_POSTGRES_DSN`. Run it with
@@ -37,7 +38,16 @@ from test_postgres_data_gateway_executor import _source
 from test_postgres_knowledge_tables import _knowledge_db
 from test_postgres_roles import RoleDatabase, role_db, roles  # noqa: F401
 from tests.data_gateway_support import ISSUER, KEY_PEM, SERVICE_TOKEN, StaticKeys, user
-from tests.evals.data_gateway_combined import HANDBOOK_TITLE, handbook, load_set, passed, report
+from tests.evals.data_gateway_combined import (
+    FROZEN,
+    SET_NAME,
+    handbook,
+    hashes,
+    load_set,
+    passed,
+    report,
+    title,
+)
 from tests.evals.test_data_gateway_b8 import _retrying
 from tests.unit.test_mcp_client import serve
 
@@ -75,7 +85,7 @@ def sections(text: str) -> list[Chunk]:
         Chunk(
             ordinal=n,
             text=body.strip(),
-            headings=(HANDBOOK_TITLE, heading.strip()),
+            headings=(title(), heading.strip()),
             page_start=None,
             page_end=None,
             token_count=estimate_tokens(body),
@@ -107,7 +117,7 @@ async def _store_handbook(db: RoleDatabase, settings: Settings, owner: str) -> N
             "INSERT INTO knowledge.documents (doc_id, kb_id, uploaded_by, title, mime_type,"
             " size_bytes, sha256, blob_key, status) VALUES (%s, %s, %s, %s, 'text/markdown',"
             " %s, %s, 'k', 'ready')",
-            (doc, kb, owner, HANDBOOK_TITLE, len(body), hashlib.sha256(body).hexdigest()),
+            (doc, kb, owner, title(), len(body), hashlib.sha256(body).hexdigest()),
         )
         ids = [uuid.uuid4() for _ in chunks]
         async with conn.cursor() as cursor:
@@ -165,6 +175,7 @@ async def test_combined_answers_cite_the_handbook_and_the_data(
         pytest.skip("needs the gateway's engine settings, as for B8")
     if gateway_settings.engine_api_key() is None:
         pytest.skip("needs the engine key file _engine_api_key")
+    assert hashes(SET_NAME) == FROZEN[SET_NAME], "the set and its document are frozen"
     acme_db = request.getfixturevalue("acme")
     the_set = load_set()
     subset = os.environ.get("APP_DATA_GATEWAY_COMBINED_CASES")  # ids, to finish a cut-short run
@@ -213,8 +224,9 @@ async def test_combined_answers_cite_the_handbook_and_the_data(
     errors = [row["id"] for row in rows if row["error"]]
     out = os.environ.get("APP_DATA_GATEWAY_COMBINED_REPORT")
     if out:
+        record = {"model": live_provider, "set": SET_NAME, "summary": summary, "cases": rows}
         Path(out).write_text(
-            json.dumps({"model": live_provider, "summary": summary, "cases": rows}, indent=2),
+            json.dumps(record, indent=2),
             encoding="utf-8",
         )
     print(json.dumps(summary))  # noqa: T201 - the recorded outcome
@@ -234,7 +246,7 @@ async def _ask(service: AgentService, principal: Principal, case: dict[str, str]
     assert isinstance(reply, AgentResponse)
     stamp = reply.model_dump(mode="json")
     row.update(
-        passed=passed(stamp),
+        passed=passed(stamp, title()),
         documents=[c["title"] for c in stamp["citations"] or []],
         data=[(c["trust"], [t["id"] for t in c["terms"]]) for c in stamp["data_citations"] or []],
         numbers=(stamp["numbers_checked"], stamp["numbers_unmatched"]),

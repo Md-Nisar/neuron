@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-11, before any run (DG-02.09, #783); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_policy_manual.md",
+  "handbook_title": "Acme Customer Care Policy Manual",
+  "pass": "a kept citation of the manual and a kept data citation",
+  "cases": [
+    {
+      "id": "D01",
+      "question": "How many complaints did the Veterans Liaison team take on in 2025?",
+      "section": "1. Veterans Liaison team",
+      "metric": "complaints.complaint_count",
+      "expected": "1,059: 974 tagged Servicemember and 85 tagged both Older American and Servicemember."
+    },
+    {
+      "id": "D02",
+      "question": "How many complaints reached the Elder Care Line in 2025?",
+      "section": "2. Elder Care Line",
+      "metric": "complaints.complaint_count",
+      "expected": "395: 310 tagged Older American and 85 tagged both."
+    },
+    {
+      "id": "D03",
+      "question": "Did the new prepaid card stay under its complaint ceiling in its first full quarter on sale?",
+      "section": "3. Prepaid card launch",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 12 prepaid card complaints in Q2 2025 against a ceiling of 15."
+    },
+    {
+      "id": "D04",
+      "question": "In which months of 2025 was the vehicle finance unit reviewed?",
+      "section": "4. Vehicle finance review",
+      "metric": "complaints.complaint_count",
+      "expected": "August (23) and December (20)."
+    },
+    {
+      "id": "D05",
+      "question": "Which product lines earned the customer-relief commendation for 2025?",
+      "section": "5. Customer-relief commendation",
+      "metric": "responses.monetary_relief_count",
+      "expected": "Only Credit card (116); Checking or savings account had 94."
+    },
+    {
+      "id": "D06",
+      "question": "How many complaints did the East region's office handle for the Central office during the refurbishment?",
+      "section": "6. Central office refurbishment",
+      "metric": "complaints.complaint_count",
+      "expected": "557 (Central region, 22 to 31 December 2025)."
+    },
+    {
+      "id": "D07",
+      "question": "Which states were audited for 2025?",
+      "section": "7. State audits",
+      "metric": "complaints.complaint_count",
+      "expected": "Texas (7,943, 14.61%) and Florida (7,912, 14.55%), of 54,376 complaints."
+    },
+    {
+      "id": "D08",
+      "question": "How many money transfer complaints did the Payments team handle in 2025?",
+      "section": "8. Payments team",
+      "metric": "complaints.complaint_count",
+      "expected": "109 (Q4 2025)."
+    },
+    {
+      "id": "D09",
+      "question": "Which companies were put on notice for 2025?",
+      "section": "9. Companies on notice",
+      "metric": "untimely_response_count",
+      "expected": "MOHELA (68) and CCS Financial Services, Inc. (27)."
+    },
+    {
+      "id": "D10",
+      "question": "How many complaints did the 2025 summer short-term lending report cover?",
+      "section": "10. Summer short-term lending report",
+      "metric": "complaints.complaint_count",
+      "expected": "26."
+    },
+    {
+      "id": "D11",
+      "question": "Did debt or credit management meet its own timeliness target in 2025?",
+      "section": "11. Debt counselling timeliness",
+      "metric": "timely_response_rate",
+      "expected": "No: 84.78% against a target of 90%."
+    },
+    {
+      "id": "D12",
+      "question": "Were staff added for the second half of 2025?",
+      "section": "12. Second-half staffing",
+      "metric": "complaints.complaint_count",
+      "expected": "No: 12,268 in Q2 against 12,106 in Q1, 1.3% more."
+    }
+  ]
+}
