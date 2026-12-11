@@ -15,6 +15,7 @@ import { toChatMessages } from "./history";
 import { getHistory, getPendingApproval, HISTORY_PAGE } from "./historyApi";
 
 import { chatReducer, initialChatState, retryableText, type Failure } from "./chatState";
+import { progressCoalescer } from "./coalesce";
 import { checkDraft, type DraftProblem } from "./limits";
 
 export interface ChatDeps {
@@ -65,6 +66,9 @@ export function useChat(deps: ChatDeps) {
     const controller = new AbortController();
     abort.current = controller;
     let current = initialRunState;
+    const progress = progressCoalescer((run) => {
+      dispatch({ type: "progress", assistantId, run });
+    });
     try {
       const events = streamRun({
         baseUrl: deps.apiUrl,
@@ -80,10 +84,12 @@ export function useChat(deps: ChatDeps) {
       });
       for await (const event of events) {
         current = reduceRunState(current, event);
-        dispatch({ type: "progress", assistantId, run: current });
+        progress.push(current, event.type !== "token");
       }
+      progress.flush();
       if (controller.signal.aborted) dispatch({ type: "stopped", assistantId });
     } catch (error) {
+      progress.flush();
       const failure: Failure =
         error instanceof StreamStartError
           ? { kind: error.kind, retryAfterSeconds: error.retryAfterSeconds }
@@ -125,6 +131,9 @@ export function useChat(deps: ChatDeps) {
       const assistantId = crypto.randomUUID();
       let started = false;
       let current = initialRunState;
+      const progress = progressCoalescer((run) => {
+        dispatch({ type: "progress", assistantId, run });
+      });
       try {
         const events = streamRun({
           baseUrl: deps.apiUrl,
@@ -143,11 +152,13 @@ export function useChat(deps: ChatDeps) {
             dispatch({ type: "approval_decided", messageId, decision });
           }
           current = reduceRunState(current, event);
-          dispatch({ type: "progress", assistantId, run: current });
+          progress.push(current, event.type !== "token");
         }
+        progress.flush();
         if (!started) fail({ kind: "cancelled", retryAfterSeconds: null });
         else if (controller.signal.aborted) dispatch({ type: "stopped", assistantId });
       } catch (error) {
+        progress.flush();
         if (error instanceof StreamStartError && error.kind === "not_found") {
           // Decided elsewhere or expired. Which decision, if any, was made is not known here.
           dispatch({ type: "approval_unavailable", messageId });
