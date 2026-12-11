@@ -5,10 +5,12 @@ whose terms are defined outside the database. In DG-02.09 (D11), "debt or credit
 defined in the user's own policy manual, yet the gateway's check on the user's own words (DG-02.08)
 asked the user back.
 
-**Method and limits.** This note comes from web searches of vendor documentation, engineering blogs
-and papers. Most findings come from search summaries of those pages, not full reads. Vendor
-accuracy claims are the vendors' own and are not checked here. Product names and features change
-quickly, so check the linked page before relying on a detail.
+**Method and limits.** This note began from web searches. On the same day each claim was checked
+against the full page it cites, and corrected where the page said less or something else. Not
+read: Snowflake's engineering blog (HTTP 403), WrenAI's own docs site, Databricks' Genie concepts
+page and Microsoft's best-practices page. On long arXiv pages the later sections were read only in
+summary, and claims resting on them are marked. Vendor accuracy claims are the vendors' own. Product
+names and features change quickly, so check the linked page before relying on a detail.
 
 ## The problem in one line
 
@@ -19,10 +21,10 @@ is resolved somewhere it can see, and here that place is a document, not the sch
 
 | Product | Where business definitions live | How ambiguity is decided | Documents and data in one answer |
 | --- | --- | --- | --- |
-| Snowflake Cortex Analyst / Cortex Agents | Semantic model or view (synonyms, descriptions, verified queries) and custom instructions | A question-categorization step labels questions such as ambiguous. Only unambiguous, SQL-answerable questions are answered. Authors write `question_categorization` instructions that say when to ask back, kept separate from SQL-generation instructions. | Cortex Agents route between Cortex Search (documents) and Cortex Analyst (SQL), then reason over both results under the account's governance. |
-| Databricks AI/BI Genie | Space "knowledge store": table and column descriptions, synonyms mapping business terms to columns, SQL expressions for metrics and filters, example SQL | Genie may ask a clarifying question when it cannot answer confidently. Databricks advises example SQL for common ambiguous prompts and plain-text instructions only as a last resort. Community posts note that clarification instructions guide Genie but do not enforce it. | Genie works on tables. Combining documents is left to an outer agent. |
-| Microsoft Fabric data agent / Power BI Copilot | Agent and data-source instructions that define terms and acronyms. Power BI "Prep data for AI": AI data schema, AI instructions, verified answers, linguistic-schema synonyms. | The instructions carry the definitions. Fabric's evaluation SDK checks example queries for conflicts with the instructions. | The Fabric data agent does not read unstructured files (.pdf, .docx, .txt). |
-| Google Looker Conversational Analytics / BigQuery data agents | LookML model, system instructions with a glossary section, golden queries; BigQuery agent glossary terms with synonyms, importable from the catalog's business glossary | Golden queries "significantly reduce ambiguity". The agent may sample data or ask a clarifying question. | Not part of the data agent. |
+| Snowflake Cortex Analyst / Cortex Agents | Semantic model or view and custom instructions, set per module (`question_categorization`, `sql_generation`) | Authors write `question_categorization` instructions, separate from SQL generation, to "classify user questions" and "ask for missing details" (the docs' example: treat a question as `UNCLEAR` and ask for `product_type`). The docs read do not list a fixed set of labels. | Cortex Agents use Cortex Analyst for structured data and Cortex Search for unstructured data. After each tool the agent "evaluates the results" and may ask a clarifying question. |
+| Databricks Genie (now "Genie Agent") | Knowledge store: agent-scoped table and column descriptions, business terms and synonyms, SQL expressions (filters, measures, fields, each with synonyms). Example SQL is a separate instruction type. | "If Genie can't answer the question, it might respond by asking a follow-up clarification question." Databricks advises example SQL "to teach Genie how to handle common ambiguous prompts" and text instructions "only as a last resort", yet asking for clarification is itself configured by text instruction. | Genie works over tables and views; the pages read say nothing of reading documents. A user can define a term inside one conversation; it does not carry to others. |
+| Microsoft Fabric data agent / Power BI Copilot | Fabric: agent instructions with a "Key terminology" section, and topics for business definitions. Power BI "Prep data for AI": AI data schema, AI instructions, verified answers. | Definitions carry the meaning; the agent "rephrases the question for clarity". No ask-back is documented on the pages read. Power BI says these features "can't ensure a specific output every time." | "The Fabric data agent doesn't support unstructured data, such as .pdf, .docx, or .txt files." |
+| Google Looker Conversational Analytics | A glossary of business terms with synonyms, mappable to measures and dimensions; golden queries in structured context (30 to 50 recommended) | Golden queries "guide the agent to provide higher quality and more consistent results". No ask-back is documented on the page read. | Not part of the data agent. |
 | Amazon Bedrock Knowledge Bases (structured) | Schema metadata from the query engine (Redshift) | Not documented in what we found. `GenerateQuery` returns SQL without running it. | Separate knowledge bases for unstructured data. |
 
 ## What open-source projects and in-house systems do
@@ -32,49 +34,58 @@ is resolved somewhere it can see, and here that place is a document, not the sch
   the SQL prompt. The documents are made part of the SQL writer's context.
 - **WrenAI** (open source): a semantic layer plus question-SQL pairs so similar questions get
   consistent SQL. We found no documented clarification feature.
-- **Dataherald** (open source, May 2024): database-level business-context instructions, injected
-  into prompts by relevance, plus validated question-SQL pairs ("golden SQL").
+- **Dataherald** (open source): database-level business-context instructions, which "improve the
+  quality of generated queries more quickly and effectively than golden records" (verified
+  question-SQL pairs). The page does not say how instructions reach the prompt.
 - **Uber QueryGPT** (in-house): an intent agent maps the question to a business-domain workspace,
   which narrows retrieval. A table agent shows the chosen tables for the user to confirm or edit.
   That confirmation is a form of asking back, scoped to table choice.
-- **LinkedIn SQL Bot** (in-house): a knowledge graph built from schemas, documentation, query logs,
-  company jargon and domain knowledge crowdsourced from users. LinkedIn reports that example queries
-  gave the largest accuracy gain.
+- **LinkedIn SQL Bot** (in-house): a knowledge graph built from "table schemas, documentation, code
+  repos, historical query logs, company jargon, and crowdsourced domain knowledge". "Most of the
+  improvement is from example queries, table clustering, and table/column attributes"; in its
+  step-by-step ablation, removing example queries cost the most. The bot does not ask back: it
+  shows the assumptions it made for the user to check, and the user clarifies.
 
 ## What research says
 
 - **AMBROSIA** (Saparina and Lapata, NeurIPS 2024) is a benchmark of ambiguous questions: scope,
-  attachment and vagueness, over 846 databases. Even strong LLMs struggle to notice ambiguity and
-  give its readings. Its unambiguous items measure the opposite failure: flagging ambiguity that is
-  not there.
-- **Disambiguate first, parse later** (Saparina and Lapata) writes out every reading of the question
-  in plain words, then parses each one. This is an alternative to asking back.
-- **PRACTIQ** builds conversations with ambiguous and unanswerable questions. For some ambiguous
-  questions, the reference answer covers several readings instead of asking back.
-- **AmbiSQL** detects ambiguous phrases and asks targeted multiple-choice questions, which the user
-  may skip. **Expected information gain** methods pick the one clarifying question that most
-  narrows the space of likely SQL.
+  attachment and vagueness, over 846 databases. "Even the most advanced models struggle to identify
+  and interpret ambiguity"; Llama 3-70B reached 31% recall on ambiguous questions against 66% on
+  their unambiguous interpretations.
+- **Disambiguate first, parse later** (Saparina and Lapata) writes the readings of the question in
+  plain words, then parses each one. LLMs "generate only a subset of possible interpretations", so a
+  second model fills in the missing ones. Users "can simply ignore irrelevant interpretations".
+- **PRACTIQ** builds four-turn conversations with ambiguous and unanswerable questions. For
+  ambiguous column choices, the reference answer can "return all valid interpretations" instead of
+  asking back, since "it is not always helpful for the assistant to ask clarification questions".
+- **AmbiSQL** detects ambiguous phrases and asks multiple-choice questions to clarify intent, "with a
+  slight increase in over-detection". **Expected information gain** picks the ambiguous part of the
+  query whose clarification "will, in expectation, most reduce the uncertainty in the SQL
+  distribution", then writes the question.
+- **Over-clarification is not measured directly** by any of these papers. The nearest measures are
+  ambiguity-detection precision (AmbiSQL) and over-generation of readings (AMBROSIA,
+  disambiguate-first).
 - **CLARITY** extends the setting to several turns and to users whose clarifications are only
   partly helpful.
 
 ## Patterns, and where Neuron stands
 
 1. **Curated definitions in the data layer.** Every major vendor puts business terms where the SQL
-   writer and the ambiguity check can both read them: synonyms, glossary, instructions and verified
-   or golden queries. An author or data owner maintains them. Neuron's equivalent is the Ossie model
+   writer can read them: synonyms, glossary, instructions and verified or golden queries. An author or data owner maintains them. Neuron's equivalent is the Ossie model
    and verified queries (DG-01.08, DG-01.10, DG-04.04 promotion).
 2. **Retrieval of definitions at question time.** Vanna, Dataherald and LinkedIn retrieve
    documentation into the SQL prompt. This is the design we did not choose for DG-02.10 ("send the
    passages to the check"). It is the most precise option, but it sends document text to the data
    engine's provider.
 3. **An orchestrator above two tools.** Snowflake Cortex Agents splits work the way Neuron does: a
-   search tool and a SQL tool under one agent. As far as the documentation shows, the clarification
-   decision stays in the SQL tool's own categorization, which is driven by its semantic model, not by
-   what the document search found.
+   search tool and a SQL tool under one agent. The agent can ask back after weighing what its tools
+   returned, but the pages read document no channel from the search's results into the SQL tool's
+   own categorization, which is driven by its semantic model.
 4. **Ask-back is guidance, not a guarantee.** Genie's and Cortex Analyst's clarification behaviour
-   is configured through instructions, and Databricks' own community says it is not enforced.
-   Neuron's DG-02.08 check is code: a refusal the model cannot argue past. That is stricter than the
-   products surveyed.
+   is configured through instructions. Databricks says Genie "can exhibit non-deterministic
+   behaviors", and Power BI that its preparation features "can't ensure a specific output every
+   time". Neuron's DG-02.08 check is code: a refusal the model cannot argue past. That is stricter
+   than the products surveyed.
 
 DG-02.10 (the owner's choice) sits between patterns 2 and 3. Like an orchestrator, it lets the
 agent's document search inform the data side, but it sends only one bit (`passages_found`), never
@@ -88,8 +99,8 @@ defines the term. No product we found documents exactly this mechanism.
   reviews a term found in a document and adds it to the Ossie model as a synonym or filter. The
   check on the user's words would then see it, and no document text goes to the engine at question
   time.
-- **Measure over-clarification separately.** Following AMBROSIA's split, keep clear questions in
-  each held-out set, so a change like DG-02.10 is judged on both errors: answering vague questions,
+- **Measure over-clarification separately.** None of the papers read does this directly. Keep
+  clear questions in each held-out set, so a change like DG-02.10 is judged on both errors: answering vague questions,
   and asking back on clear ones.
 - **Offer readings instead of a bare ask-back.** As in AmbiSQL, PRACTIQ and the interpretation-first
   work, give the user the candidate meanings of the term (for example from `clarify`, which already
