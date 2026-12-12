@@ -273,7 +273,12 @@ async def _ask(service: AgentService, principal: Principal, case: dict[str, str]
     return row
 
 
-_NUDGES = ("data_query_suggested", "data_query_declined")
+_NUDGES = (
+    "data_query_suggested",
+    "data_query_declined",
+    "data_query_required",
+    "data_query_skipped",
+)
 
 
 async def _attempt(

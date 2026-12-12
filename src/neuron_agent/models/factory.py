@@ -709,7 +709,10 @@ def data_after_search_middleware() -> AgentMiddleware:
     `search_knowledge` with no such call this run, the call is made again with a note saying
     why, offering those two tools and the answer, so the model may still answer from the
     documents; the note is not kept in the thread. If the model queries, that reply is kept and
-    the first answer set aside, its tokens charged; otherwise the first answer stands. Once per
+    the first answer set aside, its tokens charged; otherwise the first answer stands, unless the
+    answer given again says the documents lack what was asked (`not_in_documents`): then the call
+    is made once more offering only those two tools, which the model must call (DG-02.13; in
+    its diagnosis the model declined and said the documents lacked a count the data held). Once per
     run: after a query the condition no longer holds, and an answer ends the run. Inside tool
     authorization, so only for callers who may use those tools; the final-answer step offers no
     tools, so the run's last call answers.
@@ -732,17 +735,50 @@ class _DataAfterSearchMiddleware(AgentMiddleware[Any, Any]):
         second = await handler(
             request.override(messages=[*request.messages, HumanMessage(_QUERY_DATA)], tools=query)
         )
-        queried = any(
-            isinstance(m, AIMessage) and any(c["name"] in _DATA_QUERY for c in m.tool_calls)
-            for m in getattr(second, "result", [])
+        if _queries_data(second):
+            return _keep(request, second, response)
+        logger.info("data_query_declined")
+        if not _not_in_documents(second):
+            return _keep(request, response, second)
+        # DG-02.13: declined, saying the documents lack it, so the data is asked once.
+        logger.warning("data_query_required")
+        forced = await handler(
+            request.override(
+                messages=[*request.messages, HumanMessage(_QUERY_DATA_NOW)],
+                tools=query,
+                tool_choice="any",
+                response_format=None,
+            )
         )
-        if not queried:
-            logger.info("data_query_declined")
-        kept, discarded = (second, response) if queried else (response, second)
-        for message in getattr(discarded, "result", []):
+        if _queries_data(forced):
+            return _keep(request, forced, response, second)
+        # A provider that ignores `tool_choice`: its reply has no answer, so the first one stands.
+        logger.warning("data_query_skipped")
+        return _keep(request, response, second, forced)
+
+
+def _queries_data(response: Any) -> bool:
+    return any(
+        isinstance(m, AIMessage) and any(c["name"] in _DATA_QUERY for c in m.tool_calls)
+        for m in getattr(response, "result", [])
+    )
+
+
+def _not_in_documents(response: Any) -> bool:
+    """Whether the model's answer says the documents do not have what was asked."""
+    answer = getattr(response, "structured_response", None)
+    if isinstance(answer, dict):
+        return bool(answer.get("not_in_documents"))
+    return bool(getattr(answer, "not_in_documents", False))
+
+
+def _keep(request: Any, kept: Any, *discarded: Any) -> Any:
+    """`kept`, with the tokens of the replies set aside charged to the run."""
+    for response in discarded:
+        for message in getattr(response, "result", []):
             if isinstance(message, AIMessage):
                 _charge_discarded_attempt(request, message)
-        return kept
+    return kept
 
 
 _DATA_QUERY = frozenset({"data_ask", "data_query_metric"})
@@ -752,15 +788,24 @@ _QUERY_DATA = (
     "data_ask or data_query_metric now. If the documents alone answer the question, give your "
     "answer again."
 )
+_QUERY_DATA_NOW = (
+    "You said the documents do not have this. The figure may be in the data: call data_ask or "
+    "data_query_metric now, with the rule, period or group the documents gave."
+)
 
 
 def _searched_not_queried(messages: Sequence[Any]) -> bool:
-    """Whether `search_knowledge` succeeded this run and no data query was made this run."""
+    """Whether `search_knowledge` succeeded this run and no data query was answered this run.
+
+    A data query the gateway answered counts, a refusal such as `not_in_data` included. A call
+    that failed as a tool error does not: in DG-02.13's diagnosis the model sent a wrong
+    `source_id`, was told the right one, and then answered that it would query, unasked. A run
+    whose data calls keep failing is still bounded by the final-answer step."""
     searched = False
     for message in messages[_run_start(messages) :]:
         if not isinstance(message, ToolMessage):
             continue
-        if message.name in _DATA_QUERY:
+        if message.name in _DATA_QUERY and message.status != "error":
             return False
         searched |= message.name == _KNOWLEDGE_SEARCH and message.status != "error"
     return searched
