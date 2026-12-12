@@ -512,7 +512,7 @@ async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
         ),
         ([HumanMessage(content=[{"type": "text", "text": f"  {PRECISE} "}])], PRECISE),
         ([], None),  # no message in the run: the question alone, as before
-        ([HumanMessage(content="x" * 4001)], None),  # over the contract's limit: not sent
+        ([HumanMessage(content="x" * 4000)], "x" * 4000),  # at the contract's limit: sent
     ],
 )
 async def test_the_user_message_sent_is_the_latest_one_from_the_runs_state(
@@ -533,27 +533,39 @@ async def test_the_user_message_sent_is_the_latest_one_from_the_runs_state(
     assert engine.seen == [*([sent] if sent else []), "Complaints in Narnia"]
 
 
-async def test_an_omitted_long_message_is_logged_by_its_length_only(
-    words: tuple[str, WordsEngine],
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("data_ask", {"question": "Complaints in Narnia"}),
+        ("data_query_metric", {"metric": "complaints.complaint_count"}),
+    ],
+)
+async def test_a_message_over_the_limit_is_refused_and_nothing_is_sent(
+    words: tuple[str, WordsEngine], name: str, args: dict[str, Any]
 ) -> None:
-    url, _ = words
-    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == "data_ask"]
+    # Dropping the message, as before, skipped the check on the user's own words: a user could
+    # pad a vague or out-of-scope question past 4,000 characters and have the model's precise
+    # rewrite answered. The tool now refuses before minting an assertion or calling the gateway.
+    url, engine = words
+    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == name]
     runtime = _runtime(_context())
     runtime.state["messages"] = [HumanMessage(content="secret " * 600)]
     with structlog.testing.capture_logs() as logs:
-        await tool.ainvoke(
+        reply = await tool.ainvoke(
             {
-                "name": "data_ask",
-                "args": {
-                    "source_id": "acme",
-                    "question": "Complaints in Narnia",
-                    "runtime": runtime,
-                },
+                "name": name,
+                "args": {"source_id": "acme", **args, "runtime": runtime},
                 "id": "call-1",
                 "type": "tool_call",
             }
         )
-    (event,) = [e for e in logs if e["event"] == "data_ask_user_message_omitted"]
+    assert isinstance(reply, ToolMessage)
+    assert reply.status == "error"
+    assert "too long for the data service" in str(reply.content)
+    assert "<data>" not in str(reply.content)  # no gateway reply
+    assert reply.artifact is None  # nothing a data citation could be validated against
+    assert engine.seen == []
+    (event,) = [e for e in logs if e["event"] == "data_user_message_too_long"]
     assert event["chars"] == len(("secret " * 600).strip())
     assert "secret" not in json.dumps(logs)
 

@@ -49,6 +49,10 @@ DATA_TOOL_SCOPES = {
     for name in ("data_list_sources", "data_search_semantics", "data_ask", "data_query_metric")
 }
 _UNAVAILABLE = "Error: the data service is unavailable. Do not answer from memory."
+_TOO_LONG = (
+    f"Error: the user's message is over {MAX_USER_MESSAGE_CHARS:,} characters, too long for the "
+    "data service. Ask the user to send the data question on its own."
+)
 _INVALID = (
     "Error: invalid arguments. Use a source_id from data_list_sources and the limits in this "
     "tool's description."
@@ -264,15 +268,16 @@ def _values(parsed: Envelope) -> list[object]:
 def _user_message(runtime: Any) -> str | None:
     """The user's latest message in this run, taken from the run's state and never from a tool
     argument, so the gateway can clarify or refuse on what the user asked even when the model
-    made the question precise (DG-02.08). None when there is none or it is over the limit."""
+    made the question precise (DG-02.08). None when there is none. A message over the limit is
+    refused, not dropped: dropping it would skip the check on the user's own words."""
     state = runtime.state
     messages = state.get("messages", []) if isinstance(state, dict) else []
     for message in reversed(messages):
         if isinstance(message, HumanMessage):
             text = message.text.strip()
             if len(text) > MAX_USER_MESSAGE_CHARS:  # the length only, never the text
-                log.info("data_ask_user_message_omitted", chars=len(text))
-                return None
+                log.info("data_user_message_too_long", chars=len(text))
+                raise ToolException(_TOO_LONG)
             return text or None
     return None
 

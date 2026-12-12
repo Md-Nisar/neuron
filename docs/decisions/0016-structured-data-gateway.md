@@ -450,3 +450,11 @@ a slow or rate-limited model provider turn the check off, on a verified query an
 the provider is failing. All of one request's model calls now share one deadline,
 `engine_timeout_seconds`, retries included, so the check and the proposal together stay within
 the agent's wait for the gateway.
+
+*Addendum (2026-12-12, same choice):* a user's message over 4,000 characters is refused by
+Neuron's `data_ask` and `data_query_metric`, before anything is sent: "send the data question on
+its own". Before, the tools sent no `user_message`, so the check did not run and the model's
+precise rewrite was answered; a user could pad a vague or out-of-scope question to skip it. Only
+the message's length is logged. A run with no user message, as from a caller that sends none,
+still sends none: `user_message` stays optional in the contract, because `ask` and
+`query_metric` are reached only through Neuron's tools, which always send it when there is one.
