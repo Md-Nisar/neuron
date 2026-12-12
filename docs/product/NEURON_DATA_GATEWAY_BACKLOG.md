@@ -1265,6 +1265,16 @@ the branch, 4 of 12 on `main` (p = 1.0); no "unavailable" on the branch. **Left:
 engine timeout for reasoning models, or one model call per `ask`; the agent answering without
 asking the data.
 
+**DG-02.13, 2026-12-12 (owner's choice of design):** `ask` makes the check on the user's words
+and the proposal at the same time, sharing the request's one deadline, so a reasoning model's two
+calls take about the time of one; the check still decides first, and a refused question's
+proposal is discarded. The default `engine_timeout_seconds` rises from 30 to 45 (ADR 0016
+addendum). **Timed**, not measured for passes: four `ask` calls with the user's words and a
+precise question, `nvidia/nemotron-3-ultra-550b-a55b` on the free tier, 45 s budget, fake
+executor: 114.8 s in all and one `timeout` in the old order; 91.7 s, slowest 36.5 s, and no
+`timeout` at once. Four calls show the direction only. **Left:** the agent answering without
+asking the data.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

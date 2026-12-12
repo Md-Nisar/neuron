@@ -460,3 +460,12 @@ only an Agent Server caller can send) is refused the same way, since it would hi
 the model still reads. A run with no user message at all still sends none: `user_message` stays
 optional in the contract, because `ask` and `query_metric` are reached only through Neuron's
 tools, holding the service token.
+
+*Addendum (2026-12-12, DG-02.13, owner's choice):* when the check runs and no verified query
+answers the question, `ask` asks the engine about the user's words and about the question at the
+same time, in two threads sharing the request's one deadline, so a model that reasons before it
+answers (8 to 30 s a call) spends about one call's time, not two. The check still decides first:
+when it refuses, the proposal's answer is never read, and its call ends by the deadline. That
+costs a model call the sequential order saved on a refused question. One prompt for both was
+not chosen: DG-02.08's first design showed the engine follows the precise question when it sees
+both. The default `engine_timeout_seconds` is now 45 s, below the agent's 60 s wait.

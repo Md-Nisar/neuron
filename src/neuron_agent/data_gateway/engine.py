@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
@@ -283,6 +284,8 @@ class EngineTimeout(Exception):  # noqa: N818 - named for what the reply says: `
 @dataclass
 class _Budget:
     deadline: float | None = None  # set by the request's first model call, on its engine's clock
+    # `ask` makes its two calls at once (DG-02.13): the first to start sets the deadline.
+    lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 _BUDGET: ContextVar[_Budget | None] = ContextVar("data_gateway_engine_budget", default=None)
@@ -335,9 +338,10 @@ class OpenAICompatible:
 
         deadline = self._clock() + self._timeout
         if (budget := _BUDGET.get()) is not None:
-            if budget.deadline is None:
-                budget.deadline = deadline
-            elif budget.deadline <= self._clock():
+            with budget.lock:
+                if budget.deadline is None:
+                    budget.deadline = deadline
+            if budget.deadline <= self._clock():
                 raise EngineTimeout
             deadline = budget.deadline
         attempt = 0

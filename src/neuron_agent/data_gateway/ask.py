@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import time
 from collections.abc import Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import UTC, datetime
 
 import structlog
@@ -28,7 +30,14 @@ import structlog
 from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
-from neuron_agent.data_gateway.engine import T4, Context, Engine, EngineTimeout, Refusal
+from neuron_agent.data_gateway.engine import (
+    T4,
+    Context,
+    Engine,
+    EngineTimeout,
+    Proposal,
+    Refusal,
+)
 from neuron_agent.data_gateway.executor import (
     ExecutionFailed,
     ExecutionTimeout,
@@ -143,23 +152,31 @@ def ask(
 
     context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
     record.passages_found = request.passages_found
+    found = match(request.question, verified)
+    bound = None
+    if found is not None:
+        query, values = found
+        # None when a value did not fit its type: the engine may answer
+        bound = query.bind(values, catalog, max_rows=request.max_rows, source_id=source.source_id)
+    proposal: Future[Proposal | Refusal] | None = None
     if engine is not None and request.user_message not in (None, request.question):
         # DG-02.08: decided first on the user's own words, before any verified query or SQL.
         record.engine, record.engine_version = engine.name, engine.version
+        if bound is None:
+            proposal = _beside(engine, request.question, context)
         first = on_users_words(
             str(request.user_message), engine, context, passages_found=request.passages_found
         )
         if first is not None:
             record.users_words = True
+            if proposal is not None:
+                proposal.cancel()  # its answer is never read; a call under way ends by the deadline
             return refused(*first)
 
-    found = match(request.question, verified)
-    if found is not None:
-        query, values = found
-        verdict = query.bind(values, catalog, max_rows=request.max_rows, source_id=source.source_id)
-        if verdict is not None:  # else a value did not fit its type: the engine may answer
-            record.engine, record.engine_version = VERIFIED_ADAPTER, query.query.id
-            return answered(verdict, query.query.terms, envelope.Origin.VERIFIED_QUERY)
+    if found is not None and bound is not None:
+        query, _ = found
+        record.engine, record.engine_version = VERIFIED_ADAPTER, query.query.id
+        return answered(bound, query.query.terms, envelope.Origin.VERIFIED_QUERY)
 
     if engine is None:
         return Envelope(
@@ -181,7 +198,9 @@ def ask(
             return None
 
     try:
-        decision = engine.propose(request.question, context)
+        decision = (
+            proposal.result() if proposal is not None else engine.propose(request.question, context)
+        )
     except EngineTimeout:
         log.warning("data_gateway_engine_failed", error="EngineTimeout")
         return refused(Status.ERROR, ReasonCode.TIMEOUT)
@@ -235,3 +254,16 @@ def _engine(record: Record) -> tuple[str, str] | None:
     if record.engine is None or record.engine_version is None:
         return None
     return record.engine, record.engine_version
+
+
+def _beside(engine: Engine, question: str, context: Context) -> Future[Proposal | Refusal]:
+    """The proposal, started beside the check on the user's own words so that the two model calls
+    take about the time of one (DG-02.13): a model that reasons before it answers took 8 to 30 s
+    a call, and two in turn outlasted the agent's wait. It runs in a copy of the request's
+    context, so it shares the request's one deadline. The check still decides first: when it
+    refuses, the proposal is never read."""
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="data-gateway-propose")
+    try:
+        return pool.submit(copy_context().run, engine.propose, question, context)
+    finally:
+        pool.shutdown(wait=False)  # the thread ends when its call does

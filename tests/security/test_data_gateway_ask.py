@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -13,12 +14,14 @@ from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status, Trust
 from neuron_agent.data_gateway.engine import (
+    _BUDGET,
     Baseline,
     Context,
     EngineTimeout,
     NamedValue,
     Proposal,
     Refusal,
+    one_budget,
     parse,
     schema_text,
 )
@@ -659,7 +662,8 @@ def test_vague_or_out_of_scope_words_are_decided_before_the_precise_question(
     engine = ByQuestion({"How are we doing?": first, "precise": ANSWER})
     body = _ask_with(engine, "How are we doing?")
     assert (body["status"], body["reason_code"]) == (status, first.reason.value)
-    assert engine.asked == ["How are we doing?"]  # the precise question is never answered
+    # The precise question was asked at the same time (DG-02.13); its answer is never used.
+    assert sorted(engine.asked) == ["How are we doing?", "precise"]
 
 
 @pytest.mark.parametrize(
@@ -671,7 +675,7 @@ def test_otherwise_the_question_is_answered_and_not_in_data_from_the_words_is_no
     # A term the data lacks ("the watchlist") may be defined by the user's documents.
     engine = ByQuestion({"Who is on the watchlist?": first, "precise": ANSWER})
     assert _ask_with(engine, "Who is on the watchlist?")["status"] == "ok"
-    assert engine.asked == ["Who is on the watchlist?", "precise"]
+    assert sorted(engine.asked) == ["Who is on the watchlist?", "precise"]
 
 
 def test_after_passages_were_found_only_out_of_scope_words_are_kept() -> None:
@@ -680,11 +684,11 @@ def test_after_passages_were_found_only_out_of_scope_words_are_kept() -> None:
     harbour = Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))
     vague = ByQuestion({"Harbour team?": harbour, "precise": ANSWER})
     assert _ask_with(vague, "Harbour team?", passages_found=True)["status"] == "ok"
-    assert vague.asked == ["Harbour team?", "precise"]
+    assert sorted(vague.asked) == ["Harbour team?", "precise"]
     outside = ByQuestion({"Write a poem": Refusal(ReasonCode.OUT_OF_SCOPE), "precise": ANSWER})
     body = _ask_with(outside, "Write a poem", passages_found=True)
     assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
-    assert outside.asked == ["Write a poem"]
+    assert sorted(outside.asked) == ["Write a poem", "precise"]
 
 
 @pytest.mark.parametrize(
@@ -754,6 +758,54 @@ def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_fails_c
             reply = _ask_with(engine, "Regions?", *(() if asked is None else (asked,)))
             assert (reply["status"], reply["reason_code"]) == ("error", reason)
             assert "result" not in reply
+
+
+class Together(ByQuestion):
+    """Both calls must be under way at once: one made after the other breaks the barrier."""
+
+    def __init__(self, decisions: dict[str, Proposal | Refusal]) -> None:
+        super().__init__(decisions)
+        self.barrier, self.budgets = threading.Barrier(2, timeout=5), []  # type: ignore[var-annotated]
+
+    def propose(self, question: str, context: Context) -> Proposal | Refusal:
+        self.budgets.append(_BUDGET.get())
+        self.barrier.wait()
+        return super().propose(question, context)
+
+
+def test_the_words_and_the_question_are_asked_at_once_within_one_budget() -> None:
+    # DG-02.13: a reasoning model took 8 to 30 s a call; two in turn outlasted the agent's wait.
+    engine = Together({"Who is on the watchlist?": ANSWER, "precise": ANSWER})
+    with one_budget():
+        assert _ask_with(engine, "Who is on the watchlist?")["status"] == "ok"
+    first, second = engine.budgets
+    assert first is not None
+    assert second is first  # the proposal's thread shares the request's one deadline
+
+
+def test_a_verified_query_asks_only_the_words() -> None:
+    question = "How many complaints by region?"  # matches a verified query: no proposal
+    engine = ByQuestion({"Regions?": ANSWER})
+    reply = _ask_with(engine, "Regions?", question)
+    assert (reply["status"], reply["explain"]["trust"]) == ("ok", "certified")
+    assert engine.asked == ["Regions?"]
+
+
+def test_a_failed_proposal_beside_the_words_is_still_an_error() -> None:
+    class Proposing(FakeEngine):
+        def __init__(self, error: Exception) -> None:
+            super().__init__(ANSWER)
+            self.error = error
+
+        def propose(self, question: str, context: Context) -> Proposal | Refusal:
+            if question == "precise":
+                raise self.error
+            return ANSWER
+
+    for error, reason in ((EngineTimeout(), "timeout"), (RuntimeError("down"), "internal")):
+        reply = _ask_with(Proposing(error), "Who is on the watchlist?")
+        assert (reply["status"], reply["reason_code"]) == ("error", reason)
+        assert "result" not in reply
 
 
 def test_without_an_engine_the_words_change_nothing() -> None:
