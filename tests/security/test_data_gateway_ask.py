@@ -15,6 +15,7 @@ from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status, T
 from neuron_agent.data_gateway.engine import (
     Baseline,
     Context,
+    EngineTimeout,
     NamedValue,
     Proposal,
     Refusal,
@@ -163,6 +164,47 @@ def test_sql_the_validator_refuses_never_runs(sql: str) -> None:
 def test_a_failed_run_is_an_error(error: Exception, reason: ReasonCode) -> None:
     body, _ = _ask(FakeEngine(Proposal(SQL, (), ())), FakeExecutor(lambda sql: error))
     assert (body["status"], body["reason_code"]) == ("error", reason)
+
+
+def test_spent_model_time_is_a_timeout_not_an_internal_error() -> None:
+    # DG-02.12: the reply says why, so the agent need not call the service unavailable.
+    body, _ = _ask(FakeEngine(EngineTimeout()), FakeExecutor(_by_region))
+    assert (body["status"], body["reason_code"]) == ("error", "timeout")
+
+
+def test_the_routes_give_each_request_one_budget_for_its_model_calls() -> None:
+    from fastapi.testclient import TestClient
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
+
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+    from neuron_agent.data_gateway import engine as engines
+    from neuron_agent.data_gateway.app import create_app
+    from neuron_agent.data_gateway.auth import Verifier
+
+    budgets: list[object] = []
+
+    class Watching(FakeEngine):
+        def propose(self, question: str, context: Context) -> Proposal | Refusal:
+            budgets.append(engines._BUDGET.get())
+            return super().propose(question, context)
+
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(_by_region)},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=Watching(Refusal(ReasonCode.NOT_IN_DATA)),
+    )
+    client = TestClient(app)
+    for question in ("Which states complain most?", "Which states?"):
+        body = {"source_id": "acme", "question": question, "user_message": "Which states?"}
+        client.post("/v1/ask", json=body, headers=headers(user(ROLE)))
+    # One budget per request, shared by the check on the user's words and the proposal.
+    assert len(budgets) == 3
+    assert budgets[0] is budgets[1] is not None
+    assert budgets[2] is not None
+    assert budgets[2] is not budgets[0]
 
 
 def test_a_failing_engine_is_an_error_not_a_crash() -> None:
@@ -685,22 +727,33 @@ def test_without_other_words_the_engine_is_asked_once(user_message: str | None) 
     assert engine.asked == ["precise"]
 
 
-def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_skips_the_step() -> None:
+def test_the_words_are_decided_before_a_verified_query_and_a_failed_call_fails_closed() -> None:
     question = "How many complaints by region?"  # matches a verified query
     vague = ByQuestion({"Regions?": Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",))})
     assert _ask_with(vague, "Regions?", question)["status"] == "needs_clarification"
-    # The step only adds a refusal: a failed call or an unreadable reply never blocks an answer.
-    down = ByQuestion({"Regions?": Refusal(ReasonCode.INTERNAL)})
-    assert _ask_with(down, "Regions?", question)["status"] == "ok"
 
     class Failing(FakeEngine):
+        def __init__(self, error: Exception) -> None:
+            super().__init__(ANSWER)
+            self.error = error
+
         def propose(self, question: str, context: Context) -> Proposal | Refusal:
             if question == "Regions?":
-                raise RuntimeError("down")
+                raise self.error
             return ANSWER
 
-    assert _ask_with(Failing(ANSWER), "Regions?", question)["status"] == "ok"
-    assert _ask_with(Failing(ANSWER), "Regions?")["status"] == "ok"
+    # DG-02.12: a failed or unreadable check is an error, never an answer, so a slow or
+    # rate-limited model provider cannot turn the check off, on a verified query neither.
+    unreadable = ByQuestion({"Regions?": Refusal(ReasonCode.INTERNAL)})
+    for engine, reason in (
+        (unreadable, "internal"),
+        (Failing(RuntimeError("down")), "internal"),
+        (Failing(EngineTimeout()), "timeout"),
+    ):
+        for asked in (question, None):
+            reply = _ask_with(engine, "Regions?", *(() if asked is None else (asked,)))
+            assert (reply["status"], reply["reason_code"]) == ("error", reason)
+            assert "result" not in reply
 
 
 def test_without_an_engine_the_words_change_nothing() -> None:

@@ -1252,6 +1252,19 @@ on `main` (p = 1.0); no effect shown. **Left:** the tool's "unavailable" replies
 gateway client's timeout under the free tier's rate limit; the new log will tell), and answers
 that end without querying the data.
 
+**DG-02.12, 2026-12-11:** the gateway's model calls for one request share one timeout
+(`engine_timeout_seconds`), and a spent budget answers `error` / `timeout`. Cause found in code
+from DG-02.11's run: `ask` made up to two model calls of 30 s each, retries included, against the
+agent's 60 s wait. From the security review, by the owner's choice: a failed or unreadable check on
+the user's own words is an error, no longer skipped (ADR 0016 addendum). Held-out set `cases-5.json`
+over `acme_audit_calendar.md`, frozen before any run, was measured on a harness that wrapped the
+gateway's model client in extra retries; that wrapper, not the product, caused most "unavailable"
+replies since DG-02.06, and it is removed. **Measured** on `cases-6.json` over
+`acme_quality_plan.md` (`docs/releases/data-gateway-e02/dg-02.12-combined-record.md`): 5 of 12 on
+the branch, 4 of 12 on `main` (p = 1.0); no "unavailable" on the branch. **Left:** a default
+engine timeout for reasoning models, or one model call per `ask`; the agent answering without
+asking the data.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

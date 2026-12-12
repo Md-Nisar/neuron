@@ -22,7 +22,7 @@ from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Trust
-from neuron_agent.data_gateway.engine import Refusal
+from neuron_agent.data_gateway.engine import EngineTimeout, Refusal
 from neuron_agent.data_gateway.executor import ExecutionTimeout, Rows
 from neuron_agent.data_gateway.query_metric import query_metric
 
@@ -166,9 +166,8 @@ def test_a_vague_message_turned_into_a_metric_is_asked_back_and_nothing_runs(
     [
         ByQuestion({"Complaints by region?": ANSWER}),
         ByQuestion({"Complaints by region?": Refusal(ReasonCode.NOT_IN_DATA)}),
-        FakeEngine(RuntimeError("down")),
     ],
-    ids=["answerable", "not_in_data", "failed"],
+    ids=["answerable", "not_in_data"],
 )
 def test_otherwise_the_metric_is_computed_and_certified_as_before(engine: Any) -> None:
     body, record = _query(
@@ -177,6 +176,26 @@ def test_otherwise_the_metric_is_computed_and_certified_as_before(engine: Any) -
     assert body["status"] == "ok"
     assert body["explain"]["trust"] == Trust.CERTIFIED
     assert body["engine"] == {"adapter": "metric_compiler", "version": "1"}
+
+
+@pytest.mark.parametrize(
+    ("engine", "reason"),
+    [
+        (FakeEngine(RuntimeError("down")), "internal"),
+        (FakeEngine(EngineTimeout()), "timeout"),
+        (ByQuestion({"Complaints by region?": Refusal(ReasonCode.INTERNAL)}), "internal"),
+    ],
+    ids=["failed", "timed_out", "unreadable"],
+)
+def test_a_failed_check_on_the_users_words_is_an_error_and_nothing_runs(
+    engine: Any, reason: str
+) -> None:
+    # DG-02.12: a slow or rate-limited model provider must not turn the check off.
+    executor = FakeExecutor(_answer)
+    body, record = _query(executor, engine, user_message="Complaints by region?", **COUNT)
+    assert (body["status"], body["reason_code"]) == ("error", reason)
+    assert executor.calls == []
+    assert record.users_words
 
 
 def test_after_passages_were_found_only_out_of_scope_words_refuse_a_metric() -> None:

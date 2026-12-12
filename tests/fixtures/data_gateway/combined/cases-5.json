@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-11, before any run (DG-02.12); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_audit_calendar.md",
+  "handbook_title": "Acme Complaint Audit Calendar",
+  "pass": "a kept citation of the calendar and a kept data citation",
+  "cases": [
+    {
+      "id": "G01",
+      "question": "How many complaints did the Beacon desk take in 2025?",
+      "section": "1. Beacon desk",
+      "metric": "complaints.complaint_count",
+      "expected": "105."
+    },
+    {
+      "id": "G02",
+      "question": "How many complaints did Project Heron look at?",
+      "section": "2. Project Heron",
+      "metric": "complaints.complaint_count",
+      "expected": "221."
+    },
+    {
+      "id": "G03",
+      "question": "Did the Collections Conduct panel meet its timeliness goal in 2025?",
+      "section": "3. Collections Conduct panel",
+      "metric": "timely_response_rate",
+      "expected": "No: 96.72% against a goal of 97%."
+    },
+    {
+      "id": "G04",
+      "question": "Which companies were mid-tier lenders in 2025?",
+      "section": "4. Mid-tier lenders",
+      "metric": "complaints.complaint_count",
+      "expected": "Early Warning Services, LLC (263), Resurgent Capital Services L.P. (238) and JPMORGAN CHASE & CO. (233)."
+    },
+    {
+      "id": "G05",
+      "question": "How many complaints did the Pioneer desk take in 2025?",
+      "section": "5. Pioneer desk",
+      "metric": "complaints.complaint_count",
+      "expected": "47."
+    },
+    {
+      "id": "G06",
+      "question": "Which months of 2025 were slow months on the mortgage desk?",
+      "section": "6. Slow months on the mortgage desk",
+      "metric": "complaints.complaint_count",
+      "expected": "August (14) and February (15)."
+    },
+    {
+      "id": "G07",
+      "question": "How many times did the Prepaid Refund scheme pay out in 2025?",
+      "section": "7. Prepaid Refund scheme",
+      "metric": "responses.monetary_relief_count",
+      "expected": "8."
+    },
+    {
+      "id": "G08",
+      "question": "Was the year-end audit triggered in 2025?",
+      "section": "8. Year-end audit trigger",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 15,460 in Q4 against 12,106 in Q1, a rise of 27.7%."
+    },
+    {
+      "id": "G09",
+      "question": "How many complaints did the Sunshine desk take in 2025?",
+      "section": "9. Sunshine desk",
+      "metric": "complaints.complaint_count",
+      "expected": "7,912."
+    },
+    {
+      "id": "G10",
+      "question": "Did the Short-term Lending desk stay within its late-reply allowance in 2025?",
+      "section": "10. Short-term Lending late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "No: 4 against an allowance of 3."
+    },
+    {
+      "id": "G11",
+      "question": "Which product lines were mid-volume in 2025?",
+      "section": "11. Mid-volume product lines",
+      "metric": "complaints.complaint_count",
+      "expected": "Vehicle loan or lease (188), mortgage (236) and student loan (239)."
+    },
+    {
+      "id": "G12",
+      "question": "How many complaints did the Harvest Line take in 2025?",
+      "section": "12. Harvest Line",
+      "metric": "complaints.complaint_count",
+      "expected": "45."
+    }
+  ]
+}

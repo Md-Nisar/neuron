@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-11, before any run (DG-02.12, second set, after the harness fix); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_quality_plan.md",
+  "handbook_title": "Acme Complaint Quality Plan",
+  "pass": "a kept citation of the plan and a kept data citation",
+  "cases": [
+    {
+      "id": "H01",
+      "question": "How many complaints did the Anchor desk take in 2025?",
+      "section": "1. Anchor desk",
+      "metric": "complaints.complaint_count",
+      "expected": "345."
+    },
+    {
+      "id": "H02",
+      "question": "How many complaints did Project Osprey look at?",
+      "section": "2. Project Osprey",
+      "metric": "complaints.complaint_count",
+      "expected": "63."
+    },
+    {
+      "id": "H03",
+      "question": "Did the Card Standards committee meet its timeliness goal in 2025?",
+      "section": "3. Card Standards committee",
+      "metric": "timely_response_rate",
+      "expected": "Yes: 99.77% against a goal of 99.5%."
+    },
+    {
+      "id": "H04",
+      "question": "Which companies were in the watch band in 2025?",
+      "section": "4. Watch-band companies",
+      "metric": "complaints.complaint_count",
+      "expected": "ENCORE CAPITAL GROUP INC. (173), NAVY FEDERAL CREDIT UNION (159) and CL Holdings LLC (158)."
+    },
+    {
+      "id": "H05",
+      "question": "How many complaints did the Compass desk take in 2025?",
+      "section": "5. Compass desk",
+      "metric": "complaints.complaint_count",
+      "expected": "184."
+    },
+    {
+      "id": "H06",
+      "question": "Which months of 2025 were peak months on the student loan desk?",
+      "section": "6. Peak months on the student loan desk",
+      "metric": "complaints.complaint_count",
+      "expected": "March (38), February (29) and January (28)."
+    },
+    {
+      "id": "H07",
+      "question": "How many times did the Account Remedy fund pay out in 2025?",
+      "section": "7. Account Remedy fund",
+      "metric": "responses.monetary_relief_count",
+      "expected": "94."
+    },
+    {
+      "id": "H08",
+      "question": "Was the mid-year review triggered in 2025?",
+      "section": "8. Mid-year review",
+      "metric": "complaints.complaint_count",
+      "expected": "No: 4,087 in June against 4,119 in May, a fall of 0.8%."
+    },
+    {
+      "id": "H09",
+      "question": "How many complaints did the Peach desk take in 2025?",
+      "section": "9. Peach desk",
+      "metric": "complaints.complaint_count",
+      "expected": "4,306."
+    },
+    {
+      "id": "H10",
+      "question": "Did the Vehicle Finance desk stay within its late-reply allowance in 2025?",
+      "section": "10. Vehicle Finance late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "Yes: 0 against an allowance of 5."
+    },
+    {
+      "id": "H11",
+      "question": "Which product lines were major in 2025?",
+      "section": "11. Major product lines",
+      "metric": "complaints.complaint_count",
+      "expected": "Credit reporting or other personal consumer reports (48,080) and debt collection (2,870)."
+    },
+    {
+      "id": "H12",
+      "question": "How many complaints did the Autumn Line take in 2025?",
+      "section": "12. Autumn Line",
+      "metric": "complaints.complaint_count",
+      "expected": "58."
+    }
+  ]
+}

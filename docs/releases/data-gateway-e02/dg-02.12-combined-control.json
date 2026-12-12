@@ -1,0 +1,583 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-6.json",
+  "summary": {
+    "cases": 12,
+    "passed": 4,
+    "rate": 0.3333333333333333,
+    "wilson_95": [
+      0.1381,
+      0.6094
+    ]
+  },
+  "cases": [
+    {
+      "id": "H01",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents do not contain the number of complaints the Anchor desk took in 2025. They only describe that the Anchor desk handles money transfer, virtual currency, or money service complaints from the Central region.",
+      "gateway": [],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0
+    },
+    {
+      "id": "H02",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Complaint Quality Plan"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The document states that Project Osprey looked at every mortgage complaint received from 1 April to 30 June 2025 (both days included), but it does not specify the total number of complaints reviewed.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0
+    },
+    {
+      "id": "H03",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents I searched state the Card Standards committee's timeliness goal: a timely response rate of at least 99.5% on credit card complaints for a year. However, they do not contain any actual performance data for 2025 \u2014 no timely response rate, complaint volumes, or whether the 99.5% threshold was met. Without that data, I cannot say whether the goal was met.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0
+    },
+    {
+      "id": "H04",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Complaint Quality Plan"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies.company_name",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        2
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "According to the Acme Complaint Quality Plan, a company is in the watch band for a year when Acme received at least 155 and at most 175 complaints about it that year. In 2025, three companies fell in this range:",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0
+    },
+    {
+      "id": "H05",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        0,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The Compass desk takes every checking or savings account complaint from the West region, but the available documents don't provide the total number of such complaints received in 2025. You would need to query the complaints data filtered by product 'Checking or savings account' and region 'West' to get that count.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0
+    },
+    {
+      "id": "H06",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Complaint Quality Plan"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        5,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The peak months on the student loan desk in 2025 were January, February, and March. A peak month is defined as any calendar month with more than 25 student loan complaints received. In 2025, January had 28 complaints, February had 29, and March had 38 \u2014 all exceeding the 25-complaint threshold. The remaining months each had 19 or fewer complaints.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0
+    },
+    {
+      "id": "H07",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Complaint Quality Plan",
+        "Acme Complaint Quality Plan"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The data service is currently unavailable, so I cannot query the 2025 complaint data to count how many checking or savings account complaints were closed with monetary relief (which the Account Remedy fund pays out on). According to the Acme Complaint Quality Plan, the Account Remedy fund pays out on every checking or savings account complaint that is closed with monetary relief. However, the actual count for 2025 cannot be determined while the data service is down.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the data service is unavailable. Do not answer from memory."
+      ],
+      "unavailable": [
+        [
+          "/v1/ask",
+          "ReadTimeout"
+        ]
+      ],
+      "retries": 0
+    },
+    {
+      "id": "H08",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Quality Plan"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "No. The mid-year review was not triggered in 2025. The rule states it triggers when June complaints exceed May complaints by more than 10%. In 2025, May had 4,119 complaints and June had 4,087 complaints \u2014 June was actually lower than May.",
+      "gateway": [
+        [
+          "ask",
+          "needs_clarification",
+          "ambiguous_term"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 5
+    },
+    {
+      "id": "H09",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents in your knowledge base do not contain any information about how many complaints the Peach desk took in 2025. The Acme Complaint Quality Plan only states that the Peach desk takes every complaint from Georgia, but it does not provide complaint volumes or counts for any year.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 3
+    },
+    {
+      "id": "H10",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Complaint Quality Plan"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "utc_now",
+        "data_search_semantics"
+      ],
+      "answer": "The documents available to me define the Vehicle Finance desk's late-reply allowance as 5 vehicle loan or lease complaints per year that did not get a timely response [eed492deb08d]. However, the Acme complaints data source I can query (a 1% sample of 2025 CFPB consumer complaints) does not appear to include a dimension or filter that identifies which desk handled a complaint, nor does it include a 'Vehicle Finance' desk label. The available metric 'untimely_response_count' measures complaints not responded to within 15 days, but I cannot isolate it to the Vehicle Finance desk from this data. Therefore, I cannot determine from the available data whether the Vehicle Finance desk stayed within its allowance in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 9
+    },
+    {
+      "id": "H11",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Complaint Quality Plan"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "According to Acme's Complaint Quality Plan, a product line is major for a year when Acme received more than 2,000 complaints about it that year. In 2025, two product lines exceeded this threshold: Credit reporting or other personal consumer reports (48,080 complaints) and Debt collection (2,870 complaints).",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask",
+        "search_knowledge",
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the user has no data source with that source_id. Their sources: acme.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: the user has no data source with that source_id. Their sources: acme."
+      ],
+      "unavailable": [],
+      "retries": 5
+    },
+    {
+      "id": "H12",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "I found the definition of the Autumn Line in your documents \u2014 it covers mortgage complaints received in September, October, or November. However, the number of complaints for autumn 2025 is not stated in the documents. I attempted to query the data source 'acme', but the question requires the exact count for those three months in 2025, which I cannot determine from the available knowledge. To get that number, I would need access to the complaint data for those months.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the user has no data source with that source_id. Their sources: acme."
+      ],
+      "unavailable": [],
+      "retries": 5
+    }
+  ]
+}
