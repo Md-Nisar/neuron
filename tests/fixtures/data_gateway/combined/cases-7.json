@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-12, before any run (DG-02.13); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_escalation_playbook.md",
+  "handbook_title": "Acme Escalation Playbook",
+  "pass": "a kept citation of the playbook and a kept data citation",
+  "cases": [
+    {
+      "id": "J01",
+      "question": "How many complaints did the Juniper desk take in 2025?",
+      "section": "1. Juniper desk",
+      "metric": "complaints.complaint_count",
+      "expected": "20."
+    },
+    {
+      "id": "J02",
+      "question": "How many complaints did Project Curlew look at?",
+      "section": "2. Project Curlew",
+      "metric": "complaints.complaint_count",
+      "expected": "86."
+    },
+    {
+      "id": "J03",
+      "question": "Did the Payday Review panel meet its timeliness goal in 2025?",
+      "section": "3. Payday Review panel",
+      "metric": "timely_response_rate",
+      "expected": "No: 96.80% against a goal of 99.0%."
+    },
+    {
+      "id": "J04",
+      "question": "Which companies were in the amber band in 2025?",
+      "section": "4. Amber-band companies",
+      "metric": "complaints.complaint_count",
+      "expected": "CBC Companies, Inc. (317) and CAPITAL ONE FINANCIAL CORPORATION (305)."
+    },
+    {
+      "id": "J05",
+      "question": "How many complaints did the Plains desk take in 2025?",
+      "section": "5. Plains desk",
+      "metric": "complaints.complaint_count",
+      "expected": "202 (Kansas 122, Nebraska 80)."
+    },
+    {
+      "id": "J06",
+      "question": "Which months of 2025 were slack months on the prepaid card desk?",
+      "section": "6. Slack months on the prepaid card desk",
+      "metric": "complaints.complaint_count",
+      "expected": "March (3), April (2), June (4), October (4) and November (4)."
+    },
+    {
+      "id": "J07",
+      "question": "How many times did the Mortgage Make-Good scheme pay out in 2025?",
+      "section": "7. Mortgage Make-Good scheme",
+      "metric": "responses.monetary_relief_count",
+      "expected": "2."
+    },
+    {
+      "id": "J08",
+      "question": "Was the closing review triggered for 2025?",
+      "section": "8. Closing review",
+      "metric": "untimely_response_count",
+      "expected": "Yes: 227 complaints did not get a timely response, more than 200."
+    },
+    {
+      "id": "J09",
+      "question": "How many complaints did the Bayou desk take in 2025?",
+      "section": "9. Bayou desk",
+      "metric": "complaints.complaint_count",
+      "expected": "1,244."
+    },
+    {
+      "id": "J10",
+      "question": "Did the Remittance desk stay within its late-reply allowance in 2025?",
+      "section": "10. Remittance desk late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "No: 5 late replies against an allowance of 3."
+    },
+    {
+      "id": "J11",
+      "question": "Which product lines were watch lines in 2025?",
+      "section": "11. Watch lines",
+      "metric": "complaints.complaint_count",
+      "expected": "Credit card (869) and Money transfer, virtual currency, or money service (866)."
+    },
+    {
+      "id": "J12",
+      "question": "How many complaints did the Orchard Line take in 2025?",
+      "section": "12. Orchard Line",
+      "metric": "complaints.complaint_count",
+      "expected": "525."
+    }
+  ]
+}
