@@ -178,6 +178,14 @@ async def test_declined_from_the_documents_alone_is_not_forced() -> None:
     [
         _Request([_QUESTION, _tool("search_knowledge"), _tool("data_ask")]),  # queried
         _Request([_QUESTION, _tool("search_knowledge"), _tool("data_query_metric")]),
+        _Request(  # two failed calls: the model has tried, e.g. the service is down
+            [
+                _QUESTION,
+                _tool("search_knowledge"),
+                _tool("data_ask", "error"),
+                _tool("data_ask", "error"),
+            ]
+        ),
         _Request(  # answered after a failed call: the gateway's answer counts
             [_QUESTION, _tool("search_knowledge"), _tool("data_ask", "error"), _tool("data_ask")]
         ),
@@ -213,3 +221,23 @@ def test_it_sits_inside_tool_authorization_and_the_final_answer_step() -> None:
     middle = kinds.index("_DataAfterSearchMiddleware")
     assert kinds.index("_ToolAuthorizationMiddleware") < middle
     assert kinds.index("_FinalAnswerMiddleware") < middle
+
+
+@pytest.mark.parametrize("fails_on", [1, 2])
+async def test_a_failed_extra_call_keeps_the_first_answer(fails_on: int) -> None:
+    # e.g. a provider refusing `tool_choice` with no response format (security review)
+    request = _Request([_QUESTION, _tool("search_knowledge")])
+    replies: list[Any] = [_lacks("First."), _lacks()]
+    calls = 0
+
+    async def handler(_: _Request) -> ModelResponse:
+        nonlocal calls
+        calls += 1
+        if calls == fails_on + 1:
+            raise RuntimeError("provider refused")
+        return replies.pop(0)
+
+    response = await data_after_search_middleware().awrap_model_call(request, handler)
+
+    assert response.structured_response["answer"] == "First."
+    assert calls == fails_on + 1

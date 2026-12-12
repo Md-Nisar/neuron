@@ -732,9 +732,15 @@ class _DataAfterSearchMiddleware(AgentMiddleware[Any, Any]):
             return response
         logger.warning("data_query_suggested")
         # The answer stays offered: `response_format` is kept.
-        second = await handler(
-            request.override(messages=[*request.messages, HumanMessage(_QUERY_DATA)], tools=query)
-        )
+        try:
+            second = await handler(
+                request.override(
+                    messages=[*request.messages, HumanMessage(_QUERY_DATA)], tools=query
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 - the first answer is still an answer
+            logger.warning("data_query_suggestion_failed", error=type(exc).__name__)
+            return response
         if _queries_data(second):
             return _keep(request, second, response)
         logger.info("data_query_declined")
@@ -742,14 +748,18 @@ class _DataAfterSearchMiddleware(AgentMiddleware[Any, Any]):
             return _keep(request, response, second)
         # DG-02.13: declined, saying the documents lack it, so the data is asked once.
         logger.warning("data_query_required")
-        forced = await handler(
-            request.override(
-                messages=[*request.messages, HumanMessage(_QUERY_DATA_NOW)],
-                tools=query,
-                tool_choice="any",
-                response_format=None,
+        try:
+            forced = await handler(
+                request.override(
+                    messages=[*request.messages, HumanMessage(_QUERY_DATA_NOW)],
+                    tools=query,
+                    tool_choice="any",
+                    response_format=None,
+                )
             )
-        )
+        except Exception as exc:  # noqa: BLE001 - e.g. a provider refusing `tool_choice`
+            logger.warning("data_query_requirement_failed", error=type(exc).__name__)
+            return _keep(request, response, second)
         if _queries_data(forced):
             return _keep(request, forced, response, second)
         # A provider that ignores `tool_choice`: its reply has no answer, so the first one stands.
@@ -782,6 +792,7 @@ def _keep(request: Any, kept: Any, *discarded: Any) -> Any:
 
 
 _DATA_QUERY = frozenset({"data_ask", "data_query_metric"})
+MAX_FAILED_DATA_CALLS = 2  # failed data calls in a run after which the model is not asked again
 _QUERY_DATA = (
     "You answered from the documents without querying the data. If a passage you found sets a "
     "rule that needs a figure from the data, such as a threshold, target, period or group, call "
@@ -799,16 +810,19 @@ def _searched_not_queried(messages: Sequence[Any]) -> bool:
 
     A data query the gateway answered counts, a refusal such as `not_in_data` included. A call
     that failed as a tool error does not: in DG-02.13's diagnosis the model sent a wrong
-    `source_id`, was told the right one, and then answered that it would query, unasked. A run
-    whose data calls keep failing is still bounded by the final-answer step."""
-    searched = False
+    `source_id`, was told the right one, and then answered that it would query, unasked. After
+    `MAX_FAILED_DATA_CALLS` failed calls the model has tried: a data service that is down must not
+    cost a nudge on every model call of the run (security review)."""
+    searched, failed = False, 0
     for message in messages[_run_start(messages) :]:
         if not isinstance(message, ToolMessage):
             continue
-        if message.name in _DATA_QUERY and message.status != "error":
-            return False
+        if message.name in _DATA_QUERY:
+            if message.status != "error":
+                return False
+            failed += 1
         searched |= message.name == _KNOWLEDGE_SEARCH and message.status != "error"
-    return searched
+    return searched and failed < MAX_FAILED_DATA_CALLS
 
 
 def _tables_found_not_queried(messages: Sequence[Any]) -> bool:
