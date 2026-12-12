@@ -3,9 +3,9 @@
 
 """Runs validated SQL read-only under the caller's own data login (ADR 0016 decisions 3, 5).
 
-Per statement: connect as the mapped data role's login; `BEGIN READ ONLY`; `SET LOCAL ROLE`
-to that data role; `SET LOCAL search_path` and `standard_conforming_strings` (the validator
-parses strings that way); `SET LOCAL statement_timeout` immediately before the statement; run
+Per statement: connect as the mapped data role's login; `BEGIN READ ONLY`; in one command,
+`SET LOCAL ROLE` to that data role, `SET LOCAL search_path` and `standard_conforming_strings`
+(the validator parses strings that way) and `SET LOCAL statement_timeout`; then run
 it through a server-side cursor, which refuses more than one statement and streams rows; fetch
 at most `max_rows + 1` rows, each refused in the database past `max_bytes`, and a bounded number
 of bytes in all; `ROLLBACK`. Connections per source
@@ -137,10 +137,15 @@ class Executor:
         max_bytes: int,
     ) -> Rows:
         timeout = self._source.statement_timeout_ms
-        _set_role(conn, role)
-        conn.execute("SET LOCAL search_path = pg_catalog, pg_temp")
-        conn.execute("SET LOCAL standard_conforming_strings = on")
-        conn.execute(sql.SQL("SET LOCAL statement_timeout = {}").format(sql.Literal(timeout)))
+        # The role and the settings in one round trip, sent unprepared (a prepared statement
+        # holds one command); each is local to the read-only transaction the first one opens.
+        conn.execute(
+            sql.SQL(
+                "SET LOCAL ROLE {}; SET LOCAL search_path = pg_catalog, pg_temp;"
+                " SET LOCAL standard_conforming_strings = on; SET LOCAL statement_timeout = {}"
+            ).format(sql.Identifier(role), sql.Literal(timeout)),
+            prepare=False,
+        )
         # A server-side cursor: `DECLARE ... CURSOR FOR` takes exactly one query, and rows
         # stream. The statement runs as validated inside the row guard, so one FETCH, under one
         # statement timeout, holds at most `max_rows + 1` rows of at most `max_bytes` each.

@@ -96,7 +96,7 @@ WHERE d.deleted_at < now() - make_interval(secs => %(seconds)s) AND b.deleted_at
         SELECT 1 FROM {_jobs(jobs.Task.PURGE_DOCUMENT, "doc_id", "d.doc_id", live=True)})
 ORDER BY d.deleted_at LIMIT {BATCH}
 """  # noqa: S608  # nosec B608 - constants only
-# No index on `blob_key`: one scan of the documents per batch of listed blobs, once an hour.
+# `documents_blob_key_idx` serves this lookup, once an hour per batch of listed blobs.
 _NAMED = "SELECT blob_key FROM knowledge.documents WHERE blob_key = ANY(%(keys)s)"
 _ROWS = (
     "SELECT d.doc_id, d.blob_key, d.deleted_at IS NULL AND b.deleted_at IS NULL AS live"

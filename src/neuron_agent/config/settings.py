@@ -241,6 +241,9 @@ class Settings(BaseSettings):
     knowledge_embedding_batch_size: int | None = Field(default=None, ge=1, le=256)
     knowledge_embedding_timeout_seconds: int = Field(default=30, ge=1, le=300)
     knowledge_embedding_max_retries: int = Field(default=3, ge=0, le=8)
+    # Embedding requests one job keeps in flight. 1 suits a rate-limited tier (NVIDIA's free one);
+    # raise it where the provider's limit allows, for faster ingestion and re-index.
+    knowledge_embedding_concurrency: int = Field(default=1, ge=1, le=16)
     # The model a re-index builds a new index profile with (RAG-09.04, ADR 0014 amendment):
     # set on the API and the worker for the whole re-index, then moved into the settings above.
     # Batch size, timeout and retries are shared with the active model.
@@ -291,8 +294,9 @@ class Settings(BaseSettings):
     # Knowledge bases one user may have (RAG-03.01; ADR 0014 requirement 7). Tombstoned ones
     # do not count.
     knowledge_max_bases_per_user: int = Field(default=20, ge=1, le=1_000)
-    # Uploads one API process reads at once (RAG-03.02): each holds up to
-    # APP_KNOWLEDGE_PARSE_MAX_BYTES in memory while its type is checked. More are `429`.
+    # Uploads one API process reads at once (RAG-03.02): each holds about twice
+    # APP_KNOWLEDGE_PARSE_MAX_BYTES in memory (the body as read, then a copy) while its type is
+    # checked. More are `429`.
     knowledge_upload_concurrency: int = Field(default=4, ge=1, le=64)
     # Downloads one API process sends at once: each holds the whole file in memory. More are
     # `429`. Uploads and downloads also cap one owner at two slots each.

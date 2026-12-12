@@ -27,6 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+import anyio
 import obstore
 import structlog
 from obstore.store import LocalStore, ObjectStore, S3Store
@@ -155,7 +156,8 @@ class _ObjectBlobStore:
             raise BlobNotFoundError from None
         except Exception as exc:
             raise _backend_error("get", exc) from None
-        if not hmac.compare_digest(hashlib.sha256(data).hexdigest(), sha256):
+        actual = await anyio.to_thread.run_sync(lambda: hashlib.sha256(data).hexdigest())
+        if not hmac.compare_digest(actual, sha256):
             raise BlobIntegrityError
         return data
 

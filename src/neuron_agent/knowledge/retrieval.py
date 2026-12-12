@@ -217,6 +217,11 @@ class Retriever:
         self._rerank_open_until = 0.0
         self._rerank_probing = False
 
+    async def aclose(self) -> None:
+        """Close the reranker's HTTP client, if it keeps one."""
+        if (close := getattr(self._reranker, "aclose", None)) is not None:
+            await close()
+
     @asynccontextmanager
     async def _transaction(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
         if not self._settings.knowledge_enabled:

@@ -16,6 +16,7 @@ from __future__ import annotations
 import builtins
 import contextlib
 import hashlib
+import json
 import uuid
 from collections.abc import AsyncIterator, Callable, Collection, Sequence
 from contextlib import asynccontextmanager
@@ -168,21 +169,23 @@ _TABLE_FILTER = (
     " AND d.deleted_at IS NULL AND d.status = 'ready'"
 )
 # Up to 10 tables, the most query words in their title, name or column names first, then newest.
+# The sample decompresses a table's rows, so only the 10 chosen tables are sampled.
 _FIND_TABLES = (
     "WITH ranked AS ("  # noqa: S608  # nosec B608 - constants only
     " SELECT t.doc_id, t.position, d.title, t.name, t.columns, t.row_count, d.updated_at,"
-    " jsonb_path_query_array(t.rows, '$[0 to 2]') AS sample,"
-    " (SELECT count(*) FROM unnest(%(words)s::text[]) w"
+    " t.rows, (SELECT count(*) FROM unnest(%(words)s::text[]) w"
     " WHERE strpos(lower(d.title || ' ' || t.name || ' ' || coalesce("
     "(SELECT string_agg(elem->>'name', ' ') FROM jsonb_array_elements(t.columns) elem), '')),"
-    " w) > 0) AS hits"
-    + _TABLE_FILTER
-    + ") SELECT doc_id, position, title, name, columns, row_count, sample FROM ranked"
+    " w) > 0) AS hits" + _TABLE_FILTER + "), chosen AS (SELECT * FROM ranked"
     " WHERE coalesce(array_length(%(words)s::text[], 1), 0) = 0 OR hits > 0"
-    " ORDER BY hits DESC, updated_at DESC, doc_id, position LIMIT 10"
+    " ORDER BY hits DESC, updated_at DESC, doc_id, position LIMIT 10)"
+    " SELECT doc_id, position, title, name, columns, row_count,"
+    " jsonb_path_query_array(rows, '$[0 to 2]') AS sample FROM chosen"
+    " ORDER BY hits DESC, updated_at DESC, doc_id, position"
 )
+# The rows come as text and are decoded in a worker thread: up to 200k cells, too slow for the loop.
 _TABLE = (
-    "SELECT d.title, t.name, t.columns, t.rows"
+    "SELECT d.title, t.name, t.columns, t.rows::text AS rows"
     + _TABLE_FILTER
     + " AND t.doc_id = %(doc)s AND t.position = %(position)s"
 )
@@ -540,7 +543,8 @@ class KnowledgeBases:
             media_type = await anyio.to_thread.run_sync(accepted_type, data, claimed_type, limits)
         except ParseError as exc:
             raise UploadRefusedError(exc.code, _UPLOAD_STATUS.get(exc.code, 415)) from None
-        sha256 = hashlib.sha256(data).hexdigest()
+        # Off the event loop: hashing a large upload would stall every stream on the process.
+        sha256 = await anyio.to_thread.run_sync(lambda: hashlib.sha256(data).hexdigest())
         if (
             existing := await self._existing(owner_key, roles, kb_id, sha256, idempotency_key)
         ) is not None:
@@ -909,7 +913,9 @@ class KnowledgeBases:
         if row is None:
             raise KnowledgeDocumentNotFoundError("knowledge table not found")
         self._audit("knowledge_table_read", owner_key, _READ, doc_id, resource="knowledge_document")
-        return StoredTable(**row)
+        return StoredTable(
+            **{**row, "rows": await anyio.to_thread.run_sync(json.loads, row["rows"])}
+        )
 
     @staticmethod
     async def _readable(

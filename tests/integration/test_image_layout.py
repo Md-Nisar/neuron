@@ -24,9 +24,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.docker]
 IMAGE = os.environ.get("NEURON_TEST_IMAGE", "neuron-test")
 EXPECTED_CMD = ["neuron-api"]
 EXPECTED_HEALTHCHECK_COMMAND = (
-    'python -c "from neuron_agent.config.settings import Settings; import urllib.request; '
-    "urllib.request.urlopen('http://127.0.0.1:%d/health/live' % Settings().port, "
-    'timeout=2).read()"'
+    'python -c "import os, urllib.request; '
+    "urllib.request.urlopen('http://127.0.0.1:%s/health/live' % "
+    "os.environ.get('APP_PORT', '8000'), timeout=2).read()\""
 )
 SECOND = 1_000_000_000  # Docker reports healthcheck durations in nanoseconds.
 

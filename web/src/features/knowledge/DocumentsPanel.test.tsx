@@ -285,6 +285,28 @@ describe("documents", () => {
     expect(pollDelay(20)).toBe(15_000);
   });
 
+  it("stops polling while the tab is hidden and starts again when it is shown", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const { fetch } = setup([[doc("embedding")], [doc("ready")]]);
+    expect(await badge("Indexing")).toBeInTheDocument();
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(gets(fetch)).toBe(1);
+
+    hidden.mockReturnValue(false);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(await badge("Ready")).toBeInTheDocument();
+    expect(gets(fetch)).toBe(2);
+    hidden.mockRestore();
+  });
+
   it("keeps polling after a failed refresh", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { fetch } = setup([[doc("queued")], new Error(), [doc("ready")]]);

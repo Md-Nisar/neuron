@@ -1,5 +1,5 @@
 import { Check, Pencil, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { memo, useEffect, useRef, useState, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,13 +15,15 @@ import type { ThreadSummary } from "./parse";
 
 const SHOWN_TITLE_CHARS = 200;
 
+// Made once: building a formatter per row per render is most of the list's render time.
+const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
 /** Today's conversations show the time; older ones the date. */
 function when(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "unknown date";
-  return date.toDateString() === new Date().toDateString()
-    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toDateString() === new Date().toDateString() ? TIME.format(date) : DAY.format(date);
 }
 
 /** Row actions stay out of the way until the row is hovered or focused (always shown on touch). */
@@ -49,7 +51,8 @@ export interface ThreadListProps {
   openDisabled: boolean;
 }
 
-export function ThreadList({
+/** Memoized: the page renders on every streamed token, and the list's props do not change then. */
+export const ThreadList = memo(function ThreadList({
   deps,
   refresh,
   onDeleted,
@@ -363,4 +366,4 @@ export function ThreadList({
       )}
     </section>
   );
-}
+});

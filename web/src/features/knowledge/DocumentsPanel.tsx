@@ -173,6 +173,8 @@ export function DocumentsPanel({
   // Polls since the last upload; each one waits longer (`pollDelay`).
   const polls = useRef(0);
   const pending = docs.some((doc) => !settled(doc));
+  // A hidden tab does not poll: the requests count against the same rate limit as chat.
+  const [visible, setVisible] = useState(() => !document.hidden);
   const filtered = search !== "" || status !== "all";
   // A read-only grant (RAG-09.03): the server would refuse an upload or a delete.
   const canWrite = base.access !== "read";
@@ -236,16 +238,26 @@ export function DocumentsPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base.kb_id, tick, pages, search, status, sort]);
 
+  useEffect(() => {
+    const onChange = () => {
+      setVisible(!document.hidden);
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+    };
+  }, []);
+
   // While a document is still being processed, look again after a short wait.
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || !visible) return;
     const timer = setTimeout(() => {
       setTick((n) => n + 1);
     }, pollDelay(polls.current++));
     return () => {
       clearTimeout(timer);
     };
-  }, [pending, loads]);
+  }, [pending, loads, visible]);
 
   /** Each file in turn; every refusal in the batch stays shown, and each upload is listed as
    * soon as it is accepted. A file refused only because too many documents are still being

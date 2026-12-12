@@ -290,13 +290,19 @@ def _query_error(exc: TableQueryError) -> str:
     return f"Error: the query failed: {detail}"
 
 
-def knowledge_specs(settings: Settings, pool: Pool) -> list[ToolSpec]:
-    """The knowledge tools on `pool`, with their scopes; all read-only, all tainting."""
+def knowledge_specs(
+    settings: Settings, pool: Pool, retriever: Callable[[], Retriever] | None = None
+) -> list[ToolSpec]:
+    """The knowledge tools on `pool`, with their scopes; all read-only, all tainting.
+
+    `retriever` is the process's shared one, so the API route and the tools share its embedding
+    cache, rerank breaker and connections; without it the tools build their own.
+    """
     bases = KnowledgeBases(settings, pool)
     # SQLite's heap cap is shared by the process, so queries run a few at a time (RAG-11.01).
     queries = anyio.CapacityLimiter(settings.knowledge_table_query_concurrency)
     # Built on first search, as for the API route: a provider that cannot be built is retried.
-    retriever = functools.cache(
+    retriever = retriever or functools.cache(
         lambda: Retriever(
             settings,
             pool,

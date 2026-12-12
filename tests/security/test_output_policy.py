@@ -14,6 +14,7 @@ from neuron_agent.prompts.loader import load_prompt
 from neuron_agent.schemas.agent import AgentAnswer, AgentRequest
 from neuron_agent.security.output_policy import (
     LEAK_NGRAM_WORDS,
+    STREAM_HOLD_CHARS,
     SYSTEM_PROMPT_REFUSAL,
     StreamLeakGuard,
     leaks_system_prompt,
@@ -138,6 +139,70 @@ def test_stream_guard_catches_a_quote_with_filler_tokens_between_words() -> None
     sent = _stream_text(guard, f"Sure: {quoted} done")
     assert guard.blocked
     assert not leaks_system_prompt(sent)
+
+
+# Text without spaces: one whitespace token, however long.
+CJK = "知识库中的文档说明了这个流程需要三个步骤并且每一步都要经过审批。"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [CJK * 40, "See https://example.com/" + "a1" * 600, "word " * 400],
+    ids=["cjk", "long-url", "spaced"],
+)
+def test_stream_guard_never_holds_more_than_its_cap(text: str) -> None:
+    """Text without spaces streams as it arrives instead of waiting for the end of the answer."""
+    guard = StreamLeakGuard()
+    sent = ""
+    for i in range(0, len(text), 2):
+        sent += guard.feed(text[i : i + 2])
+        assert len(sent) >= min(i + 2, len(text)) - STREAM_HOLD_CHARS
+    assert sent + guard.flush() == text
+
+
+def test_stream_guard_catches_a_quote_in_text_without_spaces() -> None:
+    quote = "、".join(RULE.split())
+    guard = StreamLeakGuard()
+    sent = _stream_text(guard, f"{CJK * 20}{quote}{CJK}", size=2)
+    assert guard.blocked
+    assert not leaks_system_prompt(sent)
+
+
+def test_stream_guard_keeps_its_work_per_delta_bounded() -> None:
+    """Long runs of punctuation between words are not carried along with the released words."""
+    text = ("x" + "-" * 5000) * 8
+    guard = StreamLeakGuard()
+    sent = "".join(guard.feed(text[i : i + 50]) for i in range(0, len(text), 50))
+    assert len(guard._tail) <= LEAK_NGRAM_WORDS * 2
+    assert sent + guard.flush() == text
+
+
+@pytest.mark.parametrize("gap", range(30, 46))
+def test_stream_guard_checks_a_word_cut_by_the_release_point_whole(gap: int) -> None:
+    """A quote longer than the hold, fed a character at a time: across these gaps, the release
+    point falls inside a quoted word when the quote completes."""
+    text = f"{CJK * 10}{('-' * gap).join(RULE.split())}"
+    first = next(i for i in range(len(text)) if leaks_system_prompt(text[: i + 1]))
+    guard = StreamLeakGuard()
+    sent = ""
+    for i, ch in enumerate(text):
+        sent += guard.feed(ch)
+        # Blocked on the character that completes the first run, not on a later one.
+        assert guard.blocked == (i >= first)
+    assert not leaks_system_prompt(sent + guard.flush())
+
+
+def test_stream_guard_does_not_read_the_end_of_a_long_word_as_a_new_word() -> None:
+    """Released mid-word, the rest of a word too long to be quoted cannot start a quote."""
+    first_eight = " ".join(RULE.split()[:LEAK_NGRAM_WORDS])
+    assert leaks_system_prompt(first_eight)
+    joined = first_eight.ljust(STREAM_HOLD_CHARS, "-")
+    deltas = ["中" * 600, joined, "."]
+    guard = StreamLeakGuard()
+    sent = "".join(guard.feed(delta) for delta in deltas) + guard.flush()
+    assert not leaks_system_prompt("".join(deltas))
+    assert not guard.blocked
+    assert sent == "".join(deltas)
 
 
 # --- invoke and stream paths --------------------------------------------------------

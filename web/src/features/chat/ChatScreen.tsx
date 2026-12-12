@@ -13,8 +13,11 @@ import {
   Wrench,
 } from "lucide-react";
 import {
+  memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -88,13 +91,17 @@ function Thinking() {
   );
 }
 
-function MessageView({
+/**
+ * Memoized, with stable props from `ChatView`: while a reply streams, only that reply's message
+ * renders again, not every message above it.
+ */
+const MessageView = memo(function MessageView({
   message,
   onDecide,
   feedback,
 }: Readonly<{
   message: ChatMessage;
-  onDecide: (decision: Decision) => void;
+  onDecide: (messageId: string, decision: Decision) => void;
   feedback: FeedbackTarget | undefined;
 }>) {
   if (message.role === "user") {
@@ -143,7 +150,12 @@ function MessageView({
         )}
         {message.status === "stopped" && <p className="text-xs text-muted-foreground">Stopped.</p>}
         {message.approval !== null && (
-          <ApprovalCard approval={message.approval} onDecide={onDecide} />
+          <ApprovalCard
+            approval={message.approval}
+            onDecide={(decision) => {
+              onDecide(message.id, decision);
+            }}
+          />
         )}
         {message.status === "failed" && message.failure !== null && (
           <Alert variant="destructive" role="alert">
@@ -165,7 +177,7 @@ function MessageView({
       </div>
     </li>
   );
-}
+});
 
 /** Above the composer while the conversation is empty. */
 function Greeting() {
@@ -240,6 +252,18 @@ export function ChatView({
   const following = useRef(true);
   const wasRunning = useRef(false);
   const empty = chat.messages.length === 0 && !chat.opening;
+  // Stable across renders, so a memoized message renders again only when it changes itself.
+  const decide = useRef(chat.decide);
+  useLayoutEffect(() => {
+    decide.current = chat.decide;
+  });
+  const onDecide = useCallback((messageId: string, decision: Decision) => {
+    void decide.current(messageId, decision);
+  }, []);
+  const feedbackTarget = useMemo(
+    () => (feedback === undefined ? undefined : { deps: feedback, threadId: chat.threadId }),
+    [feedback, chat.threadId],
+  );
 
   // When a reply ends, the Stop button (or a decided approval's buttons) disappears and keyboard
   // focus would fall to the page. Return it to the composer, unless focus has gone somewhere
@@ -356,10 +380,8 @@ export function ChatView({
                 <MessageView
                   key={message.id}
                   message={message}
-                  onDecide={(decision) => void chat.decide(message.id, decision)}
-                  feedback={
-                    feedback === undefined ? undefined : { deps: feedback, threadId: chat.threadId }
-                  }
+                  onDecide={onDecide}
+                  feedback={feedbackTarget}
                 />
               ))}
             </ul>

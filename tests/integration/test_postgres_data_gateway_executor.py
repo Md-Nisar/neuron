@@ -253,3 +253,29 @@ def test_a_percent_sign_in_the_statement_runs_as_written(executor: Executor) -> 
         max_rows=5,
     )
     assert rows.rows[0][0] > 0
+
+
+def test_the_role_and_settings_go_in_one_command(
+    executor: Executor, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One round trip for the role and the three settings, before the statement runs."""
+    trace = tmp_path / "trace"
+    connect = executor._connect
+
+    def traced(login: str) -> psycopg.Connection[tuple[Any, ...]]:
+        conn = connect(login)
+        conn.pgconn.trace(out.fileno())
+        return conn
+
+    monkeypatch.setattr(executor, "_connect", traced)
+    with trace.open("w") as out:
+        counts = _counts(executor, "acme_mortgage_lead")
+    assert counts  # the role and its settings applied: the statement ran and returned rows
+
+    sent = [line for line in trace.read_text().splitlines() if "\tF\t" in line]
+    setting = [line for line in sent if "SET LOCAL" in line]
+    assert len(setting) == 1
+    assert all(
+        part in setting[0]
+        for part in ("ROLE", "search_path", "standard_conforming_strings", "statement_timeout")
+    )

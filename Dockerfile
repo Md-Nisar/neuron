@@ -2,9 +2,12 @@
 # and in the comment so Dependabot can bump tag and digest together.
 # ghcr.io/astral-sh/uv:0.13.13-python3.13-trixie-slim
 FROM ghcr.io/astral-sh/uv:0.13.13-python3.13-trixie-slim@sha256:9e39bc6371dd6bbbff46f98f7228ad4aa0ba50a4082055908b4344f205c49e00 AS builder
+# UV_COMPILE_BYTECODE: the runtime cannot write bytecode (PYTHONDONTWRITEBYTECODE, a read-only
+# venv), so it is compiled here once instead of on every start of every process.
 ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
-    UV_HTTP_TIMEOUT=120
+    UV_HTTP_TIMEOUT=120 \
+    UV_COMPILE_BYTECODE=1
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
@@ -54,5 +57,6 @@ RUN /usr/local/bin/python -m pip uninstall --yes pip setuptools wheel \
     && chown 10001:10001 /var/lib/neuron/knowledge-blobs
 USER 10001:10001
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD python -c "from neuron_agent.config.settings import Settings; import urllib.request; urllib.request.urlopen('http://127.0.0.1:%d/health/live' % Settings().port, timeout=2).read()"
+# A bare interpreter: loading the settings every 30 seconds costs more than the probe itself.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health/live' % os.environ.get('APP_PORT', '8000'), timeout=2).read()"
 CMD ["neuron-api"]

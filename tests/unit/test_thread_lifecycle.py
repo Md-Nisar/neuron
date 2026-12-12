@@ -13,6 +13,7 @@ import structlog
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
+from langgraph.checkpoint.memory import InMemorySaver
 from tests.conftest import StreamingFakeModel
 
 from neuron_agent.api import main as api_main
@@ -57,6 +58,17 @@ async def _checkpoint_count(service: AgentService, thread_id: str) -> int:
     return len([c async for c in checkpointer.alist(config)])
 
 
+async def test_each_turn_stores_the_history_once() -> None:
+    """The run input must not rewrite `messages`: each version is a full copy of the history."""
+    service = _service()
+    thread_id = await _thread(service, "one", "two", "three")
+    checkpointer = service._persistence.checkpointer
+    assert isinstance(checkpointer, InMemorySaver)
+    stored = [key for key in checkpointer.blobs if key[0] == thread_id and key[2] == "messages"]
+
+    assert len(stored) == 3
+
+
 # --- history ----------------------------------------------------------------------
 
 
@@ -74,6 +86,24 @@ async def test_history_returns_turns_in_order_with_pagination() -> None:
     ]
     everything = await service.get_history(thread_id, "alice", limit=100, offset=0)
     assert [m.role for m in everything.messages] == ["user", "assistant"] * 3
+
+
+@pytest.mark.usefixtures("echo_model")
+async def test_a_history_page_builds_only_its_own_turns(monkeypatch: pytest.MonkeyPatch) -> None:
+    service = _service()
+    thread_id = await _thread(service, "one", "two", "three", user_id="alice")
+    built: list[Any] = []
+    stamp = agent_service._stamped_citations
+
+    def counted(message: Any) -> Any:
+        built.append(message)
+        return stamp(message)
+
+    monkeypatch.setattr(agent_service, "_stamped_citations", counted)
+    page = await service.get_history(thread_id, "alice", limit=2, offset=1)
+
+    assert (page.total, [m.content for m in page.messages]) == (6, ["one", "two"])
+    assert len(built) == 2
 
 
 @pytest.mark.usefixtures("echo_model")

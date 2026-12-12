@@ -38,7 +38,7 @@ from typing import Any
 
 import psycopg
 import structlog
-from psycopg import errors
+from psycopg import errors, sql
 from psycopg_pool import AsyncConnectionPool
 
 from neuron_agent.errors.base import PersistenceError
@@ -54,7 +54,12 @@ DEFAULT_STATEMENT_TIMEOUT_MS = 5_000
 # How often each replica refreshes the expired-lease gauge.
 EXPIRED_SAMPLE_INTERVAL_SECONDS = 30.0
 
-_ISOLATION = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
+# The isolation level and both timeouts in one round trip, sent unprepared: a prepared
+# statement holds one command. The timeouts are local to the transaction.
+_PROLOGUE = sql.SQL(
+    "SET TRANSACTION ISOLATION LEVEL READ COMMITTED;"
+    " SET LOCAL lock_timeout = {}; SET LOCAL statement_timeout = {}"
+)
 # Local to the transaction (`true`), so a pooled connection never keeps them.
 _TIMEOUTS = "SELECT set_config('lock_timeout', %s, true), set_config('statement_timeout', %s, true)"
 _OWNER_LOCK = "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"
@@ -100,7 +105,9 @@ class PostgresRunGuard:
         self._max_streams = max_concurrent_streams
         self._max_runs_per_user = max_concurrent_runs_per_user
         self._lease_seconds = float(run_timeout_seconds + LEASE_GRACE_SECONDS)
-        self._timeouts = (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms")
+        self._prologue = _PROLOGUE.format(
+            sql.Literal(f"{int(lock_timeout_ms)}ms"), sql.Literal(f"{int(statement_timeout_ms)}ms")
+        )
         self._open_streams = 0
         self._sent: set[uuid.UUID] = set()  # INSERTs started, until the claim is settled
         self._expired_leases = 0
@@ -245,8 +252,7 @@ class PostgresRunGuard:
         """A guard transaction. A database failure of any kind fails closed."""
         try:
             async with self._pool.connection() as conn, conn.transaction():
-                await conn.execute(_ISOLATION)
-                await conn.execute(_TIMEOUTS, self._timeouts)
+                await conn.execute(self._prologue, prepare=False)
                 yield conn
         except psycopg.Error as exc:
             logger.warning("run_guard_unavailable", error_type=type(exc).__name__)

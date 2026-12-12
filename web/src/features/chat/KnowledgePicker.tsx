@@ -37,6 +37,8 @@ export function KnowledgePicker({
 }>) {
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [open, setOpen] = useState(false);
+  // Counts openings: closing the list is no reason to load it again.
+  const [opened, setOpened] = useState(0);
   const [retries, setRetries] = useState(0);
   const panelId = useId();
 
@@ -69,7 +71,7 @@ export function KnowledgePicker({
     };
     // `deps` is stable; `selected` is read only to prune it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, retries, active]);
+  }, [opened, retries, active]);
 
   if (bases.length === 0) return null;
   const label =
@@ -87,6 +89,7 @@ export function KnowledgePicker({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
+          if (!open) setOpened((n) => n + 1);
           setOpen(!open);
         }}
       >

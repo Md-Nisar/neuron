@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { memo, type ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
 
 /**
@@ -54,15 +54,18 @@ function ScrollableCodeBlock({ children, ...props }: ComponentProps<"pre">) {
   );
 }
 
-export function Markdown({ text }: Readonly<{ text: string }>) {
+const COMPONENTS = { a: SafeLink, img: OmittedImage, pre: ScrollableCodeBlock };
+
+/**
+ * Memoized: parsing is the costly part of a chat render, so a message is parsed again only when
+ * its own text changes, not on every streamed token of another message or every keystroke.
+ */
+export const Markdown = memo(function Markdown({ text }: Readonly<{ text: string }>) {
   return (
     <div className="prose-chat">
-      <ReactMarkdown
-        urlTransform={urlTransform}
-        components={{ a: SafeLink, img: OmittedImage, pre: ScrollableCodeBlock }}
-      >
+      <ReactMarkdown urlTransform={urlTransform} components={COMPONENTS}>
         {text}
       </ReactMarkdown>
     </div>
   );
-}
+});

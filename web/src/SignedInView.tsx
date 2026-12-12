@@ -9,7 +9,15 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
@@ -109,11 +117,24 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
     };
   }, [drawer]);
 
-  const dataDeps = {
-    apiUrl,
-    getAccessToken: auth.getAccessToken,
-    onSessionEnded: auth.sessionEnded,
-  };
+  // Stable while a reply streams, so the memoized conversation list and messages do not render
+  // again for every token.
+  const dataDeps = useMemo(
+    () => ({ apiUrl, getAccessToken: auth.getAccessToken, onSessionEnded: auth.sessionEnded }),
+    [apiUrl, auth.getAccessToken, auth.sessionEnded],
+  );
+  const latestChat = useRef(chat);
+  useLayoutEffect(() => {
+    latestChat.current = chat;
+  });
+  const openThread = useCallback((threadId: string) => {
+    setView("chat");
+    setDrawer(false);
+    void latestChat.current.open(threadId);
+  }, []);
+  const threadDeleted = useCallback((threadId: string) => {
+    if (latestChat.current.threadId === threadId) latestChat.current.newConversation();
+  }, []);
 
   function show(next: View): void {
     setView(next);
@@ -220,13 +241,8 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
             refresh={refresh}
             activeThreadId={chat.threadId}
             openDisabled={chat.running || chat.opening}
-            onOpen={(threadId) => {
-              show("chat");
-              void chat.open(threadId);
-            }}
-            onDeleted={(threadId) => {
-              if (chat.threadId === threadId) chat.newConversation();
-            }}
+            onOpen={openThread}
+            onDeleted={threadDeleted}
           />
         </div>
         <div className="flex items-center gap-2 border-t border-sidebar-border p-3">

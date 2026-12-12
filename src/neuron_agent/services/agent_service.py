@@ -9,7 +9,7 @@ import asyncio
 import hashlib
 import time
 import uuid
-from collections.abc import AsyncGenerator, Iterator, Mapping
+from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
@@ -49,6 +49,7 @@ from neuron_agent.errors.base import (
     ThreadNotFoundError,
 )
 from neuron_agent.graphs.main_graph import build_graph
+from neuron_agent.knowledge.retrieval import Retriever
 from neuron_agent.knowledge.service import KnowledgeBases
 from neuron_agent.knowledge.tools import knowledge_specs
 from neuron_agent.memory.store import Memory, MemoryStore, memory_id_key
@@ -157,8 +158,10 @@ class AgentService:
         persistence: Persistence | None = None,
         token_budget: TokenBudget | None = None,
         run_guard: RunGuard | None = None,
+        retriever: Callable[[], Retriever] | None = None,
     ) -> None:
         self._settings = settings
+        self._retriever = retriever  # the API's, shared with the knowledge tools
         self._persistence = persistence or build_persistence(settings)
         self._token_budget = token_budget or build_token_budget(settings, self._persistence)
         self._run_guard = run_guard or build_run_guard(settings, self._persistence)
@@ -203,7 +206,9 @@ class AgentService:
             )
             specs.extend(memory_specs(self._memory))
         if knowledge:
-            specs.extend(knowledge_specs(self._settings, lambda: self._persistence.pool))
+            specs.extend(
+                knowledge_specs(self._settings, lambda: self._persistence.pool, self._retriever)
+            )
         specs.extend(data)
         self._registry = ToolRegistry(specs)
         self._composed = True
@@ -340,7 +345,6 @@ class AgentService:
             thread_id=thread_id,
             run_id=run_id,
             graph_input={
-                "messages": [],
                 "user_message": message,
                 "request_id": request_id,
                 "thread_id": thread_id,
@@ -932,15 +936,16 @@ class AgentService:
         bind_correlation_context(request_id=None, thread_id=thread_id)
         with self._persistence_errors():
             snapshot = await self._owned_snapshot(thread_id, owner_key)
-        turns = _public_thread_messages(
+        turns, total = _public_thread_page(
             snapshot.values.get("messages", []),
-            with_tools=True,
+            offset=offset,
+            limit=limit,
             awaiting_decision=any(task.interrupts for task in snapshot.tasks),
         )
         response = ThreadHistoryResponse(
             thread_id=thread_id,
-            messages=turns[offset : offset + limit],
-            total=len(turns),
+            messages=turns,
+            total=total,
             limit=limit,
             offset=offset,
         )
@@ -1595,6 +1600,31 @@ def _public_thread_messages(
                 )
             )
     return turns
+
+
+def _public_thread_page(
+    messages: Any, *, offset: int, limit: int, awaiting_decision: bool
+) -> tuple[list[ThreadMessage], int]:
+    """One page of `_public_thread_messages(messages, with_tools=True)` and its total.
+
+    Only the page's turns are built: the rest are counted by the same test, so paging through
+    a long thread does not build every turn for every page.
+    """
+    if not isinstance(messages, list):
+        return [], 0
+    shown = [
+        m
+        for m in messages
+        if (isinstance(m, HumanMessage | AIMessage) and isinstance(m.content, str) and m.content)
+        or (isinstance(m, AIMessage) and m.tool_calls)
+    ]
+    results = [m for m in messages if isinstance(m, ToolMessage)]
+    page = _public_thread_messages(
+        [*shown[offset : offset + limit], *results],
+        with_tools=True,
+        awaiting_decision=awaiting_decision,
+    )
+    return page, len(shown)
 
 
 def _thread_has_answer(messages: Any, run_id: str) -> bool:

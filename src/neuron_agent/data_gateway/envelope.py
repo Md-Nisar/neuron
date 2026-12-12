@@ -168,15 +168,27 @@ def _fit(envelope: Envelope) -> Envelope:
         return envelope
     if envelope.result is None:
         raise ValueError("only an envelope with a result is cut to fit")
-    rows = list(envelope.result.rows)
-    while rows:
-        rows.pop()
-        result = envelope.result.model_copy(
-            update={"rows": rows, "row_count": len(rows), "truncated": True}
-        )
-        smaller = envelope.model_copy(update={"result": result})
-        if _size(smaller) <= MAX_BYTES:
-            return smaller
+    result = envelope.result
+    rows = list(result.rows)
+
+    def cut(count: int) -> Envelope:
+        kept = rows[:count]
+        smaller = result.model_copy(update={"rows": kept, "row_count": count, "truncated": True})
+        return envelope.model_copy(update={"result": smaller})
+
+    # The size grows with the rows kept, so a binary search finds the most that fit with a
+    # few serialisations rather than one per dropped row.
+    best: Envelope | None = None
+    low, high = 0, len(rows) - 1
+    while low <= high:
+        middle = (low + high) // 2
+        candidate = cut(middle)
+        if _size(candidate) <= MAX_BYTES:
+            best, low = candidate, middle + 1
+        else:
+            high = middle - 1
+    if best is not None:
+        return best
     # Even with no rows the statement is too long to show exactly: answer nothing.
     return Envelope(
         status=Status.ERROR,

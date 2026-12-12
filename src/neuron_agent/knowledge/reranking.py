@@ -84,6 +84,31 @@ class NvidiaReranker:
         self._api_key = api_key
         self._timeout = timeout_seconds
         self._transport = transport
+        self._http: httpx2.AsyncClient | None = None
+
+    def _client(self) -> httpx2.AsyncClient:
+        """One client for the reranker's life, so a search reuses its TLS connection.
+
+        Built on first use, inside the running loop.
+        """
+        if self._http is None:
+            self._http = httpx2.AsyncClient(
+                transport=self._transport,
+                timeout=httpx2.Timeout(self._timeout),
+                trust_env=False,
+                follow_redirects=False,
+                headers={
+                    "Authorization": f"Bearer {self._api_key}",
+                    "Accept": "application/json",
+                    "Accept-Encoding": "identity",  # the cap counts the bytes received
+                },
+            )
+        return self._http
+
+    async def aclose(self) -> None:
+        if self._http is not None:
+            await self._http.aclose()
+            self._http = None
 
     async def rerank(self, query: str, texts: Sequence[str]) -> list[tuple[int, float]]:
         body = {
@@ -92,34 +117,24 @@ class NvidiaReranker:
             "passages": [{"text": _without_tags(text)} for text in texts],
             "truncate": "END",
         }
-        async with httpx2.AsyncClient(
-            transport=self._transport,
-            timeout=httpx2.Timeout(self._timeout),
-            trust_env=False,
-            follow_redirects=False,
-            headers={
-                "Authorization": f"Bearer {self._api_key}",
-                "Accept": "application/json",
-                "Accept-Encoding": "identity",  # the cap counts the bytes received
-            },
-        ) as client:
-            try:
-                async with client.stream("POST", self._url, json=body) as response:
-                    if response.status_code == 422:
-                        # The provider refused this input (NVIDIA's content screening): a
-                        # verdict on one query and its passages, not an outage.
-                        raise RerankError("rerank_input_refused")
-                    if response.status_code != 200:
-                        raise RerankError("rerank_failed")
-                    content = bytearray()
-                    async for chunk in response.aiter_bytes():
-                        content += chunk
-                        if len(content) > _MAX_RESPONSE_BYTES:
-                            raise RerankError("rerank_output_invalid")
-            except httpx2.TimeoutException:
-                raise RerankError("rerank_timeout") from None
-            except httpx2.HTTPError:
-                raise RerankError("rerank_unavailable") from None
+        client = self._client()
+        try:
+            async with client.stream("POST", self._url, json=body) as response:
+                if response.status_code == 422:
+                    # The provider refused this input (NVIDIA's content screening): a
+                    # verdict on one query and its passages, not an outage.
+                    raise RerankError("rerank_input_refused")
+                if response.status_code != 200:
+                    raise RerankError("rerank_failed")
+                content = bytearray()
+                async for chunk in response.aiter_bytes():
+                    content += chunk
+                    if len(content) > _MAX_RESPONSE_BYTES:
+                        raise RerankError("rerank_output_invalid")
+        except httpx2.TimeoutException:
+            raise RerankError("rerank_timeout") from None
+        except httpx2.HTTPError:
+            raise RerankError("rerank_unavailable") from None
         try:
             rankings = _Reply.model_validate_json(bytes(content)).rankings
         except ValidationError:

@@ -8,6 +8,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import anyio
 import jwt
 import pytest
 import structlog
@@ -20,6 +21,7 @@ from tests.conftest import PRODUCTION_PROFILE
 from neuron_agent.api import main as api_main
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import AuthenticationError, AuthenticationUnavailableError
+from neuron_agent.security import auth as auth_module
 from neuron_agent.security.auth import TokenVerifier
 
 
@@ -646,3 +648,57 @@ async def test_instance_with_no_cached_keys_goes_unready_when_the_jwks_is_down()
         await verifier.verify(header)
 
     assert await verifier.ready() is False
+
+
+def _cached_client(public: Any, *, use: str | None = "sig") -> jwt.PyJWKClient:
+    """A real PyJWKClient whose cache already holds `public` as key-1; it never fetches."""
+    client = jwt.PyJWKClient("https://issuer.example.test/.well-known/jwks.json", lifespan=300)
+    jwk = json.loads(jwt.get_algorithm_by_name("RS256").to_jwk(public))
+    jwk.update(kid="key-1", alg="RS256", **({"use": use} if use else {}))
+    assert client.jwk_set_cache is not None
+    client.jwk_set_cache.put({"keys": [jwk]})
+
+    def fetch_data() -> Any:
+        raise PyJWKClientConnectionError("no fetch in this test")
+
+    client.fetch_data = fetch_data  # type: ignore[method-assign]
+    return client
+
+
+@pytest.mark.anyio
+async def test_a_cached_key_verifies_without_the_refresh_lock_or_a_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    private, public = _key_pair()
+    verifier = TokenVerifier(_settings())
+    verifier._client = _cached_client(public)
+
+    def no_thread(*_: Any, **__: Any) -> Any:
+        raise AssertionError("a cache hit needs no worker thread")
+
+    monkeypatch.setattr(auth_module.anyio.to_thread, "run_sync", no_thread)
+    async with verifier._refresh_lock:  # held, as by a slow refresh
+        with anyio.fail_after(1):
+            principal = await verifier.verify(f"Bearer {_token(private)}")
+
+    assert principal.subject == "user-123"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", ["expired", "encryption_key"])
+async def test_only_an_unexpired_signing_key_is_served_from_the_cache(case: str) -> None:
+    private, public = _key_pair()
+    client = _cached_client(public, use="enc" if case == "encryption_key" else "sig")
+    assert client.jwk_set_cache is not None
+    if case == "expired":
+        client.jwk_set_cache.lifespan = 0.001
+        await anyio.sleep(0.01)
+    verifier = TokenVerifier(_settings())
+    verifier._client = client
+
+    assert verifier._cached_signing_key("key-1") is None
+    # The locked path decides, as before: an unreachable JWKS, or no signing key in it.
+    error = AuthenticationUnavailableError if case == "expired" else AuthenticationError
+    with pytest.raises(error) as raised:
+        await verifier.verify(f"Bearer {_token(private)}")
+    assert type(raised.value) is error
