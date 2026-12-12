@@ -13,7 +13,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import openai
 import structlog
@@ -32,7 +32,6 @@ from langchain.agents.structured_output import (
     StructuredOutputError as LangChainStructuredOutputError,
 )
 from langchain.agents.structured_output import StructuredOutputValidationError
-from langchain_anthropic import ChatAnthropic
 from langchain_core.exceptions import (
     ModelAuthenticationError,
     ModelConnectionError,
@@ -83,6 +82,9 @@ from neuron_agent.security.authorization import AuthorizationContext, require_pe
 from neuron_agent.security.input_policy import audit_tool_name
 from neuron_agent.tools.data_gateway import DATA_TOOL_SCOPES
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
+
+if TYPE_CHECKING:
+    from langchain_anthropic import ChatAnthropic
 
 logger = structlog.get_logger(__name__)
 
@@ -1141,6 +1143,9 @@ def create_chat_model(
         )
 
     if provider == "anthropic":
+        # Imported here: most deployments never use it, and the client is slow to import.
+        from langchain_anthropic import ChatAnthropic  # noqa: PLC0415
+
         return ChatAnthropic(
             model=model_name,
             api_key=api_key,

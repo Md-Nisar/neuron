@@ -137,10 +137,15 @@ class Executor:
         max_bytes: int,
     ) -> Rows:
         timeout = self._source.statement_timeout_ms
-        _set_role(conn, role)
-        conn.execute("SET LOCAL search_path = pg_catalog, pg_temp")
-        conn.execute("SET LOCAL standard_conforming_strings = on")
-        conn.execute(sql.SQL("SET LOCAL statement_timeout = {}").format(sql.Literal(timeout)))
+        # The role and the settings in one round trip, sent unprepared (a prepared statement
+        # holds one command); each is local to the read-only transaction the first one opens.
+        conn.execute(
+            sql.SQL(
+                "SET LOCAL ROLE {}; SET LOCAL search_path = pg_catalog, pg_temp;"
+                " SET LOCAL standard_conforming_strings = on; SET LOCAL statement_timeout = {}"
+            ).format(sql.Identifier(role), sql.Literal(timeout)),
+            prepare=False,
+        )
         # A server-side cursor: `DECLARE ... CURSOR FOR` takes exactly one query, and rows
         # stream. The statement runs as validated inside the row guard, so one FETCH, under one
         # statement timeout, holds at most `max_rows + 1` rows of at most `max_bytes` each.

@@ -7,7 +7,8 @@ Every `/v1` call needs Neuron's service token and a valid identity assertion (`a
 tool scope for the operation; `data:source.<id>`; and exactly one mapped data role. Unknown and
 forbidden sources get the same answer. `search_semantics` serves a source's certified terms
 (DG-01.08). `ask` needs a database; `query_metric` needs a database and the source's model, and
-compiles a certified metric without a model call (DG-02.01). Every `/v1` call, whatever its
+compiles a certified metric with no model writing its SQL (DG-02.01); with an engine configured,
+the user's own words are first checked by one model call (DG-02.08). Every `/v1` call, whatever its
 outcome, leaves exactly one audit record (DG-01.13).
 """
 

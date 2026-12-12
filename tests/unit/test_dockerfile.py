@@ -120,3 +120,13 @@ def test_the_local_stack_images_are_pinned_by_digest_too() -> None:
     for path in (Path("web/Dockerfile"), Path("keycloak-theme/Dockerfile")):
         for image in _from_images(path.read_text("utf-8")):
             assert re.fullmatch(r"[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}", image), (path, image)
+
+
+def test_the_venv_is_compiled_at_build_and_the_healthcheck_imports_none_of_the_app() -> None:
+    """Bytecode is written once in the image, not on each start (the runtime cannot write it),
+    and the 30-second probe starts a bare interpreter rather than loading the settings."""
+    _, builder, runtime = DOCKERFILE.read_text().split("\nFROM ")
+    assert re.search(r"^\s*UV_COMPILE_BYTECODE=1\b", builder, re.MULTILINE)
+    [check] = [line for line in runtime.splitlines() if line.startswith("HEALTHCHECK")]
+    assert "neuron_agent" not in check
+    assert "APP_PORT" in check and "/health/live" in check

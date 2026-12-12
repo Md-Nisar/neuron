@@ -50,7 +50,7 @@ production telemetry.
 | API process memory under load | 170–250 MiB | [M] L |
 | Worker process memory (no docling) | 130–210 MiB | [M] L |
 | docling-serve memory | peak 7.6 GB | [M] I |
-| Postgres connections | per API process: pool of 10; per worker: concurrency (2) + 2 | [M] C |
+| Postgres connections | per API process: pool of 10; per worker: up to 2 × concurrency + 3 (7 at the default 2): the job queue's pool of concurrency + 2, one connection per running ingestion, one for maintenance | [M] C |
 
 ## 2. The capacity model
 
@@ -111,7 +111,7 @@ metrics and alerts (`deploy/observability/prometheus-alerts.yaml`) unless marked
 | Component | Limit | Signal (trigger) | Step |
 | --- | --- | --- | --- |
 | **API replicas** | CPU of the replica running runs and searches. Runs mostly wait on the model provider, so CPU is low: 38% mean with 30 chat and 8 search users (L). | `http.server.active_requests` and CPU above 70% for 15 minutes; `NeuronRunDurationBurnRate1H` or `NeuronTtftBurnRate1H` while the provider's own latency is normal | Add a replica. Each adds 10 Postgres connections [M] C. ADR 0008 starts with two. |
-| **Postgres connections** | The plan's `max_connections` | `NeuronPostgresPoolSaturated` (`neuron_db_pool_waiting > 0`) | Raise `APP_POSTGRES_POOL_MAX_SIZE` while replicas × pool + workers × (concurrency + 2) + 5 stays under `max_connections`; past that, a larger plan. Keep separate pools per role (section 5). |
+| **Postgres connections** | The plan's `max_connections` | `NeuronPostgresPoolSaturated` (`neuron_db_pool_waiting > 0`) | Raise `APP_POSTGRES_POOL_MAX_SIZE` while replicas × pool + workers × (2 × concurrency + 3) + 5 stays under `max_connections`; past that, a larger plan. Keep separate pools per role (section 5). |
 | **Workers** | Waiting on the parser, not their own CPU: 2 parses at once gave only about 20% more pages than 1 (I) | `NeuronKnowledgeQueueStuck` (oldest job over 30 minutes) with `neuron.knowledge.ingest.parse` over 80% of ingestion time | Add a **worker and parser pair**. A worker without a new parser only queues more work on the same CPUs. |
 | **Parser (docling-serve)** | About 22 pages a minute per 4 vCPUs (I); 7.6 GB memory (I) | Queue age as above, or a first upload whose estimate (D ÷ 22 per parser) is longer than the owner's target; `parser_unavailable` in `neuron_knowledge_ingest_stage_errors_total` (out of memory) | Give each parser at least 4 vCPUs and 8 GiB. Scale out one per worker. A GPU parser is the step when more than about 30,000 pages a day must be parsed (one CPU parser does 22 × 1,440 ≈ 31,700 [E]). |
 | **Embedding provider** | One request stream does about 260 pages a minute (I), 10× the parser | `neuron.knowledge.ingest.embed` over 30% of ingestion time; `embedding_provider_unavailable` or `embedding_quota_exhausted` stage errors; `dense_skipped` in `neuron.knowledge.search.degraded` | Batch size above 1 (the `openai_compatible` default is 32 [M] C), then more TEI replicas. **Production must not use the NVIDIA trial** (spike §5): its content screening also refused two public papers (I). |

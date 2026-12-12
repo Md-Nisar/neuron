@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from neuron_agent.data_gateway import envelope as envelope_module
 from neuron_agent.data_gateway.contract import ReasonCode, Status, Trust
 from neuron_agent.data_gateway.envelope import (
     MAX_BYTES,
@@ -255,3 +256,29 @@ def test_huge_and_special_numbers_never_crash() -> None:
 def test_caller_values_are_checked(bad: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         _answer(Rows(["region_id"], [("EAST",)], truncated=False), **bad)
+
+
+def test_an_oversized_result_keeps_the_most_rows_that_fit_in_few_measurements(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    columns = ["region_id", *["complaints"] * 9]
+    rows = [(f"r{n}", *["x" * 300] * 9) for n in range(51)]  # cells cut to 256 chars: ~2.4 KB a row
+    measured: list[int] = []
+    size = envelope_module._size
+
+    def counted(envelope: object) -> int:
+        measured.append(1)
+        return size(envelope)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(envelope_module, "_size", counted)
+    fitted = _answer(Rows(columns, rows, truncated=False), max_rows=50)
+    # A binary search over the row count, not a re-serialisation per dropped row.
+    assert len(measured) <= 10
+
+    assert fitted.result is not None and fitted.result.truncated
+    kept = fitted.result.row_count
+    assert 0 < kept < 50
+    assert size(fitted) <= MAX_BYTES
+    # One more row would not have fitted: the same rows plus one are cut back to the same count.
+    again = _answer(Rows(columns, rows[: kept + 1], truncated=False), max_rows=50)
+    assert again.result is not None and again.result.row_count == kept

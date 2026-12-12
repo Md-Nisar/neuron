@@ -482,3 +482,18 @@ def test_an_openai_compatible_fallback_needs_the_base_url_too() -> None:
         _production_settings(
             fallback_models=["openai_compatible:local-model"], request_timeout_seconds=30
         )
+
+
+def test_importing_the_factory_does_not_load_the_anthropic_client() -> None:
+    """Most deployments never use Anthropic: its client is imported only to build one."""
+    import subprocess  # nosec B404 - a fixed interpreter command, no input
+    import sys
+
+    probe = (
+        "import sys, neuron_agent.models.factory; "
+        "print(sorted(m for m in ('langchain_anthropic', 'anthropic') if m in sys.modules))"
+    )
+    out = subprocess.run(  # noqa: S603 - fixed arguments
+        [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "[]"
