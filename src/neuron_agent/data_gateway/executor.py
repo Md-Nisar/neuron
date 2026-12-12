@@ -3,9 +3,9 @@
 
 """Runs validated SQL read-only under the caller's own data login (ADR 0016 decisions 3, 5).
 
-Per statement: connect as the mapped data role's login; `BEGIN READ ONLY`; `SET LOCAL ROLE`
-to that data role; `SET LOCAL search_path` and `standard_conforming_strings` (the validator
-parses strings that way); `SET LOCAL statement_timeout` immediately before the statement; run
+Per statement: connect as the mapped data role's login; `BEGIN READ ONLY`; in one command,
+`SET LOCAL ROLE` to that data role, `SET LOCAL search_path` and `standard_conforming_strings`
+(the validator parses strings that way) and `SET LOCAL statement_timeout`; then run
 it through a server-side cursor, which refuses more than one statement and streams rows; fetch
 at most `max_rows + 1` rows, each refused in the database past `max_bytes`, and a bounded number
 of bytes in all; `ROLLBACK`. Connections per source

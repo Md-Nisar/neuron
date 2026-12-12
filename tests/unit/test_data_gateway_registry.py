@@ -170,7 +170,7 @@ def _recording(monkeypatch: pytest.MonkeyPatch, conn: _Conn) -> Executor:
     monkeypatch.setattr(executor, "_connect", lambda login: conn)
     original = conn.execute
 
-    def execute(query: Any) -> None:
+    def execute(query: Any, prepare: bool | None = None) -> None:
         text = query if isinstance(query, str) else query.as_string()
         if text.startswith("SELECT q.* FROM (\n"):
             # The validated text, unchanged, inside the row guard.
@@ -193,10 +193,9 @@ def test_the_transaction_sequence_and_rollback_on_every_path(
     rows = _recording(monkeypatch, conn).run(_statement(), role="acme_analyst", max_rows=3)
     assert conn.read_only
     assert conn.sent == [
-        'SET LOCAL ROLE "acme_analyst"',
-        "SET LOCAL search_path = pg_catalog, pg_temp",
-        "SET LOCAL standard_conforming_strings = on",
-        "SET LOCAL statement_timeout = 10000",
+        # The role and the settings in one command, before the statement.
+        'SET LOCAL ROLE "acme_analyst"; SET LOCAL search_path = pg_catalog, pg_temp;'
+        " SET LOCAL standard_conforming_strings = on; SET LOCAL statement_timeout = 10000",
         "CURSOR gateway",
         "STATEMENT",
         "CLOSE",  # the cursor
