@@ -8,7 +8,12 @@ import httpx
 import openai
 import pytest
 
-from neuron_agent.data_gateway.engine import EngineTimeout, OpenAICompatible, one_budget
+from neuron_agent.data_gateway.engine import (
+    EngineTimeout,
+    OpenAICompatible,
+    abandon_budget,
+    one_budget,
+)
 
 _REQUEST = httpx.Request("POST", "https://models.test/v1/chat/completions")
 
@@ -153,3 +158,22 @@ def test_a_short_timeout_still_lets_a_second_call_use_what_is_left() -> None:
         engine("q")
         assert engine("q") == "second"
     assert client.timeouts == [3.0, 2.0]
+
+
+def test_an_abandoned_call_makes_no_further_attempt() -> None:
+    """DG-02.13: once `ask` has refused on the user's words, the proposal running beside it is
+    never read, so a rate-limited attempt is not retried and no new call is sent."""
+    engine, client, pauses = _engine([_error(openai.RateLimitError, 429), "never"], timeout=30.0)
+
+    def abandon_while_waiting(seconds: float) -> None:
+        pauses.append(seconds)
+        abandon_budget()
+
+    engine._sleep = abandon_while_waiting
+    with one_budget():
+        with pytest.raises(EngineTimeout):
+            engine("q")
+        with pytest.raises(EngineTimeout):
+            engine("q")
+    assert client.outcomes == ["never"]
+    assert pauses == [1.0]

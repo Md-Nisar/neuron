@@ -69,10 +69,11 @@ class DataGatewaySettings(BaseSettings):
     audit_dsn: str | None = None
     # The `baseline` engine behind `ask` (DG-01.09): an OpenAI-compatible endpoint and model. Its
     # key is the secret file `_engine_api_key`. Without all three, `ask` answers `disabled`. The
-    # timeout covers all of one request's model calls together (DG-02.12).
+    # timeout covers all of one request's model calls together (DG-02.12), which `ask` makes at
+    # once (DG-02.13).
     engine_base_url: str | None = None
     engine_model: str | None = None
-    engine_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    engine_timeout_seconds: float = Field(default=45.0, gt=0, le=120)
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).
