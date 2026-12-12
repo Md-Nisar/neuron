@@ -472,3 +472,12 @@ check across the gateway; past that, or when no thread can start, the proposal w
 check as before (security review). One prompt for both was
 not chosen: DG-02.08's first design showed the engine follows the precise question when it sees
 both. The default `engine_timeout_seconds` is now 45 s, below the agent's 60 s wait.
+
+*Addendum (2026-12-12, DG-02.13 part 2, owner's choice):* in the agent, a failed data call no
+longer counts as asking the data, so DG-02.09's nudge still fires after it, up to two failed data
+calls in a run. When the model declines the nudge and its answer sets `not_in_documents`, one more
+call is made that may only call `data_ask` or `data_query_metric`. Its reply is kept only if it
+queries the data; otherwise, or if an extra call fails, the first answer stands. The flag is the
+model's own judgement, and retrieved text can push it, so this is not a control: at most it adds
+one model call restricted to the data tools, and the gateway still checks every query against the
+caller's role (security review).

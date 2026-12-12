@@ -1275,6 +1275,17 @@ executor: 114.8 s in all and one `timeout` in the old order; 91.7 s, slowest 36.
 `timeout` at once. Four calls show the direction only. **Left:** the agent answering without
 asking the data.
 
+**DG-02.13 part 2, 2026-12-12 (owner's choice of design):** a failed data call no longer ends
+DG-02.09's nudge (at most two failed calls). When the model declines it and sets
+`not_in_documents`, one call that may only query the data is made; otherwise the first answer
+stands (ADR 0016 addendum). Diagnosis on `cases-6.json` (used) found the failed-call bug in three
+cases. **Measured** on `cases-7.json` over `acme_escalation_playbook.md`, frozen before any run
+(`docs/releases/data-gateway-e02/dg-02.13-combined-record.md`): 5 of 12 on `main` and on the
+branch (p = 1.0). The query was required in two cases; both queried, and neither passed. Cases
+with no data call: 3 on `main`, 2 on the branch. **Left:** the data side: `ask` answering
+`no_answer` or `needs_clarification` on figures that are in the data, and timeouts under rate
+limiting.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 
