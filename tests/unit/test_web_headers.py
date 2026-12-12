@@ -239,6 +239,9 @@ def test_the_local_nginx_compresses_and_caches_by_the_same_rules() -> None:
         "default": web_headers.CACHE_RULES[web_headers.INDEX_HTML],
     }
     assert re.search(r"^\s+gzip on;$", text, re.MULTILINE)
+    # nginx 1.25+ (the image's) serves `.js` as text/javascript, older ones application/javascript.
+    [types] = re.findall(r"^\s+gzip_types ([^;]+);$", text, re.MULTILINE)
+    assert {"text/javascript", "application/javascript", "text/css"} <= set(types.split())
     assert "application/javascript" in text
     assert "text/css" in text
     assert "add_header Cache-Control $cache_control always;" in text
