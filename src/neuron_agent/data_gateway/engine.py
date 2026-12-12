@@ -284,11 +284,19 @@ class EngineTimeout(Exception):  # noqa: N818 - named for what the reply says: `
 @dataclass
 class _Budget:
     deadline: float | None = None  # set by the request's first model call, on its engine's clock
-    # `ask` makes its two calls at once (DG-02.13): the first to start sets the deadline.
+    # `ask` makes its two calls at once (DG-02.13): the first to start sets the deadline, and a
+    # call whose answer will not be read stops before its next attempt.
     lock: threading.Lock = field(default_factory=threading.Lock)
+    abandoned: threading.Event = field(default_factory=threading.Event)
 
 
 _BUDGET: ContextVar[_Budget | None] = ContextVar("data_gateway_engine_budget", default=None)
+
+
+def abandon_budget() -> None:
+    """The request has its answer: its model calls still under way make no further attempt."""
+    if (budget := _BUDGET.get()) is not None:
+        budget.abandoned.set()
 
 
 @contextmanager
@@ -346,6 +354,8 @@ class OpenAICompatible:
             deadline = budget.deadline
         attempt = 0
         while True:
+            if budget is not None and budget.abandoned.is_set():
+                raise EngineTimeout
             try:
                 reply = self._client.with_options(
                     timeout=max(deadline - self._clock(), 0.1)

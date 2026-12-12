@@ -19,6 +19,7 @@ through the envelope's rules (`envelope.py`).
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -37,6 +38,7 @@ from neuron_agent.data_gateway.engine import (
     EngineTimeout,
     Proposal,
     Refusal,
+    abandon_budget,
 )
 from neuron_agent.data_gateway.executor import (
     ExecutionFailed,
@@ -51,6 +53,10 @@ from neuron_agent.data_gateway.verified import Verified, match
 
 log = structlog.get_logger(__name__)
 
+# Proposals running beside the check on the user's words, across all requests (DG-02.13).
+MAX_PROPOSALS_BESIDE = 8
+_BESIDE_SLOTS = threading.BoundedSemaphore(MAX_PROPOSALS_BESIDE)
+_BESIDE_POOL = ThreadPoolExecutor(MAX_PROPOSALS_BESIDE, thread_name_prefix="data-gateway-propose")
 VERIFIED_ADAPTER = "verified_query"  # the engine name a verified query is audited and shown as
 
 # What the user's own words may decide on their own (DG-02.08).
@@ -170,7 +176,7 @@ def ask(
         if first is not None:
             record.users_words = True
             if proposal is not None:
-                proposal.cancel()  # its answer is never read; a call under way ends by the deadline
+                abandon_budget()  # the proposal's answer is never read: no retry for it
             return refused(*first)
 
     if found is not None and bound is not None:
@@ -256,14 +262,20 @@ def _engine(record: Record) -> tuple[str, str] | None:
     return record.engine, record.engine_version
 
 
-def _beside(engine: Engine, question: str, context: Context) -> Future[Proposal | Refusal]:
+def _beside(engine: Engine, question: str, context: Context) -> Future[Proposal | Refusal] | None:
     """The proposal, started beside the check on the user's own words so that the two model calls
     take about the time of one (DG-02.13): a model that reasons before it answers took 8 to 30 s
     a call, and two in turn outlasted the agent's wait. It runs in a copy of the request's
     context, so it shares the request's one deadline. The check still decides first: when it
-    refuses, the proposal is never read."""
-    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="data-gateway-propose")
+    refuses, the proposal is never read, and its call runs on until it ends or the deadline does.
+    At most `MAX_PROPOSALS_BESIDE` run at once, so refused questions cannot pile up threads; past
+    that, or when no thread can start, None, and the proposal waits for the check, as before."""
+    if not _BESIDE_SLOTS.acquire(blocking=False):
+        return None
     try:
-        return pool.submit(copy_context().run, engine.propose, question, context)
-    finally:
-        pool.shutdown(wait=False)  # the thread ends when its call does
+        future = _BESIDE_POOL.submit(copy_context().run, engine.propose, question, context)
+    except RuntimeError:  # no thread could be started: in turn, as before
+        _BESIDE_SLOTS.release()
+        return None
+    future.add_done_callback(lambda _: _BESIDE_SLOTS.release())
+    return future

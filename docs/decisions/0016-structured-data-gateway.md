@@ -465,7 +465,10 @@ tools, holding the service token.
 answers the question, `ask` asks the engine about the user's words and about the question at the
 same time, in two threads sharing the request's one deadline, so a model that reasons before it
 answers (8 to 30 s a call) spends about one call's time, not two. The check still decides first:
-when it refuses, the proposal's answer is never read, and its call ends by the deadline. That
-costs a model call the sequential order saved on a refused question. One prompt for both was
+when it refuses, the proposal's answer is never read, and its call makes no further attempt
+(no retry, no new call) and ends by the deadline. That costs a model call the sequential order
+saved on a refused question. Such calls outlive their request, so at most eight run beside a
+check across the gateway; past that, or when no thread can start, the proposal waits for the
+check as before (security review). One prompt for both was
 not chosen: DG-02.08's first design showed the engine follows the precise question when it sees
 both. The default `engine_timeout_seconds` is now 45 s, below the agent's 60 s wait.

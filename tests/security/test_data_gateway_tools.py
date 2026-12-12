@@ -501,7 +501,8 @@ async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
     (tool_result,) = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
     assert _payload(str(tool_result.content))["status"] == "needs_clarification"
     # Decided on the user's words; `ask` asked the precise question at the same time (DG-02.13).
-    assert sorted(engine.seen) == sorted([VAGUE, *([PRECISE] if name == "data_ask" else [])])
+    assert VAGUE in engine.seen
+    assert set(engine.seen) <= {VAGUE, *([PRECISE] if name == "data_ask" else [])}
 
 
 @pytest.mark.parametrize(

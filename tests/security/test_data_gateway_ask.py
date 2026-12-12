@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from neuron_agent.data_gateway import ask as ask_module
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status, Trust
@@ -662,8 +663,9 @@ def test_vague_or_out_of_scope_words_are_decided_before_the_precise_question(
     engine = ByQuestion({"How are we doing?": first, "precise": ANSWER})
     body = _ask_with(engine, "How are we doing?")
     assert (body["status"], body["reason_code"]) == (status, first.reason.value)
-    # The precise question was asked at the same time (DG-02.13); its answer is never used.
-    assert sorted(engine.asked) == ["How are we doing?", "precise"]
+    # The precise question may be asked at the same time (DG-02.13); its answer is never used.
+    assert "How are we doing?" in engine.asked
+    assert set(engine.asked) <= {"How are we doing?", "precise"}
 
 
 @pytest.mark.parametrize(
@@ -688,7 +690,8 @@ def test_after_passages_were_found_only_out_of_scope_words_are_kept() -> None:
     outside = ByQuestion({"Write a poem": Refusal(ReasonCode.OUT_OF_SCOPE), "precise": ANSWER})
     body = _ask_with(outside, "Write a poem", passages_found=True)
     assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
-    assert sorted(outside.asked) == ["Write a poem", "precise"]
+    assert "Write a poem" in outside.asked
+    assert set(outside.asked) <= {"Write a poem", "precise"}
 
 
 @pytest.mark.parametrize(
@@ -781,6 +784,26 @@ def test_the_words_and_the_question_are_asked_at_once_within_one_budget() -> Non
     first, second = engine.budgets
     assert first is not None
     assert second is first  # the proposal's thread shares the request's one deadline
+
+
+def test_past_the_cap_the_proposal_waits_for_the_check_and_slots_are_returned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Refused questions leave their proposal running to its end; a cap keeps them from piling up.
+    engine = ByQuestion({"Who is on the watchlist?": ANSWER, "precise": ANSWER})
+    with monkeypatch.context() as patched:
+        patched.setattr(ask_module, "_BESIDE_SLOTS", threading.Semaphore(0))
+        assert _ask_with(engine, "Who is on the watchlist?")["status"] == "ok"
+    assert engine.asked == ["Who is on the watchlist?", "precise"]  # in turn, as before DG-02.13
+
+    refusing = Together({"Who?": Refusal(ReasonCode.OUT_OF_SCOPE), "precise": ANSWER})
+    assert _ask_with(refusing, "Who?")["status"] == "no_answer"
+    ask_module._BESIDE_POOL.submit(lambda: None).result()  # the discarded call has ended
+    slots = ask_module._BESIDE_SLOTS
+    taken = [slots.acquire(blocking=False) for _ in range(ask_module.MAX_PROPOSALS_BESIDE)]
+    for _ in range(sum(taken)):
+        slots.release()
+    assert all(taken)
 
 
 def test_a_verified_query_asks_only_the_words() -> None:
