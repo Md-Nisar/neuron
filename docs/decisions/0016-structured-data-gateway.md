@@ -455,6 +455,8 @@ the agent's wait for the gateway.
 Neuron's `data_ask` and `data_query_metric`, before anything is sent: "send the data question on
 its own". Before, the tools sent no `user_message`, so the check did not run and the model's
 precise rewrite was answered; a user could pad a vague or out-of-scope question to skip it. Only
-the message's length is logged. A run with no user message, as from a caller that sends none,
-still sends none: `user_message` stays optional in the contract, because `ask` and
-`query_metric` are reached only through Neuron's tools, which always send it when there is one.
+the message's length is logged. A latest message with no text (blank, or an image only, which
+only an Agent Server caller can send) is refused the same way, since it would hide an earlier one
+the model still reads. A run with no user message at all still sends none: `user_message` stays
+optional in the contract, because `ask` and `query_metric` are reached only through Neuron's
+tools, holding the service token.

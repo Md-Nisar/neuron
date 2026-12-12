@@ -534,6 +534,37 @@ async def test_the_user_message_sent_is_the_latest_one_from_the_runs_state(
 
 
 @pytest.mark.parametrize(
+    ("content", "error"),
+    [
+        ("x" * 4001, "too long for the data service"),
+        # Agent Server callers send `messages` unchecked: a blank or image-only latest message
+        # would hide an earlier one the model still reads.
+        ("   ", "no text the data service can check"),
+        ([{"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}}], "no text"),
+    ],
+)
+async def test_a_latest_message_the_gateway_cannot_check_is_refused(
+    words: tuple[str, WordsEngine], content: Any, error: str
+) -> None:
+    url, engine = words
+    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == "data_ask"]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = [HumanMessage(VAGUE), HumanMessage(content=content)]
+    reply = await tool.ainvoke(
+        {
+            "name": "data_ask",
+            "args": {"source_id": "acme", "question": PRECISE, "runtime": runtime},
+            "id": "call-1",
+            "type": "tool_call",
+        }
+    )
+    assert isinstance(reply, ToolMessage)
+    assert reply.status == "error"
+    assert error in str(reply.content)
+    assert engine.seen == []
+
+
+@pytest.mark.parametrize(
     ("name", "args"),
     [
         ("data_ask", {"question": "Complaints in Narnia"}),
