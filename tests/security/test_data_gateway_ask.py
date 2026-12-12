@@ -203,7 +203,8 @@ def test_the_routes_give_each_request_one_budget_for_its_model_calls() -> None:
     # One budget per request, shared by the check on the user's words and the proposal.
     assert len(budgets) == 3
     assert budgets[0] is budgets[1] is not None
-    assert budgets[2] is not None and budgets[2] is not budgets[0]
+    assert budgets[2] is not None
+    assert budgets[2] is not budgets[0]
 
 
 def test_a_failing_engine_is_an_error_not_a_crash() -> None:
