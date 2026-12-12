@@ -13,6 +13,7 @@ import structlog
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
+from langgraph.checkpoint.memory import InMemorySaver
 from tests.conftest import StreamingFakeModel
 
 from neuron_agent.api import main as api_main
@@ -55,6 +56,17 @@ async def _checkpoint_count(service: AgentService, thread_id: str) -> int:
     assert checkpointer is not None
     config = {"configurable": {"thread_id": thread_id}}
     return len([c async for c in checkpointer.alist(config)])
+
+
+async def test_each_turn_stores_the_history_once() -> None:
+    """The run input must not rewrite `messages`: each version is a full copy of the history."""
+    service = _service()
+    thread_id = await _thread(service, "one", "two", "three")
+    checkpointer = service._persistence.checkpointer
+    assert isinstance(checkpointer, InMemorySaver)
+    stored = [key for key in checkpointer.blobs if key[0] == thread_id and key[2] == "messages"]
+
+    assert len(stored) == 3
 
 
 # --- history ----------------------------------------------------------------------

@@ -37,6 +37,7 @@ from typing import Any
 
 import psycopg
 import structlog
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from neuron_agent.errors.base import PersistenceError
@@ -60,7 +61,12 @@ PRUNE_BATCH = 1000
 # The retention job never deletes a bucket idle for less than this, whatever its settings say.
 PRUNE_FLOOR_SECONDS = 3600
 
-_ISOLATION = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
+# The isolation level and both timeouts in one round trip, sent unprepared: a prepared
+# statement holds one command. The timeouts are local to the transaction.
+_PROLOGUE = sql.SQL(
+    "SET TRANSACTION ISOLATION LEVEL READ COMMITTED;"
+    " SET LOCAL lock_timeout = {}; SET LOCAL statement_timeout = {}"
+)
 _TIMEOUTS = "SELECT set_config('lock_timeout', %s, true), set_config('statement_timeout', %s, true)"
 _BUCKET = """
 INSERT INTO neuron_rate_buckets AS b (key, tokens, refilled_at, allowed)
@@ -126,7 +132,9 @@ class PostgresRateLimiter:
         self._rate = requests_per_window / window_seconds
         self._params = {"capacity": float(capacity), "rate": self._rate}
         self._idle_seconds = capacity * window_seconds / requests_per_window
-        self._timeouts = (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms")
+        self._prologue = _PROLOGUE.format(
+            sql.Literal(f"{int(lock_timeout_ms)}ms"), sql.Literal(f"{int(statement_timeout_ms)}ms")
+        )
         self._cleanup_every = cleanup_every
         self._cleanup_batch = cleanup_batch
         self._checks = 0
@@ -167,8 +175,7 @@ class PostgresRateLimiter:
                 raise PersistenceError(_UNAVAILABLE) from None
             try:
                 async with self._pool.connection() as conn, conn.transaction():
-                    await conn.execute(_ISOLATION)
-                    await conn.execute(_TIMEOUTS, self._timeouts)
+                    await conn.execute(self._prologue, prepare=False)
                     yield conn
             finally:
                 self._slots.release()

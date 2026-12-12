@@ -81,6 +81,31 @@ async def _allowed(limiter: RateLimiter, key: str, times: int) -> int:
     return sum(1 for decision in results if decision.allowed)
 
 
+def _round_trips(trace: Path) -> int:
+    """Messages the client waited on: an extended-protocol Sync or a simple Query."""
+    sent = [line.split("\t") for line in trace.read_text().splitlines()]
+    return sum(
+        1 for f in sent if len(f) > 3 and f[1] == "F" and f[3].split()[0] in {"Sync", "Query"}
+    )
+
+
+async def test_a_check_sends_its_isolation_and_timeouts_in_one_round_trip(
+    database: str, tmp_path: Path
+) -> None:
+    """Warm: the checkout's ping (two), BEGIN, the prologue, the upsert and COMMIT."""
+    trace = tmp_path / "trace"
+    async with limiter_on(database, pool_size=1) as limiter:
+        await limiter.check("principal:a")  # prepares the upsert on the only connection
+        async with limiter._pool.connection() as conn:
+            pgconn = conn.pgconn
+        with trace.open("w") as out:
+            pgconn.trace(out.fileno())
+            await limiter.check("principal:a")
+            pgconn.untrace()
+
+    assert _round_trips(trace) == 6
+
+
 # --- the bucket ------------------------------------------------------------------------------
 
 

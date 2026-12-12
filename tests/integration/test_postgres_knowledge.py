@@ -10,11 +10,14 @@ from typing import Any
 
 import psycopg
 import pytest
+from psycopg import AsyncClientCursor
 from pydantic import SecretStr
 from test_postgres_migrations import dsn  # noqa: F401
 from test_postgres_roles import RoleDatabase, _rows, _setup, role_db, roles  # noqa: F401
 
 from neuron_agent.config.settings import Settings
+from neuron_agent.knowledge.authorization import _ALLOWED
+from neuron_agent.knowledge.service import _COUNT
 from neuron_agent.persistence.checkpointer import build_persistence
 from neuron_agent.persistence.migrations import MIGRATIONS, KnowledgeProfile, run_setup
 from neuron_agent.persistence.startup_checks import (
@@ -61,6 +64,20 @@ async def test_setup_creates_the_extension_and_schema_once(dsn: str) -> None:  #
     assert await _rows(
         dsn, "SELECT count(*) FROM neuron_migrations WHERE version = %s", (_KNOWLEDGE,)
     ) == [(1,)]
+
+
+async def test_the_allowed_bases_and_owner_queries_can_use_an_index(dsn: str) -> None:  # noqa: F811
+    """Every knowledge call looks up the caller's bases by grant subject; owners count theirs."""
+    await run_setup(dsn, knowledge=True, knowledge_profile=KnowledgeProfile())
+    params = {"owner": "a" * 64, "roles": ["analyst"]}
+    async with await psycopg.AsyncConnection.connect(dsn, cursor_factory=AsyncClientCursor) as conn:
+        # An empty table is read whole whatever its indexes: ask whether an index can serve.
+        await conn.execute("SET enable_seqscan = off")
+        allowed = await (await conn.execute("EXPLAIN " + _ALLOWED, params)).fetchall()
+        count = await (await conn.execute("EXPLAIN " + _COUNT, ("a" * 64,))).fetchall()
+
+    assert "grants_subject_idx" in " ".join(row[0] for row in allowed)
+    assert "bases_owner_idx" in " ".join(row[0] for row in count)
 
 
 async def test_without_knowledge_setup_is_as_in_v1_0_0(dsn: str) -> None:  # noqa: F811

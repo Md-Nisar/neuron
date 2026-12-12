@@ -737,6 +737,27 @@ REVOKE ALL ON FUNCTION {SEARCH_TEXT_SIGNATURE} FROM PUBLIC
         index="knowledge.procrastinate_jobs_knowledge_doc_idx",
         feature="knowledge",
     ),
+    # The bases a caller may use (`knowledge/authorization.py`), on every knowledge call: found
+    # by grant subject, without reading the table.
+    Migration(
+        version=36,
+        name="grants_subject_idx",
+        sql="CREATE INDEX CONCURRENTLY IF NOT EXISTS grants_subject_idx"
+        " ON knowledge.grants (subject, subject_type) INCLUDE (kb_id, access)",
+        concurrent=True,
+        index="knowledge.grants_subject_idx",
+        feature="knowledge",
+    ),
+    # An owner's bases: the per-owner cap, erasure and the existence check.
+    Migration(
+        version=37,
+        name="bases_owner_idx",
+        sql="CREATE INDEX CONCURRENTLY IF NOT EXISTS bases_owner_idx"
+        " ON knowledge.bases (owner_key)",
+        concurrent=True,
+        index="knowledge.bases_owner_idx",
+        feature="knowledge",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"

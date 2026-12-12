@@ -340,7 +340,6 @@ class AgentService:
             thread_id=thread_id,
             run_id=run_id,
             graph_input={
-                "messages": [],
                 "user_message": message,
                 "request_id": request_id,
                 "thread_id": thread_id,

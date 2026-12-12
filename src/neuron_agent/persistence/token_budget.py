@@ -51,6 +51,7 @@ from typing import Any
 
 import psycopg
 import structlog
+from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
 from neuron_agent.errors.base import PersistenceError
@@ -68,7 +69,12 @@ PRUNE_FLOOR_SECONDS = 3600
 # How long a reserve may wait for its owner's gate before it fails closed.
 GATE_WAIT_SECONDS = 5.0
 
-_ISOLATION = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
+# The isolation level and both timeouts in one round trip, sent unprepared: a prepared
+# statement holds one command. The timeouts are local to the transaction.
+_PROLOGUE = sql.SQL(
+    "SET TRANSACTION ISOLATION LEVEL READ COMMITTED;"
+    " SET LOCAL lock_timeout = {}; SET LOCAL statement_timeout = {}"
+)
 _TIMEOUTS = "SELECT set_config('lock_timeout', %s, true), set_config('statement_timeout', %s, true)"
 _OWNER_LOCK = "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"
 _WINDOW = (
@@ -131,7 +137,9 @@ class PostgresTokenBudget:
         self._pool = pool
         self._token_limit = token_limit
         self._span = float(window_seconds + BUCKET_SECONDS)
-        self._timeouts = (f"{lock_timeout_ms}ms", f"{statement_timeout_ms}ms")
+        self._prologue = _PROLOGUE.format(
+            sql.Literal(f"{int(lock_timeout_ms)}ms"), sql.Literal(f"{int(statement_timeout_ms)}ms")
+        )
         # Settlements the ledger refused, by owner, retried at that owner's next admission.
         self._unsettled: dict[str, list[tuple[BudgetReservation, int]]] = {}
         self._retry_locks: dict[str, _Gate] = {}
@@ -232,8 +240,7 @@ class PostgresTokenBudget:
         """A budget transaction. A database failure of any kind fails closed."""
         try:
             async with self._pool.connection() as conn, conn.transaction():
-                await conn.execute(_ISOLATION)
-                await conn.execute(_TIMEOUTS, self._timeouts)
+                await conn.execute(self._prologue, prepare=False)
                 yield conn
         except PersistenceError:
             raise
