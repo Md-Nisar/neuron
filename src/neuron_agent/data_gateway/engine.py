@@ -336,6 +336,18 @@ class OpenAICompatible:
         self._model, self._timeout = model, timeout
         self._sleep, self._clock = sleep, clock
 
+    def _deadline(self, budget: _Budget | None) -> float:
+        """This call's deadline: the request's, set by its first call (DG-02.12), or its own."""
+        deadline = self._clock() + self._timeout
+        if budget is None:
+            return deadline
+        with budget.lock:
+            if budget.deadline is None:
+                budget.deadline = deadline
+        if budget.deadline <= self._clock():
+            raise EngineTimeout
+        return budget.deadline
+
     def __call__(self, prompt: str) -> str:
         from openai import (
             APIConnectionError,
@@ -344,14 +356,8 @@ class OpenAICompatible:
             RateLimitError,
         )
 
-        deadline = self._clock() + self._timeout
-        if (budget := _BUDGET.get()) is not None:
-            with budget.lock:
-                if budget.deadline is None:
-                    budget.deadline = deadline
-            if budget.deadline <= self._clock():
-                raise EngineTimeout
-            deadline = budget.deadline
+        budget = _BUDGET.get()
+        deadline = self._deadline(budget)
         attempt = 0
         while True:
             if budget is not None and budget.abandoned.is_set():
