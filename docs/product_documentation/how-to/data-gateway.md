@@ -37,6 +37,10 @@ The agent shows the SQL, the tables read and the trust label with every answer.
 | `error` | `timeout` | The query ran past the source's time limit. Ask a narrower question |
 | `disabled` | `feature_disabled` | The gateway, or its engine, is not configured |
 
+A message over 4,000 characters gets no data answer: the data tools refuse it before anything is
+sent, because the gateway checks your own words, not only the agent's version of your question.
+Send the data question on its own.
+
 Refused questions are never answered anyway. If the agent says "I can't answer that from the data",
 that is the gateway working, not failing.
 
