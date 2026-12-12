@@ -62,6 +62,29 @@ async def test_it_sends_the_query_and_passages_and_returns_the_best_first() -> N
     }
 
 
+async def test_searches_reuse_one_connection_until_it_is_closed() -> None:
+    class Transport(httpx2.MockTransport):
+        closed = 0
+
+        async def aclose(self) -> None:
+            Transport.closed += 1
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"rankings": [{"index": 0, "logit": 1.0}]})
+
+    reranker = NvidiaReranker(
+        "nvidia/nemotron-3.5-rerank-8b", "k", timeout_seconds=2.0, transport=Transport(handler)
+    )
+    for _ in range(3):
+        assert await reranker.rerank("q", ["a"]) == [(0, 1.0)]
+
+    # A client per search would have closed its connections after each one.
+    assert Transport.closed == 0
+    await reranker.aclose()
+    assert Transport.closed == 1
+    assert await reranker.rerank("q", ["a"]) == [(0, 1.0)]  # a later search opens a new one
+
+
 async def test_it_scores_the_passages_without_markup_keeping_image_descriptions() -> None:
     # NVIDIA answers `422` to a whole request when one passage holds an `<img>` tag.
     sent: list[Any] = []

@@ -138,12 +138,8 @@ logger = structlog.get_logger(__name__)
 configure_langsmith(settings)
 telemetry = configure_telemetry(settings)
 persistence = build_persistence(settings)
-service = AgentService(settings, persistence=persistence)
-knowledge = KnowledgeBases(
-    settings, lambda: persistence.pool, functools.cache(lambda: build_blob_store(settings))
-)
 # Built on first search: the embedding provider can need credentials a deployment without
-# knowledge never sets.
+# knowledge never sets. The knowledge tools share it, with its embedding cache and connections.
 retriever = functools.cache(
     lambda: Retriever(
         settings,
@@ -152,6 +148,11 @@ retriever = functools.cache(
         create_reranker(settings),
         create_reindex_embedding_provider(settings),
     )
+)
+service = AgentService(settings, persistence=persistence, retriever=retriever)
+_built_retriever = retriever  # what the lifespan closes, even where a test swaps `retriever`
+knowledge = KnowledgeBases(
+    settings, lambda: persistence.pool, functools.cache(lambda: build_blob_store(settings))
 )
 auth_verifier = get_shared_token_verifier(settings)
 
@@ -195,6 +196,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await watcher
         metrics.quiet_readiness_when(None)
         await service.shutdown()
+        if _built_retriever.cache_info().currsize:
+            await _built_retriever().aclose()
         if telemetry is not None:
             # Flushing can block until the export timeout when the Collector is down.
             await anyio.to_thread.run_sync(telemetry.shutdown)

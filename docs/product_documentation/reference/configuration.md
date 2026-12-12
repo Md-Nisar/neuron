@@ -115,6 +115,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_KNOWLEDGE_EMBEDDING_BATCH_SIZE` | integer (1–256) \| `None` | `None` | Texts per embedding request. Unset defaults to `1` for `nvidia` (due to NVIDIA catalog 500 error on batches >1) and `32` otherwise. |
 | `APP_KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS` | integer (1–300) | `30` | Per-request timeout for embedding generation. |
 | `APP_KNOWLEDGE_EMBEDDING_MAX_RETRIES` | integer (0–8) | `3` | Max retries for transient embedding API failures. |
+| `APP_KNOWLEDGE_EMBEDDING_CONCURRENCY` | integer (1–16) | `1` | Embedding requests one ingestion or re-index job keeps in flight. Raise it only as far as the provider's rate limit allows. |
 | `APP_KNOWLEDGE_SEARCH_MODE` | `hybrid` \| `dense` \| `fts` | `hybrid` | Search candidate retrieval mode. |
 | `APP_KNOWLEDGE_SEARCH_MIN_SIMILARITY`| float (-1.0–1.0) | `0.0` | Minimum vector similarity threshold for returned passages. |
 | `APP_KNOWLEDGE_RERANKER` | `none` \| `nvidia` \| `None` | `None` | Cross-encoder reranker. Unset defaults to `nvidia` when embedding provider is `nvidia` and `NVIDIA_API_KEY` is set; otherwise `none`. |

@@ -6,6 +6,8 @@ Each test gets a fresh database, so the `vector` extension starts uninstalled.
 
 from __future__ import annotations
 
+import json
+import uuid
 from typing import Any
 
 import psycopg
@@ -17,7 +19,7 @@ from test_postgres_roles import RoleDatabase, _rows, _setup, role_db, roles  # n
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.knowledge.authorization import _ALLOWED
-from neuron_agent.knowledge.service import _COUNT
+from neuron_agent.knowledge.service import _COUNT, _FIND_TABLES
 from neuron_agent.persistence.checkpointer import build_persistence
 from neuron_agent.persistence.migrations import MIGRATIONS, KnowledgeProfile, run_setup
 from neuron_agent.persistence.startup_checks import (
@@ -78,6 +80,24 @@ async def test_the_allowed_bases_and_owner_queries_can_use_an_index(dsn: str) ->
 
     assert "grants_subject_idx" in " ".join(row[0] for row in allowed)
     assert "bases_owner_idx" in " ".join(row[0] for row in count)
+
+
+async def test_find_tables_samples_only_the_tables_it_returns(dsn: str) -> None:  # noqa: F811
+    """The sample decompresses a table's rows: it is taken after the top 10 are chosen."""
+    await run_setup(dsn, knowledge=True, knowledge_profile=KnowledgeProfile())
+    params = {"kbs": [uuid.uuid4()], "words": ["units"]}
+    async with await psycopg.AsyncConnection.connect(dsn, cursor_factory=AsyncClientCursor) as conn:
+        [[plan]] = await (
+            await conn.execute("EXPLAIN (VERBOSE, FORMAT JSON) " + _FIND_TABLES, params)
+        ).fetchall()
+
+    def limits(node: dict[str, Any]) -> list[dict[str, Any]]:
+        found = [node] if node["Node Type"] == "Limit" else []
+        return found + [n for child in node.get("Plans", []) for n in limits(child)]
+
+    [limit] = limits(plan[0]["Plan"])
+    assert "jsonb_path_query_array" not in json.dumps(limit)
+    assert "jsonb_path_query_array" in json.dumps(plan[0]["Plan"]["Output"])
 
 
 async def test_without_knowledge_setup_is_as_in_v1_0_0(dsn: str) -> None:  # noqa: F811

@@ -276,6 +276,11 @@ class TokenVerifier:
     async def _get_signing_key(self, token: str, kid: str) -> Any:
         if self._client is None:
             raise RuntimeError("JWT client is not configured")
+        # A key in the unexpired JWKS cache needs neither the lock nor a worker thread, so
+        # verifications do not queue behind each other or behind a refresh.
+        if (cached := self._cached_signing_key(kid)) is not None:
+            self._last_unavailable_at = None
+            return cached
         now = time.monotonic()
         async with self._refresh_lock:
             # Preserve valid tokens from the local JWKS cache during the
@@ -303,6 +308,21 @@ class TokenVerifier:
                 raise
             self._last_unavailable_at = None
             return key
+
+    def _cached_signing_key(self, kid: str) -> Any | None:
+        """The signing key `kid` from PyJWKClient's cache while it is unexpired, else None.
+
+        The same keys `get_signing_keys` returns (use `sig` or unset, with a `kid`), read
+        without a fetch: an expired or empty cache falls through to the locked path.
+        """
+        cache = getattr(self._client, "jwk_set_cache", None)
+        jwk_set = cache.get() if cache is not None else None
+        if jwk_set is None:
+            return None
+        for key in jwk_set.keys:
+            if key.key_id and key.key_id == kid and key.public_key_use in ("sig", None):
+                return key
+        return None
 
     def _extract_bearer_token(self, authorization: str | None) -> str:
         if authorization is None:

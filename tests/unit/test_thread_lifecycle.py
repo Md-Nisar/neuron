@@ -89,6 +89,24 @@ async def test_history_returns_turns_in_order_with_pagination() -> None:
 
 
 @pytest.mark.usefixtures("echo_model")
+async def test_a_history_page_builds_only_its_own_turns(monkeypatch: pytest.MonkeyPatch) -> None:
+    service = _service()
+    thread_id = await _thread(service, "one", "two", "three", user_id="alice")
+    built: list[Any] = []
+    stamp = agent_service._stamped_citations
+
+    def counted(message: Any) -> Any:
+        built.append(message)
+        return stamp(message)
+
+    monkeypatch.setattr(agent_service, "_stamped_citations", counted)
+    page = await service.get_history(thread_id, "alice", limit=2, offset=1)
+
+    assert (page.total, [m.content for m in page.messages]) == (6, ["one", "two"])
+    assert len(built) == 2
+
+
+@pytest.mark.usefixtures("echo_model")
 async def test_history_hides_system_and_tool_messages() -> None:
     service = _service()
     thread_id = await _thread(service, "hi")

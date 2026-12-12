@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 from collections.abc import Sequence
 
@@ -530,3 +531,66 @@ async def test_one_owners_query_is_never_a_cache_hit_for_another() -> None:
     await provider.embed_query("layoffs", owner="alice")
     await provider.embed_query("layoffs", owner="bob")
     assert len(scripted.calls) == 2
+
+
+class _Slow(Embeddings):
+    """Echoes each text as a vector after a pause that makes later texts finish first."""
+
+    def __init__(self, fail_on: str | None = None) -> None:
+        self.in_flight = self.most = 0
+        self.fail_on = fail_on
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        raise NotImplementedError
+
+    def embed_query(self, text: str) -> list[float]:
+        raise NotImplementedError
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.in_flight += 1
+        self.most = max(self.most, self.in_flight)
+        try:
+            await asyncio.sleep(0.01 * (10 - int(texts[0])))
+            if texts[0] == self.fail_on:
+                raise openai.BadRequestError(
+                    "secret", response=httpx.Response(400, request=_REQUEST), body=None
+                )
+            return [[float(t), 0.0, 1.0] for t in texts]
+        finally:
+            self.in_flight -= 1
+
+
+@pytest.mark.parametrize("concurrency", [1, 3])
+async def test_batches_run_up_to_the_concurrency_and_keep_their_order(concurrency: int) -> None:
+    slow = _Slow()
+    provider = EmbeddingProvider(
+        slow, slow, dimensions=3, locality="self_hosted", batch_size=1, max_retries=0,
+        concurrency=concurrency,
+    )  # fmt: skip
+
+    vectors = await provider.embed_documents([str(n) for n in range(7)])
+
+    assert [v[0] for v in vectors] == [float(n) for n in range(7)]
+    assert slow.most == concurrency
+
+
+async def test_a_failed_batch_fails_the_whole_call_with_its_code() -> None:
+    slow = _Slow(fail_on="4")
+    provider = EmbeddingProvider(
+        slow, slow, dimensions=3, locality="self_hosted", batch_size=1, max_retries=0,
+        concurrency=3,
+    )  # fmt: skip
+
+    with pytest.raises(EmbeddingError) as caught:
+        await provider.embed_documents([str(n) for n in range(7)])
+
+    assert caught.value.code == "embedding_provider_rejected"
+    await asyncio.sleep(0.1)
+    assert slow.in_flight == 0  # the other batches were cancelled, not left running
+
+
+def test_the_concurrency_setting_reaches_the_provider() -> None:
+    provider = create_embedding_provider(
+        Settings(env="test", knowledge_embedding_provider="fake", knowledge_embedding_concurrency=4)
+    )
+    assert provider._concurrency == 4

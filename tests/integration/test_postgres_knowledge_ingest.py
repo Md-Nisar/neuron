@@ -6,11 +6,13 @@ knowledge tests do.
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+import anyio
 import psycopg
 import pytest
 from pydantic import SecretStr
@@ -260,7 +262,7 @@ async def test_a_csv_keeps_one_typed_table_until_it_fails(
 
 
 async def test_only_readers_of_its_base_find_or_load_a_stored_table(
-    setup: tuple[RoleDatabase, Ingestor],
+    setup: tuple[RoleDatabase, Ingestor], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """RAG-11.01: the same `allowed_kbs` rule as search, read under `kb_scope`, and nothing of
     a tombstoned document."""
@@ -285,7 +287,17 @@ async def test_only_readers_of_its_base_find_or_load_a_stored_table(
     [found] = await service.find_tables(_OWNER, ["units"])
     assert (found.doc_id, found.position, found.name, found.row_count) == (doc, 0, "Table 1", 2)
     assert found.sample == [["North", 3], ["West", 5]]
+    threaded: list[Any] = []
+    run_sync = anyio.to_thread.run_sync
+
+    async def recorded(fn: Any, *args: Any, **kwargs: Any) -> Any:
+        threaded.append(fn)
+        return await run_sync(fn, *args, **kwargs)
+
+    monkeypatch.setattr(anyio.to_thread, "run_sync", recorded)
     assert (await service.table(_OWNER, doc, 0)).rows == [["North", 3], ["West", 5]]
+    assert json.loads in threaded  # the rows are decoded off the event loop
+    monkeypatch.undo()
     assert await service.find_tables(_OWNER, ["UNITS", "", "\x00"], kb_ids={base.kb_id})
     # Another user, or a request narrowed to the owner's other base, finds and loads nothing.
     other = await service.create(_OWNER, "Empty", "hosted")

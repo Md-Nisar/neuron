@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from email.message import Message
 from typing import Any
 
+import anyio
 import psycopg
 import structlog
 from opentelemetry.trace import Span
@@ -288,12 +289,15 @@ class Ingestor:
         with _stage("parse"):
             parsed = await parse_document(data, row["mime_type"], self.limits, self.parsers)
         with _stage("chunk"):
-            chunks = chunk_document(parsed, self.chunk_max_tokens)
+            # CPU-bound on a large document: in a thread, so the worker's other jobs keep moving.
+            chunks = await anyio.to_thread.run_sync(chunk_document, parsed, self.chunk_max_tokens)
             if not chunks:
                 raise _RefusedError("no_text")
             if len(chunks) > MAX_CHUNKS:
                 raise _RefusedError("too_many_chunks")
-            tables, skipped = extract_tables(parsed, row["mime_type"], self.table_max_cells)
+            tables, skipped = await anyio.to_thread.run_sync(
+                extract_tables, parsed, row["mime_type"], self.table_max_cells
+            )
         if skipped:
             log.info("knowledge.ingest.tables_skipped", doc_id=str(doc_id), skipped=skipped)
         return chunks, (parsed.parser_version, parsed.page_count), tables

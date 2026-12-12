@@ -91,6 +91,7 @@ class EmbeddingProvider:
         max_retries: int,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         profile: KnowledgeProfile | None = None,
+        concurrency: int = 1,
     ) -> None:
         self._documents = documents
         self._queries = queries
@@ -102,17 +103,34 @@ class EmbeddingProvider:
         self.locality = locality
         self._batch_size = batch_size
         self._max_retries = max_retries
+        self._concurrency = concurrency
         self._sleep = sleep
         self._query_cache: OrderedDict[bytes, tuple[float, ...]] = OrderedDict()
 
     async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
-        """Embed passages. All batches are checked before any vector is returned."""
-        vectors: list[list[float]] = []
-        for start in range(0, len(texts), self._batch_size):
-            batch = list(texts[start : start + self._batch_size])
-            result = await self._call(partial(self._documents.aembed_documents, batch))
-            vectors.extend(self._checked(result, expected=len(batch)))
-        return vectors
+        """Embed passages, up to `concurrency` batches at a time, in order.
+
+        All batches are checked before any vector is returned; the first failure cancels the rest.
+        """
+        gate = asyncio.Semaphore(self._concurrency)
+
+        async def embed(batch: list[str]) -> list[list[float]]:
+            async with gate:
+                result = await self._call(partial(self._documents.aembed_documents, batch))
+            return self._checked(result, expected=len(batch))
+
+        size = self._batch_size
+        tasks = [
+            asyncio.ensure_future(embed(list(texts[start : start + size])))
+            for start in range(0, len(texts), size)
+        ]
+        try:
+            batches = await asyncio.gather(*tasks)
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+        return [vector for batch in batches for vector in batch]
 
     async def embed_query(self, text: str, *, owner: str = "") -> list[float]:
         """Embed a search query (NVIDIA models embed queries and passages differently).
@@ -248,6 +266,7 @@ def _provider(
         locality=locality,
         batch_size=settings.knowledge_embedding_batch_size_effective,
         max_retries=settings.knowledge_embedding_max_retries,
+        concurrency=settings.knowledge_embedding_concurrency,
         profile=KnowledgeProfile(
             provider=settings.knowledge_embedding_provider,
             model=settings.knowledge_embedding_model,
