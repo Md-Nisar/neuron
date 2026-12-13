@@ -547,3 +547,5 @@ A provider that ignores `tool_choice` keeps today's behaviour (the answer stands
 data calls of a forced reply are kept. Security review: the forced call comes after a search, so
 a passage can steer its question, within reads the caller's role already allows; at most two
 extra model calls a run, as an answered query ends the rule and the last call offers no tools.
+Measured on a new frozen set: 5 of 12 on `main`, 11 of 12 with the rule (p = 0.027)
+(`docs/releases/data-gateway-e02/dg-02.18-combined-record.md`).

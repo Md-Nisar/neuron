@@ -1337,8 +1337,12 @@ passing. Two gaps: the forced call fired only when the model's second answer set
 `not_in_documents`, which it left false while citing the rule (L01, L06); and L06 spent six calls
 repeating `list_knowledge_bases`, `data_list_sources` and `search_knowledge`, so the last call,
 with no tools, answered without the data. The model is now made to call `data_ask` or
-`data_query_metric` when it answers, and on the run's second-to-last call. Unit tests. **Left:**
-L05's second replay, where the gateway said "not in the data" twice for a comma-less product;
+`data_query_metric` when it answers, and on the run's second-to-last call. Unit tests.
+**Measured** on the new frozen set `cases-10.json`: `main` 5 of 12, the branch 11 of 12, Fisher
+p = 0.027 (`docs/releases/data-gateway-e02/dg-02.18-combined-record.md`). The rule fired in 8
+cases, all passing; every case asked the gateway; no pass was lost. **Left:** M10's
+`not_in_data` for a count of zero; M11's answer ending before its list, on both sides; L05's
+second replay, where the gateway said "not in the data" twice for a comma-less product;
 logging the question sent to `ask` (not done: it would put users' questions in the logs).
 
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"

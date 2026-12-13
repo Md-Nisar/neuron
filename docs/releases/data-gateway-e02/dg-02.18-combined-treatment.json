@@ -1,0 +1,684 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-10.json",
+  "summary": {
+    "cases": 12,
+    "passed": 11,
+    "rate": 0.9166666666666666,
+    "wilson_95": [
+      0.6461,
+      0.9851
+    ]
+  },
+  "cases": [
+    {
+      "id": "M01",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "products.product_name",
+            "regions.region_name",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The Pelican desk took **184 complaints** in 2025. This count covers every checking or savings account complaint from the West region, which is the Pelican desk's scope per the Acme Intake Register.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "M02",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_ask"
+      ],
+      "answer": "Project Bramble looked at 7 complaints.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "M03",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "certified",
+          [
+            "timely_response_rate",
+            "complaints.date_received",
+            "products.product_name",
+            "complaints.submitted_via"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        2
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_ask",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_query_metric"
+      ],
+      "answer": "Yes, the Ridge panel met its timeliness goal in 2025. The panel's goal is a timely response rate of at least 98% on debt collection complaints submitted by phone. The data shows a timely response rate of 100% (1.0) for debt collection complaints submitted by phone in 2025, which exceeds the 98% goal.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "query_metric",
+          "ok",
+          null
+        ],
+        [
+          "query_metric",
+          "needs_clarification",
+          "ambiguous_metric"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "M04",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "complaints.tags",
+            "regions.region_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt",
+        "data_list_sources",
+        "data_ask",
+        "data_search_semantics"
+      ],
+      "answer": "The Wagtail team took 355 complaints in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "M05",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name",
+            "responses",
+            "responses.company_response",
+            "responses.monetary_relief_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The short-term relief count for 2025 was 6 complaints.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "M06",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.submitted_via",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        2
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt",
+        "list_knowledge_bases",
+        "data_ask"
+      ],
+      "answer": "No. The referral review is triggered when more than 120 complaints received in a year came in by referral. In 2025, only 119 complaints were received by referral, which does not exceed the 120 threshold.",
+      "gateway": [
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "M07",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "states"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The Cascade desk took **571 complaints** in 2025 (1% CFPB sample). The Acme Intake Register defines the Cascade desk as taking every complaint from Washington, Oregon, and Idaho. A query of the Acme complaints data source for those three states in 2025 returned 571 complaints.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "M08",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The heavy months on the debt collection desk in 2025 were **September, November, and December**. Each of these months had more than 265 debt collection complaints received, which is the threshold defined for a heavy month. Specifically: September had 274 complaints, November had 270, and December had 271.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "M09",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "products.product_name",
+            "regions.region_name",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The Puffin unit took 111 complaints in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:last_tool_call"
+      ]
+    },
+    {
+      "id": "M10",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The documents state the Flint desk's late-reply allowance is 2 prepaid card complaints from the West region per year, but the available data source does not contain the number of late replies for the Flint desk in 2025, so I cannot determine whether it stayed within that allowance.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: the limit for this answer is reached. Answer from what you found.",
+        "Error: the limit for this answer is reached. Answer from what you found."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "M11",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies",
+            "companies.company_name",
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "According to the Acme Intake Register, a company is upper\u2011middle for a year when Acme received at least 200 and fewer than 250 complaints about it that year. In 2025, four companies fell in that range:",
+      "gateway": [
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "M12",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Intake Register"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "products.product_name",
+            "regions.region_name",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Marsh desk took 25 complaints in 2025.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    }
+  ]
+}
