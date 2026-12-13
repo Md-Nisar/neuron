@@ -263,6 +263,7 @@ def test_the_engine_reasoning_setting_reaches_the_model_client(tmp_path: Path) -
     engine = {"engine_base_url": "https://llm.example.test/v1", "engine_model": "m"}
     off = _engine(_settings(secrets_dir=tmp_path, engine_reasoning="off", **engine))
     default = _engine(_settings(secrets_dir=tmp_path, **engine))
-    assert off is not None and default is not None
+    assert off is not None
+    assert default is not None
     assert off._complete._extra == {"chat_template_kwargs": {"enable_thinking": False}}  # type: ignore[attr-defined]
     assert default._complete._extra is None  # type: ignore[attr-defined]

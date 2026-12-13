@@ -268,18 +268,17 @@ async def _ask(service: AgentService, principal: Principal, case: dict[str, str]
             if log.get("event") == "data_gateway_unavailable"
         ],
         retries=sum(log.get("event") == "provider_call_retry_candidate" for log in logs),
-        # DG-02.09's nudge: asked to query after answering from a search, and declined.
-        nudges=[log["event"] for log in logs if log.get("event") in _NUDGES],
+        # DG-02.18: made to query the data after a search, and where in the run.
+        nudges=[
+            f"{log['event']}:{log['at']}" if "at" in log else log["event"]
+            for log in logs
+            if log.get("event") in _NUDGES
+        ],
     )
     return row
 
 
-_NUDGES = (
-    "data_query_suggested",
-    "data_query_declined",
-    "data_query_required",
-    "data_query_skipped",
-)
+_NUDGES = ("data_query_required", "data_query_skipped", "data_query_requirement_failed")
 
 
 async def _attempt(

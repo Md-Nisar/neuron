@@ -1330,6 +1330,17 @@ the comma-less product and tag cases answered. Four of the five failures left ne
 **Left:** "documents, then data" in code; why the forced call (DG-02.13 part 2) did not fire;
 logging the question sent to `ask`.
 
+**DG-02.18, 2026-12-13 (owner's choice):** after a knowledge search, the agent must query the
+data once before the run answers, when the caller may (ADR 0016 addendum). Cause: a diagnosis
+replay of `cases-9.json`'s L01, L05, L06 and L11 (used), twice each with reasoning off, 5 of 8
+passing. Two gaps: the forced call fired only when the model's second answer set
+`not_in_documents`, which it left false while citing the rule (L01, L06); and L06 spent six calls
+repeating `list_knowledge_bases`, `data_list_sources` and `search_knowledge`, so the last call,
+with no tools, answered without the data. The model is now made to call `data_ask` or
+`data_query_metric` when it answers, and on the run's second-to-last call. Unit tests. **Left:**
+L05's second replay, where the gateway said "not in the data" twice for a comma-less product;
+logging the question sent to `ask` (not done: it would put users' questions in the logs).
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

@@ -533,3 +533,17 @@ risk is a worse proposal on a harder question; the gateway's checks are the same
 Measured on a new frozen set: 3 of 12 on `main`, 7 of 12 with reasoning off (p = 0.21), with no
 timeout and every passing figure correct
 (`docs/releases/data-gateway-e02/dg-02.17-combined-record.md`).
+
+*Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
+agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
+a successful knowledge search with no answered data query in the run, the model is offered only
+`data_ask` and `data_query_metric` and must call one, at the first of: a call that answered,
+which is made again; or the run's second-to-last call, before the model replies, so the last call
+answers with the data. In a diagnosis on four used questions, run twice, the model declined the
+suggestion and cited the rule with `not_in_documents` false, so no call was forced; or spent six
+calls repeating listings until the last call, which offers no tools. The cost: a question the
+documents alone answer pays one gateway query, and its answer must still cite only what it uses.
+A provider that ignores `tool_choice` keeps today's behaviour (the answer stands), and only the
+data calls of a forced reply are kept. Security review: the forced call comes after a search, so
+a passage can steer its question, within reads the caller's role already allows; at most two
+extra model calls a run, as an answered query ends the rule and the last call offers no tools.

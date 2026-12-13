@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-13, before any run (DG-02.18); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_intake_register.md",
+  "handbook_title": "Acme Intake Register",
+  "pass": "a kept citation of the register and a kept data citation",
+  "cases": [
+    {
+      "id": "M01",
+      "question": "How many complaints did the Pelican desk take in 2025?",
+      "section": "1. Pelican desk",
+      "metric": "complaints.complaint_count",
+      "expected": "184."
+    },
+    {
+      "id": "M02",
+      "question": "How many complaints did Project Bramble look at?",
+      "section": "2. Project Bramble",
+      "metric": "complaints.complaint_count",
+      "expected": "7."
+    },
+    {
+      "id": "M03",
+      "question": "Did the Ridge panel meet its timeliness goal in 2025?",
+      "section": "3. Ridge panel",
+      "metric": "timely_response_rate",
+      "expected": "Yes: 100% of 13 complaints against a goal of 98%."
+    },
+    {
+      "id": "M04",
+      "question": "How many complaints did the Wagtail team take in 2025?",
+      "section": "4. Wagtail team",
+      "metric": "complaints.complaint_count",
+      "expected": "355."
+    },
+    {
+      "id": "M05",
+      "question": "What was the short-term relief count for 2025?",
+      "section": "5. Short-term relief count",
+      "metric": "responses.monetary_relief_count",
+      "expected": "6."
+    },
+    {
+      "id": "M06",
+      "question": "Was the referral review triggered for 2025?",
+      "section": "6. Referral review",
+      "metric": "complaints.complaint_count",
+      "expected": "No: 119 complaints came in by referral, not more than 120."
+    },
+    {
+      "id": "M07",
+      "question": "How many complaints did the Cascade desk take in 2025?",
+      "section": "7. Cascade desk",
+      "metric": "complaints.complaint_count",
+      "expected": "571 (Washington 419, Oregon 118, Idaho 34)."
+    },
+    {
+      "id": "M08",
+      "question": "Which months of 2025 were heavy months on the debt collection desk?",
+      "section": "8. Heavy months on the debt collection desk",
+      "metric": "complaints.complaint_count",
+      "expected": "September (274), November (270) and December (271)."
+    },
+    {
+      "id": "M09",
+      "question": "How many complaints did the Puffin unit take in 2025?",
+      "section": "9. Puffin unit",
+      "metric": "complaints.complaint_count",
+      "expected": "111."
+    },
+    {
+      "id": "M10",
+      "question": "Did the Flint desk stay within its late-reply allowance in 2025?",
+      "section": "10. Flint desk late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "Yes: no late replies against an allowance of 2."
+    },
+    {
+      "id": "M11",
+      "question": "Which companies were upper-middle in 2025?",
+      "section": "11. Upper-middle companies",
+      "metric": "complaints.complaint_count",
+      "expected": "Resurgent Capital Services L.P. (238), JPMORGAN CHASE & CO. (233), CITIBANK, N.A. (215) and BANK OF AMERICA, NATIONAL ASSOCIATION (200)."
+    },
+    {
+      "id": "M12",
+      "question": "How many complaints did the Marsh desk take in 2025?",
+      "section": "12. Marsh desk",
+      "metric": "complaints.complaint_count",
+      "expected": "25."
+    }
+  ]
+}
