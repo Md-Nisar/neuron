@@ -120,6 +120,16 @@ def live_provider(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
 
 
 @pytest.fixture(autouse=True)
+def fresh_own_words_verdicts() -> Iterator[None]:
+    """The Data Gateway keeps the own-words verdicts process-wide: no test sees another's."""
+    from neuron_agent.data_gateway.ask import VERDICTS
+
+    VERDICTS.clear()
+    yield
+    VERDICTS.clear()
+
+
+@pytest.fixture(autouse=True)
 def fresh_rate_limiter(monkeypatch: pytest.MonkeyPatch) -> None:
     """Give each test its own API rate limiter so request counts don't leak across tests."""
     settings = api_main.settings

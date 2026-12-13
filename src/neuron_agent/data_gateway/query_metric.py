@@ -27,7 +27,13 @@ from neuron_agent.data_gateway.ask import on_users_words
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import Envelope, QueryMetricRequest, ReasonCode, Status
 from neuron_agent.data_gateway.engine import Context, Engine
-from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Executor, Rows
+from neuron_agent.data_gateway.executor import (
+    ExecutionBusy,
+    ExecutionFailed,
+    ExecutionTimeout,
+    Executor,
+    Rows,
+)
 from neuron_agent.data_gateway.metrics import Refused, compile_metric
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig
@@ -76,7 +82,11 @@ def query_metric(
     if engine is not None and request.user_message is not None:
         context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
         first = on_users_words(
-            request.user_message, engine, context, passages_found=request.passages_found
+            request.user_message,
+            engine,
+            context,
+            passages_found=request.passages_found,
+            subject=record.subject_hash,
         )
         if first is not None:
             record.engine, record.engine_version = engine.name, engine.version  # who refused
@@ -100,6 +110,8 @@ def query_metric(
         record.tables += tuple(t for t in verdict.tables if t not in record.tables)
         try:
             return executor.run(verdict.statement, role=role, max_rows=limit)
+        except ExecutionBusy:
+            raise  # never inconclusive: the call fails below (DG-04)
         except ExecutionFailed:
             return None
 
@@ -109,6 +121,9 @@ def query_metric(
         return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
     try:
         literal = valuecheck.check_literals(verdict.sql, catalog, run)
+    except ExecutionBusy:
+        log.warning("data_gateway_connections_busy")
+        return refused(Status.ERROR, ReasonCode.TIMEOUT)
     except Exception as exc:  # noqa: BLE001 - as in `ask`: fail closed
         log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
         return refused(Status.ERROR, ReasonCode.INTERNAL)

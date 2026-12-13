@@ -19,6 +19,7 @@ only; chunk text and exception messages are never logged or stored.
 
 from __future__ import annotations
 
+import struct
 import time
 import uuid
 from array import array
@@ -32,6 +33,8 @@ import anyio
 import psycopg
 import structlog
 from opentelemetry.trace import Span
+from psycopg.adapt import Dumper
+from psycopg.pq import Format
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
@@ -463,8 +466,35 @@ async def embed_passages(model: EmbeddingProvider, passages: Sequence[str]) -> l
     return vectors
 
 
-def _vector(values: Sequence[float]) -> str:
-    return "[" + ",".join(repr(float(value)) for value in values) + "]"
+class HalfVector:
+    """A vector bound for a `halfvec` parameter, sent in pgvector's binary form (KI-03): about a
+    tenth of the bytes and the client CPU of the decimal text it replaces."""
+
+    __slots__ = ("values",)
+
+    def __init__(self, values: Sequence[float]) -> None:
+        self.values = values
+
+
+class _HalfVectorDumper(Dumper):
+    """`halfvec_recv`'s layout: the dimension and a reserved int16, then each element as a
+    big-endian IEEE half, rounded to nearest even as `halfvec_in` rounds. The type OID is left
+    to the server, which takes it from the target column or the statement's `::halfvec`, so no
+    per-database OID lookup is needed. The server still refuses NaN and infinities."""
+
+    format = Format.BINARY
+    oid = 0
+
+    def dump(self, obj: HalfVector) -> bytes:
+        count = len(obj.values)
+        return struct.pack(f">hh{count}e", count, 0, *obj.values)
+
+
+psycopg.adapters.register_dumper(HalfVector, _HalfVectorDumper)
+
+
+def _vector(values: Sequence[float]) -> HalfVector:
+    return HalfVector(values)
 
 
 def connector(dsn: str, options: str) -> Connect:

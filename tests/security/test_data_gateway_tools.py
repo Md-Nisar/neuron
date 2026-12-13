@@ -421,12 +421,18 @@ def test_only_the_wiring_reaches_the_gateway_and_no_tool_module_imports_it() -> 
     callers = {
         p.relative_to(root).as_posix()
         for p in root.rglob("*.py")
-        if "post_to_origin(" in p.read_text()
+        if "OriginClient(" in p.read_text() or "post_to_origin(" in p.read_text()
     }
     assert callers == {"agents/data_tools.py", "security/egress.py"}
     for module in (root / "tools").rglob("*.py"):
         text = module.read_text()
-        gateway_only = ("post_to_origin", "SingleOriginTransport", "GatewayBackend", ".agents")
+        gateway_only = (
+            "post_to_origin",
+            "OriginClient",
+            "SingleOriginTransport",
+            "GatewayBackend",
+            ".agents",
+        )
         assert not any(name in text for name in gateway_only), module
 
 
@@ -649,3 +655,50 @@ def test_the_model_cannot_set_the_user_message() -> None:
     for spec in data_specs(_settings("http://127.0.0.1:9")):
         assert "user_message" not in spec.tool.args, spec.name
         assert "passages_found" not in spec.tool.args, spec.name
+
+
+@pytest.fixture
+def recording_gateway() -> Iterator[tuple[str, list[tuple[int, str | None, str | None]]]]:
+    from starlette.applications import Starlette
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse, Response
+    from starlette.routing import Route
+
+    seen: list[tuple[int, str | None, str | None]] = []
+
+    def sources(request: Request) -> Response:
+        assert request.client is not None
+        headers = request.headers
+        seen.append((request.client.port, headers.get("neuron-deadline-ms"), headers.get("cookie")))
+        response = JSONResponse({"sources": []})
+        response.set_cookie("affinity", f"caller-{len(seen)}")
+        return response
+
+    app = Starlette(routes=[Route("/v1/list_sources", sources, methods=["POST"])])
+    with serve(app) as url:
+        yield url.removesuffix("/mcp"), seen
+
+
+async def test_data_calls_reuse_one_connection_and_send_the_agents_wait(
+    recording_gateway: tuple[str, list[tuple[int, str | None, str | None]]],
+) -> None:
+    """DG-09: one kept-alive client per gateway; DG-10: the gateway learns the agent's wait.
+    The kept client serves every user, so a cookie the gateway set is never sent back."""
+    url, seen = recording_gateway
+    (tool,) = [
+        s.tool
+        for s in data_specs(_settings(url, data_gateway_timeout_seconds=45))
+        if s.name == "data_list_sources"
+    ]
+    for _ in range(3):
+        await tool.ainvoke(
+            {
+                "name": "data_list_sources",
+                "args": {"runtime": _runtime(_context())},
+                "id": "call-1",
+                "type": "tool_call",
+            }
+        )
+    assert [deadline for _, deadline, _ in seen] == ["45000"] * 3
+    assert len({port for port, _, _ in seen}) == 1  # the same connection each time
+    assert [cookie for _, _, cookie in seen] == [None] * 3

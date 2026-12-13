@@ -19,9 +19,11 @@ through the envelope's rules (`envelope.py`).
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
-from collections.abc import Sequence
+from collections import OrderedDict
+from collections.abc import Callable, Hashable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextvars import copy_context
 from datetime import UTC, datetime
@@ -41,6 +43,7 @@ from neuron_agent.data_gateway.engine import (
     abandon_budget,
 )
 from neuron_agent.data_gateway.executor import (
+    ExecutionBusy,
     ExecutionFailed,
     ExecutionTimeout,
     Executor,
@@ -69,9 +72,94 @@ _REFUSAL_STATUS = {
 }
 
 
+Verdict_ = tuple[Status, ReasonCode, tuple[str, ...]] | None
+
+# The check's verdicts, kept a while so one user message is put to the model once (DG-02): the
+# agent's tools ask it again for each `query_metric` and `ask` of the same turn.
+VERDICT_TTL_SECONDS = 300.0
+VERDICT_CACHE_SIZE = 1024
+
+
+class VerdictCache:
+    """A small time-bounded LRU of the check's verdicts, shared by the server's threads.
+
+    A key holds the caller's subject hash, a digest of their message and everything else the
+    verdict depends on: source, role, date, the terms object of the store's current version,
+    engine and version, and `passages_found`. Only codes are kept; an error is never kept, so
+    a failed call is tried again.
+    """
+
+    def __init__(
+        self,
+        ttl_seconds: float = VERDICT_TTL_SECONDS,
+        size: int = VERDICT_CACHE_SIZE,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._ttl = ttl_seconds
+        self._size = size
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._entries: OrderedDict[Hashable, tuple[float, Verdict_]] = OrderedDict()
+
+    def get(self, key: Hashable) -> tuple[bool, Verdict_]:
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None or self._clock() - entry[0] >= self._ttl:
+                self._entries.pop(key, None)
+                return False, None
+            self._entries.move_to_end(key)
+            return True, entry[1]
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+    def put(self, key: Hashable, verdict: Verdict_) -> None:
+        with self._lock:
+            self._entries[key] = (self._clock(), verdict)
+            self._entries.move_to_end(key)
+            while len(self._entries) > self._size:
+                self._entries.popitem(last=False)
+
+
+VERDICTS = VerdictCache()
+
+
 def on_users_words(
+    user_message: str,
+    engine: Engine,
+    context: Context,
+    *,
+    passages_found: bool = False,
+    subject: str | None = None,
+    cache: VerdictCache | None = VERDICTS,
+) -> Verdict_:
+    """`_on_users_words`, kept per caller in `cache` when the caller's `subject` is known."""
+    if subject is None or cache is None:
+        return _on_users_words(user_message, engine, context, passages_found=passages_found)
+    key = (
+        subject,
+        hashlib.sha256(user_message.encode("utf-8")).digest(),
+        context.source_id,
+        context.role,
+        context.today,
+        context.terms,
+        engine.name,
+        engine.version,
+        passages_found,
+    )
+    hit, verdict = cache.get(key)
+    if hit:
+        return verdict
+    verdict = _on_users_words(user_message, engine, context, passages_found=passages_found)
+    if verdict is None or verdict[0] is not Status.ERROR:
+        cache.put(key, verdict)
+    return verdict
+
+
+def _on_users_words(
     user_message: str, engine: Engine, context: Context, *, passages_found: bool = False
-) -> tuple[Status, ReasonCode, tuple[str, ...]] | None:
+) -> Verdict_:
     """The refusal the engine gives the user's own message alone, as if they had asked it
     (DG-02.08), so a vague or out-of-scope question the model made precise, or turned into a
     metric, is still asked back or refused. Only `ambiguous_term` and `out_of_scope` count:
@@ -171,7 +259,11 @@ def ask(
         if bound is None:
             proposal = _beside(engine, request.question, context)
         first = on_users_words(
-            str(request.user_message), engine, context, passages_found=request.passages_found
+            str(request.user_message),
+            engine,
+            context,
+            passages_found=request.passages_found,
+            subject=record.subject_hash,
         )
         if first is not None:
             record.users_words = True
@@ -200,6 +292,8 @@ def ask(
         read(verdict.tables)
         try:
             return executor.run(verdict.statement, role=role, max_rows=limit)
+        except ExecutionBusy:
+            raise  # never inconclusive: the call fails below (DG-04)
         except ExecutionFailed:
             return None
 
@@ -219,6 +313,9 @@ def ask(
 
     try:
         outcome = valuecheck.check(decision.values, catalog, source.value_scope, run)
+    except ExecutionBusy:
+        log.warning("data_gateway_connections_busy")
+        return refused(Status.ERROR, ReasonCode.TIMEOUT)
     except Exception as exc:  # noqa: BLE001 - e.g. an unhashable scope value: fail closed
         log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
         return refused(Status.ERROR, ReasonCode.INTERNAL)
@@ -248,6 +345,9 @@ def ask(
             literal = valuecheck.check_literals(verdict.sql, catalog, run)
             if literal is valuecheck.Outcome.FOUND and getattr(engine, "sees_rows", False):
                 literal = valuecheck.check_every_literal(verdict.sql, catalog, run)  # C7
+        except ExecutionBusy:
+            log.warning("data_gateway_connections_busy")
+            return refused(Status.ERROR, ReasonCode.TIMEOUT)
         except Exception as exc:  # noqa: BLE001 - as the value check: fail closed
             log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
             return refused(Status.ERROR, ReasonCode.INTERNAL)

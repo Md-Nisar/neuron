@@ -18,7 +18,7 @@ from neuron_agent.errors.base import AuthorizationError
 from neuron_agent.observability.logging import correlation_context
 from neuron_agent.security import egress, identity_assertion
 from neuron_agent.security.authorization import AuthorizationContext
-from neuron_agent.tools.data_gateway import MAX_REPLY_BYTES, data_specs
+from neuron_agent.tools.data_gateway import DEADLINE_HEADER, MAX_REPLY_BYTES, data_specs
 from neuron_agent.tools.registry import ToolSpec
 
 
@@ -45,13 +45,15 @@ def data_gateway_specs(settings: Settings) -> list[ToolSpec]:
             context, private_pem=key.get_secret_value(), issuer=issuer, run_id=run_id
         )
 
+    client = egress.OriginClient(url, limit=MAX_REPLY_BYTES, timeout=timeout)
+
     async def post(path: str, body: dict[str, object], assertion: str) -> tuple[int, bytes]:
         headers = {
             "Authorization": f"Bearer {token.get_secret_value()}",
             "Neuron-Identity": assertion,
+            # The gateway's model calls end before this tool stops waiting (DG-10).
+            DEADLINE_HEADER: str(int(timeout * 1000)),
         }
-        return await egress.post_to_origin(
-            url, path, body, headers=headers, limit=MAX_REPLY_BYTES, timeout=timeout
-        )
+        return await client.post(path, body, headers=headers)
 
     return data_specs(mint, post)

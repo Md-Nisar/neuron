@@ -11,6 +11,11 @@ at most `max_rows + 1` rows, each refused in the database past `max_bytes`, and 
 of bytes in all; `ROLLBACK`. Connections per source
 are bounded, and a stalled connection is cut by TCP timeouts. The database, not the model,
 decides what the role sees: row-level security is forced on every table (decision 5).
+
+A login's connection is kept for the next statement of the same login (DG-03), for up to
+`_IDLE_SECONDS`: after the `ROLLBACK`, `DISCARD ALL` returns it to a fresh session's state, so
+nothing one statement set reaches the next. A kept connection that fails with a connection
+error is replaced by a new one, once.
 """
 
 from __future__ import annotations
@@ -47,6 +52,7 @@ _ROW_GUARD = sql.SQL(
 MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5
 _WAIT_FOR_CONNECTION = 5.0
+_IDLE_SECONDS = 30.0  # a kept connection unused this long is closed instead of reused
 _READY_CACHE_SECONDS = 10.0
 
 
@@ -57,6 +63,12 @@ class ExecutionFailed(Exception):
 
 class ExecutionTimeout(ExecutionFailed):
     pass
+
+
+class ExecutionBusy(ExecutionFailed):
+    """No connection slot came free in time: the source is saturated (DG-04). A value-check
+    lookup that meets this fails the call instead of counting as inconclusive, which would let
+    the value through unchecked under load."""
 
 
 @dataclass(frozen=True)
@@ -79,6 +91,49 @@ class Executor:
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self._ready: tuple[float, bool] | None = None
         self._ready_lock = threading.Lock()
+        # Kept connections per login, newest last, with the time each was put back.
+        self._idle: dict[str, list[tuple[float, psycopg.Connection[tuple[Any, ...]]]]] = {}
+        self._idle_lock = threading.Lock()
+
+    def _take(self, login: str) -> psycopg.Connection[tuple[Any, ...]] | None:
+        """The newest kept connection of `login`, if any. Expired ones of every login are
+        closed, so an unused login's connections do not hold database backends."""
+        stale: list[psycopg.Connection[tuple[Any, ...]]] = []
+        with self._idle_lock:
+            now = time.monotonic()
+            for name, kept in self._idle.items():
+                fresh = [(t, c) for t, c in kept if now - t < _IDLE_SECONDS and not c.closed]
+                stale += [c for t, c in kept if (t, c) not in fresh]
+                self._idle[name] = fresh
+            found = self._idle[login].pop()[1] if self._idle.get(login) else None
+        for conn in stale:
+            with contextlib.suppress(psycopg.Error):
+                conn.close()
+        return found
+
+    def _keep(self, login: str, conn: psycopg.Connection[tuple[Any, ...]]) -> None:
+        """Reset a connection to a fresh session's state and keep it, or close it."""
+        try:
+            if conn.closed or conn.broken:
+                raise psycopg.OperationalError("connection lost")
+            conn.rollback()
+            conn.autocommit = True
+            conn.execute("DISCARD ALL", prepare=False)
+            conn.autocommit = False
+        except psycopg.Error:
+            with contextlib.suppress(psycopg.Error):
+                conn.close()
+            return
+        with self._idle_lock:
+            self._idle.setdefault(login, []).append((time.monotonic(), conn))
+
+    def close(self) -> None:
+        with self._idle_lock:
+            kept = [conn for conns in self._idle.values() for _, conn in conns]
+            self._idle.clear()
+        for conn in kept:
+            with contextlib.suppress(psycopg.Error):
+                conn.close()
 
     def _connect(self, login: str) -> psycopg.Connection[tuple[Any, ...]]:
         timeout = self._source.statement_timeout_ms
@@ -111,22 +166,40 @@ class Executor:
         if login is None:
             raise ExecutionFailed
         if not self._slots.acquire(timeout=_WAIT_FOR_CONNECTION):
-            raise ExecutionFailed
+            raise ExecutionBusy
         try:
-            with self._connect(login) as conn:
-                conn.read_only = True  # the first statement opens `BEGIN READ ONLY`
+            kept = self._take(login)
+            if kept is not None:
                 try:
-                    return self._fetch(conn, statement, role, max_rows, max_bytes)
-                finally:
-                    # A failed rollback must not hide why the statement failed.
-                    with contextlib.suppress(psycopg.Error):
-                        conn.rollback()
+                    return self._run_on(kept, login, statement, role, max_rows, max_bytes)
+                except psycopg.OperationalError:
+                    if not kept.broken:
+                        raise
+                    # The server closed the kept connection (a restart, an idle timeout): the
+                    # read-only statement runs again once, on a new connection.
+            return self._run_on(self._connect(login), login, statement, role, max_rows, max_bytes)
         except psycopg.errors.QueryCanceled as exc:
             raise ExecutionTimeout from exc
         except psycopg.Error as exc:
             raise ExecutionFailed from exc
         finally:
             self._slots.release()
+
+    def _run_on(
+        self,
+        conn: psycopg.Connection[tuple[Any, ...]],
+        login: str,
+        statement: ValidatedSql,
+        role: str,
+        max_rows: int,
+        max_bytes: int,
+    ) -> Rows:
+        conn.read_only = True  # the first statement opens `BEGIN READ ONLY`
+        try:
+            return self._fetch(conn, statement, role, max_rows, max_bytes)
+        finally:
+            # A failed reset must not hide why the statement failed; the connection is closed.
+            self._keep(login, conn)
 
     def _fetch(
         self,

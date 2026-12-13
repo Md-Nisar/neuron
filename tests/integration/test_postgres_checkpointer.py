@@ -226,6 +226,36 @@ async def test_postgres_thread_index_pages_without_scanning_checkpoints() -> Non
         await service.shutdown()
 
 
+async def test_postgres_follow_up_checks_ownership_without_an_extra_state_load() -> None:
+    """API-03: the owner in the checkpoint metadata settles the pre-claim check."""
+    service = AgentService(_settings())
+    await service.startup()
+    try:
+        thread_id = (await service.invoke(AgentRequest(message="one", user_id="carol"))).thread_id
+        loads: list[str] = []
+        original = service.graph.aget_state
+
+        async def counting(config: Any, *args: Any, **kwargs: Any) -> Any:
+            loads.append(config["configurable"]["thread_id"])
+            return await original(config, *args, **kwargs)
+
+        service.graph.aget_state = counting  # type: ignore[method-assign]
+        await service.invoke(AgentRequest(message="two", thread_id=thread_id, user_id="carol"))
+        # Only the authoritative read after the claim remains.
+        assert loads == [thread_id]
+
+        loads.clear()
+        with pytest.raises(ThreadNotFoundError):
+            await service.invoke(AgentRequest(message="x", thread_id=thread_id, user_id="mallory"))
+        assert loads == [thread_id]  # a mismatch takes the full, audited check
+        with pytest.raises(ThreadNotFoundError):
+            await service.invoke(
+                AgentRequest(message="x", thread_id=str(uuid.uuid4()), user_id="carol")
+            )
+    finally:
+        await service.shutdown()
+
+
 async def test_limits_backend_postgres_opens_pool_without_a_checkpointer() -> None:
     if not _DSN:
         pytest.skip("APP_TEST_POSTGRES_DSN is not set; see OPERATIONS.md for a local Postgres.")

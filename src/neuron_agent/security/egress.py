@@ -252,6 +252,60 @@ class SingleOriginTransport(LimitedTransport):
         return await super().handle_async_request(request)
 
 
+class CookielessClient(httpx2.AsyncClient):
+    """A client that keeps no cookie: a kept client serves every user, so a `Set-Cookie` from
+    one call must not ride on the next caller's request. Each read of `cookies` is a new, empty
+    jar, so the one a response is stored into is dropped."""
+
+    @property
+    def cookies(self) -> httpx2.Cookies:
+        return httpx2.Cookies()
+
+    @cookies.setter
+    def cookies(self, cookies: object) -> None:
+        pass
+
+
+class OriginClient:
+    """One kept-alive client for the one private origin (DG-09): a data call reuses the
+    connection and the TLS contexts instead of building them per call. Every request still goes
+    through `SingleOriginTransport`, with no redirect followed and no proxy from the environment.
+    A client belongs to the event loop it was built in; another loop gets its own."""
+
+    def __init__(self, origin: str, *, limit: int, timeout: float) -> None:
+        self._origin, self._limit, self._timeout = origin, limit, timeout
+        self._client: httpx2.AsyncClient | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    def _current(self) -> httpx2.AsyncClient:
+        loop = asyncio.get_running_loop()
+        if self._client is None or self._loop is not loop:
+            self._client = CookielessClient(
+                transport=SingleOriginTransport(self._origin, self._limit),
+                timeout=httpx2.Timeout(self._timeout),
+                follow_redirects=False,
+                trust_env=False,
+            )
+            self._loop = loop
+        return self._client
+
+    async def post(
+        self, path: str, body: dict[str, object], *, headers: dict[str, str]
+    ) -> tuple[int, bytes]:
+        response = await self._current().post(
+            f"{self._origin.rstrip('/')}{path}", json=body, headers=headers
+        )
+        try:
+            return response.status_code, await response.aread()
+        finally:
+            await response.aclose()
+
+    async def aclose(self) -> None:
+        if self._client is not None and self._loop is asyncio.get_running_loop():
+            await self._client.aclose()
+        self._client = self._loop = None
+
+
 async def post_to_origin(
     origin: str,
     path: str,
@@ -261,16 +315,12 @@ async def post_to_origin(
     limit: int,
     timeout: float,
 ) -> tuple[int, bytes]:
-    """POST JSON to `origin` + `path` and read the reply, through `SingleOriginTransport`:
-    no redirect is followed and no proxy from the environment is used."""
-    async with httpx2.AsyncClient(
-        transport=SingleOriginTransport(origin, limit),
-        timeout=httpx2.Timeout(timeout),
-        follow_redirects=False,
-        trust_env=False,
-    ) as client:
-        response = await client.post(f"{origin.rstrip('/')}{path}", json=body, headers=headers)
-        return response.status_code, await response.aread()
+    """POST JSON to `origin` + `path` once, with a client of its own (see `OriginClient`)."""
+    client = OriginClient(origin, limit=limit, timeout=timeout)
+    try:
+        return await client.post(path, body, headers=headers)
+    finally:
+        await client.aclose()
 
 
 def _origin(url: httpx2.URL) -> tuple[str, str, int | None]:

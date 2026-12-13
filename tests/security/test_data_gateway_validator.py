@@ -243,3 +243,33 @@ def test_what_runs_is_what_was_checked_for_non_ascii_function_names() -> None:
 )
 def test_an_untagged_type_is_read_without_its_size_or_precision(kind: str, expected: bool) -> None:
     assert readable(Column(kind)) is expected
+
+
+def test_the_shared_schema_is_built_once_and_validation_never_changes_it() -> None:
+    """DG-06: one sqlglot schema per catalog, shared by every validation, read only."""
+    import copy
+
+    catalog = Catalog(tables=TABLES)
+    schema = catalog.mapping_schema
+    before = copy.deepcopy(schema.mapping)
+    verdicts = [validate(sql, catalog, max_rows=50) for sql in MUST_PASS + _corpus()]
+    assert catalog.mapping_schema is schema
+    assert schema.mapping == before
+    # The same answers as a catalog seen for the first time.
+    fresh = [validate(sql, Catalog(tables=TABLES), max_rows=50) for sql in MUST_PASS + _corpus()]
+    assert [(v.reason, v.sql) for v in verdicts] == [(v.reason, v.sql) for v in fresh]
+
+
+def test_a_source_keeps_one_catalog() -> None:
+    from neuron_agent.data_gateway.sources import SourceConfig
+
+    source = SourceConfig.model_validate(
+        {
+            "source_id": "acme",
+            "title": "Acme",
+            "description": "Test",
+            "tables": {"acme.t": {"a": {"type": "int"}}},
+        }
+    )
+    assert source.catalog() is source.catalog()
+    assert source.catalog().mapping_schema is source.catalog().mapping_schema

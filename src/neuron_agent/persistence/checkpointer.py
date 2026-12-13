@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import time
+import weakref
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -54,6 +55,12 @@ _ALLOWED_MSGPACK_MODULES = [("neuron_agent.schemas.agent", "AgentAnswer")]
 # Checkpointer operations that are timed, and the latency above which one is logged.
 _INSTRUMENTED_OPERATIONS = ("aget_tuple", "aput", "aput_writes", "adelete_thread")
 SLOW_CHECKPOINT_MS = 250.0
+
+# A connection back in the pool for less than this is handed out without the `SELECT 1` check
+# (DB-07): a busy pool reuses connections within milliseconds, and the check cost one round trip
+# on every checkout. One idle longer, or never returned, is still checked, so the pool recovers
+# after a database restart.
+_CHECK_IDLE_SECONDS = 1.0
 
 # Warm connections kept open, capped at `APP_POSTGRES_POOL_MAX_SIZE` (the psycopg_pool default).
 _POOL_MIN_SIZE = 4
@@ -308,6 +315,29 @@ def knowledge_reindex_profile(settings: Settings) -> KnowledgeProfile | None:
     return None if reindex is None else knowledge_profile(reindex)
 
 
+class IdleCheck:
+    """Pool hooks that check a connection on checkout only after it sat idle (DB-07)."""
+
+    def __init__(
+        self,
+        idle_seconds: float = _CHECK_IDLE_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._idle_seconds = idle_seconds
+        self._clock = clock
+        self._returned: weakref.WeakKeyDictionary[psycopg.AsyncConnection[Any], float] = (
+            weakref.WeakKeyDictionary()
+        )
+
+    async def returned(self, conn: psycopg.AsyncConnection[Any]) -> None:
+        self._returned[conn] = self._clock()
+
+    async def check(self, conn: psycopg.AsyncConnection[Any]) -> None:
+        returned_at = self._returned.pop(conn, None)
+        if returned_at is None or self._clock() - returned_at >= self._idle_seconds:
+            await AsyncConnectionPool.check_connection(conn)
+
+
 def build_persistence(settings: Settings) -> Persistence:
     """Build (but do not open) the checkpointer selected by settings."""
     serde = JsonPlusSerializer(allowed_msgpack_modules=_ALLOWED_MSGPACK_MODULES)
@@ -330,6 +360,7 @@ def build_persistence(settings: Settings) -> Persistence:
     dsn = settings.postgres_dsn.get_secret_value()
     # psycopg_pool logs the driver's error text, which can echo the DSN (issue #204).
     install_dsn_redaction(dsn)
+    idle = IdleCheck()
     pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
         conninfo=settings.postgres_dsn.get_secret_value(),
         # psycopg_pool defaults min_size to 4, which is invalid when max_size is below it.
@@ -337,8 +368,9 @@ def build_persistence(settings: Settings) -> Persistence:
         max_size=settings.postgres_pool_max_size,
         timeout=settings.postgres_pool_timeout_seconds,
         kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0},
-        # Validate connections on checkout so the pool recovers after a database restart.
-        check=AsyncConnectionPool.check_connection,
+        # Validate idle connections on checkout so the pool recovers after a database restart.
+        check=idle.check,
+        reset=idle.returned,
         open=False,
     )
     hardened = settings.env in {"staging", "production"}

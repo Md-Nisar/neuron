@@ -8,7 +8,8 @@ tool scope for the operation; `data:source.<id>`; and exactly one mapped data ro
 forbidden sources get the same answer. `search_semantics` serves a source's certified terms
 (DG-01.08). `ask` needs a database; `query_metric` needs a database and the source's model, and
 compiles a certified metric with no model writing its SQL (DG-02.01); with an engine configured,
-the user's own words are first checked by one model call (DG-02.08). Every `/v1` call, whatever its
+the user's own words are first checked by one model call (DG-02.08), whose verdict is kept for
+the same caller and message for five minutes (`ask.VerdictCache`). Every `/v1` call, whatever its
 outcome, leaves exactly one audit record (DG-01.13).
 """
 
@@ -20,7 +21,7 @@ from typing import Annotated, Any, Literal, cast
 from uuid import uuid4
 
 import anyio
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
@@ -31,6 +32,7 @@ from neuron_agent.data_gateway.ask import ask as answer
 from neuron_agent.data_gateway.auth import Caller, JwksKeys, Unauthenticated, Verifier
 from neuron_agent.data_gateway.auto_ontology import AutoOntology
 from neuron_agent.data_gateway.contract import (
+    DEADLINE_HEADER,
     AskRequest,
     Envelope,
     ErrorResponse,
@@ -87,8 +89,29 @@ def _record(request: Request) -> audit.Record:
     return cast(audit.Record, request.state.audit)
 
 
+# Kept back from the caller's wait for the reply to reach it; and the most a caller may ask for.
+_DEADLINE_MARGIN_SECONDS = 2.0
+_MAX_DEADLINE_SECONDS = 600.0
+
+
+def _limit(
+    deadline_ms: Annotated[str | None, Header(alias=DEADLINE_HEADER)] = None,
+) -> float | None:
+    """The time the request's model calls may take, from the caller's wait (DG-10). A missing
+    or unreadable header leaves the engine's own timeout; a short one still allows one second."""
+    if (
+        deadline_ms is None
+        or not (deadline_ms.isascii() and deadline_ms.isdecimal())
+        or len(deadline_ms) > 9
+    ):
+        return None
+    seconds = min(int(deadline_ms) / 1000, _MAX_DEADLINE_SECONDS)
+    return max(seconds - _DEADLINE_MARGIN_SECONDS, 1.0)
+
+
 Who = Annotated[Caller, Depends(_caller)]
 Audit = Annotated[audit.Record, Depends(_record)]
+Limit = Annotated[float | None, Depends(_limit)]
 _ERROR = ErrorResponse(status=Status.ERROR, reason_code=ReasonCode.INTERNAL)
 
 
@@ -401,7 +424,7 @@ def create_app(
         return SemanticSearchResult(status=Status.OK, terms=terms)
 
     @app.post("/v1/ask")
-    def ask(request: AskRequest, who: Who, record: Audit) -> Envelope:
+    def ask(request: AskRequest, who: Who, record: Audit, limit: Limit) -> Envelope:
         role = permitted(who, "ask", request.source_id, record)
         executor = executors.get(request.source_id)
         if executor is None:
@@ -411,7 +434,8 @@ def create_app(
                 reason_code=ReasonCode.FEATURE_DISABLED,
                 source_id=request.source_id,
             )
-        with one_budget():  # one timeout for all of the request's model calls (DG-02.12)
+        # One timeout for all of the request's model calls (DG-02.12), within the caller's wait.
+        with one_budget(limit):
             envelope = answer(
                 request,
                 role=role,
@@ -426,7 +450,9 @@ def create_app(
         return envelope
 
     @app.post("/v1/query_metric")
-    def query_metric(request: QueryMetricRequest, who: Who, record: Audit) -> Envelope:
+    def query_metric(
+        request: QueryMetricRequest, who: Who, record: Audit, limit: Limit
+    ) -> Envelope:
         role = permitted(who, "query_metric", request.source_id, record)
         executor, store = executors.get(request.source_id), semantic.get(request.source_id)
         if executor is None or store is None:
@@ -436,7 +462,7 @@ def create_app(
                 reason_code=ReasonCode.FEATURE_DISABLED,
                 source_id=request.source_id,
             )
-        with one_budget():
+        with one_budget(limit):
             envelope = metric(
                 request,
                 role=role,

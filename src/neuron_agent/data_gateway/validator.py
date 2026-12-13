@@ -28,12 +28,14 @@ import secrets
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from functools import cached_property
 
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import OptimizeError, SqlglotError
 from sqlglot.optimizer.qualify import qualify
 from sqlglot.optimizer.scope import Scope, traverse_scope
+from sqlglot.schema import MappingSchema
 
 DIALECT = "postgres"
 MAX_SQL_CHARS = 10_000
@@ -155,6 +157,13 @@ class Catalog:
             nested.setdefault(schema, {})[table] = {c: col.type for c, col in columns.items()}
         return dict(nested)
 
+    @cached_property
+    def mapping_schema(self) -> MappingSchema:
+        """sqlglot's schema of `schema()`, built once per catalog (DG-06): building it was most
+        of a validation on a wide catalog. Qualifying only reads it; its own lookup caches are
+        filled with the same values whichever thread fills them."""
+        return MappingSchema(self.schema(), dialect=DIALECT)
+
 
 _KEY = secrets.token_bytes(32)  # per process: a statement validated here runs only here
 
@@ -253,7 +262,7 @@ def _checked(tree: exp.Query, catalog: Catalog, max_rows: int, source_id: str) -
         return refused
     try:
         tree = qualify(
-            tree, schema=catalog.schema(), dialect=DIALECT, validate_qualify_columns=True
+            tree, schema=catalog.mapping_schema, dialect=DIALECT, validate_qualify_columns=True
         )
     except (OptimizeError, SqlglotError) as exc:
         return _reject(Rejection.UNKNOWN_IDENTIFIER, str(exc))

@@ -177,3 +177,43 @@ def test_an_abandoned_call_makes_no_further_attempt() -> None:
             engine("q")
     assert client.outcomes == ["never"]
     assert pauses == [1.0]
+
+
+def test_the_callers_wait_caps_the_requests_model_calls() -> None:
+    """DG-10: no model call outlives the agent's wait for the reply."""
+    engine, client, _ = _engine(["first", "never"], timeout=45.0)
+
+    with one_budget(limit_seconds=10.0):
+        assert engine("q") == "first"
+        client.clock[0] += 9.0  # 10 s spent: the caller has stopped waiting
+        with pytest.raises(EngineTimeout):
+            engine("q")
+    assert client.timeouts == [10.0]
+    assert client.outcomes == ["never"]
+
+
+def test_a_longer_wait_leaves_the_engines_own_timeout() -> None:
+    engine, client, _ = _engine(["first"], timeout=30.0)
+    with one_budget(limit_seconds=58.0):
+        engine("q")
+    assert client.timeouts == [30.0]
+
+
+@pytest.mark.parametrize(
+    ("header", "limit"),
+    [
+        (None, None),
+        ("60000", 58.0),
+        ("1500", 1.0),  # a short wait still allows one second
+        ("9999999", 598.0),  # capped at 600 s, less the margin
+        ("-5", None),
+        ("1e3", None),
+        ("1234567890", None),
+        ("6\u00b2", None),  # a digit `int` cannot read
+        ("\u0661\u0662", None),  # Arabic-Indic digits
+    ],
+)
+def test_the_deadline_header_is_read_strictly(header: str | None, limit: float | None) -> None:
+    from neuron_agent.data_gateway.app import _limit
+
+    assert _limit(header) == limit

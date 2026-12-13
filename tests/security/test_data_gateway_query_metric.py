@@ -219,3 +219,117 @@ def test_without_the_users_message_no_engine_is_asked() -> None:
     engine = ByQuestion({})
     assert _query(FakeExecutor(_answer), engine, **COUNT)[0]["status"] == "ok"
     assert engine.asked == []
+
+
+def _query_as(subject: str | None, executor: FakeExecutor, engine: Any, **kwargs: Any) -> str:
+    record = Record(query_id="m" * 32, tool="query_metric", subject_hash=subject)
+    request = QueryMetricRequest(source_id="acme", **kwargs)
+    envelope = query_metric(
+        request,
+        role=ROLE,
+        source=SOURCE,
+        executor=executor,
+        store=STORE,
+        record=record,  # type: ignore[arg-type]
+        engine=engine,
+    )
+    return str(envelope.status.value)
+
+
+def test_the_check_on_the_users_words_is_asked_once_per_caller_and_message() -> None:
+    """DG-02: the agent's tools repeat the same user message; the model is asked once."""
+    engine = ByQuestion(
+        {
+            "Complaints by region?": ANSWER,
+            "Which lenders do well?": Refusal(ReasonCode.OUT_OF_SCOPE),
+        }
+    )
+    executor = FakeExecutor(_answer)
+    for _ in range(3):
+        assert (
+            _query_as("alice", executor, engine, user_message="Complaints by region?", **COUNT)
+            == "ok"
+        )
+        assert (
+            _query_as("alice", executor, engine, user_message="Which lenders do well?", **COUNT)
+            == "no_answer"  # a refusal is kept too
+        )
+    assert engine.asked == ["Complaints by region?", "Which lenders do well?"]
+
+    # Another caller's message is asked for them; a call with no subject is never kept.
+    _query_as("bob", executor, engine, user_message="Complaints by region?", **COUNT)
+    _query_as(None, executor, engine, user_message="Complaints by region?", **COUNT)
+    _query_as(None, executor, engine, user_message="Complaints by region?", **COUNT)
+    assert engine.asked[2:] == ["Complaints by region?"] * 3
+
+
+class _CountingEngine(FakeEngine):
+    def __init__(self, decision: Any) -> None:
+        super().__init__(decision)
+        self.calls = 0
+
+    def propose(self, question: str, context: Any) -> Any:
+        self.calls += 1
+        return super().propose(question, context)
+
+
+def test_a_failed_check_is_never_kept() -> None:
+    engine = _CountingEngine(EngineTimeout())
+    for _ in range(2):
+        status = _query_as(
+            "alice", FakeExecutor(_answer), engine, user_message="Complaints by region?", **COUNT
+        )
+        assert status == "error"
+    assert engine.calls == 2
+
+
+def test_a_kept_verdict_expires() -> None:
+    from neuron_agent.data_gateway.ask import VerdictCache
+
+    clock = [0.0]
+    cache = VerdictCache(ttl_seconds=300, size=2, clock=lambda: clock[0])
+    cache.put("a", None)
+    assert cache.get("a") == (True, None)
+    clock[0] = 300.0
+    assert cache.get("a") == (False, None)
+    for key in ("a", "b", "c"):  # the oldest goes past the size
+        cache.put(key, None)
+    assert cache.get("a") == (False, None)
+    assert cache.get("c") == (True, None)
+
+
+def test_a_lookup_that_finds_no_free_connection_fails_the_call_not_open() -> None:
+    """DG-04: under load the value check must not pass a value it never looked up."""
+    from neuron_agent.data_gateway.executor import ExecutionBusy
+
+    def busy_lookups(sql: str) -> Rows | Exception:
+        return ExecutionBusy() if sql.startswith("SELECT 1") else _answer(sql)
+
+    executor = FakeExecutor(busy_lookups)
+    body, _ = _query(
+        executor,
+        metric="complaints.complaint_count",
+        filters=[{"dimension": "regions.region_name", "op": "eq", "value": "WEST"}],
+    )
+    assert (body["status"], body["reason_code"]) == ("error", "timeout")
+    assert all(sql.startswith("SELECT 1") for sql, _ in executor.calls)  # nothing else ran
+
+
+def test_the_executor_reports_a_full_source_as_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pydantic import SecretStr
+
+    from neuron_agent.data_gateway import executor as executor_module
+    from neuron_agent.data_gateway.executor import ExecutionBusy, Executor
+    from neuron_agent.data_gateway.validator import validate
+
+    monkeypatch.setattr(executor_module, "_WAIT_FOR_CONNECTION", 0.01)
+    source = SOURCE
+    runner = Executor(source, {login: SecretStr("x") for login in source.logins.values()})
+    for _ in range(executor_module.MAX_CONNECTIONS):
+        assert runner._slots.acquire(blocking=False)
+    statement = validate(
+        "SELECT region_id FROM acme.complaints", source.catalog(), max_rows=5, source_id="acme"
+    ).statement
+    assert statement is not None
+    with pytest.raises(ExecutionBusy):
+        runner.run(statement, role=ROLE, max_rows=5)

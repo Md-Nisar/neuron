@@ -448,3 +448,23 @@ def test_a_server_written_pattern_never_runs_here() -> None:
     assert time.monotonic() - started < 1
     assert not validator.is_valid({"b": "x"})
     assert not validator.is_valid({"c": 1})
+
+
+async def test_tool_calls_reuse_one_connection_but_open_a_session_each() -> None:
+    """AGT-08: TCP and TLS are kept between calls; the MCP session is not (ADR 0009)."""
+    ports: list[int] = []
+    inner = reference.build_app()
+
+    async def recording(scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http":
+            ports.append(scope["client"][1])
+        await inner(scope, receive, send)
+
+    with serve(recording) as url:
+        [spec] = await _discover(_config(url, await _pins(url)))
+        ports.clear()
+        for _ in range(3):
+            assert await spec.tool.ainvoke({"value": 1, "from_unit": "m", "to_unit": "ft"})
+
+    assert len(ports) >= 6  # each call opened and used its own session
+    assert len(set(ports)) == 1

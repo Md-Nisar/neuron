@@ -69,8 +69,7 @@ Distributed token-bucket rate limiter. Declared as `UNLOGGED` for maximum IOPS p
 | `refilled_at` | `timestamptz` | NOT NULL | Database timestamp of last token refill. |
 | `allowed` | `boolean` | NOT NULL | Whether the most recent request was permitted. |
 
-- **Indexes:**
-  - `neuron_rate_buckets_refilled_idx` ON `neuron_rate_buckets (refilled_at)`
+- **Indexes:** the primary key only. Migration 38 dropped `neuron_rate_buckets_refilled_idx`, so a bucket update is HOT (fillfactor 70).
 
 ---
 

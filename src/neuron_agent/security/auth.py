@@ -55,6 +55,10 @@ from neuron_agent.security.rate_limiter import RateLimitDecision, RateLimiter
 logger = structlog.get_logger(__name__)
 # Readiness refreshes a failed JWKS at most this often per process, whoever probes.
 _READINESS_PROBE_INTERVAL_SECONDS = 5.0
+# After the JWKS fetch fails, verifications that would fetch again fail closed at once for this
+# long (API-04): one fetch at a time, each up to the JWKS timeout, would otherwise queue every
+# caller with an uncached key behind the outage.
+_FETCH_FAILURE_COOLDOWN_SECONDS = 2.0
 
 
 class _FetchFailedWithCachedKeys(PyJWKClientConnectionError):
@@ -172,6 +176,7 @@ class TokenVerifier:
         # A per-kid map would grow without bound and is trivially bypassed.
         self._last_unknown_kid_failure: float | None = None
         self._last_unavailable_at: float | None = None
+        self._last_fetch_failure_at: float | None = None
         self._clock = time.monotonic
         self._probe_lock = anyio.Lock()
         self._last_probe_at: float | None = None
@@ -272,6 +277,7 @@ class TokenVerifier:
             except (PyJWTError, TimeoutError):  # includes a malformed JWK set
                 return
             self._last_unavailable_at = None
+            self._last_fetch_failure_at = None
 
     async def _get_signing_key(self, token: str, kid: str) -> Any:
         if self._client is None:
@@ -283,31 +289,55 @@ class TokenVerifier:
             return cached
         now = time.monotonic()
         async with self._refresh_lock:
-            # Preserve valid tokens from the local JWKS cache during the
-            # unknown-kid cooldown. PyJWKClient's public method uses its cache.
-            get_signing_keys = getattr(self._client, "get_signing_keys", None)
-            cached_keys: list[Any] = []
-            if get_signing_keys is not None:
-                cached_keys = await anyio.to_thread.run_sync(get_signing_keys)
-                for cached_key in cached_keys:
-                    if cached_key.key_id == kid:
-                        self._last_unavailable_at = None
-                        return cached_key
-
-            previous_failure = self._last_unknown_kid_failure
-            if previous_failure is not None and now - previous_failure < 1.0:
-                raise PyJWKClientError("signing-key refresh rate limited")
+            # The caller ahead in the queue may have refreshed the cache.
+            if (cached := self._cached_signing_key(kid)) is not None:
+                self._last_unavailable_at = None
+                return cached
+            failed = self._last_fetch_failure_at
+            if failed is not None and self._clock() - failed < _FETCH_FAILURE_COOLDOWN_SECONDS:
+                if self._cached_any_key():
+                    raise _FetchFailedWithCachedKeys("signing-key fetch is cooling down")
+                raise PyJWKClientConnectionError("signing-key fetch is cooling down")
             try:
-                key = await anyio.to_thread.run_sync(self._client.get_signing_key_from_jwt, token)
-            except PyJWKClientConnectionError as exc:
-                if cached_keys:
-                    raise _FetchFailedWithCachedKeys(str(exc)) from exc
+                return await self._fetch_signing_key(token, kid, now)
+            except PyJWKClientConnectionError:
+                self._last_fetch_failure_at = self._clock()
                 raise
-            except PyJWKClientError:
-                self._last_unknown_kid_failure = time.monotonic()
-                raise
-            self._last_unavailable_at = None
-            return key
+
+    async def _fetch_signing_key(self, token: str, kid: str, now: float) -> Any:
+        """The locked path: the JWKS cache through PyJWKClient, then a refetch for `kid`."""
+        assert self._client is not None  # nosec B101 - checked by the caller
+        # Preserve valid tokens from the local JWKS cache during the
+        # unknown-kid cooldown. PyJWKClient's public method uses its cache.
+        get_signing_keys = getattr(self._client, "get_signing_keys", None)
+        cached_keys: list[Any] = []
+        if get_signing_keys is not None:
+            cached_keys = await anyio.to_thread.run_sync(get_signing_keys)
+            for cached_key in cached_keys:
+                if cached_key.key_id == kid:
+                    self._last_unavailable_at = None
+                    return cached_key
+
+        previous_failure = self._last_unknown_kid_failure
+        if previous_failure is not None and now - previous_failure < 1.0:
+            raise PyJWKClientError("signing-key refresh rate limited")
+        try:
+            key = await anyio.to_thread.run_sync(self._client.get_signing_key_from_jwt, token)
+        except PyJWKClientConnectionError as exc:
+            if cached_keys:
+                raise _FetchFailedWithCachedKeys(str(exc)) from exc
+            raise
+        except PyJWKClientError:
+            self._last_unknown_kid_failure = time.monotonic()
+            raise
+        self._last_unavailable_at = None
+        self._last_fetch_failure_at = None
+        return key
+
+    def _cached_any_key(self) -> bool:
+        cache = getattr(self._client, "jwk_set_cache", None)
+        jwk_set = cache.get() if cache is not None else None
+        return jwk_set is not None and bool(jwk_set.keys)
 
     def _cached_signing_key(self, kid: str) -> Any | None:
         """The signing key `kid` from PyJWKClient's cache while it is unexpired, else None.

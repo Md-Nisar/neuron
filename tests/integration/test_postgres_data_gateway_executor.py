@@ -270,6 +270,7 @@ def test_the_role_and_settings_go_in_one_command(
     monkeypatch.setattr(executor, "_connect", traced)
     with trace.open("w") as out:
         counts = _counts(executor, "acme_mortgage_lead")
+        executor.close()  # the kept connection must not trace into a reused descriptor
     assert counts  # the role and its settings applied: the statement ran and returned rows
 
     sent = [line for line in trace.read_text().splitlines() if "\tF\t" in line]
@@ -279,3 +280,52 @@ def test_the_role_and_settings_go_in_one_command(
         part in setting[0]
         for part in ("ROLE", "search_path", "standard_conforming_strings", "statement_timeout")
     )
+
+
+def test_a_logins_connection_is_kept_for_its_next_statement(
+    executor: Executor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DG-03: a connection per statement cost a backend, TLS and authentication each time."""
+    connects: list[str] = []
+    connect = executor._connect
+
+    def counted(login: str) -> psycopg.Connection[tuple[Any, ...]]:
+        connects.append(login)
+        return connect(login)
+
+    monkeypatch.setattr(executor, "_connect", counted)
+    # Past psycopg's prepare threshold (5): `DISCARD ALL` drops the server's prepared
+    # statements, so the client's cache must forget them too or a later run fails.
+    for _ in range(8):
+        assert _counts(executor, "acme_mortgage_lead")
+    _counts(executor, "acme_complaints_lead_east")  # another login: its own connection
+    assert len(connects) == 2
+    executor.close()
+
+
+def test_nothing_a_statement_leaves_in_its_session_reaches_the_next(executor: Executor) -> None:
+    """A session-level advisory lock survives ROLLBACK; `DISCARD ALL` does not keep it."""
+    role = "acme_compliance_analyst"
+    executor.run(_bypassing_the_validator("SELECT pg_advisory_lock(4242)"), role=role, max_rows=1)
+    held = executor.run(
+        _bypassing_the_validator(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()"
+        ),
+        role=role,
+        max_rows=1,
+    )
+    assert held.rows == [(0,)]
+    executor.close()
+
+
+def test_a_kept_connection_the_server_closed_is_replaced_once(executor: Executor) -> None:
+    role = "acme_mortgage_lead"
+    assert _counts(executor, role)
+    pid = executor.run(
+        _bypassing_the_validator("SELECT pg_backend_pid()"), role=role, max_rows=1
+    ).rows[0][0]
+    with psycopg.connect(_DSN, autocommit=True) as admin:
+        admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    time.sleep(0.2)
+    assert _counts(executor, role)  # ran again on a new connection
+    executor.close()
