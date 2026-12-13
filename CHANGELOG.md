@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The data gateway has a new setting, `APP_DATA_GATEWAY_ENGINE_REASONING` (DG-02.17). Set to `off`, it asks the engine's model not to reason before it answers (`chat_template_kwargs.enable_thinking: false`, for NVIDIA's endpoint and vLLM). In a diagnosis on six used questions, the reasoning engine answered 1 of 6 within the 45 s limit; with reasoning off, 6 of 6, in 3 to 10 s. The default, `default`, sends nothing extra.
+
 The data gateway's engine now sees every stored value of a short category, such as the 11 product names and the 4 regions, where the data owner lists them in the semantic model's `stored_values` (DG-02.16). A name written differently, such as "money transfer, virtual currency or money service", now maps to the one stored value instead of being asked back. The baseline engine's version is now 2. Upgrade note: the lists are shown to every caller's engine prompt and sent to the engine's model provider, so list only values every role may see; a source without `stored_values` behaves as before.
 
 System prompt version 10 (DG-02.15): when a passage defines a name the user used, such as a desk or a panel, the agent asks the data about what the passage says it covers, not the name, which the data does not know, and says which definition it used. If no passage defines the name, it keeps the user's words. In a diagnosis on DG-02.13's cases, the gateway asked back on "the Juniper desk" but gave the expected count for the handbook's definition of it.

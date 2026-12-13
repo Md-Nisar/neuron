@@ -74,6 +74,10 @@ class DataGatewaySettings(BaseSettings):
     engine_base_url: str | None = None
     engine_model: str | None = None
     engine_timeout_seconds: float = Field(default=45.0, gt=0, le=120)
+    # `off` asks the engine's model not to reason first (DG-02.17), with the chat template's
+    # `enable_thinking: false`, which NVIDIA's endpoint and vLLM accept. A reasoning model took
+    # 30 to 100 s a call and timed out; with it off, 2 to 10 s. `default` sends nothing extra.
+    engine_reasoning: Literal["default", "off"] = "default"
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).

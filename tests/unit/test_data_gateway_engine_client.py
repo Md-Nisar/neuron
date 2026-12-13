@@ -33,13 +33,15 @@ class _Client:
 
     def __init__(self, outcomes: list[Any], clock: list[float]) -> None:
         self.outcomes, self.timeouts, self.clock = outcomes, [], clock
+        self.extra: list[Any] = []
         self.chat = type("Chat", (), {"completions": self})()
 
     def with_options(self, *, timeout: float) -> _Client:
         self.timeouts.append(timeout)
         return self
 
-    def create(self, **_: Any) -> _Reply:
+    def create(self, **kwargs: Any) -> _Reply:
+        self.extra.append(kwargs.get("extra_body"))
         self.clock[0] += 1.0  # every attempt takes a second
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
@@ -48,7 +50,7 @@ class _Client:
 
 
 def _engine(
-    outcomes: list[Any], timeout: float = 30.0
+    outcomes: list[Any], timeout: float = 30.0, reasoning_off: bool = False
 ) -> tuple[OpenAICompatible, _Client, list[float]]:
     now, pauses = [0.0], []
 
@@ -61,6 +63,7 @@ def _engine(
         model="m",
         api_key="k",
         timeout=timeout,
+        reasoning_off=reasoning_off,
         sleep=sleep,
         clock=lambda: now[0],
     )
@@ -76,6 +79,20 @@ def test_a_rate_limit_is_retried_and_the_answer_returned() -> None:
     assert pauses == [1.0]
     # The second attempt gets only what is left of the call's one timeout.
     assert client.timeouts == [30.0, 28.0]
+
+
+def test_reasoning_off_asks_every_attempt_not_to_think() -> None:
+    engine, client, _ = _engine([_error(openai.RateLimitError, 429), "ok"], reasoning_off=True)
+
+    assert engine("q") == "ok"
+    assert client.extra == [{"chat_template_kwargs": {"enable_thinking": False}}] * 2
+
+
+def test_by_default_nothing_extra_is_sent() -> None:
+    engine, client, _ = _engine(["ok"])
+
+    assert engine("q") == "ok"
+    assert client.extra == [None]
 
 
 def test_server_errors_and_lost_connections_are_retried() -> None:

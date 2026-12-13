@@ -157,6 +157,7 @@ def _gateway(database_and_password: tuple[str, str], settings: DataGatewaySettin
             model=settings.engine_model,
             api_key=key.get_secret_value(),
             timeout=settings.engine_timeout_seconds,
+            reasoning_off=settings.engine_reasoning == "off",
         )
     )
     executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})

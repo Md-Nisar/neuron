@@ -254,3 +254,15 @@ def test_the_engine_needs_an_endpoint_a_model_and_a_key(tmp_path: Path) -> None:
     (tmp_path / "_engine_api_key").write_text("key")
     assert _engine(_settings(secrets_dir=tmp_path, engine_model="m")) is None
     assert _engine(_settings(secrets_dir=tmp_path, **engine)) is not None
+
+
+def test_the_engine_reasoning_setting_reaches_the_model_client(tmp_path: Path) -> None:
+    from neuron_agent.data_gateway.app import _engine
+
+    (tmp_path / "_engine_api_key").write_text("key")
+    engine = {"engine_base_url": "https://llm.example.test/v1", "engine_model": "m"}
+    off = _engine(_settings(secrets_dir=tmp_path, engine_reasoning="off", **engine))
+    default = _engine(_settings(secrets_dir=tmp_path, **engine))
+    assert off is not None and default is not None
+    assert off._complete._extra == {"chat_template_kwargs": {"enable_thinking": False}}  # type: ignore[attr-defined]
+    assert default._complete._extra is None  # type: ignore[attr-defined]

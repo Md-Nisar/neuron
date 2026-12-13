@@ -61,6 +61,10 @@ FROZEN = {
         "f3b6be1d248e0d963005c03fdab28d1ee9a5d411660e782111b35f8c73a2a24d",
         "9cdd02729c506fff99fd6b57fc0e12fbdd6685198862f16b2655f6a9a57d07be",
     ),
+    "cases-9.json": (
+        "b8f9673f9b05d99860a181eabe64e72df55f56e16b75f55b24ba7561a0d29d98",
+        "1d4411ca72301f7fdbc702e1fcf69c93d1ee3ab00a71de90338a14eab6a12966",
+    ),
 }
 
 

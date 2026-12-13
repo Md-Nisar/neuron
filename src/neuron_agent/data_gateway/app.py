@@ -238,6 +238,7 @@ def _engine(settings: DataGatewaySettings) -> Engine | None:
             model=settings.engine_model,
             api_key=key.get_secret_value(),
             timeout=settings.engine_timeout_seconds,
+            reasoning_off=settings.engine_reasoning == "off",
         )
     )
 

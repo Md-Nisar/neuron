@@ -520,3 +520,13 @@ columns, at most 50 short plain-text values each, 20,000 characters in all; Acme
 checked against its data in a Postgres test. Measured with DG-02.15 on a new frozen set: 2 of 12 on
 `main`, 3 of 12 with both changes (p = 1.0), with the engine's timeouts deciding most cases; no
 effect is shown (`docs/releases/data-gateway-e02/dg-02.15-16-combined-record.md`).
+
+*Addendum (2026-12-13, DG-02.17, owner's choice):* the gateway's settings gain
+`engine_reasoning`: `off` asks the engine's model not to reason first, by sending the chat
+template's `enable_thinking: false` with every call; `default` sends nothing extra and stays the
+default, so other providers see no change. Timeouts decided most cases of DG-02.13 and DG-02.15's
+runs. In a diagnosis on six questions of a used set, given their definitions: the reasoning engine
+answered 1 of 6 within 45 s, and 6 of 6 within 120 s but up to 106 s each; with reasoning off it
+answered 6 of 6 within 45 s, in 3 to 10 s. A faster model with reasoning on still timed out or
+gave replies the engine could not read. The owner chose reasoning off over a longer limit. The
+risk is a worse proposal on a harder question; the gateway's checks are the same either way.
