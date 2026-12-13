@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+After a knowledge search, the agent now queries the data once before it answers, when the user may use the data tools (DG-02.18). It used to be asked, and forced only when it said the documents lacked the figure; in a diagnosis it declined while citing the rule, or used its calls on repeated listings. The query is required when the model answers, and at the latest on the run's second-to-last call. A question the documents alone answer now costs one data gateway query. On a new held-out set of 12 combined questions, 11 passed against 5 before (p = 0.027).
+
 The data gateway has a new setting, `APP_DATA_GATEWAY_ENGINE_REASONING` (DG-02.17). Set to `off`, it asks the engine's model not to reason before it answers (`chat_template_kwargs.enable_thinking: false`, for NVIDIA's endpoint and vLLM). In a diagnosis on six used questions, the reasoning engine answered 1 of 6 within the 45 s limit; with reasoning off, 6 of 6, in 3 to 10 s. The default, `default`, sends nothing extra.
 
 The data gateway's engine now sees every stored value of a short category, such as the 11 product names and the 4 regions, where the data owner lists them in the semantic model's `stored_values` (DG-02.16). A name written differently, such as "money transfer, virtual currency or money service", now maps to the one stored value instead of being asked back. The baseline engine's version is now 2. Upgrade note: the lists are shown to every caller's engine prompt and sent to the engine's model provider, so list only values every role may see; a source without `stored_values` behaves as before.

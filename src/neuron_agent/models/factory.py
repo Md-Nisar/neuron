@@ -700,71 +700,82 @@ _QUERY_FIRST = (
 )
 
 
-def data_after_search_middleware() -> AgentMiddleware:
-    """Ask once more when the model answers from a knowledge search without querying the data.
+def data_after_search_middleware(max_model_calls: int) -> AgentMiddleware:
+    """Make the model query the data once after a knowledge search, before the run answers.
 
     In DG-02.07's live run, 8 of 12 combined questions ended after a knowledge search with no
-    `data_ask` or `data_query_metric` call: the model said the documents lack the figure, or
-    that it would query and stopped. When the model answers after a successful
-    `search_knowledge` with no such call this run, the call is made again with a note saying
-    why, offering those two tools and the answer, so the model may still answer from the
-    documents; the note is not kept in the thread. If the model queries, that reply is kept and
-    the first answer set aside, its tokens charged; otherwise the first answer stands, unless the
-    answer given again says the documents lack what was asked (`not_in_documents`): then the call
-    is made once more offering only those two tools, which the model must call (DG-02.13; in
-    its diagnosis the model declined and said the documents lacked a count the data held). Once per
-    run: after a query the condition no longer holds, and an answer ends the run. Inside tool
-    authorization, so only for callers who may use those tools; the final-answer step offers no
-    tools, so the run's last call answers.
+    `data_ask` or `data_query_metric` call. Asking again with the answer still offered (DG-02.09)
+    and forcing a call only when the model said the documents lacked the figure (DG-02.13) left
+    it to the model: in DG-02.18's diagnosis it declined and cited the rule with
+    `not_in_documents` false, or spent its calls repeating listings until the last call, which
+    offers no tools. So, after a successful `search_knowledge` with no answered data query this
+    run, two calls are made offering only those two tools, which the model must call, with a
+    note saying why that is not kept in the thread: one that answered, made again; and the
+    run's second-to-last call, before the model replies, so the last call answers with the
+    data. Documents then data, even when the documents alone answer: that costs one gateway
+    call (owner's choice). If the model still does not call one, e.g. a provider that ignores
+    `tool_choice`, the answer stands, or the call is made as asked. Inside tool authorization,
+    so only for callers who may use those tools; the final-answer step offers no tools, so the
+    run's last call answers.
     """
-    return _DataAfterSearchMiddleware()
+    return _DataAfterSearchMiddleware(max_model_calls)
 
 
 class _DataAfterSearchMiddleware(AgentMiddleware[Any, Any]):
+    def __init__(self, max_model_calls: int) -> None:
+        super().__init__()
+        self._max_model_calls = max_model_calls
+
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
-        response = await handler(request)
         query = [tool for tool in request.tools if _tool_name(tool) in _DATA_QUERY]
-        if (
-            getattr(response, "structured_response", None) is None
-            or not query
-            or not _searched_not_queried(request.messages)
-        ):
+        if not query or not _searched_not_queried(request.messages):
+            return await handler(request)
+        if _model_calls_this_run(request.messages) >= self._max_model_calls - 2:
+            # The last call with tools: the model must query now, or the run ends without.
+            logger.warning("data_query_required", at="last_tool_call")
+            forced = await _force_query(request, handler, query)
+            if forced is not None and _queries_data(forced):
+                return forced
+            logger.warning("data_query_skipped")
+            response = await handler(request)
+            return _keep(request, response, *([forced] if forced is not None else []))
+        response = await handler(request)
+        if getattr(response, "structured_response", None) is None:
             return response
-        logger.warning("data_query_suggested")
-        # The answer stays offered: `response_format` is kept.
-        try:
-            second = await handler(
-                request.override(
-                    messages=[*request.messages, HumanMessage(_QUERY_DATA)], tools=query
-                )
-            )
-        except Exception as exc:  # noqa: BLE001 - the first answer is still an answer
-            logger.warning("data_query_suggestion_failed", error=type(exc).__name__)
-            return response
-        if _queries_data(second):
-            return _keep(request, second, response)
-        logger.info("data_query_declined")
-        if not _not_in_documents(second):
-            return _keep(request, response, second)
-        # DG-02.13: declined, saying the documents lack it, so the data is asked once.
-        logger.warning("data_query_required")
-        try:
-            forced = await handler(
-                request.override(
-                    messages=[*request.messages, HumanMessage(_QUERY_DATA_NOW)],
-                    tools=query,
-                    tool_choice="any",
-                    response_format=None,
-                )
-            )
-        except Exception as exc:  # noqa: BLE001 - e.g. a provider refusing `tool_choice`
-            logger.warning("data_query_requirement_failed", error=type(exc).__name__)
-            return _keep(request, response, second)
-        if _queries_data(forced):
-            return _keep(request, forced, response, second)
+        logger.warning("data_query_required", at="answer")
+        forced = await _force_query(request, handler, query)
+        if forced is not None and _queries_data(forced):
+            return _keep(request, forced, response)
         # A provider that ignores `tool_choice`: its reply has no answer, so the first one stands.
         logger.warning("data_query_skipped")
-        return _keep(request, response, second, forced)
+        return _keep(request, response, *([forced] if forced is not None else []))
+
+
+async def _force_query(request: Any, handler: Any, query: list[Any]) -> Any:
+    """The call made again offering only the data tools, which the model must call.
+
+    A provider that ignores `tools` may add a call to a tool it was not offered: only the data
+    calls are kept (security review)."""
+    try:
+        forced = await handler(
+            request.override(
+                messages=[*request.messages, HumanMessage(_QUERY_DATA)],
+                tools=query,
+                tool_choice="any",
+                response_format=None,
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 - e.g. a provider refusing `tool_choice`
+        logger.warning("data_query_requirement_failed", error=type(exc).__name__)
+        return None
+    replies = getattr(forced, "result", [])
+    if not _queries_data(forced) or not isinstance(replies[0], AIMessage):
+        return forced
+    calls = [c for c in replies[0].tool_calls if c["name"] in _DATA_QUERY]
+    if len(calls) < len(replies[0].tool_calls):
+        logger.warning("data_query_extra_calls_dropped")
+        return ModelResponse(result=[replies[0].model_copy(update={"tool_calls": calls})])
+    return forced
 
 
 def _queries_data(response: Any) -> bool:
@@ -772,14 +783,6 @@ def _queries_data(response: Any) -> bool:
         isinstance(m, AIMessage) and any(c["name"] in _DATA_QUERY for c in m.tool_calls)
         for m in getattr(response, "result", [])
     )
-
-
-def _not_in_documents(response: Any) -> bool:
-    """Whether the model's answer says the documents do not have what was asked."""
-    answer = getattr(response, "structured_response", None)
-    if isinstance(answer, dict):
-        return bool(answer.get("not_in_documents"))
-    return bool(getattr(answer, "not_in_documents", False))
 
 
 def _keep(request: Any, kept: Any, *discarded: Any) -> Any:
@@ -794,14 +797,9 @@ def _keep(request: Any, kept: Any, *discarded: Any) -> Any:
 _DATA_QUERY = frozenset({"data_ask", "data_query_metric"})
 MAX_FAILED_DATA_CALLS = 2  # failed data calls in a run after which the model is not asked again
 _QUERY_DATA = (
-    "You answered from the documents without querying the data. If a passage you found sets a "
-    "rule that needs a figure from the data, such as a threshold, target, period or group, call "
-    "data_ask or data_query_metric now. If the documents alone answer the question, give your "
-    "answer again."
-)
-_QUERY_DATA_NOW = (
-    "You said the documents do not have this. The figure may be in the data: call data_ask or "
-    "data_query_metric now, with the rule, period or group the documents gave."
+    "You searched the documents but have not queried the data. Call data_ask or "
+    "data_query_metric now, with any rule, threshold, period or group a passage you found gave; "
+    "you answer after its result."
 )
 
 
@@ -979,7 +977,7 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         tool_authorization_middleware(registry),
         knowledge_first_middleware(),
         query_after_find_middleware(),
-        data_after_search_middleware(),
+        data_after_search_middleware(settings.max_agent_iterations),
         *([approval] if approval else []),
         tool_failure_isolation_middleware(),
         tool_timeout_middleware(settings.tool_timeout_seconds, _data_tool_bounds(settings)),
