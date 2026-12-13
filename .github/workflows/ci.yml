@@ -88,6 +88,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build-keycloak-theme
+        env:
+          # As in keycloak-theme/Dockerfile: ride out Maven Central's 429s.
+          MAVEN_OPTS: -Daether.connector.http.retryHandler.count=10
       - run: python3 ../scripts/npm_audit_gate.py .
 
   # Browser end to end (Chromium): the built web app, a real API process on the fake model and a

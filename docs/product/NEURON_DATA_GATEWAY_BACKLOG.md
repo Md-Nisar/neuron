@@ -1286,6 +1286,13 @@ with no data call: 3 on `main`, 2 on the branch. **Left:** the data side: `ask` 
 `no_answer` or `needs_clarification` on figures that are in the data, and timeouts under rate
 limiting.
 
+**DG-02.14, 2026-12-13 (owner's choice):** a data tool given a `source_id` the user cannot use
+asks their only source instead, once, and says so; with none or several, it still refuses with the
+ids (ADR 0016 addendum). Cause: in DG-02.13's run J03 and J09 failed after a guessed source id
+(`source_forbidden`). Unit and security tests only; **not measured** live. **Left:** the
+handbook's terms reaching the data (`no_answer`, `needs_clarification`); the "documents, then
+data" order in code.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

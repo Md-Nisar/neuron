@@ -11,6 +11,10 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+# Maven Central answers 429 when GitHub's runners fetch too much; Maven's default of 3 retries
+# (5, 10, 15 s) gave up in CI. 10 retries wait up to about 4.5 minutes. keycloakify passes
+# MAVEN_OPTS on to its `mvn` call.
+ENV MAVEN_OPTS="-Daether.connector.http.retryHandler.count=10"
 WORKDIR /theme
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
