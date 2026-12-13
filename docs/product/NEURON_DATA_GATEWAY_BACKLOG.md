@@ -1345,6 +1345,13 @@ cases, all passing; every case asked the gateway; no pass was lost. **Left:** M1
 second replay, where the gateway said "not in the data" twice for a comma-less product;
 logging the question sent to `ask` (not done: it would put users' questions in the logs).
 
+**Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
+#781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
+answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its
+follow-up, the gateway hardening (#708), closed on 2026-12-11. **Open, as their own stories:**
+`not_in_data` for a count of zero (`cases-10.json`'s M10); an answer ending before the list it
+announces (M11); the cost of the forced data query on a question the documents alone answer.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 
