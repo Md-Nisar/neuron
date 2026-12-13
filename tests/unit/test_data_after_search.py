@@ -73,6 +73,9 @@ _LACKS = "The handbook defines the rule but does not list the companies."
     [
         [],  # answered straight after the search, as in 7 of DG-02.07's 8 misses
         [_tool("data_search_semantics")],  # looked up the terms, never queried (C07)
+        # DG-02.13: a wrong source_id, then "I need to query the data", unasked (H03, H04, H06)
+        [_tool("data_ask", "error")],
+        [_tool("data_query_metric", "error")],
     ],
 )
 async def test_an_answer_without_a_query_is_asked_again_and_a_query_kept(
@@ -115,12 +118,77 @@ async def test_an_answer_given_again_keeps_the_first_and_charges_the_second() ->
     assert any(log["event"] == "data_query_declined" for log in logs)
 
 
+def _lacks(text: str = _LACKS) -> ModelResponse:
+    reply = AIMessage(content=text, usage_metadata=_USAGE)  # type: ignore[arg-type]
+    return ModelResponse(
+        result=[reply], structured_response={"answer": text, "not_in_documents": True}
+    )
+
+
+async def test_declined_saying_the_documents_lack_it_the_data_must_be_asked() -> None:
+    # DG-02.13's diagnosis (H02, H09): asked to query, the model said the documents lacked a
+    # count the data held. It is then offered the data tools alone, and must call one.
+    usage = TokenUsageAccumulator()
+    context = AuthorizationContext(frozenset(), usage=usage)
+    request = _Request(
+        [_QUESTION, _tool("search_knowledge")], runtime=SimpleNamespace(context=context)
+    )
+    query = _calls("data_ask")
+
+    with structlog.testing.capture_logs() as logs:
+        response, seen = await _run(request, _lacks(), _lacks("Still not there."), query)
+
+    assert response is query
+    assert len(seen) == 3
+    assert seen[2].tools == [{"name": "data_ask"}, {"name": "data_query_metric"}]
+    assert (seen[2].tool_choice, seen[2].response_format) == ("any", None)
+    assert "do not have this" in seen[2].messages[-1].content
+    assert request.messages == seen[0].messages  # no note is kept in the thread
+    assert usage.total_tokens == 2 * _USAGE["total_tokens"]  # both set-aside answers charged
+    assert [log["event"] for log in logs if log["event"].startswith("data_query")] == [
+        "data_query_suggested",
+        "data_query_declined",
+        "data_query_required",
+    ]
+
+
+async def test_a_provider_ignoring_the_required_call_keeps_the_first_answer() -> None:
+    request = _Request([_QUESTION, _tool("search_knowledge")])
+
+    with structlog.testing.capture_logs() as logs:
+        response, seen = await _run(request, _lacks("First."), _lacks(), _answer("Ignored."))
+
+    assert response.structured_response["answer"] == "First."
+    assert len(seen) == 3
+    assert any(log["event"] == "data_query_skipped" for log in logs)
+
+
+async def test_declined_from_the_documents_alone_is_not_forced() -> None:
+    # The second answer says the documents answer it: the data is not asked.
+    request = _Request([_QUESTION, _tool("search_knowledge")])
+
+    response, seen = await _run(request, _lacks(), _answer("The handbook answers it."))
+
+    assert response.structured_response == {"answer": _LACKS, "not_in_documents": True}
+    assert len(seen) == 2
+
+
 @pytest.mark.parametrize(
     "request_",
     [
         _Request([_QUESTION, _tool("search_knowledge"), _tool("data_ask")]),  # queried
         _Request([_QUESTION, _tool("search_knowledge"), _tool("data_query_metric")]),
-        _Request([_QUESTION, _tool("search_knowledge"), _tool("data_ask", "error")]),  # tried
+        _Request(  # two failed calls: the model has tried, e.g. the service is down
+            [
+                _QUESTION,
+                _tool("search_knowledge"),
+                _tool("data_ask", "error"),
+                _tool("data_ask", "error"),
+            ]
+        ),
+        _Request(  # answered after a failed call: the gateway's answer counts
+            [_QUESTION, _tool("search_knowledge"), _tool("data_ask", "error"), _tool("data_ask")]
+        ),
         _Request([_QUESTION, _tool("search_knowledge", "error")]),  # the search failed
         _Request([_QUESTION]),  # no search
         _Request([_tool("search_knowledge"), _QUESTION]),  # searched in an earlier turn
@@ -153,3 +221,23 @@ def test_it_sits_inside_tool_authorization_and_the_final_answer_step() -> None:
     middle = kinds.index("_DataAfterSearchMiddleware")
     assert kinds.index("_ToolAuthorizationMiddleware") < middle
     assert kinds.index("_FinalAnswerMiddleware") < middle
+
+
+@pytest.mark.parametrize("fails_on", [1, 2])
+async def test_a_failed_extra_call_keeps_the_first_answer(fails_on: int) -> None:
+    # e.g. a provider refusing `tool_choice` with no response format (security review)
+    request = _Request([_QUESTION, _tool("search_knowledge")])
+    replies: list[Any] = [_lacks("First."), _lacks()]
+    calls = 0
+
+    async def handler(_: _Request) -> ModelResponse:
+        nonlocal calls
+        calls += 1
+        if calls == fails_on + 1:
+            raise RuntimeError("provider refused")
+        return replies.pop(0)
+
+    response = await data_after_search_middleware().awrap_model_call(request, handler)
+
+    assert response.structured_response["answer"] == "First."
+    assert calls == fails_on + 1

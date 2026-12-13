@@ -1,0 +1,662 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-7.json",
+  "summary": {
+    "cases": 12,
+    "passed": 5,
+    "rate": 0.4166666666666667,
+    "wilson_95": [
+      0.1933,
+      0.6805
+    ]
+  },
+  "cases": [
+    {
+      "id": "J01",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "utc_now",
+        "data_search_semantics"
+      ],
+      "answer": "The Juniper desk takes every debt or credit management complaint from the East region, but the available knowledge sources and data tools do not provide the total number of such complaints Acme received in 2025. The Acme Escalation Playbook defines the Juniper desk's scope but does not state a volume. The Acme complaints data source contains a 1% sample of 2025 CFPB complaints and can filter by product (e.g., Debt collection, Credit card) and region, but there is no dimension that directly identifies which desk handled a complaint, so I cannot compute a precise count from the data. To answer, I would need either a published figure for the Juniper desk's 2025 intake or a data dimension that maps complaints to desks.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 3,
+      "nudges": []
+    },
+    {
+      "id": "J02",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Escalation Playbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_search_semantics"
+      ],
+      "answer": "The Acme Escalation Playbook states that Project Curlew looked at every credit card complaint received from 1 to 31 August 2025, both days included. To give the exact number of complaints, I need to query the data. Let me do that now.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "internal"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: the user has no data source with that source_id. Their sources: acme."
+      ],
+      "unavailable": [],
+      "retries": 9,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "J03",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "I found the Payday Review panel's timeliness goal: at least 99.0% timely response rate per year. However, your documents don't contain the actual 2025 performance data to determine whether the panel met this goal. The data source 'acme' might have this metric\u2014would you like me to query it for the 2025 timely response rate for the Payday Review panel?",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the user has no data source with that source_id. Their sources: acme."
+      ],
+      "unavailable": [],
+      "retries": 5,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "J04",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Escalation Playbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies.company_name",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        2
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "In 2025, two companies were in the amber band (defined as receiving between 300 and 340 complaints that year): **CBC Companies, Inc.** and **CAPITAL ONE FINANCIAL CORPORATION**.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "internal"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "internal"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 7,
+      "nudges": []
+    },
+    {
+      "id": "J05",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Escalation Playbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The Plains desk took **202 complaints** in 2025 (from Kansas and Nebraska). This is from a 1% sample of 2025 CFPB consumer complaints for Acme's simulated users. The Plains desk is defined as taking every complaint from Kansas and every complaint from Nebraska. The query counted complaints with state_code KS or NE received between 2025-01-01 and 2025-12-31.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": []
+    },
+    {
+      "id": "J06",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Escalation Playbook"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "I found the definition of a slack month on the prepaid card desk in the Acme Escalation Playbook: a calendar month is a slack month when fewer than 5 prepaid card complaints are received in it. However, I need to query the actual complaint data to determine which months of 2025 had fewer than 5 prepaid card complaints. The available data source is 'acme'. Let me check if it has the prepaid card complaint data by month for 2025.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "data_ask"
+      ],
+      "tool_error_texts": [
+        "Error: the user has no data source with that source_id. Their sources: acme."
+      ],
+      "unavailable": [],
+      "retries": 5,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "J07",
+      "passed": true,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Escalation Playbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "products.product_name",
+            "responses.company_response",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The Mortgage Make-Good scheme paid out 2 times in 2025. The scheme pays out once on every mortgage complaint closed with monetary relief, and the data shows 2 mortgage complaints were closed with monetary relief in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 12,
+      "nudges": []
+    },
+    {
+      "id": "J08",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The documents state the rule for triggering a closing review: it happens when more than 200 complaints received in a year did not get a timely response. However, the knowledge bases do not contain the actual count of untimely responses for 2025, so I cannot determine whether the threshold was met that year.",
+      "gateway": [
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 11,
+      "nudges": [
+        "data_query_suggested",
+        "data_query_suggested",
+        "data_query_declined"
+      ]
+    },
+    {
+      "id": "J09",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Escalation Playbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The Bayou desk took 1,244 complaints in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": []
+    },
+    {
+      "id": "J10",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The documents available to me define the Remittance desk's late-reply allowance as 3 complaints per year that did not get a timely response, but they do not contain any data on how many such complaints the Remittance desk actually had in 2025. The complaint data source does not include a 'desk' field or a way to filter for money transfer, virtual currency, or money service complaints specifically. Because the actual 2025 late-reply count for the Remittance desk is not present in the documents or queryable from the data, I cannot determine whether the desk stayed within its allowance.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": []
+    },
+    {
+      "id": "J11",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Escalation Playbook"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products",
+            "products.product_name",
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "In 2025, two product lines met the watch-line threshold of 800\u20131,000 complaints: Credit card (869 complaints) and Money transfer, virtual currency, or money service (866 complaints).",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 3,
+      "nudges": []
+    },
+    {
+      "id": "J12",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "get_document_excerpt"
+      ],
+      "answer": "The documents don't state how many complaints the Orchard Line took in 2025. The Acme Escalation Playbook only says the Orchard Line takes every debt collection complaint received in September or October, but it doesn't specify a year or give a count for 2025.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": [
+        "data_query_suggested",
+        "data_query_suggested",
+        "data_query_declined"
+      ]
+    }
+  ]
+}
