@@ -445,3 +445,51 @@ async def test_postgres_readiness_reflects_pool_exhaustion_and_recovery() -> Non
         assert await persistence.is_ready() is True
     finally:
         await persistence.close()
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 100.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class _Conn:
+    """Stands in for a pooled connection; only identity and weak references matter."""
+
+
+async def test_idle_check_skips_the_ping_for_a_connection_just_returned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from neuron_agent.persistence.checkpointer import IdleCheck
+
+    pings: list[object] = []
+
+    async def ping(conn: object) -> None:
+        pings.append(conn)
+
+    monkeypatch.setattr(psycopg_pool.AsyncConnectionPool, "check_connection", ping)
+    clock = _Clock()
+    idle = IdleCheck(idle_seconds=1.0, clock=clock)
+    fresh, busy, rested = _Conn(), _Conn(), _Conn()
+
+    await idle.check(fresh)  # type: ignore[arg-type]  # never returned: checked
+    await idle.returned(busy)  # type: ignore[arg-type]
+    clock.now += 0.2
+    await idle.check(busy)  # type: ignore[arg-type]  # back for 0.2 s: not checked
+    await idle.returned(rested)  # type: ignore[arg-type]
+    clock.now += 1.0
+    await idle.check(rested)  # type: ignore[arg-type]  # idle for 1 s: checked
+    await idle.check(busy)  # type: ignore[arg-type]  # checked out again without a return
+
+    assert pings == [fresh, rested, busy]
+
+
+def test_postgres_pool_checks_connections_only_after_they_sat_idle() -> None:
+    from neuron_agent.persistence.checkpointer import IdleCheck
+
+    pool = build_persistence(_postgres_settings()).pool
+    assert pool is not None
+    assert isinstance(getattr(pool._check, "__self__", None), IdleCheck)
+    assert pool._reset == pool._check.__self__.returned  # type: ignore[union-attr]

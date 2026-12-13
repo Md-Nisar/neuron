@@ -47,6 +47,30 @@ LEFT JOIN LATERAL (
 """
 
 
+# The owner the thread's latest root checkpoint records, read without loading any channel blob.
+# Served by the checkpoints primary key (thread_id, checkpoint_ns, checkpoint_id).
+_RECORDED_OWNER_SQL = """
+SELECT metadata->>'owner' AS owner FROM checkpoints
+WHERE thread_id = %s AND checkpoint_ns = ''
+ORDER BY checkpoint_id DESC LIMIT 1
+"""
+
+
+async def recorded_owner(persistence: Persistence, thread_id: str) -> str | None:
+    """The owner key the thread's latest root checkpoint records (API-03).
+
+    None when it is not known cheaply: not on Postgres, no such thread, or a checkpoint written
+    before runs recorded their owner. A caller then checks the thread's state instead.
+    """
+    if not isinstance(persistence.checkpointer, AsyncPostgresSaver) or persistence.pool is None:
+        return None
+    async with persistence.pool.connection() as conn:
+        cursor = await conn.execute(_RECORDED_OWNER_SQL, (thread_id,))
+        row = await cursor.fetchone()
+    owner = None if row is None else row["owner"]
+    return owner if isinstance(owner, str) else None
+
+
 @dataclass(frozen=True)
 class OwnedThread:
     thread_id: str

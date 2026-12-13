@@ -92,7 +92,8 @@ def _round_trips(trace: Path) -> int:
 async def test_a_check_sends_its_isolation_and_timeouts_in_one_round_trip(
     database: str, tmp_path: Path
 ) -> None:
-    """Warm: the checkout's ping (two), BEGIN, the prologue, the upsert and COMMIT."""
+    """Warm: BEGIN, the prologue, the upsert and COMMIT; a connection just returned to the
+    pool is handed out without the `SELECT 1` ping (DB-07)."""
     trace = tmp_path / "trace"
     async with limiter_on(database, pool_size=1) as limiter:
         await limiter.check("principal:a")  # prepares the upsert on the only connection
@@ -103,21 +104,37 @@ async def test_a_check_sends_its_isolation_and_timeouts_in_one_round_trip(
             await limiter.check("principal:a")
             pgconn.untrace()
 
-    assert _round_trips(trace) == 6
+    assert _round_trips(trace) == 4
 
 
 # --- the bucket ------------------------------------------------------------------------------
 
 
-async def test_the_table_is_unlogged_and_the_idle_index_exists(database: str) -> None:
+async def test_the_table_is_unlogged_and_has_no_index_but_its_key(database: str) -> None:
     assert await rows(
         database, "SELECT relpersistence FROM pg_class WHERE relname = %s", "neuron_rate_buckets"
     ) == [("u",)]
     assert await rows(
         database,
-        "SELECT indisvalid FROM pg_index WHERE indexrelid = %s::regclass",
-        "neuron_rate_buckets_refilled_idx",
-    ) == [(True,)]
+        "SELECT indexrelid::regclass::text FROM pg_index WHERE indrelid = %s::regclass",
+        "neuron_rate_buckets",
+    ) == [("neuron_rate_buckets_pkey",)]
+
+
+async def test_bucket_updates_are_hot(database: str) -> None:
+    """DB-06: no index covers `refilled_at`, so a check rewrites its row in place."""
+    async with limiter_on(database, capacity=1000) as limiter:
+        for _ in range(50):
+            await limiter.check("hot-updates")
+    await rows(database, "SELECT pg_stat_force_next_flush()")
+    await asyncio.sleep(1.1)
+    [(updates, hot)] = await rows(
+        database,
+        "SELECT n_tup_upd, n_tup_hot_upd FROM pg_stat_user_tables WHERE relname = %s",
+        "neuron_rate_buckets",
+    )
+    assert updates >= 49
+    assert hot >= 0.9 * updates
 
 
 @pytest.fixture(params=["memory", "postgres"])

@@ -60,7 +60,7 @@ from neuron_agent.observability.logging import bind_correlation_context
 from neuron_agent.persistence.checkpointer import Persistence, build_persistence
 from neuron_agent.persistence.guards import build_run_guard, build_token_budget
 from neuron_agent.persistence.run_guard import PostgresRunGuard
-from neuron_agent.persistence.thread_index import OwnedThreadPage, owned_threads
+from neuron_agent.persistence.thread_index import OwnedThreadPage, owned_threads, recorded_owner
 from neuron_agent.persistence.thread_meta import derive_title
 from neuron_agent.schemas.agent import (
     AgentAnswer,
@@ -914,6 +914,14 @@ class AgentService:
         if thread_id is None:
             return str(uuid.uuid4())
         if self._persistence.checkpointer is None:
+            return thread_id
+        # The owner recorded in the latest checkpoint's metadata settles the common case
+        # without decoding the history (API-03). Anything else takes the full check, which
+        # audits and refuses; `prepare` reads the state again once the thread is held.
+        if (
+            owner_key is not None
+            and await recorded_owner(self._persistence, thread_id) == owner_key
+        ):
             return thread_id
         await self._owned_thread_state(thread_id, owner_key)
         return thread_id

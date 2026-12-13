@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 from enum import StrEnum
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
@@ -109,6 +110,12 @@ class SourceConfig(BaseModel):
         return self
 
     def catalog(self) -> Catalog:
+        """The source's catalog, one per (immutable) source config, so its sqlglot schema is
+        built once (DG-06)."""
+        return self._catalog
+
+    @cached_property
+    def _catalog(self) -> Catalog:
         return Catalog(
             tables={
                 table: {name: Column(c.type, c.tag) for name, c in columns.items()}

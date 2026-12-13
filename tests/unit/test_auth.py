@@ -702,3 +702,40 @@ async def test_only_an_unexpired_signing_key_is_served_from_the_cache(case: str)
     with pytest.raises(error) as raised:
         await verifier.verify(f"Bearer {_token(private)}")
     assert type(raised.value) is error
+
+
+class CountingDownJWKSClient:
+    """An identity provider that is down: every fetch fails, and each one is counted."""
+
+    def __init__(self) -> None:
+        self.fetches = 0
+
+    def get_signing_key_from_jwt(self, token: str) -> Any:
+        self.fetches += 1
+        raise PyJWKClientConnectionError("identity provider unavailable")
+
+    def get_signing_keys(self, refresh: bool = False) -> list[Any]:
+        self.fetches += 1
+        raise PyJWKClientConnectionError("identity provider unavailable")
+
+
+@pytest.mark.anyio
+async def test_a_failed_jwks_fetch_fails_the_next_verifications_closed_without_refetching() -> None:
+    """API-04: during an outage one fetch per cooldown, not one per queued request."""
+    private, _ = _key_pair()
+    client = CountingDownJWKSClient()
+    clock = [100.0]
+    verifier = TokenVerifier(_settings())
+    verifier._client = client  # type: ignore[assignment]
+    verifier._clock = lambda: clock[0]
+    header = f"Bearer {_token(private)}"
+
+    for _ in range(5):
+        with pytest.raises(AuthenticationUnavailableError):
+            await verifier.verify(header)
+    assert client.fetches == 1
+
+    clock[0] += 2.0  # the cooldown is over: the next request tries the provider again
+    with pytest.raises(AuthenticationUnavailableError):
+        await verifier.verify(header)
+    assert client.fetches == 2

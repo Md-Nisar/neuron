@@ -59,6 +59,12 @@ class ExecutionTimeout(ExecutionFailed):
     pass
 
 
+class ExecutionBusy(ExecutionFailed):
+    """No connection slot came free in time: the source is saturated (DG-04). A value-check
+    lookup that meets this fails the call instead of counting as inconclusive, which would let
+    the value through unchecked under load."""
+
+
 @dataclass(frozen=True)
 class Rows:
     columns: list[str]
@@ -111,7 +117,7 @@ class Executor:
         if login is None:
             raise ExecutionFailed
         if not self._slots.acquire(timeout=_WAIT_FOR_CONNECTION):
-            raise ExecutionFailed
+            raise ExecutionBusy
         try:
             with self._connect(login) as conn:
                 conn.read_only = True  # the first statement opens `BEGIN READ ONLY`

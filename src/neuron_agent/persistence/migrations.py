@@ -319,7 +319,7 @@ CREATE UNLOGGED TABLE IF NOT EXISTS neuron_rate_buckets (
 ) WITH (fillfactor = 70, autovacuum_vacuum_scale_factor = 0.02)
 """,
     ),
-    # Serves the delete of idle buckets (opportunistic and the retention job).
+    # Served the delete of idle buckets until migration 38 dropped it.
     Migration(
         version=11,
         name="rate_buckets_refilled_idx",
@@ -757,6 +757,16 @@ REVOKE ALL ON FUNCTION {SEARCH_TEXT_SIGNATURE} FROM PUBLIC
         concurrent=True,
         index="knowledge.bases_owner_idx",
         feature="knowledge",
+    ),
+    # Contract step (DB-06): with `refilled_at` indexed, no bucket update was HOT, though the
+    # table keeps fillfactor 70 for it. Every release deletes idle buckets correctly without
+    # the index: the inline sweep stops at its batch limit and the retention job runs daily.
+    Migration(
+        version=38,
+        name="drop_rate_buckets_refilled_idx",
+        sql="DROP INDEX CONCURRENTLY IF EXISTS neuron_rate_buckets_refilled_idx",
+        concurrent=True,
+        contract_release="1.4.0",
     ),
 )
 # The schema migration 17 creates, and the extension it needs.
