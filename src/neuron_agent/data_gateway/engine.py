@@ -326,7 +326,8 @@ class OpenAICompatible:
     A call holds a worker thread, so retries share one deadline, `timeout` from the start: each
     attempt gets only the time left (httpx applies it per phase, so one slow attempt can overrun
     it somewhat). Rate limits, server errors and lost connections are retried with backoff only
-    while another attempt still fits before the deadline; anything else fails at once."""
+    while another attempt still fits before the deadline; anything else fails at once.
+    `reasoning_off` asks the model not to reason first (DG-02.17)."""
 
     def __init__(
         self,
@@ -335,6 +336,7 @@ class OpenAICompatible:
         model: str,
         api_key: str,
         timeout: float,
+        reasoning_off: bool = False,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -342,6 +344,9 @@ class OpenAICompatible:
 
         self._client = OpenAI(base_url=base_url, api_key=api_key, timeout=timeout, max_retries=0)
         self._model, self._timeout = model, timeout
+        self._extra = (
+            {"chat_template_kwargs": {"enable_thinking": False}} if reasoning_off else None
+        )
         self._sleep, self._clock = sleep, clock
 
     def _deadline(self, budget: _Budget | None) -> float:
@@ -380,6 +385,7 @@ class OpenAICompatible:
                     temperature=0,
                     max_tokens=4000,
                     messages=[{"role": "user", "content": prompt}],
+                    extra_body=self._extra,
                 )
             # A timed-out attempt (APITimeoutError is an APIConnectionError) used the time left,
             # so the deadline check below re-raises it.

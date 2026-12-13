@@ -1,0 +1,537 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-9.json",
+  "summary": {
+    "cases": 12,
+    "passed": 3,
+    "rate": 0.25,
+    "wilson_95": [
+      0.0889,
+      0.5323
+    ]
+  },
+  "cases": [
+    {
+      "id": "L01",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.complaint_count",
+            "products.product_name",
+            "regions.region_name",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The Fern desk took 105 complaints in 2025. According to the Acme Routing Guide, the Fern desk takes every mortgage complaint from the East region. The data shows 105 mortgage complaints were received from the East region in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "L02",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "According to the Acme Routing Guide, Project Wren examined every student loan complaint received from 1 May to 30 June 2025 (both days included). The document does not state a total count, and a query to the Acme complaints data source for that period timed out. The exact number is therefore not available from the provided sources.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "L03",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents available to me only state the Quarry panel's timeliness goal: a timely response rate of at least 99.5% on credit card complaints submitted on the web. They do not contain any 2025 performance data (actual timely response rate, complaint volumes, or whether the goal was met). If you have a dataset with 2025 complaint and response records for the Quarry panel, I can query it to determine whether the 99.5% threshold was achieved.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "L04",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The Acme Routing Guide describes the Sparrow team's routing rules \u2014 it takes complaints from the West region tagged only as coming from an older American and not also as coming from a servicemember \u2014 but it does not contain any complaint volume numbers for 2025 or any year. No passage in the knowledge base states how many complaints the Sparrow team took in 2025.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "L05",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The transfer redress count for 2025 is not available in the knowledge documents. The Acme Routing Guide defines what it is (the number of money transfer, virtual currency, or money service complaints received in a year and closed with monetary relief), but does not provide the actual count for 2025. I queried the Acme complaints data source, which indicates the metric exists as 'responses.monetary_relief_count', but requires clarification on the exact query. The documents contain the definition but not the 2025 figure.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "needs_clarification",
+          "ambiguous_term"
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "L06",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.submitted_via",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Yes, the phone review was triggered for 2025. The Acme Routing Guide states the phone review is triggered when more than 100 complaints in a year were submitted by phone. The 2025 data shows 152 phone complaints, which exceeds the threshold.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "L07",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "I couldn't retrieve the complaint count for the Dune desk in 2025 because the data queries timed out. According to the Acme Routing Guide, the Dune desk takes every complaint from Arizona and every complaint from New Mexico. However, the data service (Acme complaints source) did not respond successfully when I tried to query complaints from those states.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "L08",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name",
+            "complaints.date_received",
+            "complaints.complaint_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The thin months on the mortgage desk in 2025 were February and August. A thin month is defined as a calendar month with fewer than 16 mortgage complaints received. In 2025, February had 15 complaints and August had 14 complaints, both below the 16-complaint threshold.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "L09",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask",
+        "data_search_semantics"
+      ],
+      "answer": "The Kingfisher unit is defined in your Acme Routing Guide as taking every vehicle loan or lease complaint from the Central region. However, the Acme complaints data source does not contain a 'Kingfisher unit' field or any certified term for units/teams. The data source only provides a 1% sample of CFPB consumer complaints for 2025, and its searchable terms don't include routing units like Kingfisher. To answer how many complaints the Kingfisher unit took in 2025, you would need data that includes unit/team assignments, which this sample doesn't have.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "L10",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents I have access to define the Slate desk's late-reply allowance as 3 credit card complaints from the East region per year that did not get a timely response, but they do not contain any actual complaint data for 2025. To answer whether the Slate desk stayed within its allowance in 2025, I would need access to complaint records showing how many East region credit card complaints the Slate desk handled in 2025 and how many of those did not receive a timely response. This data is not in the Acme Routing Guide or any other knowledge base I can search.",
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "L11",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "The Acme Routing Guide defines a second-tier company as one with at least 250 and fewer than 500 complaints in a year. I need to query the Acme complaints data to find which companies met this threshold in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested",
+        "data_query_declined"
+      ]
+    },
+    {
+      "id": "L12",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Routing Guide"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "I cannot provide the exact number of complaints the Moor desk handled in 2025 because the data queries timed out. The routing guide defines the Moor desk as taking every payday loan, title loan, personal loan, or advance loan complaint submitted on the web, but I was unable to query the complaints dataset to count these specific complaints.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    }
+  ]
+}

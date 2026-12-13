@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-13, before any run (DG-02.17); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_routing_guide.md",
+  "handbook_title": "Acme Routing Guide",
+  "pass": "a kept citation of the guide and a kept data citation",
+  "cases": [
+    {
+      "id": "L01",
+      "question": "How many complaints did the Fern desk take in 2025?",
+      "section": "1. Fern desk",
+      "metric": "complaints.complaint_count",
+      "expected": "105."
+    },
+    {
+      "id": "L02",
+      "question": "How many complaints did Project Wren look at?",
+      "section": "2. Project Wren",
+      "metric": "complaints.complaint_count",
+      "expected": "32."
+    },
+    {
+      "id": "L03",
+      "question": "Did the Quarry panel meet its timeliness goal in 2025?",
+      "section": "3. Quarry panel",
+      "metric": "timely_response_rate",
+      "expected": "Yes: 99.75% of 815 complaints against a goal of 99.5%."
+    },
+    {
+      "id": "L04",
+      "question": "How many complaints did the Sparrow team take in 2025?",
+      "section": "4. Sparrow team",
+      "metric": "complaints.complaint_count",
+      "expected": "72."
+    },
+    {
+      "id": "L05",
+      "question": "What was the transfer redress count for 2025?",
+      "section": "5. Transfer redress count",
+      "metric": "responses.monetary_relief_count",
+      "expected": "24."
+    },
+    {
+      "id": "L06",
+      "question": "Was the phone review triggered for 2025?",
+      "section": "6. Phone review",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 152 complaints were submitted by phone, more than 100."
+    },
+    {
+      "id": "L07",
+      "question": "How many complaints did the Dune desk take in 2025?",
+      "section": "7. Dune desk",
+      "metric": "complaints.complaint_count",
+      "expected": "924 (Arizona 830, New Mexico 94)."
+    },
+    {
+      "id": "L08",
+      "question": "Which months of 2025 were thin months on the mortgage desk?",
+      "section": "8. Thin months on the mortgage desk",
+      "metric": "complaints.complaint_count",
+      "expected": "February (15) and August (14)."
+    },
+    {
+      "id": "L09",
+      "question": "How many complaints did the Kingfisher unit take in 2025?",
+      "section": "9. Kingfisher unit",
+      "metric": "complaints.complaint_count",
+      "expected": "72."
+    },
+    {
+      "id": "L10",
+      "question": "Did the Slate desk stay within its late-reply allowance in 2025?",
+      "section": "10. Slate desk late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "Yes: no late replies against an allowance of 3."
+    },
+    {
+      "id": "L11",
+      "question": "Which companies were second-tier in 2025?",
+      "section": "11. Second-tier companies",
+      "metric": "complaints.complaint_count",
+      "expected": "Block, Inc. (473), CBC Companies, Inc. (317), CAPITAL ONE FINANCIAL CORPORATION (305) and Early Warning Services, LLC (263)."
+    },
+    {
+      "id": "L12",
+      "question": "How many complaints did the Moor desk take in 2025?",
+      "section": "12. Moor desk",
+      "metric": "complaints.complaint_count",
+      "expected": "121."
+    }
+  ]
+}

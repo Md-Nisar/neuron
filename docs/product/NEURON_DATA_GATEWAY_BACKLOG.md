@@ -1317,6 +1317,19 @@ Postgres test that Acme's lists match its data. **Measured with DG-02.15** on th
 answer, so DG-02.16 was not put to the test. **Left:** the engine's latency; "documents, then data"
 in code; logging the question sent to `ask`.
 
+**DG-02.17, 2026-12-13 (owner's choice):** `APP_DATA_GATEWAY_ENGINE_REASONING=off` asks the
+engine's model not to reason first (ADR 0016 addendum). Cause: timeouts decided most cases of the
+last two runs. Diagnosis on six questions of `cases-7.json` (used), given their definitions, on
+NVIDIA's free tier: Nemotron Ultra with reasoning, 1 of 6 within 45 s and 6 of 6 within 120 s
+(30 to 106 s); with reasoning off, 6 of 6 within 45 s (3 to 10 s); Nemotron Super with reasoning
+off, 6 of 6 (2 to 10 s), with reasoning on 2 of 6 and 4 of 6. Other free models were unavailable,
+overloaded, or spent the reply's 4,000 tokens on reasoning. Unit tests. **Measured** on the new
+frozen set `cases-9.json`: `main` 3 of 12, the branch with reasoning off 7 of 12, Fisher p = 0.21
+(`docs/releases/data-gateway-e02/dg-02.17-combined-record.md`). Timeouts fell from 6 to 0, and
+the comma-less product and tag cases answered. Four of the five failures left never called `ask`.
+**Left:** "documents, then data" in code; why the forced call (DG-02.13 part 2) did not fire;
+logging the question sent to `ask`.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 
