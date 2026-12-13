@@ -491,3 +491,16 @@ the gateway decides on the request again, so nothing is widened; a tool call mak
 gateway requests. The cost: a source the user named but may not use is answered from their only
 one, and the user learns of it only through the model and the citation's `source_id` (security
 review). Only the used id and the refused id's length are logged.
+
+*Addendum (2026-12-13, DG-02.15, owner's choice):* the system prompt (version 10) now tells the
+agent that when a passage it found defines a name the user used (a desk, team, panel or group), it
+asks `data_ask` about what the passage says the name covers, in the passage's words, says in its
+answer which definition it used, and keeps the user's words when no passage defines the name. The
+data does not know the documents' names: asked about "the Juniper desk", the gateway answered
+`ambiguous_term`; asked about the handbook's definition of it, it gave the right count. This is the
+rewriting DG-02.08 guards against, directed where DG-02.10 already relaxed the check on the user's
+words, so no code catches a wrong rewrite. Accepted (security review): a wrong, stale or injected
+passage can now steer the question's categories, region or period, giving a misleading figure; it
+cannot widen access, since `user_message` and `passages_found` come from code, the gateway checks
+every value, and the SQL runs read-only under the caller's role. The answer shows the definition
+and the SQL, so the user can see it.

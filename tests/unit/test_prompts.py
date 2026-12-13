@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (9, "ae6af22123a1345afa15bd8056eb7fe6234d29d3948f06928761fcee10eeaf3f")
+_PINNED = (10, "ca8bdbfb895536f5532d3d9303755e1c72ec347b14ed5014289180c6f5ec0c59")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:
@@ -47,6 +47,19 @@ def test_the_prompt_asks_to_pass_the_users_own_words_to_data_ask() -> None:
     assert "Give `data_ask` the user's question in their own words" in prompt
     # Version 9 (DG-02.09, #783): a found passage may give the period or group to ask about.
     assert "do not add a filter, period, value or measure that neither the user nor a" in prompt
+
+
+def test_the_prompt_asks_to_put_a_documents_name_into_its_definition_for_data_ask() -> None:
+    # Version 10 (DG-02.15): in DG-02.13's run the agent asked the data about "the Juniper desk"
+    # and got `ambiguous_term`; asked about the passage's definition (debt or credit management
+    # complaints from the East region), the gateway answered 20, the expected count.
+    prompt = load_prompt("system/main.md")
+    assert "When a passage you found defines a name the user used" in prompt
+    assert "ask `data_ask` about what the passage says it covers" in prompt
+    assert "the data does not know the documents' names" in prompt
+    # From the security review: the definition used is shown, and none is invented.
+    assert "say in your answer which definition you used" in prompt
+    assert "If no passage defines the name, keep the user's words." in prompt
 
 
 def test_the_prompt_asks_to_query_the_data_for_a_figure_a_passage_needs() -> None:
