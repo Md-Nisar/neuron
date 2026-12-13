@@ -31,7 +31,7 @@ from pydantic import SecretStr
 from referencing import Registry
 
 from neuron_agent.errors.base import ValidationAppError
-from neuron_agent.security.egress import LimitedTransport
+from neuron_agent.security.egress import CookielessClient, LimitedTransport
 from neuron_agent.security.input_policy import audit_tool_name, validate_safe_url
 from neuron_agent.tools.mcp.config import McpConfig, McpServerConfig, McpToolConfig
 from neuron_agent.tools.mcp.pins import FetchedTool, check_pins
@@ -73,7 +73,7 @@ def _http_client(
     if public_only:
         validate_safe_url(url)
     headers = {"Authorization": f"Bearer {token.get_secret_value()}"} if token else None
-    return httpx2.AsyncClient(
+    return CookielessClient(
         headers=headers,
         timeout=httpx2.Timeout(timeout),
         transport=_LimitedTransport(max_response_bytes, public_only=public_only),

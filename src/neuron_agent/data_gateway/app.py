@@ -99,7 +99,11 @@ def _limit(
 ) -> float | None:
     """The time the request's model calls may take, from the caller's wait (DG-10). A missing
     or unreadable header leaves the engine's own timeout; a short one still allows one second."""
-    if deadline_ms is None or not deadline_ms.isdigit() or len(deadline_ms) > 9:
+    if (
+        deadline_ms is None
+        or not (deadline_ms.isascii() and deadline_ms.isdecimal())
+        or len(deadline_ms) > 9
+    ):
         return None
     seconds = min(int(deadline_ms) / 1000, _MAX_DEADLINE_SECONDS)
     return max(seconds - _DEADLINE_MARGIN_SECONDS, 1.0)

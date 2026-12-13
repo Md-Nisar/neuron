@@ -252,6 +252,20 @@ class SingleOriginTransport(LimitedTransport):
         return await super().handle_async_request(request)
 
 
+class CookielessClient(httpx2.AsyncClient):
+    """A client that keeps no cookie: a kept client serves every user, so a `Set-Cookie` from
+    one call must not ride on the next caller's request. Each read of `cookies` is a new, empty
+    jar, so the one a response is stored into is dropped."""
+
+    @property
+    def cookies(self) -> httpx2.Cookies:
+        return httpx2.Cookies()
+
+    @cookies.setter
+    def cookies(self, cookies: object) -> None:
+        pass
+
+
 class OriginClient:
     """One kept-alive client for the one private origin (DG-09): a data call reuses the
     connection and the TLS contexts instead of building them per call. Every request still goes
@@ -266,7 +280,7 @@ class OriginClient:
     def _current(self) -> httpx2.AsyncClient:
         loop = asyncio.get_running_loop()
         if self._client is None or self._loop is not loop:
-            self._client = httpx2.AsyncClient(
+            self._client = CookielessClient(
                 transport=SingleOriginTransport(self._origin, self._limit),
                 timeout=httpx2.Timeout(self._timeout),
                 follow_redirects=False,

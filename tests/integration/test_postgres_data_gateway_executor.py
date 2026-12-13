@@ -294,7 +294,9 @@ def test_a_logins_connection_is_kept_for_its_next_statement(
         return connect(login)
 
     monkeypatch.setattr(executor, "_connect", counted)
-    for _ in range(3):
+    # Past psycopg's prepare threshold (5): `DISCARD ALL` drops the server's prepared
+    # statements, so the client's cache must forget them too or a later run fails.
+    for _ in range(8):
         assert _counts(executor, "acme_mortgage_lead")
     _counts(executor, "acme_complaints_lead_east")  # another login: its own connection
     assert len(connects) == 2

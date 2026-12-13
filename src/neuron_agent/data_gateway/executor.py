@@ -118,7 +118,7 @@ class Executor:
                 raise psycopg.OperationalError("connection lost")
             conn.rollback()
             conn.autocommit = True
-            conn.execute("DISCARD ALL")
+            conn.execute("DISCARD ALL", prepare=False)
             conn.autocommit = False
         except psycopg.Error:
             with contextlib.suppress(psycopg.Error):

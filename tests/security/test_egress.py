@@ -316,3 +316,21 @@ async def test_the_final_url_keeps_no_userinfo_or_fragment(dns: _FakeDns) -> Non
     backend = _TlsFreeBackend([_redirect("https://user:secret@b.example.com/page#top"), _OK])
     fetched = await _fetch("https://a.example.com/", backend)
     assert fetched.url == "https://b.example.com/page"
+
+
+async def test_a_kept_client_never_sends_back_a_cookie() -> None:
+    """A kept client serves every user: one caller's `Set-Cookie` must not reach the next."""
+    from neuron_agent.security.egress import CookielessClient
+
+    sent: list[str | None] = []
+
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.headers.get("cookie"))
+        return httpx2.Response(200, headers={"set-cookie": f"session=user-{len(sent)}; Path=/"})
+
+    async with CookielessClient(transport=httpx2.MockTransport(reply)) as client:
+        for _ in range(3):
+            await client.get("https://gateway.internal/v1/x")
+        client.cookies = {"session": "forced"}
+        await client.get("https://gateway.internal/v1/x")
+    assert sent == [None] * 4

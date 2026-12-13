@@ -209,6 +209,8 @@ def test_a_longer_wait_leaves_the_engines_own_timeout() -> None:
         ("-5", None),
         ("1e3", None),
         ("1234567890", None),
+        ("6\u00b2", None),  # a digit `int` cannot read
+        ("\u0661\u0662", None),  # Arabic-Indic digits
     ],
 )
 def test_the_deadline_header_is_read_strictly(header: str | None, limit: float | None) -> None:

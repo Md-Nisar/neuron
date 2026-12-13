@@ -25,7 +25,7 @@ def _text(values: list[float]) -> str:
 def test_binary_and_text_store_the_same_vector() -> None:
     if not _DSN:
         pytest.skip("APP_TEST_POSTGRES_DSN is not set")
-    rng = random.Random(7)
+    rng = random.Random(7)  # noqa: S311 - reproducible test vectors, not secrets
     # float32, as the ingester keeps each vector (`embed_passages`).
     vectors = [list(array("f", [rng.uniform(-1, 1) for _ in range(1024)])) for _ in range(200)]
     vectors.append(list(array("f", [0.0, 1e-8, -1e-8, 65504.0, -65504.0, 0.333333])))
@@ -47,7 +47,8 @@ def test_binary_and_text_store_the_same_vector() -> None:
 
 
 def test_the_binary_form_is_a_tenth_of_the_text() -> None:
-    values = [random.Random(1).uniform(-1, 1) for _ in range(1024)]
+    rng = random.Random(1)  # noqa: S311 - reproducible test vectors, not secrets
+    values = [rng.uniform(-1, 1) for _ in range(1024)]
     binary = _HalfVectorDumper(HalfVector).dump(HalfVector(values))
     assert binary[:4] == struct.pack(">hh", 1024, 0)
     assert len(binary) == 4 + 2 * 1024

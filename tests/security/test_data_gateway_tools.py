@@ -658,18 +658,21 @@ def test_the_model_cannot_set_the_user_message() -> None:
 
 
 @pytest.fixture
-def recording_gateway() -> Iterator[tuple[str, list[tuple[int, str | None]]]]:
+def recording_gateway() -> Iterator[tuple[str, list[tuple[int, str | None, str | None]]]]:
     from starlette.applications import Starlette
     from starlette.requests import Request
     from starlette.responses import JSONResponse, Response
     from starlette.routing import Route
 
-    seen: list[tuple[int, str | None]] = []
+    seen: list[tuple[int, str | None, str | None]] = []
 
     def sources(request: Request) -> Response:
         assert request.client is not None
-        seen.append((request.client.port, request.headers.get("neuron-deadline-ms")))
-        return JSONResponse({"sources": []})
+        headers = request.headers
+        seen.append((request.client.port, headers.get("neuron-deadline-ms"), headers.get("cookie")))
+        response = JSONResponse({"sources": []})
+        response.set_cookie("affinity", f"caller-{len(seen)}")
+        return response
 
     app = Starlette(routes=[Route("/v1/list_sources", sources, methods=["POST"])])
     with serve(app) as url:
@@ -677,9 +680,10 @@ def recording_gateway() -> Iterator[tuple[str, list[tuple[int, str | None]]]]:
 
 
 async def test_data_calls_reuse_one_connection_and_send_the_agents_wait(
-    recording_gateway: tuple[str, list[tuple[int, str | None]]],
+    recording_gateway: tuple[str, list[tuple[int, str | None, str | None]]],
 ) -> None:
-    """DG-09: one kept-alive client per gateway; DG-10: the gateway learns the agent's wait."""
+    """DG-09: one kept-alive client per gateway; DG-10: the gateway learns the agent's wait.
+    The kept client serves every user, so a cookie the gateway set is never sent back."""
     url, seen = recording_gateway
     (tool,) = [
         s.tool
@@ -695,5 +699,6 @@ async def test_data_calls_reuse_one_connection_and_send_the_agents_wait(
                 "type": "tool_call",
             }
         )
-    assert [deadline for _, deadline in seen] == ["45000"] * 3
-    assert len({port for port, _ in seen}) == 1  # the same connection each time
+    assert [deadline for _, deadline, _ in seen] == ["45000"] * 3
+    assert len({port for port, _, _ in seen}) == 1  # the same connection each time
+    assert [cookie for _, _, cookie in seen] == [None] * 3
