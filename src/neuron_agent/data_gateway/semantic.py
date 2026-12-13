@@ -27,7 +27,7 @@ import stat
 import threading
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
@@ -44,6 +44,11 @@ _MAX_BYTES = 1024 * 1024
 _RELOAD_CHECK_SECONDS = 5.0
 _WORD = re.compile(r"[a-z0-9]+")
 _COLUMN = re.compile(r"[a-z_][a-z0-9_]{0,62}")
+MAX_STORED_VALUES = 50  # per field: a longer list is not a short category
+MAX_STORED_CHARS = 20_000  # every listed value of the model, in every engine prompt
+_STORED = re.compile(
+    r"[\w.,;:&'()/+-](?:[\w .,;:&'()/+-]{0,98}[\w.,;:&'()/+-])?"
+)  # a stored value the engine prompt may quote
 
 log = structlog.get_logger(__name__)
 
@@ -59,6 +64,9 @@ class Term:
     kind: Literal["metric", "dimension", "entity"]
     definition: str
     synonyms: tuple[str, ...]
+    # DG-02.16: every value a short category field stores, as the data owner lists them, so the
+    # engine can match a name written differently (case, commas) to the one stored value.
+    values: tuple[str, ...] = ()
 
     def score(self, words: set[str]) -> int:
         name = set(_WORD.findall(self.name.lower().replace("_", " ")))
@@ -229,6 +237,14 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
     unknown = certified - set(terms)
     if unknown:
         raise InvalidModel(f"certified term not in the model: {_name(min(unknown))}")
+    for term_id, values in _stored_values(model).items():
+        field = fields_by_id.get(term_id)
+        tag = catalog.tables[parts[field.dataset].table][field.column].tag if field else None
+        if term_id not in certified or field is None or field.datatype != "String":
+            raise InvalidModel(f"stored values for {_name(term_id)}: not a certified text field")
+        if tag is not Tag.CATEGORY:
+            raise InvalidModel(f"stored values for {_name(term_id)}: not a category")
+        terms[term_id] = replace(terms[term_id], values=values)
     for term_id in sorted(certified & set(fields_by_id)):
         # A text value is checked against the caller's rows only in a category column.
         field = fields_by_id[term_id]
@@ -261,6 +277,30 @@ def _check_field(dataset: str, field: dict[str, Any], columns: Mapping[str, Colu
         raise InvalidModel(f"field {_name(dataset)}.{_name(field['name'])} is not a column")
     if column.tag in {Tag.PII, Tag.FREE_TEXT}:
         raise InvalidModel(f"field {_name(dataset)}.{_name(field['name'])} is {column.tag}")
+
+
+def _stored_values(model: dict[str, Any]) -> dict[str, tuple[str, ...]]:
+    """The neuron extension's `stored_values`: certified field id -> every value it stores."""
+    entries = [
+        e for e in model.get("nonportable_extensions", []) if e.get("vendor_name") == "neuron"
+    ]
+    listed = entries[0].get("data", {}).get("stored_values", {}) if entries else {}
+    if not isinstance(listed, dict):
+        raise InvalidModel("stored_values must map field ids to lists of values")
+    found: dict[str, tuple[str, ...]] = {}
+    for term_id, values in listed.items():
+        if not (
+            isinstance(term_id, str)
+            and isinstance(values, list)
+            and 0 < len(values) <= MAX_STORED_VALUES
+            and all(isinstance(v, str) and _STORED.fullmatch(v) for v in values)
+            and len(set(values)) == len(values)
+        ):
+            raise InvalidModel(f"stored values for {_name(str(term_id))}: not short plain text")
+        found[term_id] = tuple(values)
+    if sum(len(v) for values in found.values() for v in values) > MAX_STORED_CHARS:
+        raise InvalidModel("stored values: too long in all")
+    return found
 
 
 def _certified_names(model: dict[str, Any]) -> set[str]:

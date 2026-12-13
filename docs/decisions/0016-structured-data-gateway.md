@@ -491,3 +491,32 @@ the gateway decides on the request again, so nothing is widened; a tool call mak
 gateway requests. The cost: a source the user named but may not use is answered from their only
 one, and the user learns of it only through the model and the citation's `source_id` (security
 review). Only the used id and the refused id's length are logged.
+
+*Addendum (2026-12-13, DG-02.15, owner's choice):* the system prompt (version 10) now tells the
+agent that when a passage it found defines a name the user used (a desk, team, panel or group), it
+asks `data_ask` about what the passage says the name covers, in the passage's words, says in its
+answer which definition it used, and keeps the user's words when no passage defines the name. The
+data does not know the documents' names: asked about "the Juniper desk", the gateway answered
+`ambiguous_term`; asked about the handbook's definition of it, it gave the right count. This is the
+rewriting DG-02.08 guards against, directed where DG-02.10 already relaxed the check on the user's
+words, so no code catches a wrong rewrite. Accepted (security review): a wrong, stale or injected
+passage can now steer the question's categories, region or period, giving a misleading figure; it
+cannot widen access, since `user_message` and `passages_found` come from code, the gateway checks
+every value, and the SQL runs read-only under the caller's role. The answer shows the definition
+and the SQL, so the user can see it.
+
+*Addendum (2026-12-13, DG-02.16, owner's choice):* the data owner may list, in the semantic
+model's neuron extension (`stored_values`), every value of a short certified category field, and
+the baseline engine's prompt shows each list beside its term (engine version 2). The engine
+otherwise saw no stored names: asked about "money transfer, virtual currency or money service"
+complaints, it asked back whether that meant one product or three, though the data stores one.
+The owner chose a listed set over reading the values live per request under the caller's role,
+which would add a database read per category column to every question. So every caller's prompt
+gets the same lists, and the engine model's provider receives them: listing a value discloses its
+name to every role (security review). The value check still looks each named value up under the
+caller's role, and a literal in a position it does not check can appear in the SQL a caller sees,
+which is accepted on the same ground. The loader accepts only certified text fields on `category`
+columns, at most 50 short plain-text values each, 20,000 characters in all; Acme's lists are
+checked against its data in a Postgres test. Measured with DG-02.15 on a new frozen set: 2 of 12 on
+`main`, 3 of 12 with both changes (p = 1.0), with the engine's timeouts deciding most cases; no
+effect is shown (`docs/releases/data-gateway-e02/dg-02.15-16-combined-record.md`).

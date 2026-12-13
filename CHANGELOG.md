@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+The data gateway's engine now sees every stored value of a short category, such as the 11 product names and the 4 regions, where the data owner lists them in the semantic model's `stored_values` (DG-02.16). A name written differently, such as "money transfer, virtual currency or money service", now maps to the one stored value instead of being asked back. The baseline engine's version is now 2. Upgrade note: the lists are shown to every caller's engine prompt and sent to the engine's model provider, so list only values every role may see; a source without `stored_values` behaves as before.
+
+System prompt version 10 (DG-02.15): when a passage defines a name the user used, such as a desk or a panel, the agent asks the data about what the passage says it covers, not the name, which the data does not know, and says which definition it used. If no passage defines the name, it keeps the user's words. In a diagnosis on DG-02.13's cases, the gateway asked back on "the Juniper desk" but gave the expected count for the handbook's definition of it.
+
 When the agent gives a data tool a `source_id` the user cannot use and the user has exactly one data source, the tool now asks that source instead of refusing, and tells the model so (DG-02.14). In DG-02.13's run, two cases failed after the model guessed a source id. With no source or several, the refusal still lists the user's sources.
 
 The agent no longer treats a failed data call as having asked the data (DG-02.13). After a knowledge search, DG-02.09's request to query the data now also follows a data call that failed, up to two failed calls in a run. When the model declines that request and its answer says the documents do not have the figure, it is made to call `data_ask` or `data_query_metric` once; if it still does not, or the extra call fails, its first answer stands. Measured on a new held-out set: 5 of 12 on both `main` and the branch (`docs/releases/data-gateway-e02/dg-02.13-combined-record.md`).

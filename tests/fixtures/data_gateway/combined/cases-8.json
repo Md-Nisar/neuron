@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-13, before any run (DG-02.15 and DG-02.16); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_desk_directory.md",
+  "handbook_title": "Acme Desk Directory",
+  "pass": "a kept citation of the directory and a kept data citation",
+  "cases": [
+    {
+      "id": "K01",
+      "question": "How many complaints did the Willow desk take in 2025?",
+      "section": "1. Willow desk",
+      "metric": "complaints.complaint_count",
+      "expected": "6,789."
+    },
+    {
+      "id": "K02",
+      "question": "How many complaints did Project Plover look at?",
+      "section": "2. Project Plover",
+      "metric": "complaints.complaint_count",
+      "expected": "28."
+    },
+    {
+      "id": "K03",
+      "question": "Did the Tidewater panel meet its timeliness goal in 2025?",
+      "section": "3. Tidewater panel",
+      "metric": "timely_response_rate",
+      "expected": "Yes: 100.00% of 12 complaints against a goal of 98.0%."
+    },
+    {
+      "id": "K04",
+      "question": "How many complaints did the Cedar team take in 2025?",
+      "section": "4. Cedar team",
+      "metric": "complaints.complaint_count",
+      "expected": "382."
+    },
+    {
+      "id": "K05",
+      "question": "How many complaints did the Ember Line take in 2025?",
+      "section": "5. Ember Line",
+      "metric": "responses.monetary_relief_count",
+      "expected": "116."
+    },
+    {
+      "id": "K06",
+      "question": "Was the postal review triggered for 2025?",
+      "section": "6. Postal review",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 73 complaints were submitted by postal mail, more than 50."
+    },
+    {
+      "id": "K07",
+      "question": "How many complaints did the Granary desk take in 2025?",
+      "section": "7. Granary desk",
+      "metric": "complaints.complaint_count",
+      "expected": "53."
+    },
+    {
+      "id": "K08",
+      "question": "Which months of 2025 were crowded months on the vehicle loan desk?",
+      "section": "8. Crowded months on the vehicle loan desk",
+      "metric": "complaints.complaint_count",
+      "expected": "August (23) and December (20)."
+    },
+    {
+      "id": "K09",
+      "question": "How many complaints did the Harrier unit take in 2025?",
+      "section": "9. Harrier unit",
+      "metric": "complaints.complaint_count",
+      "expected": "29."
+    },
+    {
+      "id": "K10",
+      "question": "Did the Copper desk stay within its late-reply allowance in 2025?",
+      "section": "10. Copper desk late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "Yes: 1 late reply against an allowance of 2."
+    },
+    {
+      "id": "K11",
+      "question": "Which product lines were small product lines in 2025?",
+      "section": "11. Small product lines",
+      "metric": "complaints.complaint_count",
+      "expected": "Debt or credit management (46), Prepaid card (69) and Payday loan, title loan, personal loan, or advance loan (125)."
+    },
+    {
+      "id": "K12",
+      "question": "How many complaints did the Meridian desk take in 2025?",
+      "section": "12. Meridian desk",
+      "metric": "complaints.complaint_count",
+      "expected": "14."
+    }
+  ]
+}

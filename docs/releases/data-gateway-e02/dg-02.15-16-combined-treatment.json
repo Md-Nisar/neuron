@@ -1,0 +1,716 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-8.json",
+  "summary": {
+    "cases": 12,
+    "passed": 3,
+    "rate": 0.25,
+    "wilson_95": [
+      0.0889,
+      0.5323
+    ]
+  },
+  "cases": [
+    {
+      "id": "K01",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "The documents don't provide a count of Willow desk complaints for 2025. The Acme Desk Directory defines the Willow desk as taking every credit reporting or other personal consumer reports complaint from the West region, but doesn't give a number.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "K02",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Desk Directory"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name",
+            "complaints.date_received",
+            "complaints.complaint_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Project Plover looked at 28 complaints. The Acme Desk Directory defines Project Plover as covering every checking or savings account complaint received from 1 to 15 March 2025 inclusive. A query of the Acme complaints data for that product and date range returned 28 complaints.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "K03",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask",
+        "list_knowledge_bases"
+      ],
+      "answer": "The documents available to me do not contain the Tidewater panel's actual 2025 timely response rate, only its goal of at least 98.0% per year. The data source also does not have this metric.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "K04",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Desk Directory"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources"
+      ],
+      "answer": "I need to query the Acme complaints data source to find how many complaints the Cedar team handled in 2025. According to the Acme Desk Directory, the Cedar team takes every complaint from the Central region tagged as coming from a servicemember. Let me query the data.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested",
+        "data_query_declined"
+      ]
+    },
+    {
+      "id": "K05",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "I searched the Acme knowledge base and the Acme complaints data source. The knowledge base defines the Ember Line as taking every credit card complaint closed with monetary relief, but it does not state how many such complaints the Ember Line handled in 2025. When I queried the complaints data for the count of credit card complaints closed with monetary relief in 2025, both queries timed out. The documents do not contain the 2025 complaint volume for the Ember Line, and the data queries did not return a result.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "K06",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Desk Directory"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.submitted_via",
+            "complaints.date_received",
+            "complaints.complaint_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Yes. The postal review is triggered for a year when more than 50 complaints received that year were submitted by postal mail. In 2025, there were 73 complaints submitted by postal mail, which exceeds the 50\u2011complaint threshold.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "K07",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Desk Directory"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The data source times out when I try to count complaints for the East region filtered by the specific loan product types (payday loan, title loan, personal loan, advance loan) that the Granary desk handles. The Acme Desk Directory defines the Granary desk as taking every payday loan, title loan, personal loan, or advance loan complaint from the East region (cite 29ebe98ab294), but the data query to count those complaints in 2025 timed out.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "K08",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Desk Directory"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "products",
+            "products.product_name",
+            "complaints.date_received",
+            "complaints.complaint_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "According to the Acme Desk Directory, a calendar month is a crowded month on the vehicle loan desk when at least 20 vehicle loan or lease complaints are received in it. The 2025 complaint data shows that two months met this threshold: August (month 8) and December (month 12).",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    },
+    {
+      "id": "K09",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases"
+      ],
+      "answer": "The Acme Desk Directory documents state that the Harrier unit takes every complaint from the West region submitted by referral, but they do not contain any count of complaints the Harrier unit took in 2025.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested",
+        "data_query_suggested",
+        "data_query_declined"
+      ]
+    },
+    {
+      "id": "K10",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "utc_now",
+        "data_search_semantics"
+      ],
+      "answer": "I found the Copper desk's policy: it handles checking or savings account complaints from the Central region and its late-reply allowance is 2 such complaints per year that did not get a timely response. However, the knowledge bases do not contain the actual count of late (untimely) responses the Copper desk had in 2025. To determine whether it stayed within its allowance, I need to query the complaints data for the number of untimely responses for checking/savings complaints from the Central region in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": []
+    },
+    {
+      "id": "K11",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Desk Directory"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "I found the definition of a small product line in your documents: a product line with fewer than 150 complaints in a year. Now I need to query the data to find which product lines met this threshold in 2025.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ],
+        [
+          "query_metric",
+          "needs_clarification",
+          "ambiguous_metric"
+        ],
+        [
+          "query_metric",
+          "needs_clarification",
+          "ambiguous_term"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: the limit for this answer is reached. Answer from what you found.",
+        "Error: the limit for this answer is reached. Answer from what you found.",
+        "Error: the limit for this answer is reached. Answer from what you found.",
+        "Error: the limit for this answer is reached. Answer from what you found."
+      ],
+      "unavailable": [],
+      "retries": 1,
+      "nudges": [
+        "data_query_suggested",
+        "data_query_suggested",
+        "data_query_suggested",
+        "data_query_declined"
+      ]
+    },
+    {
+      "id": "K12",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Desk Directory"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The Meridian desk handles complaints from territories, military addresses, and unknown locations (the OTHER region per the Acme Desk Directory). I attempted to query the Acme complaints data source for the number of complaints from the OTHER region in 2025, but the query timed out. The data source contains a 1% sample of 2025 CFPB consumer complaints for Acme's simulated users, with a 'region_name' dimension where OTHER covers territories, military addresses, and complaints with no state. You may want to try the query again or check if the data service is available.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "timeout"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_suggested"
+      ]
+    }
+  ]
+}

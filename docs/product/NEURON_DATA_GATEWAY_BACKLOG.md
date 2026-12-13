@@ -1293,6 +1293,30 @@ ids (ADR 0016 addendum). Cause: in DG-02.13's run J03 and J09 failed after a gue
 handbook's terms reaching the data (`no_answer`, `needs_clarification`); the "documents, then
 data" order in code.
 
+**DG-02.15, 2026-12-13 (owner's choice of fix):** diagnosis of DG-02.13's J01, J03 and J10 (used
+set) by calling `ask` directly with the live engine: asked with the handbook's name ("the Juniper
+desk"), the gateway answered `ambiguous_term`; asked with its definition, it gave the expected
+answers for J01 (20) and J03 (96.8%). The system prompt told the agent to pass the user's own
+words, so it sent the name. Two other causes found: the engine never sees the stored category
+names, so "money transfer, virtual currency or money service" (one category, with a comma the
+handbook omits) was asked back in J10; and single engine calls took 18 to 45 s against the 45 s
+budget, so 3 of 9 calls timed out. **Fixed here:** prompt version 10 tells the agent to ask about
+a found passage's definition instead of its name, say which definition it used, and keep the
+user's words when no passage defines it (ADR 0016 addendum). Unit test; measured live with
+DG-02.16 (below). **Left:** the stored category names in the engine's prompt; the engine's latency.
+
+**DG-02.16, 2026-12-13 (owner's choice of design):** the data owner lists each short category
+field's stored values in the semantic model (`stored_values`), and the engine's prompt shows them
+(engine version 2), so a name written differently maps to the one stored value; listed, not read
+live per request, by the owner's choice (ADR 0016 addendum). Cause: DG-02.15's diagnosis, where
+J10's "money transfer, virtual currency or money service" was asked back. Unit tests, and a
+Postgres test that Acme's lists match its data. **Measured with DG-02.15** on the new frozen set
+`cases-8.json`: `main` 2 of 12, the branch 3 of 12, Fisher p = 1.0, so no effect shown
+(`docs/releases/data-gateway-e02/dg-02.15-16-combined-record.md`). `ask` timed out 8 and 9 times;
+"not in the data" fell from 5 to 1, a sign only; no case with a comma-less category reached an
+answer, so DG-02.16 was not put to the test. **Left:** the engine's latency; "documents, then data"
+in code; logging the question sent to `ask`.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 
