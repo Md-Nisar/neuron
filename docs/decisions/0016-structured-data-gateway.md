@@ -481,3 +481,13 @@ queries the data; otherwise, or if an extra call fails, the first answer stands.
 model's own judgement, and retrieved text can push it, so this is not a control: at most it adds
 one model call restricted to the data tools, and the gateway still checks every query against the
 caller's role (security review).
+
+*Addendum (2026-12-13, DG-02.14, owner's choice):* when a data tool's `source_id` is not one the
+user may use (malformed, or refused `source_forbidden`) and the gateway lists exactly one source
+for them, the tool sends the same request once more with that source, and its reply opens with a
+fixed note naming the source used; with none or several, or if that source is refused too, the
+tool refuses with the ids as before. The id used comes from the caller's own `list_sources`, and
+the gateway decides on the request again, so nothing is widened; a tool call makes at most three
+gateway requests. The cost: a source the user named but may not use is answered from their only
+one, and the user learns of it only through the model and the citation's `source_id` (security
+review). Only the used id and the refused id's length are logged.

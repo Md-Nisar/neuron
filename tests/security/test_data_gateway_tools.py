@@ -191,13 +191,18 @@ async def test_arguments_the_gateway_would_refuse_are_refused_unsent() -> None:
         ("data_query_metric", {"metric": "complaint_count"}),
     ],
 )
-async def test_a_source_id_the_user_cannot_use_is_refused_with_the_ones_they_can(
+async def test_a_source_id_the_user_cannot_use_asks_their_only_source_instead(
     gateway_url: str, source_id: str, name: str, args: dict[str, Any]
 ) -> None:
-    # Seen live (DG-02.10): the model guessed a source id, was refused, and told the user the
-    # data service was unavailable.
+    # Seen live (DG-02.10, DG-02.13): the model guessed a source id, was refused, and told the
+    # user the data service was unavailable, or that the data had no answer.
     text = await _invoke(gateway_url, name, source_id=source_id, **args)
-    assert text == "Error: the user has no data source with that source_id. Their sources: acme."
+    assert text.startswith(
+        "Note: that source_id is not one of the user's data sources, so `acme`, their only "
+        "one, was asked instead.\nA reply from the data service."
+    )
+    _payload(text)  # the gateway's framed reply follows the note
+    assert source_id not in text
 
 
 def test_each_tool_offers_the_model_exactly_the_gateways_limits() -> None:
@@ -410,6 +415,58 @@ async def test_the_sources_named_in_a_refusal_are_identifiers_and_at_most_twenty
         "Error: the user has no data source with that source_id. Their sources: "
     )
     assert named == ", ".join(f"s{n:02}" for n in range(20)) + "."
+
+
+@pytest.fixture
+def one_source_gateway(request: pytest.FixtureRequest) -> Iterator[tuple[str, list[str]]]:
+    """A gateway listing `request.param` sources (`acme` alone by default) that refuses every
+    question."""
+    listed = getattr(request, "param", ["acme"])
+    from starlette.applications import Starlette
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse, Response
+    from starlette.routing import Route
+
+    asked: list[str] = []
+
+    async def forbidden(request: Request) -> Response:
+        asked.append((await request.json())["source_id"])
+        return JSONResponse({"status": "denied", "reason_code": "source_forbidden"})
+
+    def sources(_: Any) -> Response:
+        found = [
+            {"source_id": i, "title": "t", "description": "d", "capabilities": ["ask"]}
+            for i in listed
+        ]
+        return JSONResponse({"status": "ok", "sources": found})
+
+    app = Starlette(
+        routes=[
+            Route("/v1/ask", forbidden, methods=["POST"]),
+            Route("/v1/list_sources", sources, methods=["POST"]),
+        ]
+    )
+    with serve(app) as url:
+        yield url.removesuffix("/mcp"), asked
+
+
+async def test_the_only_source_refused_too_is_asked_once_then_refused(
+    one_source_gateway: tuple[str, list[str]],
+) -> None:
+    url, asked = one_source_gateway
+    text = await _invoke(url, "data_ask", source_id="nope", question="q")
+    assert text == "Error: the user has no data source with that source_id. Their sources: acme."
+    assert asked == ["nope", "acme"]
+
+
+@pytest.mark.parametrize("one_source_gateway", [["Not An Id", "acme"]], indirect=True)
+async def test_one_nameable_source_of_two_is_not_the_users_only_one(
+    one_source_gateway: tuple[str, list[str]],
+) -> None:
+    url, asked = one_source_gateway
+    text = await _invoke(url, "data_ask", source_id="nope", question="q")
+    assert text == "Error: the user has no data source with that source_id. Their sources: acme."
+    assert asked == ["nope"]
 
 
 def test_only_the_wiring_reaches_the_gateway_and_no_tool_module_imports_it() -> None:
