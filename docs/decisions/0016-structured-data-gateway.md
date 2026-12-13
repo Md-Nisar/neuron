@@ -517,4 +517,6 @@ name to every role (security review). The value check still looks each named val
 caller's role, and a literal in a position it does not check can appear in the SQL a caller sees,
 which is accepted on the same ground. The loader accepts only certified text fields on `category`
 columns, at most 50 short plain-text values each, 20,000 characters in all; Acme's lists are
-checked against its data in a Postgres test.
+checked against its data in a Postgres test. Measured with DG-02.15 on a new frozen set: 2 of 12 on
+`main`, 3 of 12 with both changes (p = 1.0), with the engine's timeouts deciding most cases; no
+effect is shown (`docs/releases/data-gateway-e02/dg-02.15-16-combined-record.md`).
