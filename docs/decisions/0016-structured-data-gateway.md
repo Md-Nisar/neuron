@@ -530,3 +530,6 @@ answered 1 of 6 within 45 s, and 6 of 6 within 120 s but up to 106 s each; with 
 answered 6 of 6 within 45 s, in 3 to 10 s. A faster model with reasoning on still timed out or
 gave replies the engine could not read. The owner chose reasoning off over a longer limit. The
 risk is a worse proposal on a harder question; the gateway's checks are the same either way.
+Measured on a new frozen set: 3 of 12 on `main`, 7 of 12 with reasoning off (p = 0.21), with no
+timeout and every passing figure correct
+(`docs/releases/data-gateway-e02/dg-02.17-combined-record.md`).
