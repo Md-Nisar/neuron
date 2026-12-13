@@ -147,5 +147,5 @@ also_copy = [
   ".env.example", "langgraph.json", "Makefile", "docker-compose.yml", "docker-compose.reference.yml",
   "Dockerfile", ".dockerignore", ".trivyignore.yaml", ".npm-audit-ignore.json", "render.yaml",
   "AGENTS.md", "CLAUDE.md", "ARCHITECTURE.md", "README.md", "DEVELOPMENT.md", "EVALUATION.md",
-  "CONTRIBUTING.md", "OPERATIONS.md", "SECURITY.md", "CHANGELOG.md",
+  "CONTRIBUTING.md", "OPERATIONS.md", "SECURITY.md", "CHANGELOG.md", ".mcp.json",
 ]
