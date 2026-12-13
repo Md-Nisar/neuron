@@ -41,6 +41,12 @@ class Status(StrEnum):
     ERROR = "error"
 
 
+# The caller's own wait for the reply, in whole milliseconds (DG-10): the gateway's model calls
+# for the request end before it, so no work outlives the caller. Absent, the engine's timeout
+# alone applies.
+DEADLINE_HEADER = "Neuron-Deadline-Ms"
+
+
 class ReasonCode(StrEnum):
     """A fixed enumeration: the only explanation the gateway ever gives."""
 

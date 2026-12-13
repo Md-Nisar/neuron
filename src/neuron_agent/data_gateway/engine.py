@@ -284,6 +284,7 @@ class EngineTimeout(Exception):  # noqa: N818 - named for what the reply says: `
 @dataclass
 class _Budget:
     deadline: float | None = None  # set by the request's first model call, on its engine's clock
+    limit: float | None = None  # the caller's remaining wait in seconds, if it sent one (DG-10)
     # `ask` makes its two calls at once (DG-02.13): the first to start sets the deadline, and a
     # call whose answer will not be read stops before its next attempt.
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -300,11 +301,12 @@ def abandon_budget() -> None:
 
 
 @contextmanager
-def one_budget() -> Iterator[None]:
+def one_budget(limit_seconds: float | None = None) -> Iterator[None]:
     """Every model call inside shares one deadline: the engine's timeout from the first call
-    (DG-02.12). A request that makes several calls, such as `ask` checking the user's own words
-    and then proposing, so answers within one timeout rather than outlasting its client's wait."""
-    token = _BUDGET.set(_Budget())
+    (DG-02.12), or `limit_seconds` if that is shorter (the caller's wait, DG-10). A request that
+    makes several calls, such as `ask` checking the user's own words and then proposing, so
+    answers within one timeout rather than outlasting its client's wait."""
+    token = _BUDGET.set(_Budget(limit=limit_seconds))
     try:
         yield
     finally:
@@ -341,6 +343,8 @@ class OpenAICompatible:
         deadline = self._clock() + self._timeout
         if budget is None:
             return deadline
+        if budget.limit is not None:
+            deadline = min(deadline, self._clock() + budget.limit)
         with budget.lock:
             if budget.deadline is None:
                 budget.deadline = deadline

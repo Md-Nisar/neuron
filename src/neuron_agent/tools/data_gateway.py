@@ -24,6 +24,9 @@ from langchain_core.tools import BaseTool, ToolException
 from pydantic import BaseModel, Field, ValidationError
 
 from neuron_agent.data_gateway.contract import (
+    DEADLINE_HEADER as DEADLINE_HEADER,  # re-exported for the wiring (agents/data_tools.py)
+)
+from neuron_agent.data_gateway.contract import (
     AskRequest,
     Envelope,
     ErrorResponse,

@@ -66,27 +66,61 @@ class _LimitedTransport(LimitedTransport):
     too_large_error = ResponseTooLargeError
 
 
-@asynccontextmanager
-async def _connect(
+def _http_client(
     url: str, *, token: SecretStr | None, env: str, timeout: float, max_response_bytes: int
-) -> AsyncIterator[Client]:
+) -> httpx2.AsyncClient:
     public_only = not is_local_test_server(url, env=env)
     if public_only:
         validate_safe_url(url)
     headers = {"Authorization": f"Bearer {token.get_secret_value()}"} if token else None
-    async with httpx2.AsyncClient(
+    return httpx2.AsyncClient(
         headers=headers,
         timeout=httpx2.Timeout(timeout),
         transport=_LimitedTransport(max_response_bytes, public_only=public_only),
         trust_env=False,
-    ) as http:
-        transport = streamable_http_client(
-            url, http_client=http, max_sse_event_size=max_response_bytes
-        )
-        # No sampling, roots, elicitation or logging callback: none is advertised, so the
-        # server cannot request any of them. No response cache: every call reaches the server.
-        async with Client(transport, read_timeout_seconds=timeout, cache=None) as client:
-            yield client
+    )
+
+
+@asynccontextmanager
+async def _session(
+    url: str, http: httpx2.AsyncClient, *, timeout: float, max_response_bytes: int
+) -> AsyncIterator[Client]:
+    """A new MCP session over `http`, ended when the block ends (ADR 0009)."""
+    transport = streamable_http_client(url, http_client=http, max_sse_event_size=max_response_bytes)
+    # No sampling, roots, elicitation or logging callback: none is advertised, so the
+    # server cannot request any of them. No response cache: every call reaches the server.
+    async with Client(transport, read_timeout_seconds=timeout, cache=None) as client:
+        yield client
+
+
+@asynccontextmanager
+async def _connect(
+    url: str, *, token: SecretStr | None, env: str, timeout: float, max_response_bytes: int
+) -> AsyncIterator[Client]:
+    """A session over a client of its own (discovery)."""
+    async with (
+        _http_client(
+            url, token=token, env=env, timeout=timeout, max_response_bytes=max_response_bytes
+        ) as http,
+        _session(url, http, timeout=timeout, max_response_bytes=max_response_bytes) as client,
+    ):
+        yield client
+
+
+class _KeptHttp:
+    """One HTTP client per tool and event loop (AGT-08): a call still opens its own MCP
+    session, but reuses the TCP and TLS connection instead of opening one per call."""
+
+    def __init__(self, build: Any) -> None:
+        self._build = build
+        self._client: httpx2.AsyncClient | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    def get(self) -> httpx2.AsyncClient:
+        loop = asyncio.get_running_loop()
+        if self._client is None or self._loop is not loop or self._client.is_closed:
+            self._client, self._loop = self._build(), loop
+        return self._client
 
 
 def _text_of(result: CallToolResult, max_bytes: int) -> str:
@@ -147,6 +181,16 @@ def _langchain_tool(
     # it is enforced here, outside the model, before anything reaches the server. An argument
     # the schema does not name is refused unless the schema itself allows it.
     validator = _local_validator_for(schema)
+    max_response_bytes = max_output_bytes * _JSON_EXPANSION + _ENVELOPE_BYTES
+    http = _KeptHttp(
+        lambda: _http_client(
+            server.url,
+            token=token,
+            env=env,
+            timeout=timeout,
+            max_response_bytes=max_response_bytes,
+        )
+    )
 
     async def call(**arguments: Any) -> str:
         if not validator.is_valid(arguments):
@@ -154,12 +198,8 @@ def _langchain_tool(
             # error would echo it.
             raise ValidationAppError("the arguments do not match the tool's input schema")
         try:
-            async with _connect(
-                server.url,
-                token=token,
-                env=env,
-                timeout=timeout,
-                max_response_bytes=max_output_bytes * _JSON_EXPANSION + _ENVELOPE_BYTES,
+            async with _session(
+                server.url, http.get(), timeout=timeout, max_response_bytes=max_response_bytes
             ) as client:
                 result = await client.call_tool(remote_name, arguments)
             return _text_of(result, max_output_bytes)

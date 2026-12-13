@@ -138,7 +138,13 @@ class _Conn:
     def __init__(self, fail_on: str | None = None) -> None:
         self.sent: list[str] = []
         self.read_only = False
+        self.autocommit = False
+        self.closed = self.broken = False
         self.fail_on = fail_on
+
+    def close(self) -> None:
+        self.closed = True
+        self.sent.append("CLOSE")
 
     def __enter__(self) -> _Conn:
         return self
@@ -200,7 +206,7 @@ def test_the_transaction_sequence_and_rollback_on_every_path(
         "STATEMENT",
         "CLOSE",  # the cursor
         "ROLLBACK",
-        "CLOSE",  # the connection
+        "DISCARD ALL",  # a fresh session's state; the connection is kept (DG-03)
     ]
     assert (len(rows.rows), rows.truncated) == (3, True)
     capped = _Conn()
@@ -214,7 +220,7 @@ def test_the_transaction_sequence_and_rollback_on_every_path(
     statement = _statement()
     with pytest.raises(ExecutionTimeout):
         recording.run(statement, role="acme_analyst", max_rows=3)
-    assert slow.sent[-2:] == ["ROLLBACK", "CLOSE"]
+    assert slow.sent[-2:] == ["ROLLBACK", "DISCARD ALL"]
 
 
 def test_an_executor_needs_a_database_and_every_password() -> None:
