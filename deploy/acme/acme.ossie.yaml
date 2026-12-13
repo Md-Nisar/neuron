@@ -230,3 +230,17 @@ nonportable_extensions:
         responses.timely_response_count, responses.monetary_relief_count, timely_response_rate,
         untimely_response_count, regions.region_name, companies.company_name,
         products.product_name]
+      # DG-02.16: every value each short category field stores, for the engine to match a name
+      # written differently (case, commas). Keep in step with the data (`acme_load`).
+      stored_values:
+        products.product_name: ["Checking or savings account", "Credit card",
+          "Credit reporting or other personal consumer reports", "Debt collection",
+          "Debt or credit management", "Money transfer, virtual currency, or money service",
+          "Mortgage", "Payday loan, title loan, personal loan, or advance loan", "Prepaid card",
+          "Student loan", "Vehicle loan or lease"]
+        regions.region_name: ["Central", "East", "Territories, military addresses and unknown",
+          "West"]
+        complaints.submitted_via: ["Phone", "Postal mail", "Referral", "Web"]
+        complaints.tags: ["Older American", "Older American, Servicemember", "Servicemember"]
+        responses.company_response: ["Closed with explanation", "Closed with monetary relief",
+          "Closed with non-monetary relief", "In progress", "Untimely response"]

@@ -141,3 +141,28 @@ def test_no_narrative_column_exists(acme: tuple[str, str]) -> None:
 def test_loader_refuses_neuron_application_database() -> None:
     with pytest.raises(SystemExit, match="refusing"):
         acme_load.load("postgresql://unused", "neuron")
+
+
+def test_the_models_stored_values_are_every_value_the_data_holds(acme: tuple[str, str]) -> None:
+    """DG-02.16: the engine is told these lists are complete, so they must match the data."""
+    from pathlib import Path
+
+    from neuron_agent.data_gateway.semantic import load
+    from neuron_agent.data_gateway.sources import load_sources
+
+    deploy = Path(__file__).resolve().parents[2] / "deploy" / "acme"
+    terms, model = load(
+        deploy / "acme.ossie.yaml", load_sources(deploy / "sources.json")["acme"].catalog()
+    )
+    listed = [t for t in terms if t.values]
+    assert listed
+    database, _ = acme
+    with psycopg.connect(make_conninfo(_DSN or "", dbname=database)) as conn:
+        for term in listed:
+            field = model.fields[term.id]
+            schema, table = model.datasets[field.dataset].table.split(".")
+            query = sql.SQL("SELECT DISTINCT {c} FROM {t} WHERE {c} <> '' ORDER BY 1").format(
+                c=sql.Identifier(field.column), t=sql.Identifier(schema, table)
+            )
+            held = tuple(row[0] for row in conn.execute(query))
+            assert term.values == held, term.id

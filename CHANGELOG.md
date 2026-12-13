@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The data gateway's engine now sees every stored value of a short category, such as the 11 product names and the 4 regions, where the data owner lists them in the semantic model's `stored_values` (DG-02.16). A name written differently, such as "money transfer, virtual currency or money service", now maps to the one stored value instead of being asked back. The baseline engine's version is now 2. Upgrade note: the lists are shown to every caller's engine prompt and sent to the engine's model provider, so list only values every role may see; a source without `stored_values` behaves as before.
+
 System prompt version 10 (DG-02.15): when a passage defines a name the user used, such as a desk or a panel, the agent asks the data about what the passage says it covers, not the name, which the data does not know, and says which definition it used. If no passage defines the name, it keeps the user's words. In a diagnosis on DG-02.13's cases, the gateway asked back on "the Juniper desk" but gave the expected count for the handbook's definition of it.
 
 When the agent gives a data tool a `source_id` the user cannot use and the user has exactly one data source, the tool now asks that source instead of refusing, and tells the model so (DG-02.14). In DG-02.13's run, two cases failed after the model guessed a source id. With no source or several, the refusal still lists the user's sources.

@@ -504,3 +504,17 @@ passage can now steer the question's categories, region or period, giving a misl
 cannot widen access, since `user_message` and `passages_found` come from code, the gateway checks
 every value, and the SQL runs read-only under the caller's role. The answer shows the definition
 and the SQL, so the user can see it.
+
+*Addendum (2026-12-13, DG-02.16, owner's choice):* the data owner may list, in the semantic
+model's neuron extension (`stored_values`), every value of a short certified category field, and
+the baseline engine's prompt shows each list beside its term (engine version 2). The engine
+otherwise saw no stored names: asked about "money transfer, virtual currency or money service"
+complaints, it asked back whether that meant one product or three, though the data stores one.
+The owner chose a listed set over reading the values live per request under the caller's role,
+which would add a database read per category column to every question. So every caller's prompt
+gets the same lists, and the engine model's provider receives them: listing a value discloses its
+name to every role (security review). The value check still looks each named value up under the
+caller's role, and a literal in a position it does not check can appear in the SQL a caller sees,
+which is accepted on the same ground. The loader accepts only certified text fields on `category`
+columns, at most 50 short plain-text values each, 20,000 characters in all; Acme's lists are
+checked against its data in a Postgres test.

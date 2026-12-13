@@ -1305,6 +1305,14 @@ a found passage's definition instead of its name, say which definition it used, 
 user's words when no passage defines it (ADR 0016 addendum). Unit test only; **not measured**
 live. **Left:** the stored category names in the engine's prompt; the engine's latency.
 
+**DG-02.16, 2026-12-13 (owner's choice of design):** the data owner lists each short category
+field's stored values in the semantic model (`stored_values`), and the engine's prompt shows them
+(engine version 2), so a name written differently maps to the one stored value; listed, not read
+live per request, by the owner's choice (ADR 0016 addendum). Cause: DG-02.15's diagnosis, where
+J10's "money transfer, virtual currency or money service" was asked back. Unit tests, and a
+Postgres test that Acme's lists match its data; **not measured** live. **Left:** the engine's
+latency.
+
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
 

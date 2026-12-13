@@ -11,7 +11,9 @@ survive. Its SQL goes through the validator like any model-written SQL.
 
 The baseline engine is P0's arm B, with its values named in the same call (T4, D26): one prompt,
 temperature 0. By default it sends the model only the schema and certified terms (decision 8):
-no rows, no sample values, and no `pii` or `free_text` column.
+no rows, and no `pii` or `free_text` column. A certified category term's stored values, where
+the data owner lists them in the semantic model (DG-02.16), go to every caller's prompt; read
+from the model file, never from the database.
 """
 
 from __future__ import annotations
@@ -84,7 +86,8 @@ do not add filters for that.
 Schema (the only tables and columns you may use):
 {schema}
 
-Certified business terms (id, kind, name: definition; synonyms):
+Certified business terms (id, kind, name: definition; synonyms; every value it stores, where
+listed):
 {terms}
 
 Decide what to do with the question exactly as asked:
@@ -102,7 +105,9 @@ on that must exist in the data for the question to have an answer: a company, pr
 state, region, channel, status or similar name. Do not list numbers, dates, periods, measures or
 generic words. For each value give the table (schema.table), the column or columns that would
 contain it, exactly as named in the schema, and the value as the column stores it (singular
-form, code, abbreviation); leave out words that only name the kind of thing. Use "values": []
+form, code, abbreviation); leave out words that only name the kind of thing. When the question
+names a value a term lists as stored, even with different case or commas, it means that one stored
+value: use it exactly as listed. Use "values": []
 when there is none. In "terms", list the ids of the certified terms your SQL uses.
 
 Reply with JSON only, one of:
@@ -135,7 +140,8 @@ def terms_text(terms: tuple[Term, ...]) -> str:
     lines = []
     for term in terms:
         synonyms = f"; {', '.join(term.synonyms)}" if term.synonyms else ""
-        lines.append(f"- {term.id}, {term.kind}, {term.name}: {term.definition}{synonyms}")
+        stored = f"; stored values: {json.dumps(list(term.values))}" if term.values else ""
+        lines.append(f"- {term.id}, {term.kind}, {term.name}: {term.definition}{synonyms}{stored}")
     return "\n".join(lines) or "(none)"
 
 
@@ -143,7 +149,7 @@ class Baseline:
     """P0's arm B over a source's certified terms, through any `complete(prompt) -> text`."""
 
     name = "baseline"
-    version = "1"
+    version = "2"  # 2: a term's stored values (DG-02.16)
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete
