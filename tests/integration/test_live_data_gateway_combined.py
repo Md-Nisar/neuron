@@ -285,6 +285,7 @@ _NUDGES = (
     "data_query_skipped",
     "data_query_requirement_failed",
     "data_ask_again_suggested",
+    "tools_withheld",
 )
 
 
@@ -315,7 +316,7 @@ async def _attempt(
     assert isinstance(reply, AgentResponse)
     stamp = reply.model_dump(mode="json")
     row.update(
-        passed=passed(stamp, title()),
+        passed=passed(stamp, title(), needs_data=not case.get("documents_only")),
         documents=[c["title"] for c in stamp["citations"] or []],
         data=[(c["trust"], [t["id"] for t in c["terms"]]) for c in stamp["data_citations"] or []],
         numbers=(stamp["numbers_checked"], stamp["numbers_unmatched"]),

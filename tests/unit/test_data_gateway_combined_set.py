@@ -53,7 +53,8 @@ def test_each_held_out_set_has_at_least_twelve_cases_and_shares_nothing(name: st
 )
 def test_each_case_needs_a_section_and_a_certified_metric(name: str, case: dict[str, str]) -> None:
     assert f"\n## {case['section']}\n" in handbook(name)
-    assert case["metric"] in metric_ids()
+    # A documents-only case (DG-02.21) needs no metric: the documents alone answer it.
+    assert case.get("documents_only") or case["metric"] in metric_ids()
     assert case["question"].strip() and case["expected"].strip()
 
 
@@ -88,6 +89,11 @@ def test_a_case_passes_only_with_a_kept_handbook_and_data_citation(
     stamp: dict[str, object], expected: bool
 ) -> None:
     assert passed(stamp) is expected
+
+
+def test_a_documents_only_case_passes_on_the_handbook_citation_alone() -> None:
+    assert passed({"citations": [HANDBOOK], "data_citations": []}, needs_data=False)
+    assert not passed({"citations": [], "data_citations": [DATA]}, needs_data=False)
 
 
 def test_the_pass_rule_reads_the_sets_own_document() -> None:
