@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+System prompt version 11: the agent writes its answer as running text with no line breaks, listing only the items the question asks for (DG-02.20). On NVIDIA's API a forced tool call cannot hold a line break, so answers that announced a list ended at the colon; this applies the fix to every provider. On a new held-out set of 12 list questions, every list was written out in full, against 9 of 12 before.
+
 When the data service says a question is not in the data after a knowledge search found passages, the data tool now suggests asking once more in the passage's own terms instead of a name it defines, and saying the question was not answered if that fails too (DG-02.19). On a new held-out set of 12 combined questions, 11 passed against 10 before; not a significant difference.
 
 After a knowledge search, the agent now queries the data once before it answers, when the user may use the data tools (DG-02.18). It used to be asked, and forced only when it said the documents lacked the figure; in a diagnosis it declined while citing the rule, or used its calls on repeated listings. The query is required when the model answers, and at the latest on the run's second-to-last call. A question the documents alone answer now costs one data gateway query. On a new held-out set of 12 combined questions, 11 passed against 5 before (p = 0.027).

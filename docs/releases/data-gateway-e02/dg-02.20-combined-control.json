@@ -1,0 +1,705 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-12.json",
+  "summary": {
+    "cases": 12,
+    "passed": 12,
+    "rate": 1.0,
+    "wilson_95": [
+      0.7575,
+      1.0
+    ]
+  },
+  "cases": [
+    {
+      "id": "P01",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies",
+            "companies.company_name",
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "According to Acme's definition, an anchor servicer is a company that received more than 20 student loan complaints in a year. In 2025, three companies met this threshold: MOHELA (100 complaints), Nelnet, Inc. (48 complaints), and Maximus Federal Services, Inc. (25 complaints).",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 0,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "P02",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "products",
+            "products.product_name",
+            "states"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "According to the Acme Grouping Notes, a state is card-heavy for a year when more than 80 credit card complaints came from it that year. In the 2025 data, three states exceeded that threshold: California (CA), Florida (FL), and Texas (TX).",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 7,
+      "nudges": []
+    },
+    {
+      "id": "P03",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name",
+            "responses.timely_response",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "According to the Acme Grouping Notes, a product is lagging for a year when its timely response rate that year is below 97%. In 2025, four products had timely response rates below this threshold:",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 8,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "P04",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The packed months on the mortgage desk in 2025 \u2014 months with more than 24 mortgage complaints \u2014 were January (27 complaints), April (25 complaints), and December (26 complaints).",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 3,
+      "nudges": []
+    },
+    {
+      "id": "P05",
+      "passed": true,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        0,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Gulf watch states in 2025 were **Alabama, Florida, Louisiana, and Texas**.",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 12,
+      "nudges": [
+        "data_query_required:answer",
+        "data_query_required:answer",
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "P06",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies",
+            "companies.company_name",
+            "complaints",
+            "complaints.date_received",
+            "responses",
+            "responses.company_response",
+            "responses.monetary_relief_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "According to Acme's definition, a relief leader is a company with more than 15 complaints closed with monetary relief in a given year. For 2025, the following five companies met that threshold:",
+      "gateway": [
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "P07",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "products.product_name",
+            "regions.region_name",
+            "complaints.complaint_count"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The prepaid strongholds in 2025 were the East region (29 prepaid card complaints) and the West region (25 prepaid card complaints). A region qualifies as a prepaid stronghold when it generates more than 20 prepaid card complaints in a year.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 2,
+      "nudges": [
+        "data_query_required:last_tool_call"
+      ]
+    },
+    {
+      "id": "P08",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "products.product_name",
+            "issues",
+            "complaints.complaint_count",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_ask"
+      ],
+      "answer": "In 2025, three issues were classified as major vehicle issues (each with more than 30 vehicle loan or lease complaints): Repossession (53 complaints), Managing the loan or lease (51 complaints), and Getting a loan or lease (40 complaints).",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 6,
+      "nudges": [
+        "data_query_required:last_tool_call"
+      ]
+    },
+    {
+      "id": "P09",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "companies",
+            "companies.company_name",
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "According to Acme's definition, a company is a large transfer firm for a year when Acme received more than 50 money transfer, virtual currency, or money service complaints about it that year. In 2025, three companies exceeded that threshold and were large transfer firms: Block, Inc. (428 complaints), Early Warning Services, LLC (205 complaints), and PayPal Holdings, Inc (64 complaints).",
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 5,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "P10",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "products.product_name",
+            "complaints.complaint_count",
+            "responses.company_response",
+            "complaints.date_received"
+          ]
+        ]
+      ],
+      "numbers": [
+        1,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "In 2025, four products met the \u201cexplanation-heavy\u201d threshold (more than 600 complaints closed with explanation):",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: the limit for this answer is reached. Answer from what you found.",
+        "Error: the limit for this answer is reached. Answer from what you found.",
+        "Error: the limit for this answer is reached. Answer from what you found."
+      ],
+      "unavailable": [],
+      "retries": 2,
+      "nudges": [
+        "data_query_required:last_tool_call"
+      ]
+    },
+    {
+      "id": "P11",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        4,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The spike months for deposit accounts in 2025 were January, September, and December. A spike month is defined as a calendar month with more than 60 checking or savings account complaints. The complaint counts were: January (175), September (64), and December (76), all exceeding the 60-complaint threshold.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "P12",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Grouping Notes"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        3,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "The lull months on the mortgage desk in 2025 were February and August. According to Acme's definition, a lull month is a calendar month with fewer than 16 mortgage complaints. The data shows February had 15 complaints and August had 14 complaints, both below the 16-complaint threshold.",
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 3,
+      "nudges": [
+        "data_query_required:answer"
+      ]
+    }
+  ]
+}

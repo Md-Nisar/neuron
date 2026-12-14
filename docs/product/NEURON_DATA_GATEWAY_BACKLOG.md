@@ -1357,6 +1357,18 @@ answers (p = 0.317). Not significant
 calls on repeated searches before querying (N10); answers ending before their list (N11 on
 `main`); the engine's `not_in_data` on rate questions (`cases-10.json`'s M03).
 
+**DG-02.20, 2026-12-14 (owner's choice):** answers that ended before the list they announced
+(M11, and E04, H04 and N11 before it) are fixed by system prompt version 11 (ADR 0016 addendum).
+Cause: on NVIDIA's API the forced `AgentAnswer` tool call cannot hold a line break, so the model
+closed the answer where its list would start on a new line. This happened in 6 of 6 diagnosis
+replays of M11 and N11 (used). Unit test on the prompt. **Measured** on the new frozen set
+`cases-12.json`, where every answer is a list: `main` wrote out 9 of 12 lists in full, the
+branch 12 of 12 (p = 0.217); both passed 12 of 12 under the citation rule
+(`docs/releases/data-gateway-e02/dg-02.20-combined-record.md`). The line was narrowed after the
+security review, and a re-check of the three cases `main` cut off cut none. **Left:** answers do
+not show the SQL or trust label the prompt asks for (both sides); a figure check beside the
+citation rule (#815).
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its

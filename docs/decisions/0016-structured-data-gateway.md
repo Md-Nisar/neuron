@@ -564,3 +564,14 @@ gateway, not the note, bounds it, with the caller's role, SQL validation and the
 Measured on a new frozen set: 10 of 12 on `main`, 11 of 12 with the note (p = 1.0; by hand, 8
 against 11 correct, p = 0.317), not significant
 (`docs/releases/data-gateway-e02/dg-02.19-combined-record.md`).
+
+*Addendum (2026-12-14, DG-02.20, owner's choice):* system prompt version 11 asks for the answer as
+running text with no line breaks, writing out, as plain text, only the items the question asks
+for. Cause: `create_agent` forces the `AgentAnswer` tool call (`tool_choice="any"`), and on
+NVIDIA's API a forced tool call cannot hold a line break, so an answer that would start a list on
+a new line ended at its colon. This happened in six recorded answers and in 6 of 6 diagnosis
+replays. The workaround applies to every provider. Security review: no high finding. The medium
+finding, that the line could push more of a data reply's cells into the answer, was met by
+narrowing it to the items the question asks for. Measured on a new frozen set of 12 list
+questions: `main` wrote out 9 lists in full, the branch 12 (p = 0.217), with the wording before
+that narrowing (`docs/releases/data-gateway-e02/dg-02.20-combined-record.md`).
