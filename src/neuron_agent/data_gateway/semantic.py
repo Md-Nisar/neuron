@@ -67,6 +67,9 @@ class Term:
     # DG-02.16: every value a short category field stores, as the data owner lists them, so the
     # engine can match a name written differently (case, commas) to the one stored value.
     values: tuple[str, ...] = ()
+    # DG-02.21: a metric's SQL expression, as the data owner wrote it, so the engine sees how a
+    # certified metric is computed (a rate was refused as `not_in_data`); "" when not plain SQL.
+    expression: str = ""
 
     def score(self, words: set[str]) -> int:
         name = set(_WORD.findall(self.name.lower().replace("_", " ")))
@@ -222,8 +225,7 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
                 isinstance(dimension, dict) and dimension.get("is_time") is True,
             )
         for metric in metrics.values():
-            add(_term(f"{name}.{metric['name']}", metric["name"], "metric", metric))
-            metrics_by_id[f"{name}.{metric['name']}"] = _metric(name, metric)
+            add(_metric_term(f"{name}.{metric['name']}", name, metric, metrics_by_id))
     for relationship in model.get("relationships", []):
         for side, keys in (("from", "from_columns"), ("to", "to_columns")):
             dataset = datasets.get(relationship[side])
@@ -231,8 +233,7 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
             if dataset is None or not set(relationship[keys]) <= declared:
                 raise InvalidModel(f"relationship {_name(relationship['name'])} is unresolved")
     for metric in model.get("metrics", []):
-        add(_term(metric["name"], metric["name"], "metric", metric))
-        metrics_by_id[metric["name"]] = _metric(None, metric)
+        add(_metric_term(metric["name"], None, metric, metrics_by_id))
     certified = _certified_names(model)
     unknown = certified - set(terms)
     if unknown:
@@ -260,6 +261,15 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
     )
     shape = Model(parts, fields_by_id, metrics_by_id, relationships, frozenset(certified))
     return tuple(terms[name] for name in sorted(certified)), shape
+
+
+def _metric_term(
+    term_id: str, dataset: str | None, node: dict[str, Any], metrics: dict[str, ModelMetric]
+) -> Term:
+    """A metric's term, with its SQL expression, and its entry in `metrics`."""
+    metrics[term_id] = metric = _metric(dataset, node)
+    term = _term(term_id, node["name"], "metric", node)
+    return replace(term, expression=" ".join((metric.sql or "").split())[:500])
 
 
 def _metric(dataset: str | None, node: dict[str, Any]) -> ModelMetric:

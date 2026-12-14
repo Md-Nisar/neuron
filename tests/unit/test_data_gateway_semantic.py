@@ -307,3 +307,21 @@ def test_a_change_made_while_the_store_starts_is_picked_up(
     monkeypatch.setattr(semantic, "load", changed_while_loading)
     store = SemanticStore(path, TABLES)
     assert "timely_response_rate" not in {t.id for t in store.terms()}
+
+
+def test_a_metric_carries_its_sql_and_the_engine_is_shown_it() -> None:
+    """DG-02.21: the engine refused a certified rate as `not_in_data`; it now sees how it is
+    computed. Fields and entities carry no expression."""
+    from neuron_agent.data_gateway.engine import terms_text
+
+    terms = {t.id: t for t in load_terms(MODEL, TABLES)}
+    rate = terms["timely_response_rate"]
+    assert rate.expression.startswith("COUNT(responses.complaint_id) FILTER")
+    assert terms["responses.timely_response_count"].expression
+    assert terms["complaints.submitted_via"].expression == ""
+    lines = terms_text(tuple(terms.values())).splitlines()
+    assert any(
+        line.startswith("- timely_response_rate,") and "; computed as: COUNT(" in line
+        for line in lines
+    )
+    assert not any("computed as" in line for line in lines if ", dimension," in line)
