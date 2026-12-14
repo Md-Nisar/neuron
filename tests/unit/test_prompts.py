@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (10, "ca8bdbfb895536f5532d3d9303755e1c72ec347b14ed5014289180c6f5ec0c59")
+_PINNED = (11, "507dc1ba8a562ff22f822b4cc88ac87dbdb1964df36cb12133e7ec4fc9c4d95a")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:
@@ -69,3 +69,12 @@ def test_the_prompt_asks_to_query_the_data_for_a_figure_a_passage_needs() -> Non
     assert "sets a rule that needs a figure from the data" in prompt
     assert "Do not tell the user their documents lack a figure the data tools can give" in prompt
     assert "never end your answer on a promise to query" in prompt
+
+
+def test_the_prompt_asks_for_an_answer_with_no_line_breaks_that_lists_every_item() -> None:
+    # Version 11: on NVIDIA's API a forced tool call cannot hold a line break, so a list the model
+    # began on a new line ended the answer at its colon (DG-02.10, .12, .18 and .19 reports).
+    prompt = load_prompt("system/main.md")
+    assert "Write `answer` as running text with no line breaks" in prompt
+    assert "write out every item a list needs" in prompt
+    assert "The user sees only `answer`, never the rows of a data reply." in prompt
