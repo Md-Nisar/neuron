@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-14, before any run (DG-02.20); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_grouping_notes.md",
+  "handbook_title": "Acme Grouping Notes",
+  "pass": "a kept citation of the notes and a kept data citation",
+  "cases": [
+    {
+      "id": "P01",
+      "question": "Which companies were anchor servicers in 2025?",
+      "section": "1. Anchor servicers",
+      "metric": "complaints.complaint_count",
+      "expected": "MOHELA (100), Nelnet (48) and Maximus Federal Services (25)."
+    },
+    {
+      "id": "P02",
+      "question": "Which states were card-heavy in 2025?",
+      "section": "2. Card-heavy states",
+      "metric": "complaints.complaint_count",
+      "expected": "Texas (120), California (104) and Florida (90)."
+    },
+    {
+      "id": "P03",
+      "question": "Which products were lagging in 2025?",
+      "section": "3. Lagging products",
+      "metric": "timely_response_rate",
+      "expected": "Student loan (71.1%), debt or credit management (84.8%), debt collection (96.7%) and payday, title, personal or advance loan (96.8%)."
+    },
+    {
+      "id": "P04",
+      "question": "Which months of 2025 were packed months on the mortgage desk?",
+      "section": "4. Packed months on the mortgage desk",
+      "metric": "complaints.complaint_count",
+      "expected": "January (27), April (25) and December (26)."
+    },
+    {
+      "id": "P05",
+      "question": "Which states were Gulf watch states in 2025?",
+      "section": "5. Gulf watch states",
+      "metric": "complaints.complaint_count",
+      "expected": "Texas (7,943), Florida (7,912), Alabama (1,456) and Louisiana (1,244)."
+    },
+    {
+      "id": "P06",
+      "question": "Which companies were relief leaders in 2025?",
+      "section": "6. Relief leaders",
+      "metric": "responses.monetary_relief_count",
+      "expected": "Bank of America (47), Citibank (38), PayPal (17), Wells Fargo (16) and Bread Financial (16)."
+    },
+    {
+      "id": "P07",
+      "question": "Which regions were prepaid strongholds in 2025?",
+      "section": "7. Prepaid strongholds",
+      "metric": "complaints.complaint_count",
+      "expected": "East (29) and West (25)."
+    },
+    {
+      "id": "P08",
+      "question": "Which issues were major vehicle issues in 2025?",
+      "section": "8. Major vehicle issues",
+      "metric": "complaints.complaint_count",
+      "expected": "Repossession (53), managing the loan or lease (51) and getting a loan or lease (40)."
+    },
+    {
+      "id": "P09",
+      "question": "Which companies were large transfer firms in 2025?",
+      "section": "9. Large transfer firms",
+      "metric": "complaints.complaint_count",
+      "expected": "Block (428), Early Warning Services (205) and PayPal (64)."
+    },
+    {
+      "id": "P10",
+      "question": "Which products were explanation-heavy in 2025?",
+      "section": "10. Explanation-heavy products",
+      "metric": "complaints.complaint_count",
+      "expected": "Credit reporting (26,748), debt collection (2,094), money transfer (836) and checking or savings account (655)."
+    },
+    {
+      "id": "P11",
+      "question": "Which months of 2025 were spike months for deposit accounts?",
+      "section": "11. Spike months for deposit accounts",
+      "metric": "complaints.complaint_count",
+      "expected": "January (175), September (64) and December (76)."
+    },
+    {
+      "id": "P12",
+      "question": "Which months of 2025 were lull months on the mortgage desk?",
+      "section": "12. Lull months on the mortgage desk",
+      "metric": "complaints.complaint_count",
+      "expected": "February (15) and August (14)."
+    }
+  ]
+}
