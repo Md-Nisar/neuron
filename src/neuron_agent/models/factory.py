@@ -638,6 +638,60 @@ class _KnowledgeFirstMiddleware(AgentMiddleware[Any, Any]):
 _KNOWLEDGE_SEARCH = "search_knowledge"
 
 
+_LISTINGS = frozenset({"list_knowledge_bases", "data_list_sources"})
+
+
+def spent_tools_middleware() -> AgentMiddleware:
+    """Stop offering a tool whose further calls this run cannot help.
+
+    A listing that answered this run is not offered again: within a run its result does not
+    change. `search_knowledge` is not offered again once a search failed after one that
+    succeeded: the tool refuses a repeated search and caps searches a run, and an outage is not
+    over within the run, so the model answers from the passages it has. Seen live, runs spent
+    six calls on repeated listings and searches (DG-02.18's L06), or five refused repeats of one
+    search (DG-02.19's N10), and the data query came too late to recover from a refusal.
+    """
+    return _SpentToolsMiddleware()
+
+
+class _SpentToolsMiddleware(AgentMiddleware[Any, Any]):
+    async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        spent = _spent_tools(request.messages)
+        tools = [tool for tool in request.tools if _tool_name(tool) not in spent]
+        if len(tools) < len(request.tools):
+            logger.info(
+                "tools_withheld", tools=sorted(spent & {_tool_name(t) for t in request.tools})
+            )
+            request = request.override(tools=tools)
+        return await handler(request)
+
+
+def _spent_tools(messages: Sequence[Any]) -> set[str]:
+    """The tools `spent_tools_middleware` no longer offers, read from this run's tool results."""
+    spent: set[str] = set()
+    searched = False
+    for message in _since_user(messages):
+        if not isinstance(message, ToolMessage):
+            continue
+        ok = message.status != "error"
+        if message.name in _LISTINGS and ok:
+            spent.add(message.name)
+        elif message.name == _KNOWLEDGE_SEARCH:
+            if ok:
+                searched = True
+            elif searched:
+                spent.add(_KNOWLEDGE_SEARCH)
+    return spent
+
+
+def _since_user(messages: Sequence[Any]) -> list[Any]:
+    """This run's messages: those after the user's latest message."""
+    for index in range(len(messages) - 1, -1, -1):
+        if isinstance(messages[index], HumanMessage):
+            return list(messages[index + 1 :])
+    return list(messages)
+
+
 def query_after_find_middleware() -> AgentMiddleware:
     """Make the model query a table it found before it answers from it.
 
@@ -976,6 +1030,7 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         tracing_middleware(settings),
         tool_authorization_middleware(registry),
         knowledge_first_middleware(),
+        spent_tools_middleware(),
         query_after_find_middleware(),
         data_after_search_middleware(settings.max_agent_iterations),
         *([approval] if approval else []),
