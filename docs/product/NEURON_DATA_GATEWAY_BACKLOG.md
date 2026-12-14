@@ -1345,6 +1345,18 @@ cases, all passing; every case asked the gateway; no pass was lost. **Left:** M1
 second replay, where the gateway said "not in the data" twice for a comma-less product;
 logging the question sent to `ask` (not done: it would put users' questions in the logs).
 
+**DG-02.19, 2026-12-14 (owner's choice):** after a `not_in_data` refusal that follows a
+knowledge search with passages, the data tool suggests asking once more in the passage's own
+terms (ADR 0016 addendum). Cause: a diagnosis replay of `cases-10.json`'s M10, M03 and M04
+(used), three times each with reasoning off. M10's failure was not a count of zero: the agent
+asked about "the Flint desk", the engine rightly said `not_in_data`, and the agent gave up;
+asked with the definition, it was answered. Security tests. **Measured** on the new frozen set
+`cases-11.json`: `main` 10 of 12, the branch 11 of 12 (p = 1.0); by hand, 8 against 11 correct
+answers (p = 0.317). Not significant
+(`docs/releases/data-gateway-e02/dg-02.19-combined-record.md`). **Left:** runs that spend their
+calls on repeated searches before querying (N10); answers ending before their list (N11 on
+`main`); the engine's `not_in_data` on rate questions (`cases-10.json`'s M03).
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its

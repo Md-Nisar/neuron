@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+When the data service says a question is not in the data after a knowledge search found passages, the data tool now suggests asking once more in the passage's own terms instead of a name it defines, and saying the question was not answered if that fails too (DG-02.19). On a new held-out set of 12 combined questions, 11 passed against 10 before; not a significant difference.
+
 After a knowledge search, the agent now queries the data once before it answers, when the user may use the data tools (DG-02.18). It used to be asked, and forced only when it said the documents lacked the figure; in a diagnosis it declined while citing the rule, or used its calls on repeated listings. The query is required when the model answers, and at the latest on the run's second-to-last call. A question the documents alone answer now costs one data gateway query. On a new held-out set of 12 combined questions, 11 passed against 5 before (p = 0.027).
 
 The data gateway has a new setting, `APP_DATA_GATEWAY_ENGINE_REASONING` (DG-02.17). Set to `off`, it asks the engine's model not to reason before it answers (`chat_template_kwargs.enable_thinking: false`, for NVIDIA's endpoint and vLLM). In a diagnosis on six used questions, the reasoning engine answered 1 of 6 within the 45 s limit; with reasoning off, 6 of 6, in 3 to 10 s. The default, `default`, sends nothing extra.
