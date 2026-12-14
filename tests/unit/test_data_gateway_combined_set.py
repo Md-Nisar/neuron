@@ -7,10 +7,10 @@ import json
 
 import pytest
 from tests.evals.data_gateway_combined import (
-    figures_stated,
     FROZEN,
     HANDBOOK_TITLE,
     ROOT,
+    figures_stated,
     handbook,
     hashes,
     load_set,
