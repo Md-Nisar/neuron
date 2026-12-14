@@ -549,3 +549,18 @@ a passage can steer its question, within reads the caller's role already allows;
 extra model calls a run, as an answered query ends the rule and the last call offers no tools.
 Measured on a new frozen set: 5 of 12 on `main`, 11 of 12 with the rule (p = 0.027)
 (`docs/releases/data-gateway-e02/dg-02.18-combined-record.md`).
+
+*Addendum (2026-12-14, DG-02.19, owner's choice):* when `data_ask` or `data_query_metric` is
+refused with `not_in_data`, a knowledge search found passages since the user's latest message,
+and no data answer has been given since it, the tool's reply carries a fixed note before the
+framed reply: ask once more in a passage's own terms (product, region, period, threshold)
+instead of a name it defines, and if that is refused too, say the question was not answered.
+Cause: diagnosing DG-02.18's M10, the agent asked about "the Flint desk", was refused, and gave
+up; asked with the definition, the engine wrote correct SQL. The note is constant text from the
+tool, never from the gateway or the model, and its trigger is read from the run's state. It is
+shown at most once per user message, so it adds at most one model-chosen call. Security review:
+no high or medium finding. A passage can steer the rephrased question, as with DG-02.18; the
+gateway, not the note, bounds it, with the caller's role, SQL validation and the value checks.
+Measured on a new frozen set: 10 of 12 on `main`, 11 of 12 with the note (p = 1.0; by hand, 8
+against 11 correct, p = 0.317), not significant
+(`docs/releases/data-gateway-e02/dg-02.19-combined-record.md`).

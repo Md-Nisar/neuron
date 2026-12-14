@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-14, before any run (DG-02.19); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_allocation_ledger.md",
+  "handbook_title": "Acme Allocation Ledger",
+  "pass": "a kept citation of the ledger and a kept data citation",
+  "cases": [
+    {
+      "id": "N01",
+      "question": "How many complaints did the Sorrel desk take in 2025?",
+      "section": "1. Sorrel desk",
+      "metric": "complaints.complaint_count",
+      "expected": "80."
+    },
+    {
+      "id": "N02",
+      "question": "How many complaints did Project Thistle look at?",
+      "section": "2. Project Thistle",
+      "metric": "complaints.complaint_count",
+      "expected": "31."
+    },
+    {
+      "id": "N03",
+      "question": "Did the Otter panel meet its timeliness goal in 2025?",
+      "section": "3. Otter panel",
+      "metric": "timely_response_rate",
+      "expected": "No: 98.9% of 91 complaints against a goal of 99%."
+    },
+    {
+      "id": "N04",
+      "question": "How many complaints did the Bittern team take in 2025?",
+      "section": "4. Bittern team",
+      "metric": "complaints.complaint_count",
+      "expected": "22."
+    },
+    {
+      "id": "N05",
+      "question": "What was the quiet-close count for 2025?",
+      "section": "5. Quiet-close count",
+      "metric": "complaints.complaint_count",
+      "expected": "2."
+    },
+    {
+      "id": "N06",
+      "question": "Was the paper review triggered for 2025?",
+      "section": "6. Paper review",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 4 debt collection complaints came in by postal mail, more than 3."
+    },
+    {
+      "id": "N07",
+      "question": "How many complaints did the Canyon desk take in 2025?",
+      "section": "7. Canyon desk",
+      "metric": "complaints.complaint_count",
+      "expected": "38 (Arizona 20, Nevada 13, Utah 5)."
+    },
+    {
+      "id": "N08",
+      "question": "Which quarters of 2025 were peak quarters on the student loan desk?",
+      "section": "8. Peak quarters on the student loan desk",
+      "metric": "complaints.complaint_count",
+      "expected": "The first quarter (95) and the fourth quarter (51)."
+    },
+    {
+      "id": "N09",
+      "question": "How many complaints did the Lark unit take in 2025?",
+      "section": "9. Lark unit",
+      "metric": "complaints.complaint_count",
+      "expected": "7."
+    },
+    {
+      "id": "N10",
+      "question": "Did the Birch desk stay within its late-reply allowance in 2025?",
+      "section": "10. Birch desk late-reply allowance",
+      "metric": "untimely_response_count",
+      "expected": "Yes: 0 of its 25 complaints did not get a timely response, against an allowance of 1."
+    },
+    {
+      "id": "N11",
+      "question": "Which companies were leading mortgage servicers in 2025?",
+      "section": "11. Leading mortgage servicers",
+      "metric": "complaints.complaint_count",
+      "expected": "Shellpoint Partners (22), Mr. Cooper Group (20) and Ocwen Financial (13)."
+    },
+    {
+      "id": "N12",
+      "question": "How many complaints did the Linnet desk take in 2025?",
+      "section": "12. Linnet desk",
+      "metric": "complaints.complaint_count",
+      "expected": "20."
+    }
+  ]
+}
