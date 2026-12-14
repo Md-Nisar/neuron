@@ -1373,8 +1373,9 @@ citation rule (#815).
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its
 follow-up, the gateway hardening (#708), closed on 2026-12-11. **Open, as their own stories:**
-`not_in_data` for a count of zero (`cases-10.json`'s M10); an answer ending before the list it
-announces (M11); the cost of the forced data query on a question the documents alone answer.
+`not_in_data` on `cases-10.json`'s M10, whose cause was the desk's name, not a count of zero
+(done in DG-02.19); an answer ending before the list it announces (M11, done in DG-02.20); the
+cost of the forced data query on a question the documents alone answer.
 
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.

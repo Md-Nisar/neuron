@@ -7,6 +7,7 @@ import json
 
 import pytest
 from tests.evals.data_gateway_combined import (
+    figures_stated,
     FROZEN,
     HANDBOOK_TITLE,
     ROOT,
@@ -100,3 +101,38 @@ def test_the_report_gives_the_rate_with_its_interval() -> None:
     assert (summary["cases"], summary["passed"], summary["rate"]) == (4, 3, 0.75)
     low, high = summary["wilson_95"]
     assert low < 0.75 < high
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected", "stated"),
+    [
+        # DG-02.20's P06 on `main`: the citation rule passed it, the list is missing.
+        (
+            "In 2025, the following five companies met that threshold:",
+            "Citibank (38), PayPal (17).",
+            False,
+        ),
+        (
+            "Citibank, N.A. (38 complaints) and Paypal Holdings, Inc (17).",
+            "Citibank (38), PayPal (17).",
+            True,
+        ),
+        (
+            "Student loan at 71.13% and debt collection at 96.72%.",
+            "Student loan (71.1%), debt collection (96.7%).",
+            True,
+        ),
+        ("Texas had 7,943 complaints.", "Texas (7,943) and Florida (7,912).", False),  # one missing
+        (
+            "No: 119 came in by referral.",
+            "No: 119 complaints came in by referral, not more than 120.",
+            False,
+        ),
+        ("Yes, it was within the allowance.", "Yes: 0 late against an allowance of 2.", False),
+        ("The quarters were Q1 and Q4 of 2025.", "Q1 and Q4.", True),  # no figures expected
+    ],
+)
+def test_the_figure_check_needs_every_expected_figure_in_the_answer(
+    answer: str, expected: str, stated: bool
+) -> None:
+    assert figures_stated(answer, expected) is stated

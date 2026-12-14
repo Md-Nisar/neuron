@@ -22,6 +22,8 @@ from typing import Any
 
 import yaml  # type: ignore[import-untyped]
 
+from neuron_agent.tools import number_check
+
 ROOT = Path(__file__).resolve().parents[2]
 SET_DIR = ROOT / "tests" / "fixtures" / "data_gateway" / "combined"
 MODEL = ROOT / "deploy" / "acme" / "acme.ossie.yaml"
@@ -117,6 +119,15 @@ def passed(stamp: dict[str, Any], document: str = HANDBOOK_TITLE) -> bool:
     documents = stamp.get("citations") or []
     cites_handbook = any(document in str(citation.get("title") or "") for citation in documents)
     return cites_handbook and bool(stamp.get("data_citations"))
+
+
+def figures_stated(answer: str, expected: str) -> bool:
+    """Whether the answer states every figure of the case's expected answer, each matched to the
+    precision the expected answer writes it with ("71.1%" matches "71.13%"). A second measure
+    beside `passed`, which reads only citations and passed answers whose list was missing
+    (DG-02.19, DG-02.20). Strict: an answer naming a list's members without their counts fails."""
+    stated = [str(number) for number, *_ in number_check._numbers(answer)]
+    return number_check.check(expected, "", stated)[1] == 0
 
 
 def report(outcomes: dict[str, bool]) -> dict[str, Any]:
