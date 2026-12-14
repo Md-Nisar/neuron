@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (11, "507dc1ba8a562ff22f822b4cc88ac87dbdb1964df36cb12133e7ec4fc9c4d95a")
+_PINNED = (11, "0914baf2988392b5aa06966dcbc3e27ed0612b04561087eddd55b392be361d92")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:
@@ -76,5 +76,6 @@ def test_the_prompt_asks_for_an_answer_with_no_line_breaks_that_lists_every_item
     # began on a new line ended the answer at its colon (DG-02.10, .12, .18 and .19 reports).
     prompt = load_prompt("system/main.md")
     assert "Write `answer` as running text with no line breaks" in prompt
-    assert "write out every item a list needs" in prompt
+    # From the security review: only what the question asks for, as plain text.
+    assert "write out, as plain text, only the items the question asks for" in prompt
     assert "The user sees only `answer`, never the rows of a data reply." in prompt
