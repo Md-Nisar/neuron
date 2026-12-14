@@ -708,6 +708,81 @@ async def test_passages_found_this_run_relax_the_ask_back_on_the_users_words(
     assert _payload(str(reply.content))["status"] == status
 
 
+def _asked(name: str = "data_ask") -> Any:
+    return ToolMessage(content="refused", tool_call_id="d-1", name=name)
+
+
+_ASKED_BY_NAME = "Did the Flint desk stay within its allowance in 2025?"
+
+
+@pytest.mark.parametrize(
+    ("messages", "suggested"),
+    [
+        # DG-02.19: refused on a name a passage found this run may define, ask in its terms.
+        ([HumanMessage(_ASKED_BY_NAME), _searched(_PASSAGE)], True),
+        ([HumanMessage(_ASKED_BY_NAME)], False),  # no passage: nothing defines the name
+        ([HumanMessage(_ASKED_BY_NAME), _searched({})], False),
+        # Once per message: a data answer already given since it suggests nothing more.
+        ([HumanMessage(_ASKED_BY_NAME), _searched(_PASSAGE), _asked()], False),
+        ([HumanMessage(_ASKED_BY_NAME), _searched(_PASSAGE), _asked("data_query_metric")], False),
+        # A data answer for an earlier message does not count for this one.
+        (
+            [
+                HumanMessage("Earlier"),
+                _asked(),
+                AIMessage("ok"),
+                HumanMessage(_ASKED_BY_NAME),
+                _searched(_PASSAGE),
+                _asked("data_search_semantics"),
+            ],
+            True,
+        ),
+    ],
+)
+async def test_a_not_in_data_refusal_after_passages_suggests_asking_in_their_terms(
+    gateway_url: str, messages: list[Any], suggested: bool
+) -> None:
+    (tool,) = [s.tool for s in data_specs(_settings(gateway_url)) if s.name == "data_ask"]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = messages
+    with structlog.testing.capture_logs() as logs:
+        reply = await tool.ainvoke(
+            {
+                "name": "data_ask",
+                "args": {"source_id": "acme", "question": _ASKED_BY_NAME, "runtime": runtime},
+                "id": "call-1",
+                "type": "tool_call",
+            }
+        )
+    text = str(reply.content)
+    assert _payload(text)["reason_code"] == "not_in_data"
+    assert ("definition's own terms" in text) is suggested
+    assert text.startswith("Note:") is suggested  # outside the framed reply, never inside it
+    events = [e for e in logs if e["event"] == "data_ask_again_suggested"]
+    assert events == (
+        [{"event": "data_ask_again_suggested", "path": "/v1/ask", "log_level": "info"}]
+        if suggested
+        else []
+    )
+
+
+async def test_an_answer_after_passages_suggests_nothing(words: tuple[str, WordsEngine]) -> None:
+    url, _ = words
+    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == "data_ask"]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = [HumanMessage(PRECISE), _searched(_PASSAGE)]
+    reply = await tool.ainvoke(
+        {
+            "name": "data_ask",
+            "args": {"source_id": "acme", "question": PRECISE, "runtime": runtime},
+            "id": "call-1",
+            "type": "tool_call",
+        }
+    )
+    assert _payload(str(reply.content))["status"] == "ok"
+    assert "definition's own terms" not in str(reply.content)
+
+
 def test_the_model_cannot_set_the_user_message() -> None:
     for spec in data_specs(_settings("http://127.0.0.1:9")):
         assert "user_message" not in spec.tool.args, spec.name
