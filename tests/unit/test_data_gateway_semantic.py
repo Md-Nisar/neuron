@@ -325,3 +325,31 @@ def test_a_metric_carries_its_sql_and_the_engine_is_shown_it() -> None:
         for line in lines
     )
     assert not any("computed as" in line for line in lines if ", dimension," in line)
+
+
+@pytest.mark.parametrize(
+    ("sql", "dataset", "shown"),
+    [
+        ("COUNT(complaint_id)", "complaints", "COUNT(complaint_id)"),
+        ("COUNT(\n  complaint_id\n)", "complaints", "COUNT( complaint_id )"),
+        ("COUNT(DISTINCT zip_code)", "complaints", ""),  # personal data
+        ("COUNT(company_public_response)", "responses", ""),  # free text: not readable
+        ("COUNT(no_such_column)", "complaints", ""),
+        ("COUNT(payroll.complaint_id)", None, ""),  # a dataset the model lacks
+        ("COUNT(acme.complaints.complaint_id)", None, ""),  # schema-qualified
+        ("(SELECT COUNT(*) FROM acme.complaints)", "complaints", ""),
+        ("COUNT(complaint_id) OVER ()", "complaints", ""),
+        ("COUNT(complaint_id), 1", "complaints", ""),
+        ("COUNT(complaint_id) FROM acme.complaints", "complaints", ""),
+        ("COUNT(", "complaints", ""),
+        ("COUNT(complaint_id)" + " " * 500, "complaints", ""),  # over the cap
+        (None, "complaints", ""),
+    ],
+)
+def test_only_a_plain_expression_over_readable_columns_is_shown_to_the_engine(
+    sql: str | None, dataset: str | None, shown: str
+) -> None:
+    """DG-02.21 security review: the expression goes to the engine's prompt, whose schema leaves
+    out personal and free-text columns, so a metric naming one is not shown."""
+    model = SemanticStore(MODEL, TABLES).model()
+    assert semantic._shown(sql, dataset, model.datasets, TABLES) == shown
