@@ -1,0 +1,285 @@
+# Written by scripts/build_eval02.py from BIRD Mini-Dev's schema and column
+# descriptions (CC BY-SA 4.0), examples left out.
+version: 0.3.0.dev0
+name: bird_superhero
+description: BIRD Mini-Dev's superhero database (CC BY-SA 4.0).
+datasets:
+- name: alignment
+  source: superhero.alignment
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the alignment
+  - name: alignment
+    expression:
+      sql: alignment
+    datatype: String
+    description: the alignment of the superhero
+  primary_key:
+  - id
+- name: attribute
+  source: superhero.attribute
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the attribute
+  - name: attribute_name
+    expression:
+      sql: attribute_name
+    datatype: String
+    description: the attribute
+  primary_key:
+  - id
+- name: colour
+  source: superhero.colour
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the color
+  - name: colour
+    expression:
+      sql: colour
+    datatype: String
+    description: the color of the superhero's skin/eye/hair/etc
+  primary_key:
+  - id
+- name: gender
+  source: superhero.gender
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the gender
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+    description: the gender of the superhero
+  primary_key:
+  - id
+- name: hero_attribute
+  source: superhero.hero_attribute
+  fields:
+  - name: hero_id
+    expression:
+      sql: hero_id
+    datatype: Integer
+    description: the id of the hero Maps to superhero(id)
+  - name: attribute_id
+    expression:
+      sql: attribute_id
+    datatype: Integer
+    description: the id of the attribute Maps to attribute(id)
+  - name: attribute_value
+    expression:
+      sql: attribute_value
+    datatype: Integer
+    description: the attribute value
+- name: hero_power
+  source: superhero.hero_power
+  fields:
+  - name: hero_id
+    expression:
+      sql: hero_id
+    datatype: Integer
+    description: the id of the hero Maps to superhero(id)
+  - name: power_id
+    expression:
+      sql: power_id
+    datatype: Integer
+    description: the id of the power Maps to superpower(id)
+- name: publisher
+  source: superhero.publisher
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the publisher
+  - name: publisher_name
+    expression:
+      sql: publisher_name
+    datatype: String
+    description: the name of the publisher
+  primary_key:
+  - id
+- name: race
+  source: superhero.race
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the race
+  - name: race
+    expression:
+      sql: race
+    datatype: String
+    description: the race of the superhero
+  primary_key:
+  - id
+- name: superhero
+  source: superhero.superhero
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the superhero
+  - name: superhero_name
+    expression:
+      sql: superhero_name
+    datatype: String
+    description: the name of the superhero
+  - name: full_name
+    expression:
+      sql: full_name
+    datatype: String
+    description: the full name of the superhero
+  - name: gender_id
+    expression:
+      sql: gender_id
+    datatype: Integer
+    description: the id of the superhero's gender
+  - name: eye_colour_id
+    expression:
+      sql: eye_colour_id
+    datatype: Integer
+    description: the id of the superhero's eye color
+  - name: hair_colour_id
+    expression:
+      sql: hair_colour_id
+    datatype: Integer
+    description: the id of the superhero's hair color
+  - name: skin_colour_id
+    expression:
+      sql: skin_colour_id
+    datatype: Integer
+    description: the id of the superhero's skin color
+  - name: race_id
+    expression:
+      sql: race_id
+    datatype: Integer
+    description: the id of the superhero's race
+  - name: publisher_id
+    expression:
+      sql: publisher_id
+    datatype: Integer
+    description: the id of the publisher
+  - name: alignment_id
+    expression:
+      sql: alignment_id
+    datatype: Integer
+    description: the id of the superhero's alignment
+  - name: height_cm
+    expression:
+      sql: height_cm
+    datatype: Integer
+    description: the height of the superhero
+  - name: weight_kg
+    expression:
+      sql: weight_kg
+    datatype: Integer
+    description: the weight of the superhero
+  primary_key:
+  - id
+- name: superpower
+  source: superhero.superpower
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique identifier of the superpower
+  - name: power_name
+    expression:
+      sql: power_name
+    datatype: String
+    description: the superpower name
+  primary_key:
+  - id
+relationships:
+- name: hero_attribute_attribute_id_fkey
+  from: hero_attribute
+  to: attribute
+  from_columns:
+  - attribute_id
+  to_columns:
+  - id
+- name: hero_attribute_hero_id_fkey
+  from: hero_attribute
+  to: superhero
+  from_columns:
+  - hero_id
+  to_columns:
+  - id
+- name: hero_power_hero_id_fkey
+  from: hero_power
+  to: superhero
+  from_columns:
+  - hero_id
+  to_columns:
+  - id
+- name: hero_power_power_id_fkey
+  from: hero_power
+  to: superpower
+  from_columns:
+  - power_id
+  to_columns:
+  - id
+- name: superhero_alignment_id_fkey
+  from: superhero
+  to: alignment
+  from_columns:
+  - alignment_id
+  to_columns:
+  - id
+- name: superhero_eye_colour_id_fkey
+  from: superhero
+  to: colour
+  from_columns:
+  - eye_colour_id
+  to_columns:
+  - id
+- name: superhero_gender_id_fkey
+  from: superhero
+  to: gender
+  from_columns:
+  - gender_id
+  to_columns:
+  - id
+- name: superhero_hair_colour_id_fkey
+  from: superhero
+  to: colour
+  from_columns:
+  - hair_colour_id
+  to_columns:
+  - id
+- name: superhero_publisher_id_fkey
+  from: superhero
+  to: publisher
+  from_columns:
+  - publisher_id
+  to_columns:
+  - id
+- name: superhero_race_id_fkey
+  from: superhero
+  to: race
+  from_columns:
+  - race_id
+  to_columns:
+  - id
+- name: superhero_skin_colour_id_fkey
+  from: superhero
+  to: colour
+  from_columns:
+  - skin_colour_id
+  to_columns:
+  - id

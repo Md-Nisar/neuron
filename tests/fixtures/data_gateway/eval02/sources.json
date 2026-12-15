@@ -1,0 +1,588 @@
+{
+ "sources": [
+  {
+   "source_id": "bird_superhero",
+   "title": "BIRD superhero",
+   "description": "BIRD Mini-Dev's superhero database, for EVAL-02.",
+   "roles": {
+    "reader": "bird_superhero_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_superhero_reader": "bird_superhero_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "superhero.alignment": {
+     "id": {
+      "type": "bigint"
+     },
+     "alignment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superhero.attribute": {
+     "id": {
+      "type": "bigint"
+     },
+     "attribute_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superhero.colour": {
+     "id": {
+      "type": "bigint"
+     },
+     "colour": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superhero.gender": {
+     "id": {
+      "type": "bigint"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superhero.hero_attribute": {
+     "hero_id": {
+      "type": "bigint"
+     },
+     "attribute_id": {
+      "type": "bigint"
+     },
+     "attribute_value": {
+      "type": "bigint"
+     }
+    },
+    "superhero.hero_power": {
+     "hero_id": {
+      "type": "bigint"
+     },
+     "power_id": {
+      "type": "bigint"
+     }
+    },
+    "superhero.publisher": {
+     "id": {
+      "type": "bigint"
+     },
+     "publisher_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superhero.race": {
+     "id": {
+      "type": "bigint"
+     },
+     "race": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superhero.superhero": {
+     "id": {
+      "type": "bigint"
+     },
+     "superhero_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "full_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender_id": {
+      "type": "bigint"
+     },
+     "eye_colour_id": {
+      "type": "bigint"
+     },
+     "hair_colour_id": {
+      "type": "bigint"
+     },
+     "skin_colour_id": {
+      "type": "bigint"
+     },
+     "race_id": {
+      "type": "bigint"
+     },
+     "publisher_id": {
+      "type": "bigint"
+     },
+     "alignment_id": {
+      "type": "bigint"
+     },
+     "height_cm": {
+      "type": "bigint"
+     },
+     "weight_kg": {
+      "type": "bigint"
+     }
+    },
+    "superhero.superpower": {
+     "id": {
+      "type": "bigint"
+     },
+     "power_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "superhero.ossie.yaml"
+  },
+  {
+   "source_id": "bird_toxicology",
+   "title": "BIRD toxicology",
+   "description": "BIRD Mini-Dev's toxicology database, for EVAL-02.",
+   "roles": {
+    "reader": "bird_toxicology_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_toxicology_reader": "bird_toxicology_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "toxicology.atom": {
+     "atom_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "molecule_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "element": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "toxicology.bond": {
+     "bond_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "molecule_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bond_type": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "toxicology.connected": {
+     "atom_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "atom_id2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bond_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "toxicology.molecule": {
+     "molecule_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "toxicology.ossie.yaml"
+  },
+  {
+   "source_id": "bird_formula_1",
+   "title": "BIRD formula_1",
+   "description": "BIRD Mini-Dev's formula_1 database, for EVAL-02.",
+   "roles": {
+    "reader": "bird_formula_1_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_formula_1_reader": "bird_formula_1_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "formula_1.circuits": {
+     "circuitid": {
+      "type": "bigint"
+     },
+     "circuitref": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "location": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lat": {
+      "type": "real"
+     },
+     "lng": {
+      "type": "real"
+     },
+     "alt": {
+      "type": "bigint"
+     },
+     "url": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "formula_1.constructorresults": {
+     "constructorresultsid": {
+      "type": "bigint"
+     },
+     "raceid": {
+      "type": "bigint"
+     },
+     "constructorid": {
+      "type": "bigint"
+     },
+     "points": {
+      "type": "real"
+     },
+     "status": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "formula_1.constructors": {
+     "constructorid": {
+      "type": "bigint"
+     },
+     "constructorref": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "nationality": {
+      "type": "text",
+      "tag": "category"
+     },
+     "url": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "formula_1.constructorstandings": {
+     "constructorstandingsid": {
+      "type": "bigint"
+     },
+     "raceid": {
+      "type": "bigint"
+     },
+     "constructorid": {
+      "type": "bigint"
+     },
+     "points": {
+      "type": "real"
+     },
+     "position": {
+      "type": "bigint"
+     },
+     "positiontext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "wins": {
+      "type": "bigint"
+     }
+    },
+    "formula_1.drivers": {
+     "driverid": {
+      "type": "bigint"
+     },
+     "driverref": {
+      "type": "text",
+      "tag": "category"
+     },
+     "number": {
+      "type": "bigint"
+     },
+     "code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "forename": {
+      "type": "text",
+      "tag": "category"
+     },
+     "surname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "dob": {
+      "type": "date"
+     },
+     "nationality": {
+      "type": "text",
+      "tag": "category"
+     },
+     "url": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "formula_1.driverstandings": {
+     "driverstandingsid": {
+      "type": "bigint"
+     },
+     "raceid": {
+      "type": "bigint"
+     },
+     "driverid": {
+      "type": "bigint"
+     },
+     "points": {
+      "type": "real"
+     },
+     "position": {
+      "type": "bigint"
+     },
+     "positiontext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "wins": {
+      "type": "bigint"
+     }
+    },
+    "formula_1.laptimes": {
+     "raceid": {
+      "type": "bigint"
+     },
+     "driverid": {
+      "type": "bigint"
+     },
+     "lap": {
+      "type": "bigint"
+     },
+     "position": {
+      "type": "bigint"
+     },
+     "time": {
+      "type": "text",
+      "tag": "category"
+     },
+     "milliseconds": {
+      "type": "bigint"
+     }
+    },
+    "formula_1.pitstops": {
+     "raceid": {
+      "type": "bigint"
+     },
+     "driverid": {
+      "type": "bigint"
+     },
+     "stop": {
+      "type": "bigint"
+     },
+     "lap": {
+      "type": "bigint"
+     },
+     "time": {
+      "type": "text",
+      "tag": "category"
+     },
+     "duration": {
+      "type": "text",
+      "tag": "category"
+     },
+     "milliseconds": {
+      "type": "bigint"
+     }
+    },
+    "formula_1.qualifying": {
+     "qualifyid": {
+      "type": "bigint"
+     },
+     "raceid": {
+      "type": "bigint"
+     },
+     "driverid": {
+      "type": "bigint"
+     },
+     "constructorid": {
+      "type": "bigint"
+     },
+     "number": {
+      "type": "bigint"
+     },
+     "position": {
+      "type": "bigint"
+     },
+     "q1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "q2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "q3": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "formula_1.races": {
+     "raceid": {
+      "type": "bigint"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "round": {
+      "type": "bigint"
+     },
+     "circuitid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "date"
+     },
+     "time": {
+      "type": "text",
+      "tag": "category"
+     },
+     "url": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "formula_1.results": {
+     "resultid": {
+      "type": "bigint"
+     },
+     "raceid": {
+      "type": "bigint"
+     },
+     "driverid": {
+      "type": "bigint"
+     },
+     "constructorid": {
+      "type": "bigint"
+     },
+     "number": {
+      "type": "bigint"
+     },
+     "grid": {
+      "type": "bigint"
+     },
+     "position": {
+      "type": "bigint"
+     },
+     "positiontext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "positionorder": {
+      "type": "bigint"
+     },
+     "points": {
+      "type": "real"
+     },
+     "laps": {
+      "type": "bigint"
+     },
+     "time": {
+      "type": "text",
+      "tag": "category"
+     },
+     "milliseconds": {
+      "type": "bigint"
+     },
+     "fastestlap": {
+      "type": "bigint"
+     },
+     "rank": {
+      "type": "bigint"
+     },
+     "fastestlaptime": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fastestlapspeed": {
+      "type": "text",
+      "tag": "category"
+     },
+     "statusid": {
+      "type": "bigint"
+     }
+    },
+    "formula_1.seasons": {
+     "year": {
+      "type": "bigint"
+     },
+     "url": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "formula_1.status": {
+     "statusid": {
+      "type": "bigint"
+     },
+     "status": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "formula_1.ossie.yaml"
+  }
+ ]
+}
