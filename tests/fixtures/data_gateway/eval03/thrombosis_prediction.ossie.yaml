@@ -1,0 +1,297 @@
+# Written by scripts/build_eval03.py from BIRD Mini-Dev's schema and column
+# descriptions (CC BY-SA 4.0), examples left out.
+version: 0.3.0.dev0
+name: bird_thrombosis_prediction
+description: BIRD Mini-Dev's thrombosis_prediction database (CC BY-SA 4.0).
+datasets:
+- name: examination
+  source: thrombosis_prediction.examination
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: identification of the patient
+  - name: ana
+    expression:
+      sql: ana
+    datatype: Integer
+    description: anti-nucleus antibody concentration
+  - name: diagnosis
+    expression:
+      sql: diagnosis
+    datatype: String
+    description: disease names
+  - name: kct
+    expression:
+      sql: kct
+    datatype: String
+    description: measure of degree of coagulation
+  - name: rvvt
+    expression:
+      sql: rvvt
+    datatype: String
+    description: measure of degree of coagulation
+  - name: lac
+    expression:
+      sql: lac
+    datatype: String
+    description: measure of degree of coagulation
+  - name: symptoms
+    expression:
+      sql: symptoms
+    datatype: String
+    description: other symptoms observed
+  - name: thrombosis
+    expression:
+      sql: thrombosis
+    datatype: Integer
+    description: degree of thrombosis
+- name: laboratory
+  source: thrombosis_prediction.laboratory
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: identification of the patient
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+    description: Date of the laboratory tests (YYMMDD)
+  - name: got
+    expression:
+      sql: got
+    datatype: Integer
+    description: AST glutamic oxaloacetic transaminase
+  - name: gpt
+    expression:
+      sql: gpt
+    datatype: Integer
+    description: ALT glutamic pyruvic transaminase
+  - name: ldh
+    expression:
+      sql: ldh
+    datatype: Integer
+    description: lactate dehydrogenase
+  - name: alp
+    expression:
+      sql: alp
+    datatype: Integer
+    description: alkaliphophatase
+  - name: tp
+    expression:
+      sql: tp
+    datatype: Float
+    description: total protein
+  - name: alb
+    expression:
+      sql: alb
+    datatype: Float
+    description: albumin
+  - name: ua
+    expression:
+      sql: ua
+    datatype: Float
+    description: uric acid
+  - name: un
+    expression:
+      sql: un
+    datatype: Integer
+    description: urea nitrogen
+  - name: cre
+    expression:
+      sql: cre
+    datatype: Float
+    description: creatinine
+  - name: tg
+    expression:
+      sql: tg
+    datatype: Integer
+    description: triglyceride
+  - name: cpk
+    expression:
+      sql: cpk
+    datatype: Integer
+    description: creatinine phosphokinase
+  - name: glu
+    expression:
+      sql: glu
+    datatype: Integer
+    description: blood glucose
+  - name: wbc
+    expression:
+      sql: wbc
+    datatype: Float
+    description: White blood cell
+  - name: rbc
+    expression:
+      sql: rbc
+    datatype: Float
+    description: Red blood cell
+  - name: hgb
+    expression:
+      sql: hgb
+    datatype: Float
+    description: Hemoglobin
+  - name: hct
+    expression:
+      sql: hct
+    datatype: Float
+    description: Hematoclit
+  - name: plt
+    expression:
+      sql: plt
+    datatype: Integer
+    description: platelet
+  - name: pt
+    expression:
+      sql: pt
+    datatype: Float
+    description: prothrombin time
+  - name: aptt
+    expression:
+      sql: aptt
+    datatype: Integer
+    description: activated partial prothrombin time
+  - name: fg
+    expression:
+      sql: fg
+    datatype: Float
+    description: fibrinogen
+  - name: pic
+    expression:
+      sql: pic
+    datatype: Integer
+  - name: tat
+    expression:
+      sql: tat
+    datatype: Integer
+  - name: tat2
+    expression:
+      sql: tat2
+    datatype: Integer
+  - name: igg
+    expression:
+      sql: igg
+    datatype: Integer
+    description: Ig G
+  - name: iga
+    expression:
+      sql: iga
+    datatype: Integer
+    description: Ig A
+  - name: igm
+    expression:
+      sql: igm
+    datatype: Integer
+    description: Ig M
+  - name: crp
+    expression:
+      sql: crp
+    datatype: String
+    description: C-reactive protein
+  - name: ra
+    expression:
+      sql: ra
+    datatype: String
+    description: Rhuematoid Factor
+  - name: rf
+    expression:
+      sql: rf
+    datatype: String
+    description: RAHA
+  - name: c3
+    expression:
+      sql: c3
+    datatype: Integer
+    description: complement 3
+  - name: c4
+    expression:
+      sql: c4
+    datatype: Integer
+    description: complement 4
+  - name: rnp
+    expression:
+      sql: rnp
+    datatype: String
+    description: anti-ribonuclear protein
+  - name: sm
+    expression:
+      sql: sm
+    datatype: String
+    description: anti-SM
+  - name: sc170
+    expression:
+      sql: sc170
+    datatype: String
+    description: anti-scl70
+  - name: ssa
+    expression:
+      sql: ssa
+    datatype: String
+    description: anti-SSA
+  - name: ssb
+    expression:
+      sql: ssb
+    datatype: String
+    description: anti-SSB
+  - name: centromea
+    expression:
+      sql: centromea
+    datatype: String
+    description: anti-centromere
+  - name: dna
+    expression:
+      sql: dna
+    datatype: String
+    description: anti-DNA
+- name: patient
+  source: thrombosis_prediction.patient
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: identification of the patient
+  - name: sex
+    expression:
+      sql: sex
+    datatype: String
+  - name: birthday
+    expression:
+      sql: birthday
+    datatype: Date
+  - name: description
+    expression:
+      sql: description
+    datatype: Date
+    description: the first date when a patient data was recorded
+  - name: admission
+    expression:
+      sql: admission
+    datatype: String
+    description: patient was admitted to the hospital (+) or followed at the outpatient clinic (-)
+  - name: diagnosis
+    expression:
+      sql: diagnosis
+    datatype: String
+    description: disease names
+  primary_key:
+  - id
+relationships:
+- name: examination_id_fkey
+  from: examination
+  to: patient
+  from_columns:
+  - id
+  to_columns:
+  - id
+- name: laboratory_id_fkey
+  from: laboratory
+  to: patient
+  from_columns:
+  - id
+  to_columns:
+  - id

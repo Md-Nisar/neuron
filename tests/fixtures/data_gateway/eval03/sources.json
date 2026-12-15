@@ -1,0 +1,466 @@
+{
+ "sources": [
+  {
+   "source_id": "bird_thrombosis_prediction",
+   "title": "BIRD thrombosis_prediction",
+   "description": "BIRD Mini-Dev's thrombosis_prediction database, for EVAL-03.",
+   "roles": {
+    "reader": "bird_thrombosis_prediction_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_thrombosis_prediction_reader": "bird_thrombosis_prediction_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "thrombosis_prediction.examination": {
+     "id": {
+      "type": "bigint"
+     },
+     "Examination Date": {
+      "type": "date"
+     },
+     "aCL IgG": {
+      "type": "real"
+     },
+     "aCL IgM": {
+      "type": "real"
+     },
+     "ana": {
+      "type": "bigint"
+     },
+     "ANA Pattern": {
+      "type": "text",
+      "tag": "category"
+     },
+     "aCL IgA": {
+      "type": "bigint"
+     },
+     "diagnosis": {
+      "type": "text",
+      "tag": "category"
+     },
+     "kct": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rvvt": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lac": {
+      "type": "text",
+      "tag": "category"
+     },
+     "symptoms": {
+      "type": "text",
+      "tag": "category"
+     },
+     "thrombosis": {
+      "type": "bigint"
+     }
+    },
+    "thrombosis_prediction.laboratory": {
+     "id": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "date"
+     },
+     "got": {
+      "type": "bigint"
+     },
+     "gpt": {
+      "type": "bigint"
+     },
+     "ldh": {
+      "type": "bigint"
+     },
+     "alp": {
+      "type": "bigint"
+     },
+     "tp": {
+      "type": "real"
+     },
+     "alb": {
+      "type": "real"
+     },
+     "ua": {
+      "type": "real"
+     },
+     "un": {
+      "type": "bigint"
+     },
+     "cre": {
+      "type": "real"
+     },
+     "T-BIL": {
+      "type": "real"
+     },
+     "T-CHO": {
+      "type": "bigint"
+     },
+     "tg": {
+      "type": "bigint"
+     },
+     "cpk": {
+      "type": "bigint"
+     },
+     "glu": {
+      "type": "bigint"
+     },
+     "wbc": {
+      "type": "real"
+     },
+     "rbc": {
+      "type": "real"
+     },
+     "hgb": {
+      "type": "real"
+     },
+     "hct": {
+      "type": "real"
+     },
+     "plt": {
+      "type": "bigint"
+     },
+     "pt": {
+      "type": "real"
+     },
+     "aptt": {
+      "type": "bigint"
+     },
+     "fg": {
+      "type": "real"
+     },
+     "pic": {
+      "type": "bigint"
+     },
+     "tat": {
+      "type": "bigint"
+     },
+     "tat2": {
+      "type": "bigint"
+     },
+     "U-PRO": {
+      "type": "text",
+      "tag": "category"
+     },
+     "igg": {
+      "type": "bigint"
+     },
+     "iga": {
+      "type": "bigint"
+     },
+     "igm": {
+      "type": "bigint"
+     },
+     "crp": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ra": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rf": {
+      "type": "text",
+      "tag": "category"
+     },
+     "c3": {
+      "type": "bigint"
+     },
+     "c4": {
+      "type": "bigint"
+     },
+     "rnp": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sm": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sc170": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ssa": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ssb": {
+      "type": "text",
+      "tag": "category"
+     },
+     "centromea": {
+      "type": "text",
+      "tag": "category"
+     },
+     "dna": {
+      "type": "text",
+      "tag": "category"
+     },
+     "DNA-II": {
+      "type": "bigint"
+     }
+    },
+    "thrombosis_prediction.patient": {
+     "id": {
+      "type": "bigint"
+     },
+     "sex": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthday": {
+      "type": "date"
+     },
+     "description": {
+      "type": "date"
+     },
+     "First Date": {
+      "type": "date"
+     },
+     "admission": {
+      "type": "text",
+      "tag": "category"
+     },
+     "diagnosis": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "thrombosis_prediction.ossie.yaml"
+  },
+  {
+   "source_id": "bird_financial",
+   "title": "BIRD financial",
+   "description": "BIRD Mini-Dev's financial database, for EVAL-03.",
+   "roles": {
+    "reader": "bird_financial_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_financial_reader": "bird_financial_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "financial.account": {
+     "account_id": {
+      "type": "bigint"
+     },
+     "district_id": {
+      "type": "bigint"
+     },
+     "frequency": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "date"
+     }
+    },
+    "financial.card": {
+     "card_id": {
+      "type": "bigint"
+     },
+     "disp_id": {
+      "type": "bigint"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "issued": {
+      "type": "date"
+     }
+    },
+    "financial.client": {
+     "client_id": {
+      "type": "bigint"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_date": {
+      "type": "date"
+     },
+     "district_id": {
+      "type": "bigint"
+     }
+    },
+    "financial.disp": {
+     "disp_id": {
+      "type": "bigint"
+     },
+     "client_id": {
+      "type": "bigint"
+     },
+     "account_id": {
+      "type": "bigint"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "financial.district": {
+     "district_id": {
+      "type": "bigint"
+     },
+     "a2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "a3": {
+      "type": "text",
+      "tag": "category"
+     },
+     "a4": {
+      "type": "text",
+      "tag": "category"
+     },
+     "a5": {
+      "type": "text",
+      "tag": "category"
+     },
+     "a6": {
+      "type": "text",
+      "tag": "category"
+     },
+     "a7": {
+      "type": "text",
+      "tag": "category"
+     },
+     "a8": {
+      "type": "bigint"
+     },
+     "a9": {
+      "type": "bigint"
+     },
+     "a10": {
+      "type": "real"
+     },
+     "a11": {
+      "type": "bigint"
+     },
+     "a12": {
+      "type": "real"
+     },
+     "a13": {
+      "type": "real"
+     },
+     "a14": {
+      "type": "bigint"
+     },
+     "a15": {
+      "type": "bigint"
+     },
+     "a16": {
+      "type": "bigint"
+     }
+    },
+    "financial.loan": {
+     "loan_id": {
+      "type": "bigint"
+     },
+     "account_id": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "date"
+     },
+     "amount": {
+      "type": "bigint"
+     },
+     "duration": {
+      "type": "bigint"
+     },
+     "payments": {
+      "type": "real"
+     },
+     "status": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "financial.order": {
+     "order_id": {
+      "type": "bigint"
+     },
+     "account_id": {
+      "type": "bigint"
+     },
+     "bank_to": {
+      "type": "text",
+      "tag": "category"
+     },
+     "account_to": {
+      "type": "bigint"
+     },
+     "amount": {
+      "type": "real"
+     },
+     "k_symbol": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "financial.trans": {
+     "trans_id": {
+      "type": "bigint"
+     },
+     "account_id": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "date"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "operation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "amount": {
+      "type": "bigint"
+     },
+     "balance": {
+      "type": "bigint"
+     },
+     "k_symbol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bank": {
+      "type": "text",
+      "tag": "category"
+     },
+     "account": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "financial.ossie.yaml"
+  }
+ ]
+}

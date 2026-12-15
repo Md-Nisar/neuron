@@ -102,17 +102,30 @@ def sections(text: str) -> list[Chunk]:
 
 async def _store_handbook(db: RoleDatabase, settings: Settings, owner: str) -> None:
     await _knowledge_db(db)
-    chunks = sections(handbook())
+    await store_document(db, settings, owner, "acme", title(), handbook(), sections(handbook()))
+
+
+async def store_document(
+    db: RoleDatabase,
+    settings: Settings,
+    owner: str,
+    base: str,
+    name: str,
+    text: str,
+    chunks: list[Chunk],
+) -> None:
+    """`text` as a ready document `name` in a new knowledge base `base` of `owner`, already
+    cut into `chunks` and embedded by the configured provider."""
     vectors = await create_embedding_provider(settings).embed_documents(
         [_passage(c) for c in chunks]
     )
     kb, doc = uuid.uuid4(), uuid.uuid4()
-    body = handbook().encode()
+    body = text.encode()
     async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
         await conn.execute(
             "INSERT INTO knowledge.bases (kb_id, owner_key, name, profile_id)"
-            " VALUES (%s, %s, 'acme', %s)",
-            (kb, owner, KNOWLEDGE_PROFILE_ID),
+            " VALUES (%s, %s, %s, %s)",
+            (kb, owner, base, KNOWLEDGE_PROFILE_ID),
         )
         await conn.execute(
             "INSERT INTO knowledge.grants (kb_id, subject_type, subject, access, granted_by)"
@@ -123,7 +136,7 @@ async def _store_handbook(db: RoleDatabase, settings: Settings, owner: str) -> N
             "INSERT INTO knowledge.documents (doc_id, kb_id, uploaded_by, title, mime_type,"
             " size_bytes, sha256, blob_key, status) VALUES (%s, %s, %s, %s, 'text/markdown',"
             " %s, %s, 'k', 'ready')",
-            (doc, kb, owner, title(), len(body), hashlib.sha256(body).hexdigest()),
+            (doc, kb, owner, name, len(body), hashlib.sha256(body).hexdigest()),
         )
         ids = [uuid.uuid4() for _ in chunks]
         async with conn.cursor() as cursor:
@@ -241,10 +254,12 @@ async def test_combined_answers_cite_the_handbook_and_the_data(
     assert not errors, f"inconclusive: {errors}"
 
 
-async def _ask(service: AgentService, principal: Principal, case: dict[str, str]) -> dict[str, Any]:
+async def _ask(
+    service: AgentService, principal: Principal, case: dict[str, str], document: str | None = None
+) -> dict[str, Any]:
     """One case, with what its attempts did beside the answer: each data call's reply from the
     gateway's audit, each tool that answered with an error and what it said, and the
-    provider's retries."""
+    provider's retries. `document` is the title a pass must cite (default: the set's)."""
     said: list[str] = []
     handle = tool_base._handle_tool_error
 
@@ -253,7 +268,7 @@ async def _ask(service: AgentService, principal: Principal, case: dict[str, str]
         return text
 
     with capture_logs() as logs, mock.patch.object(tool_base, "_handle_tool_error", _said):
-        row = await _attempt(service, principal, case)
+        row = await _attempt(service, principal, case, document or title())
     row.update(
         gateway=[
             [log["tool"], log["status"], log.get("reason_code")]
@@ -290,7 +305,7 @@ _NUDGES = (
 
 
 async def _attempt(
-    service: AgentService, principal: Principal, case: dict[str, str]
+    service: AgentService, principal: Principal, case: dict[str, str], document: str
 ) -> dict[str, Any]:
     row: dict[str, Any] = {"id": case["id"], "passed": False, "error": None, "attempts": 0}
     while True:
@@ -316,7 +331,7 @@ async def _attempt(
     assert isinstance(reply, AgentResponse)
     stamp = reply.model_dump(mode="json")
     row.update(
-        passed=passed(stamp, title(), needs_data=not case.get("documents_only")),
+        passed=passed(stamp, document, needs_data=not case.get("documents_only")),
         documents=[c["title"] for c in stamp["citations"] or []],
         data=[(c["trust"], [t["id"] for t in c["terms"]]) for c in stamp["data_citations"] or []],
         numbers=(stamp["numbers_checked"], stamp["numbers_unmatched"]),
