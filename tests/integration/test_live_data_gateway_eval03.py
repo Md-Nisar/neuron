@@ -10,7 +10,8 @@ without its note through `AgentService`, with the knowledge tools and the data t
 Scored by `tests/evals/data_gateway_eval03.py`: the combined rule (a kept citation of the note
 and a kept data citation) and the figure check against the gold rows. Recorded, not gated: with
 `APP_DATA_GATEWAY_EVAL03_REPORT` set, each case's outcome is written there.
-`APP_DATA_GATEWAY_EVAL03_CASES` (ids, comma-separated) asks only those.
+`APP_DATA_GATEWAY_EVAL03_CASES` (ids, comma-separated) asks only those;
+`APP_DATA_GATEWAY_EVAL03_SET` names another frozen set of the folder, such as `heldout-1.json`.
 
 Live and billed, so marked `integration`; it skips without the model's key, the gateway's engine
 settings, `APP_TEST_POSTGRES_DSN` or `APP_DATA_GATEWAY_EVAL03_DUMPS` (the folder
@@ -145,7 +146,7 @@ async def test_eval03_combined_answers_on_bird(
     if gateway_settings.engine_api_key() is None:
         pytest.skip("needs the engine key file _engine_api_key")
     assert hashes() == FROZEN, "the set is frozen"
-    cases = load_cases()
+    cases = load_cases(os.environ.get("APP_DATA_GATEWAY_EVAL03_SET", "cases.json"))
     if only := os.environ.get("APP_DATA_GATEWAY_EVAL03_CASES"):  # ids, to finish a cut-short run
         cases = [c for c in cases if c["id"] in only.split(",")]
         assert cases, "APP_DATA_GATEWAY_EVAL03_CASES matches no case"

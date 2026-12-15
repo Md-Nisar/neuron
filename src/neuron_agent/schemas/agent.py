@@ -50,7 +50,13 @@ class AgentRequest(BaseModel):
 class AgentAnswer(BaseModel):
     """Structured response contract for application consumers."""
 
-    answer: str = Field(min_length=1)
+    answer: str = Field(
+        min_length=1,
+        description=(
+            "The answer to the user. Never a plan or a next step such as 'Let me check': to use "
+            "a tool, call it instead of answering."
+        ),
+    )
     used_tools: list[str] = Field(default_factory=list)
     confidence: float = Field(ge=0.0, le=1.0)
     refused: bool = Field(

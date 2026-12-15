@@ -71,6 +71,17 @@ _ASK_AGAIN = (
     "definition's own terms (its product, region, period or threshold) instead of the name. "
     "If that is refused too, say the question was not answered.\n"
 )
+# Seen live (EVAL-03): with two sources, the model sent `registry` and `default`, words from the
+# question, as the source_id.
+SourceIdArg = Annotated[
+    str,
+    Field(
+        description=(
+            "A source_id exactly as data_list_sources or an earlier data reply gave it. Never a "
+            "word from the question."
+        )
+    ),
+]
 _DATA_ANSWERS = frozenset({"data_ask", "data_query_metric"})
 _SOURCE_ID = re.compile(r"[a-z][a-z0-9_]{0,62}")  # the contract's `SourceId` pattern
 _FRAMING = (
@@ -93,10 +104,14 @@ class _NoSuchSource(Exception):
     """The source_id is not one the user may use."""
 
 
-def _no_such_source(ids: list[str]) -> ToolException:
+def _no_such_source(ids: list[str], refused: object) -> ToolException:
+    """The refusal of `refused`, named when it is an identifier: seen live (EVAL-03), the model
+    sent a word from the question (`registry`) as the source_id, even after a refusal that
+    listed the user's sources."""
+    named = f"`{refused}`" if isinstance(refused, str) and _SOURCE_ID.fullmatch(refused) else None
     return ToolException(
-        "Error: the user has no data source with that source_id. Their sources: "
-        f"{', '.join(ids) or 'none'}."
+        f"Error: {named or 'that source_id'} is not one of the user's data sources. Their "
+        f"sources: {', '.join(ids) or 'none'}. Use one exactly as written here."
     )
 
 
@@ -146,7 +161,7 @@ class _Gateway:
         except _NoSuchSource:
             ids, listed = await self._source_ids(runtime)
         if listed != 1 or len(ids) != 1:
-            raise _no_such_source(ids)
+            raise _no_such_source(ids, values.get("source_id"))
         # The refused id is the model's text: its length only.
         refused = len(str(values.get("source_id", "")))
         log.info("data_source_id_filled", path=path, used=ids[0], refused_length=refused)
@@ -155,7 +170,7 @@ class _Gateway:
                 path, request, reply, runtime, {**values, "source_id": ids[0]}
             )
         except _NoSuchSource:
-            raise _no_such_source(ids) from None
+            raise _no_such_source(ids, values.get("source_id")) from None
         return _FILLED.format(ids[0]) + framed, parsed
 
     async def _sent(
@@ -206,7 +221,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
 
     @tool
     async def data_search_semantics(
-        source_id: str,
+        source_id: SourceIdArg,
         query: Annotated[str, Field(min_length=1, max_length=200)],
         runtime: ToolRuntime[Any, Any],
         limit: Annotated[int, Field(ge=1, le=10)] = 5,
@@ -227,7 +242,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
 
     @tool(response_format="content_and_artifact")
     async def data_ask(
-        source_id: str,
+        source_id: SourceIdArg,
         question: Annotated[str, Field(min_length=1, max_length=1000)],
         runtime: ToolRuntime[Any, Any],
         max_rows: Annotated[int, Field(ge=1, le=50)] = 20,
@@ -248,7 +263,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
 
     @tool(response_format="content_and_artifact")
     async def data_query_metric(
-        source_id: str,
+        source_id: SourceIdArg,
         metric: str,
         runtime: ToolRuntime[Any, Any],
         dimensions: Annotated[list[str], Field(max_length=4)] | None = None,

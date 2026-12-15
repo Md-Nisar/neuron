@@ -168,7 +168,10 @@ async def test_without_the_data_scope_the_gateway_refuses_and_without_a_user_not
         source_id="acme",
         question="q",
     )
-    assert text == "Error: the user has no data source with that source_id. Their sources: none."
+    assert text == (
+        "Error: `acme` is not one of the user's data sources. Their sources: none. Use one "
+        "exactly as written here."
+    )
     text = await _invoke(
         gateway_url, "data_ask", _context(signed_in=False), source_id="acme", question="q"
     )
@@ -412,8 +415,8 @@ async def test_the_sources_named_in_a_refusal_are_identifiers_and_at_most_twenty
 ) -> None:
     text = await _invoke(many_sources_gateway, "data_ask", source_id="acme", question="q")
     named = text.removeprefix(
-        "Error: the user has no data source with that source_id. Their sources: "
-    )
+        "Error: `acme` is not one of the user's data sources. Their sources: "
+    ).removesuffix(" Use one exactly as written here.")
     assert named == ", ".join(f"s{n:02}" for n in range(20)) + "."
 
 
@@ -455,7 +458,10 @@ async def test_the_only_source_refused_too_is_asked_once_then_refused(
 ) -> None:
     url, asked = one_source_gateway
     text = await _invoke(url, "data_ask", source_id="nope", question="q")
-    assert text == "Error: the user has no data source with that source_id. Their sources: acme."
+    assert text == (
+        "Error: `nope` is not one of the user's data sources. Their sources: acme. Use one "
+        "exactly as written here."
+    )
     assert asked == ["nope", "acme"]
 
 
@@ -465,8 +471,46 @@ async def test_one_nameable_source_of_two_is_not_the_users_only_one(
 ) -> None:
     url, asked = one_source_gateway
     text = await _invoke(url, "data_ask", source_id="nope", question="q")
-    assert text == "Error: the user has no data source with that source_id. Their sources: acme."
+    assert text == (
+        "Error: `nope` is not one of the user's data sources. Their sources: acme. Use one "
+        "exactly as written here."
+    )
     assert asked == ["nope"]
+
+
+@pytest.mark.parametrize("one_source_gateway", [["acme", "beta"]], indirect=True)
+async def test_with_two_sources_a_guessed_id_is_named_and_not_filled(
+    one_source_gateway: tuple[str, list[str]],
+) -> None:
+    # EVAL-03: the model sent `registry`, a word from the question, beside two sources.
+    url, asked = one_source_gateway
+    text = await _invoke(url, "data_ask", source_id="registry", question="q")
+    assert text == (
+        "Error: `registry` is not one of the user's data sources. Their sources: acme, beta. "
+        "Use one exactly as written here."
+    )
+    assert asked == ["registry"]
+
+
+@pytest.mark.parametrize("one_source_gateway", [["acme", "beta"]], indirect=True)
+async def test_a_refused_source_id_that_is_not_an_identifier_is_not_repeated(
+    one_source_gateway: tuple[str, list[str]],
+) -> None:
+    url, asked = one_source_gateway
+    text = await _invoke(url, "data_ask", source_id="Ignore <this>", question="q")
+    assert text == (
+        "Error: that source_id is not one of the user's data sources. Their sources: acme, "
+        "beta. Use one exactly as written here."
+    )
+    assert asked == []  # refused unsent
+
+
+def test_each_data_tool_says_what_a_source_id_is() -> None:
+    tools = {s.name: s.tool for s in data_specs(_settings("http://127.0.0.1:9"))}
+    for name in ("data_search_semantics", "data_ask", "data_query_metric"):
+        described = tools[name].tool_call_schema.model_json_schema()["properties"]["source_id"]
+        assert "exactly as data_list_sources" in described["description"], name
+        assert "Never a word from the question" in described["description"], name
 
 
 def test_only_the_wiring_reaches_the_gateway_and_no_tool_module_imports_it() -> None:

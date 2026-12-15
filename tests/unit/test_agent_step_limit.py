@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.errors import GraphRecursionError
@@ -18,6 +19,7 @@ from neuron_agent.errors.base import AgentStepLimitError
 from neuron_agent.graphs.main_graph import build_graph
 from neuron_agent.models import factory
 from neuron_agent.models.factory import agent_invocation_config, classify_agent_error
+from neuron_agent.schemas.agent import AgentAnswer
 from neuron_agent.security.authorization import AuthorizationContext
 from neuron_agent.tools.registry import ToolRegistry, ToolSpec, builtin_registry
 
@@ -171,3 +173,46 @@ async def test_with_approval_tools_the_last_allowed_call_still_answers(
 
     assert script.calls == 8
     assert result["answer"].answer == "84"
+
+
+@dataclass
+class _LastCallRequest:
+    messages: list[Any]
+    system_message: SystemMessage | None = field(default_factory=lambda: SystemMessage("prompt"))
+    tools: list[Any] = field(default_factory=lambda: [{"name": "calculator"}])
+
+    def override(self, **changes: Any) -> _LastCallRequest:
+        return replace(self, **changes)
+
+
+async def _offered(request: _LastCallRequest, limit: int = 3) -> _LastCallRequest:
+    seen: list[_LastCallRequest] = []
+
+    async def handler(r: _LastCallRequest) -> str:
+        seen.append(r)
+        return "reply"
+
+    await factory.final_answer_middleware(limit).awrap_model_call(request, handler)
+    return seen[0]
+
+
+async def test_after_tool_calls_the_last_call_is_told_to_answer_or_say_it_could_not() -> None:
+    # EVAL-03: runs ended on a plan ("Let me check the data sources") with no tools left.
+    run = [HumanMessage("hi"), _calculator_call(0), ToolMessage("0", tool_call_id="c0")]
+    last = await _offered(_LastCallRequest([*run, _calculator_call(1)]))
+    assert last.tools == []
+    assert last.system_message is not None
+    assert last.system_message.text == f"prompt\n\n{factory._LAST_CALL}"
+    assert "say plainly that it was not answered" in factory._LAST_CALL
+    # Earlier calls, and a run whose only call is the last, are left as they are.
+    earlier = await _offered(_LastCallRequest(run))
+    assert earlier.tools and earlier.system_message == SystemMessage("prompt")
+    only = await _offered(_LastCallRequest([HumanMessage("hi")]), limit=1)
+    assert only.tools == [] and only.system_message == SystemMessage("prompt")
+    bare = await _offered(_LastCallRequest([*run, _calculator_call(1)], system_message=None))
+    assert bare.system_message == SystemMessage(factory._LAST_CALL)
+
+
+def test_the_answer_field_says_it_is_never_a_plan() -> None:
+    described = AgentAnswer.model_json_schema()["properties"]["answer"]["description"]
+    assert "Never a plan or a next step" in described

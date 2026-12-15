@@ -48,6 +48,7 @@ from langchain_core.messages import (
     AIMessageChunk,
     BaseMessage,
     HumanMessage,
+    SystemMessage,
     ToolMessage,
 )
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -590,6 +591,10 @@ def final_answer_middleware(max_model_calls: int) -> AgentMiddleware:
     limit. With no tools, `create_agent` binds only the structured answer (`tool_choice` "any"
     for the tool strategy), so the model answers from what the run found. With a limit of one
     call, that call is offered no tools: a tool result would have no call left to answer it.
+
+    After tool calls, the system prompt of that call also says so (`_LAST_CALL`), and is not kept:
+    in EVAL-03, 10 of 36 runs ended on a plan such as "Let me check the data sources", written on
+    a call with no tools left. It now says plainly when the question was not answered.
     """
     return _FinalAnswerMiddleware(max_model_calls)
 
@@ -600,9 +605,21 @@ class _FinalAnswerMiddleware(AgentMiddleware[Any, Any]):
         self._max_model_calls = max_model_calls
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
-        if _model_calls_this_run(request.messages) >= self._max_model_calls - 1:
+        calls = _model_calls_this_run(request.messages)
+        if calls >= self._max_model_calls - 1:
             request = request.override(tools=[])
+            prompt = request.system_message.text if request.system_message is not None else ""
+            if calls:
+                note = f"{prompt}\n\n{_LAST_CALL}" if prompt else _LAST_CALL
+                request = request.override(system_message=SystemMessage(note))
         return await handler(request)
+
+
+_LAST_CALL = (
+    "No tools are left in this answer: answer now from the tool results above. If they do not "
+    "answer the question, say plainly that it was not answered and why. Never say what you will "
+    "do next."
+)
 
 
 def knowledge_first_middleware() -> AgentMiddleware:
