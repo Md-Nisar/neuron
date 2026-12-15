@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
-import yaml
+import yaml  # type: ignore[import-untyped]
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
@@ -180,7 +180,7 @@ def gold_rows(conn: psycopg.Connection[Any], db: str, query: str) -> list[list[A
         conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(f"bird_{db}_reader")))
         conn.execute(sql.SQL("SET LOCAL search_path TO {}").format(sql.Identifier(db)))
         conn.execute("SET LOCAL statement_timeout = '30s'")
-        return rows_json(list(conn.execute(query).fetchall()))  # type: ignore[arg-type]
+        return rows_json(list(conn.execute(query).fetchall()))
 
 
 def _descriptions(schema_sql: str) -> dict[tuple[str, str], str]:
@@ -299,7 +299,8 @@ def build(folder: Path) -> None:
     questions = [json.loads(line) for line in (folder / "mini_dev_postgresql.jsonl").open()]
     notes_by_db = json.loads((folder / "postgresql.json").read_text())
     rng = random.Random(SEED)  # noqa: S311 - a reproducible sample, not a secret
-    cases, sources = [], []
+    cases: list[dict[str, Any]] = []
+    sources: list[dict[str, Any]] = []
     try:
         with psycopg.connect(make_conninfo(dsn, dbname=database), autocommit=True) as conn:
             for db in DUMPS:
