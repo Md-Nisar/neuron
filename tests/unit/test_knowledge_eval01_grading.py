@@ -33,6 +33,9 @@ def _tatqa(kind: str, answer: list[str], scale: str = "") -> dict[str, Any]:
         ("In 1 year", "1", "", True),
         ("no figure here", "1", "", False),
         ("$1,452.4", "1452.4", "", True),
+        ("The company uses four assumptions.", "4", "", True),  # a count as a word
+        ("One quarter had a low below $2.00.", "1", "", True),
+        ("someone said so", "1", "", False),  # not a word within a word
     ],
 )
 def test_a_number_is_stated_at_its_scale_or_in_full(
@@ -52,6 +55,9 @@ def test_a_tatqa_answer_is_graded_by_its_spans_and_numbers() -> None:
     short = _tatqa("span", ["fixed-price contracts"])
     assert grade_tatqa(short, "Mostly fixed price contracts.", False) == "correct"
     assert grade_tatqa(short, "Mostly fixed contracts at a price.", False) == "incorrect"
+    change = _tatqa("span", ["decreased $352 million"])
+    assert grade_tatqa(change, "It decreased by $352 million.", False) == "correct"
+    assert grade_tatqa(change, "It decreased, then rose by $352 million.", False) == "incorrect"
     assert grade_tatqa(_tatqa("count", ["1"]), "Only in 2019, so 2 years.", False) == "incorrect"
 
 

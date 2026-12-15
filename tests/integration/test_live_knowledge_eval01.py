@@ -165,7 +165,8 @@ def _report(dataset: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, An
         for label in LABELS:
             out[label] = {"n": counts[label], "rate": round(counts[label] / n, 3) if n else None,
                           "wilson_95": wilson(counts[label], n)}  # fmt: skip
-        cited = [r for r in rows if r.get("cited")]
+        # an absent clause has no span a citation could hold, so its citations are not counted
+        cited = [r for r in rows if r.get("cited") and r["type"] != "absent"]
         hit = sum(r["cited_hits"] for r in cited)
         total = sum(r["cited"] for r in cited)
         out["citation_precision"] = round(hit / total, 3) if total else None

@@ -7,8 +7,9 @@ model.
 
 - TAT-QA: every number in the gold answer must be in the answer, at the gold's scale (thousand,
   million, billion, percent) or written out in full, to the precision the gold is written with
-  (TAT-QA's own rounding) or within 0.5%; a short text span must be in the answer, case and
-  punctuation aside, and a longer one by 80% of its words.
+  (TAT-QA's own rounding) or within 0.5%, in digits or as a word up to twenty ("four"); every
+  word of a short text span must be in the answer, case and punctuation aside, and 80% of a
+  longer one's.
 - CUAD `clause`: correct when a cited passage holds most of an annotated span (its words, 60% or
   more), since the spans are whole clauses an answer paraphrases.
 - CUAD `absent`: correct when the run abstained or the answer says the contract has none.
@@ -36,6 +37,11 @@ _UNITS = {
     "bn": 1_000_000_000,
 }
 _WORD = re.compile(r"[a-z0-9]+")
+_COUNTS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen twenty"
+).split()
+_COUNT_WORD = re.compile(r"\b(" + "|".join(_COUNTS) + r")\b", re.I)
 _NONE = re.compile(
     r"\b(no|not|none|neither|nor|without|absent|lacks?|does not|doesn't|did not|cannot find)\b",
     re.I,
@@ -50,8 +56,9 @@ def _decimal(text: str) -> Decimal | None:
 
 
 def numbers(text: str) -> list[Decimal]:
-    """Every number in `text`, and each written with a unit (12.1 million) in full too."""
-    found = []
+    """Every number in `text`, each written with a unit (12.1 million) in full too, and the
+    counts written as words ("four")."""
+    found = [Decimal(_COUNTS.index(w.lower())) for w in _COUNT_WORD.findall(text)]
     for match in _NUMBER.finditer(text):
         value = _decimal(match.group(1))
         if value is None:
@@ -85,21 +92,30 @@ def states_number(answer: str, gold: str, scale: str) -> bool:
     return False
 
 
-def _norm(text: str) -> str:
-    return " ".join(_WORD.findall(text.lower()))
-
-
 def states_span(answer: str, gold: str) -> bool:
-    """A number as `states_number`; a span of up to five words verbatim, case and punctuation
-    aside; a longer one, which an answer rewords ("our costs" as "its costs"), by 80% of its
-    words."""
+    """A number as `states_number`; a span of up to five words by its words in order, case and
+    punctuation aside, with up to two more among them ("decreased by $352 million" states
+    "decreased $352 million"); a longer one, which an answer rewords ("our costs" as "its
+    costs"), by 80% of its words."""
     if _decimal(gold) is not None:
         return states_number(answer, gold, "")
     words = _WORD.findall(gold.lower())
+    said = _WORD.findall(answer.lower())
     if len(words) <= 5:
-        return _norm(gold) in _norm(answer)
-    have = set(_WORD.findall(answer.lower()))
+        return any(_in_order(said[i:], words) for i, w in enumerate(said) if w == words[0])
+    have = set(said)
     return sum(w in have for w in words) / len(words) >= 0.8
+
+
+def _in_order(said: list[str], words: list[str]) -> bool:
+    """Whether `said` begins with `words` in order, with at most two others among them."""
+    at = 0
+    for w in said[: len(words) + 2]:
+        if w == words[at]:
+            at += 1
+            if at == len(words):
+                return True
+    return False
 
 
 def grade_tatqa(case: dict[str, Any], answer: str, abstained: bool) -> str:
