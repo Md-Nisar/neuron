@@ -34,8 +34,8 @@ before any run.
   - `passed`: the answer keeps a citation of "Data notes" and a data citation.
   - `figures`: the answer states the gold rows' figures.
   - `both`: both of these hold.
-- **Report:** `eval-03-baseline.json` holds the rates and each case's answer, tools, gateway
-  replies and nudges.
+- **Reports:** `eval-03-baseline.json` holds the rates. `eval-03-baseline-units.jsonl` holds
+  each case's answer, tools, gateway replies and nudges.
 
 ## Results
 
