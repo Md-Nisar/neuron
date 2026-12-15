@@ -22,6 +22,8 @@ from typing import Any
 
 import yaml  # type: ignore[import-untyped]
 
+from neuron_agent.tools import number_check
+
 ROOT = Path(__file__).resolve().parents[2]
 SET_DIR = ROOT / "tests" / "fixtures" / "data_gateway" / "combined"
 MODEL = ROOT / "deploy" / "acme" / "acme.ossie.yaml"
@@ -77,6 +79,10 @@ FROZEN = {
         "6d2ed29219157f152bf906b19860daa1e851712762a2758771454011e0212b1a",
         "8c850c394a2019449d8a2732ee33331a953738a8c8be95681558ece5483cbf40",
     ),
+    "cases-13.json": (
+        "66d49b21ec0e0d38b1bdccfee937ba8ff27b0be37bb82d0662509ffe0a29b036",
+        "be68c811c13062e9d2b87dee9700d97b6062387d316b6d69b5a4ce5075ed010b",
+    ),
 }
 
 
@@ -112,11 +118,23 @@ def metric_ids() -> set[str]:
     return found
 
 
-def passed(stamp: dict[str, Any], document: str = HANDBOOK_TITLE) -> bool:
-    """Whether an answer's stored citation fields hold a citation of `document` and a data one."""
+def passed(
+    stamp: dict[str, Any], document: str = HANDBOOK_TITLE, *, needs_data: bool = True
+) -> bool:
+    """Whether an answer's stored citation fields hold a citation of `document` and a data one;
+    for a documents-only case (DG-02.21), only the citation of `document`."""
     documents = stamp.get("citations") or []
     cites_handbook = any(document in str(citation.get("title") or "") for citation in documents)
-    return cites_handbook and bool(stamp.get("data_citations"))
+    return cites_handbook and (bool(stamp.get("data_citations")) or not needs_data)
+
+
+def figures_stated(answer: str, expected: str) -> bool:
+    """Whether the answer states every figure of the case's expected answer, each matched to the
+    precision the expected answer writes it with ("71.1%" matches "71.13%"). A second measure
+    beside `passed`, which reads only citations and passed answers whose list was missing
+    (DG-02.19, DG-02.20). Strict: an answer naming a list's members without their counts fails."""
+    stated = [str(number) for number, *_ in number_check._numbers(answer)]
+    return number_check.check(expected, "", stated)[1] == 0
 
 
 def report(outcomes: dict[str, bool]) -> dict[str, Any]:

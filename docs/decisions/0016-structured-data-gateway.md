@@ -575,3 +575,18 @@ finding, that the line could push more of a data reply's cells into the answer, 
 narrowing it to the items the question asks for. Measured on a new frozen set of 12 list
 questions: `main` wrote out 9 lists in full, the branch 12 (p = 0.217), with the wording before
 that narrowing (`docs/releases/data-gateway-e02/dg-02.20-combined-record.md`).
+
+*Addendum (2026-12-15, DG-02.21):* each certified metric's SQL expression, as the data owner
+wrote it, is now shown in the baseline engine's prompt ("computed as: …"; engine version 3). It
+is shown only when it is one plain expression, with no subquery or window, over readable,
+non-personal columns of the model's datasets, and at most 500 characters. Otherwise nothing is
+shown, since the prompt's schema leaves such columns out (security review, low finding). It is
+never served by `search_semantics` or in a reply, and the engine's SQL is validated as before.
+Cause: the engine refused a certified rate as `not_in_data` in about one call in ten (4 of 39 on
+fresh rate questions; 0 of 38 with the SQL shown, p = 0.115). In the same change, the agent stops
+offering a listing tool once it has answered in a run, and stops offering `search_knowledge`
+after a failed repeat search. System prompt version 12 leaves the SQL and trust label to the data
+citation. Measured on a new frozen set: 7 of 12 on both sides, with fewer wasted gateway calls
+(55 against 74). DG-02.18's forced query cost up to four refused gateway calls on each question
+the documents alone answered, and changed no answer
+(`docs/releases/data-gateway-e02/dg-02.21-combined-record.md`).

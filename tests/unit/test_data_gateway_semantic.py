@@ -307,3 +307,49 @@ def test_a_change_made_while_the_store_starts_is_picked_up(
     monkeypatch.setattr(semantic, "load", changed_while_loading)
     store = SemanticStore(path, TABLES)
     assert "timely_response_rate" not in {t.id for t in store.terms()}
+
+
+def test_a_metric_carries_its_sql_and_the_engine_is_shown_it() -> None:
+    """DG-02.21: the engine refused a certified rate as `not_in_data`; it now sees how it is
+    computed. Fields and entities carry no expression."""
+    from neuron_agent.data_gateway.engine import terms_text
+
+    terms = {t.id: t for t in load_terms(MODEL, TABLES)}
+    rate = terms["timely_response_rate"]
+    assert rate.expression.startswith("COUNT(responses.complaint_id) FILTER")
+    assert terms["responses.timely_response_count"].expression
+    assert terms["complaints.submitted_via"].expression == ""
+    lines = terms_text(tuple(terms.values())).splitlines()
+    assert any(
+        line.startswith("- timely_response_rate,") and "; computed as: COUNT(" in line
+        for line in lines
+    )
+    assert not any("computed as" in line for line in lines if ", dimension," in line)
+
+
+@pytest.mark.parametrize(
+    ("sql", "dataset", "shown"),
+    [
+        ("COUNT(complaint_id)", "complaints", "COUNT(complaint_id)"),
+        ("COUNT(\n  complaint_id\n)", "complaints", "COUNT( complaint_id )"),
+        ("COUNT(DISTINCT zip_code)", "complaints", ""),  # personal data
+        ("COUNT(company_public_response)", "responses", ""),  # free text: not readable
+        ("COUNT(no_such_column)", "complaints", ""),
+        ("COUNT(payroll.complaint_id)", None, ""),  # a dataset the model lacks
+        ("COUNT(acme.complaints.complaint_id)", None, ""),  # schema-qualified
+        ("(SELECT COUNT(*) FROM acme.complaints)", "complaints", ""),
+        ("COUNT(complaint_id) OVER ()", "complaints", ""),
+        ("COUNT(complaint_id), 1", "complaints", ""),
+        ("COUNT(complaint_id) FROM acme.complaints", "complaints", ""),
+        ("COUNT(", "complaints", ""),
+        ("COUNT(complaint_id)" + " " * 500, "complaints", ""),  # over the cap
+        (None, "complaints", ""),
+    ],
+)
+def test_only_a_plain_expression_over_readable_columns_is_shown_to_the_engine(
+    sql: str | None, dataset: str | None, shown: str
+) -> None:
+    """DG-02.21 security review: the expression goes to the engine's prompt, whose schema leaves
+    out personal and free-text columns, so a metric naming one is not shown."""
+    model = SemanticStore(MODEL, TABLES).model()
+    assert semantic._shown(sql, dataset, model.datasets, TABLES) == shown

@@ -87,7 +87,7 @@ Schema (the only tables and columns you may use):
 {schema}
 
 Certified business terms (id, kind, name: definition; synonyms; every value it stores, where
-listed):
+listed; how a metric is computed, where given):
 {terms}
 
 Decide what to do with the question exactly as asked:
@@ -141,7 +141,10 @@ def terms_text(terms: tuple[Term, ...]) -> str:
     for term in terms:
         synonyms = f"; {', '.join(term.synonyms)}" if term.synonyms else ""
         stored = f"; stored values: {json.dumps(list(term.values))}" if term.values else ""
-        lines.append(f"- {term.id}, {term.kind}, {term.name}: {term.definition}{synonyms}{stored}")
+        computed = f"; computed as: {term.expression}" if term.expression else ""
+        lines.append(
+            f"- {term.id}, {term.kind}, {term.name}: {term.definition}{synonyms}{stored}{computed}"
+        )
     return "\n".join(lines) or "(none)"
 
 
@@ -149,7 +152,7 @@ class Baseline:
     """P0's arm B over a source's certified terms, through any `complete(prompt) -> text`."""
 
     name = "baseline"
-    version = "2"  # 2: a term's stored values (DG-02.16)
+    version = "3"  # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21)
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete

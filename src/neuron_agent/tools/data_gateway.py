@@ -233,8 +233,8 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         max_rows: Annotated[int, Field(ge=1, le=50)] = 20,
     ) -> tuple[str, Citable]:
         """Ask a question about a data source in plain words. The service writes and runs the
-        query under the user's own access, or refuses with a reason. Show the user the SQL, the
-        terms used and the trust label from the reply."""
+        query under the user's own access, or refuses with a reason. Cite the reply's
+        `query_id`: the user is shown its SQL, terms and trust label from the citation."""
         return await gateway.answer(
             "/v1/ask",
             AskRequest,

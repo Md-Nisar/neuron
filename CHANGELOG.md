@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+The data gateway's engine now sees how each certified metric is computed: the semantic model's SQL expression, shown only when it is one plain expression over readable, non-personal columns, of at most 500 characters (DG-02.21). The engine had refused a certified rate as not in the data in about one call in ten. The baseline engine's version is now 3. Upgrade note: the expressions are sent to the engine's model provider with every prompt, like the definitions.
+
+The agent no longer offers `list_knowledge_bases` or `data_list_sources` once they have answered in a run, nor `search_knowledge` after a repeat search failed (DG-02.21). Each such call used up one of the run's model calls. It logs `tools_withheld`. On a new held-out set of 12 questions, gateway calls fell from 74 to 55. Passes were 7 of 12 on both sides.
+
+System prompt version 12: the agent cites a data reply's `query_id` and does not restate its SQL, terms or trust label in the answer, which the user is shown from the data citation (DG-02.21).
+
 System prompt version 11: the agent writes its answer as running text with no line breaks, listing only the items the question asks for (DG-02.20). On NVIDIA's API a forced tool call cannot hold a line break, so answers that announced a list ended at the colon; this applies the fix to every provider. On a new held-out set of 12 list questions, every list was written out in full, against 9 of 12 before.
 
 When the data service says a question is not in the data after a knowledge search found passages, the data tool now suggests asking once more in the passage's own terms instead of a name it defines, and saying the question was not answered if that fails too (DG-02.19). On a new held-out set of 12 combined questions, 11 passed against 10 before; not a significant difference.

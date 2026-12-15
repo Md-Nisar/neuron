@@ -10,6 +10,7 @@ from tests.evals.data_gateway_combined import (
     FROZEN,
     HANDBOOK_TITLE,
     ROOT,
+    figures_stated,
     handbook,
     hashes,
     load_set,
@@ -52,7 +53,8 @@ def test_each_held_out_set_has_at_least_twelve_cases_and_shares_nothing(name: st
 )
 def test_each_case_needs_a_section_and_a_certified_metric(name: str, case: dict[str, str]) -> None:
     assert f"\n## {case['section']}\n" in handbook(name)
-    assert case["metric"] in metric_ids()
+    # A documents-only case (DG-02.21) needs no metric: the documents alone answer it.
+    assert case.get("documents_only") or case["metric"] in metric_ids()
     assert case["question"].strip() and case["expected"].strip()
 
 
@@ -89,6 +91,11 @@ def test_a_case_passes_only_with_a_kept_handbook_and_data_citation(
     assert passed(stamp) is expected
 
 
+def test_a_documents_only_case_passes_on_the_handbook_citation_alone() -> None:
+    assert passed({"citations": [HANDBOOK], "data_citations": []}, needs_data=False)
+    assert not passed({"citations": [], "data_citations": [DATA]}, needs_data=False)
+
+
 def test_the_pass_rule_reads_the_sets_own_document() -> None:
     manual = {"citations": [{"title": title("cases-2.json")}], "data_citations": [DATA]}
     assert passed(manual, title("cases-2.json"))
@@ -100,3 +107,38 @@ def test_the_report_gives_the_rate_with_its_interval() -> None:
     assert (summary["cases"], summary["passed"], summary["rate"]) == (4, 3, 0.75)
     low, high = summary["wilson_95"]
     assert low < 0.75 < high
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected", "stated"),
+    [
+        # DG-02.20's P06 on `main`: the citation rule passed it, the list is missing.
+        (
+            "In 2025, the following five companies met that threshold:",
+            "Citibank (38), PayPal (17).",
+            False,
+        ),
+        (
+            "Citibank, N.A. (38 complaints) and Paypal Holdings, Inc (17).",
+            "Citibank (38), PayPal (17).",
+            True,
+        ),
+        (
+            "Student loan at 71.13% and debt collection at 96.72%.",
+            "Student loan (71.1%), debt collection (96.7%).",
+            True,
+        ),
+        ("Texas had 7,943 complaints.", "Texas (7,943) and Florida (7,912).", False),  # one missing
+        (
+            "No: 119 came in by referral.",
+            "No: 119 complaints came in by referral, not more than 120.",
+            False,
+        ),
+        ("Yes, it was within the allowance.", "Yes: 0 late against an allowance of 2.", False),
+        ("The quarters were Q1 and Q4 of 2025.", "Q1 and Q4.", True),  # no figures expected
+    ],
+)
+def test_the_figure_check_needs_every_expected_figure_in_the_answer(
+    answer: str, expected: str, stated: bool
+) -> None:
+    assert figures_stated(answer, expected) is stated

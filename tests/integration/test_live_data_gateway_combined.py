@@ -45,6 +45,7 @@ from tests.data_gateway_support import ISSUER, KEY_PEM, SERVICE_TOKEN, StaticKey
 from tests.evals.data_gateway_combined import (
     FROZEN,
     SET_NAME,
+    figures_stated,
     handbook,
     hashes,
     load_set,
@@ -227,6 +228,7 @@ async def test_combined_answers_cite_the_handbook_and_the_data(
             await service.shutdown()
 
     summary = report({row["id"]: row["passed"] for row in rows})
+    summary["figures"] = report({row["id"]: row.get("figures", False) for row in rows})
     errors = [row["id"] for row in rows if row["error"]]
     out = os.environ.get("APP_DATA_GATEWAY_COMBINED_REPORT")
     if out:
@@ -283,6 +285,7 @@ _NUDGES = (
     "data_query_skipped",
     "data_query_requirement_failed",
     "data_ask_again_suggested",
+    "tools_withheld",
 )
 
 
@@ -313,11 +316,12 @@ async def _attempt(
     assert isinstance(reply, AgentResponse)
     stamp = reply.model_dump(mode="json")
     row.update(
-        passed=passed(stamp, title()),
+        passed=passed(stamp, title(), needs_data=not case.get("documents_only")),
         documents=[c["title"] for c in stamp["citations"] or []],
         data=[(c["trust"], [t["id"] for t in c["terms"]]) for c in stamp["data_citations"] or []],
         numbers=(stamp["numbers_checked"], stamp["numbers_unmatched"]),
         tools=reply.used_tools,
         answer=reply.answer,
+        figures=figures_stated(reply.answer, case["expected"]),
     )
     return row

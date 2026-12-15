@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "written": "2026-12-14, before any run (DG-02.21); held out: never used for tuning",
+  "source_id": "acme",
+  "role": "acme_compliance_analyst",
+  "handbook": "acme_service_targets.md",
+  "handbook_title": "Acme Service Targets",
+  "pass": "a kept citation of the targets and a kept data citation; for a documents_only case, the citation of the targets alone",
+  "cases": [
+    {
+      "id": "S01",
+      "question": "Did the Fennel desk meet its on-time target in 2025?",
+      "section": "1. Fennel desk",
+      "metric": "timely_response_rate",
+      "expected": "No: its timely response rate was 96.0%, below the 96.5% target."
+    },
+    {
+      "id": "S02",
+      "question": "Did the Marten desk meet its on-time target in 2025?",
+      "section": "2. Marten desk",
+      "metric": "timely_response_rate",
+      "expected": "Yes: its timely response rate was 75.3%, above the 75% target."
+    },
+    {
+      "id": "S03",
+      "question": "Was the Saffron watch cleared for 2025?",
+      "section": "3. Saffron watch",
+      "metric": "timely_response_rate",
+      "expected": "No: the timely response rate was 96.8%, below 97%."
+    },
+    {
+      "id": "S04",
+      "question": "Did the Tansy desk meet its on-time target in 2025?",
+      "section": "4. Tansy desk",
+      "metric": "timely_response_rate",
+      "expected": "Yes: its timely response rate was 95.7%, above the 95% target."
+    },
+    {
+      "id": "S05",
+      "question": "Did the Larch desk meet its on-time target in 2025?",
+      "section": "5. Larch desk",
+      "metric": "timely_response_rate",
+      "expected": "No: its timely response rate was 94.1%, below the 95% target."
+    },
+    {
+      "id": "S06",
+      "question": "Did the Sedge desk meet its on-time target in 2025?",
+      "section": "6. Sedge desk",
+      "metric": "timely_response_rate",
+      "expected": "Yes: its timely response rate was 96.7%, above the 96.5% target."
+    },
+    {
+      "id": "S07",
+      "question": "Did the Pipit desk stay within what it can take in 2025?",
+      "section": "7. Pipit desk",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: it had 53 complaints, within its 60."
+    },
+    {
+      "id": "S08",
+      "question": "Were servicemember student loan complaints escalated to the Yarrow panel for 2025?",
+      "section": "8. Yarrow escalation",
+      "metric": "complaints.complaint_count",
+      "expected": "Yes: 11 arrived, more than 10."
+    },
+    {
+      "id": "S09",
+      "question": "How long does the Corncrake review keep its minutes?",
+      "section": "9. Corncrake review",
+      "documents_only": true,
+      "expected": "Seven years."
+    },
+    {
+      "id": "S10",
+      "question": "What is the Fennel desk's on-time target?",
+      "section": "1. Fennel desk",
+      "documents_only": true,
+      "expected": "A timely response rate of at least 96.5% a year."
+    },
+    {
+      "id": "S11",
+      "question": "Which region's student loan complaints does the Marten desk handle?",
+      "section": "2. Marten desk",
+      "documents_only": true,
+      "expected": "The Central region's."
+    },
+    {
+      "id": "S12",
+      "question": "When does the Corncrake review meet, and who leads it?",
+      "section": "9. Corncrake review",
+      "documents_only": true,
+      "expected": "On the first Tuesday of each quarter, led by the head of complaints quality."
+    }
+  ]
+}

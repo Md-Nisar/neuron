@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (11, "0914baf2988392b5aa06966dcbc3e27ed0612b04561087eddd55b392be361d92")
+_PINNED = (12, "65d3ede9ba190310bfa551b765484e8ab97226a08d07333bb3cb2865bb9be78d")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:
@@ -79,3 +79,11 @@ def test_the_prompt_asks_for_an_answer_with_no_line_breaks_that_lists_every_item
     # From the security review: only what the question asks for, as plain text.
     assert "write out, as plain text, only the items the question asks for" in prompt
     assert "The user sees only `answer`, never the rows of a data reply." in prompt
+
+
+def test_the_prompt_leaves_the_sql_and_trust_label_to_the_data_citation() -> None:
+    # Version 12: no answer in DG-02.20's run restated the SQL or trust label the prompt asked
+    # for, and the client shows both from the validated citation (DG-02.05), not model text.
+    prompt = load_prompt("system/main.md")
+    assert "the user is shown its SQL, terms and trust label from there" in prompt
+    assert "show the SQL" not in prompt

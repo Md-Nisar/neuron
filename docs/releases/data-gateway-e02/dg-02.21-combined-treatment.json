@@ -1,0 +1,755 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-13.json",
+  "summary": {
+    "cases": 12,
+    "passed": 7,
+    "rate": 0.5833333333333334,
+    "wilson_95": [
+      0.3195,
+      0.8067
+    ],
+    "figures": {
+      "cases": 12,
+      "passed": 7,
+      "rate": 0.5833333333333334,
+      "wilson_95": [
+        0.3195,
+        0.8067
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "S01",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "get_document_excerpt",
+        "data_ask"
+      ],
+      "answer": "The documents show that the Fennel desk's on-time target for a year is a timely response rate of at least 96.5%. However, neither the knowledge base nor the data source contains the Fennel desk's actual timely response rate for 2025, so I cannot determine whether it met its target.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "internal"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 6,
+      "nudges": [
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "data_query_required:last_tool_call"
+      ]
+    },
+    {
+      "id": "S02",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [
+        [
+          "certified",
+          [
+            "timely_response_rate",
+            "complaints.date_received",
+            "products.product_name",
+            "regions.region_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        0
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_query_metric"
+      ],
+      "answer": "Yes, the Marten desk met its on-time target in 2025: its timely response rate for student loan complaints from the Central region was about 75.3%, exceeding the 75% target.",
+      "figures": true,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "query_metric",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 6,
+      "nudges": [
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "data_query_required:last_tool_call"
+      ]
+    },
+    {
+      "id": "S03",
+      "passed": false,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Service Targets",
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "get_document_excerpt",
+        "data_ask"
+      ],
+      "answer": "The Saffron watch covers payday loan, title loan, personal loan, or advance loan complaints, and it is cleared for a year when their timely response rate that year is at least 97%. However, I cannot determine whether it was cleared for 2025 because the available data is a 1% sample of 2025 CFPB complaints and does not contain sufficient information to calculate the timely response rate for those specific product categories. The data service could not answer the question about timely response rates for payday loan, title loan, personal loan, and advance loan complaints in 2025.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 13,
+      "nudges": [
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "data_query_required:answer",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "data_query_required:last_tool_call",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S04",
+      "passed": true,
+      "error": null,
+      "attempts": 3,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "products",
+            "responses",
+            "timely_response_rate"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_ask"
+      ],
+      "answer": "Yes, the Tansy desk met its on-time target in 2025. Its target is a timely response rate of at least 95%, and the actual rate for debt collection complaints from servicemembers in 2025 was about 95.7%.",
+      "figures": true,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "internal"
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 12,
+      "nudges": [
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "data_query_required:last_tool_call",
+        "tools_withheld",
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "tools_withheld",
+        "tools_withheld"
+      ]
+    },
+    {
+      "id": "S05",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask",
+        "data_search_semantics"
+      ],
+      "answer": "The Acme Service Targets document states the Larch desk's on-time target is a timely response rate of at least 95% for money transfer, virtual currency, or money service complaints from territories, military addresses, and unknown places. However, the data source (Acme complaints) does not contain a certified metric or dimension that can filter by the Larch desk's specific product and region definition, so I cannot determine from the data whether the target was met in 2025.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 5,
+      "nudges": [
+        "tools_withheld",
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "tools_withheld",
+        "tools_withheld"
+      ]
+    },
+    {
+      "id": "S06",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The Sedge desk's on-time target for a year is a timely response rate of at least 96.5%. The Acme complaints data source does not include a desk dimension or the web submission channel needed to identify Sedge desk complaints, so the 2025 timely response rate for the Sedge desk cannot be determined from the available data.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 6,
+      "nudges": [
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld",
+        "data_query_required:last_tool_call",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S07",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask",
+        "get_document_excerpt",
+        "data_query_metric"
+      ],
+      "answer": "The Pipit desk can take at most 60 mortgage complaints from the West region per year. The available data source is a 1% sample of 2025 CFPB consumer complaints, so it cannot provide the exact count of complaints the Pipit desk actually handled in 2025.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "query_metric",
+          "needs_clarification",
+          "ambiguous_metric"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 6,
+      "nudges": [
+        "tools_withheld",
+        "data_ask_again_suggested",
+        "tools_withheld",
+        "tools_withheld",
+        "tools_withheld"
+      ]
+    },
+    {
+      "id": "S08",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "complaints.tags",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "Yes, 11 student loan complaints tagged as coming from a servicemember only arrived in 2025, which exceeds the threshold of more than 10 that triggers escalation to the Yarrow panel.",
+      "figures": true,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 5,
+      "nudges": [
+        "tools_withheld",
+        "tools_withheld"
+      ]
+    },
+    {
+      "id": "S09",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The Corncrake review keeps its minutes for seven years.",
+      "figures": true,
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": [
+        "data_query_required:answer",
+        "data_query_requirement_failed",
+        "data_query_skipped"
+      ]
+    },
+    {
+      "id": "S10",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Fennel desk's on-time target for a year is a timely response rate of at least 96.5%.",
+      "figures": true,
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S11",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Marten desk handles student loan complaints from the Central region.",
+      "figures": true,
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 5,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S12",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Corncrake review meets on the first Tuesday of each quarter and is led by the head of complaints quality.",
+      "figures": true,
+      "gateway": [
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 2,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    }
+  ]
+}

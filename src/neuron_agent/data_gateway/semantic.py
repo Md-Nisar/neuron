@@ -13,7 +13,8 @@ Each source may name one Ossie YAML model. A model is accepted only when it:
   place certification is read from (Ossie core has no such notion; DG-00.02, D13).
 
 `search_semantics` serves certified terms only: names, kinds, definitions and synonyms, never
-raw columns, expressions or values. Metric expressions are not checked here: anything that
+raw columns, expressions or values. Metric expressions are not checked here (only whether one may
+be shown in the engine prompt, `_shown`, DG-02.21): anything that
 later sends one towards a database must pass it through the SQL validator like model-written
 SQL. A changed file is reloaded; an invalid one keeps the previous version serving and is
 logged.
@@ -26,17 +27,20 @@ import re
 import stat
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
 import jsonschema
+import sqlglot
 import structlog
 import yaml  # type: ignore[import-untyped]
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
 
-from neuron_agent.data_gateway.validator import Catalog, Column, Tag
+from neuron_agent.data_gateway.validator import DIALECT, Catalog, Column, Tag, readable
 
 SPEC_VERSION = "0.3.0.dev0"
 _SCHEMA = Path(__file__).with_name("ossie") / f"ossie-schema-{SPEC_VERSION}.json"
@@ -46,6 +50,7 @@ _WORD = re.compile(r"[a-z0-9]+")
 _COLUMN = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 MAX_STORED_VALUES = 50  # per field: a longer list is not a short category
 MAX_STORED_CHARS = 20_000  # every listed value of the model, in every engine prompt
+MAX_SHOWN_EXPRESSION = 500  # per metric, in every engine prompt (DG-02.21)
 _STORED = re.compile(
     r"[\w.,;:&'()/+-](?:[\w .,;:&'()/+-]{0,98}[\w.,;:&'()/+-])?"
 )  # a stored value the engine prompt may quote
@@ -67,6 +72,11 @@ class Term:
     # DG-02.16: every value a short category field stores, as the data owner lists them, so the
     # engine can match a name written differently (case, commas) to the one stored value.
     values: tuple[str, ...] = ()
+    # DG-02.21: a metric's SQL expression, as the data owner wrote it, so the engine sees how a
+    # certified metric is computed (a rate was refused as `not_in_data`); "" unless it is one
+    # plain expression over readable, non-personal columns of the model (`_shown`), since it goes
+    # to the engine's prompt beside a schema that leaves such columns out.
+    expression: str = ""
 
     def score(self, words: set[str]) -> int:
         name = set(_WORD.findall(self.name.lower().replace("_", " ")))
@@ -191,6 +201,9 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
     fields_by_id: dict[str, ModelField] = {}
     metrics_by_id: dict[str, ModelMetric] = {}
 
+    def shown(sql: str | None, dataset: str | None) -> str:
+        return _shown(sql, dataset, parts, catalog)
+
     def add(term: Term) -> None:
         if term.id in terms:  # `a.b` the dataset and `b` in dataset `a` would collide
             raise InvalidModel(f"duplicate term {_name(term.id)}")
@@ -222,8 +235,7 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
                 isinstance(dimension, dict) and dimension.get("is_time") is True,
             )
         for metric in metrics.values():
-            add(_term(f"{name}.{metric['name']}", metric["name"], "metric", metric))
-            metrics_by_id[f"{name}.{metric['name']}"] = _metric(name, metric)
+            add(_metric_term(f"{name}.{metric['name']}", name, metric, metrics_by_id, shown))
     for relationship in model.get("relationships", []):
         for side, keys in (("from", "from_columns"), ("to", "to_columns")):
             dataset = datasets.get(relationship[side])
@@ -231,8 +243,7 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
             if dataset is None or not set(relationship[keys]) <= declared:
                 raise InvalidModel(f"relationship {_name(relationship['name'])} is unresolved")
     for metric in model.get("metrics", []):
-        add(_term(metric["name"], metric["name"], "metric", metric))
-        metrics_by_id[metric["name"]] = _metric(None, metric)
+        add(_metric_term(metric["name"], None, metric, metrics_by_id, shown))
     certified = _certified_names(model)
     unknown = certified - set(terms)
     if unknown:
@@ -260,6 +271,48 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
     )
     shape = Model(parts, fields_by_id, metrics_by_id, relationships, frozenset(certified))
     return tuple(terms[name] for name in sorted(certified)), shape
+
+
+def _metric_term(
+    term_id: str,
+    dataset: str | None,
+    node: dict[str, Any],
+    metrics: dict[str, ModelMetric],
+    shown: Callable[[str | None, str | None], str],
+) -> Term:
+    """A metric's term, with the SQL expression the engine may be shown, and its entry in
+    `metrics`. Datasets are added first, so a model-level metric sees them all."""
+    metrics[term_id] = metric = _metric(dataset, node)
+    term = _term(term_id, node["name"], "metric", node)
+    return replace(term, expression=shown(metric.sql, dataset))
+
+
+def _shown(
+    sql: str | None, dataset: str | None, parts: Mapping[str, ModelDataset], catalog: Catalog
+) -> str:
+    """`sql` on one line, when it is one expression with no subquery or window whose every
+    column is a readable, non-personal column of its dataset's table; else "". Never more than
+    `MAX_SHOWN_EXPRESSION` characters."""
+    if not sql or len(sql) > MAX_SHOWN_EXPRESSION:
+        return ""
+    try:
+        parsed = sqlglot.parse_one(f"SELECT {sql}", dialect=DIALECT)
+    except (SqlglotError, RecursionError):
+        return ""
+    clauses = {key for key, value in parsed.args.items() if value} - {"expressions"}
+    if not isinstance(parsed, exp.Select) or clauses or len(parsed.expressions) != 1:
+        return ""
+    measure = parsed.expressions[0]
+    if any(isinstance(n, exp.Query | exp.Subquery | exp.Window) for n in measure.walk()):
+        return ""
+    for column in measure.find_all(exp.Column):
+        part = parts.get(column.table or dataset or "")
+        if column.args.get("db") or column.args.get("catalog") or part is None:
+            return ""
+        found = catalog.tables[part.table].get(column.name)
+        if found is None or not readable(found) or found.tag is Tag.PII:
+            return ""
+    return " ".join(sql.split())
 
 
 def _metric(dataset: str | None, node: dict[str, Any]) -> ModelMetric:
