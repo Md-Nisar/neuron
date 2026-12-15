@@ -1369,6 +1369,23 @@ security review, and a re-check of the three cases `main` cut off cut none. **Le
 not show the SQL or trust label the prompt asks for (both sides); a figure check beside the
 citation rule (#815).
 
+**DG-02.21, 2026-12-15:** the open items before the public-dataset evaluation (#816).
+- Repeated listings and searches: the agent no longer offers a listing tool that has answered,
+  nor a search after a failed repeat.
+- Answers leave the SQL and trust label to the data citation (system prompt v12).
+- The engine is shown each certified metric's SQL, so it no longer refuses a rate it can compute
+  (4 of 39 refusals against 0 of 38 in a probe).
+- `cases-10.json`'s M10 line in the close-out below is corrected.
+- A figure check sits beside the citation rule.
+
+**Measured** on the new frozen set `cases-13.json` (6 rates, 2 counts, 4 documents-only): 7 of 12
+on both sides. Gateway calls fell from 74 to 55
+(`docs/releases/data-gateway-e02/dg-02.21-combined-record.md`). The forced data query of DG-02.18
+cost up to four refused gateway calls on each documents-only question and changed no answer;
+whether to keep it is the owner's choice.
+
+**Left:** the model still asks the data about names only the documents define (S06, S07).
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its

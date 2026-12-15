@@ -1,0 +1,809 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "set": "cases-13.json",
+  "summary": {
+    "cases": 12,
+    "passed": 7,
+    "rate": 0.5833333333333334,
+    "wilson_95": [
+      0.3195,
+      0.8067
+    ],
+    "figures": {
+      "cases": 12,
+      "passed": 7,
+      "rate": 0.5833333333333334,
+      "wilson_95": [
+        0.3195,
+        0.8067
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "S01",
+      "passed": false,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_ask",
+        "data_search_semantics",
+        "get_document_excerpt"
+      ],
+      "answer": "The Acme Service Targets document defines the Fennel desk as handling debt collection complaints from the East region with an on-time target of a timely response rate of at least 96.5% for a year. However, the data service did not return any 2025 timely response rate for debt collection complaints from the East region, so whether the desk met its target in 2025 cannot be determined from the available data.",
+      "figures": false,
+      "gateway": [
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S02",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics"
+      ],
+      "answer": "The documents show the Marten desk's on-time target for a year is a timely response rate of at least 75%, but they do not contain the actual timely response rate for the Marten desk in 2025. The available data source (Acme complaints) has a timely_response_rate metric, but there is no dimension in the data that identifies which desk (Marten, Fennel, etc.) handled each complaint, so the 2025 timely response rate for the Marten desk specifically cannot be determined from the provided data.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 7,
+      "nudges": [
+        "data_query_required:last_tool_call",
+        "data_query_requirement_failed",
+        "data_query_skipped"
+      ]
+    },
+    {
+      "id": "S03",
+      "passed": false,
+      "error": "RateLimitError",
+      "attempts": 5,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [
+        "search_knowledge",
+        "search_knowledge",
+        "search_knowledge"
+      ],
+      "tool_error_texts": [
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it.",
+        "Error: this search already ran in this answer. Answer from what you found, or say the documents do not have it."
+      ],
+      "unavailable": [],
+      "retries": 25,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S04",
+      "passed": true,
+      "error": null,
+      "attempts": 4,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.date_received",
+            "complaints.tags",
+            "products",
+            "products.product_name",
+            "responses",
+            "responses.timely_response",
+            "timely_response_rate"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "Yes, the Tansy desk met its on-time target in 2025. Its target was a timely response rate of at least 95%, and the actual rate for debt collection complaints tagged as Servicemember only was approximately 95.73%.",
+      "figures": true,
+      "gateway": [
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "query_metric",
+          "no_answer",
+          "ambiguous_term"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 13,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "data_query_required:answer",
+        "data_query_required:last_tool_call"
+      ]
+    },
+    {
+      "id": "S05",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "The documents state that the Larch desk's on-time target for a year is a timely response rate of at least 95% (cite 2b11c61b8488), but the available data source does not contain a 'desk' dimension or the Larch desk's actual 2025 timely response rate, so whether it met the target cannot be determined from the data.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 9,
+      "nudges": [
+        "data_query_required:last_tool_call",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S06",
+      "passed": true,
+      "error": null,
+      "attempts": 5,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints.submitted_via",
+            "products.product_name",
+            "responses.timely_response"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "Yes, the Sedge desk met its on-time target in 2025 with a timely response rate of 96.73%, which exceeds the target of at least 96.5%.",
+      "figures": true,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "error",
+          "internal"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 22,
+      "nudges": [
+        "data_query_required:last_tool_call",
+        "data_query_required:last_tool_call",
+        "data_query_required:answer"
+      ]
+    },
+    {
+      "id": "S07",
+      "passed": false,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "list_knowledge_bases",
+        "data_list_sources",
+        "data_ask"
+      ],
+      "answer": "I need to check the data using the definition from the document: the Pipit desk handles mortgage complaints from the West region. Let me query for those complaints in 2025.",
+      "figures": false,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 4,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S08",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets",
+        "Acme Service Targets"
+      ],
+      "data": [
+        [
+          "exploratory",
+          [
+            "complaints",
+            "complaints.complaint_count",
+            "complaints.date_received",
+            "complaints.tags",
+            "products",
+            "products.product_name"
+          ]
+        ]
+      ],
+      "numbers": [
+        2,
+        1
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_list_sources",
+        "data_search_semantics",
+        "data_ask"
+      ],
+      "answer": "Yes, servicemember student loan complaints were escalated to the Yarrow panel for 2025 because 11 such complaints arrived that year, exceeding the threshold of more than 10.",
+      "figures": true,
+      "gateway": [
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "search_semantics",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "ok",
+          null
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 6,
+      "nudges": []
+    },
+    {
+      "id": "S09",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Corncrake review keeps its minutes for seven years.",
+      "figures": true,
+      "gateway": [
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 8,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S10",
+      "passed": true,
+      "error": null,
+      "attempts": 1,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge"
+      ],
+      "answer": "The Fennel desk's on-time target is a timely response rate of at least 96.5% for a year.",
+      "figures": true,
+      "gateway": [],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 3,
+      "nudges": [
+        "data_query_required:answer",
+        "data_query_requirement_failed",
+        "data_query_skipped"
+      ]
+    },
+    {
+      "id": "S11",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Marten desk handles student loan complaints from the Central region.",
+      "figures": true,
+      "gateway": [
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ],
+        [
+          "ask",
+          "denied",
+          "source_forbidden"
+        ],
+        [
+          "list_sources",
+          "ok",
+          null
+        ],
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 5,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested",
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    },
+    {
+      "id": "S12",
+      "passed": true,
+      "error": null,
+      "attempts": 2,
+      "documents": [
+        "Acme Service Targets"
+      ],
+      "data": [],
+      "numbers": [
+        null,
+        null
+      ],
+      "tools": [
+        "search_knowledge",
+        "data_ask"
+      ],
+      "answer": "The Corncrake review meets on the first Tuesday of each quarter and is led by the head of complaints quality.",
+      "figures": true,
+      "gateway": [
+        [
+          "ask",
+          "no_answer",
+          "not_in_data"
+        ]
+      ],
+      "tool_errors": [],
+      "tool_error_texts": [],
+      "unavailable": [],
+      "retries": 6,
+      "nudges": [
+        "data_query_required:answer",
+        "data_ask_again_suggested"
+      ]
+    }
+  ]
+}
