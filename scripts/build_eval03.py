@@ -2,6 +2,7 @@
 
     uv run python scripts/build_eval03.py fetch DIR   # download, checked by SHA-256
     uv run python scripts/build_eval03.py build DIR   # needs APP_TEST_POSTGRES_DSN
+    uv run python scripts/build_eval03.py heldout DIR # the same, for `HELDOUT`
 
 BIRD gives each question a short "evidence" note: a threshold, a code's meaning, a convention.
 Here the note is taken out of the question and stored as a document, and the database is a
@@ -25,6 +26,7 @@ import argparse
 import io
 import json
 import os
+import random
 import re
 import sys
 import uuid
@@ -57,6 +59,9 @@ HAND_IN = {
     388: "positive CRP is stored as a trailing '+', which the note calls 'plus-marked'",
 }
 MAX_ROWS = 50
+HELDOUT = "heldout-1.json"
+HELDOUT_SIZE = 12
+HELDOUT_SEED = 815
 
 
 def _literals(query: str) -> set[str]:
@@ -79,7 +84,7 @@ def needed(question: dict[str, Any], descriptions: str) -> list[str]:
     )
 
 
-def build(folder: Path) -> None:
+def build(folder: Path, heldout: bool = False) -> None:
     dsn = os.environ["APP_TEST_POSTGRES_DSN"]
     database = f"eval03_build_{uuid.uuid4().hex[:8]}"
     eval02.load(dsn, database, folder, DUMPS)
@@ -111,7 +116,7 @@ def build(folder: Path) -> None:
                     keep = (bool(values) or q["question_id"] in HAND_IN) and (
                         q["question_id"] not in HAND_OUT
                     )
-                    if not keep:
+                    if keep == heldout:
                         continue
                     rows = eval02.gold_rows(conn, db, q["SQL"])
                     if not 1 <= len(rows) <= MAX_ROWS:
@@ -141,8 +146,18 @@ def build(folder: Path) -> None:
     finally:
         with psycopg.connect(dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
+    if heldout:  # half from each database
+        draw = random.Random(HELDOUT_SEED)  # noqa: S311 - a reproducible sample, not a secret
+        drawn = [
+            case
+            for db in DUMPS
+            for case in draw.sample(
+                [c for c in cases if c["source_id"] == f"bird_{db}"], HELDOUT_SIZE // len(DUMPS)
+            )
+        ]
+        cases = [{**case, "id": f"heldout1-{n:03d}"} for n, case in enumerate(drawn, 1)]
     dataset = {
-        "version": "eval03-1",
+        "version": "eval03-heldout-1" if heldout else "eval03-1",
         "licence": "CC BY-SA 4.0",
         "source": f"huggingface.co/datasets/birdsql/bird_mini_dev@{eval02.REVISION}",
         "pass": "a kept citation of the case's note and a kept data citation",
@@ -150,7 +165,9 @@ def build(folder: Path) -> None:
     }
     out = io.StringIO()
     json.dump(dataset, out, indent=1, ensure_ascii=False)
-    (OUT / "cases.json").write_text(out.getvalue() + "\n", encoding="utf-8")
+    (OUT / (HELDOUT if heldout else "cases.json")).write_text(out.getvalue() + "\n", "utf-8")
+    if heldout:  # the registry and the models are the set's own
+        return
     (OUT / "sources.json").write_text(
         json.dumps({"sources": sources}, indent=1) + "\n", encoding="utf-8"
     )
@@ -158,14 +175,14 @@ def build(folder: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("step", choices=["fetch", "build"])
+    parser.add_argument("step", choices=["fetch", "build", "heldout"])
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.step == "fetch":
         eval02.fetch(args.folder, DUMPS)
     else:
-        build(args.folder)
+        build(args.folder, heldout=args.step == "heldout")
 
 
 if __name__ == "__main__":

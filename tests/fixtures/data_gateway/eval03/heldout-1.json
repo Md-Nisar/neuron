@@ -1,0 +1,779 @@
+{
+ "version": "eval03-heldout-1",
+ "licence": "CC BY-SA 4.0",
+ "source": "huggingface.co/datasets/birdsql/bird_mini_dev@5b256b5a9c17478f06ed6912612e9a14d17065c8",
+ "pass": "a kept citation of the case's note and a kept data citation",
+ "cases": [
+  {
+   "id": "heldout1-001",
+   "bird_question_id": 390,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among patients in the thrombosis registry born between 1930 and 1940 inclusive who had laboratory tests, what percentage were inpatients? Please give me just the percentage rounded to two decimal places.",
+   "note": "An inpatient is a patient who was admitted to the hospital; an outpatient is a patient who was followed at the outpatient clinic.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(CASE WHEN (SUM(CASE WHEN admission = '+' THEN 1 ELSE 0 END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUM(CASE WHEN admission = '+' THEN 1 ELSE 0 END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(COUNT(*), 0) AS DECIMAL), 2) AS percentage FROM patient WHERE EXTRACT(YEAR FROM CAST(birthday AS TIMESTAMP)) BETWEEN '1930' AND '1940' AND id IN (SELECT id FROM laboratory)",
+   "expected_rows": [
+    [
+     35.9
+    ]
+   ],
+   "expected": "35.9"
+  },
+  {
+   "id": "heldout1-002",
+   "bird_question_id": 416,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing renal function in the thrombosis cohort and want to compare how often creatinine runs out of the normal range between men and women. For each sex (M and F), please give me: the number of patients of that sex with at least one creatinine result out of the normal range, the total number of patients of that sex, and the share those patients represent of that sex's total as a percentage rounded to one decimal place. Rules: out of the normal range means a creatinine result of 1.5 or higher; the total per sex counts every patient of that sex on file whether or not any lab result exists for them.",
+   "note": "Creatinine out of the normal range: a CRE value of 1.5 or higher. Male is SEX = 'M'; female is SEX = 'F'.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.sex AS sex, COUNT(DISTINCT CASE WHEN l.cre >= 1.5 THEN p.id END) AS out_of_range_patients, COUNT(DISTINCT p.id) AS total_patients, ROUND(CAST(100.0 * COUNT(DISTINCT CASE WHEN l.cre >= 1.5 THEN p.id END) / NULLIF(COUNT(DISTINCT p.id), 0) AS DECIMAL), 1) AS share_pct FROM patient AS p LEFT JOIN laboratory AS l ON p.id = l.id WHERE p.sex IN ('M', 'F') GROUP BY p.sex ORDER BY p.sex NULLS FIRST",
+   "expected_rows": [
+    [
+     "F",
+     7,
+     1023,
+     0.7
+    ],
+    [
+     "M",
+     7,
+     202,
+     3.5
+    ]
+   ],
+   "expected": "F, 7, 1023, 0.7; M, 7, 202, 3.5"
+  },
+  {
+   "id": "heldout1-003",
+   "bird_question_id": 392,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm describing our young-patient group and want to show how unusual a raised RNP antibody is in these patients. Could you tell me how many patients in the thrombosis cohort born after 1 January 1960 never had a raised RNP antibody result? A few points: the group should cover every patient born after that date, including patients with no laboratory results at all - they count as never having had a raised result. \"Raised\" means a result strictly above 10, so a result of exactly 10 doesn't count, and a result of \"negative\" (no antibody detected) is never raised. Please return just one row with a single integer: the number of these patients.",
+   "note": "RNP: anti-ribonuclear protein antibody; a result of \"negative\" means no antibody was detected. A raised RNP result is a laboratory result strictly above 10.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS patient_count FROM patient AS p WHERE p.birthday > '1960-01-01' AND NOT EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND NOT l.rnp IS NULL AND l.rnp <> 'negative' AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 10)",
+   "expected_rows": [
+    [
+     594
+    ]
+   ],
+   "expected": "594"
+  },
+  {
+   "id": "heldout1-004",
+   "bird_question_id": 454,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm summarizing anti-cardiolipin IgM levels for lupus patients. What was the average anti-cardiolipin IgM concentration across examinations performed between 1993-10-01 and 1993-10-31 (both days inclusive) in which systemic lupus erythematosus (SLE) was diagnosed? Please round the average to 1 decimal place.",
+   "note": "SLE = systemic lupus erythematosus",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(e.\"aCL IgM\") AS DECIMAL), 1) AS avg_acl_igm FROM examination AS e WHERE e.\"Examination Date\" BETWEEN '1993-10-01' AND '1993-10-31' AND POSITION(',' || 'SLE' || ',' IN ',' || REPLACE(e.diagnosis, ' ', '') || ',') > 0",
+   "expected_rows": [
+    [
+     2.2
+    ]
+   ],
+   "expected": "2.2"
+  },
+  {
+   "id": "heldout1-005",
+   "bird_question_id": 417,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "In this cohort, I want to compare the most extreme total cholesterol (T-CHO) readings between patients admitted to the hospital and those followed at the outpatient clinic. Please give me, for each of the two groups, the single highest T-CHO reading, along with the admission status ('+' admitted, '-' outpatient) and the patient ID whose reading is the group's highest. List the admitted group's row first, then the outpatient group's. If several patients tie at a group's highest reading, list each of them.",
+   "note": "T-CHO: total cholesterol. '+': the patient was admitted to the hospital. '-': the patient was followed at the outpatient clinic.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT l.\"T-CHO\" AS \"T-CHO\", p.admission AS status, p.id FROM patient AS p JOIN laboratory AS l ON l.id = p.id JOIN (SELECT p2.admission AS adm, MAX(l2.\"T-CHO\") AS mx FROM patient AS p2 JOIN laboratory AS l2 ON l2.id = p2.id WHERE p2.admission IN ('+', '-') GROUP BY p2.admission) AS t ON t.adm = p.admission AND t.mx = l.\"T-CHO\" ORDER BY CASE p.admission WHEN '+' THEN 0 ELSE 1 END NULLS FIRST, p.id NULLS FIRST",
+   "expected_rows": [
+    [
+     568,
+     "+",
+     1185720
+    ],
+    [
+     443,
+     "-",
+     3380563
+    ]
+   ],
+   "expected": "568, +, 1185720; 443, -, 3380563"
+  },
+  {
+   "id": "heldout1-006",
+   "bird_question_id": 423,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'd like to know how many patients on record have both an abnormal anti-SSA antibody result and a positive proteinuria finding at some point in their record. Abnormal anti-SSA means any recorded test result other than negative or zero. Proteinuria counts as positive if any urine test on file returned a result other than negative or none. The two findings don't need to come from the same visit – I'm looking across each patient's entire record. Please just give me the number of such patients.",
+   "note": "anti-SSA: anti-SSA antibody laboratory test; proteinuria: protein found in the urine",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS patient_count FROM patient AS t1 WHERE t1.id IN (SELECT id FROM laboratory WHERE NOT ssa IS NULL AND NOT ssa IN ('negative', '0')) AND t1.id IN (SELECT id FROM laboratory WHERE NOT \"U-PRO\" IS NULL AND NOT \"U-PRO\" IN ('-', '0'))",
+   "expected_rows": [
+    [
+     15
+    ]
+   ],
+   "expected": "15"
+  },
+  {
+   "id": "heldout1-007",
+   "bird_question_id": 227,
+   "source_id": "bird_financial",
+   "question": "The loan of 98832 approved on January 3rd, 1996 has one applicant account. For that account, list every counterparty it had paid before January 3rd, 1996. A counterparty means a specific account number at a specific bank, so give me one row per bank code and account number combination. For each counterparty I need the bank code, the account number, the number of outgoing payments made to them, and the total amount paid to them. Count only outgoing payments (VYDAJ, i.e. debits) made before January 3rd, 1996, and sort the counterparties by total amount paid, largest first.",
+   "note": "VYDAJ denotes an outgoing payment (debit); PRIJEM denotes an incoming payment (credit).",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t.bank AS bank_code, t.account AS counterparty_account, COUNT(*) AS payment_count, SUM(t.amount) AS total_paid FROM trans AS t WHERE t.account_id = (SELECT l.account_id FROM loan AS l WHERE l.date = '1996-01-03' AND l.amount = 98832) AND t.type = 'VYDAJ' AND t.date < '1996-01-03' AND t.account > 0 GROUP BY t.bank, t.account ORDER BY total_paid DESC NULLS LAST",
+   "expected_rows": [
+    [
+     "YZ",
+     25638538,
+     18,
+     70884
+    ],
+    [
+     "AB",
+     5604631,
+     18,
+     22554
+    ],
+    [
+     "QR",
+     82890259,
+     19,
+     6175
+    ]
+   ],
+   "expected": "YZ, 25638538, 18, 70884; AB, 5604631, 18, 22554; QR, 82890259, 19, 6175"
+  },
+  {
+   "id": "heldout1-008",
+   "bird_question_id": 207,
+   "source_id": "bird_financial",
+   "question": "I'd like to know how many customer accounts based in North Bohemia as of the end of 1995 have had at least one transaction with partner bank AB at some point in their history. Please give me just that count as a single integer.",
+   "note": "'End of 1995' means the state on 31 December 1995, and the AB transaction may date from any time, before or after that date; 'AB' is the code identifying the partner bank of the transaction.",
+   "needs": [
+    "31"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT a.account_id) AS qualifying_accounts FROM district AS d JOIN account AS a ON d.district_id = a.district_id JOIN trans AS t ON a.account_id = t.account_id WHERE d.a3 = 'north Bohemia' AND a.date <= '1995-12-31' AND t.bank = 'AB'",
+   "expected_rows": [
+    [
+     32
+    ]
+   ],
+   "expected": "32"
+  },
+  {
+   "id": "heldout1-009",
+   "bird_question_id": 234,
+   "source_id": "bird_financial",
+   "question": "I'm preparing our branch's annual customer review. For every account held at the Tabor branch as of 31 December 1996, I need a one-row profile per account, ordered among tied ranks by ascending account id, showing: the account id; the date the account was opened; the owner's gender and their age at 31 December 1996 in whole completed years; the number of credit cards issued to the account by 31 December 1996 (0 if none); the number of loans approved to the account by 31 December 1996 (0 if none); a loan standing label; the number of transactions on the account during 1997; the total money into the account during 1997; the total money out of the account during 1997; the peak balance reached on the account during 1997 (0 if none); and the account's rank by 1997 peak balance, highest first, with ties sharing a rank and the next rank skipped (e.g. 1, 1, 3). All 'as of' figures are taken at 31 December 1996; activity figures cover the calendar year 1997. A card or loan counts as held if it was issued or approved on or before 31 December 1996. The loan standing label is: 'no loan' if the account had no loans approved by 31 December 1996; otherwise 'defaulted' if any of its loans has repayment status B; otherwise 'repaying' if any has status C or D; otherwise 'paid off'. Money in is the sum of credit transaction amounts; money out is the sum of debit and cash-withdrawal transaction amounts. The account owner is the person with the 'OWNER' disposition on the account; other dispositions are just additional users. Nothing beyond these fields, please.",
+   "note": "Loan repayment status codes: A means the contract finished and was paid off, B means the loan was not repaid (default), C means the loan is running and being repaid, D means the loan is running and the client is in debt on it. Transaction types: a credit transaction brings money into the account, a debit transaction takes money out, and a cash withdrawal takes money out in cash.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort AS (SELECT a.account_id, a.date AS open_date FROM account AS a JOIN district AS d ON d.district_id = a.district_id WHERE d.a2 = 'Tabor' AND a.date <= '1996-12-31'), own AS (SELECT co.account_id, co.open_date, c.gender, c.birth_date FROM cohort AS co JOIN disp AS dp ON dp.account_id = co.account_id AND dp.type = 'OWNER' JOIN client AS c ON c.client_id = dp.client_id), cards96 AS (SELECT dp.account_id, COUNT(cd.card_id) AS n_cards FROM disp AS dp JOIN card AS cd ON cd.disp_id = dp.disp_id WHERE cd.issued <= '1996-12-31' GROUP BY dp.account_id), loans96 AS (SELECT l.account_id, COUNT(*) AS n_loans, SUM(CASE WHEN l.status = 'B' THEN 1 ELSE 0 END) AS n_bad, SUM(CASE WHEN l.status IN ('C', 'D') THEN 1 ELSE 0 END) AS n_run FROM loan AS l WHERE l.date <= '1996-12-31' GROUP BY l.account_id), t1997 AS (SELECT t.account_id, COUNT(*) AS n_trans, SUM(CASE WHEN t.type = 'PRIJEM' THEN t.amount ELSE 0 END) AS money_in, SUM(CASE WHEN t.type <> 'PRIJEM' THEN t.amount ELSE 0 END) AS money_out, MAX(t.balance) AS max_bal FROM trans AS t WHERE t.date BETWEEN '1997-01-01' AND '1997-12-31' GROUP BY t.account_id) SELECT o.account_id, o.open_date AS date_opened, o.gender AS owner_gender, 1996 - CASE WHEN (EXTRACT(YEAR FROM CAST(o.birth_date AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(o.birth_date AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS owner_age_at_end_1996, COALESCE(c.n_cards, 0) AS cards_by_end_1996, COALESCE(l.n_loans, 0) AS loans_by_end_1996, CASE WHEN COALESCE(l.n_loans, 0) = 0 THEN 'no loan' WHEN l.n_bad > 0 THEN 'defaulted' WHEN l.n_run > 0 THEN 'repaying' ELSE 'paid off' END AS loan_standing, COALESCE(t.n_trans, 0) AS trans_1997_count, COALESCE(t.money_in, 0) AS money_in_1997, COALESCE(t.money_out, 0) AS money_out_1997, COALESCE(t.max_bal, 0) AS max_balance_1997, RANK() OVER (ORDER BY COALESCE(t.max_bal, 0) DESC NULLS LAST) AS balance_rank FROM own AS o LEFT JOIN cards96 AS c ON c.account_id = o.account_id LEFT JOIN loans96 AS l ON l.account_id = o.account_id LEFT JOIN t1997 AS t ON t.account_id = o.account_id ORDER BY balance_rank NULLS FIRST, o.account_id NULLS FIRST",
+   "expected_rows": [
+    [
+     7606,
+     "1995-03-15",
+     "M",
+     47,
+     0,
+     1,
+     "repaying",
+     120,
+     689735,
+     721653,
+     132635,
+     1
+    ],
+    [
+     635,
+     "1994-08-21",
+     "M",
+     59,
+     0,
+     0,
+     "no loan",
+     108,
+     563511,
+     520495,
+     130645,
+     2
+    ],
+    [
+     3786,
+     "1993-06-22",
+     "M",
+     48,
+     0,
+     0,
+     "no loan",
+     88,
+     779803,
+     801291,
+     123130,
+     3
+    ],
+    [
+     3364,
+     "1994-12-08",
+     "F",
+     37,
+     0,
+     0,
+     "no loan",
+     108,
+     717347,
+     662996,
+     118006,
+     4
+    ],
+    [
+     10361,
+     "1996-06-21",
+     "F",
+     56,
+     0,
+     0,
+     "no loan",
+     69,
+     566967,
+     572307,
+     99735,
+     5
+    ],
+    [
+     1758,
+     "1996-07-08",
+     "F",
+     51,
+     0,
+     0,
+     "no loan",
+     88,
+     303835,
+     308317,
+     94475,
+     6
+    ],
+    [
+     1350,
+     "1996-08-25",
+     "M",
+     53,
+     0,
+     0,
+     "no loan",
+     46,
+     174306,
+     201873,
+     82180,
+     7
+    ],
+    [
+     1767,
+     "1993-10-20",
+     "F",
+     55,
+     0,
+     0,
+     "no loan",
+     93,
+     255174,
+     285808,
+     76502,
+     8
+    ],
+    [
+     3636,
+     "1994-05-22",
+     "F",
+     24,
+     0,
+     0,
+     "no loan",
+     97,
+     175199,
+     167980,
+     76107,
+     9
+    ],
+    [
+     48,
+     "1996-11-17",
+     "M",
+     36,
+     0,
+     0,
+     "no loan",
+     67,
+     298792,
+     279771,
+     72803,
+     10
+    ],
+    [
+     396,
+     "1993-03-08",
+     "M",
+     18,
+     0,
+     0,
+     "no loan",
+     110,
+     304540,
+     313264,
+     71311,
+     11
+    ],
+    [
+     3131,
+     "1995-10-23",
+     "F",
+     18,
+     0,
+     0,
+     "no loan",
+     71,
+     278461,
+     259984,
+     70241,
+     12
+    ],
+    [
+     652,
+     "1993-01-05",
+     "F",
+     33,
+     0,
+     0,
+     "no loan",
+     70,
+     184333,
+     185772,
+     68492,
+     13
+    ],
+    [
+     946,
+     "1996-01-01",
+     "F",
+     55,
+     0,
+     0,
+     "no loan",
+     63,
+     229232,
+     244480,
+     66357,
+     14
+    ],
+    [
+     3422,
+     "1996-03-28",
+     "M",
+     47,
+     1,
+     0,
+     "no loan",
+     70,
+     310855,
+     307804,
+     62414,
+     15
+    ],
+    [
+     1549,
+     "1996-11-21",
+     "F",
+     52,
+     0,
+     0,
+     "no loan",
+     58,
+     187621,
+     168603,
+     61285,
+     16
+    ],
+    [
+     979,
+     "1993-02-16",
+     "M",
+     52,
+     0,
+     0,
+     "no loan",
+     72,
+     234594,
+     236328,
+     58135,
+     17
+    ],
+    [
+     1023,
+     "1993-08-13",
+     "F",
+     47,
+     1,
+     0,
+     "no loan",
+     56,
+     238788,
+     240300,
+     53167,
+     18
+    ],
+    [
+     181,
+     "1996-06-11",
+     "F",
+     19,
+     0,
+     0,
+     "no loan",
+     74,
+     148294,
+     147840,
+     51862,
+     19
+    ],
+    [
+     3302,
+     "1993-03-02",
+     "F",
+     31,
+     0,
+     0,
+     "no loan",
+     101,
+     65355,
+     42200,
+     49710,
+     20
+    ],
+    [
+     4204,
+     "1996-01-29",
+     "F",
+     21,
+     0,
+     0,
+     "no loan",
+     15,
+     39109,
+     30300,
+     47347,
+     21
+    ],
+    [
+     1333,
+     "1994-09-29",
+     "M",
+     58,
+     0,
+     0,
+     "no loan",
+     67,
+     132784,
+     111376,
+     39986,
+     22
+    ],
+    [
+     9494,
+     "1996-05-10",
+     "F",
+     48,
+     0,
+     0,
+     "no loan",
+     81,
+     208343,
+     201828,
+     35964,
+     23
+    ],
+    [
+     933,
+     "1995-11-18",
+     "M",
+     68,
+     0,
+     0,
+     "no loan",
+     70,
+     80402,
+     82748,
+     35852,
+     24
+    ],
+    [
+     3881,
+     "1996-03-04",
+     "M",
+     28,
+     0,
+     0,
+     "no loan",
+     80,
+     100972,
+     107804,
+     35370,
+     25
+    ],
+    [
+     3374,
+     "1993-02-17",
+     "F",
+     53,
+     0,
+     0,
+     "no loan",
+     42,
+     91133,
+     62929,
+     34348,
+     26
+    ],
+    [
+     1741,
+     "1995-05-10",
+     "M",
+     69,
+     0,
+     0,
+     "no loan",
+     60,
+     58640,
+     57422,
+     34238,
+     27
+    ],
+    [
+     2542,
+     "1993-08-07",
+     "M",
+     53,
+     0,
+     0,
+     "no loan",
+     93,
+     75347,
+     84060,
+     32454,
+     28
+    ],
+    [
+     19,
+     "1995-04-07",
+     "F",
+     57,
+     0,
+     1,
+     "defaulted",
+     78,
+     202506,
+     209349,
+     31659,
+     29
+    ],
+    [
+     2605,
+     "1996-01-10",
+     "F",
+     52,
+     0,
+     0,
+     "no loan",
+     70,
+     88529,
+     100720,
+     29485,
+     30
+    ],
+    [
+     662,
+     "1994-07-18",
+     "M",
+     18,
+     0,
+     0,
+     "no loan",
+     57,
+     66108,
+     58800,
+     28771,
+     31
+    ],
+    [
+     7418,
+     "1995-04-07",
+     "F",
+     57,
+     0,
+     1,
+     "defaulted",
+     118,
+     202473,
+     225599,
+     28048,
+     32
+    ],
+    [
+     143,
+     "1996-11-27",
+     "F",
+     78,
+     0,
+     0,
+     "no loan",
+     53,
+     59795,
+     50053,
+     27564,
+     33
+    ],
+    [
+     3566,
+     "1993-06-09",
+     "F",
+     18,
+     0,
+     0,
+     "no loan",
+     66,
+     70406,
+     64920,
+     25507,
+     34
+    ],
+    [
+     123,
+     "1993-03-13",
+     "F",
+     63,
+     0,
+     0,
+     "no loan",
+     61,
+     58878,
+     55262,
+     22884,
+     35
+    ],
+    [
+     3268,
+     "1993-09-20",
+     "F",
+     21,
+     0,
+     0,
+     "no loan",
+     87,
+     41847,
+     41880,
+     20623,
+     36
+    ],
+    [
+     2068,
+     "1993-06-02",
+     "F",
+     44,
+     0,
+     0,
+     "no loan",
+     84,
+     49278,
+     47848,
+     18349,
+     37
+    ]
+   ],
+   "expected": "7606, 1995-03-15, M, 47, 0, 1, repaying, 120, 689735, 721653, 132635, 1; 635, 1994-08-21, M, 59, 0, 0, no loan, 108, 563511, 520495, 130645, 2; 3786, 1993-06-22, M, 48, 0, 0, no loan, 88, 779803, 801291, 123130, 3; 3364, 1994-12-08, F, 37, 0, 0, no loan, 108, 717347, 662996, 118006, 4; 10361, 1996-06-21, F, 56, 0, 0, no loan, 69, 566967, 572307, 99735, 5; 1758, 1996-07-08, F, 51, 0, 0, no loan, 88, 303835, 308317, 94475, 6; 1350, 1996-08-25, M, 53, 0, 0, no loan, 46, 174306, 201873, 82180, 7; 1767, 1993-10-20, F, 55, 0, 0, no loan, 93, 255174, 285808, 76502, 8; 3636, 1994-05-22, F, 24, 0, 0, no loan, 97, 175199, 167980, 76107, 9; 48, 1996-11-17, M, 36, 0, 0, no loan, 67, 298792, 279771, 72803, 10; 396, 1993-03-08, M, 18, 0, 0, no loan, 110, 304540, 313264, 71311, 11; 3131, 1995-10-23, F, 18, 0, 0, no loan, 71, 278461, 259984, 70241, 12; 652, 1993-01-05, F, 33, 0, 0, no loan, 70, 184333, 185772, 68492, 13; 946, 1996-01-01, F, 55, 0, 0, no loan, 63, 229232, 244480, 66357, 14; 3422, 1996-03-28, M, 47, 1, 0, no loan, 70, 310855, 307804, 62414, 15; 1549, 1996-11-21, F, 52, 0, 0, no loan, 58, 187621, 168603, 61285, 16; 979, 1993-02-16, M, 52, 0, 0, no loan, 72, 234594, 236328, 58135, 17; 1023, 1993-08-13, F, 47, 1, 0, no loan, 56, 238788, 240300, 53167, 18; 181, 1996-06-11, F, 19, 0, 0, no loan, 74, 148294, 147840, 51862, 19; 3302, 1993-03-02, F, 31, 0, 0, no loan, 101, 65355, 42200, 49710, 20; 4204, 1996-01-29, F, 21, 0, 0, no loan, 15, 39109, 30300, 47347, 21; 1333, 1994-09-29, M, 58, 0, 0, no loan, 67, 132784, 111376, 39986, 22; 9494, 1996-05-10, F, 48, 0, 0, no loan, 81, 208343, 201828, 35964, 23; 933, 1995-11-18, M, 68, 0, 0, no loan, 70, 80402, 82748, 35852, 24; 3881, 1996-03-04, M, 28, 0, 0, no loan, 80, 100972, 107804, 35370, 25; 3374, 1993-02-17, F, 53, 0, 0, no loan, 42, 91133, 62929, 34348, 26; 1741, 1995-05-10, M, 69, 0, 0, no loan, 60, 58640, 57422, 34238, 27; 2542, 1993-08-07, M, 53, 0, 0, no loan, 93, 75347, 84060, 32454, 28; 19, 1995-04-07, F, 57, 0, 1, defaulted, 78, 202506, 209349, 31659, 29; 2605, 1996-01-10, F, 52, 0, 0, no loan, 70, 88529, 100720, 29485, 30; 662, 1994-07-18, M, 18, 0, 0, no loan, 57, 66108, 58800, 28771, 31; 7418, 1995-04-07, F, 57, 0, 1, defaulted, 118, 202473, 225599, 28048, 32; 143, 1996-11-27, F, 78, 0, 0, no loan, 53, 59795, 50053, 27564, 33; 3566, 1993-06-09, F, 18, 0, 0, no loan, 66, 70406, 64920, 25507, 34; 123, 1993-03-13, F, 63, 0, 0, no loan, 61, 58878, 55262, 22884, 35; 3268, 1993-09-20, F, 21, 0, 0, no loan, 87, 41847, 41880, 20623, 36; 2068, 1993-06-02, F, 44, 0, 0, no loan, 84, 49278, 47848, 18349, 37"
+  },
+  {
+   "id": "heldout1-010",
+   "bird_question_id": 206,
+   "source_id": "bird_financial",
+   "question": "For our 1995 year-end loan review: which of the bank's regions has the largest total approved amount among loans that were still being repaid on 31 December 1995, and what is that total? Only count loans approved on or before that day whose repayment term still covers that day; loans approved after it don't count yet. A loan's term includes both its approval day and its last day. If several regions tie for the largest total, list every tied region with the total. Just give me the region name and the single total figure.",
+   "note": "A loan is repaid over a term that starts on its approval day and lasts the number of months recorded for the loan; the loan is being repaid on every day of its term. Status 'C' means a running contract, OK so far; status 'D' means a running contract, client in debt. The regions are the bank's district regions.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "WITH ends AS (SELECT d.a3 AS region, l.amount, DATE(CAST(CASE WHEN (SUBSTRING(CAST(l.date AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(l.date AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END + (CASE WHEN (SUBSTRING(CAST(l.date AS TEXT) FROM 6 FOR 2)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(l.date AS TEXT) FROM 6 FOR 2)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - 1 + l.duration) / NULLIF(12, 0) AS TEXT) || '-' || RIGHT(CAST('0' || ((CASE WHEN (SUBSTRING(CAST(l.date AS TEXT) FROM 6 FOR 2)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(l.date AS TEXT) FROM 6 FOR 2)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - 1 + l.duration) % 12 + 1) AS TEXT), 2) || '-' || SUBSTRING(CAST(l.date AS TEXT) FROM 9 FOR 2)) AS end_date FROM loan AS l JOIN account AS a ON l.account_id = a.account_id JOIN district AS d ON a.district_id = d.district_id WHERE l.date <= '1995-12-31'), totals AS (SELECT region, SUM(amount) AS total_amount, RANK() OVER (ORDER BY SUM(amount) DESC NULLS LAST) AS rnk FROM ends WHERE end_date >= '1995-12-31' GROUP BY region) SELECT region, total_amount FROM totals WHERE rnk = 1",
+   "expected_rows": [
+    [
+     "Prague",
+     4760472
+    ]
+   ],
+   "expected": "Prague, 4760472"
+  },
+  {
+   "id": "heldout1-011",
+   "bird_question_id": 217,
+   "source_id": "bird_financial",
+   "question": "I'm reviewing our presence in central Bohemia. Please tell me: the names of the three most populous districts of central Bohemia (largest by inhabitants), the number of crimes committed in 1996 in each of them, the average 1996 crime count across those three districts, the average 1996 crime count across all districts in the country, and the difference between the three-district average and the overall average (three-district average minus overall average). Rank districts by inhabitants, breaking ties by district name alphabetically (ignoring accents). Round all averages and the difference to 2 decimal places. The overall average should cover every district in the country, whether or not it has any accounts.",
+   "note": "Central Bohemia is the region of the Czech Republic surrounding Prague.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "WITH ranked AS (SELECT d.a2 AS district_name, CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS inhabitants, d.a16 AS crimes_1996 FROM district AS d WHERE d.a3 = 'central Bohemia' ORDER BY CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END DESC NULLS LAST, d.a2 NULLS FIRST LIMIT 3) SELECT r.district_name, r.crimes_1996, ROUND(CAST((SELECT AVG(crimes_1996) FROM ranked) AS DECIMAL), 2) AS avg_crimes_top3_1996, ROUND(CAST((SELECT AVG(a16) FROM district) AS DECIMAL), 2) AS avg_crimes_all_districts_1996, ROUND(CAST((SELECT AVG(crimes_1996) FROM ranked) - (SELECT AVG(a16) FROM district) AS DECIMAL), 2) AS difference FROM ranked AS r ORDER BY r.inhabitants DESC NULLS LAST, r.district_name NULLS FIRST",
+   "expected_rows": [
+    [
+     "Kladno",
+     5892,
+     4915.67,
+     5030.83,
+     -115.16
+    ],
+    [
+     "Mlada Boleslav",
+     4987,
+     4915.67,
+     5030.83,
+     -115.16
+    ],
+    [
+     "Pribram",
+     3868,
+     4915.67,
+     5030.83,
+     -115.16
+    ]
+   ],
+   "expected": "Kladno, 5892, 4915.67, 5030.83, -115.16; Mlada Boleslav, 4987, 4915.67, 5030.83, -115.16; Pribram, 3868, 4915.67, 5030.83, -115.16"
+  },
+  {
+   "id": "heldout1-012",
+   "bird_question_id": 218,
+   "source_id": "bird_financial",
+   "question": "For planning region-targeted card offers, I need to look at the smallest markets behind each credit card type. For each credit card type (gold, classic and junior), which home district of the clients holding that type has the fewest inhabitants, and how many inhabitants does that district have? Please include all three card types, and if several districts tie for the fewest inhabitants, list them all.",
+   "note": "By \"home district\" I mean the district a client lives in, and a district's inhabitants are its number of inhabitants.",
+   "needs": [],
+   "difficulty": "challenging",
+   "gold_sql": "WITH holder_districts AS (SELECT DISTINCT cd.type AS card_type, cl.district_id FROM card AS cd JOIN disp AS dp ON dp.disp_id = cd.disp_id JOIN client AS cl ON cl.client_id = dp.client_id), ranked AS (SELECT hd.card_type, ds.a2 AS district_name, CASE WHEN (ds.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((ds.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS inhabitants, RANK() OVER (PARTITION BY hd.card_type ORDER BY CASE WHEN (ds.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((ds.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END NULLS FIRST) AS rnk FROM holder_districts AS hd JOIN district AS ds ON ds.district_id = hd.district_id) SELECT card_type, district_name, inhabitants FROM ranked WHERE rnk = 1 ORDER BY card_type NULLS FIRST",
+   "expected_rows": [
+    [
+     "classic",
+     "Jesenik",
+     42821
+    ],
+    [
+     "gold",
+     "Jesenik",
+     42821
+    ],
+    [
+     "junior",
+     "Jesenik",
+     42821
+    ]
+   ],
+   "expected": "classic, Jesenik, 42821; gold, Jesenik, 42821; junior, Jesenik, 42821"
+  }
+ ]
+}

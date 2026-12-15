@@ -26,6 +26,17 @@ def test_the_set_is_frozen_and_each_case_needs_its_note() -> None:
             assert not build_eval03._says(case["question"], value), (case["id"], value)
 
 
+def test_the_heldout_set_is_half_from_each_database_and_not_in_eval03() -> None:
+    heldout = load_cases(build_eval03.HELDOUT)
+    used = {c["bird_question_id"] for c in load_cases()}
+    assert len(heldout) == build_eval03.HELDOUT_SIZE
+    assert not used & {c["bird_question_id"] for c in heldout}
+    for db in build_eval03.DUMPS:
+        assert sum(c["source_id"] == f"bird_{db}" for c in heldout) == len(heldout) // 2
+    for case in heldout:
+        assert case["note"] and 1 <= len(case["expected_rows"]) <= build_eval03.MAX_ROWS
+
+
 def test_a_note_is_needed_only_for_a_value_the_question_does_not_state() -> None:
     def question(text: str, note: str, query: str) -> dict[str, str]:
         return {"question": text, "evidence": note, "SQL": query}
