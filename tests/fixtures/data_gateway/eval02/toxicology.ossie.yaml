@@ -1,0 +1,118 @@
+# Written by scripts/build_eval02.py from BIRD Mini-Dev's schema and column
+# descriptions (CC BY-SA 4.0), examples left out.
+version: 0.3.0.dev0
+name: bird_toxicology
+description: BIRD Mini-Dev's toxicology database (CC BY-SA 4.0).
+datasets:
+- name: atom
+  source: toxicology.atom
+  fields:
+  - name: atom_id
+    expression:
+      sql: atom_id
+    datatype: String
+    description: the unique id of atoms
+  - name: molecule_id
+    expression:
+      sql: molecule_id
+    datatype: String
+    description: identifying the molecule to which the atom belongs
+  - name: element
+    expression:
+      sql: element
+    datatype: String
+    description: the element of the toxicology
+  primary_key:
+  - atom_id
+- name: bond
+  source: toxicology.bond
+  fields:
+  - name: bond_id
+    expression:
+      sql: bond_id
+    datatype: String
+    description: unique id representing bonds
+  - name: molecule_id
+    expression:
+      sql: molecule_id
+    datatype: String
+    description: identifying the molecule in which the bond appears
+  - name: bond_type
+    expression:
+      sql: bond_type
+    datatype: String
+    description: type of the bond
+  primary_key:
+  - bond_id
+- name: connected
+  source: toxicology.connected
+  fields:
+  - name: atom_id
+    expression:
+      sql: atom_id
+    datatype: String
+    description: id of the first atom
+  - name: atom_id2
+    expression:
+      sql: atom_id2
+    datatype: String
+    description: id of the second atom
+  - name: bond_id
+    expression:
+      sql: bond_id
+    datatype: String
+    description: bond id representing bond between two atoms
+  primary_key:
+  - atom_id
+  - atom_id2
+- name: molecule
+  source: toxicology.molecule
+  fields:
+  - name: molecule_id
+    expression:
+      sql: molecule_id
+    datatype: String
+    description: unique id of molecule
+  - name: label
+    expression:
+      sql: label
+    datatype: String
+    description: whether this molecule is carcinogenic or not
+  primary_key:
+  - molecule_id
+relationships:
+- name: atom_molecule_id_fkey
+  from: atom
+  to: molecule
+  from_columns:
+  - molecule_id
+  to_columns:
+  - molecule_id
+- name: bond_molecule_id_fkey
+  from: bond
+  to: molecule
+  from_columns:
+  - molecule_id
+  to_columns:
+  - molecule_id
+- name: connected_atom_id2_fkey
+  from: connected
+  to: atom
+  from_columns:
+  - atom_id2
+  to_columns:
+  - atom_id
+- name: connected_atom_id_fkey
+  from: connected
+  to: atom
+  from_columns:
+  - atom_id
+  to_columns:
+  - atom_id
+- name: connected_bond_id_fkey
+  from: connected
+  to: bond
+  from_columns:
+  - bond_id
+  to_columns:
+  - bond_id

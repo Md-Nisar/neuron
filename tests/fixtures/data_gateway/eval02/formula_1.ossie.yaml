@@ -1,0 +1,642 @@
+# Written by scripts/build_eval02.py from BIRD Mini-Dev's schema and column
+# descriptions (CC BY-SA 4.0), examples left out.
+version: 0.3.0.dev0
+name: bird_formula_1
+description: BIRD Mini-Dev's formula_1 database (CC BY-SA 4.0).
+datasets:
+- name: circuits
+  source: formula_1.circuits
+  fields:
+  - name: circuitid
+    expression:
+      sql: circuitid
+    datatype: Integer
+    description: unique identification number of the circuit
+  - name: circuitref
+    expression:
+      sql: circuitref
+    datatype: String
+    description: circuit reference name
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: full name of circuit
+  - name: location
+    expression:
+      sql: location
+    datatype: String
+    description: location of circuit
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+    description: country of circuit
+  - name: lat
+    expression:
+      sql: lat
+    datatype: Float
+    description: latitude of location of circuit
+  - name: lng
+    expression:
+      sql: lng
+    datatype: Float
+    description: longitude of location of circuit
+  - name: alt
+    expression:
+      sql: alt
+    datatype: Integer
+  - name: url
+    expression:
+      sql: url
+    datatype: String
+  primary_key:
+  - circuitid
+- name: constructorresults
+  source: formula_1.constructorresults
+  fields:
+  - name: constructorresultsid
+    expression:
+      sql: constructorresultsid
+    datatype: Integer
+    description: constructor Results Id
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: race id
+  - name: constructorid
+    expression:
+      sql: constructorid
+    datatype: Integer
+    description: constructor id
+  - name: points
+    expression:
+      sql: points
+    datatype: Float
+  - name: status
+    expression:
+      sql: status
+    datatype: String
+  primary_key:
+  - constructorresultsid
+- name: constructors
+  source: formula_1.constructors
+  fields:
+  - name: constructorid
+    expression:
+      sql: constructorid
+    datatype: Integer
+    description: the unique identification number identifying constructors
+  - name: constructorref
+    expression:
+      sql: constructorref
+    datatype: String
+    description: Constructor Reference name
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: full name of the constructor
+  - name: nationality
+    expression:
+      sql: nationality
+    datatype: String
+    description: nationality of the constructor
+  - name: url
+    expression:
+      sql: url
+    datatype: String
+    description: the introduction website of the constructor
+  primary_key:
+  - constructorid
+- name: constructorstandings
+  source: formula_1.constructorstandings
+  fields:
+  - name: constructorstandingsid
+    expression:
+      sql: constructorstandingsid
+    datatype: Integer
+    description: unique identification of the constructor standing records
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: id number identifying which races
+  - name: constructorid
+    expression:
+      sql: constructorid
+    datatype: Integer
+    description: id number identifying which id
+  - name: points
+    expression:
+      sql: points
+    datatype: Float
+    description: how many points acquired in each race
+  - name: position
+    expression:
+      sql: position
+    datatype: Integer
+    description: position or track of circuits
+  - name: positiontext
+    expression:
+      sql: positiontext
+    datatype: String
+    description: position text
+  - name: wins
+    expression:
+      sql: wins
+    datatype: Integer
+  primary_key:
+  - constructorstandingsid
+- name: drivers
+  source: formula_1.drivers
+  fields:
+  - name: driverid
+    expression:
+      sql: driverid
+    datatype: Integer
+    description: the unique identification number identifying each driver
+  - name: driverref
+    expression:
+      sql: driverref
+    datatype: String
+    description: driver reference name
+  - name: number
+    expression:
+      sql: number
+    datatype: Integer
+  - name: code
+    expression:
+      sql: code
+    datatype: String
+    description: abbreviated code for drivers
+  - name: forename
+    expression:
+      sql: forename
+    datatype: String
+  - name: surname
+    expression:
+      sql: surname
+    datatype: String
+  - name: dob
+    expression:
+      sql: dob
+    datatype: Date
+    description: date of birth
+  - name: nationality
+    expression:
+      sql: nationality
+    datatype: String
+    description: nationality of drivers
+  - name: url
+    expression:
+      sql: url
+    datatype: String
+    description: the introduction website of the drivers
+  primary_key:
+  - driverid
+- name: driverstandings
+  source: formula_1.driverstandings
+  fields:
+  - name: driverstandingsid
+    expression:
+      sql: driverstandingsid
+    datatype: Integer
+    description: the unique identification number identifying driver standing records
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: id number identifying which races
+  - name: driverid
+    expression:
+      sql: driverid
+    datatype: Integer
+    description: id number identifying which drivers
+  - name: points
+    expression:
+      sql: points
+    datatype: Float
+    description: how many points acquired in each race
+  - name: position
+    expression:
+      sql: position
+    datatype: Integer
+    description: position or track of circuits
+  - name: positiontext
+    expression:
+      sql: positiontext
+    datatype: String
+    description: position text
+  - name: wins
+    expression:
+      sql: wins
+    datatype: Integer
+  primary_key:
+  - driverstandingsid
+- name: laptimes
+  source: formula_1.laptimes
+  fields:
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: the identification number identifying race
+  - name: driverid
+    expression:
+      sql: driverid
+    datatype: Integer
+    description: the identification number identifying each driver
+  - name: lap
+    expression:
+      sql: lap
+    datatype: Integer
+    description: lap number
+  - name: position
+    expression:
+      sql: position
+    datatype: Integer
+    description: position or track of circuits
+  - name: time
+    expression:
+      sql: time
+    datatype: String
+    description: lap time
+  - name: milliseconds
+    expression:
+      sql: milliseconds
+    datatype: Integer
+  primary_key:
+  - raceid
+  - driverid
+  - lap
+- name: pitstops
+  source: formula_1.pitstops
+  fields:
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: the identification number identifying race
+  - name: driverid
+    expression:
+      sql: driverid
+    datatype: Integer
+    description: the identification number identifying each driver
+  - name: stop
+    expression:
+      sql: stop
+    datatype: Integer
+    description: stop number
+  - name: lap
+    expression:
+      sql: lap
+    datatype: Integer
+    description: lap number
+  - name: time
+    expression:
+      sql: time
+    datatype: String
+  - name: duration
+    expression:
+      sql: duration
+    datatype: String
+    description: duration time
+  - name: milliseconds
+    expression:
+      sql: milliseconds
+    datatype: Integer
+  primary_key:
+  - raceid
+  - driverid
+  - stop
+- name: qualifying
+  source: formula_1.qualifying
+  fields:
+  - name: qualifyid
+    expression:
+      sql: qualifyid
+    datatype: Integer
+    description: the unique identification number identifying qualifying
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: the identification number identifying each race
+  - name: driverid
+    expression:
+      sql: driverid
+    datatype: Integer
+    description: the identification number identifying each driver
+  - name: constructorid
+    expression:
+      sql: constructorid
+    datatype: Integer
+    description: constructor Id
+  - name: number
+    expression:
+      sql: number
+    datatype: Integer
+  - name: position
+    expression:
+      sql: position
+    datatype: Integer
+    description: position or track of circuit
+  - name: q1
+    expression:
+      sql: q1
+    datatype: String
+    description: time in qualifying 1
+  - name: q2
+    expression:
+      sql: q2
+    datatype: String
+    description: time in qualifying 2
+  - name: q3
+    expression:
+      sql: q3
+    datatype: String
+    description: time in qualifying 3
+  primary_key:
+  - qualifyid
+- name: races
+  source: formula_1.races
+  fields:
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: the unique identification number identifying the race
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: round
+    expression:
+      sql: round
+    datatype: Integer
+  - name: circuitid
+    expression:
+      sql: circuitid
+    datatype: Integer
+    description: circuit Id
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: name of the race
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+    description: duration time
+  - name: time
+    expression:
+      sql: time
+    datatype: String
+    description: time of the location
+  - name: url
+    expression:
+      sql: url
+    datatype: String
+    description: introduction of races
+  primary_key:
+  - raceid
+- name: results
+  source: formula_1.results
+  fields:
+  - name: resultid
+    expression:
+      sql: resultid
+    datatype: Integer
+    description: the unique identification number identifying race result
+  - name: raceid
+    expression:
+      sql: raceid
+    datatype: Integer
+    description: the identification number identifying the race
+  - name: driverid
+    expression:
+      sql: driverid
+    datatype: Integer
+    description: the identification number identifying the driver
+  - name: constructorid
+    expression:
+      sql: constructorid
+    datatype: Integer
+    description: the identification number identifying which constructors
+  - name: number
+    expression:
+      sql: number
+    datatype: Integer
+  - name: grid
+    expression:
+      sql: grid
+    datatype: Integer
+    description: the number identifying the area where cars are set into a grid formation in order to
+      start the race.
+  - name: position
+    expression:
+      sql: position
+    datatype: Integer
+    description: The finishing position or track of circuits
+  - name: positiontext
+    expression:
+      sql: positiontext
+    datatype: String
+    description: position text
+  - name: positionorder
+    expression:
+      sql: positionorder
+    datatype: Integer
+    description: the finishing order of positions
+  - name: points
+    expression:
+      sql: points
+    datatype: Float
+  - name: laps
+    expression:
+      sql: laps
+    datatype: Integer
+    description: lap number
+  - name: time
+    expression:
+      sql: time
+    datatype: String
+    description: finish time
+  - name: milliseconds
+    expression:
+      sql: milliseconds
+    datatype: Integer
+    description: the actual finishing time of drivers in milliseconds
+  - name: fastestlap
+    expression:
+      sql: fastestlap
+    datatype: Integer
+    description: fastest lap number
+  - name: rank
+    expression:
+      sql: rank
+    datatype: Integer
+    description: starting rank positioned by fastest lap speed
+  - name: fastestlaptime
+    expression:
+      sql: fastestlaptime
+    datatype: String
+    description: fastest Lap Time
+  - name: fastestlapspeed
+    expression:
+      sql: fastestlapspeed
+    datatype: String
+    description: fastest Lap Speed
+  - name: statusid
+    expression:
+      sql: statusid
+    datatype: Integer
+    description: status ID
+  primary_key:
+  - resultid
+- name: seasons
+  source: formula_1.seasons
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+    description: the unique identification number identifying the race
+  - name: url
+    expression:
+      sql: url
+    datatype: String
+    description: website link of season race introduction
+  primary_key:
+  - year
+- name: status
+  source: formula_1.status
+  fields:
+  - name: statusid
+    expression:
+      sql: statusid
+    datatype: Integer
+    description: the unique identification number identifying status
+  - name: status
+    expression:
+      sql: status
+    datatype: String
+    description: full name of status
+  primary_key:
+  - statusid
+relationships:
+- name: constructorresults_constructorid_fkey
+  from: constructorresults
+  to: constructors
+  from_columns:
+  - constructorid
+  to_columns:
+  - constructorid
+- name: constructorstandings_constructorid_fkey
+  from: constructorstandings
+  to: constructors
+  from_columns:
+  - constructorid
+  to_columns:
+  - constructorid
+- name: driverstandings_driverid_fkey
+  from: driverstandings
+  to: drivers
+  from_columns:
+  - driverid
+  to_columns:
+  - driverid
+- name: laptimes_driverid_fkey
+  from: laptimes
+  to: drivers
+  from_columns:
+  - driverid
+  to_columns:
+  - driverid
+- name: laptimes_raceid_fkey
+  from: laptimes
+  to: races
+  from_columns:
+  - raceid
+  to_columns:
+  - raceid
+- name: pitstops_driverid_fkey
+  from: pitstops
+  to: drivers
+  from_columns:
+  - driverid
+  to_columns:
+  - driverid
+- name: pitstops_raceid_fkey
+  from: pitstops
+  to: races
+  from_columns:
+  - raceid
+  to_columns:
+  - raceid
+- name: qualifying_constructorid_fkey
+  from: qualifying
+  to: constructors
+  from_columns:
+  - constructorid
+  to_columns:
+  - constructorid
+- name: qualifying_driverid_fkey
+  from: qualifying
+  to: drivers
+  from_columns:
+  - driverid
+  to_columns:
+  - driverid
+- name: qualifying_raceid_fkey
+  from: qualifying
+  to: races
+  from_columns:
+  - raceid
+  to_columns:
+  - raceid
+- name: races_circuitid_fkey
+  from: races
+  to: circuits
+  from_columns:
+  - circuitid
+  to_columns:
+  - circuitid
+- name: races_year_fkey
+  from: races
+  to: seasons
+  from_columns:
+  - year
+  to_columns:
+  - year
+- name: results_constructorid_fkey
+  from: results
+  to: constructors
+  from_columns:
+  - constructorid
+  to_columns:
+  - constructorid
+- name: results_driverid_fkey
+  from: results
+  to: drivers
+  from_columns:
+  - driverid
+  to_columns:
+  - driverid
+- name: results_raceid_fkey
+  from: results
+  to: races
+  from_columns:
+  - raceid
+  to_columns:
+  - raceid
+- name: results_statusid_fkey
+  from: results
+  to: status
+  from_columns:
+  - statusid
+  to_columns:
+  - statusid
