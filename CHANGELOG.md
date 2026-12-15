@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A document-answering evaluation set on public business documents, EVAL-01 (#813): 60 cases in `tests/fixtures/knowledge/eval01/`, 36 from TAT-QA (annual report excerpts with a table; span, multi-span, count and arithmetic questions) and 24 from CUAD (whole contracts; 18 clauses present, 6 absent), both CC BY 4.0. `scripts/build_eval01.py` selects them with a fixed seed from the benchmarks' releases, cloned at a pinned commit and checked by SHA-256. The set is frozen by hash before any run. Each case is asked against a knowledge base holding only its own document.
+
 The data gateway's engine now sees how each certified metric is computed: the semantic model's SQL expression, shown only when it is one plain expression over readable, non-personal columns, of at most 500 characters (DG-02.21). The engine had refused a certified rate as not in the data in about one call in ten. The baseline engine's version is now 3. Upgrade note: the expressions are sent to the engine's model provider with every prompt, like the definitions.
 
 The agent no longer offers `list_knowledge_bases` or `data_list_sources` once they have answered in a run, nor `search_knowledge` after a repeat search failed (DG-02.21). Each such call used up one of the run's model calls. It logs `tools_withheld`. On a new held-out set of 12 questions, gateway calls fell from 74 to 55. Passes were 7 of 12 on both sides.

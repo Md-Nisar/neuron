@@ -1,0 +1,848 @@
+{
+  "version": "1.0.0",
+  "description": "EVAL-01 (#813): selected by scripts/build_eval01.py (seed 20261215); each case is asked against a knowledge base holding only its document.",
+  "benchmarks": {
+    "tatqa": {
+      "name": "TAT-QA (dev)",
+      "url": "https://github.com/NExTplusplus/tat-qa",
+      "licence": "CC BY 4.0"
+    },
+    "cuad": {
+      "name": "CUAD v1 (test)",
+      "url": "https://www.atticusprojectai.org/cuad",
+      "licence": "CC BY 4.0"
+    }
+  },
+  "documents_file": "documents.json.gz",
+  "documents_sha256": "30de644d7c0aa4b0911cf27a18efe41933cd155c7b4275f6f831ed651d6beee4",
+  "cases": [
+    {
+      "id": "eval01-001",
+      "source": "tatqa",
+      "benchmark_id": "a6dca142-4691-4a05-9c78-9087cdc491f6",
+      "document": "tatqa-0fe00fcf-5d01-45b8-be3b-cc7faa0ddf08",
+      "question": "What is the average discount rate over the 3 year period from 2017 to 2019?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "2.7"
+      ],
+      "scale": "percent",
+      "derivation": "(2.5+2.4+3.2)/3 "
+    },
+    {
+      "id": "eval01-002",
+      "source": "tatqa",
+      "benchmark_id": "81753c29-3174-463f-a579-91c17e0097c2",
+      "document": "tatqa-b05fde22-386f-442b-a606-0ef9db39ff51",
+      "question": "In which year was the net debt to EBITDA ratio larger?",
+      "type": "span",
+      "answer_from": "table",
+      "answer": [
+        "2019"
+      ],
+      "scale": "",
+      "derivation": "0.9>0.8"
+    },
+    {
+      "id": "eval01-003",
+      "source": "tatqa",
+      "benchmark_id": "f1d5753b-05a9-4752-b03a-493e97804fb7",
+      "document": "tatqa-65264b50-696b-4a33-ab5b-16210448870f",
+      "question": "What is the average total cost of revenue for 2018 and 2019?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "310566.5"
+      ],
+      "scale": "thousand",
+      "derivation": "(324,350 + 296,783) / 2"
+    },
+    {
+      "id": "eval01-004",
+      "source": "tatqa",
+      "benchmark_id": "7072a82d-0997-410d-b7f7-071b9eba5d25",
+      "document": "tatqa-2d43502e-4c4a-4334-954c-25502374d317",
+      "question": "How much did operating income in the transportation solutions segment change by in 2019?",
+      "type": "span",
+      "answer_from": "text",
+      "answer": [
+        "decreased $352 million"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-005",
+      "source": "tatqa",
+      "benchmark_id": "1622dca1-ac9d-404e-b621-8b1fb02c2350",
+      "document": "tatqa-d423c6ef-50f3-4535-a74f-13cb46728627",
+      "question": "What are the years included in the table?",
+      "type": "multi-span",
+      "answer_from": "table",
+      "answer": [
+        "2019",
+        "2018"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-006",
+      "source": "tatqa",
+      "benchmark_id": "efbe38bb-e6a7-4a21-ade3-6b962a11b690",
+      "document": "tatqa-017e0ecd-5b06-4450-a632-b6ae9bffefbb",
+      "question": "What does General and administrative expenses consist primarily of?",
+      "type": "span",
+      "answer_from": "text",
+      "answer": [
+        "payroll and payroll related benefits expenses, related overhead, audit fees, other professional fees, contract labour and consulting expenses and public company costs"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-007",
+      "source": "tatqa",
+      "benchmark_id": "acde36c6-c718-4bfc-ae8d-0083d3dab3f0",
+      "document": "tatqa-981e181b-57fa-42ff-a2d9-b8603eafdd4c",
+      "question": "What was the percentage change in the Net income per diluted share between 2018 and 2019?",
+      "type": "arithmetic",
+      "answer_from": "table-text",
+      "answer": [
+        "-19.17"
+      ],
+      "scale": "percent",
+      "derivation": "(3.50-4.33)/4.33"
+    },
+    {
+      "id": "eval01-008",
+      "source": "tatqa",
+      "benchmark_id": "f7cac790-05ae-4a55-a41d-836a6b415f88",
+      "document": "tatqa-22f634eb-a76a-424d-b8d3-3994dab52826",
+      "question": "What is the percentage increase / (decrease) of Research, development and engineering from 2018 to 2019?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "88.06"
+      ],
+      "scale": "percent",
+      "derivation": "126 / 67 - 1"
+    },
+    {
+      "id": "eval01-009",
+      "source": "tatqa",
+      "benchmark_id": "8453bf02-fffe-42a5-b97b-ba786216f16b",
+      "document": "tatqa-ce047259-a834-4e5b-aadb-987e10b3c922",
+      "question": "What was the Risk-free interest rate in 2019, 2018 and 2017 respectively?",
+      "type": "multi-span",
+      "answer_from": "table",
+      "answer": [
+        "2.8%",
+        "2.3%",
+        "1.9%"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-010",
+      "source": "tatqa",
+      "benchmark_id": "b8a698d2-1529-4d55-a046-7ecc775a55cf",
+      "document": "tatqa-82dca6c3-9259-4be6-9c9f-fc74aa6c81f7",
+      "question": "When did the company adopt ASC 606?",
+      "type": "span",
+      "answer_from": "text",
+      "answer": [
+        "January 1, 2018"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-011",
+      "source": "tatqa",
+      "benchmark_id": "beea0c49-8821-480b-8804-4b31ded4b66e",
+      "document": "tatqa-577a9bb6-6158-41aa-b2ec-1a3dd5cdfa06",
+      "question": "What is the Cash provided by operating activities for fiscal years 2019, 2018 and 2017 respectively?",
+      "type": "multi-span",
+      "answer_from": "table-text",
+      "answer": [
+        "$45,007",
+        "$45,082",
+        "$31,497"
+      ],
+      "scale": "thousand",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-012",
+      "source": "tatqa",
+      "benchmark_id": "5a26dda2-67a1-4bc3-bbd7-e438d59cdf73",
+      "document": "tatqa-9e0ae25d-0080-4fb6-8396-db61af489520",
+      "question": "What was the Cash and cash equivalents, and restricted cash at beginning of period in 2018?",
+      "type": "span",
+      "answer_from": "table-text",
+      "answer": [
+        "908.7"
+      ],
+      "scale": "million",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-013",
+      "source": "tatqa",
+      "benchmark_id": "8ff8b726-c6d9-4313-a5d4-5f5d76feba2f",
+      "document": "tatqa-354bb757-7108-4a32-869a-5220a7f03efe",
+      "question": "What is the earnings per common basic share for fiscal years 2019 to 2017 respectively?",
+      "type": "multi-span",
+      "answer_from": "table",
+      "answer": [
+        "$2.41",
+        "$2.70",
+        "$12.30"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-014",
+      "source": "tatqa",
+      "benchmark_id": "dc26feb6-edfd-4116-bb7b-dbfab28f39dd",
+      "document": "tatqa-467f55db-152c-4219-97c6-5765f1ead0d9",
+      "question": "Which fiscal year has a higher ending balance at the end of the year?",
+      "type": "span",
+      "answer_from": "table-text",
+      "answer": [
+        "2018"
+      ],
+      "scale": "",
+      "derivation": "Look at Row 7 and compare the values in COL3 and COL4"
+    },
+    {
+      "id": "eval01-015",
+      "source": "tatqa",
+      "benchmark_id": "ef7c9be8-022f-418a-8a6f-841187811abd",
+      "document": "tatqa-3eee9fc1-882b-4146-8c58-55a1e687a5d5",
+      "question": "What caused the increase in interest expense in 2019?",
+      "type": "span",
+      "answer_from": "text",
+      "answer": [
+        "driven by a higher average debt balance and higher interest rates as we issued debt to finance the Red Hat acquisition."
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-016",
+      "source": "tatqa",
+      "benchmark_id": "2ff93d2d-d0c9-4076-aa57-563d3340c4b8",
+      "document": "tatqa-c3d2669c-a641-4c28-80d3-bda1c847027c",
+      "question": "What was the effective tax rate in 2019?",
+      "type": "span",
+      "answer_from": "table-text",
+      "answer": [
+        "13.0%"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-017",
+      "source": "tatqa",
+      "benchmark_id": "cad9978d-eabb-461c-8ab8-a46a7819a5b1",
+      "document": "tatqa-b3f4d2dd-a59b-45da-9608-e3401041a2b1",
+      "question": "What was the gross profit in 2018?",
+      "type": "span",
+      "answer_from": "table-text",
+      "answer": [
+        "365,607"
+      ],
+      "scale": "thousand",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-018",
+      "source": "tatqa",
+      "benchmark_id": "a648d9e3-1fea-40c9-a7e1-37dab9e1f934",
+      "document": "tatqa-4c5c8cde-039b-4945-949f-13348549a4e5",
+      "question": "What is the average Gross margin (as percentage of net revenues)?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "39.3"
+      ],
+      "scale": "percent",
+      "derivation": "(38.7+40.0+39.2) / 3"
+    },
+    {
+      "id": "eval01-019",
+      "source": "tatqa",
+      "benchmark_id": "b56cfe42-d808-4b3e-8f81-83acafb052f4",
+      "document": "tatqa-5ce66c1d-89ff-48d1-8689-ec08918dc634",
+      "question": "What is the average annual GAAP-based Professional Service and Other Gross Profit? ",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "54510.33"
+      ],
+      "scale": "thousand",
+      "derivation": "(60,301+62,868+40,362)/3"
+    },
+    {
+      "id": "eval01-020",
+      "source": "tatqa",
+      "benchmark_id": "bfce0375-cbd0-4e25-9b82-0424058918f1",
+      "document": "tatqa-2061da6a-894b-4eaa-9a35-e784fee8ba4f",
+      "question": "What is the total number of nonvested shares as of December 31, 2019 and 2018?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "12122"
+      ],
+      "scale": "thousand",
+      "derivation": "6,148+5,974"
+    },
+    {
+      "id": "eval01-021",
+      "source": "tatqa",
+      "benchmark_id": "a9fa838a-1b85-47f0-a6f7-716f8bb333a1",
+      "document": "tatqa-5b874c83-80f7-48d2-bdac-166f2c778e37",
+      "question": "What was the percentage change in the net Total other (expense) income between 2017 and 2018?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "-266.95"
+      ],
+      "scale": "percent",
+      "derivation": "(-2,935-1,758)/1,758"
+    },
+    {
+      "id": "eval01-022",
+      "source": "tatqa",
+      "benchmark_id": "e08bf359-5dc5-4df9-8679-5144747fdb6b",
+      "document": "tatqa-d4d2731b-3a60-4569-8dc2-005e525c4de8",
+      "question": "What is the percentage change in total income from continuing operations between 2017 and 2018?",
+      "type": "arithmetic",
+      "answer_from": "table-text",
+      "answer": [
+        "38.24"
+      ],
+      "scale": "percent",
+      "derivation": "(62.9 - 45.5)/45.5 "
+    },
+    {
+      "id": "eval01-023",
+      "source": "tatqa",
+      "benchmark_id": "16c00ddb-5691-4d61-b8cd-c90c3ccd84a0",
+      "document": "tatqa-d476a981-e201-4b5f-9e39-a7b941bfac18",
+      "question": "What are the respective values of work-in-process inventory in 2018 and 2019?",
+      "type": "multi-span",
+      "answer_from": "table",
+      "answer": [
+        "2,929",
+        "2,370"
+      ],
+      "scale": "thousand",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-024",
+      "source": "tatqa",
+      "benchmark_id": "9696e1f9-a7de-485b-b34d-727577fc5e0f",
+      "document": "tatqa-da44d518-c39a-4673-9298-31feeafc61e4",
+      "question": "What types of accounts receivable are there?",
+      "type": "multi-span",
+      "answer_from": "table",
+      "answer": [
+        "Billed",
+        "Unbilled"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-025",
+      "source": "tatqa",
+      "benchmark_id": "699b2f87-84df-49a3-a9a1-41e26eed0577",
+      "document": "tatqa-07157d5d-3285-45d0-9f62-26aa4108e35f",
+      "question": "What is the average of Other revenues?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "39.33"
+      ],
+      "scale": "",
+      "derivation": "(27+52+39) / 3"
+    },
+    {
+      "id": "eval01-026",
+      "source": "tatqa",
+      "benchmark_id": "639b5703-5b0a-4089-a94c-29ef5f406a23",
+      "document": "tatqa-ed571eb6-d635-44a0-84c3-1d21115db374",
+      "question": "What is the increase/ (decrease) in Service delivery costs from 2018 to 2019?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "45947"
+      ],
+      "scale": "thousand",
+      "derivation": "661,214-615,267"
+    },
+    {
+      "id": "eval01-027",
+      "source": "tatqa",
+      "benchmark_id": "6b6d818a-7d95-479e-8309-b0b00f7b7719",
+      "document": "tatqa-329e3ff5-0cff-4849-8fd0-9b1e5606f6ca",
+      "question": "Which years are the total assets calculated for?",
+      "type": "multi-span",
+      "answer_from": "table",
+      "answer": [
+        "2019",
+        "2018",
+        "2017"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-028",
+      "source": "tatqa",
+      "benchmark_id": "2d0072b8-5110-4323-ac2e-0d294045da92",
+      "document": "tatqa-b224a7d4-b81c-400d-b4ed-4d7473dd85cc",
+      "question": "What is the percentage of audit fees in total fees in 2019?",
+      "type": "arithmetic",
+      "answer_from": "table",
+      "answer": [
+        "83.33"
+      ],
+      "scale": "percent",
+      "derivation": "55,000/66,000"
+    },
+    {
+      "id": "eval01-029",
+      "source": "tatqa",
+      "benchmark_id": "efbff294-365a-47c4-b530-7de812c65bf3",
+      "document": "tatqa-fe20d447-868a-42f1-8073-843cb3a1e3e8",
+      "question": "What are the segments for which the expected, incurred, and remaining charges for the fiscal 2019 program are recorded?",
+      "type": "multi-span",
+      "answer_from": "table-text",
+      "answer": [
+        "Transportation Solutions",
+        "Industrial Solutions",
+        "Communications Solutions"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-030",
+      "source": "tatqa",
+      "benchmark_id": "8f4d224e-1784-4209-948d-671997a11b2d",
+      "document": "tatqa-02a7787e-92f9-4a5a-9f95-c4c9ed0f7eff",
+      "question": "What are the financial items listed in the table?",
+      "type": "multi-span",
+      "answer_from": "table",
+      "answer": [
+        "Salaries and fees",
+        "Incentive schemes",
+        "Other benefits"
+      ],
+      "scale": "",
+      "derivation": ""
+    },
+    {
+      "id": "eval01-031",
+      "source": "tatqa",
+      "benchmark_id": "8f61e8be-18ee-4226-bb65-e1d1b4dfa8ec",
+      "document": "tatqa-cc4f089d-e7bf-4b00-a096-48a3eed39f86",
+      "question": "How many assumptions are used by the company when using the Black-Scholes-Merton option pricing model?",
+      "type": "count",
+      "answer_from": "table",
+      "answer": [
+        "4"
+      ],
+      "scale": "",
+      "derivation": "The expected life input is based on historical exercise patterns and post-vesting termination behavior##the risk-free interest rate input is based on U.S. Treasury instruments##the annualized dividend yield input is based on the per share dividend declared by the Board##the volatility input is calculated based on the implied volatility of our publicly traded options."
+    },
+    {
+      "id": "eval01-032",
+      "source": "tatqa",
+      "benchmark_id": "1f781a60-f0df-4a3a-861c-71b8eaaf379c",
+      "document": "tatqa-b4fefe60-e68c-4ba3-a8f9-35395b7ea0a5",
+      "question": "In 2018, how many quarters had stock prices lower than $2.00 during their lows?",
+      "type": "count",
+      "answer_from": "table",
+      "answer": [
+        "1"
+      ],
+      "scale": "",
+      "derivation": "Fourth quarter"
+    },
+    {
+      "id": "eval01-033",
+      "source": "tatqa",
+      "benchmark_id": "567c418e-8e2c-489b-bba4-5b7985ee1590",
+      "document": "tatqa-d7a538e8-655c-4a25-96a1-cff8b7c1b039",
+      "question": "How many years did the amount of Finished Goods exceed $10,000 thousand?",
+      "type": "count",
+      "answer_from": "table-text",
+      "answer": [
+        "1"
+      ],
+      "scale": "",
+      "derivation": "2018"
+    },
+    {
+      "id": "eval01-034",
+      "source": "tatqa",
+      "benchmark_id": "ef93f805-b103-4424-b30f-ba194d27102e",
+      "document": "tatqa-b6fa85a0-a203-4ed3-8c4d-6c1b5a8b08c1",
+      "question": "How many years did the total net Accounts Receivable exceed $15,000 thousand?",
+      "type": "count",
+      "answer_from": "table-text",
+      "answer": [
+        "2"
+      ],
+      "scale": "",
+      "derivation": "2019##2018"
+    },
+    {
+      "id": "eval01-035",
+      "source": "tatqa",
+      "benchmark_id": "01ba4058-8e2c-461e-8400-78be688442bf",
+      "document": "tatqa-890a7843-a38b-4bc7-aaac-745276b2ce67",
+      "question": "How many items in the table had values provided in 2019 but not in 2018?",
+      "type": "count",
+      "answer_from": "table",
+      "answer": [
+        "3"
+      ],
+      "scale": "",
+      "derivation": "Dividend shares awarded##Options exercised in the year##Exercisable at 31 March"
+    },
+    {
+      "id": "eval01-036",
+      "source": "tatqa",
+      "benchmark_id": "e2665282-60dd-4ef1-b29b-fde6a2628d9d",
+      "document": "tatqa-4bf2b6c8-e1f4-4d67-8008-c2ebcf478ed4",
+      "question": "How many Executive Officers are there in the company as at 24 February 2020?",
+      "type": "count",
+      "answer_from": "table",
+      "answer": [
+        "7"
+      ],
+      "scale": "",
+      "derivation": "Leigh R Fox##Andrew R Kaiser##Christi H. Cornette##Thomas E. Simpson##Christopher J. Wilson##Joshua T. Duckworth##Suzanne E. Maratta"
+    },
+    {
+      "id": "eval01-037",
+      "source": "cuad",
+      "benchmark_id": "HC2HOLDINGS,INC_05_14_2020-EX-10.1-COOPERATION AGREEMENT__Governing Law",
+      "document": "cuad-a19e7588539a",
+      "question": "Which jurisdiction's law governs this contract?",
+      "type": "clause",
+      "category": "Governing Law",
+      "answer": [
+        "THIS AGREEMENT WILL BE GOVERNED IN ALL RESPECTS, INCLUDING VALIDITY, INTERPRETATION AND EFFECT, BY THE LAWS OF THE STATE OF DELAWARE WITHOUT GIVING EFFECT TO THE CHOICE OF LAW PRINCIPLES OF SUCH STATE."
+      ]
+    },
+    {
+      "id": "eval01-038",
+      "source": "cuad",
+      "benchmark_id": "ICORECONNECTINC_10_13_2010-EX-7.1-Strategic Alliance Agreement__Governing Law",
+      "document": "cuad-d47a6be92623",
+      "question": "Which jurisdiction's law governs this contract?",
+      "type": "clause",
+      "category": "Governing Law",
+      "answer": [
+        "This Agreement shall be governed by the internal laws State of New York."
+      ]
+    },
+    {
+      "id": "eval01-039",
+      "source": "cuad",
+      "benchmark_id": "PhoenixNewMediaLtd_20110421_F-1_EX-10.17_6958322_EX-10.17_Content License Agreement__Governing Law",
+      "document": "cuad-fb7500255307",
+      "question": "Which jurisdiction's law governs this contract?",
+      "type": "clause",
+      "category": "Governing Law",
+      "answer": [
+        "The execution, validity, interpretation, enforcement and dispute resolution of this Agreement shall be governed by the PRC Law."
+      ]
+    },
+    {
+      "id": "eval01-040",
+      "source": "cuad",
+      "benchmark_id": "PLAYAHOTELS_RESORTSNV_03_14_2017-EX-10.22-STRATEGIC ALLIANCE AGREEMENT (Hyatt Ziva Cancun)__Agreement Date",
+      "document": "cuad-72468908893d",
+      "question": "What is the date of this contract?",
+      "type": "clause",
+      "category": "Agreement Date",
+      "answer": [
+        "December 14, 2016"
+      ]
+    },
+    {
+      "id": "eval01-041",
+      "source": "cuad",
+      "benchmark_id": "WASTE2ENERGYHOLDINGS,INC_06_03_2010-EX-10.2-STRATEGIC ALLIANCE AGREEMENT__Agreement Date",
+      "document": "cuad-072ab0f0229f",
+      "question": "What is the date of this contract?",
+      "type": "clause",
+      "category": "Agreement Date",
+      "answer": [
+        "19  DAY OF MAY , 2010"
+      ]
+    },
+    {
+      "id": "eval01-042",
+      "source": "cuad",
+      "benchmark_id": "NOVOINTEGRATEDSCIENCES,INC_12_23_2019-EX-10.1-JOINT VENTURE AGREEMENT__Agreement Date",
+      "document": "cuad-5b81bbf93472",
+      "question": "What is the date of this contract?",
+      "type": "clause",
+      "category": "Agreement Date",
+      "answer": [
+        "December 19, 2019"
+      ]
+    },
+    {
+      "id": "eval01-043",
+      "source": "cuad",
+      "benchmark_id": "KENTUCKYUTILITIESCO_03_25_2003-EX-10.65-TRANSPORTATION AGREEMENT__Expiration Date",
+      "document": "cuad-fde3beeb7e17",
+      "question": "When does the initial term of this contract end?",
+      "type": "clause",
+      "category": "Expiration Date",
+      "answer": [
+        "This contract shall be effective as of November 1, 2002, and shall remain in force and effect, unless modified as per Exhibit B, until October 31, 2012."
+      ]
+    },
+    {
+      "id": "eval01-044",
+      "source": "cuad",
+      "benchmark_id": "CENTRACKINTERNATIONALINC_10_29_1999-EX-10.3-WEB SITE HOSTING AGREEMENT__Expiration Date",
+      "document": "cuad-99dea8d7575f",
+      "question": "When does the initial term of this contract end?",
+      "type": "clause",
+      "category": "Expiration Date",
+      "answer": [
+        "The term of this Agreement for the Hosted Site shall commence upon April 1, 1999 and shall continue for a period of six (6) months, unless earlier terminated in accordance with provisions hereof."
+      ]
+    },
+    {
+      "id": "eval01-045",
+      "source": "cuad",
+      "benchmark_id": "LOOKSMARTLTD_07_20_2012-EX-99.(D)(I)-SPONSORSHIP AGREEMENT__Expiration Date",
+      "document": "cuad-552bef1e0272",
+      "question": "When does the initial term of this contract end?",
+      "type": "clause",
+      "category": "Expiration Date",
+      "answer": [
+        "This Agreement shall automatically terminate at and as of (the first to occur of): (a) 12:00 midnight, New York City time,  on the 30th day after the Effective Date (if Purchaser has not commenced the Offer, with the unanimous consent of the Sponsors, by then); (b) the  expiration of the Offer (if the Offer is not consummated pursuant to the terms of the Offer), subject to any extension or subsequent offering period;  and (c) the expiration of the Interim Period (if the Offer is consummated pursuant to the terms of the Offer), in any case, unless sooner terminated  by unanimous written consent of the Participating Sponsors; provided, however, that any liability for failure to comply with this Agreement shall  survive any such termination."
+      ]
+    },
+    {
+      "id": "eval01-046",
+      "source": "cuad",
+      "benchmark_id": "BizzingoInc_20120322_8-K_EX-10.17_7504499_EX-10.17_Endorsement Agreement__Renewal Term",
+      "document": "cuad-c56cd29fcb58",
+      "question": "For how long does this contract renew after its initial term?",
+      "type": "clause",
+      "category": "Renewal Term",
+      "answer": [
+        "Unless sooner terminated under the provisions hereof, this Agreement shall commence on the Effective Date and continue for a period  of one (1) year (\"Term\"). provided however, that the Parties may extend the Term for an additional year period by entering into an written  addendum of the Agreement extending such term."
+      ]
+    },
+    {
+      "id": "eval01-047",
+      "source": "cuad",
+      "benchmark_id": "WEBHELPCOMINC_03_22_2000-EX-10.8-HOSTING AGREEMENT__Renewal Term",
+      "document": "cuad-303fb6bc7259",
+      "question": "For how long does this contract renew after its initial term?",
+      "type": "clause",
+      "category": "Renewal Term",
+      "answer": [
+        "This Agreement shall continue in effect from the Effective Date for a one (1) year period, unless earlier terminated as set forth below, and thereafter shall renew automatically for successive one (1) year periods unless either party gives the other party at least thirty (30) days prior written notice of its intent not to renew the Agreement."
+      ]
+    },
+    {
+      "id": "eval01-048",
+      "source": "cuad",
+      "benchmark_id": "XinhuaSportsEntertainmentLtd_20070221_F-1_EX-99.4_645553_EX-99.4_Content License Agreement__Renewal Term",
+      "document": "cuad-6c4f6cf4c4d5",
+      "question": "For how long does this contract renew after its initial term?",
+      "type": "clause",
+      "category": "Renewal Term",
+      "answer": [
+        "This Agreement may be renewed for an additional term of ten (10) years by      notice in writing given by XFN to CEIS at the expiry of the Term, for a      consideration to be mutually agreed."
+      ]
+    },
+    {
+      "id": "eval01-049",
+      "source": "cuad",
+      "benchmark_id": "HfEnterprisesInc_20191223_S-1_EX-10.22_11931299_EX-10.22_Development Agreement__Notice Period To Terminate Renewal",
+      "document": "cuad-c77c44703db4",
+      "question": "How much notice must be given to stop this contract from renewing?",
+      "type": "clause",
+      "category": "Notice Period To Terminate Renewal",
+      "answer": [
+        "The Initial Term shall automatically renew for one-month periods thereafter unless either party provides 30- days advance notice of termination, unless earlier terminated pursuant to Section 2.2 hereof."
+      ]
+    },
+    {
+      "id": "eval01-050",
+      "source": "cuad",
+      "benchmark_id": "PaperexchangeComInc_20000322_S-1A_EX-10.4_5202103_EX-10.4_Co-Branding Agreement__Notice Period To Terminate Renewal",
+      "document": "cuad-6afa21317732",
+      "question": "How much notice must be given to stop this contract from renewing?",
+      "type": "clause",
+      "category": "Notice Period To Terminate Renewal",
+      "answer": [
+        "This Agreement will automatically renew at the end of the Initial Term or a subsequent renewal term on a year to year basis (each, a \"Renewal Term\"), unless either party notifies the other at least 30 days prior to the end of the Initial Term or then current Renewal Term, as applicable, of its intention not to renew this Agreement."
+      ]
+    },
+    {
+      "id": "eval01-051",
+      "source": "cuad",
+      "benchmark_id": "AgapeAtpCorp_20191202_10-KA_EX-10.1_11911128_EX-10.1_Supply Agreement__Notice Period To Terminate Renewal",
+      "document": "cuad-09945fdfc8ff",
+      "question": "How much notice must be given to stop this contract from renewing?",
+      "type": "clause",
+      "category": "Notice Period To Terminate Renewal",
+      "answer": [
+        "This agreement will be automatically renewed at the end of every ten (10) year term, with each subsequent term of renewal being for a ten (10) year term. A six (6) months notice must be given by either party of their intention to terminate relations due to any reason other than breach of this agreement."
+      ]
+    },
+    {
+      "id": "eval01-052",
+      "source": "cuad",
+      "benchmark_id": "MFAFINANCIAL,INC_07_06_2020-EX-99.D-JOINT FILING AGREEMENT__Parties",
+      "document": "cuad-47d2e78843d6",
+      "question": "Who are the parties to this contract?",
+      "type": "clause",
+      "category": "Parties",
+      "answer": [
+        "APOLLO PRINCIPAL HOLDINGS III GP, LTD.",
+        "APOLLO CAPITAL MANAGEMENT GP, LLC",
+        "APOLLO MANAGEMENT HOLDINGS GP, LLC",
+        "ATHENE LIFE RE LTD.",
+        "APH HOLDINGS, L.P.",
+        "ATHENE ANNUITY AND LIFE COMPANY",
+        "APOLLO LIFE ASSET GP, LLC",
+        "ATHENE ANNUITY & LIFE ASSURANCE COMPANY",
+        "AP OMAHA ADVISORS, LLC",
+        "APOLLO LIFE ASSET, L.P.",
+        "APOLLO HYBRID VALUE ADVISORS, L.P.",
+        "ATHENE USA CORPORATION",
+        "AISG GP LTD.",
+        "APOLLO HYBRID VALUE CAPITAL MANAGEMENT, LLC",
+        "OMAHA EQUITY AGGREGATOR, L.P.",
+        "APOLLO MANAGEMENT HOLDINGS, L.P.",
+        "APOLLO CAPITAL MANAGEMENT, L.P.",
+        "ATHENE HOLDING LTD.",
+        "APOLLO INSURANCE SOLUTIONS GROUP LP"
+      ]
+    },
+    {
+      "id": "eval01-053",
+      "source": "cuad",
+      "benchmark_id": "ONEMAINHOLDINGS,INC_02_20_2020-EX-99.D-JOINT FILING AGREEMENT__Parties",
+      "document": "cuad-cdbbcb9c511d",
+      "question": "Who are the parties to this contract?",
+      "type": "clause",
+      "category": "Parties",
+      "answer": [
+        "UNIFORM INVESTCO LP",
+        "THE VÄRDE FUND XII (MASTER), L.P.",
+        "THE VÄRDE FUND VI-A, L.P.",
+        "VÄRDE INVESTMENT PARTNERS, L.P.",
+        "THE VÄRDE SKYWAY FUND G.P., L.P.",
+        "THE VÄRDE SKYWAY MASTER FUND, L.P.",
+        "THE VÄRDE SKYWAY FUND UGP, LLC",
+        "THE VÄRDE FUND XII UGP, LLC",
+        "UNIFORM INVESTCO GP LLC",
+        "VÄRDE INVESTMENT PARTNERS (OFFSHORE) MASTER, L.P.",
+        "VÄRDE CREDIT PARTNERS MASTER, L.P.",
+        "THE VÄRDE FUND XII G.P., L.P.",
+        "VÄRDE INVESTMENT PARTNERS G.P., LLC"
+      ]
+    },
+    {
+      "id": "eval01-054",
+      "source": "cuad",
+      "benchmark_id": "N2KINC_10_16_1997-EX-10.16-SPONSORSHIP AGREEMENT__Parties",
+      "document": "cuad-60c7e017fd51",
+      "question": "Who are the parties to this contract?",
+      "type": "clause",
+      "category": "Parties",
+      "answer": [
+        "Excite",
+        "N2K Inc.",
+        "Excite, Inc.",
+        "Sponsor"
+      ]
+    },
+    {
+      "id": "eval01-055",
+      "source": "cuad",
+      "benchmark_id": "SEASPINEHOLDINGSCORP_10_10_2018-EX-10.1-SUPPLY AGREEMENT__Non-Compete",
+      "document": "cuad-9cd648a0686c",
+      "question": "Does this contract include a non-compete clause? If so, what does it say?",
+      "type": "absent",
+      "category": "Non-Compete",
+      "answer": []
+    },
+    {
+      "id": "eval01-056",
+      "source": "cuad",
+      "benchmark_id": "PROFOUNDMEDICALCORP_08_29_2019-EX-4.5-SUPPLY AGREEMENT__Exclusivity",
+      "document": "cuad-917704f7f60e",
+      "question": "Does this contract grant exclusivity? If so, what does it say?",
+      "type": "absent",
+      "category": "Exclusivity",
+      "answer": []
+    },
+    {
+      "id": "eval01-057",
+      "source": "cuad",
+      "benchmark_id": "EbixInc_20010515_10-Q_EX-10.3_4049767_EX-10.3_Co-Branding Agreement__Most Favored Nation",
+      "document": "cuad-1f0b266adb8a",
+      "question": "Does this contract include a most favored nation clause? If so, what does it say?",
+      "type": "absent",
+      "category": "Most Favored Nation",
+      "answer": []
+    },
+    {
+      "id": "eval01-058",
+      "source": "cuad",
+      "benchmark_id": "IntegrityMediaInc_20010329_10-K405_EX-10.17_2373875_EX-10.17_Co-Branding Agreement__Liquidated Damages",
+      "document": "cuad-307d0ee49dd8",
+      "question": "Does this contract set liquidated damages? If so, what are they?",
+      "type": "absent",
+      "category": "Liquidated Damages",
+      "answer": []
+    },
+    {
+      "id": "eval01-059",
+      "source": "cuad",
+      "benchmark_id": "SUCAMPOPHARMACEUTICALS,INC_11_04_2015-EX-10.2-STRATEGIC ALLIANCE AGREEMENT__Insurance",
+      "document": "cuad-17a372af5ef6",
+      "question": "Does this contract require either party to carry insurance? If so, what cover?",
+      "type": "absent",
+      "category": "Insurance",
+      "answer": []
+    },
+    {
+      "id": "eval01-060",
+      "source": "cuad",
+      "benchmark_id": "LohaCompanyltd_20191209_F-1_EX-10.16_11917878_EX-10.16_Supply Agreement__Audit Rights",
+      "document": "cuad-ca4dc24929a8",
+      "question": "Does this contract give a party the right to audit the other? If so, what does it say?",
+      "type": "absent",
+      "category": "Audit Rights",
+      "answer": []
+    }
+  ]
+}
