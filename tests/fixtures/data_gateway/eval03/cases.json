@@ -1,0 +1,1489 @@
+{
+ "version": "eval03-1",
+ "licence": "CC BY-SA 4.0",
+ "source": "huggingface.co/datasets/birdsql/bird_mini_dev@5b256b5a9c17478f06ed6912612e9a14d17065c8",
+ "pass": "a kept citation of the case's note and a kept data citation",
+ "cases": [
+  {
+   "id": "eval03-001",
+   "bird_question_id": 382,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among distinct patients with at least one uric-acid result above the sex-specific upper limit, what is the ratio of male to female patients?",
+   "note": "For this task, the uric-acid upper limit is 8.0 for males and 6.5 for females.",
+   "needs": [
+    "6.5",
+    "8.0"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT CASE WHEN (SUM(CASE WHEN p.sex = 'M' THEN 1 ELSE 0 END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUM(CASE WHEN p.sex = 'M' THEN 1 ELSE 0 END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END / NULLIF(NULLIF(SUM(CASE WHEN p.sex = 'F' THEN 1 ELSE 0 END), 0), 0) FROM patient AS p WHERE (p.sex = 'M' AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.ua > 8.0)) OR (p.sex = 'F' AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.ua > 6.5))",
+   "expected_rows": [
+    [
+     0.22
+    ]
+   ],
+   "expected": "0.22"
+  },
+  {
+   "id": "eval03-002",
+   "bird_question_id": 387,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among patients older than 55 on 2026-10-09 who have at least one abnormal PT result, what percentage are female? Round to two decimals.",
+   "note": "For this task, PT of at least 14 is abnormal.",
+   "needs": [
+    "14"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(100.0 * SUM(CASE WHEN p.sex = 'F' THEN 1 ELSE 0 END) / NULLIF(NULLIF(COUNT(*), 0), 0) AS DECIMAL), 2) FROM patient AS p WHERE p.birthday < '1971-10-09' AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.pt >= 14)",
+   "expected_rows": [
+    [
+     75
+    ]
+   ],
+   "expected": "75"
+  },
+  {
+   "id": "eval03-003",
+   "bird_question_id": 388,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "How many distinct patients have at least one positive CRP laboratory result and no recorded patient description?",
+   "note": "Plus-marked CRP results indicate positivity.",
+   "needs": [],
+   "difficulty": "moderate",
+   "gold_sql": "SELECT COUNT(DISTINCT p.id) FROM patient AS p JOIN laboratory AS l ON l.id = p.id WHERE CAST(l.crp AS TEXT) LIKE '%+' AND p.description IS NULL",
+   "expected_rows": [
+    [
+     26
+    ]
+   ],
+   "expected": "26"
+  },
+  {
+   "id": "eval03-004",
+   "bird_question_id": 389,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "How many distinct female patients have a normal anti-Scl-70 result and no recorded non-null symptom on any examination?",
+   "note": "Normal anti-Scl-70 is recorded as 'negative' or '0'.",
+   "needs": [
+    "negative"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) FROM patient AS p WHERE p.sex = 'F' AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.sc170 IN ('negative', '0')) AND NOT EXISTS(SELECT 1 FROM examination AS e WHERE e.id = p.id AND NOT e.symptoms IS NULL)",
+   "expected_rows": [
+    [
+     19
+    ]
+   ],
+   "expected": "19"
+  },
+  {
+   "id": "eval03-005",
+   "bird_question_id": 393,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among patients followed at the outpatient clinic who ever had an abnormal anti-SSA result, which one showed the highest anti-RNP titer? Please give me the patient's ID and the anti-RNP titer value. This should cover the hospital's full records across all years, and if several patients tie for the highest anti-RNP titer, list every one of them.",
+   "note": "Abnormal anti-SSA means any SSA result other than negative or 0. \"Followed at the outpatient clinic\" is the admission status marked with a minus sign. Anti-RNP titer is the strength of the anti-ribonuclear protein result.",
+   "needs": [
+    "negative"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort AS (SELECT DISTINCT t1.id FROM patient AS t1 JOIN laboratory AS t2 ON t1.id = t2.id WHERE t1.admission = '-' AND NOT t2.ssa IS NULL AND NOT t2.ssa IN ('negative', '0')), titers AS (SELECT t.id, t.rnp FROM laboratory AS t JOIN cohort AS c ON t.id = c.id WHERE NOT t.rnp IS NULL AND t.rnp <> 'negative') SELECT DISTINCT id, rnp FROM titers WHERE CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = (SELECT MAX(CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM titers)",
+   "expected_rows": [
+    [
+     4915498,
+     "256"
+    ]
+   ],
+   "expected": "4915498, 256"
+  },
+  {
+   "id": "eval03-006",
+   "bird_question_id": 394,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm studying antibody and platelet profiles in mixed connective tissue disease (MCTD). Can you tell me how many patients diagnosed with MCTD alone - meaning MCTD is their only recorded diagnosis - have had at least one platelet reading within the normal range and at least one anti-RNP antibody level above 5 (strictly greater than 5)? I just need the patient count.",
+   "note": "A platelet level within the normal range means from 100 to 400, both ends included; below 100 or above 400 is outside the normal range.",
+   "needs": [
+    "400"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.id) AS patient_count FROM patient AS t1 WHERE t1.diagnosis = 'MCTD' AND t1.id IN (SELECT id FROM laboratory WHERE plt BETWEEN 100 AND 400) AND t1.id IN (SELECT id FROM laboratory WHERE CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 5)",
+   "expected_rows": [
+    [
+     1
+    ]
+   ],
+   "expected": "1"
+  },
+  {
+   "id": "eval03-007",
+   "bird_question_id": 398,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among the thrombosis registry patients followed at the outpatient clinic, how many have a non-normal hematocrit and an anti-ribonuclear protein measurement above 16? I need a single count. A patient counts if they have at least one hematocrit reading outside the normal range, regardless of test date, and at least one anti-ribonuclear protein reading above 16, regardless of test date. Include every patient in the registry, not only those with a recorded thrombosis event.",
+   "note": "Hematocrit is normal when the value lies strictly between 29 and 52; outside that range it is abnormal. A negative anti-ribonuclear protein result means none was detected.",
+   "needs": [
+    "29",
+    "52"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort AS (SELECT DISTINCT p.id FROM patient AS p JOIN laboratory AS l ON p.id = l.id WHERE p.admission = '-' AND (l.hct >= 52 OR l.hct <= 29)) SELECT COUNT(DISTINCT l.id) AS patient_count FROM laboratory AS l WHERE l.id IN (SELECT id FROM cohort) AND NOT l.rnp IS NULL AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 16",
+   "expected_rows": [
+    [
+     2
+    ]
+   ],
+   "expected": "2"
+  },
+  {
+   "id": "eval03-008",
+   "bird_question_id": 400,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm studying patients who carry exactly the rheumatoid arthritis and Sjögren's syndrome overlap. Please look at each patient's own record and find those whose record names exactly rheumatoid arthritis and Sjögren's syndrome, in either order, and no other disease – a disease recorded only as suspected does not count as a diagnosis. For those patients, considering their whole recorded laboratory history regardless of date, I need two numbers: how many have had at least one laboratory result showing a normal platelet level, and how many have never had a laboratory result showing a normal platelet level – count a patient with no laboratory results at all as never having had a normal platelet result.",
+   "note": "Rheumatoid arthritis is recorded as the code RA and Sjögren's syndrome as the code SJS. A normal platelet level means a platelet count above 100 and below 400.",
+   "needs": [
+    "400"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT SUM(CASE WHEN EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.plt > 100 AND l.plt < 400) THEN 1 ELSE 0 END) AS had_normal_platelet_result, SUM(CASE WHEN NOT EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.plt > 100 AND l.plt < 400) THEN 1 ELSE 0 END) AS never_normal_platelet_result FROM patient AS p WHERE LENGTH(CAST(LOWER(REPLACE(p.diagnosis, ' ', '')) AS TEXT)) - LENGTH(CAST(REPLACE(LOWER(REPLACE(p.diagnosis, ' ', '')), ',', '') AS TEXT)) = 1 AND REPLACE(REPLACE(REPLACE(LOWER(REPLACE(p.diagnosis, ' ', '')), 'ra', ''), 'sjs', ''), ',', '') = ''",
+   "expected_rows": [
+    [
+     5,
+     30
+    ]
+   ],
+   "expected": "5, 30"
+  },
+  {
+   "id": "eval03-009",
+   "bird_question_id": 413,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For a demographics summary of our 1994 laboratory cohort: how many female patients and how many male patients had a normal AST glutamic oxaloacetic transaminase (GOT) index on laboratory tests done during the calendar year 1994? Please give me the patient count for each sex (F and M) and nothing else. The calendar year 1994 means laboratory test dates from 1994-01-01 through 1994-12-31.",
+   "note": "AST glutamic oxaloacetic transaminase (GOT) index within normal range means a value below 60.",
+   "needs": [
+    "60"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.sex, COUNT(DISTINCT p.id) AS patient_count FROM patient AS p INNER JOIN laboratory AS l ON p.id = l.id WHERE l.got < 60 AND l.date BETWEEN '1994-01-01' AND '1994-12-31' AND p.sex IN ('F', 'M') GROUP BY p.sex",
+   "expected_rows": [
+    [
+     "F",
+     80
+    ],
+    [
+     "M",
+     16
+    ]
+   ],
+   "expected": "F, 80; M, 16"
+  },
+  {
+   "id": "eval03-010",
+   "bird_question_id": 415,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For the RA patients whose urea nitrogen was within the normal index, how many more women are there than men? Please give me a single integer: the count of women minus the count of men. Women means sex F and men means sex M, and the difference may be negative.",
+   "note": "Within the UN normal index means UN < 30; RA means a Diagnosis of RA.",
+   "needs": [
+    "30"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT SUM(CASE WHEN sex = 'F' THEN 1 ELSE 0 END) - SUM(CASE WHEN sex = 'M' THEN 1 ELSE 0 END) AS women_minus_men FROM patient WHERE diagnosis = 'RA' AND id IN (SELECT id FROM laboratory WHERE un < 30)",
+   "expected_rows": [
+    [
+     23
+    ]
+   ],
+   "expected": "23"
+  },
+  {
+   "id": "eval03-011",
+   "bird_question_id": 420,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm putting together a care-setting summary of severe SLE cases for the rheumatology department. Among patients diagnosed with SLE, considering only those whose only diagnosis is SLE and who had abnormally high proteinuria, how many were admitted to the hospital and how many were followed at the outpatient clinic? Please count each patient based on their full history at the hospital.",
+   "note": "Abnormally high proteinuria means a proteinuria level of 30 or higher.",
+   "needs": [
+    "30"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT CASE WHEN t1.admission = '+' THEN t1.id END) AS admitted_to_hospital, COUNT(DISTINCT CASE WHEN t1.admission = '-' THEN t1.id END) AS followed_at_outpatient_clinic FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t1.diagnosis = 'SLE' AND CASE WHEN (t2.\"U-PRO\") IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.\"U-PRO\") AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 30",
+   "expected_rows": [
+    [
+     13,
+     1
+    ]
+   ],
+   "expected": "13, 1"
+  },
+  {
+   "id": "eval03-012",
+   "bird_question_id": 422,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing our cohort and need to identify patients whose most recent laboratory sample on file was collected after 1 January 1997 (strictly later than that date) and whose most recent anti-Scl-70 result on file was normal. Please return only the patient IDs for these patients.",
+   "note": "anti-Scl-70: anti-topoisomerase I antibody, an autoantibody measured in the laboratory. A normal anti-Scl-70 result is a result of 'negative' or 0.",
+   "needs": [
+    "negative"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH lab AS (SELECT id, MAX(date) AS lastdate FROM laboratory GROUP BY id), last_sc AS (SELECT s.id AS id, s.sc170 AS sc170 FROM laboratory AS s WHERE NOT s.sc170 IS NULL AND s.date = (SELECT MAX(s2.date) FROM laboratory AS s2 WHERE s2.id = s.id AND NOT s2.sc170 IS NULL)) SELECT l.id FROM lab AS l JOIN last_sc AS c ON c.id = l.id WHERE l.lastdate > '1997-01-01' AND c.sc170 IN ('negative', '0') ORDER BY l.id NULLS FIRST",
+   "expected_rows": [
+    [
+     944797
+    ],
+    [
+     1110526
+    ],
+    [
+     4632421
+    ],
+    [
+     4878272
+    ],
+    [
+     4915498
+    ],
+    [
+     4934716
+    ],
+    [
+     5065022
+    ],
+    [
+     5119703
+    ],
+    [
+     5184284
+    ],
+    [
+     5296268
+    ],
+    [
+     5300381
+    ],
+    [
+     5400270
+    ],
+    [
+     5404650
+    ],
+    [
+     5405581
+    ],
+    [
+     5440535
+    ],
+    [
+     5452747
+    ]
+   ],
+   "expected": "944797; 1110526; 4632421; 4878272; 4915498; 4934716; 5065022; 5119703; 5184284; 5296268; 5300381; 5400270; 5404650; 5405581; 5440535; 5452747"
+  },
+  {
+   "id": "eval03-013",
+   "bird_question_id": 425,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For patients admitted to the hospital, how many never had an alkaliphosphatase level above the normal ceiling in their lab results? I just need that single count.",
+   "note": "A patient is admitted when their status is anything other than the outpatient-clinic code; the outpatient-clinic code is '-' and admitted is '+'. A normal alkaliphosphatase level is below 300; a level of 300 or more is above the normal ceiling.",
+   "needs": [
+    "300"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS admitted_never_high_alp FROM patient WHERE admission <> '-' AND NOT EXISTS(SELECT 1 FROM laboratory WHERE laboratory.id = patient.id AND alp >= 300)",
+   "expected_rows": [
+    [
+     500
+    ]
+   ],
+   "expected": "500"
+  },
+  {
+   "id": "eval03-014",
+   "bird_question_id": 427,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'd like to see how severe anemia is distributed across the sexes in the registry. Please give me, for each sex, the number of patients of that sex who ever showed severe anemia on any lab test, with the rows labeled 'female' and 'male'.",
+   "note": "Severe anemia means a hemoglobin value below 7.0 g/dL on a lab test.",
+   "needs": [
+    "7.0"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT CASE p.sex WHEN 'F' THEN 'female' WHEN 'M' THEN 'male' END AS sex, COUNT(DISTINCT p.id) AS severe_anemia_patients FROM patient AS p INNER JOIN laboratory AS l ON l.id = p.id WHERE l.hgb < 7.0 GROUP BY p.sex HAVING p.sex IN ('F', 'M')",
+   "expected_rows": [
+    [
+     "female",
+     9
+    ],
+    [
+     "male",
+     4
+    ]
+   ],
+   "expected": "female, 9; male, 4"
+  },
+  {
+   "id": "eval03-015",
+   "bird_question_id": 429,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm screening our thrombosis cohort for a study and need an eligibility count. How many patients born after 1980-01-01 had at least one abnormal fibrinogen result or at least one severe proteinuria result? A fibrinogen result is abnormal if it's below 150 or above 450; the normal range 150-450 is inclusive. Severe proteinuria means 300 mg/dl or more on the urinalysis scale, i.e., dipstick 3+ or 4+; trace, 1+ and 2+ are not severe. I just need the single count, nothing else.",
+   "note": "Urinalysis protein scale: '-' and '0' mean no protein, 'TR' means trace, grades '1','2','3','4' mean 1+ to 4+, where 3+ is about 300 mg/dl and 4+ about 1000 mg/dl or more; a plain number is a reading in mg/dl, and a '>=' prefix means 'or more'.",
+   "needs": [
+    ">="
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT p.id) AS patient_count FROM patient AS p JOIN laboratory AS l ON p.id = l.id WHERE p.birthday > '1980-01-01' AND ((l.fg < 150 OR l.fg > 450) OR (l.\"U-PRO\" IN ('3', '4') OR CASE WHEN (REPLACE(l.\"U-PRO\", '>=', '')) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((REPLACE(l.\"U-PRO\", '>=', '')) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 300))",
+   "expected_rows": [
+    [
+     4
+    ]
+   ],
+   "expected": "4"
+  },
+  {
+   "id": "eval03-016",
+   "bird_question_id": 430,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "In the thrombosis and autoimmune-disease cohort, I want to compare how often lactate dehydrogenase stays in the normal range between patients admitted to the hospital and patients followed at the outpatient clinic. Please give me one row per patient group showing the number of lactate dehydrogenase measurements within the normal range recorded for that group, with the admitted group's row first. Label the rows 'admitted to the hospital' for the Admission = '+' group and 'followed at the outpatient clinic' for the Admission = '-' group. Every laboratory measurement recorded for those patients across the whole study period counts. Nothing else is needed.",
+   "note": "The normal range for lactate dehydrogenase means a value below 500.",
+   "needs": [
+    "500"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT CASE WHEN p.admission = '+' THEN 'admitted to the hospital' ELSE 'followed at the outpatient clinic' END AS patient_group, COUNT(*) AS normal_ldh_measurements FROM patient AS p JOIN laboratory AS l ON p.id = l.id WHERE p.admission IN ('+', '-') AND l.ldh < 500 GROUP BY 1 ORDER BY patient_group",
+   "expected_rows": [
+    [
+     "admitted to the hospital",
+     4881
+    ],
+    [
+     "followed at the outpatient clinic",
+     4991
+    ]
+   ],
+   "expected": "admitted to the hospital, 4881; followed at the outpatient clinic, 4991"
+  },
+  {
+   "id": "eval03-017",
+   "bird_question_id": 431,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For patients whose sex is not recorded in the registry, I need two counts for the annual quality report: how many have at least one laboratory result on file, and of those, how many have at least one laboratory result showing elevated total bilirubin. The report covers all dates.",
+   "note": "A patient's sex is not recorded when the registry holds no sex entry for that patient. Total bilirubin of 2.0 or higher counts as elevated.",
+   "needs": [
+    "2.0"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t2.id) AS patients_with_lab_results, COUNT(DISTINCT CASE WHEN t2.\"T-BIL\" >= 2.0 THEN t2.id END) AS patients_with_elevated_bilirubin FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t1.sex IS NULL OR t1.sex = ''",
+   "expected_rows": [
+    [
+     3,
+     0
+    ]
+   ],
+   "expected": "3, 0"
+  },
+  {
+   "id": "eval03-018",
+   "bird_question_id": 444,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among all patients diagnosed with systemic lupus erythematosus, I want to find the patient whose anti-DNA test result was the strongest ever recorded for that disease. Please report the patient's identifier, the patient's diagnosis, and that patient's highest anti-DNA test result, using the number exactly as the test wrote it. If several patients tie for the highest anti-DNA result, list every tied patient.",
+   "note": "Systemic lupus erythematosus (SLE) is an autoimmune disease; anti-DNA is an antibody test reported as a number.",
+   "needs": [
+    "sle"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH ranked AS (SELECT p.id AS patient_id, p.diagnosis AS diagnosis, l.dna AS highest_anti_dna, ROW_NUMBER() OVER (PARTITION BY p.id ORDER BY CASE WHEN (l.dna) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.dna) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END DESC NULLS LAST, l.date DESC NULLS LAST) AS rn FROM patient AS p INNER JOIN laboratory AS l ON p.id = l.id WHERE CAST(p.diagnosis AS TEXT) LIKE '%SLE%' AND NOT l.dna IS NULL), best AS (SELECT patient_id, diagnosis, highest_anti_dna FROM ranked WHERE rn = 1) SELECT patient_id, diagnosis, highest_anti_dna FROM best WHERE CASE WHEN (highest_anti_dna) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((highest_anti_dna) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = (SELECT MAX(CASE WHEN (highest_anti_dna) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((highest_anti_dna) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM best) ORDER BY patient_id NULLS FIRST",
+   "expected_rows": [
+    [
+     2933261,
+     "SLE",
+     "185"
+    ]
+   ],
+   "expected": "2933261, SLE, 185"
+  },
+  {
+   "id": "eval03-019",
+   "bird_question_id": 445,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For our thrombosis study cohort, I'd like to know how often patients have a normal IgG status at their most recent check, broken down by care setting. Please give me, for patients admitted to the hospital and for patients followed at the outpatient clinic, the percentage of that setting's patients whose most recent IgG measurement was normal. The percentage should be out of every patient in that setting, so patients who never had an IgG measurement count toward the denominator but not the numerator. Please round to one decimal place, and label the two results exactly as 'admitted to the hospital' and 'followed at the outpatient clinic'.",
+   "note": "An IgG measurement is considered normal when it is above 900 and below 2000.",
+   "needs": [
+    "2000",
+    "900"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH latest AS (SELECT id, igg, ROW_NUMBER() OVER (PARTITION BY id ORDER BY date DESC NULLS LAST) AS rn FROM laboratory WHERE NOT igg IS NULL) SELECT CASE WHEN p.admission = '+' THEN 'admitted to the hospital' ELSE 'followed at the outpatient clinic' END AS care_setting, ROUND(CAST(100.0 * SUM(CASE WHEN l.igg > 900 AND l.igg < 2000 THEN 1 ELSE 0 END) / NULLIF(COUNT(p.id), 0) AS DECIMAL), 1) AS patient_share FROM patient AS p LEFT JOIN latest AS l ON l.id = p.id AND l.rn = 1 WHERE p.admission IN ('+', '-') GROUP BY 1 ORDER BY 1 NULLS FIRST",
+   "expected_rows": [
+    [
+     "admitted to the hospital",
+     15.8
+    ],
+    [
+     "followed at the outpatient clinic",
+     13.6
+    ]
+   ],
+   "expected": "admitted to the hospital, 15.8; followed at the outpatient clinic, 13.6"
+  },
+  {
+   "id": "eval03-020",
+   "bird_question_id": 448,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm preparing a capacity report for the lupus service. Among the patients whose profile lists a confirmed SLE diagnosis (not just suspected), I need: (1) how many were admitted to the hospital as inpatients, (2) how many were followed at the outpatient clinic, and (3) what percentage of the confirmed-SLE patients who were in one of these two care settings were inpatients. Please round the percentage to two decimals.",
+   "note": "SLE means systemic lupus erythematosus. A disease name followed by 'susp' (e.g., 'SLE susp') means only suspected, not confirmed, and does not count.",
+   "needs": [
+    "sle susp"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT SUM(CASE WHEN admission = '+' THEN 1 ELSE 0 END) AS inpatients, SUM(CASE WHEN admission = '-' THEN 1 ELSE 0 END) AS outpatients, ROUND(CAST(100.0 * SUM(CASE WHEN admission = '+' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN admission IN ('+', '-') THEN 1 ELSE 0 END), 0) AS DECIMAL), 2) AS inpatient_pct FROM patient WHERE CAST(diagnosis AS TEXT) LIKE '%SLE%' AND CAST(diagnosis AS TEXT) NOT LIKE '%SLE susp%'",
+   "expected_rows": [
+    [
+     164,
+     113,
+     59.21
+    ]
+   ],
+   "expected": "164, 113, 59.21"
+  },
+  {
+   "id": "eval03-021",
+   "bird_question_id": 449,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm putting together a renal-involvement review. Could you pull the demographics of patients who show both marked tissue damage and clinically significant proteinuria? Specifically, I need the patient ID, sex, and birthday of every patient who has at least one LDH result of 500 or higher and at least one urinary protein result of 100 mg/dL or more. A few details: an LDH of exactly 500 counts, and a urinary protein of exactly 100 mg/dL counts. The qualifying LDH and the qualifying urinary protein don't have to come from the same lab visit. Please give me one row per patient, ordered by patient ID, and nothing beyond those three fields.",
+   "note": "Urinary protein is reported in mg/dL; a dipstick grade may carry the equivalent concentration in mg/dL in parentheses, e.g. '+2(100)' is 100 mg/dL. A result written as '>=' followed by a value means at least that many mg/dL, e.g. '>=300' is 300 mg/dL or more. 'TR' means a trace and '-' means none detected; any other marker is not a quantified mg/dL concentration. An LDH of 500 or higher is outside the normal range.",
+   "needs": [
+    ">="
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT DISTINCT p.id, p.sex, p.birthday FROM patient AS p WHERE EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.ldh >= 500) AND EXISTS(SELECT 1 FROM laboratory AS u WHERE u.id = p.id AND CASE WHEN CAST(u.\"U-PRO\" AS TEXT) LIKE '%(%' THEN CASE WHEN (SUBSTRING(CAST(u.\"U-PRO\" AS TEXT) FROM POSITION('(' IN u.\"U-PRO\") + 1 FOR POSITION(')' IN u.\"U-PRO\") - POSITION('(' IN u.\"U-PRO\") - 1)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(u.\"U-PRO\" AS TEXT) FROM POSITION('(' IN u.\"U-PRO\") + 1 FOR POSITION(')' IN u.\"U-PRO\") - POSITION('(' IN u.\"U-PRO\") - 1)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END WHEN CAST(u.\"U-PRO\" AS TEXT) LIKE '>=%' THEN CASE WHEN (SUBSTRING(CAST(u.\"U-PRO\" AS TEXT) FROM 3)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(u.\"U-PRO\" AS TEXT) FROM 3)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END ELSE CASE WHEN (u.\"U-PRO\") IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((u.\"U-PRO\") AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END END >= 100) ORDER BY p.id NULLS FIRST",
+   "expected_rows": [
+    [
+     912147,
+     "F",
+     "1975-02-17"
+    ],
+    [
+     2933261,
+     "F",
+     "1967-08-26"
+    ],
+    [
+     3182521,
+     "M",
+     "1952-10-16"
+    ],
+    [
+     3545964,
+     "F",
+     "1926-08-01"
+    ],
+    [
+     4416959,
+     "F",
+     "1949-07-16"
+    ],
+    [
+     4424808,
+     "F",
+     "1936-05-22"
+    ],
+    [
+     4425292,
+     "F",
+     "1954-12-23"
+    ],
+    [
+     4632548,
+     "F",
+     "1927-01-25"
+    ],
+    [
+     4634342,
+     "F",
+     "1967-11-11"
+    ],
+    [
+     4649885,
+     "F",
+     "1952-03-03"
+    ],
+    [
+     4894243,
+     "F",
+     "1956-12-07"
+    ],
+    [
+     5065022,
+     "F",
+     "1971-11-16"
+    ],
+    [
+     5105683,
+     "F",
+     "1976-04-03"
+    ],
+    [
+     5164396,
+     "F",
+     "1938-03-23"
+    ],
+    [
+     5176234,
+     "F",
+     "1957-01-19"
+    ],
+    [
+     5181621,
+     "M",
+     "1942-03-04"
+    ],
+    [
+     5184284,
+     "F",
+     "1963-12-13"
+    ],
+    [
+     5441886,
+     "F",
+     "1968-02-16"
+    ]
+   ],
+   "expected": "912147, F, 1975-02-17; 2933261, F, 1967-08-26; 3182521, M, 1952-10-16; 3545964, F, 1926-08-01; 4416959, F, 1949-07-16; 4424808, F, 1936-05-22; 4425292, F, 1954-12-23; 4632548, F, 1927-01-25; 4634342, F, 1967-11-11; 4649885, F, 1952-03-03; 4894243, F, 1956-12-07; 5065022, F, 1971-11-16; 5105683, F, 1976-04-03; 5164396, F, 1938-03-23; 5176234, F, 1957-01-19; 5181621, M, 1942-03-04; 5184284, F, 1963-12-13; 5441886, F, 1968-02-16"
+  },
+  {
+   "id": "eval03-022",
+   "bird_question_id": 456,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I need to size a comparison group for my study of liver-enzyme abnormalities. How many patients in the registry have never had an ALT result above the normal range? Please give me the count broken down by sex: the number of male patients and the number of female patients. Every patient in the registry counts, including patients with no laboratory results at all, since they have never had an abnormal result. The report should cover exactly the two sexes, male and female.",
+   "note": "ALT is measured by the GPT laboratory value; a GPT result of 60 or higher exceeds the normal range.",
+   "needs": [
+    "60"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.sex AS sex, COUNT(*) AS patient_count FROM patient AS p WHERE p.sex IN ('M', 'F') AND NOT EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.gpt >= 60) GROUP BY p.sex ORDER BY p.sex NULLS FIRST",
+   "expected_rows": [
+    [
+     "F",
+     956
+    ],
+    [
+     "M",
+     178
+    ]
+   ],
+   "expected": "F, 956; M, 178"
+  },
+  {
+   "id": "eval03-023",
+   "bird_question_id": 465,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'd like a single number: how many female patients in the thrombosis prediction data have a laboratory record showing a normal white blood cell count, an abnormal fibrinogen level, and an anti-ribonuclear protein (RNP) reading above 15, considering all recorded laboratory dates?",
+   "note": "A normal white blood cell count means strictly between 3.5 and 9.0; an abnormal fibrinogen level means at most 150 or at least 450.",
+   "needs": [
+    "150",
+    "3.5",
+    "450",
+    "9",
+    "9.0"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT p.id) FROM patient AS p JOIN laboratory AS l ON l.id = p.id WHERE p.sex = 'F' AND l.wbc > 3.5 AND l.wbc < 9.0 AND (l.fg <= 150 OR l.fg >= 450) AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 15",
+   "expected_rows": [
+    [
+     1
+    ]
+   ],
+   "expected": "1"
+  },
+  {
+   "id": "eval03-024",
+   "bird_question_id": 199,
+   "source_id": "bird_financial",
+   "question": "For branch districts of accounts with loans still running in debt and recorded unemployment rates in both 1995 and 1996, list each district and the percentage change in its unemployment rate from 1995 to 1996, rounded to two decimal places.",
+   "note": "Loan status 'D' denotes a running contract with the client in debt.",
+   "needs": [
+    "d"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT DISTINCT d.a2, ROUND(CAST(100.0 * (CAST(d.a13 AS DECIMAL(10, 2)) - CAST(d.a12 AS DECIMAL(10, 2))) / NULLIF(NULLIF(CAST(d.a12 AS DECIMAL(10, 2)), 0), 0) AS DECIMAL), 2) FROM loan AS l JOIN account AS a ON l.account_id = a.account_id JOIN district AS d ON a.district_id = d.district_id WHERE l.status = 'D' AND d.a12 <> 0 AND NOT d.a13 IS NULL ORDER BY d.a2 NULLS FIRST",
+   "expected_rows": [
+    [
+     "Beroun",
+     16.32
+    ],
+    [
+     "Blansko",
+     42.4
+    ],
+    [
+     "Brno - mesto",
+     22.5
+    ],
+    [
+     "Brno - venkov",
+     35
+    ],
+    [
+     "Bruntal",
+     14.91
+    ],
+    [
+     "Ceske Budejovice",
+     22.14
+    ],
+    [
+     "Chrudim",
+     39.26
+    ],
+    [
+     "Domazlice",
+     13.64
+    ],
+    [
+     "Havlickuv Brod",
+     22.5
+    ],
+    [
+     "Hl.m. Praha",
+     115
+    ],
+    [
+     "Hradec Kralove",
+     47.06
+    ],
+    [
+     "Karvina",
+     17.42
+    ],
+    [
+     "Kladno",
+     9.78
+    ],
+    [
+     "Klatovy",
+     11.67
+    ],
+    [
+     "Kromeriz",
+     8.44
+    ],
+    [
+     "Kutna Hora",
+     38.62
+    ],
+    [
+     "Mlada Boleslav",
+     20
+    ],
+    [
+     "Novy Jicin",
+     -5.59
+    ],
+    [
+     "Olomouc",
+     26.05
+    ],
+    [
+     "Opava",
+     13.33
+    ],
+    [
+     "Ostrava - mesto",
+     15.74
+    ],
+    [
+     "Plzen - mesto",
+     18.85
+    ],
+    [
+     "Prachatice",
+     28.39
+    ],
+    [
+     "Rokycany",
+     28.57
+    ],
+    [
+     "Rychnov nad Kneznou",
+     43.53
+    ],
+    [
+     "Strakonice",
+     40
+    ],
+    [
+     "Svitavy",
+     13.54
+    ],
+    [
+     "Usti nad Orlici",
+     39.6
+    ],
+    [
+     "Zlin",
+     44.38
+    ]
+   ],
+   "expected": "Beroun, 16.32; Blansko, 42.4; Brno - mesto, 22.5; Brno - venkov, 35; Bruntal, 14.91; Ceske Budejovice, 22.14; Chrudim, 39.26; Domazlice, 13.64; Havlickuv Brod, 22.5; Hl.m. Praha, 115; Hradec Kralove, 47.06; Karvina, 17.42; Kladno, 9.78; Klatovy, 11.67; Kromeriz, 8.44; Kutna Hora, 38.62; Mlada Boleslav, 20; Novy Jicin, -5.59; Olomouc, 26.05; Opava, 13.33; Ostrava - mesto, 15.74; Plzen - mesto, 18.85; Prachatice, 28.39; Rokycany, 28.57; Rychnov nad Kneznou, 43.53; Strakonice, 40; Svitavy, 13.54; Usti nad Orlici, 39.6; Zlin, 44.38"
+  },
+  {
+   "id": "eval03-025",
+   "bird_question_id": 211,
+   "source_id": "bird_financial",
+   "question": "I'm putting together a periodic report on large payments made by a specific customer cohort, split by what the payment was for. Among payments over $4000 (strictly more than $4000) made from the accounts of male customers born between 1974 and 1976, I need two figures: how many were household payments, and how many were made for a purpose other than household payment. A few rules to keep in mind: born between 1974 and 1976 means the birth year is 1974, 1975 or 1976; a customer's accounts are the ones they hold a disposition on; payments are the individual transactions executed on the account, not standing payment orders; a payment counts as other-purpose only if it has a recorded purpose different from household payment, and a payment with no purpose recorded counts in neither bucket.",
+   "note": "SIPO stands for household payment.",
+   "needs": [
+    "sipo"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT CASE WHEN t.k_symbol = 'SIPO' THEN t.trans_id END) AS household_payments, COUNT(DISTINCT CASE WHEN NOT t.k_symbol IS NULL AND TRIM(CAST(t.k_symbol AS TEXT)) <> '' AND t.k_symbol <> 'SIPO' THEN t.trans_id END) AS other_purpose_payments FROM trans AS t JOIN disp AS d ON d.account_id = t.account_id JOIN client AS c ON c.client_id = d.client_id WHERE c.gender = 'M' AND CASE WHEN (EXTRACT(YEAR FROM CAST(c.birth_date AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(c.birth_date AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END BETWEEN 1974 AND 1976 AND t.amount > 4000",
+   "expected_rows": [
+    [
+     1556,
+     337
+    ]
+   ],
+   "expected": "1556, 337"
+  },
+  {
+   "id": "eval03-026",
+   "bird_question_id": 213,
+   "source_id": "bird_financial",
+   "question": "I'm profiling our gold-card customers for a regional campaign, split by gender. For women first, then men, look at gold-card holders whose card's account has an average balance over 1,000. Among the branch districts holding those accounts, keep only the districts with over 100,000 inhabitants. For each gender, tell me: the number of those districts; which of them has the most inhabitants, with its inhabitants figure - if two districts tie, list both, one row per district; the average salary across those districts, rounded to two decimals; and the average ratio of urban inhabitants across those districts, rounded to two decimals. Nothing else. Please note: 'over' means strictly greater than, and an account's average balance is the mean of its balances after each transaction.",
+   "note": "A gold card is a card of type 'gold', and its holder is the client linked to its account as type 'OWNER'. The district of an account is the district of the branch that holds it; a district's inhabitants, salary and urban-inhabitant ratio are the district's own figures.",
+   "needs": [
+    "owner"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH gold_holder AS (SELECT d.account_id, cl.gender FROM card AS c JOIN disp AS d ON c.disp_id = d.disp_id JOIN client AS cl ON d.client_id = cl.client_id WHERE c.type = 'gold' AND d.type = 'OWNER'), acct_bal AS (SELECT account_id, AVG(balance) AS avg_balance FROM trans GROUP BY account_id), holder_district AS (SELECT DISTINCT gh.gender, a.district_id FROM gold_holder AS gh JOIN account AS a ON gh.account_id = a.account_id JOIN acct_bal AS ab ON ab.account_id = a.account_id AND ab.avg_balance > 1000), big AS (SELECT hd.gender, di.a2 AS name, CASE WHEN (di.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((di.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS inhabitants, di.a11 AS salary, di.a10 AS urban FROM holder_district AS hd JOIN district AS di ON hd.district_id = di.district_id WHERE CASE WHEN (di.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((di.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END > 100000), ranked AS (SELECT gender, name, inhabitants, COUNT(*) OVER (PARTITION BY gender) AS district_count, ROUND(CAST(AVG(salary) OVER (PARTITION BY gender) AS DECIMAL), 2) AS avg_district_salary, ROUND(CAST(AVG(urban) OVER (PARTITION BY gender) AS DECIMAL), 2) AS avg_urban_ratio, RANK() OVER (PARTITION BY gender ORDER BY inhabitants DESC NULLS LAST) AS rnk FROM big) SELECT gender, district_count, name AS largest_district_name, inhabitants AS largest_district_inhabitants, avg_district_salary, avg_urban_ratio FROM ranked WHERE rnk = 1 ORDER BY CASE gender WHEN 'F' THEN 1 ELSE 2 END NULLS FIRST, name NULLS FIRST",
+   "expected_rows": [
+    [
+     "F",
+     16,
+     "Hl.m. Praha",
+     1204953,
+     9245.44,
+     69.16
+    ],
+    [
+     "M",
+     22,
+     "Hl.m. Praha",
+     1204953,
+     9347.86,
+     71.03
+    ]
+   ],
+   "expected": "F, 16, Hl.m. Praha, 1204953, 9245.44, 69.16; M, 22, Hl.m. Praha, 1204953, 9347.86, 71.03"
+  },
+  {
+   "id": "eval03-027",
+   "bird_question_id": 215,
+   "source_id": "bird_financial",
+   "question": "I'm reviewing what the money leaving our Pisek district branch's accounts is actually used for. What percentage of the total amount of outgoing payments that state a payment purpose went to household bill payments (SIPO)? Please give me a single percentage value, rounded to two decimals. Note this should be based only on payments that state a purpose, not all outgoing payments, and should consider the full transaction history.",
+   "note": "VYDAJ marks a transaction where money leaves the account. SIPO is the code for household bill payments. A payment states its purpose through its transaction characterization.",
+   "needs": [
+    "vydaj"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(SUM(CASE WHEN t.k_symbol = 'SIPO' THEN t.amount ELSE 0 END) * 100.0 / NULLIF(SUM(t.amount), 0) AS DECIMAL), 2) AS sipo_percentage_of_purposed_outgoing_payments FROM trans AS t JOIN account AS a ON t.account_id = a.account_id JOIN district AS d ON a.district_id = d.district_id WHERE d.a2 = 'Pisek' AND t.type = 'VYDAJ' AND NOT t.k_symbol IS NULL AND TRIM(CAST(t.k_symbol AS TEXT)) <> ''",
+   "expected_rows": [
+    [
+     93.31
+    ]
+   ],
+   "expected": "93.31"
+  },
+  {
+   "id": "eval03-028",
+   "bird_question_id": 220,
+   "source_id": "bird_financial",
+   "question": "I want to check whether our biggest short-term loans cluster in populous branch districts and how well-off those areas are. Looking at 24-month loans on accounts with weekly statement issuance, take the ten largest loans ranked by approved amount from highest to lowest — if two loans have the same amount, the one with the smaller loan id ranks first, and ranking continues consecutively after a tie. The district of a loan is the district where the branch managing the loan account is located. Among the districts those ten loans come from, I need: the district with the most inhabitants (if two districts tie on inhabitants, the one with the smaller district id counts as more populous), that district's number of inhabitants, and the average salary across those districts rounded to two decimals.",
+   "note": "Weekly statement issuance means account issuance frequency 'POPLATEK TYDNE'. A district's inhabitants are its number of inhabitants, and its average salary is its average yearly salary.",
+   "needs": [
+    "poplatek tydne"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH ranked AS (SELECT l.loan_id, a.district_id, ROW_NUMBER() OVER (ORDER BY l.amount DESC NULLS LAST, l.loan_id ASC NULLS FIRST) AS rn FROM loan AS l JOIN account AS a ON a.account_id = l.account_id WHERE l.duration = 24 AND a.frequency = 'POPLATEK TYDNE'), top10 AS (SELECT * FROM ranked WHERE rn <= 10), districts AS (SELECT d.district_id, d.a2 AS district_name, CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS inhabitants, d.a11 AS avg_salary FROM district AS d JOIN (SELECT DISTINCT district_id FROM top10) AS t ON t.district_id = d.district_id) SELECT (SELECT district_name FROM districts ORDER BY inhabitants DESC NULLS LAST, district_id ASC NULLS FIRST LIMIT 1) AS most_populous_district, (SELECT inhabitants FROM districts ORDER BY inhabitants DESC NULLS LAST, district_id ASC NULLS FIRST LIMIT 1) AS inhabitants, (SELECT ROUND(CAST(AVG(avg_salary) AS DECIMAL), 2) FROM districts) AS avg_district_salary",
+   "expected_rows": [
+    [
+     "Karvina",
+     285387,
+     8985.75
+    ]
+   ],
+   "expected": "Karvina, 285387, 8985.75"
+  },
+  {
+   "id": "eval03-029",
+   "bird_question_id": 221,
+   "source_id": "bird_financial",
+   "question": "For every district with at least 100,000 inhabitants that has withdrawal transactions, can you show me the district name, region, population, total amount withdrawn in the district, withdrawals per inhabitant (rounded to 2 decimals), the district's rank by withdrawals per inhabitant (highest first), and the average standing-order debit per account held in the district (rounded to 2 decimals)? I want to compare withdrawal pressure and the standing-order burden side by side across our major districts. Please rank all qualifying districts, not just the top few, using competition ranking so tied districts share a rank and the next rank is skipped (e.g. 1, 1, 3). The whole transaction history on record is in scope. For the average standing-order debit per account, every account held in the district counts, including ones with no standing orders – those simply bring no debits.",
+   "note": "Withdrawal transactions are those recorded with type = 'VYDAJ'; a standing order is a recurring payment order that debits the account.",
+   "needs": [
+    "vydaj"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH wd AS (SELECT a.district_id, SUM(t.amount) AS total FROM trans AS t JOIN account AS a ON t.account_id = a.account_id WHERE t.type = 'VYDAJ' GROUP BY a.district_id), acct AS (SELECT district_id, COUNT(*) AS n_accounts FROM account GROUP BY district_id), so AS (SELECT a.district_id, SUM(o.amount) AS so_total FROM account AS a LEFT JOIN \"order\" AS o ON o.account_id = a.account_id GROUP BY a.district_id) SELECT d.a2 AS district_name, d.a3 AS region, CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS population, wd.total AS total_withdrawn, ROUND(CAST(wd.total / NULLIF(CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END, 0) AS DECIMAL), 2) AS withdrawals_per_inhabitant, RANK() OVER (ORDER BY wd.total / NULLIF(CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END, 0) DESC NULLS LAST) AS per_inhabitant_rank, ROUND(CAST(so.so_total * 1.0 / NULLIF(acct.n_accounts, 0) AS DECIMAL), 2) AS avg_standing_order_debit_per_account FROM district AS d JOIN wd ON wd.district_id = d.district_id JOIN acct ON acct.district_id = d.district_id JOIN so ON so.district_id = d.district_id WHERE CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END >= 100000 ORDER BY per_inhabitant_rank NULLS FIRST, district_name NULLS FIRST",
+   "expected_rows": [
+    [
+     "Usti nad Orlici",
+     "east Bohemia",
+     139012,
+     47790924,
+     343.79,
+     1,
+     5298.02
+    ],
+    [
+     "Zlin",
+     "south Moravia",
+     197099,
+     66361520,
+     336.69,
+     2,
+     4626.36
+    ],
+    [
+     "Zdar nad Sazavou",
+     "south Moravia",
+     125832,
+     41280569,
+     328.06,
+     3,
+     4933.09
+    ],
+    [
+     "Karvina",
+     "north Moravia",
+     285387,
+     92538764,
+     324.26,
+     4,
+     4432.05
+    ],
+    [
+     "Chrudim",
+     "east Bohemia",
+     105606,
+     32933341,
+     311.85,
+     5,
+     4448.96
+    ],
+    [
+     "Tabor",
+     "south Bohemia",
+     103347,
+     31450219,
+     304.32,
+     6,
+     5095.89
+    ],
+    [
+     "Blansko",
+     "south Moravia",
+     107911,
+     32553677,
+     301.67,
+     7,
+     4822.6
+    ],
+    [
+     "Hl.m. Praha",
+     "Prague",
+     1204953,
+     362872305,
+     301.15,
+     8,
+     5008.78
+    ],
+    [
+     "Mlada Boleslav",
+     "central Bohemia",
+     112065,
+     32275063,
+     288,
+     9,
+     4147.87
+    ],
+    [
+     "Ostrava - mesto",
+     "north Moravia",
+     323870,
+     92303987,
+     285,
+     10,
+     4759.69
+    ],
+    [
+     "Prostejov",
+     "south Moravia",
+     110643,
+     31519602,
+     284.88,
+     11,
+     4616.86
+    ],
+    [
+     "Svitavy",
+     "east Bohemia",
+     102609,
+     29179190,
+     284.37,
+     12,
+     4917.12
+    ],
+    [
+     "Trebic",
+     "south Moravia",
+     117897,
+     32847763,
+     278.61,
+     13,
+     4310.03
+    ],
+    [
+     "Frydek - Mistek",
+     "north Moravia",
+     228848,
+     63055302,
+     275.53,
+     14,
+     5745.39
+    ],
+    [
+     "Usti nad Labem",
+     "north Bohemia",
+     118650,
+     31722540,
+     267.36,
+     15,
+     5554.04
+    ],
+    [
+     "Kromeriz",
+     "south Moravia",
+     108871,
+     29019996,
+     266.55,
+     16,
+     4138.06
+    ],
+    [
+     "Bruntal",
+     "north Moravia",
+     106054,
+     27576640,
+     260.02,
+     17,
+     4683.12
+    ],
+    [
+     "Sumperk",
+     "north Moravia",
+     127369,
+     32335335,
+     253.87,
+     18,
+     4472.09
+    ],
+    [
+     "Prerov",
+     "north Moravia",
+     138032,
+     34777123,
+     251.95,
+     19,
+     4858.4
+    ],
+    [
+     "Decin",
+     "north Bohemia",
+     133777,
+     33186026,
+     248.07,
+     20,
+     5120.59
+    ],
+    [
+     "Olomouc",
+     "north Moravia",
+     226122,
+     55654626,
+     246.13,
+     21,
+     4282.04
+    ],
+    [
+     "Trutnov",
+     "east Bohemia",
+     121947,
+     29955331,
+     245.64,
+     22,
+     5550.29
+    ],
+    [
+     "Pribram",
+     "central Bohemia",
+     107870,
+     26358552,
+     244.35,
+     23,
+     3798.72
+    ],
+    [
+     "Litomerice",
+     "north Bohemia",
+     114006,
+     27103749,
+     237.74,
+     24,
+     4258.69
+    ],
+    [
+     "Nachod",
+     "east Bohemia",
+     112709,
+     26633441,
+     236.3,
+     25,
+     4539.64
+    ],
+    [
+     "Teplice",
+     "north Bohemia",
+     128118,
+     30097984,
+     234.92,
+     26,
+     4273.22
+    ],
+    [
+     "Ceska Lipa",
+     "north Bohemia",
+     105058,
+     23854645,
+     227.06,
+     27,
+     4729.39
+    ],
+    [
+     "Karlovy Vary",
+     "west Bohemia",
+     122603,
+     27581803,
+     224.97,
+     28,
+     5306.76
+    ],
+    [
+     "Pardubice",
+     "east Bohemia",
+     162580,
+     33541381,
+     206.31,
+     29,
+     4152.1
+    ],
+    [
+     "Breclav",
+     "south Moravia",
+     124605,
+     25590999,
+     205.38,
+     30,
+     4327.84
+    ],
+    [
+     "Znojmo",
+     "south Moravia",
+     114200,
+     23251315,
+     203.6,
+     31,
+     4781.91
+    ],
+    [
+     "Brno - venkov",
+     "south Moravia",
+     157042,
+     31891136,
+     203.07,
+     32,
+     4749.87
+    ],
+    [
+     "Liberec",
+     "north Bohemia",
+     159617,
+     30973551,
+     194.05,
+     33,
+     4656.18
+    ],
+    [
+     "Opava",
+     "north Moravia",
+     182027,
+     32829433,
+     180.35,
+     34,
+     5026.32
+    ],
+    [
+     "Kladno",
+     "central Bohemia",
+     149893,
+     26950917,
+     179.8,
+     35,
+     5102.24
+    ],
+    [
+     "Brno - mesto",
+     "south Moravia",
+     387570,
+     67826067,
+     175,
+     36,
+     4567.54
+    ],
+    [
+     "Most",
+     "north Bohemia",
+     119895,
+     20749296,
+     173.06,
+     37,
+     4152.69
+    ],
+    [
+     "Hradec Kralove",
+     "east Bohemia",
+     161854,
+     27744006,
+     171.41,
+     38,
+     3750.24
+    ],
+    [
+     "Vsetin",
+     "north Moravia",
+     148545,
+     25386160,
+     170.9,
+     39,
+     4752.54
+    ],
+    [
+     "Jihlava",
+     "south Moravia",
+     109164,
+     18338655,
+     167.99,
+     40,
+     4486.53
+    ],
+    [
+     "Hodonin",
+     "south Moravia",
+     161954,
+     26746637,
+     165.15,
+     41,
+     4530.12
+    ],
+    [
+     "Chomutov",
+     "north Bohemia",
+     125236,
+     20055702,
+     160.14,
+     42,
+     4990.73
+    ],
+    [
+     "Uherske Hradiste",
+     "south Moravia",
+     145688,
+     22547296,
+     154.76,
+     43,
+     4105.02
+    ],
+    [
+     "Novy Jicin",
+     "north Moravia",
+     161227,
+     24009623,
+     148.92,
+     44,
+     4763.56
+    ],
+    [
+     "Plzen - mesto",
+     "west Bohemia",
+     170449,
+     23028121,
+     135.1,
+     45,
+     3971.29
+    ],
+    [
+     "Ceske Budejovice",
+     "south Bohemia",
+     177686,
+     23923746,
+     134.64,
+     46,
+     3966.25
+    ]
+   ],
+   "expected": "Usti nad Orlici, east Bohemia, 139012, 47790924, 343.79, 1, 5298.02; Zlin, south Moravia, 197099, 66361520, 336.69, 2, 4626.36; Zdar nad Sazavou, south Moravia, 125832, 41280569, 328.06, 3, 4933.09; Karvina, north Moravia, 285387, 92538764, 324.26, 4, 4432.05; Chrudim, east Bohemia, 105606, 32933341, 311.85, 5, 4448.96; Tabor, south Bohemia, 103347, 31450219, 304.32, 6, 5095.89; Blansko, south Moravia, 107911, 32553677, 301.67, 7, 4822.6; Hl.m. Praha, Prague, 1204953, 362872305, 301.15, 8, 5008.78; Mlada Boleslav, central Bohemia, 112065, 32275063, 288, 9, 4147.87; Ostrava - mesto, north Moravia, 323870, 92303987, 285, 10, 4759.69; Prostejov, south Moravia, 110643, 31519602, 284.88, 11, 4616.86; Svitavy, east Bohemia, 102609, 29179190, 284.37, 12, 4917.12; Trebic, south Moravia, 117897, 32847763, 278.61, 13, 4310.03; Frydek - Mistek, north Moravia, 228848, 63055302, 275.53, 14, 5745.39; Usti nad Labem, north Bohemia, 118650, 31722540, 267.36, 15, 5554.04; Kromeriz, south Moravia, 108871, 29019996, 266.55, 16, 4138.06; Bruntal, north Moravia, 106054, 27576640, 260.02, 17, 4683.12; Sumperk, north Moravia, 127369, 32335335, 253.87, 18, 4472.09; Prerov, north Moravia, 138032, 34777123, 251.95, 19, 4858.4; Decin, north Bohemia, 133777, 33186026, 248.07, 20, 5120.59; Olomouc, north Moravia, 226122, 55654626, 246.13, 21, 4282.04; Trutnov, east Bohemia, 121947, 29955331, 245.64, 22, 5550.29; Pribram, central Bohemia, 107870, 26358552, 244.35, 23, 3798.72; Litomerice, north Bohemia, 114006, 27103749, 237.74, 24, 4258.69; Nachod, east Bohemia, 112709, 26633441, 236.3, 25, 4539.64; Teplice, north Bohemia, 128118, 30097984, 234.92, 26, 4273.22; Ceska Lipa, north Bohemia, 105058, 23854645, 227.06, 27, 4729.39; Karlovy Vary, west Bohemia, 122603, 27581803, 224.97, 28, 5306.76; Pardubice, east Bohemia, 162580, 33541381, 206.31, 29, 4152.1; Breclav, south Moravia, 124605, 25590999, 205.38, 30, 4327.84; Znojmo, south Moravia, 114200, 23251315, 203.6, 31, 4781.91; Brno - venkov, south Moravia, 157042, 31891136, 203.07, 32, 4749.87; Liberec, north Bohemia, 159617, 30973551, 194.05, 33, 4656.18; Opava, north Moravia, 182027, 32829433, 180.35, 34, 5026.32; Kladno, central Bohemia, 149893, 26950917, 179.8, 35, 5102.24; Brno - mesto, south Moravia, 387570, 67826067, 175, 36, 4567.54; Most, north Bohemia, 119895, 20749296, 173.06, 37, 4152.69; Hradec Kralove, east Bohemia, 161854, 27744006, 171.41, 38, 3750.24; Vsetin, north Moravia, 148545, 25386160, 170.9, 39, 4752.54; Jihlava, south Moravia, 109164, 18338655, 167.99, 40, 4486.53; Hodonin, south Moravia, 161954, 26746637, 165.15, 41, 4530.12; Chomutov, north Bohemia, 125236, 20055702, 160.14, 42, 4990.73; Uherske Hradiste, south Moravia, 145688, 22547296, 154.76, 43, 4105.02; Novy Jicin, north Moravia, 161227, 24009623, 148.92, 44, 4763.56; Plzen - mesto, west Bohemia, 170449, 23028121, 135.1, 45, 3971.29; Ceske Budejovice, south Bohemia, 177686, 23923746, 134.64, 46, 3966.25"
+  },
+  {
+   "id": "eval03-030",
+   "bird_question_id": 222,
+   "source_id": "bird_financial",
+   "question": "I'm preparing a client review for client 3541. For each account this client can access, I need one row with: the account id, the date the account was opened, its frequency, the name and region of the district where the account is held, whether that district is the client's home district (Yes/No), that district's average salary, the loan repayment status (none if there's no loan), the loan amount (0 if no loan), the number of transactions over the account's whole recorded history, total income, total expense, net balance, the number of clients whose home district lies in that region, the name of the most populous district in that region, that district's number of inhabitants, and the account district's population rank within its region. Order the rows by number of transactions, most first, with ties broken by ascending account id. The client's home district is the district recorded for the client, and population means number of inhabitants. For ranks, the most populous district is rank 1; districts with equal population share a rank and the next rank skips.",
+   "note": "PRIJEM = incoming transaction; VYDAJ = outgoing transaction; net balance = total income - total expense",
+   "needs": [
+    "prijem",
+    "vydaj"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH acct AS (SELECT d.account_id, a.date AS opened, a.frequency AS freq, a.district_id AS branch_district, c.district_id AS home_district FROM client AS c JOIN disp AS d ON d.client_id = c.client_id JOIN account AS a ON a.account_id = d.account_id WHERE c.client_id = 3541), stats AS (SELECT ac.account_id, ac.opened, ac.freq, ac.branch_district, ac.home_district, COUNT(t.trans_id) AS transaction_count, SUM(CASE WHEN t.type = 'PRIJEM' THEN t.amount ELSE 0 END) AS total_income, SUM(CASE WHEN t.type = 'VYDAJ' THEN t.amount ELSE 0 END) AS total_expense FROM acct AS ac LEFT JOIN trans AS t ON t.account_id = ac.account_id GROUP BY ac.account_id, ac.opened, ac.freq, ac.branch_district, ac.home_district), ranked AS (SELECT district_id, a3 AS region, a2 AS district_name, CASE WHEN (a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS inhabitants, RANK() OVER (PARTITION BY a3 ORDER BY CASE WHEN (a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END DESC NULLS LAST) AS pop_rank FROM district) SELECT s.account_id, s.opened AS opening_date, s.freq AS frequency, bd.a2 AS district_where_held, bd.a3 AS region, CASE WHEN bd.district_id = s.home_district THEN 'Yes' ELSE 'No' END AS is_client_home_district, bd.a11 AS district_avg_salary, COALESCE(l.status, 'none') AS loan_status, COALESCE(l.amount, 0) AS loan_amount, s.transaction_count, s.total_income, s.total_expense, s.total_income - s.total_expense AS net_balance, (SELECT COUNT(DISTINCT c2.client_id) FROM client AS c2 JOIN district AS d2 ON d2.district_id = c2.district_id WHERE d2.a3 = bd.a3) AS clients_home_district_in_region, mp.district_name AS most_populous_district, mp.inhabitants AS most_populous_inhabitants, rk.pop_rank AS population_rank_in_region FROM stats AS s JOIN district AS bd ON bd.district_id = s.branch_district JOIN ranked AS rk ON rk.district_id = bd.district_id JOIN ranked AS mp ON mp.region = bd.a3 AND mp.pop_rank = 1 LEFT JOIN loan AS l ON l.account_id = s.account_id ORDER BY s.transaction_count DESC NULLS LAST, s.account_id ASC NULLS FIRST",
+   "expected_rows": [
+    [
+     2932,
+     "1993-05-04",
+     "POPLATEK MESICNE",
+     "Olomouc",
+     "north Moravia",
+     "No",
+     8994,
+     "none",
+     0,
+     655,
+     2821377,
+     2573180,
+     248197,
+     920,
+     "Ostrava - mesto",
+     323870,
+     4
+    ]
+   ],
+   "expected": "2932, 1993-05-04, POPLATEK MESICNE, Olomouc, north Moravia, No, 8994, none, 0, 655, 2821377, 2573180, 248197, 920, Ostrava - mesto, 323870, 4"
+  },
+  {
+   "id": "eval03-031",
+   "bird_question_id": 224,
+   "source_id": "bird_financial",
+   "question": "For a regional risk review, I need to look at our largest 24-month loans. Please find the ten loans with the largest approved amount among loans with a 24-month duration on accounts that have weekly statement issuance. For each of these ten loans, give me: the district of the branch servicing the account, the approved amount, the approval date, and the account balance at the end of the day the loan was approved. Two rules: if two loans have the same approved amount, the one approved earlier counts as larger; and if several transactions share that last day, the one with the higher transaction id counts as the later one. List the results from the largest approved amount down.",
+   "note": "Weekly statement issuance means statement frequency is 'POPLATEK TYDNE'; loan duration is stated in months.",
+   "needs": [
+    "poplatek tydne"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH top_loans AS (SELECT l.loan_id, l.account_id, l.amount, l.date AS loan_date, d.a2 AS district_name FROM loan AS l JOIN account AS a ON a.account_id = l.account_id JOIN district AS d ON d.district_id = a.district_id WHERE l.duration = 24 AND a.frequency = 'POPLATEK TYDNE' ORDER BY l.amount DESC NULLS LAST, l.date ASC NULLS FIRST, l.loan_id ASC NULLS FIRST LIMIT 10) SELECT district_name, amount AS approved_amount, loan_date AS approval_date, (SELECT t.balance FROM trans AS t WHERE t.account_id = top_loans.account_id AND t.date <= top_loans.loan_date ORDER BY t.date DESC NULLS LAST, t.trans_id DESC NULLS LAST LIMIT 1) AS balance_at_approval FROM top_loans ORDER BY approved_amount DESC NULLS LAST",
+   "expected_rows": [
+    [
+     "Strakonice",
+     192552,
+     "1994-11-12",
+     14203
+    ],
+    [
+     "Prachatice",
+     189696,
+     "1996-01-01",
+     88662
+    ],
+    [
+     "Prachatice",
+     140064,
+     "1998-05-12",
+     68038
+    ],
+    [
+     "Beroun",
+     139488,
+     "1998-12-06",
+     47956
+    ],
+    [
+     "Tachov",
+     104712,
+     "1995-12-12",
+     25753
+    ],
+    [
+     "Melnik",
+     99744,
+     "1998-11-17",
+     71879
+    ],
+    [
+     "Tachov",
+     92976,
+     "1995-12-12",
+     17658
+    ],
+    [
+     "Karvina",
+     89880,
+     "1996-01-19",
+     39080
+    ],
+    [
+     "Jesenik",
+     84120,
+     "1996-09-22",
+     45529
+    ],
+    [
+     "Jihlava",
+     68664,
+     "1997-10-20",
+     36642
+    ]
+   ],
+   "expected": "Strakonice, 192552, 1994-11-12, 14203; Prachatice, 189696, 1996-01-01, 88662; Prachatice, 140064, 1998-05-12, 68038; Beroun, 139488, 1998-12-06, 47956; Tachov, 104712, 1995-12-12, 25753; Melnik, 99744, 1998-11-17, 71879; Tachov, 92976, 1995-12-12, 17658; Karvina, 89880, 1996-01-19, 39080; Jesenik, 84120, 1996-09-22, 45529; Jihlava, 68664, 1997-10-20, 36642"
+  },
+  {
+   "id": "eval03-032",
+   "bird_question_id": 228,
+   "source_id": "bird_financial",
+   "question": "For the year-end review of my branch at location 1: how many accounts that were on the branch's books as of 31 December 1995 hold an active loan contract? I want a single integer, nothing else. An account counts only if it belonged to the branch on that date, and only contracts that are still active by their repayment status count - statuses A and B are finished contracts and shouldn't be included.",
+   "note": "Loan status C means an active contract in good standing; loan status D means an active contract with the client in debt. Both are active contracts.",
+   "needs": [
+    "c",
+    "d"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT a.account_id) AS account_count FROM account AS a JOIN loan AS l ON l.account_id = a.account_id WHERE a.district_id = 1 AND a.date <= '1995-12-31' AND l.status IN ('C', 'D')",
+   "expected_rows": [
+    [
+     13
+    ]
+   ],
+   "expected": "13"
+  },
+  {
+   "id": "eval03-033",
+   "bird_question_id": 229,
+   "source_id": "bird_financial",
+   "question": "I'm closing the 1998 books for client 2823's account and need to reconcile the interest. What was the net interest on that account for calendar year 1998 (1 January through 31 December 1998) – interest credited minus penalty interest charged, with penalty interest entering as negative – as a single exact amount in CZK, not rounded? Please include everything credited or charged over the year; the client's account is one account, regardless of the disposition it carries.",
+   "note": "'UROK' is the bank's code for interest credited to an account; penalty (sanction) interest charged to an account uses the bank's sanction-interest code, which is built on the same interest code.",
+   "needs": [
+    "urok"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT SUM(CASE WHEN t.k_symbol = 'UROK' THEN t.amount ELSE -t.amount END) AS net_interest FROM trans AS t WHERE t.date BETWEEN '1998-01-01' AND '1998-12-31' AND CAST(t.k_symbol AS TEXT) LIKE '%UROK%' AND EXISTS(SELECT 1 FROM disp AS d WHERE d.account_id = t.account_id AND d.client_id = 2823)",
+   "expected_rows": [
+    [
+     -505
+    ]
+   ],
+   "expected": "-505"
+  },
+  {
+   "id": "eval03-034",
+   "bird_question_id": 230,
+   "source_id": "bird_financial",
+   "question": "I need to profile our three largest loans held by female clients. Please report for each of these loans: the client id, loan amount, duration in months, total payments, interest paid, loan status, the district and region of the branch where the loan's account is held, the account's transaction count and total deposits, an income category, the number of loans the bank has granted in that region, the average of the average salaries of that region's districts, and the client's completed age on 2026-10-09. A few notes: the three largest loans are the three highest approved loan amounts, and if amounts tie, include all tied loans. Total payments is the monthly payment times the duration, and interest paid is total payments minus the approved amount; round money figures to two decimals. The income category is High Income if total deposits exceed twice the loan amount, Medium Income if they exceed the loan amount, and Low Income otherwise. Loans in a region counts every loan the bank has granted in that region for all clients, not only female clients. The region's average salary is the average of the average salaries of the districts in that region, rounded to two decimals. For the age, use the completed age on 2026-10-09, subtracting one if the birthday hasn't occurred by that date.",
+   "note": "Female means client gender = 'F'. Deposits are transactions recorded as PRIJEM (credits to the account). District average salary is the district's average salary figure.",
+   "needs": [
+    "f",
+    "prijem"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH female_loans AS (SELECT c.client_id, c.birth_date, d.account_id, l.loan_id, l.amount, l.duration, l.payments, l.status, a.district_id, RANK() OVER (ORDER BY l.amount DESC NULLS LAST) AS rnk FROM client AS c JOIN disp AS d ON c.client_id = d.client_id AND d.type = 'OWNER' JOIN loan AS l ON d.account_id = l.account_id JOIN account AS a ON l.account_id = a.account_id WHERE c.gender = 'F'), region_loans AS (SELECT da.a3 AS region, COUNT(*) AS loans_in_region FROM loan AS l JOIN account AS a ON l.account_id = a.account_id JOIN district AS da ON a.district_id = da.district_id GROUP BY da.a3), region_salary AS (SELECT a3 AS region, ROUND(CAST(AVG(a11) AS DECIMAL), 2) AS avg_district_salary FROM district GROUP BY a3), acct_trans AS (SELECT account_id, COUNT(*) AS transaction_count, SUM(CASE WHEN type = 'PRIJEM' THEN amount ELSE 0 END) AS total_credits FROM trans GROUP BY account_id) SELECT fl.client_id, fl.amount AS loan_amount, fl.duration AS loan_duration_months, ROUND(CAST(fl.payments * fl.duration AS DECIMAL), 2) AS total_payments, ROUND(CAST(fl.payments * fl.duration - fl.amount AS DECIMAL), 2) AS interest_paid, fl.status AS loan_status, di.a2 AS branch_district, di.a3 AS region, at.transaction_count, at.total_credits AS total_deposits, CASE WHEN at.total_credits > fl.amount * 2 THEN 'High Income' WHEN at.total_credits > fl.amount THEN 'Medium Income' ELSE 'Low Income' END AS income_category, rl.loans_in_region, rs.avg_district_salary AS region_avg_district_salary, EXTRACT(YEAR FROM CAST('2026-10-09' AS TIMESTAMP)) - EXTRACT(YEAR FROM CAST(fl.birth_date AS TIMESTAMP)) - CASE WHEN TO_CHAR(CAST('2026-10-09' AS TIMESTAMP), 'MM-DD') < TO_CHAR(CAST(fl.birth_date AS TIMESTAMP), 'MM-DD') THEN 1 ELSE 0 END AS client_age FROM female_loans AS fl JOIN district AS di ON fl.district_id = di.district_id JOIN region_loans AS rl ON di.a3 = rl.region JOIN region_salary AS rs ON di.a3 = rs.region LEFT JOIN acct_trans AS at ON fl.account_id = at.account_id WHERE fl.rnk <= 3 ORDER BY fl.amount DESC NULLS LAST",
+   "expected_rows": [
+    [
+     10997,
+     566640,
+     60,
+     566640,
+     0,
+     "C",
+     "Hl.m. Praha",
+     "Prague",
+     200,
+     447173,
+     "Low Income",
+     84,
+     12541,
+     54
+    ],
+    [
+     2823,
+     541200,
+     60,
+     541200,
+     0,
+     "D",
+     "Karvina",
+     "north Moravia",
+     329,
+     515538,
+     "Low Income",
+     117,
+     9049.18,
+     79
+    ],
+    [
+     8506,
+     495180,
+     60,
+     495180,
+     0,
+     "C",
+     "Jesenik",
+     "north Moravia",
+     76,
+     770790,
+     "Medium Income",
+     117,
+     9049.18,
+     46
+    ]
+   ],
+   "expected": "10997, 566640, 60, 566640, 0, C, Hl.m. Praha, Prague, 200, 447173, Low Income, 84, 12541, 54; 2823, 541200, 60, 541200, 0, D, Karvina, north Moravia, 329, 515538, Low Income, 117, 9049.18, 79; 8506, 495180, 60, 495180, 0, C, Jesenik, north Moravia, 76, 770790, Medium Income, 117, 9049.18, 46"
+  },
+  {
+   "id": "eval03-035",
+   "bird_question_id": 232,
+   "source_id": "bird_financial",
+   "question": "I'm putting together a market-coverage report on how our 1997 rollout of monthly-statement accounts reached large urban districts. For districts with at least 100,000 inhabitants that had at least one monthly-statement account opened during calendar year 1997, please give me: the total number of monthly-statement accounts opened in those districts during 1997, how many districts are involved, and the average salary across these qualifying districts rounded to two decimals.",
+   "note": "Monthly statement issuance means the account's statement frequency is 'POPLATEK MESICNE'.",
+   "needs": [
+    "poplatek mesicne"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "WITH qualifying_districts AS (SELECT d.district_id, d.a11 FROM district AS d WHERE CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END >= 100000 AND EXISTS(SELECT 1 FROM account AS a WHERE a.district_id = d.district_id AND a.frequency = 'POPLATEK MESICNE' AND a.date BETWEEN '1997-01-01' AND '1997-12-31')) SELECT (SELECT COUNT(*) FROM account AS a JOIN qualifying_districts AS q ON a.district_id = q.district_id WHERE a.frequency = 'POPLATEK MESICNE' AND a.date BETWEEN '1997-01-01' AND '1997-12-31') AS monthly_accounts_opened_1997, (SELECT COUNT(*) FROM qualifying_districts) AS district_count, (SELECT ROUND(CAST(AVG(a11) AS DECIMAL), 2) FROM qualifying_districts) AS avg_district_salary",
+   "expected_rows": [
+    [
+     569,
+     46,
+     9189.52
+    ]
+   ],
+   "expected": "569, 46, 9189.52"
+  },
+  {
+   "id": "eval03-036",
+   "bird_question_id": 238,
+   "source_id": "bird_financial",
+   "question": "I want to know whether our small, healthy loans are concentrated in richer or poorer districts before we decide where to grow the small-loan business. Please give me one number: the average district salary, rounded to two decimals, across the districts where the accounts holding these loans are located. The cohort is loans with an approved amount below 100,000 that are still running without issues.",
+   "note": "Loan status C means the contract is running with no problems so far. District average salary is the average salary recorded for a district.",
+   "needs": [
+    "c"
+   ],
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(d.a11) AS DECIMAL), 2) AS average_district_salary FROM district AS d WHERE d.district_id IN (SELECT a.district_id FROM account AS a WHERE a.account_id IN (SELECT l.account_id FROM loan AS l WHERE l.amount < 100000 AND l.status = 'C'))",
+   "expected_rows": [
+    [
+     9101.53
+    ]
+   ],
+   "expected": "9101.53"
+  }
+ ]
+}

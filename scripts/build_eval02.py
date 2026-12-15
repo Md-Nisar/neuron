@@ -100,7 +100,7 @@ def _download(url: str, path: Path, headers: dict[str, str] | None = None) -> No
         shutil.copyfileobj(reply, out)
 
 
-def fetch(folder: Path) -> None:
+def fetch(folder: Path, dumps: dict[str, str] = DUMPS) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name, sha in FILES.items():
         path = folder / Path(name).name
@@ -119,7 +119,7 @@ def fetch(folder: Path) -> None:
     )
     assert "sha256:" + _sha256(layer) == DUMPS_LAYER, "the dumps layer does not match its digest"
     with tarfile.open(layer) as tar:
-        for db, sha in DUMPS.items():
+        for db, sha in dumps.items():
             member = tar.extractfile(f"opt/bird/dumps/{db}.dump")
             assert member is not None
             data = member.read()
@@ -133,13 +133,13 @@ def _pg_restore() -> str:
     return found
 
 
-def load(dsn: str, database: str, folder: Path) -> None:
+def load(dsn: str, database: str, folder: Path, dumps: dict[str, str] = DUMPS) -> None:
     """A new `database` holding each BIRD database in a schema of its name, read by its own
     data role `bird_<db>_reader` through the login `bird_<db>_login` (no password set here)."""
     with psycopg.connect(dsn, autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
     target = make_conninfo(dsn, dbname=database)
-    for db, sha in DUMPS.items():
+    for db, sha in dumps.items():
         dump = folder / f"{db}.dump"
         assert _sha256(dump) == sha, f"{dump} does not match its pinned hash"
         subprocess.run(  # noqa: S603  # nosec B603 - a fixed binary and our own arguments
@@ -227,7 +227,7 @@ def _keys(conn: psycopg.Connection[Any], db: str) -> tuple[dict[str, list[str]],
         " ORDER BY 1",
         (db,),
     ).fetchall()
-    bare = {name.split(".")[-1]: list(cols) for name, cols in primary}
+    bare = {name.split(".")[-1].strip('"'): list(cols) for name, cols in primary}
     return bare, foreign
 
 
@@ -250,8 +250,8 @@ def ossie(db: str, tables: dict[str, dict[str, str]], keys: Any, notes: Any) -> 
     relationships = [
         {
             "name": name,
-            "from": source.split(".")[-1],
-            "to": target.split(".")[-1],
+            "from": source.split(".")[-1].strip('"'),  # `"order"`: a reserved word, quoted
+            "to": target.split(".")[-1].strip('"'),
             "from_columns": list(fcols),
             "to_columns": list(tcols),
         }

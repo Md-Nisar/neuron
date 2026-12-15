@@ -1,0 +1,100 @@
+{
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "engine_model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "set": {
+    "cases.json": "f74dd6c31b1646a3bfca1ea9b25f2856551eff37c81a1413ac52e8b45ef63137",
+    "sources.json": "ec1a89ab72dadb1f63d1f1064e2bfd8e2308bd45e24f49c93788c0b2175f3ab3",
+    "thrombosis_prediction.ossie.yaml": "e77cae83ad4598b049a8d4de213a029658e036bd88bb0679d54f4d66befca0d0",
+    "financial.ossie.yaml": "a5643d93a9dd1b8a416627992ab71892f4d88e9663706aa4c6d9bb4ecc2515d5"
+  },
+  "caveat": "BIRD has been public since 2023: indicative only",
+  "summary": {
+    "all": {
+      "passed": {
+        "cases": 36,
+        "passed": 8,
+        "rate": 0.2222222222222222,
+        "wilson_95": [
+          0.1172,
+          0.3809
+        ]
+      },
+      "figures": {
+        "cases": 36,
+        "passed": 5,
+        "rate": 0.1388888888888889,
+        "wilson_95": [
+          0.0608,
+          0.2866
+        ]
+      },
+      "both": {
+        "cases": 36,
+        "passed": 5,
+        "rate": 0.1388888888888889,
+        "wilson_95": [
+          0.0608,
+          0.2866
+        ]
+      }
+    },
+    "bird_financial": {
+      "passed": {
+        "cases": 13,
+        "passed": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.2281
+        ]
+      },
+      "figures": {
+        "cases": 13,
+        "passed": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.2281
+        ]
+      },
+      "both": {
+        "cases": 13,
+        "passed": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.2281
+        ]
+      }
+    },
+    "bird_thrombosis_prediction": {
+      "passed": {
+        "cases": 23,
+        "passed": 8,
+        "rate": 0.34782608695652173,
+        "wilson_95": [
+          0.1881,
+          0.5511
+        ]
+      },
+      "figures": {
+        "cases": 23,
+        "passed": 5,
+        "rate": 0.21739130434782608,
+        "wilson_95": [
+          0.0966,
+          0.419
+        ]
+      },
+      "both": {
+        "cases": 23,
+        "passed": 5,
+        "rate": 0.21739130434782608,
+        "wilson_95": [
+          0.0966,
+          0.419
+        ]
+      }
+    }
+  }
+}
