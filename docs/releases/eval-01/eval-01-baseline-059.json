@@ -1,0 +1,153 @@
+{
+  "set": "1.0.0",
+  "model": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+  "caveat": "public benchmarks may be in the model's training data: indicative only",
+  "results": {
+    "all": {
+      "cases": 1,
+      "correct": {
+        "n": 1,
+        "rate": 1.0,
+        "wilson_95": [
+          0.2065,
+          1.0
+        ]
+      },
+      "partial": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "incorrect": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "false_refusal": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "hallucination": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "citation_precision": null
+    },
+    "cuad": {
+      "cases": 1,
+      "correct": {
+        "n": 1,
+        "rate": 1.0,
+        "wilson_95": [
+          0.2065,
+          1.0
+        ]
+      },
+      "partial": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "incorrect": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "false_refusal": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "hallucination": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "citation_precision": null
+    },
+    "cuad:absent": {
+      "cases": 1,
+      "correct": {
+        "n": 1,
+        "rate": 1.0,
+        "wilson_95": [
+          0.2065,
+          1.0
+        ]
+      },
+      "partial": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "incorrect": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "false_refusal": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "hallucination": {
+        "n": 0,
+        "rate": 0.0,
+        "wilson_95": [
+          0.0,
+          0.7935
+        ]
+      },
+      "citation_precision": null
+    }
+  },
+  "cases": [
+    {
+      "case": "eval01-059",
+      "source": "cuad",
+      "type": "absent",
+      "label": "correct",
+      "abstained": true,
+      "step_limit": false,
+      "cited": 0,
+      "cited_hits": 0,
+      "seconds": 367.0
+    }
+  ],
+  "infrastructure_errors": []
+}
