@@ -35,7 +35,7 @@ import pytest
 from psycopg import sql
 from pydantic import SecretStr, ValidationError
 from scripts import build_eval02, build_eval03
-from tests.evals.data_gateway_eval02 import label, report, without_repair
+from tests.evals.data_gateway_eval02 import label, report
 from tests.evals.test_data_gateway_b8 import _Recording, _retrying
 from tests.integration.test_postgres_acme import _DSN
 
@@ -181,14 +181,8 @@ def test_eval02_on_bird_is_reported_with_intervals(
             "sql": explain.get("sql") or engine.proposed.get((question, role)),
             "engine_failed": (question, role) in engine.failed,
             "seconds": round(time.monotonic() - started, 3),
-            # DG-02.22: why the engine had a second try, the SQL it replaced, and whether the
-            # second call itself failed (the first reply then stands).
-            "repaired_after": record.repaired_after,
-            "first_sql": engine.first.get((question, role)),
-            "repair_failed": (question, role) in engine.repair_failed,
         }
         unit["label"] = label(unit, case["expected"])
-        unit["label_without_repair"] = without_repair(unit)
         with (out / "units.jsonl").open("a") as file:
             file.write(json.dumps(unit, sort_keys=True) + "\n")
         return unit

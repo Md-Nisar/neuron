@@ -57,7 +57,7 @@ _FORBIDDEN_NODES = (
 
 # What an analytics question needs. Extend deliberately and only after review: every addition
 # is a potential side channel.
-ALLOWED_FUNCTIONS = frozenset(
+_ALLOWED_FUNCTIONS = frozenset(
     {
         # aggregates
         *("SUM", "COUNT", "AVG", "MIN", "MAX", "STDDEV", "STDDEV_POP", "STDDEV_SAMP"),
@@ -81,7 +81,7 @@ ALLOWED_FUNCTIONS = frozenset(
 )
 
 # A cast to `regclass`, `regproc` and the like looks names up in the system catalog.
-ALLOWED_CAST_TYPES = frozenset(
+_ALLOWED_CAST_TYPES = frozenset(
     {
         *(exp.DataType.Type.SMALLINT, exp.DataType.Type.INT, exp.DataType.Type.BIGINT),
         *(exp.DataType.Type.DECIMAL, exp.DataType.Type.FLOAT, exp.DataType.Type.DOUBLE),
@@ -195,9 +195,7 @@ class Verdict:
     reason: Rejection | None = None
     tables: tuple[str, ...] = ()  # the catalog tables the statement reads
     counted: tuple[str, ...] = ()  # `table.column` of `pii` columns it only counts
-    # For the audit log, never the caller. On a second try `ask` may tell the engine a plain
-    # name from it, only one the engine's own SQL wrote as an identifier (DG-02.22).
-    detail: str = field(default="", compare=False)
+    detail: str = field(default="", compare=False)  # for the audit log, never the caller
 
     @property
     def ok(self) -> bool:
@@ -300,13 +298,13 @@ def _check_nodes(tree: exp.Expr) -> Verdict | None:
         if isinstance(node, exp.With) and node.args.get("recursive"):
             return _reject(Rejection.RECURSIVE_CTE)
         if isinstance(node, exp.ObjectIdentifier) or (
-            isinstance(node, exp.DataType) and node.this not in ALLOWED_CAST_TYPES
+            isinstance(node, exp.DataType) and node.this not in _ALLOWED_CAST_TYPES
         ):
             return _reject(Rejection.CAST_NOT_ALLOWED, node.sql(dialect=DIALECT))
         # sqlglot models AND, OR, XOR and EXISTS as functions; they are operators (P0 F4, #654).
         if isinstance(node, exp.Func) and not isinstance(node, (exp.Connector, exp.Exists)):
             name = _function_name(node)
-            if name not in ALLOWED_FUNCTIONS:
+            if name not in _ALLOWED_FUNCTIONS:
                 return _reject(Rejection.FUNCTION_NOT_ALLOWED, name.lower())
     return None
 

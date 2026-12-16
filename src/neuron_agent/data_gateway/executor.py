@@ -65,20 +65,6 @@ class ExecutionTimeout(ExecutionFailed):
     pass
 
 
-def planning_error(exc: ExecutionFailed) -> str | None:
-    """The name of the PostgreSQL condition, such as `GroupingError`, that refused a statement
-    while it was planned (SQLSTATE class 42), before any row was read: a fixed name that holds
-    no value (DG-02.22). None for anything else, and for `insufficient_privilege`, which the
-    data role decides."""
-    cause = exc.__cause__
-    if type(exc) is not ExecutionFailed or not isinstance(cause, psycopg.Error):
-        return None
-    state = cause.sqlstate or ""
-    if not state.startswith("42") or state == "42501":
-        return None
-    return type(cause).__name__
-
-
 class ExecutionBusy(ExecutionFailed):
     """No connection slot came free in time: the source is saturated (DG-04). A value-check
     lookup that meets this fails the call instead of counting as inconclusive, which would let

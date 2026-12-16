@@ -8,7 +8,7 @@ from collections import Counter
 from typing import Any
 
 from scripts import build_eval02
-from tests.evals.data_gateway_eval02 import label, report, without_repair
+from tests.evals.data_gateway_eval02 import label, report
 
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
@@ -90,16 +90,3 @@ def test_the_report_leaves_engine_errors_out_of_the_rates() -> None:
     assert result["results"]["all"]["correct"]["k"] == 1
     assert result["results"]["all"]["correct"]["n"] == 2
     assert set(result["results"]) == {"all", "s"}
-
-
-def test_without_a_second_try_a_unit_keeps_its_first_reply() -> None:
-    assert without_repair({"label": "correct"}) == "correct"
-    tried = {"label": "correct", "repaired_after": "validator:unknown_identifier"}
-    assert without_repair(tried) == "validation_failed"
-    assert without_repair({**tried, "repaired_after": "postgres:GroupingError"}) == "refused"
-    units = [
-        {"id": "a", "source_id": "s", "label": "correct", "label_without_repair": "refused",
-         "repaired_after": "postgres:GroupingError"},
-        {"id": "b", "source_id": "s", "label": "correct", "label_without_repair": "correct"},
-    ]  # fmt: skip
-    assert report(units)["repairs"] == {"tried": ["a"], "correct_without": 1, "correct_with": 2}
