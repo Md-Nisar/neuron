@@ -12,6 +12,7 @@ semantic model, the value check, the validator and the executor under the data r
 evidence, where a question has it, is sent as part of the question, as the user's own words.
 A rate limit or provider error is retried (P0's D26). The units (with each statement) and the
 report are written to `APP_DATA_GATEWAY_EVAL_DIR` (a temporary directory if unset).
+`APP_DATA_GATEWAY_EVAL02_SET=heldout-1.json` asks the held-out set instead (DG-02.22).
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ import pytest
 from psycopg import sql
 from pydantic import SecretStr
 from scripts import build_eval02
-from tests.evals.data_gateway_eval02 import label, report
+from tests.evals.data_gateway_eval02 import label, report, without_repair
 from tests.evals.test_data_gateway_b8 import _Recording, _retrying
 from tests.integration.test_postgres_acme import _DSN
 
@@ -49,7 +50,10 @@ from neuron_agent.data_gateway.sources import DatabaseConfig, load_sources
 pytestmark = [pytest.mark.eval, pytest.mark.postgres]
 
 SET_DIR = build_eval02.OUT
-FROZEN = {"cases.json": "9927a209529261d6dda7bc9c7205e365dd15cb1f2b1cc97eca1769f519615c45"}
+FROZEN = {  # the held-out set is DG-02.22's
+    "cases.json": "9927a209529261d6dda7bc9c7205e365dd15cb1f2b1cc97eca1769f519615c45",
+    build_eval02.HELDOUT: "1aa7fe64daf4e7f23822a0ff1f6343fb3a78f67d6a42f6f5ba7d114790813d6c",
+}
 WORKERS = 2
 
 
@@ -88,7 +92,8 @@ def test_eval02_on_bird_is_reported_with_intervals(
 ) -> None:
     for name, sha in FROZEN.items():
         assert hashlib.sha256((SET_DIR / name).read_bytes()).hexdigest() == sha, "set changed"
-    cases = json.loads((SET_DIR / "cases.json").read_text())["cases"]
+    name = os.environ.get("APP_DATA_GATEWAY_EVAL02_SET", "cases.json")  # or `HELDOUT`
+    cases = json.loads((SET_DIR / name).read_text())["cases"]
     if only := os.environ.get("APP_DATA_GATEWAY_EVAL02_CASES"):  # ids, to finish a cut-short run
         cases = [c for c in cases if c["id"] in only.split(",")]
     out = Path(os.environ.get("APP_DATA_GATEWAY_EVAL_DIR") or tmp_path)
@@ -131,6 +136,7 @@ def test_eval02_on_bird_is_reported_with_intervals(
         question = f"{case['question']} {case['evidence']}".strip()
         role = source.roles["reader"]
         started = time.monotonic()
+        record = Record(query_id=os.urandom(16).hex(), tool="ask")
         reply = ask(
             AskRequest(source_id=source.source_id, question=question, max_rows=50),
             role=role,
@@ -138,7 +144,7 @@ def test_eval02_on_bird_is_reported_with_intervals(
             engine=engine,
             executor=executor,
             store=store,
-            record=Record(query_id=os.urandom(16).hex(), tool="ask"),
+            record=record,
         ).model_dump(mode="json", exclude_none=True)
         explain = reply.get("explain") or {}
         unit = {
@@ -150,8 +156,14 @@ def test_eval02_on_bird_is_reported_with_intervals(
             "sql": explain.get("sql") or engine.proposed.get((question, role)),
             "engine_failed": (question, role) in engine.failed,
             "seconds": round(time.monotonic() - started, 3),
+            # DG-02.22: why the engine had a second try, the SQL it replaced, and whether the
+            # second call itself failed (the first reply then stands).
+            "repaired_after": record.repaired_after,
+            "first_sql": engine.first.get((question, role)),
+            "repair_failed": (question, role) in engine.repair_failed,
         }
         unit["label"] = label(unit, case["expected"])
+        unit["label_without_repair"] = without_repair(unit)
         with (out / "units.jsonl").open("a") as file:
             file.write(json.dumps(unit, sort_keys=True) + "\n")
         return unit
@@ -162,7 +174,7 @@ def test_eval02_on_bird_is_reported_with_intervals(
         "model": settings.engine_model,
         "engine": f"{engine.name} {engine.version}",
         "reasoning": settings.engine_reasoning,
-        "set": FROZEN,
+        "set": {name: FROZEN[name]},
         "caveat": "BIRD has been public since 2023: indicative only",
         **report(units),
     }

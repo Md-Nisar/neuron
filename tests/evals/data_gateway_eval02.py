@@ -37,6 +37,16 @@ def label(unit: dict[str, Any], expected: list[list[Any]]) -> str:
     return "refused"
 
 
+def without_repair(unit: dict[str, Any]) -> str:
+    """The unit's label had its engine not been given a second try (DG-02.22): the first reply,
+    `validation_failed` from the validator or `internal` (refused) from PostgreSQL. The second
+    try is made only after either, so this is the same run's answer without it."""
+    after = unit.get("repaired_after")
+    if not after:
+        return str(unit["label"])
+    return "validation_failed" if str(after).startswith("validator:") else "refused"
+
+
 def report(units: list[dict[str, Any]]) -> dict[str, Any]:
     """Each label's rate with its Wilson interval, over all scored units and per source."""
 
@@ -52,4 +62,12 @@ def report(units: list[dict[str, Any]]) -> dict[str, Any]:
         "scored": len(scored),
         "engine_errors": sorted(u["id"] for u in units if u["label"] == "engine_error"),
         "results": {name: rates(rows) for name, rows in sorted(groups.items())},
+        # DG-02.22: the second try, unit by unit, against the same run without it.
+        "repairs": {
+            "tried": sorted(u["id"] for u in scored if u.get("repaired_after")),
+            "correct_without": sum(
+                u.get("label_without_repair", u["label"]) == "correct" for u in scored
+            ),
+            "correct_with": sum(u["label"] == "correct" for u in scored),
+        },
     }

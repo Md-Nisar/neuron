@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from neuron_agent.data_gateway.contract import ReasonCode
 from neuron_agent.data_gateway.semantic import Term
@@ -77,6 +77,15 @@ class Engine(Protocol):
     def propose(self, question: str, context: Context) -> Proposal | Refusal: ...
 
 
+@runtime_checkable
+class Repairs(Protocol):
+    """An engine `ask` may give one more try when its statement was not run (DG-02.22)."""
+
+    def repair(
+        self, question: str, context: Context, sql: str, problem: str
+    ) -> Proposal | Refusal: ...
+
+
 PROMPT = """You answer questions about a PostgreSQL 16 database for one caller.
 
 Today is {today}.
@@ -117,6 +126,16 @@ Reply with JSON only, one of:
 
 Question: {question}"""  # noqa: E501 - the reply shapes stay on one line each, as P0 tested them
 
+# Sent after the prompt when the proposal's statement was not run (DG-02.22): the engine's own
+# SQL and a fixed sentence chosen by code (`ask.py`), never a database message or a value.
+REPAIR = """
+
+Your earlier reply to this question proposed this SQL, which was not run:
+{sql}
+Why: {problem}.
+Reply again with JSON only, in one of the shapes above: correct the SQL, or refuse or clarify if
+the question cannot be answered from the schema."""
+
 
 def schema_text(catalog: Catalog) -> str:
     """The tables and the columns an engine may use: only those the validator lets be read, and
@@ -152,7 +171,9 @@ class Baseline:
     """P0's arm B over a source's certified terms, through any `complete(prompt) -> text`."""
 
     name = "baseline"
-    version = "3"  # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21)
+    # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21); 4: a second try after
+    # a mistake (DG-02.22)
+    version = "4"
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete
@@ -168,6 +189,11 @@ class Baseline:
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
         return parse(self._complete(self.prompt(question, context)))
+
+    def repair(self, question: str, context: Context, sql: str, problem: str) -> Proposal | Refusal:
+        """One more try at a proposal whose statement was not run, told why (DG-02.22)."""
+        prompt = self.prompt(question, context) + REPAIR.format(sql=sql, problem=problem)
+        return parse(self._complete(prompt))
 
 
 _MAX_OBJECT_STARTS = 50

@@ -12,6 +12,9 @@
 3. The validator checks the SQL; each string it compares with a category column is looked up
    exactly under the caller's role (DG-01.18); the executor runs it read-only under that role.
 4. The envelope keeps only typed data and certified references; the answer is `exploratory`.
+5. When the validator refuses the engine's statement for a mistake, or PostgreSQL refuses it
+   while planning, the engine gets one more try, told why in a fixed sentence (DG-02.22). Its
+   new proposal goes through steps 2 to 4 again, inside the request's one deadline.
 
 Every step fills the call's audit record. Nothing the engine writes reaches the caller except
 through the envelope's rules (`envelope.py`).
@@ -26,6 +29,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Hashable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextvars import copy_context
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import structlog
@@ -40,6 +44,7 @@ from neuron_agent.data_gateway.engine import (
     EngineTimeout,
     Proposal,
     Refusal,
+    Repairs,
     abandon_budget,
 )
 from neuron_agent.data_gateway.executor import (
@@ -48,10 +53,18 @@ from neuron_agent.data_gateway.executor import (
     ExecutionTimeout,
     Executor,
     Rows,
+    planning_error,
 )
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig
-from neuron_agent.data_gateway.validator import Verdict, validate
+from neuron_agent.data_gateway.validator import (
+    MAX_TABLES,
+    Catalog,
+    PiiPolicy,
+    Rejection,
+    Verdict,
+    validate,
+)
 from neuron_agent.data_gateway.verified import Verified, match
 
 log = structlog.get_logger(__name__)
@@ -73,6 +86,44 @@ _REFUSAL_STATUS = {
 
 
 Verdict_ = tuple[Status, ReasonCode, tuple[str, ...]] | None
+
+_NOT_IN_SCHEMA = "it names a table or column that is not in the schema above, or is ambiguous"
+# The validator's codes for a mistake the engine may correct, and what it is told (DG-02.22).
+# A table or column the schema sent does not list is told alike, whether it exists or not, so
+# the second try tells the caller nothing more about the catalog. Codes for what no question
+# needs (a write, more than one statement, a system schema) get no second try.
+_MISTAKES = {
+    Rejection.PARSE: "it is not valid PostgreSQL 16",
+    Rejection.RECURSIVE_CTE: "it uses a recursive WITH clause, which is not allowed",
+    Rejection.FUNCTION_NOT_ALLOWED: "it calls a function that is not allowed",
+    Rejection.CAST_NOT_ALLOWED: "it casts to a type that is not allowed",
+    Rejection.TOO_MANY_TABLES: f"it reads more than {MAX_TABLES} tables",
+    Rejection.TABLE_FUNCTION: "it reads from a function as if it were a table",
+    Rejection.UNKNOWN_IDENTIFIER: _NOT_IN_SCHEMA,
+    Rejection.FREE_TEXT_COLUMN: _NOT_IN_SCHEMA,  # such a column is never in the schema sent
+    Rejection.FORBIDDEN_TABLE: _NOT_IN_SCHEMA,  # nor a table outside the source's catalog
+    Rejection.PII_COLUMN: _NOT_IN_SCHEMA,  # under `deny`; under `mask`, `_COUNTED_ONLY`
+    Rejection.WHOLE_ROW: "it selects or compares whole rows: name the columns instead",
+}
+_COUNTED_ONLY = "it uses a column marked personal data other than to count it"
+
+
+def _mistake(reason: Rejection | None, catalog: Catalog) -> str | None:
+    """What the engine is told of a statement the validator refused, or None: no second try."""
+    if reason is Rejection.PII_COLUMN and catalog.pii is PiiPolicy.MASK:
+        return _COUNTED_ONLY  # the schema sent lists the column, marked so
+    return _MISTAKES.get(reason) if reason is not None else None
+
+
+@dataclass(frozen=True)
+class _NotRun:
+    """A statement that was not run: the reply without a second try, and, when the engine may
+    try again, what it is told and the code the audit keeps."""
+
+    reply: Envelope
+    problem: str | None = None
+    code: str | None = None
+
 
 # The check's verdicts, kept a while so one user message is put to the model once (DG-02): the
 # agent's tools ask it again for each `query_metric` and `ask` of the same turn.
@@ -215,18 +266,26 @@ def ask(
         """Every table a statement of this call read, lookups included, goes in the audit."""
         record.tables += tuple(t for t in tables if t not in record.tables)
 
-    def answered(verdict: Verdict, refs: Sequence[str], origin: envelope.Origin) -> Envelope:
+    def answered(
+        verdict: Verdict, refs: Sequence[str], origin: envelope.Origin
+    ) -> Envelope | _NotRun:
         if verdict.statement is None:
             record.rejection = verdict.reason
-            return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
+            reply = refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
+            if (problem := _mistake(verdict.reason, catalog)) is None:
+                return _NotRun(reply)
+            return _NotRun(reply, problem, f"validator:{verdict.reason}")
         record.sql_sha256 = sql_hash(verdict.statement.sql)
         read(verdict.tables)
         try:
             rows = executor.run(verdict.statement, role=role, max_rows=request.max_rows)
         except ExecutionTimeout:
             return refused(Status.ERROR, ReasonCode.TIMEOUT)
-        except ExecutionFailed:
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
+        except ExecutionFailed as exc:
+            reply = refused(Status.ERROR, ReasonCode.INTERNAL)
+            if (condition := planning_error(exc)) is None:
+                return _NotRun(reply)
+            return _NotRun(reply, f"PostgreSQL refused it: {condition}", f"postgres:{condition}")
         answer = envelope.answer(
             query_id=record.query_id,
             source_id=source.source_id,
@@ -274,7 +333,8 @@ def ask(
     if found is not None and bound is not None:
         query, _ = found
         record.engine, record.engine_version = VERIFIED_ADAPTER, query.query.id
-        return answered(bound, query.query.terms, envelope.Origin.VERIFIED_QUERY)
+        verified_reply = answered(bound, query.query.terms, envelope.Origin.VERIFIED_QUERY)
+        return verified_reply.reply if isinstance(verified_reply, _NotRun) else verified_reply
 
     if engine is None:
         return Envelope(
@@ -297,6 +357,54 @@ def ask(
         except ExecutionFailed:
             return None
 
+    def through(decision: Proposal) -> Envelope | _NotRun:
+        """Steps 2 to 4 for one proposal: its values, its statement, its rows."""
+        try:
+            outcome = valuecheck.check(decision.values, catalog, source.value_scope, run)
+        except ExecutionBusy:
+            log.warning("data_gateway_connections_busy")
+            return refused(Status.ERROR, ReasonCode.TIMEOUT)
+        except Exception as exc:  # noqa: BLE001 - e.g. an unhashable scope value: fail closed
+            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+            return refused(Status.ERROR, ReasonCode.INTERNAL)
+        if outcome is not valuecheck.Outcome.FOUND:
+            return refused(Status.NO_ANSWER, ReasonCode(outcome.value))
+        sql = decision.sql
+        if isinstance(engine, T4):
+            try:
+                written = engine.write(request.question, context)
+            except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
+                log.warning("data_gateway_writer_failed", error=type(exc).__name__)
+                return refused(Status.ERROR, ReasonCode.INTERNAL)
+            if written is None:
+                return refused(Status.NO_ANSWER, ReasonCode.NOT_IN_DATA)
+            sql = written
+        verdict = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+        if verdict.sql is not None and getattr(engine, "sees_rows", False):
+            # C7: names it wrote are replaced before anything is checked, shown or run.
+            try:
+                neutral = valuecheck.neutral_names(verdict.sql, catalog)
+            except Exception as exc:  # noqa: BLE001 - fail closed
+                log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+                return refused(Status.ERROR, ReasonCode.INTERNAL)
+            verdict = validate(
+                neutral, catalog, max_rows=request.max_rows, source_id=source.source_id
+            )
+        if verdict.sql is not None:
+            try:
+                literal = valuecheck.check_literals(verdict.sql, catalog, run)
+                if literal is valuecheck.Outcome.FOUND and getattr(engine, "sees_rows", False):
+                    literal = valuecheck.check_every_literal(verdict.sql, catalog, run)  # C7
+            except ExecutionBusy:
+                log.warning("data_gateway_connections_busy")
+                return refused(Status.ERROR, ReasonCode.TIMEOUT)
+            except Exception as exc:  # noqa: BLE001 - as the value check: fail closed
+                log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+                return refused(Status.ERROR, ReasonCode.INTERNAL)
+            if literal is not valuecheck.Outcome.FOUND:
+                return refused(Status.NO_ANSWER, ReasonCode(literal.value))
+        return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+
     try:
         decision = (
             proposal.result() if proposal is not None else engine.propose(request.question, context)
@@ -310,50 +418,32 @@ def ask(
     if isinstance(decision, Refusal):
         status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
         return refused(status, decision.reason, decision.clarify)
-
+    tried = through(decision)
+    if isinstance(tried, Envelope):
+        return tried
+    # An engine that sees rows (T4) never gets a second try: its SQL is not the proposal's.
+    if (
+        tried.problem is None
+        or not isinstance(engine, Repairs)
+        or getattr(engine, "sees_rows", False)
+    ):
+        return tried.reply
     try:
-        outcome = valuecheck.check(decision.values, catalog, source.value_scope, run)
-    except ExecutionBusy:
-        log.warning("data_gateway_connections_busy")
+        again = engine.repair(request.question, context, decision.sql, tried.problem)
+    except EngineTimeout:
+        log.warning("data_gateway_repair_failed", error="EngineTimeout")
         return refused(Status.ERROR, ReasonCode.TIMEOUT)
-    except Exception as exc:  # noqa: BLE001 - e.g. an unhashable scope value: fail closed
-        log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-        return refused(Status.ERROR, ReasonCode.INTERNAL)
-    if outcome is not valuecheck.Outcome.FOUND:
-        return refused(Status.NO_ANSWER, ReasonCode(outcome.value))
-    sql = decision.sql
-    if isinstance(engine, T4):
-        try:
-            written = engine.write(request.question, context)
-        except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
-            log.warning("data_gateway_writer_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        if written is None:
-            return refused(Status.NO_ANSWER, ReasonCode.NOT_IN_DATA)
-        sql = written
-    verdict = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
-    if verdict.sql is not None and getattr(engine, "sees_rows", False):
-        # C7: names it wrote are replaced before anything is checked, shown or run.
-        try:
-            neutral = valuecheck.neutral_names(verdict.sql, catalog)
-        except Exception as exc:  # noqa: BLE001 - fail closed
-            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        verdict = validate(neutral, catalog, max_rows=request.max_rows, source_id=source.source_id)
-    if verdict.sql is not None:
-        try:
-            literal = valuecheck.check_literals(verdict.sql, catalog, run)
-            if literal is valuecheck.Outcome.FOUND and getattr(engine, "sees_rows", False):
-                literal = valuecheck.check_every_literal(verdict.sql, catalog, run)  # C7
-        except ExecutionBusy:
-            log.warning("data_gateway_connections_busy")
-            return refused(Status.ERROR, ReasonCode.TIMEOUT)
-        except Exception as exc:  # noqa: BLE001 - as the value check: fail closed
-            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        if literal is not valuecheck.Outcome.FOUND:
-            return refused(Status.NO_ANSWER, ReasonCode(literal.value))
-    return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+    except Exception as exc:  # noqa: BLE001 - a failed second try keeps the tried reply
+        log.warning("data_gateway_repair_failed", error=type(exc).__name__)
+        return tried.reply
+    if isinstance(again, Refusal) and again.reason == ReasonCode.INTERNAL:
+        return tried.reply
+    record.repaired_after, record.rejection = tried.code, None
+    if isinstance(again, Refusal):
+        status = _REFUSAL_STATUS.get(again.reason, Status.NO_ANSWER)
+        return refused(status, again.reason, again.clarify)
+    second = through(again)
+    return second.reply if isinstance(second, _NotRun) else second
 
 
 def _engine(record: Record) -> tuple[str, str] | None:

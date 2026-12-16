@@ -116,12 +116,27 @@ class _Recording:
         self.name, self.version = engine.name, engine.version
         self.proposed: dict[tuple[str, str], str] = {}
         self.failed: set[tuple[str, str]] = set()
+        self.first: dict[tuple[str, str], str] = {}  # the SQL a second try replaced
+        self.repair_failed: set[tuple[str, str]] = set()
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
         try:
             proposal = self._engine.propose(question, context)
         except Exception:
             self.failed.add((question, context.role))
+            raise
+        if isinstance(proposal, Proposal):
+            self.proposed[(question, context.role)] = proposal.sql
+        return proposal
+
+    def repair(self, question: str, context: Context, sql: str, problem: str) -> Proposal | Refusal:
+        """The engine's second try (DG-02.22), kept as the proposal in place of the first. A
+        failed one leaves the first reply standing, so the unit is still scored."""
+        self.first[(question, context.role)] = sql
+        try:
+            proposal = self._engine.repair(question, context, sql, problem)
+        except Exception:
+            self.repair_failed.add((question, context.role))
             raise
         if isinstance(proposal, Proposal):
             self.proposed[(question, context.role)] = proposal.sql

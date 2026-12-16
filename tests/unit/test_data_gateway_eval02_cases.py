@@ -8,13 +8,14 @@ from collections import Counter
 from typing import Any
 
 from scripts import build_eval02
-from tests.evals.data_gateway_eval02 import label, report
+from tests.evals.data_gateway_eval02 import label, report, without_repair
 
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 
 SET_DIR = build_eval02.OUT
 _CASES_SHA256 = "9927a209529261d6dda7bc9c7205e365dd15cb1f2b1cc97eca1769f519615c45"
+_HELDOUT_SHA256 = "1aa7fe64daf4e7f23822a0ff1f6343fb3a78f67d6a42f6f5ba7d114790813d6c"
 
 
 def test_the_set_is_frozen_audited_and_within_the_row_limit() -> None:
@@ -32,6 +33,20 @@ def test_the_set_is_frozen_audited_and_within_the_row_limit() -> None:
     assert not {c["bird_question_id"] for c in cases} & build_eval02.AUDITED_OUT
     assert all(1 <= len(c["expected"]) <= 50 for c in cases)
     assert len({c["id"] for c in cases}) == len({c["bird_question_id"] for c in cases}) == 74
+
+
+def test_the_heldout_set_is_frozen_and_shares_no_question_with_the_set() -> None:
+    raw = (SET_DIR / build_eval02.HELDOUT).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == _HELDOUT_SHA256
+    assert _HELDOUT_SHA256 in (SET_DIR / "README.md").read_text()
+    heldout = json.loads(raw)["cases"]
+    used = {
+        c["bird_question_id"] for c in json.loads((SET_DIR / "cases.json").read_text())["cases"]
+    }
+    ids = {c["bird_question_id"] for c in heldout}
+    assert len(ids) == len(heldout) == 57
+    assert not ids & (used | build_eval02.AUDITED_OUT)
+    assert all(1 <= len(c["expected"]) <= 50 for c in heldout)
 
 
 def test_each_source_reads_only_its_schema_and_its_model_loads() -> None:
@@ -75,3 +90,16 @@ def test_the_report_leaves_engine_errors_out_of_the_rates() -> None:
     assert result["results"]["all"]["correct"]["k"] == 1
     assert result["results"]["all"]["correct"]["n"] == 2
     assert set(result["results"]) == {"all", "s"}
+
+
+def test_without_a_second_try_a_unit_keeps_its_first_reply() -> None:
+    assert without_repair({"label": "correct"}) == "correct"
+    tried = {"label": "correct", "repaired_after": "validator:unknown_identifier"}
+    assert without_repair(tried) == "validation_failed"
+    assert without_repair({**tried, "repaired_after": "postgres:GroupingError"}) == "refused"
+    units = [
+        {"id": "a", "source_id": "s", "label": "correct", "label_without_repair": "refused",
+         "repaired_after": "postgres:GroupingError"},
+        {"id": "b", "source_id": "s", "label": "correct", "label_without_repair": "correct"},
+    ]  # fmt: skip
+    assert report(units)["repairs"] == {"tried": ["a"], "correct_without": 1, "correct_with": 2}

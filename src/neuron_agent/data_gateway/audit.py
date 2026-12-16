@@ -73,6 +73,9 @@ class Record:
     # the user's own words (DG-02.08) gave the reply; `None` where the tool has no such field.
     passages_found: bool | None = None
     users_words: bool = False
+    # DG-02.22: why the engine was given a second try (`validator:<code>` or
+    # `postgres:<condition>`), or None when it was not.
+    repaired_after: str | None = None
 
     def fields(self) -> dict[str, Any]:
         values = asdict(self)
@@ -115,11 +118,11 @@ class PostgresSink:
             conn.execute(
                 "INSERT INTO gateway_audit.calls (query_id, at, subject_hash, source_id, tool,"
                 " engine, engine_version, status, reason_code, rejection, sql_sha256, tables,"
-                " row_count, role, duration_ms, passages_found, users_words) VALUES"
+                " row_count, role, duration_ms, passages_found, users_words, repaired_after) VALUES"
                 " (%(query_id)s, %(at)s, %(subject_hash)s, %(source_id)s, %(tool)s, %(engine)s,"
                 " %(engine_version)s, %(status)s, %(reason_code)s, %(rejection)s,"
                 " %(sql_sha256)s, %(tables)s, %(row_count)s, %(role)s, %(duration_ms)s,"
-                " %(passages_found)s, %(users_words)s)",
+                " %(passages_found)s, %(users_words)s, %(repaired_after)s)",
                 values,
             )
 
