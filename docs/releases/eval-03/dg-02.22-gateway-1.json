@@ -1,0 +1,199 @@
+{
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "engine": "baseline 4",
+ "reasoning": "off",
+ "set": {
+  "eval03/gateway-1.json": "b541336a3f9df4d011ba03c39b538e7f93e918c50f2d4257ffd545f063d0f078"
+ },
+ "commit": "2420506",
+ "caveat": "BIRD has been public since 2023: indicative only",
+ "scored": 80,
+ "engine_errors": [],
+ "results": {
+  "all": {
+   "correct": {
+    "k": 10,
+    "n": 80,
+    "rate": 0.125,
+    "wilson95": [
+     0.0693,
+     0.215
+    ]
+   },
+   "wrong": {
+    "k": 20,
+    "n": 80,
+    "rate": 0.25,
+    "wilson95": [
+     0.1681,
+     0.3548
+    ]
+   },
+   "clarified": {
+    "k": 0,
+    "n": 80,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0458
+    ]
+   },
+   "refused": {
+    "k": 42,
+    "n": 80,
+    "rate": 0.525,
+    "wilson95": [
+     0.417,
+     0.6308
+    ]
+   },
+   "validation_failed": {
+    "k": 8,
+    "n": 80,
+    "rate": 0.1,
+    "wilson95": [
+     0.0515,
+     0.1851
+    ]
+   },
+   "timeout": {
+    "k": 0,
+    "n": 80,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0458
+    ]
+   }
+  },
+  "bird_financial": {
+   "correct": {
+    "k": 4,
+    "n": 24,
+    "rate": 0.1667,
+    "wilson95": [
+     0.0668,
+     0.3585
+    ]
+   },
+   "wrong": {
+    "k": 8,
+    "n": 24,
+    "rate": 0.3333,
+    "wilson95": [
+     0.1797,
+     0.5329
+    ]
+   },
+   "clarified": {
+    "k": 0,
+    "n": 24,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.138
+    ]
+   },
+   "refused": {
+    "k": 12,
+    "n": 24,
+    "rate": 0.5,
+    "wilson95": [
+     0.3143,
+     0.6857
+    ]
+   },
+   "validation_failed": {
+    "k": 0,
+    "n": 24,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.138
+    ]
+   },
+   "timeout": {
+    "k": 0,
+    "n": 24,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.138
+    ]
+   }
+  },
+  "bird_thrombosis_prediction": {
+   "correct": {
+    "k": 6,
+    "n": 56,
+    "rate": 0.1071,
+    "wilson95": [
+     0.05,
+     0.2147
+    ]
+   },
+   "wrong": {
+    "k": 12,
+    "n": 56,
+    "rate": 0.2143,
+    "wilson95": [
+     0.1271,
+     0.3382
+    ]
+   },
+   "clarified": {
+    "k": 0,
+    "n": 56,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0642
+    ]
+   },
+   "refused": {
+    "k": 30,
+    "n": 56,
+    "rate": 0.5357,
+    "wilson95": [
+     0.407,
+     0.6598
+    ]
+   },
+   "validation_failed": {
+    "k": 8,
+    "n": 56,
+    "rate": 0.1429,
+    "wilson95": [
+     0.0742,
+     0.2574
+    ]
+   },
+   "timeout": {
+    "k": 0,
+    "n": 56,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0642
+    ]
+   }
+  }
+ },
+ "repairs": {
+  "tried": [
+   "eval03-g1-003",
+   "eval03-g1-016",
+   "eval03-g1-019",
+   "eval03-g1-025",
+   "eval03-g1-027",
+   "eval03-g1-038",
+   "eval03-g1-047",
+   "eval03-g1-052",
+   "eval03-g1-053",
+   "eval03-g1-056",
+   "eval03-g1-077"
+  ],
+  "correct_without": 9,
+  "correct_with": 10
+ }
+}

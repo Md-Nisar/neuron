@@ -1386,6 +1386,32 @@ whether to keep it is the owner's choice.
 
 **Left:** the model still asks the data about names only the documents define (S06, S07).
 
+**DG-02.22, 2026-12-16:** one second try after a mistake.
+- When the validator refuses the engine's SQL for a mistake, or PostgreSQL refuses it while
+  planning (class 42, not 42501), the baseline engine is asked once more (engine version 4).
+- It is shown its own SQL and a sentence chosen by code. After the first measurement the owner
+  chose to name the fault: the column, table, function or type, only as the engine wrote it, and
+  never a column that a `*` may stand for. It is never shown a database message or a row.
+- No second try for:
+  - T4, or a verified query;
+  - a statement no question needs (a write, a system table, several statements);
+  - a timeout, a permission error or a data error.
+- The audit records `repaired_after`.
+
+**Measured** in one run per set, both arms from the same run:
+- EVAL-02 `heldout-1.json`, general sentences: 15 of 57 with and without
+  (`docs/releases/eval-02/dg-02.22-heldout-1-record.md`).
+- New frozen EVAL-03 `gateway-1.json`, named faults: 9 of 80 without and 10 of 80 with
+  (`docs/releases/eval-03/dg-02.22-gateway-1-record.md`).
+- The engine sent the same SQL again in 7 of 11 second tries.
+- Most refusals it met were `age()` and regular expressions, which the function list forbids.
+
+**Owner's choice pending:** keep or drop the second try.
+
+**Left:**
+- A model request that sat in an SSL read past the engine limit (seen twice).
+- Whether to allow an age and a numeric-text test (a security-rule change).
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its

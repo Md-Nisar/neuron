@@ -91,7 +91,9 @@ def test_a_statement_the_validator_refuses_for_a_mistake_is_tried_once_more() ->
     body, record = _ask(engine, executor)
     assert body["status"] == "ok"
     assert body["result"]["rows"] == [["EAST", 3]]
-    assert engine.told == [(WRONG, "the column `region` is not in the schema above")]
+    assert engine.told == [
+        (WRONG, "the column `region` is not in the schema above, or is ambiguous")
+    ]
     assert len(executor.calls) == 1
     assert (record.repaired_after, record.rejection) == ("validator:unknown_identifier", None)
 
@@ -151,7 +153,7 @@ def test_a_hidden_column_is_told_as_one_that_does_not_exist() -> None:
         _told(f"SELECT {name} FROM acme.complaints").replace(name, "X")  # noqa: S608 - a test
         for name in ("zip_code", "company_public_response", "no_such_column")
     }
-    assert told == {"the column `X` is not in the schema above"}
+    assert told == {"the column `X` is not in the schema above, or is ambiguous"}
 
 
 def test_a_name_the_engines_sql_does_not_hold_is_not_told() -> None:
@@ -190,6 +192,8 @@ def test_a_hidden_column_only_star_names_is_not_confirmed(sql: str) -> None:
         ("round", "SELECT *, round(1) FROM acme.complaints"),
         ("complaints", "SELECT * FROM acme.complaints"),
         ("zip_code", "WITH zip_code AS (SELECT 1) SELECT * FROM acme.complaints, zip_code AS z"),
+        ("zip_code", "SELECT *, z.zip_code FROM acme.complaints, (SELECT 1 AS zip_code) AS z"),
+        ("zip_code", "SELECT c.*, z.zip_code FROM acme.complaints c, (SELECT 1 AS zip_code) z"),
     ],
 )
 def test_a_hidden_column_named_like_a_type_function_or_table_is_not_confirmed(
@@ -203,6 +207,35 @@ def test_a_hidden_column_named_like_a_type_function_or_table_is_not_confirmed(
     for reason in (Rejection.FREE_TEXT_COLUMN, Rejection.PII_COLUMN):
         told = _mistake(Verdict(reason=reason, detail=hidden), CATALOG, sql)
         assert told == _MISTAKES[reason]
+
+
+@pytest.mark.parametrize(
+    "detail",
+    [
+        "Column 'zip_code' could not be resolved",
+        "Ambiguous column 'zip_code'",
+        "Ambiguous column: zip_code",
+    ],
+)
+def test_an_ambiguous_column_is_told_as_one_that_is_missing(detail: str) -> None:
+    """A hidden column in two joined tables is ambiguous to the validator: telling that apart
+    from a missing one would confirm it."""
+    from neuron_agent.data_gateway.ask import _mistake
+    from neuron_agent.data_gateway.validator import Verdict
+
+    sql = "SELECT zip_code FROM acme.complaints a JOIN acme.complaints b ON true"
+    told = _mistake(Verdict(reason=Rejection.UNKNOWN_IDENTIFIER, detail=detail), CATALOG, sql)
+    assert told == "the column `zip_code` is not in the schema above, or is ambiguous"
+
+
+def test_a_function_is_named_only_as_postgresql_spells_it() -> None:
+    """sqlglot parses `unnest` as `explode`: that word is not the engine's, so it is not told."""
+    from neuron_agent.data_gateway.ask import _mistake
+    from neuron_agent.data_gateway.validator import Verdict
+
+    reason = Rejection.FUNCTION_NOT_ALLOWED
+    told = _mistake(Verdict(reason=reason, detail="explode"), CATALOG, "SELECT unnest(ARRAY[1])")
+    assert told == _MISTAKES[reason]
 
 
 def test_under_mask_a_personal_column_is_told_it_may_only_be_counted() -> None:

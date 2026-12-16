@@ -116,8 +116,13 @@ _COUNTED_ONLY = "it uses a column marked personal data other than to count it"
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_$]{0,62}(?:\.[A-Za-z_][A-Za-z0-9_$]{0,62}){0,2}")
 _TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_ ]{0,40}")
 # sqlglot's words for a column it could not resolve: the name is the engine's own.
-_UNRESOLVED = re.compile(r"Column '([^']{1,63})' could not be resolved|Unknown column: (\S{1,63})")
-_COLUMN_SENT = "the column `{}` is not in the schema above"
+# An ambiguous column is told in the same words as a missing one: a hidden column in two of the
+# joined tables would otherwise be confirmed by its ambiguity.
+_UNRESOLVED = re.compile(
+    r"Column '([^']{1,63})' could not be resolved|Unknown column: (\S{1,63})"
+    r"|Ambiguous column '([^']{1,63})'|Ambiguous column: (\S{1,63})"
+)
+_COLUMN_SENT = "the column `{}` is not in the schema above, or is ambiguous"
 
 
 def _written(sql: str, kind: type[exp.Expr]) -> frozenset[str]:
@@ -129,12 +134,14 @@ def _written(sql: str, kind: type[exp.Expr]) -> frozenset[str]:
         statements = [s for s in sqlglot.parse(sql, read=DIALECT) if s is not None]
     except Exception:  # noqa: BLE001 - any surprise from the parser names nothing
         return frozenset()
+    if kind is exp.Column and any(
+        not isinstance(star.parent, exp.Count) for s in statements for star in s.find_all(exp.Star)
+    ):
+        return frozenset()  # `*` may stand for a hidden column of the very name written
     names: set[str] = set()
     for node in (n for statement in statements for n in statement.find_all(kind)):
-        if isinstance(node, exp.Anonymous):
-            names.add(node.name)
-        elif isinstance(node, exp.Func):
-            names.add(node.sql_name())
+        if isinstance(node, exp.Func):  # as PostgreSQL spells it, not sqlglot's own name
+            names.add(node.sql(dialect=DIALECT).split("(", 1)[0])
         elif isinstance(node, exp.DataType):
             names.add(node.sql(dialect=DIALECT))
         else:
@@ -161,7 +168,7 @@ def _mistake(verdict: Verdict, catalog: Catalog, sql: str) -> str | None:
     if reason is Rejection.PII_COLUMN and catalog.pii is PiiPolicy.MASK:
         return _COUNTED_ONLY  # the schema sent lists the column, marked so
     if reason is Rejection.UNKNOWN_IDENTIFIER and (found := _UNRESOLVED.search(detail)):
-        detail = found.group(1) or found.group(2)
+        detail = next(group for group in found.groups() if group)
     if reason in (Rejection.UNKNOWN_IDENTIFIER, Rejection.FREE_TEXT_COLUMN, Rejection.PII_COLUMN):
         if (name := _named(detail, sql, exp.Column)) is not None:
             return _COLUMN_SENT.format(name)

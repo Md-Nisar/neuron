@@ -33,7 +33,7 @@ from urllib.parse import urlsplit
 import psycopg
 import pytest
 from psycopg import sql
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from scripts import build_eval02, build_eval03
 from tests.evals.data_gateway_eval02 import label, report, without_repair
 from tests.evals.test_data_gateway_b8 import _Recording, _retrying
@@ -154,15 +154,23 @@ def test_eval02_on_bird_is_reported_with_intervals(
         role = source.roles["reader"]
         started = time.monotonic()
         record = Record(query_id=os.urandom(16).hex(), tool="ask")
-        reply = ask(
-            AskRequest(source_id=source.source_id, question=question, max_rows=50),
-            role=role,
-            source=source,
-            engine=engine,
-            executor=executor,
-            store=store,
-            record=record,
-        ).model_dump(mode="json", exclude_none=True)
+        try:
+            request = AskRequest(source_id=source.source_id, question=question, max_rows=50)
+        except ValidationError:  # over the contract's 1,000 characters: refused before `ask`
+            request = None
+        reply: dict[str, Any] = (
+            {"status": "error", "reason_code": "invalid_request"}
+            if request is None
+            else ask(
+                request,
+                role=role,
+                source=source,
+                engine=engine,
+                executor=executor,
+                store=store,
+                record=record,
+            ).model_dump(mode="json", exclude_none=True)
+        )
         explain = reply.get("explain") or {}
         unit = {
             "id": case["id"],

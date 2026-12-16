@@ -590,3 +590,24 @@ citation. Measured on a new frozen set: 7 of 12 on both sides, with fewer wasted
 (55 against 74). DG-02.18's forced query cost up to four refused gateway calls on each question
 the documents alone answered, and changed no answer
 (`docs/releases/data-gateway-e02/dg-02.21-combined-record.md`).
+
+*Addendum (2026-12-16, DG-02.22, owner's choice):* `ask` gives the engine one second try when
+the validator refuses its statement for a mistake (parse error, unknown or hidden name, function
+or cast not allowed, too many tables, table function, recursive CTE, whole row), or when
+PostgreSQL refuses it while planning (SQLSTATE class 42 except 42501).
+- **What the engine is told:** its own SQL and one sentence chosen by code. Never a database
+  message, a row, a stored value or a catalog name it did not write.
+- **When a name is told:** a column, table, function or type is named only when the engine's
+  SQL, parsed before anything is expanded, wrote it as an identifier of that kind. A function is
+  named as PostgreSQL spells it. A column is never named when the statement expands a `*`, which
+  could stand for a hidden column.
+- **What is unchanged:** a hidden column (personal under `deny`, free text) is told in the very
+  words of a missing one. An ambiguous column is told in those words too. The second statement goes through every check again, within the
+  request's one deadline.
+- **No second try for:** T4, an engine that sees rows, or a verified query. Nor after a
+  rejection no question needs (forbidden node, system schema, not a read query, several
+  statements, too long), a timeout, `busy`, 42501 or a data error.
+- **Audit:** the new column `repaired_after` records why the second try was made.
+- **Measured:** no change on EVAL-02's held-out set 1 (15 of 57), and 9 to 10 of 80 on EVAL-03's
+  gateway set 1. The engine resubmitted the same SQL in 7 of 11 second tries
+  (`docs/releases/eval-03/dg-02.22-gateway-1-record.md`).
