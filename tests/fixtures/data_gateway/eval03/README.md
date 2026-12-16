@@ -44,3 +44,15 @@ Data Gateway source. A correct answer needs both.
 - **Frozen:** the hashes of `cases.json`, `sources.json` and both models are in
   `tests/evals/data_gateway_eval03.py`, committed before any run. The set must not be used to
   tune the agent or the gateway.
+
+## Gateway set 1 (DG-02.22)
+
+`gateway-1.json` is for the Data Gateway alone, in EVAL-02's form: each question asked of `ask`
+with BIRD's evidence appended, scored by its rows (`scripts/build_eval03.py gateway`). It holds
+every other question on the two databases whose gold query returns 1 to 50 rows: 56 on
+`thrombosis_prediction` and 24 on `financial`, none of them in `cases.json` or
+`heldout-1.json`. Its audit read each question against its gold SQL and kept all 80; one key
+(453, a diagnosis) holds a stored control character, as the data does.
+
+- **Frozen:** `gateway-1.json` has SHA-256
+  `b541336a3f9df4d011ba03c39b538e7f93e918c50f2d4257ffd545f063d0f078`, committed before any run.

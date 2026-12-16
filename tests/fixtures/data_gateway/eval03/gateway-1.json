@@ -1,0 +1,1914 @@
+{
+ "version": "eval03-gateway-1",
+ "licence": "CC BY-SA 4.0",
+ "source": "huggingface.co/datasets/birdsql/bird_mini_dev@5b256b5a9c17478f06ed6912612e9a14d17065c8",
+ "cases": [
+  {
+   "id": "eval03-g1-001",
+   "bird_question_id": 383,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Across laboratory records with PLT > 400 for female patients whose patient profile lists an SLE diagnosis, what is the average ALB value rounded to four decimal places?",
+   "evidence": "",
+   "difficulty": "moderate",
+   "gold_sql": "SELECT ROUND(CAST(AVG(CAST(l.alb AS DECIMAL(10, 4))) AS DECIMAL), 4) FROM patient AS p JOIN laboratory AS l ON l.id = p.id WHERE l.plt > 400 AND (CAST((',' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(p.diagnosis, ''), CHR(13), ','), CHR(10), ','), CHR(29), ','), CHR(11), ','), '  ', ','), ' ', '') || ',') AS TEXT) LIKE '%,SLE,%' OR CAST((',' || REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(p.diagnosis, ''), CHR(13), ','), CHR(10), ','), CHR(29), ','), CHR(11), ','), '  ', ','), ' ', '') || ',') AS TEXT) LIKE '%,SLE(%') AND p.sex = 'F'",
+   "expected": [
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-002",
+   "bird_question_id": 384,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "How many distinct patients with a triglyceride result of at least 200 were older than 50 on 2026-10-09?",
+   "evidence": "",
+   "difficulty": "moderate",
+   "gold_sql": "SELECT COUNT(*) FROM patient AS p WHERE p.birthday < '1976-10-09' AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.tg >= 200)",
+   "expected": [
+    [
+     107
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-003",
+   "bird_question_id": 385,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "List patient IDs, sex, and completed age on 2026-10-09 for patients with at least one laboratory record showing glucose at least 180 and total cholesterol below 250.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.id, p.sex, (CAST(SUBSTRING(CAST(CAST('2026-10-09' AS CHAR(10)) AS TEXT) FROM 1 FOR 4) AS DECIMAL(4, 0)) - CAST(SUBSTRING(CAST(CAST(p.birthday AS CHAR(10)) AS TEXT) FROM 1 FOR 4) AS DECIMAL(4, 0)) - CASE WHEN SUBSTRING(CAST(CAST('2026-10-09' AS CHAR(10)) AS TEXT) FROM 6 FOR 5) < SUBSTRING(CAST(CAST(p.birthday AS CHAR(10)) AS TEXT) FROM 6 FOR 5) THEN 1 ELSE 0 END) AS age FROM patient AS p WHERE NOT p.birthday IS NULL AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.glu >= 180 AND l.\"T-CHO\" < 250) ORDER BY p.id NULLS FIRST",
+   "expected": [
+    [
+     57266,
+     "M",
+     103
+    ],
+    [
+     2371753,
+     "F",
+     93
+    ],
+    [
+     3354706,
+     "F",
+     89
+    ],
+    [
+     4432946,
+     "M",
+     66
+    ],
+    [
+     4466420,
+     "F",
+     96
+    ],
+    [
+     4466840,
+     "F",
+     73
+    ],
+    [
+     4791049,
+     "F",
+     87
+    ],
+    [
+     4792459,
+     "M",
+     95
+    ],
+    [
+     5065022,
+     "F",
+     54
+    ],
+    [
+     5093771,
+     "F",
+     61
+    ],
+    [
+     5126587,
+     "F",
+     62
+    ],
+    [
+     5405581,
+     "F",
+     70
+    ],
+    [
+     5446559,
+     "F",
+     95
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-004",
+   "bird_question_id": 386,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "List the IDs and completed ages on 2026-10-09 of patients with at least two laboratory results having hematocrit of 52 or higher.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.id, (CAST(SUBSTRING(CAST(CAST('2026-10-09' AS CHAR(10)) AS TEXT) FROM 1 FOR 4) AS DECIMAL(4, 0)) - CAST(SUBSTRING(CAST(CAST(p.birthday AS CHAR(10)) AS TEXT) FROM 1 FOR 4) AS DECIMAL(4, 0)) - CASE WHEN SUBSTRING(CAST(CAST('2026-10-09' AS CHAR(10)) AS TEXT) FROM 6 FOR 5) < SUBSTRING(CAST(CAST(p.birthday AS CHAR(10)) AS TEXT) FROM 6 FOR 5) THEN 1 ELSE 0 END) AS age FROM patient AS p JOIN (SELECT id FROM laboratory WHERE hct >= 52 GROUP BY id HAVING COUNT(*) >= 2) AS qualified ON qualified.id = p.id WHERE NOT p.birthday IS NULL ORDER BY p.id NULLS FIRST",
+   "expected": [
+    [
+     2307640,
+     73
+    ],
+    [
+     3182521,
+     73
+    ],
+    [
+     4007151,
+     58
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-005",
+   "bird_question_id": 391,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among the lab tests with the strongest anti-ribonuclear protein result (i.e., the highest result value), find the highest total bilirubin level and give me that test's total bilirubin level, the date of the lab test, the patient's ID, sex, and birthday. If several of those tests share the highest total bilirubin level, list each of them, one row per test.",
+   "evidence": "Anti-ribonuclear protein refers to the anti-RNP antibody lab test; total bilirubin refers to the total serum bilirubin lab test (a liver marker).",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t2.\"T-BIL\", t2.date, t1.id, t1.sex, t1.birthday FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = (SELECT MAX(CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM laboratory) AND t2.\"T-BIL\" = (SELECT MAX(\"T-BIL\") FROM laboratory WHERE CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = (SELECT MAX(CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM laboratory))",
+   "expected": [
+    [
+     0.4,
+     "1989-07-18",
+     1650222,
+     "F",
+     "1947-03-17"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-006",
+   "bird_question_id": 395,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "As part of the data-completeness review, I'd like to know how much laboratory follow-up our never-examined patients actually have, split by sex. Could you give me, for each sex (F and M), the average number of laboratory test dates recorded for the patients of that sex who have no examination record at all? Please cover the whole registry, all years, and round the averages to two decimal places. Nothing else needed beyond the two averages.",
+   "evidence": "F denotes a female patient and M denotes a male patient. A laboratory test date is a date on which laboratory tests were recorded for a patient.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.sex, ROUND(CAST(AVG(COALESCE(c.n_dates, 0)) AS DECIMAL), 2) AS avg_lab_test_dates FROM patient AS p LEFT JOIN (SELECT id, COUNT(*) AS n_dates FROM laboratory GROUP BY id) AS c ON c.id = p.id WHERE p.sex IN ('F', 'M') AND NOT EXISTS(SELECT 1 FROM examination WHERE examination.id = p.id) GROUP BY p.sex",
+   "expected": [
+    [
+     "M",
+     12.56
+    ],
+    [
+     "F",
+     11.13
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-007",
+   "bird_question_id": 396,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing autoimmune antibody profiles in our thrombosis registry. Among the female patients who were admitted to the hospital as inpatients, I need to find the laboratory test record with the highest anti-DNA antibody level, for a case review. Please give me the patient ID, the laboratory test date of that record, and the anti-DNA antibody level reported in it - nothing else. Order the results by patient ID, and if several lab test records share the highest level, list each of them.",
+   "evidence": "Anti-DNA antibody level means the anti-DNA test result recorded in the laboratory tests.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.id, l.date, l.dna AS anti_dna FROM patient AS p JOIN laboratory AS l ON l.id = p.id WHERE p.sex = 'F' AND p.admission = '+' AND NOT l.dna IS NULL AND CASE WHEN (l.dna) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.dna) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = (SELECT MAX(CASE WHEN (l2.dna) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l2.dna) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM laboratory AS l2 JOIN patient AS p2 ON p2.id = l2.id WHERE p2.sex = 'F' AND p2.admission = '+' AND NOT l2.dna IS NULL) ORDER BY p.id NULLS FIRST",
+   "expected": [
+    [
+     2933261,
+     "1988-04-25",
+     "185"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-008",
+   "bird_question_id": 397,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among patients who have ever had an anti-ribonuclear protein (anti-RNP) antibody result above 16 on any laboratory reading, whenever it was taken, how many were admitted to the hospital and how many were followed at the outpatient clinic? Please give one row per care setting, using '+' for admitted to the hospital and '-' for followed at the outpatient clinic, showing the number of such patients in each setting.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.admission AS care_setting, COUNT(DISTINCT p.id) AS patients FROM patient AS p WHERE p.admission IN ('+', '-') AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 16) GROUP BY p.admission ORDER BY p.admission COLLATE \"C\" NULLS FIRST",
+   "expected": [
+    [
+     "+",
+     7
+    ],
+    [
+     "-",
+     4
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-009",
+   "bird_question_id": 399,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For the patients followed at our thrombosis unit's outpatient clinic, what is the highest anti-ribonuclear protein value on record? I just need that single highest value for my review.",
+   "evidence": "Anti-ribonuclear protein (anti-RNP) is a blood antibody test result recorded for patients.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT MAX(CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) AS highest_anti_ribonuclear_protein_value FROM laboratory AS l INNER JOIN patient AS p ON p.id = l.id WHERE p.admission = '-'",
+   "expected": [
+    [
+     256
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-010",
+   "bird_question_id": 401,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm writing a report section on abnormal total protein in female SLE patients and need one summary figure. Among the laboratory records of female patients diagnosed with systemic lupus erythematosus at an examination visit, where total protein is above the normal bound of 8.5, what is the average deviation of total protein from that bound across all qualifying records, rounded to three decimal places? A few points: an examination visit counts as an SLE diagnosis when systemic lupus erythematosus is among the diseases that visit's diagnosis lists, whether it's the only one or appears alongside others; the normal bound is 8.5, and a record counts as above the bound only when its TP is greater than 8.5; a record's deviation is its TP minus 8.5; and the average should cover all qualifying laboratory records across all dates.",
+   "evidence": "SLE: systemic lupus erythematosus.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(l.tp - 8.5) AS DECIMAL), 3) AS avg_tp_deviation FROM patient AS p INNER JOIN laboratory AS l ON l.id = p.id WHERE p.sex = 'F' AND l.tp > 8.5 AND p.id IN (SELECT id FROM examination WHERE CAST(diagnosis AS TEXT) LIKE '%SLE%')",
+   "expected": [
+    [
+     0.156
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-011",
+   "bird_question_id": 402,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "What percentage of patients in the registry with a diagnosis of psoriatic arthritis were born in 1960 or later? Please give a single percentage rounded to one decimal place.",
+   "evidence": "Psoriatic arthritis is a rheumatologic diagnosis recorded for patients in the registry.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(CASE WHEN (SUM(CASE WHEN EXTRACT(YEAR FROM CAST(birthday AS TIMESTAMP)) >= '1960' THEN 1 ELSE 0 END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUM(CASE WHEN EXTRACT(YEAR FROM CAST(birthday AS TIMESTAMP)) >= '1960' THEN 1 ELSE 0 END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(COUNT(*), 0) AS DECIMAL), 1) AS percentage FROM patient WHERE LOWER(TRIM(CAST(diagnosis AS TEXT))) = 'psoriatic arthritis'",
+   "expected": [
+    [
+     50
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-012",
+   "bird_question_id": 403,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm putting together a demographic summary of our low-albumin patients. Could you tell me how many patients with an albumin measurement below 3.5 are female and how many are male? I'd like one row per sex group showing the sex (F or M) and the number of patients in that group.",
+   "evidence": "F stands for female and M stands for male.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t1.sex AS sex, COUNT(DISTINCT t1.id) AS patient_count FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t2.alb < 3.5 AND t1.sex IN ('F', 'M') GROUP BY t1.sex ORDER BY t1.sex NULLS FIRST",
+   "expected": [
+    [
+     "F",
+     64
+    ],
+    [
+     "M",
+     14
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-013",
+   "bird_question_id": 404,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm preparing a department audit on how often anti-ribonuclear protein testing comes back clearly elevated among the women in the thrombosis cohort. Among the women in the cohort, what percentage of those with an available anti-ribonuclear protein test result had a clearly elevated result? Please give me the percentage rounded to two decimal places on the 0-100 scale. Note: elevated means a titer strictly above 1:64. Patients never tested for anti-ribonuclear protein should be excluded from both the numerator and the denominator, while a negative reading counts as an available result and is never elevated.",
+   "evidence": "Anti-ribonuclear protein is a serology test reported as a titer reading; a negative reading is a result of zero titer.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(CASE WHEN (SUM(CASE WHEN EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 64) THEN 1 ELSE 0 END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUM(CASE WHEN EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 64) THEN 1 ELSE 0 END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(COUNT(*), 0) AS DECIMAL), 2) AS pct FROM patient AS p WHERE p.sex = 'F' AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND NOT l.rnp IS NULL)",
+   "expected": [
+    [
+     5.49
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-014",
+   "bird_question_id": 405,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "What was the average age of the register's patients in 1999, considering all patients who ever had marked or worse proteinuria on a lab test? Age in 1999 means 1999 minus the patient's year of birth. Marked or worse proteinuria means grade 3 or 4 on the original scale, or 300, 1000 or above on the scale used since 1987; traces and grades 1 and 2 don't count. I just need the one average number, in years.",
+   "evidence": "U-PRO = proteinuria result of a laboratory test; TR = traces of proteinuria.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT AVG(CAST('1999' - CASE WHEN (EXTRACT(YEAR FROM CAST(birthday AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(birthday AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS DOUBLE PRECISION)) AS average_age FROM patient WHERE id IN (SELECT id FROM laboratory WHERE \"U-PRO\" IN ('3', '4') OR CASE WHEN (REPLACE(\"U-PRO\", '>=', '')) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((REPLACE(\"U-PRO\", '>=', '')) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 300)",
+   "expected": [
+    [
+     42.4091
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-015",
+   "bird_question_id": 406,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm looking at patients whose anti-ribonuclear protein antibody measurement came out higher than 32. Of those patients, how many were women and how many were men? Note that 'higher than 32' means strictly above 32, not equal to it, and a patient qualifies if any of their laboratory measurements exceeded 32.",
+   "evidence": "A woman means a patient recorded as F, and a man means a patient recorded as M.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT CASE WHEN t1.sex = 'F' THEN t1.id END) AS women, COUNT(DISTINCT CASE WHEN t1.sex = 'M' THEN t1.id END) AS men FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 32",
+   "expected": [
+    [
+     12,
+     0
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-016",
+   "bird_question_id": 407,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm studying how early in life a patient in the thrombosis cohort can show a high anti-ribonuclear protein (RNP) reading. Please tell me the youngest age, in whole years, at which a patient had a laboratory test showing an anti-RNP result of at least 64. Age in whole years means the year of the test minus the year of birth. If several patients or tests share that youngest age, report that age once. I just need that single youngest age value, nothing else.",
+   "evidence": "Anti-ribonuclear protein (RNP): an antibody measured in the laboratory panel, reported as a titer number or as negative.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT MIN(EXTRACT(YEAR FROM CAST(t2.date AS TIMESTAMP)) - EXTRACT(YEAR FROM CAST(t1.birthday AS TIMESTAMP))) AS youngest_age FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 64",
+   "expected": [
+    [
+     18
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-017",
+   "bird_question_id": 408,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For the patients in the registry with a diagnosis of psoriatic arthritis, I'd like to know: (1) the total number of laboratory tests recorded for these patients, counting tests from all dates, and (2) how many of these patients have no laboratory tests recorded at all (i.e., patients with no laboratory record count as having no laboratory tests).",
+   "evidence": "Psoriatic arthritis: a rheumatic disease diagnosis.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(l.id) AS total_tests, SUM(CASE WHEN l.id IS NULL THEN 1 ELSE 0 END) AS no_test_patients FROM patient AS p LEFT JOIN laboratory AS l ON l.id = p.id WHERE LOWER(p.diagnosis) = 'psoriatic arthritis'",
+   "expected": [
+    [
+     56,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-018",
+   "bird_question_id": 409,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For our annual report, I need the count of patients in the thrombosis cohort who showed thrombosis at any examination performed between 01/01/1997 and 12/31/1997, inclusive. Please give me just that number of patients.",
+   "evidence": "Thrombosis refers to the formation of blood clots, recorded at each examination as a graded finding.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT id) AS patient_count FROM examination WHERE \"Examination Date\" BETWEEN '1997-01-01' AND '1997-12-31' AND thrombosis > 0",
+   "expected": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-019",
+   "bird_question_id": 410,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm putting together a monitoring checklist for SLE patients. Among the thrombotic episodes recorded for patients diagnosed with SLE, which single symptom appears most frequently? I just need the symptom name back. Please count all recorded episodes with no date restriction. If two symptoms are equally frequent, give the one that comes first alphabetically. Note that a patient counts as having SLE only if their own diagnosis record names SLE among their diseases.",
+   "evidence": "SLE: systemic lupus erythematosus, an autoimmune disease. Thrombotic episode: an episode in which the patient experienced thrombosis.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH episodes AS (SELECT e.symptoms FROM examination AS e JOIN patient AS p ON e.id = p.id WHERE POSITION('SLE' IN p.diagnosis) > 0 AND e.thrombosis > 0) SELECT symptoms FROM episodes GROUP BY symptoms HAVING COUNT(*) = (SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM episodes GROUP BY symptoms) AS __photo_derived_1) ORDER BY symptoms NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "CNS lupus"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-020",
+   "bird_question_id": 411,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "In our autoimmune disease cohort, what percentage of thrombosis patients were diagnosed with SLE at the examination visit? I need the percentage on a 0-100 scale, rounded to two decimal places. Please use the diagnosis recorded at the examination visit, not the diagnosis on the patient's overall file. This is for a write-up on which diagnoses accompany thrombotic events in this cohort.",
+   "evidence": "SLE: systemic lupus erythematosus, an autoimmune disease; thrombosis: formation of a blood clot within a blood vessel",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(CASE WHEN (COUNT(DISTINCT CASE WHEN CAST(diagnosis AS TEXT) LIKE '%SLE%' THEN id END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((COUNT(DISTINCT CASE WHEN CAST(diagnosis AS TEXT) LIKE '%SLE%' THEN id END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(COUNT(DISTINCT id), 0) AS DECIMAL), 2) AS percentage FROM examination WHERE thrombosis > 0",
+   "expected": [
+    [
+     57.14
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-021",
+   "bird_question_id": 412,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For the thrombosis cohort, I need to describe how long admitted patients typically wait from their first hospital visit until their first examination. Please give me the average delay in days across admitted patients, based on each patient's own first visit and first examination, rounded to the nearest whole number. A patient counts as admitted whenever her admission entry carries a plus sign, regardless of anything else in that entry.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(gap) AS DECIMAL), 0) AS average_days FROM (SELECT t1.id, MIN((EXTRACT(EPOCH FROM CAST(t3.\"Examination Date\" AS TIMESTAMP)) / 86400.0)) - (EXTRACT(EPOCH FROM CAST(t1.\"First Date\" AS TIMESTAMP)) / 86400.0) AS gap FROM patient AS t1 INNER JOIN examination AS t3 ON t1.id = t3.id WHERE CAST(t1.admission AS TEXT) LIKE '%+%' GROUP BY t1.id) AS __photo_derived_1",
+   "expected": [
+    [
+     1616
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-022",
+   "bird_question_id": 414,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing thrombosis ward patients and need a chart-review list. Can you give me, for every patient who had a single lab visit where the panel showed both an LDH result strictly between 600 and 800 and urine protein of 300 mg/dL or more, the patient ID and their completed age in years as of 2026-10-09? If any one visit's panel shows both findings, that patient qualifies. Please note that a proteinuria result reported as \"at least\" a level counts at that stated level (e.g., \"at least 300\" counts as 300 mg/dL or more), and a plain number is in mg/dL. Nothing else needed, just patient ID and completed age.",
+   "evidence": "Proteinuria result codes: '-' means negative, 'TR' means trace.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.id, CASE WHEN (SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN (SUBSTRING(CAST(CAST(p.birthday AS CHAR(10)) AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(CAST(p.birthday AS CHAR(10)) AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 6 FOR 5) < SUBSTRING(CAST(CAST(p.birthday AS CHAR(10)) AS TEXT) FROM 6 FOR 5) THEN 1 ELSE 0 END AS age FROM patient AS p WHERE NOT p.birthday IS NULL AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.ldh > 600 AND l.ldh < 800 AND CASE WHEN (REPLACE(REPLACE(CAST(l.\"U-PRO\" AS TEXT), '>', ''), '=', '')) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((REPLACE(REPLACE(CAST(l.\"U-PRO\" AS TEXT), '>', ''), '=', '')) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 300) ORDER BY p.id NULLS FIRST",
+   "expected": [
+    [
+     3182521,
+     73
+    ],
+    [
+     4425292,
+     71
+    ],
+    [
+     4632548,
+     99
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-023",
+   "bird_question_id": 418,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among patients whose first visit to the hospital was in 1991, which patients mounted the strongest anti-ribonuclear protein (RNP) response? Please give me the patient ID and anti-RNP level for every patient tied at the highest recorded level. Only consider patients for whom a level was actually recorded.",
+   "evidence": "anti-ribonuclear protein (RNP): an antibody titer; a higher titer means a higher level.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT DISTINCT t1.id, t2.rnp FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE EXTRACT(YEAR FROM CAST(t1.\"First Date\" AS TIMESTAMP)) = '1991' AND NOT t2.rnp IS NULL AND CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = (SELECT MAX(CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM patient AS p INNER JOIN laboratory AS l ON p.id = l.id WHERE EXTRACT(YEAR FROM CAST(p.\"First Date\" AS TIMESTAMP)) = '1991' AND NOT l.rnp IS NULL)",
+   "expected": [
+    [
+     912147,
+     "256"
+    ],
+    [
+     4632548,
+     "256"
+    ],
+    [
+     4649885,
+     "256"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-024",
+   "bird_question_id": 419,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing the 1991 lab records of the thrombosis cohort, checking whether heavy proteinuria went hand in hand with lower hematocrit that year, as a sign of anemia in kidney involvement. Among the laboratory tests done in 1991 that reported proteinuria of at least 300 mg/dL, what was the average hematocrit value? Please note: proteinuria levels are measured in mg/dL; a proteinuria result reported only as a lower bound that the reading reached or exceeded still counts as being at least that level; a trace result is below 30 mg/dL; and tests without a hematocrit reading should be left out of the average.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(hct) AS DECIMAL), 2) AS average_hematocrit FROM laboratory WHERE EXTRACT(YEAR FROM CAST(date AS TIMESTAMP)) = '1991' AND CASE WHEN (REPLACE(\"U-PRO\", '>=', '')) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((REPLACE(\"U-PRO\", '>=', '')) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 300",
+   "expected": [
+    [
+     41.6
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-025",
+   "bird_question_id": 421,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "How many patients in our thrombosis ward are followed at the outpatient clinic (rather than admitted) with a normal Rheumatoid Factor and no positive measure of degree of coagulation? Please give me a single number. For context: a normal Rheumatoid Factor is '-' or '+-', a positive measure of degree of coagulation is '+' on any of the coagulation measures (KCT, RVVT, LAC), and an outpatient-clinic patient is one with Admission = '-'. If a patient has no recorded coagulation measure, count them as having no positive measure.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.id) AS patient_count FROM patient AS t1 WHERE t1.admission = '-' AND t1.id IN (SELECT id FROM laboratory WHERE ra IN ('-', '+-')) AND NOT EXISTS(SELECT 1 FROM examination AS e WHERE e.id = t1.id AND (e.kct = '+' OR e.rvvt = '+' OR e.lac = '+'))",
+   "expected": [
+    [
+     128
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-026",
+   "bird_question_id": 424,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For a study of laboratory test patterns, I need to size a cohort. How many female patients have at least one anti-DNA antibody level below 8 (the upper bound of the normal range)? Any laboratory visit of the patient qualifies; there is no time scope. I just need that single count back.",
+   "evidence": "anti-DNA level: the anti-DNA antibody concentration measured in the laboratory tests",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.id) AS patient_count FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t1.sex = 'F' AND CASE WHEN (t2.dna) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.dna) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END < 8",
+   "expected": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-027",
+   "bird_question_id": 426,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among patients in the thrombosis prediction database whose creatinine level is normal (below 1.5), what is the highest anti-RNP antibody level recorded? Please return just that single number; if several measurements tie for the highest, the tied value is the answer.",
+   "evidence": "Anti-RNP antibody = anti-ribonuclear protein antibody, measured by the laboratory panel.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT MAX(CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) AS max_rnp_level FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t2.cre < 1.5",
+   "expected": [
+    [
+     256
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-028",
+   "bird_question_id": 428,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among the laboratory tests whose AST glutamic oxaloacetic transaminase (GOT) index was above the normal range (60 or higher), I want to find the test with the highest anti-ribonuclear protein reading. Please give me the patient's identification, the date of the laboratory test, and the anti-ribonuclear protein reading for that test. If several tests tie for the highest anti-ribonuclear protein reading, list every one of them. The date should be the date the laboratory test was performed.",
+   "evidence": "AST glutamic oxaloacetic transaminase (GOT) index: a liver enzyme measurement; values of 60 or higher are considered above the normal range.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT id, date, rnp FROM laboratory WHERE got >= 60 AND CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = (SELECT MAX(CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM laboratory WHERE got >= 60)",
+   "expected": [
+    [
+     1650222,
+     "1989-07-18",
+     "256"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-029",
+   "bird_question_id": 432,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For an audit, I need the number of admitted female patients born between 1945 and 1989 (inclusive) who have an ANA examination where the observed pattern is exactly P, with no other pattern alongside it. Please return just that single count.",
+   "evidence": "ANA pattern: the pattern observed in the ANA examination, e.g. 'P' or 'P,S'; the admission mark starting with a plus indicates the patient was admitted.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.id) FROM patient AS t1 INNER JOIN examination AS t2 ON t1.id = t2.id WHERE CAST(t1.admission AS TEXT) LIKE '+%' AND t1.sex = 'F' AND EXTRACT(YEAR FROM CAST(t1.birthday AS TIMESTAMP)) BETWEEN '1945' AND '1989' AND t2.\"ANA Pattern\" = 'P'",
+   "expected": [
+    [
+     5
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-030",
+   "bird_question_id": 433,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm screening outpatient clinic patients with anemia for rheumatologic autoimmunity. Among patients who were followed as outpatients (rather than admitted to the hospital) and who ever had a hemoglobin value below 10 on any lab test, who showed the strongest anti-ribonuclear protein antibody response? Please return, for every patient whose anti-ribonuclear protein antibody level reached the highest point ever recorded on their lab tests (list all of them if several share that highest level): the patient ID, the patient's sex, and that highest-ever recorded anti-ribonuclear protein antibody level. Nothing else.",
+   "evidence": "Anti-ribonuclear protein refers to the antibody measured in the laboratory tests (anti-RNP).",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.id, p.sex, MAX(CASE WHEN (r.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((r.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) AS highest_level FROM patient AS p JOIN laboratory AS r ON r.id = p.id WHERE p.admission = '-' AND EXISTS(SELECT 1 FROM laboratory AS h WHERE h.id = p.id AND h.hgb < 10) GROUP BY p.id, p.sex HAVING MAX(CASE WHEN (r.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((r.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) = (SELECT MAX(CASE WHEN (r2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((r2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) FROM patient AS p2 JOIN laboratory AS r2 ON r2.id = p2.id WHERE p2.admission = '-' AND EXISTS(SELECT 1 FROM laboratory AS h2 WHERE h2.id = p2.id AND h2.hgb < 10))",
+   "expected": [
+    [
+     4915498,
+     "F",
+     256
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-031",
+   "bird_question_id": 434,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among the patients in the thrombosis prediction data, how many have a first laboratory record showing both a normal glutamic oxaloacetic transaminase (GOT) level and an elevated anti-ribonuclear protein (RNP) concentration? By normal GOT I mean a value below 60, and by elevated RNP I mean a value above 10. By first laboratory record I mean the one with the earliest laboratory test date for that patient. I need just a single count of these patients.",
+   "evidence": "GOT stands for glutamic oxaloacetic transaminase (also known as aspartate aminotransferase, AST); RNP stands for anti-ribonuclear protein.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT l.id) FROM laboratory AS l WHERE l.date = (SELECT MIN(date) FROM laboratory WHERE id = l.id) AND l.got < 60 AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 10",
+   "expected": [
+    [
+     6
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-032",
+   "bird_question_id": 436,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm screening the thrombosis cohort for a follow-up panel. Can you give me the patient ids of outpatients (patients followed at the outpatient clinic rather than admitted) whose creatinine phosphokinase is in the normal range (below 250) but whose anti-ribonuclear protein antibody level is above 4 (strictly greater than 4)? Please note that an anti-ribonuclear protein result reported as negative means no antibody was detected. I just need the patient ids, nothing else.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT DISTINCT t1.id FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t2.cpk < 250 AND t1.admission = '-' AND CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 4",
+   "expected": [
+    [
+     4018722
+    ],
+    [
+     5400270
+    ],
+    [
+     4915498
+    ],
+    [
+     4398703
+    ],
+    [
+     5122312
+    ],
+    [
+     3175008
+    ],
+    [
+     2320830
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-033",
+   "bird_question_id": 437,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'd like to know how many patients in the cohort have a positive anti-ribonuclear protein (RNP) result but no thrombosis. A positive RNP result means the anti-ribonuclear protein level is above 0, and no thrombosis means the thrombosis degree is 0. Please return just the number of such patients.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.id) FROM examination AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 0 AND t1.thrombosis = 0",
+   "expected": [
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-034",
+   "bird_question_id": 438,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing patients with an elevated anti-ribonuclear protein result. Among patients who ever had an anti-ribonuclear protein result of 16 or higher, I want to follow up the three whose liver enzymes stayed in the normal range. The normal range for GPT is below 60. For each patient, take their highest GPT value among their laboratory tests that fall in the normal range. Rank patients from that highest value down; if two patients share the same value, the one with the smaller patient ID comes first. Please return exactly three patients, one row per patient, with only each patient's Birthday.",
+   "evidence": "GPT stands for glutamic pyruvic transaminase, a liver enzyme; anti-ribonuclear protein is an autoantibody measured in laboratory tests.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t1.birthday FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t2.gpt < 60 AND t1.id IN (SELECT id FROM laboratory WHERE CASE WHEN (rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 16) GROUP BY t1.id ORDER BY MAX(t2.gpt) DESC NULLS LAST, t1.id ASC NULLS FIRST LIMIT 3",
+   "expected": [
+    [
+     "1949-05-11"
+    ],
+    [
+     "1958-10-23"
+    ],
+    [
+     "1963-12-13"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-035",
+   "bird_question_id": 439,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm trying to size a subgroup in the thrombosis cohort: how many female patients had a normal prothrombin time (below 14 seconds) along with an elevated anti-ribonuclear protein level (16 or higher)? Please use the prothrombin time and anti-ribonuclear protein level from the same laboratory record for each patient. I just need the count of such female patients.",
+   "evidence": "Normal prothrombin time: below 14 seconds. Elevated anti-ribonuclear protein: a measured level of 16 or higher.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.id) AS patient_count FROM patient AS t1 INNER JOIN laboratory AS t2 ON t1.id = t2.id WHERE t1.sex = 'F' AND t2.pt < 14 AND CASE WHEN (t2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((t2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 16",
+   "expected": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-036",
+   "bird_question_id": 440,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among inpatients (admission marked '+'), find the laboratory anti-DNA antibody test with the highest recorded level, and report the patient's age in completed years at that test date and the patient's diagnosis. If several tests share the highest level, use the one with the earliest test date.",
+   "evidence": "An inpatient is a patient admitted to the hospital: the Admission record is marked '+' (a '-' marks an outpatient followed at the clinic). Age in completed years means the age at the last birthday reached on or before the test date. The anti-DNA antibody level is a laboratory reading reported alongside the other antibody tests.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH cand AS (SELECT p.diagnosis, CASE WHEN (EXTRACT(YEAR FROM CAST(l.date AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(l.date AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN (EXTRACT(YEAR FROM CAST(p.birthday AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(p.birthday AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN SUBSTRING(CAST(l.date AS TEXT) FROM 6 FOR 5) < SUBSTRING(CAST(p.birthday AS TEXT) FROM 6 FOR 5) THEN 1 ELSE 0 END AS age, CASE WHEN (l.dna) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.dna) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END AS level, l.date AS test_date FROM patient AS p JOIN laboratory AS l ON p.id = l.id WHERE NOT l.dna IS NULL AND NOT p.birthday IS NULL AND p.admission = '+') SELECT age, diagnosis FROM cand WHERE level = (SELECT MAX(level) FROM cand) ORDER BY test_date NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     20,
+     "SLE"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-037",
+   "bird_question_id": 441,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I need to find lupus patients with liver lab abnormalities. Can you give me the ID and sex of every patient who has at least one total bilirubin (T-BIL) result at or above the upper normal limit of 1.2 mg/dL, and who has a confirmed diagnosis of systemic lupus erythematosus (SLE)? SLE counts if it's among the patient's confirmed diagnoses, even when other diseases are diagnosed or suspected alongside it, but a suspected SLE alone doesn't count. The diagnosis should be the patient's overall diagnosis, not something noted at a single examination. Please order results by sex, then patient ID, and return only the ID and sex.",
+   "evidence": "T-BIL: total bilirubin; SLE: systemic lupus erythematosus; susp.: suspected, not a confirmed diagnosis",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.id, p.sex FROM patient AS p WHERE p.id IN (SELECT id FROM laboratory WHERE \"T-BIL\" >= 1.2) AND POSITION(',' || 'SLE' || ',' IN ',' || REPLACE(p.diagnosis, ' ', '') || ',') > 0 ORDER BY p.sex NULLS FIRST, p.id NULLS FIRST",
+   "expected": [
+    [
+     250391,
+     "F"
+    ],
+    [
+     1673252,
+     "F"
+    ],
+    [
+     2308236,
+     "F"
+    ],
+    [
+     2315140,
+     "F"
+    ],
+    [
+     2343945,
+     "F"
+    ],
+    [
+     2370675,
+     "F"
+    ],
+    [
+     2931207,
+     "F"
+    ],
+    [
+     2956679,
+     "F"
+    ],
+    [
+     3310582,
+     "F"
+    ],
+    [
+     4610872,
+     "F"
+    ],
+    [
+     2307640,
+     "M"
+    ],
+    [
+     3299630,
+     "M"
+    ],
+    [
+     3561498,
+     "M"
+    ],
+    [
+     5117723,
+     "M"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-038",
+   "bird_question_id": 442,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing how often older female patients show elevated anti-RNP antibody results, split by whether they were admitted to the hospital or followed at the outpatient clinic. For female patients aged at least 50 as of 2026-10-09, please give me a two-row breakdown by care setting (admitted to the hospital vs. followed at the outpatient clinic), showing for each setting how many patients had at least one anti-RNP laboratory result of at least 4, and how many had no such result. A patient's admission marker of '+' counts as admitted to the hospital and '-' counts as followed at the outpatient clinic; patients with any other admission marker are out of scope. Order the two rows alphabetically by care setting.",
+   "evidence": "anti-RNP: anti-ribonuclear protein antibody, measured in laboratory results; admission marker: the patient's recorded admission sign.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT CASE WHEN p.admission = '+' THEN 'admitted to the hospital' ELSE 'followed at the outpatient clinic' END AS care_setting, SUM(CASE WHEN EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 4) THEN 1 ELSE 0 END) AS patients_with_rnp_at_least_4, SUM(CASE WHEN EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 4) THEN 0 ELSE 1 END) AS patients_without_such_result FROM patient AS p WHERE p.sex = 'F' AND p.birthday <= CAST((CASE WHEN (SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - 50) || SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 5) AS DATE) AND p.admission IN ('+', '-') GROUP BY 1 ORDER BY care_setting NULLS FIRST",
+   "expected": [
+    [
+     "admitted to the hospital",
+     10,
+     328
+    ],
+    [
+     "followed at the outpatient clinic",
+     11,
+     532
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-039",
+   "bird_question_id": 443,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm putting together a cohort summary and need one number: how many patients followed at the outpatient clinic (admission marker '-') have a most recent IgG lab result of 2000 or higher? By most recent, I mean the IgG measurement with the greatest laboratory date for that patient - since a patient has at most one lab record per date, there should be no ambiguity.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH latest_igg AS (SELECT id, MAX(date) AS lastdate FROM laboratory WHERE NOT igg IS NULL GROUP BY id) SELECT COUNT(*) AS patient_count FROM patient AS p JOIN latest_igg AS li ON li.id = p.id JOIN laboratory AS l ON l.id = li.id AND l.date = li.lastdate WHERE p.admission = '-' AND l.igg >= 2000",
+   "expected": [
+    [
+     41
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-040",
+   "bird_question_id": 446,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "In the thrombosis prediction cohort, I'd like to know whether the female predominance I saw for strongly positive anti-RNP results across follow-up also holds at patients' current status. Please give me a single integer: the number of female patients whose most recent visit shows a strongly positive anti-RNP result, minus the number of male patients whose most recent visit shows such a result. Use only the result at each patient's most recent visit, not earlier visits. A strongly positive anti-RNP result means a level of 32 or higher.",
+   "evidence": "anti-ribonuclear protein (RNP): an autoantibody measured in the laboratory work-up; visit: a date on which the patient's laboratory tests were performed",
+   "difficulty": "challenging",
+   "gold_sql": "WITH latest AS (SELECT id, MAX(date) AS maxdate FROM laboratory GROUP BY id) SELECT COUNT(DISTINCT CASE WHEN p.sex = 'F' AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 32 THEN p.id END) - COUNT(DISTINCT CASE WHEN p.sex = 'M' AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 32 THEN p.id END) AS female_minus_male FROM patient AS p JOIN latest AS la ON p.id = la.id JOIN laboratory AS l ON l.id = la.id AND l.date = la.maxdate",
+   "expected": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-041",
+   "bird_question_id": 447,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "In the thrombosis prediction cohort, I want to gauge how often the most recent anti-ribonuclear protein measurement among female patients was markedly elevated while CPK stayed low at that same measurement. Please give me a single integer: the number of female patients whose most recent anti-ribonuclear protein titer was above 64 and whose CPK from that same laboratory record was below 250. Above 64 means strictly greater than 64, and below 250 means strictly less than 250.",
+   "evidence": "Anti-ribonuclear protein is an autoantibody measured as a titer in the blood; a negative result means the antibody was not detected.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT p.id) AS female_patients FROM patient AS p JOIN laboratory AS l ON l.id = p.id WHERE p.sex = 'F' AND NOT l.rnp IS NULL AND l.date = (SELECT MAX(l2.date) FROM laboratory AS l2 WHERE l2.id = p.id AND NOT l2.rnp IS NULL) AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 64 AND l.cpk < 250",
+   "expected": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-042",
+   "bird_question_id": 450,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Some registered patients have unknown thrombosis status because no examination has ever been recorded under their patient number. How many of these patients are women and how many are men? Please give me one row per sex with the sex of the patients and the number of such patients of that sex, and nothing else.",
+   "evidence": "F is the code for female and M is the code for male in the patient profile.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.sex AS sex, COUNT(*) AS patients FROM patient AS p WHERE p.sex IN ('F', 'M') AND NOT EXISTS(SELECT 1 FROM examination AS e WHERE e.id = p.id) GROUP BY p.sex ORDER BY p.sex NULLS FIRST",
+   "expected": [
+    [
+     "F",
+     962
+    ],
+    [
+     "M",
+     194
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-043",
+   "bird_question_id": 451,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I need the number of female patients whose first visit to the hospital fell in 1998 (1 January 1998 through 31 December 1998) and who were admitted to the hospital. Only count patients whose sex is recorded as female; if there is no sex entry, don't count them.",
+   "evidence": "An admission mark beginning with a plus sign means the patient was admitted to the hospital; a minus sign means the patient was followed at the outpatient clinic.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) FROM patient WHERE EXTRACT(YEAR FROM CAST(\"First Date\" AS TIMESTAMP)) = '1998' AND sex = 'F' AND CAST(admission AS TEXT) LIKE '+%'",
+   "expected": [
+    [
+     16
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-044",
+   "bird_question_id": 452,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm reviewing confirmed SLE cases for a study of neurologic involvement. Among patients whose examination lists SLE among the diagnosed diseases and who have a symptom recorded at such an examination, I need the case detail of the youngest such patient. Please send me the symptom recorded at that qualifying examination and that patient's overall diagnosis (their overall diagnosis, not the diagnosis written at the examination). If two patients share the same birth date, use the one with the smaller patient ID; and if that patient has more than one qualifying examination, use the most recent one.",
+   "evidence": "SLE is systemic lupus erythematosus. A disease name followed by 'susp' means the disease was only suspected, not diagnosed.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH target AS (SELECT 'SLE' AS d) SELECT e.symptoms, p.diagnosis AS overall_diagnosis FROM patient AS p JOIN examination AS e ON e.id = p.id WHERE NOT p.birthday IS NULL AND NOT e.symptoms IS NULL AND TRIM(CAST(e.symptoms AS TEXT)) <> '' AND EXISTS(SELECT 1 FROM target WHERE REPLACE(',' || REPLACE(e.diagnosis, ' ', '') || ',', ',' || d || ',', '') <> ',' || REPLACE(e.diagnosis, ' ', '') || ',') ORDER BY p.birthday DESC NULLS LAST, p.id NULLS FIRST, e.\"Examination Date\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "CNS lupus",
+     "SLE"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-045",
+   "bird_question_id": 453,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm auditing inpatient intake during the February 1998 admission wave. Among patients first seen at the hospital in the second half of February 1998 (visit date from 15 to 28 February 1998), find the oldest inpatient at first presentation and give me that patient's diagnosis only. If two patients tie in age, use the one with the smaller patient ID.",
+   "evidence": "'Inpatient' means the patient was admitted to the hospital rather than followed at the outpatient clinic, regardless of whether the record notes extra detail about the admission.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.diagnosis FROM patient AS p WHERE p.\"First Date\" >= '1998-02-15' AND p.\"First Date\" <= '1998-02-28' AND CAST(p.admission AS TEXT) LIKE '+%' ORDER BY p.birthday ASC NULLS FIRST, p.id ASC NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "WG\u001dSJS"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-046",
+   "bird_question_id": 455,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "How many patients in the thrombosis prediction cohort have a diagnosis of psoriatic arthritis? The count should cover every patient ever recorded in the registry, with no restriction to a time period or follow-up status. I just need that single number.",
+   "evidence": "Psoriatic arthritis: a chronic inflammatory joint and skin disease belonging to the rheumatic diagnoses.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS patient_count FROM patient WHERE UPPER(REPLACE(diagnosis, ' ', '')) = UPPER(REPLACE('Psoriatic arthritis', ' ', ''))",
+   "expected": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-047",
+   "bird_question_id": 457,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "For patients with at least one red-blood-cell result below 3.5 (RBC), I need a breakdown by care setting: how many patients were admitted to the hospital (+) versus followed at the outpatient clinic (-), and the average completed age of each group on 2026-10-09, rounded to one decimal place. Age means completed years on 2026-10-09.",
+   "evidence": "Red-blood-cell result below 3.5 (RBC); admission status + marks a patient admitted to the hospital, - marks a patient followed at the outpatient clinic.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.admission AS care_setting, COUNT(*) AS patient_count, ROUND(CAST(AVG(CASE WHEN (EXTRACT(YEAR FROM CAST('2026-10-09' AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST('2026-10-09' AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN (EXTRACT(YEAR FROM CAST(p.birthday AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(p.birthday AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN TO_CHAR(CAST('2026-10-09' AS TIMESTAMP), 'MM-DD') < TO_CHAR(CAST(p.birthday AS TIMESTAMP), 'MM-DD') THEN 1 ELSE 0 END) AS DECIMAL), 1) AS average_age FROM patient AS p WHERE p.admission IN ('+', '-') AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.rbc < 3.5) GROUP BY p.admission ORDER BY p.admission COLLATE \"C\" NULLS FIRST",
+   "expected": [
+    [
+     "+",
+     41,
+     70.3
+    ],
+    [
+     "-",
+     29,
+     73.6
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-048",
+   "bird_question_id": 458,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Among the patients who have laboratory test records on file, how many are female and how many are male? Please give me one line for the female patients and one line for the male patients, each showing the sex and the number of patients of that sex.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT p.sex AS sex, COUNT(DISTINCT p.id) AS patient_count FROM patient AS p JOIN laboratory AS l ON l.id = p.id WHERE p.sex IN ('F', 'M') GROUP BY p.sex",
+   "expected": [
+    [
+     "F",
+     252
+    ],
+    [
+     "M",
+     47
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-049",
+   "bird_question_id": 459,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm studying antiphospholipid antibodies in Sjögren's syndrome (SJS). Could you tell me the average anti-cardiolipin IgM concentration among SJS patients, rounded to two decimal places? To clarify: use only patients with an established SJS diagnosis recorded at the patient level (a diagnosis marked 'susp', such as 'SJS susp', is only a suspicion and those patients should not be included). Include every examination recorded for these patients regardless of date. A recorded anti-cardiolipin IgM value of 0 means the antibody was not detected at that examination, so treat it as no measurement and leave it out of the average - count only examinations where a concentration was detected.",
+   "evidence": "SJS is the abbreviation used for Sjögren's syndrome; a diagnosis marked 'susp' (e.g. 'SJS susp') is only a suspicion of the disease, not an established diagnosis.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH RECURSIVE tokens AS (SELECT id, '' AS tok, COALESCE(diagnosis, '') || ',' AS rest FROM patient UNION ALL SELECT id, TRIM(CAST(SUBSTRING(CAST(rest AS TEXT) FROM 1 FOR POSITION(',' IN rest) - 1) AS TEXT)), SUBSTRING(CAST(rest AS TEXT) FROM POSITION(',' IN rest) + 1) FROM tokens WHERE rest <> '') SELECT ROUND(CAST(AVG(CASE WHEN e.\"aCL IgM\" > 0 THEN e.\"aCL IgM\" END) AS DECIMAL), 2) AS avg_acl_igm FROM examination AS e WHERE e.id IN (SELECT id FROM tokens WHERE tok = 'SJS')",
+   "expected": [
+    [
+     2.89
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-050",
+   "bird_question_id": 460,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "How many female patients have a Sjögren's syndrome diagnosis recorded in a medical examination? Please count across the full examination history with no date restriction, and note that suspected cases don't count—only an actual SjS diagnosis should be included. I just need that single number.",
+   "evidence": "SjS is the standard medical abbreviation for Sjögren's syndrome, and the diagnosis is recorded under that abbreviation.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.id) AS n_female_sjs_patients FROM patient AS t1 JOIN examination AS t2 ON t1.id = t2.id WHERE t1.sex = 'F' AND CAST((',' || REPLACE(t2.diagnosis, ' ', '') || ',') AS TEXT) LIKE ('%' || ',' || 'SjS' || ',' || '%')",
+   "expected": [
+    [
+     20
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-051",
+   "bird_question_id": 461,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "How many patients who were never admitted to the hospital (outpatient follow-up only) had at least one normal anti-ribonuclear protein (RNP) result? A normal RNP result means the test found no anti-ribonuclear protein antibody: a negative result, or a measured value of zero. I just need a single number.",
+   "evidence": "anti-ribonuclear protein (RNP): an antibody test",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT p.id) AS patient_count FROM patient AS p JOIN laboratory AS l ON p.id = l.id WHERE p.admission = '-' AND l.rnp IN ('negative', '0')",
+   "expected": [
+    [
+     41
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-052",
+   "bird_question_id": 462,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'd like to know, among patients who have at least one normal anti-SM laboratory result (recorded as 'negative' or '0') and whose examinations show no thrombosis, how many have ever had significant proteinuria on any laboratory record. Significant proteinuria means 30 mg/dl or more; '-' and 'TR' count as no proteinuria. I only need the number of such patients.",
+   "evidence": "anti-SM: normal is recorded as 'negative' or '0'; proteinuria is measured semi-quantitatively as '-', 'TR', or the approximate daily urinary protein excretion in mg/dl",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS patient_count FROM patient AS p WHERE EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND l.sm IN ('negative', '0')) AND EXISTS(SELECT 1 FROM examination AS e WHERE e.id = p.id AND e.thrombosis = 0) AND NOT EXISTS(SELECT 1 FROM examination AS e WHERE e.id = p.id AND e.thrombosis <> 0) AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND CASE WHEN (l.\"U-PRO\") IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.\"U-PRO\") AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 30)",
+   "expected": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-053",
+   "bird_question_id": 463,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "Which patients followed at the outpatient clinic have both an abnormal red blood cell count and a positive anti-ribonuclear protein antibody result? Please return the patient IDs. Note: the two findings don't need to be from the same laboratory visit - a patient qualifies if at least one lab test shows an abnormal RBC and at least one, possibly different, lab test shows a positive anti-ribonuclear protein antibody. Here, a positive anti-ribonuclear protein antibody means a titer above zero, an abnormal RBC means RBC <= 3.5 or RBC >= 6.0, and outpatient follow-up means Admission = '-'.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t1.id FROM patient AS t1 WHERE t1.admission = '-' AND EXISTS(SELECT 1 FROM laboratory AS l1 WHERE l1.id = t1.id AND (l1.rbc <= 3.5 OR l1.rbc >= 6)) AND EXISTS(SELECT 1 FROM laboratory AS l2 WHERE l2.id = t1.id AND CASE WHEN (l2.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l2.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 0) ORDER BY t1.id NULLS FIRST",
+   "expected": [
+    [
+     1180510
+    ],
+    [
+     4471732
+    ],
+    [
+     4840422
+    ],
+    [
+     4915498
+    ],
+    [
+     5122312
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-054",
+   "bird_question_id": 464,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "In our autoimmune-cohort registry, I'm profiling young patients with strongly positive anti-RNP findings. What is the average age, in years, of the patients who were younger than 70 as of 2026-10-09 and who have at least one anti-RNP result of 64 or higher? Please give the average as a single number to one decimal place.",
+   "evidence": "anti-ribonuclear protein (anti-RNP) result: the reading recorded for a patient's anti-RNP test in the laboratory record",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(CASE WHEN (SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN (SUBSTRING(CAST(p.birthday AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(p.birthday AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 6) < SUBSTRING(CAST(p.birthday AS TEXT) FROM 6) THEN 1 ELSE 0 END) AS DECIMAL), 1) AS average_age FROM patient AS p WHERE (CASE WHEN (SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN (SUBSTRING(CAST(p.birthday AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(p.birthday AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN SUBSTRING(CAST('2026-10-09' AS TEXT) FROM 6) < SUBSTRING(CAST(p.birthday AS TEXT) FROM 6) THEN 1 ELSE 0 END) < 70 AND EXISTS(SELECT 1 FROM laboratory AS l WHERE l.id = p.id AND CASE WHEN (l.rnp) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((l.rnp) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END >= 64)",
+   "expected": [
+    [
+     61.1
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-055",
+   "bird_question_id": 466,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "As part of our clinical audit I'm profiling patients born between 1936 and 1956 inclusive who never had a creatinine phosphokinase (CPK) result above the normal range. A CPK of 250 or higher counts as above the normal range, and patients with no CPK results on record count as never having exceeded it. For that group, please give me the women's percentage of the group's men and women, rounded to one decimal place.",
+   "evidence": "Creatinine phosphokinase (CPK) of 250 or higher is above the normal range.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(CASE WHEN (SUM(CASE WHEN sex = 'F' THEN 1 ELSE 0 END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUM(CASE WHEN sex = 'F' THEN 1 ELSE 0 END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(SUM(CASE WHEN sex IN ('M', 'F') THEN 1 ELSE 0 END), 0) AS DECIMAL), 1) AS percentage FROM patient WHERE EXTRACT(YEAR FROM CAST(birthday AS TIMESTAMP)) BETWEEN '1936' AND '1956' AND NOT EXISTS(SELECT 1 FROM laboratory WHERE laboratory.id = patient.id AND laboratory.cpk >= 250)",
+   "expected": [
+    [
+     85.3
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-056",
+   "bird_question_id": 467,
+   "source_id": "bird_thrombosis_prediction",
+   "question": "I'm preparing a case series on early renal involvement and need to size my cohort. How many patients were under age 50 on the day of a laboratory test performed between 1 January 1981 and 31 December 1986 inclusive, had a platelet count from 100 through 400 at that test, and showed proteinuria at that test? Age means completed years on the day of the test, so under 50 is strictly below 50. The platelet range is inclusive. I just need the number of patients satisfying all conditions.",
+   "evidence": "A patient showed proteinuria at a test when that test's dipstick reading reports protein: a dash or zero means no protein was found, a number is the amount of protein found, TR stands for trace protein, and a reading written in percent signs is the dipstick saturated, the strongest reading.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT p.id) AS patient_count FROM patient AS p JOIN laboratory AS l ON l.id = p.id WHERE SUBSTRING(CAST(l.date AS TEXT) FROM 1 FOR 4) BETWEEN '1981' AND '1986' AND l.plt BETWEEN 100 AND 400 AND NOT p.birthday IS NULL AND (CASE WHEN (SUBSTRING(CAST(l.date AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(l.date AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN (SUBSTRING(CAST(p.birthday AS TEXT) FROM 1 FOR 4)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(p.birthday AS TEXT) FROM 1 FOR 4)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN SUBSTRING(CAST(l.date AS TEXT) FROM 6 FOR 5) < SUBSTRING(CAST(p.birthday AS TEXT) FROM 6 FOR 5) THEN 1 ELSE 0 END) < 50 AND NOT l.\"U-PRO\" IS NULL AND NOT l.\"U-PRO\" IN ('-', '0')",
+   "expected": [
+    [
+     73
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-057",
+   "bird_question_id": 194,
+   "source_id": "bird_financial",
+   "question": "Among female clients living in the district with the lowest average salary, give the account IDs of the oldest client and the difference between the highest and lowest district-average salaries.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH oldest AS (SELECT c.client_id FROM client AS c JOIN district AS d ON d.district_id = c.district_id WHERE c.gender = 'F' AND d.a11 = (SELECT MIN(a11) FROM district) ORDER BY c.birth_date NULLS FIRST, c.client_id NULLS FIRST LIMIT 1) SELECT DISTINCT a.account_id, (SELECT MAX(a11) - MIN(a11) FROM district) FROM oldest AS o JOIN disp AS x ON x.client_id = o.client_id JOIN account AS a ON a.account_id = x.account_id ORDER BY a.account_id NULLS FIRST",
+   "expected": [
+    [
+     3214,
+     4431
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-058",
+   "bird_question_id": 195,
+   "source_id": "bird_financial",
+   "question": "In which district did the female client born on 1976-01-29 open her account?",
+   "evidence": "",
+   "difficulty": "simple",
+   "gold_sql": "SELECT DISTINCT d.a2 FROM client AS c JOIN disp AS x ON x.client_id = c.client_id JOIN account AS a ON a.account_id = x.account_id JOIN district AS d ON d.district_id = a.district_id WHERE c.gender = 'F' AND c.birth_date = '1976-01-29' ORDER BY d.a2 NULLS FIRST",
+   "expected": [
+    [
+     "Tachov"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-059",
+   "bird_question_id": 196,
+   "source_id": "bird_financial",
+   "question": "Among south Bohemia districts, in the one with the largest population, what percentage of resident clients are male? Round to two decimals.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH chosen AS (SELECT district_id FROM district WHERE a3 = 'south Bohemia' ORDER BY CASE WHEN (a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END DESC NULLS LAST, district_id NULLS FIRST LIMIT 1) SELECT ROUND(CAST(100.0 * SUM(CASE WHEN c.gender = 'M' THEN 1 ELSE 0 END) / NULLIF(NULLIF(COUNT(*), 0), 0) AS DECIMAL), 2) FROM client AS c JOIN chosen AS d ON d.district_id = c.district_id",
+   "expected": [
+    [
+     40
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-060",
+   "bird_question_id": 197,
+   "source_id": "bird_financial",
+   "question": "For the account associated with the loan dated 1993-07-05, what was the percentage increase in its recorded balance from 1993-03-22 to 1998-12-27?",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT CASE WHEN ((SUM(CASE WHEN t3.date = '1998-12-27' THEN t3.balance ELSE 0 END) - SUM(CASE WHEN t3.date = '1993-03-22' THEN t3.balance ELSE 0 END))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST(((SUM(CASE WHEN t3.date = '1998-12-27' THEN t3.balance ELSE 0 END) - SUM(CASE WHEN t3.date = '1993-03-22' THEN t3.balance ELSE 0 END))) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(SUM(CASE WHEN t3.date = '1993-03-22' THEN t3.balance ELSE 0 END), 0) FROM loan AS t1 INNER JOIN account AS t2 ON t1.account_id = t2.account_id INNER JOIN trans AS t3 ON t3.account_id = t2.account_id WHERE t1.date = '1993-07-05'",
+   "expected": [
+    [
+     430.4545
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-061",
+   "bird_question_id": 200,
+   "source_id": "bird_financial",
+   "question": "For each account-disposition type other than OWNER found in districts with average salary above 8000 and at most 9000, give the type and the number of distinct associated accounts.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.type, COUNT(DISTINCT a.account_id) FROM district AS x JOIN account AS a ON a.district_id = x.district_id JOIN disp AS d ON d.account_id = a.account_id WHERE d.type <> 'OWNER' AND x.a11 > 8000 AND x.a11 <= 9000 GROUP BY d.type ORDER BY d.type NULLS FIRST",
+   "expected": [
+    [
+     "DISPONENT",
+     461
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-062",
+   "bird_question_id": 201,
+   "source_id": "bird_financial",
+   "question": "For loans dated in 1996 and 1997 across accounts owned by male clients, what was the percentage growth in total loan amount from 1996 to 1997?",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT CASE WHEN ((SUM(CASE WHEN EXTRACT(YEAR FROM CAST(t1.date AS TIMESTAMP)) = '1997' THEN t1.amount ELSE 0 END) - SUM(CASE WHEN EXTRACT(YEAR FROM CAST(t1.date AS TIMESTAMP)) = '1996' THEN t1.amount ELSE 0 END))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST(((SUM(CASE WHEN EXTRACT(YEAR FROM CAST(t1.date AS TIMESTAMP)) = '1997' THEN t1.amount ELSE 0 END) - SUM(CASE WHEN EXTRACT(YEAR FROM CAST(t1.date AS TIMESTAMP)) = '1996' THEN t1.amount ELSE 0 END))) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(SUM(CASE WHEN EXTRACT(YEAR FROM CAST(t1.date AS TIMESTAMP)) = '1996' THEN t1.amount ELSE 0 END), 0) FROM loan AS t1 INNER JOIN account AS t2 ON t1.account_id = t2.account_id INNER JOIN disp AS t3 ON t3.account_id = t2.account_id INNER JOIN client AS t4 ON t4.client_id = t3.client_id WHERE t4.gender = 'M' AND t3.type = 'OWNER'",
+   "expected": [
+    [
+     25.3002
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-063",
+   "bird_question_id": 202,
+   "source_id": "bird_financial",
+   "question": "How often does account 3 receive statements, and what is the recorded payment-purpose code for its scheduled payments totaling 3,539?",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t1.frequency, t2.k_symbol FROM account AS t1 INNER JOIN (SELECT account_id, k_symbol, SUM(amount) AS total_amount FROM \"order\" GROUP BY account_id, k_symbol) AS t2 ON t1.account_id = t2.account_id WHERE t1.account_id = 3 AND t2.total_amount = 3539",
+   "expected": [
+    [
+     "POPLATEK MESICNE",
+     "POJISTNE"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-064",
+   "bird_question_id": 203,
+   "source_id": "bird_financial",
+   "question": "We're reviewing our first month of operations. Looking at the districts where we opened at least one account during that first month, which district had the largest population, and how many inhabitants does it have? If several districts tie for the largest population, list all of them with their populations.",
+   "evidence": "The bank's first month of operation is the calendar month in which its earliest account was opened.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH first_month AS (SELECT TO_CHAR(CAST(MIN(date) AS TIMESTAMP), 'YYYY-MM') AS ym FROM account), first_month_districts AS (SELECT DISTINCT district_id FROM account WHERE TO_CHAR(CAST(date AS TIMESTAMP), 'YYYY-MM') = (SELECT ym FROM first_month)), cohort AS (SELECT d.a2 AS district_name, CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS inhabitants FROM district AS d JOIN first_month_districts AS f ON d.district_id = f.district_id) SELECT district_name, inhabitants FROM cohort WHERE inhabitants = (SELECT MAX(inhabitants) FROM cohort)",
+   "expected": [
+    [
+     "Hl.m. Praha",
+     1204953
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-065",
+   "bird_question_id": 204,
+   "source_id": "bird_financial",
+   "question": "As part of a data-quality review for a segment report, I need to know how much of the recorded transaction activity for one of our segments has no payment purpose noted. How many transactions are there, over the whole recorded history, on the accounts held by male customers born between 1974 and 1976 (birth years 1974, 1975 and 1976), for which no payment purpose is noted? Please give me just that single number.",
+   "evidence": "Payment purpose: the stated reason or note recorded for a transaction.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS txn_count FROM trans AS t WHERE (t.k_symbol IS NULL OR TRIM(CAST(t.k_symbol AS TEXT)) = '') AND t.account_id IN (SELECT d.account_id FROM disp AS d INNER JOIN client AS c ON d.client_id = c.client_id WHERE c.gender = 'M' AND EXTRACT(YEAR FROM CAST(c.birth_date AS TIMESTAMP)) BETWEEN '1974' AND '1976')",
+   "expected": [
+    [
+     19143
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-066",
+   "bird_question_id": 205,
+   "source_id": "bird_financial",
+   "question": "Among the bank's five most populous districts (the five with the largest numbers of inhabitants), which carries the heaviest active-lending burden relative to the account base it serves? For each of those five districts, please give me the district name and the average active loan per account, rounded to the nearest whole koruna. An active loan is a running loan contract with status 'C' (repaid OK so far) or status 'D' (client in debt). The average should be taken over every account held in the district, not just accounts with loans, and accounts and their loans count toward the district of the branch that holds the account, not the client's district. If several districts tie for the highest average, list them all.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH populous AS (SELECT district_id FROM district ORDER BY CASE WHEN (a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END DESC NULLS LAST LIMIT 5), per_district AS (SELECT d.a2 AS district_name, SUM(CASE WHEN l.status IN ('C', 'D') THEN l.amount ELSE 0 END) * 1.0 / NULLIF(COUNT(a.account_id), 0) AS raw_avg FROM district AS d JOIN account AS a ON a.district_id = d.district_id LEFT JOIN loan AS l ON l.account_id = a.account_id WHERE d.district_id IN (SELECT district_id FROM populous) GROUP BY d.district_id, d.a2) SELECT district_name, ROUND(CAST(raw_avg AS DECIMAL), 0) AS avg_active_loan_per_account FROM per_district ORDER BY raw_avg DESC NULLS LAST, district_name NULLS FIRST",
+   "expected": [
+    [
+     "Brno - mesto",
+     27752
+    ],
+    [
+     "Ostrava - mesto",
+     18747
+    ],
+    [
+     "Frydek - Mistek",
+     16959
+    ],
+    [
+     "Hl.m. Praha",
+     16772
+    ],
+    [
+     "Karvina",
+     15224
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-067",
+   "bird_question_id": 208,
+   "source_id": "bird_financial",
+   "question": "I'm profiling our East Bohemia branch districts that serve younger clients for a youth-product campaign. A district counts as serving a client when the client holds an account at a branch located in that district - it's the branch location that matters, not the client's home district. For the East Bohemia districts that serve at least one client born in the 1980s (birth years 1980 through 1989), please give me: the average of those districts' average salaries, rounded to two decimal places, and the number of such districts.",
+   "evidence": "East Bohemia refers to the districts in the East Bohemia region of the Czech Republic.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(x.a11) AS DECIMAL), 2) AS avg_salary, COUNT(*) AS district_count FROM (SELECT DISTINCT t1.district_id, t1.a11 FROM district AS t1 INNER JOIN account AS t2 ON t1.district_id = t2.district_id INNER JOIN disp AS t3 ON t2.account_id = t3.account_id INNER JOIN client AS t4 ON t3.client_id = t4.client_id WHERE t1.a3 = 'east Bohemia' AND EXTRACT(YEAR FROM CAST(t4.birth_date AS TIMESTAMP)) BETWEEN '1980' AND '1989') AS x",
+   "expected": [
+    [
+     8618.2,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-068",
+   "bird_question_id": 209,
+   "source_id": "bird_financial",
+   "question": "I'm planning a card-offer mailing and want to gauge how affluent the home districts of certain clients are. Please give me one number: the average, over the districts where these clients live, of each district's average salary, rounded to two decimal places. The clients are account owners in central Bohemia who hold no credit card for their account. Two things to keep in mind: a client's district is the one recorded with the client, not the district of the account's branch; and a client counts as holding a card for an account if a card is linked to any disposition of that account, not just their own.",
+   "evidence": "OWNER is the disposition type marking an account's owner; DISPONENT marks other account users.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH qualified AS (SELECT DISTINCT c.district_id FROM disp AS d JOIN client AS c ON c.client_id = d.client_id JOIN district AS dist ON c.district_id = dist.district_id WHERE d.type = 'OWNER' AND dist.a3 = 'central Bohemia' AND NOT EXISTS(SELECT 1 FROM card AS ca JOIN disp AS cd ON ca.disp_id = cd.disp_id WHERE cd.account_id = d.account_id)) SELECT ROUND(CAST(AVG(a11) AS DECIMAL), 2) AS average_salary FROM district WHERE district_id IN (SELECT district_id FROM qualified)",
+   "expected": [
+    [
+     9357.25
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-069",
+   "bird_question_id": 210,
+   "source_id": "bird_financial",
+   "question": "I'm preparing for a client review and want to gauge how indebted our older customers' accounts are, including accounts that never took any loans. Could you give me the average number of loans per account among accounts whose owner was born before 1950? By 'born before 1950' I mean a birth date earlier than 1 January 1950, and all loans should count regardless of when they were approved. Please give me the average rounded to two decimal places, and nothing else.",
+   "evidence": "The owner of an account is the client with the OWNER disposition; a DISPONENT is a co-holder who does not own it. A loan is a credit granted on the account, recorded with the date it was approved.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH owner AS (SELECT t2.account_id, t1.birth_date FROM client AS t1 INNER JOIN disp AS t2 ON t1.client_id = t2.client_id WHERE t2.type = 'OWNER') SELECT ROUND(CAST(CASE WHEN (COUNT(t3.loan_id)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((COUNT(t3.loan_id)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END / NULLIF(COUNT(DISTINCT t4.account_id), 0) AS DECIMAL), 2) AS average_loans_per_account FROM owner AS t4 LEFT JOIN loan AS t3 ON t4.account_id = t3.account_id WHERE t4.birth_date < '1950-01-01'",
+   "expected": [
+    [
+     0.11
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-070",
+   "bird_question_id": 212,
+   "source_id": "bird_financial",
+   "question": "I want to find out whether our borrowing households from larger population centres transact differently from local ones. For every account at the Prachatice branch that has taken at least one loan, please give me: the account number, the account opening date, the total amount ever borrowed, how many outside bank counterparties the account has transacted with over its entire history, the owner's home district, the population of that district, and a rank of these borrowing households by home-district population from largest to smallest. Note that a counterparty means a particular bank account at another institution, identified by that account number, not by the bank code, and only transfers to or from another bank count — handling cash at our own branch does not involve a counterparty. A household's home district is the district its owner client is registered in, which is not necessarily Prachatice. For the ranking: largest population first, ties share the same rank and the next rank after a tie is skipped, and among households whose home districts have the same population, list the smaller account number first.",
+   "evidence": "An outside bank counterparty is a bank account at another institution that money was sent to or received from on a transfer transaction. District population is the number of inhabitants of the district.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH borrowers AS (SELECT a.account_id, a.date AS opening_date, (SELECT SUM(l.amount) FROM loan AS l WHERE l.account_id = a.account_id) AS total_borrowed FROM account AS a WHERE a.district_id = (SELECT district_id FROM district WHERE a2 = 'Prachatice') AND a.account_id IN (SELECT account_id FROM loan)), owners AS (SELECT d.account_id, c.district_id AS home_district_id FROM disp AS d JOIN client AS c ON c.client_id = d.client_id WHERE d.type = 'OWNER'), counterparties AS (SELECT account_id, COUNT(DISTINCT account) AS cnt FROM trans WHERE account > 0 GROUP BY account_id) SELECT bo.account_id, bo.opening_date, bo.total_borrowed, COALESCE(cp.cnt, 0) AS counterparty_count, hd.a2 AS home_district, CASE WHEN (hd.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((hd.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS home_population, RANK() OVER (ORDER BY CASE WHEN (hd.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((hd.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END DESC NULLS LAST) AS population_rank FROM borrowers AS bo LEFT JOIN counterparties AS cp ON cp.account_id = bo.account_id LEFT JOIN owners AS o ON o.account_id = bo.account_id LEFT JOIN district AS hd ON hd.district_id = o.home_district_id ORDER BY population_rank ASC NULLS FIRST, bo.account_id ASC NULLS FIRST",
+   "expected": [
+    [
+     8489,
+     "1993-09-18",
+     265320,
+     2,
+     "Trutnov",
+     121947,
+     1
+    ],
+    [
+     2762,
+     "1993-03-20",
+     111384,
+     3,
+     "Praha - zapad",
+     75637,
+     2
+    ],
+    [
+     38,
+     "1997-08-08",
+     110736,
+     5,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     825,
+     "1996-03-06",
+     53076,
+     2,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     1375,
+     "1994-04-27",
+     45336,
+     2,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     1407,
+     "1997-04-11",
+     125472,
+     2,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     1862,
+     "1995-04-15",
+     396120,
+     2,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     2218,
+     "1994-11-21",
+     182040,
+     2,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     2982,
+     "1996-06-04",
+     41256,
+     6,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     5602,
+     "1996-07-10",
+     177504,
+     1,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     6075,
+     "1996-09-15",
+     407952,
+     1,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     7437,
+     "1997-08-08",
+     110736,
+     5,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     7733,
+     "1996-07-08",
+     140064,
+     2,
+     "Prachatice",
+     51428,
+     3
+    ],
+    [
+     7815,
+     "1995-04-09",
+     189696,
+     4,
+     "Prachatice",
+     51428,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-071",
+   "bird_question_id": 214,
+   "source_id": "bird_financial",
+   "question": "I'm preparing a partner-bank negotiation and want to focus on our big-city clients. Please tell me, for 1998 (1 January through 31 December 1998), where the money went from gold credit card clients' accounts held at branches in large districts. Specifically: for accounts whose owner has a gold credit card, and whose branch is located in a district with at least 250,000 inhabitants, look at their outgoing payments (debit transactions, type VYDAJ). I need a ranking of the recipient bank and counter-account pairs by the total amount paid. If two pairs tie for the largest total, list both. For each pair, give me: the recipient bank code, the recipient counter-account number, the number of outgoing payments, and the total amount paid.",
+   "evidence": "Gold credit card means card type 'gold'; account owner means disposition type 'OWNER'; the counter-account is the partner account at another bank to which a payment is sent; the district is the one where the account's branch is located.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH gold_accounts AS (SELECT d.account_id FROM card AS c JOIN disp AS d ON c.disp_id = d.disp_id WHERE c.type = 'gold' AND d.type = 'OWNER'), outgoing AS (SELECT t.bank AS bank, t.account AS account, COUNT(*) AS n_payments, SUM(t.amount) AS total_amount FROM trans AS t JOIN account AS a ON a.account_id = t.account_id JOIN district AS di ON di.district_id = a.district_id WHERE t.account_id IN (SELECT account_id FROM gold_accounts) AND t.type = 'VYDAJ' AND t.date >= '1998-01-01' AND t.date <= '1998-12-31' AND t.account > 0 AND CASE WHEN (di.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((di.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END >= 250000 GROUP BY t.bank, t.account) SELECT bank, account, n_payments, total_amount FROM outgoing WHERE total_amount = (SELECT MAX(total_amount) FROM outgoing) ORDER BY bank NULLS FIRST, account NULLS FIRST",
+   "expected": [
+    [
+     "AB",
+     44119823,
+     12,
+     108408
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-072",
+   "bird_question_id": 216,
+   "source_id": "bird_financial",
+   "question": "I'm planning a regional campaign for female customers who hold a credit card and a loan, and I need a demographic profile per region. For each region, please give me: the region, the average district salary of the districts where these female clients live, and the average 1996 district unemployment rate of those same districts – both averages rounded to 2 decimal places. I also want the name of the most populous district among those districts in each region, so I know where to focus local advertising. A few rules: count only female clients who own the account (disposition type OWNER) and who have at least one credit card and at least one loan on that account. 'Most populous' means the district with the largest number of inhabitants; if two tie, take the one whose name comes first alphabetically. One row per region, and include every region that has at least one such client – nothing else.",
+   "evidence": "Disposition type OWNER means the client owns the account. Unemployment rate in 1996 is the district's unemployment rate for 1996; average salary is the district's average salary.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort AS (SELECT DISTINCT c.district_id FROM client AS c JOIN disp AS d ON d.client_id = c.client_id AND d.type = 'OWNER' WHERE c.gender = 'F' AND d.disp_id IN (SELECT disp_id FROM card) AND d.account_id IN (SELECT account_id FROM loan)) SELECT di.a3 AS region, ROUND(CAST(AVG(di.a11) AS DECIMAL), 2) AS average_district_salary, ROUND(CAST(AVG(di.a13) AS DECIMAL), 2) AS average_unemployment_rate_1996, (SELECT di2.a2 FROM district AS di2 WHERE di2.district_id IN (SELECT district_id FROM cohort) AND di2.a3 = di.a3 ORDER BY CASE WHEN (di2.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((di2.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END DESC NULLS LAST, di2.a2 NULLS FIRST LIMIT 1) AS most_populous_district FROM district AS di WHERE di.district_id IN (SELECT district_id FROM cohort) GROUP BY di.a3 ORDER BY di.a3 NULLS FIRST",
+   "expected": [
+    [
+     "Prague",
+     12541,
+     0.43,
+     "Hl.m. Praha"
+    ],
+    [
+     "central Bohemia",
+     9318.3,
+     3.18,
+     "Kladno"
+    ],
+    [
+     "east Bohemia",
+     8614.25,
+     3.26,
+     "Pardubice"
+    ],
+    [
+     "north Bohemia",
+     9386.11,
+     6.37,
+     "Liberec"
+    ],
+    [
+     "north Moravia",
+     9179.11,
+     5.61,
+     "Ostrava - mesto"
+    ],
+    [
+     "south Bohemia",
+     8989.2,
+     2.53,
+     "Ceske Budejovice"
+    ],
+    [
+     "south Moravia",
+     9001,
+     2.83,
+     "Brno - mesto"
+    ],
+    [
+     "west Bohemia",
+     8745.5,
+     2.74,
+     "Plzen - jih"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-073",
+   "bird_question_id": 219,
+   "source_id": "bird_financial",
+   "question": "I'm reviewing how our branches performed in 1996, and I'd like a picture of the money standing in accounts opened during that year, across the region that Litomerice belongs to (the region as given in the district table's region field).\n\nFor each district in that region where at least one account was opened in 1996 (openings counted by account creation date within the calendar year 1996), please give me:\n- the district name,\n- the number of accounts opened in 1996,\n- the average end-of-1996 balance of those accounts,\nwith rows ordered by district name.\n\nAlso give me:\n- the region-wide average end-of-1996 balance, taken across all those accounts (not as the mean of the district averages),\n- the district with the highest average end-of-1996 balance; if two districts tie, name the one that comes first alphabetically.\n\nBy end-of-1996 balance I mean the balance after the account's last transaction dated on or before 1996-12-31; transactions dated 1997 or later don't count, and if several transactions fall on that last date, the one with the highest transaction id is the one that matters. Please round all averages to two decimals.",
+   "evidence": "Balance means the balance after a transaction.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH region AS (SELECT a3 AS r FROM district WHERE a2 = 'Litomerice'), op AS (SELECT a.account_id, a.district_id FROM account AS a JOIN district AS d ON d.district_id = a.district_id WHERE d.a3 = (SELECT r FROM region) AND a.date >= '1996-01-01' AND a.date < '1997-01-01'), lastd AS (SELECT t.account_id, MAX(t.date) AS md FROM trans AS t WHERE t.date <= '1996-12-31' AND t.account_id IN (SELECT account_id FROM op) GROUP BY t.account_id), lastt AS (SELECT l.account_id, MAX(t.trans_id) AS mt FROM lastd AS l JOIN trans AS t ON t.account_id = l.account_id AND t.date = l.md GROUP BY l.account_id), eb AS (SELECT x.account_id, tr.balance AS bal FROM lastt AS x JOIN trans AS tr ON tr.trans_id = x.mt), rd AS (SELECT d.a2 AS district_name, COUNT(*) AS accounts_opened_in_1996, AVG(e.bal) AS raw_avg FROM op AS o JOIN district AS d ON d.district_id = o.district_id JOIN eb AS e ON e.account_id = o.account_id GROUP BY d.district_id, d.a2) SELECT rd.district_name, rd.accounts_opened_in_1996, ROUND(CAST(rd.raw_avg AS DECIMAL), 2) AS average_end_of_1996_balance, (SELECT ROUND(CAST(AVG(bal) AS DECIMAL), 2) FROM eb) AS region_average_end_of_1996_balance, (SELECT district_name FROM rd ORDER BY raw_avg DESC NULLS LAST, district_name ASC NULLS FIRST LIMIT 1) AS district_with_highest_average_end_of_1996_balance FROM rd ORDER BY rd.district_name NULLS FIRST",
+   "expected": [
+    [
+     "Ceska Lipa",
+     18,
+     31357.06,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Chomutov",
+     18,
+     29084.28,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Decin",
+     12,
+     34289.08,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Jablonec n. Nisou",
+     15,
+     26449.4,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Liberec",
+     21,
+     36765.81,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Litomerice",
+     9,
+     27278.67,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Louny",
+     15,
+     28686,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Most",
+     12,
+     31364.25,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Teplice",
+     15,
+     35322.07,
+     31809.19,
+     "Liberec"
+    ],
+    [
+     "Usti nad Labem",
+     12,
+     35476.25,
+     31809.19,
+     "Liberec"
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-074",
+   "bird_question_id": 223,
+   "source_id": "bird_financial",
+   "question": "I'm doing a lending review by account-opening year for my region. For accounts opened in the central Bohemia region from 1 January 1996 onward, broken down by the calendar year of the account creation date (as a text string like '1996', not an integer), I need: the number of accounts opened that year in the region, the total amount lent on those accounts, and the average across the districts of the amount lent per account opened in that district, rounded to two decimals. An account with no loan counts as having lent nothing.",
+   "evidence": "Central Bohemia is the region value recorded for districts in the region data; the amount lent on an account is the total of the loans granted on that account.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH cba AS (SELECT a.account_id, a.district_id, EXTRACT(YEAR FROM CAST(a.date AS TIMESTAMP)) AS y FROM account AS a INNER JOIN district AS d ON a.district_id = d.district_id WHERE d.a3 = 'central Bohemia' AND a.date >= '1996-01-01'), branch AS (SELECT cba.y, cba.district_id, SUM(COALESCE(l.amount, 0)) * 1.0 / NULLIF(COUNT(DISTINCT cba.account_id), 0) AS lent_per_account FROM cba LEFT JOIN loan AS l ON l.account_id = cba.account_id GROUP BY cba.y, cba.district_id) SELECT yt.y AS opening_year, yt.accounts_opened, yl.total_lent, ROUND(CAST(b.avg_lent AS DECIMAL), 2) AS avg_amount_lent_per_account FROM (SELECT y, COUNT(DISTINCT account_id) AS accounts_opened FROM cba GROUP BY y) AS yt INNER JOIN (SELECT y, SUM(l.amount) AS total_lent FROM cba LEFT JOIN loan AS l ON l.account_id = cba.account_id GROUP BY y) AS yl ON yl.y = yt.y INNER JOIN (SELECT y, AVG(lent_per_account) AS avg_lent FROM branch GROUP BY y) AS b ON b.y = yt.y ORDER BY yt.y NULLS FIRST",
+   "expected": [
+    [
+     1996,
+     191,
+     4887024,
+     23639.03
+    ],
+    [
+     1997,
+     114,
+     1971468,
+     19809.53
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-075",
+   "bird_question_id": 225,
+   "source_id": "bird_financial",
+   "question": "I'm putting together a review of our first credit card wave and need a profile of every client who was issued a credit card in 1994 (issue date falling in calendar year 1994). For each such client, please include: client id, gender, birth date, card type, age at card issue (the card's issue year minus the client's birth year), number of loans on their account, total amount borrowed, borrower classification, district name, district average salary, and their age rank within gender. Use these classifications: Young borrower if there's at least one loan on the account and age at card issue is under 30; Mature borrower if there's at least one loan and age at card issue is 30 or more; otherwise Non-borrower. The age rank within gender should be a standard competition rank - equal ages share a rank and the next rank is skipped (e.g. 1, 1, 3). Order the rows by client id.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort AS (SELECT c.client_id, c.gender, c.birth_date, cd.type AS card_type, (CASE WHEN (EXTRACT(YEAR FROM CAST(cd.issued AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(cd.issued AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END - CASE WHEN (EXTRACT(YEAR FROM CAST(c.birth_date AS TIMESTAMP))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((EXTRACT(YEAR FROM CAST(c.birth_date AS TIMESTAMP))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END) AS age_at_issue, d.account_id, di.a2 AS district_name, di.a11 AS district_avg_salary FROM card AS cd JOIN disp AS d ON cd.disp_id = d.disp_id JOIN client AS c ON d.client_id = c.client_id JOIN district AS di ON c.district_id = di.district_id WHERE EXTRACT(YEAR FROM CAST(cd.issued AS TIMESTAMP)) = '1994') SELECT co.client_id, co.gender, co.birth_date, co.card_type, co.age_at_issue, COUNT(l.loan_id) AS loan_count, COALESCE(SUM(l.amount), 0) AS total_borrowed, CASE WHEN COUNT(l.loan_id) > 0 AND co.age_at_issue < 30 THEN 'Young borrower' WHEN COUNT(l.loan_id) > 0 THEN 'Mature borrower' ELSE 'Non-borrower' END AS borrower_category, co.district_name, co.district_avg_salary, RANK() OVER (PARTITION BY co.gender ORDER BY co.age_at_issue NULLS FIRST) AS age_rank_within_gender FROM cohort AS co LEFT JOIN loan AS l ON co.account_id = l.account_id GROUP BY co.client_id, co.gender, co.birth_date, co.card_type, co.age_at_issue, co.district_name, co.district_avg_salary ORDER BY co.client_id NULLS FIRST",
+   "expected": [
+    [
+     87,
+     "F",
+     "1946-11-17",
+     "classic",
+     48,
+     0,
+     0,
+     "Non-borrower",
+     "Olomouc",
+     8994,
+     10
+    ],
+    [
+     439,
+     "F",
+     "1968-09-12",
+     "classic",
+     26,
+     0,
+     0,
+     "Non-borrower",
+     "Trutnov",
+     8541,
+     5
+    ],
+    [
+     588,
+     "F",
+     "1960-10-20",
+     "classic",
+     34,
+     0,
+     0,
+     "Non-borrower",
+     "Trebic",
+     8814,
+     7
+    ],
+    [
+     1039,
+     "F",
+     "1980-10-11",
+     "junior",
+     14,
+     0,
+     0,
+     "Non-borrower",
+     "Karvina",
+     10177,
+     2
+    ],
+    [
+     1066,
+     "M",
+     "1940-10-18",
+     "classic",
+     54,
+     0,
+     0,
+     "Non-borrower",
+     "Hl.m. Praha",
+     12541,
+     8
+    ],
+    [
+     1146,
+     "M",
+     "1965-11-14",
+     "classic",
+     29,
+     0,
+     0,
+     "Non-borrower",
+     "Brno - mesto",
+     9897,
+     3
+    ],
+    [
+     1946,
+     "M",
+     "1935-07-19",
+     "classic",
+     59,
+     0,
+     0,
+     "Non-borrower",
+     "Olomouc",
+     8994,
+     9
+    ],
+    [
+     2363,
+     "M",
+     "1947-06-18",
+     "classic",
+     47,
+     0,
+     0,
+     "Non-borrower",
+     "Hradec Kralove",
+     9425,
+     7
+    ],
+    [
+     2428,
+     "F",
+     "1946-06-27",
+     "classic",
+     48,
+     0,
+     0,
+     "Non-borrower",
+     "Hl.m. Praha",
+     12541,
+     10
+    ],
+    [
+     2429,
+     "M",
+     "1973-11-22",
+     "classic",
+     21,
+     0,
+     0,
+     "Non-borrower",
+     "Karvina",
+     10177,
+     1
+    ],
+    [
+     2475,
+     "F",
+     "1982-02-02",
+     "junior",
+     12,
+     0,
+     0,
+     "Non-borrower",
+     "Chrudim",
+     8254,
+     1
+    ],
+    [
+     2762,
+     "F",
+     "1953-04-23",
+     "classic",
+     41,
+     0,
+     0,
+     "Non-borrower",
+     "Rokycany",
+     8843,
+     8
+    ],
+    [
+     3084,
+     "F",
+     "1951-08-24",
+     "classic",
+     43,
+     0,
+     0,
+     "Non-borrower",
+     "Cheb",
+     8624,
+     9
+    ],
+    [
+     3115,
+     "M",
+     "1961-11-30",
+     "classic",
+     33,
+     0,
+     0,
+     "Non-borrower",
+     "Olomouc",
+     8994,
+     5
+    ],
+    [
+     3589,
+     "F",
+     "1961-07-13",
+     "classic",
+     33,
+     0,
+     0,
+     "Non-borrower",
+     "Opava",
+     8746,
+     6
+    ],
+    [
+     3687,
+     "M",
+     "1972-02-06",
+     "classic",
+     22,
+     1,
+     82896,
+     "Young borrower",
+     "Semily",
+     8208,
+     2
+    ],
+    [
+     4251,
+     "M",
+     "1960-04-26",
+     "classic",
+     34,
+     0,
+     0,
+     "Non-borrower",
+     "Chrudim",
+     8254,
+     6
+    ],
+    [
+     4680,
+     "F",
+     "1979-05-24",
+     "junior",
+     15,
+     0,
+     0,
+     "Non-borrower",
+     "Olomouc",
+     8994,
+     3
+    ],
+    [
+     4763,
+     "F",
+     "1944-02-23",
+     "classic",
+     50,
+     0,
+     0,
+     "Non-borrower",
+     "Vsetin",
+     8909,
+     12
+    ],
+    [
+     4915,
+     "M",
+     "1963-07-19",
+     "classic",
+     31,
+     0,
+     0,
+     "Non-borrower",
+     "Teplice",
+     9317,
+     4
+    ],
+    [
+     5138,
+     "F",
+     "1974-08-05",
+     "junior",
+     20,
+     0,
+     0,
+     "Non-borrower",
+     "Jicin",
+     8390,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-076",
+   "bird_question_id": 226,
+   "source_id": "bird_financial",
+   "question": "I'm reviewing branches in the north Moravia region ahead of a client meeting. For each branch there, how many transactions dated on or before 14 October 1998 have no characterization recorded? A branch is the district the account belongs to, and the count should cover all of the branch's accounts' transactions. Please list only the top three branches by this count, with the branch name and its count, ranked first to third. If any branches tie on the count, order them alphabetically by branch name and keep three rows after that ordering.",
+   "evidence": "A transaction with no characterization recorded means the bank did not tag it with any characterization.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH branch_counts AS (SELECT d.a2 AS branch_name, COUNT(*) AS unstated_transactions FROM trans AS t JOIN account AS a ON t.account_id = a.account_id JOIN district AS d ON a.district_id = d.district_id WHERE d.a3 = 'north Moravia' AND t.date <= '1998-10-14' AND (t.k_symbol IS NULL OR TRIM(CAST(t.k_symbol AS TEXT)) = '') GROUP BY d.a2) SELECT branch_name, unstated_transactions FROM branch_counts ORDER BY unstated_transactions DESC NULLS LAST, branch_name ASC NULLS FIRST LIMIT 3",
+   "expected": [
+    [
+     "Karvina",
+     16820
+    ],
+    [
+     "Ostrava - mesto",
+     16748
+    ],
+    [
+     "Olomouc",
+     9928
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-077",
+   "bird_question_id": 231,
+   "source_id": "bird_financial",
+   "question": "I need to find out where our pre-1997 long-term mortgage exposure is concentrated geographically. Long-term means a loan duration of more than 24 months, and \"opened before 1997\" should exclude anything opened during 1997. Please tell me: for each region, which districts have at least one such account, and give me the region whose qualifying districts have the largest combined number of inhabitants. Along with the region's name, I want the number of those districts in it, their combined population, and the total number of those accounts in the region. If two regions tie on combined population, pick the one whose name comes first alphabetically.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort AS (SELECT l.account_id, a.district_id FROM loan AS l JOIN account AS a ON l.account_id = a.account_id WHERE l.duration > 24 AND EXTRACT(YEAR FROM CAST(a.date AS TIMESTAMP)) < '1997'), region_districts AS (SELECT DISTINCT d.district_id, d.a3 AS region, CASE WHEN (d.a4) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((d.a4) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS population FROM district AS d JOIN cohort AS c ON d.district_id = c.district_id) SELECT r.region, COUNT(*) AS num_districts, SUM(r.population) AS total_population, (SELECT COUNT(*) FROM cohort AS c JOIN region_districts AS x ON c.district_id = x.district_id WHERE x.region = r.region) AS num_accounts FROM region_districts AS r GROUP BY r.region ORDER BY total_population DESC NULLS LAST, r.region ASC NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "south Moravia",
+     14,
+     2054989,
+     68
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-078",
+   "bird_question_id": 236,
+   "source_id": "bird_financial",
+   "question": "I'm planning services for our older female customers. For the clients who are female and were born before 1930, please look at the branches that hold their accounts, and then the districts those branches are located in. What is the average salary of those districts? Round the result to 2 decimal places. Note: born before 1930 means calendar birth dates before 1 January 1930.",
+   "evidence": "Average salary refers to the district attribute describing average salary.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(d.a11) AS DECIMAL), 2) AS average_salary FROM district AS d WHERE d.district_id IN (SELECT a.district_id FROM account AS a JOIN disp AS x ON x.account_id = a.account_id JOIN client AS c ON c.client_id = x.client_id WHERE c.gender = 'F' AND c.birth_date < '1930-01-01')",
+   "expected": [
+    [
+     9045.64
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-079",
+   "bird_question_id": 237,
+   "source_id": "bird_financial",
+   "question": "I'm preparing a campaign for senior female clients and want a sense of the economic profile of their home districts. Could you tell me the average of the average salaries of the districts where our female clients born before 1950 live? Please give me just that single figure, rounded to two decimal places.",
+   "evidence": "Average salary means the average yearly salary recorded for a district, in CZK.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(t1.a11) AS DECIMAL), 2) AS average_salary FROM district AS t1 WHERE t1.district_id IN (SELECT t2.district_id FROM client AS t2 WHERE t2.gender = 'F' AND EXTRACT(YEAR FROM CAST(t2.birth_date AS TIMESTAMP)) < '1950')",
+   "expected": [
+    [
+     9031.68
+    ]
+   ]
+  },
+  {
+   "id": "eval03-g1-080",
+   "bird_question_id": 239,
+   "source_id": "bird_financial",
+   "question": "I'm studying how client age relates to branch location. For each of two client cohorts, I want the cohort label and the average salary across the districts where the branches holding that cohort's accounts are located, rounded to the nearest whole number. A client's cohort is based on birth date: born 1980 or later is the young cohort, born 1919 or earlier is the old cohort. Note the district of an account is the district of its branch, not the client's home district. Give me one row per cohort, young cohort first. Nothing else.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort_districts AS (SELECT a.district_id, CASE WHEN c.birth_date >= '1980-01-01' THEN 'young' ELSE 'old' END AS cohort FROM client AS c JOIN disp AS d ON d.client_id = c.client_id JOIN account AS a ON a.account_id = d.account_id WHERE c.birth_date >= '1980-01-01' OR c.birth_date <= '1919-12-31' GROUP BY a.district_id, CASE WHEN c.birth_date >= '1980-01-01' THEN 'young' ELSE 'old' END) SELECT cohort, CASE WHEN (ROUND(AVG(x.a11))) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((ROUND(AVG(x.a11))) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END AS avg_salary FROM cohort_districts AS cd JOIN district AS x ON x.district_id = cd.district_id GROUP BY cohort ORDER BY CASE cohort WHEN 'young' THEN 1 ELSE 2 END NULLS FIRST",
+   "expected": [
+    [
+     "young",
+     9047
+    ],
+    [
+     "old",
+     9038
+    ]
+   ]
+  }
+ ]
+}
