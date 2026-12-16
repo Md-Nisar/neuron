@@ -2,6 +2,7 @@
 
     uv run python scripts/build_eval02.py fetch DIR   # download, checked by SHA-256
     uv run python scripts/build_eval02.py build DIR   # needs APP_TEST_POSTGRES_DSN
+    uv run python scripts/build_eval02.py heldout DIR # the same, for `HELDOUT`
 
 `fetch` takes BIRD Mini-Dev's 2026 annotations (questions, evidence, gold SQL) and its PostgreSQL
 schema file from the Hugging Face dataset at a pinned revision, and the databases from the layer
@@ -14,6 +15,9 @@ query, keeps those that return 1 to 50 rows (the gateway returns at most 50), an
 database with a fixed seed. It writes to `tests/fixtures/data_gateway/eval02/`: the cases with
 the rows each gold query returned, a source registry, and a semantic model per database written
 from BIRD's own column descriptions. The databases are not committed: a run needs `fetch` first.
+
+`heldout` writes `HELDOUT`: every other question on the three databases whose gold query returns
+1 to 50 rows, with the same sources and models (DG-02.22).
 
 The data are CC BY-SA 4.0 (BIRD Mini-Dev's dataset card); the fixture directory says so.
 """
@@ -67,8 +71,11 @@ SEED = 20261215
 # Dropped by the audit of every sampled case's expected answer (the fixture README):
 # BIRD's question 259 asks for the finish in the circuit's local clock time, but `races.time` is
 # UTC (Baku 2017 started at 17:00 local, recorded 13:00), so its key is the UTC time.
-AUDITED_OUT = {259}
+# The held-out set's audit (DG-02.22) dropped 288 and 290 for the same reason: each asks for a
+# local start time, but its key reads `races.time`.
+AUDITED_OUT = {259, 288, 290}
 PER_DATABASE = 25
+HELDOUT = "heldout-1.json"
 MAX_ROWS = 50
 DATATYPES = {
     "text": "String",
@@ -351,13 +358,54 @@ def build(folder: Path) -> None:
     )
 
 
+def heldout(folder: Path) -> None:
+    """Every usable question the frozen set did not sample, nor the audit drop."""
+    dsn = os.environ["APP_TEST_POSTGRES_DSN"]
+    database = f"eval02_build_{uuid.uuid4().hex[:8]}"
+    used = {c["bird_question_id"] for c in json.loads((OUT / "cases.json").read_text())["cases"]}
+    load(dsn, database, folder)
+    questions = [json.loads(line) for line in (folder / "mini_dev_postgresql.jsonl").open()]
+    cases: list[dict[str, Any]] = []
+    try:
+        with psycopg.connect(make_conninfo(dsn, dbname=database), autocommit=True) as conn:
+            for db in DUMPS:
+                for q in sorted(questions, key=lambda q: q["question_id"]):
+                    if q["db_id"] != db or q["question_id"] in used | AUDITED_OUT:
+                        continue
+                    rows = gold_rows(conn, db, q["SQL"])
+                    if not 1 <= len(rows) <= MAX_ROWS:
+                        continue
+                    cases.append({
+                        "id": f"eval02-h1-{len(cases) + 1:03d}",
+                        "bird_question_id": q["question_id"],
+                        "source_id": f"bird_{db}",
+                        "question": q["question"],
+                        "evidence": q["evidence"],
+                        "difficulty": q["difficulty"],
+                        "gold_sql": q["SQL"],
+                        "expected": rows,
+                    })  # fmt: skip
+    finally:
+        with psycopg.connect(dsn, autocommit=True) as admin:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
+    dataset = {
+        "version": "eval02-heldout-1",
+        "licence": "CC BY-SA 4.0",
+        "source": f"huggingface.co/datasets/birdsql/bird_mini_dev@{REVISION}",
+        "cases": cases,
+    }
+    out = io.StringIO()
+    json.dump(dataset, out, indent=1, ensure_ascii=False)
+    (OUT / HELDOUT).write_text(out.getvalue() + "\n", encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("step", choices=["fetch", "build"])
+    parser.add_argument("step", choices=["fetch", "build", "heldout"])
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    (fetch if args.step == "fetch" else build)(args.folder)
+    {"fetch": fetch, "build": build, "heldout": heldout}[args.step](args.folder)
 
 
 if __name__ == "__main__":
