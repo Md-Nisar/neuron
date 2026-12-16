@@ -23,7 +23,7 @@ from tests.security.test_data_gateway_ask import (
     _rows,
 )
 
-from neuron_agent.data_gateway.ask import _COUNTED_ONLY, _MISTAKES, _NOT_IN_SCHEMA, ask
+from neuron_agent.data_gateway.ask import _COUNTED_ONLY, _MISTAKES, _PLANNING, ask
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.contract import AskRequest, ReasonCode
 from neuron_agent.data_gateway.engine import (
@@ -41,7 +41,7 @@ from neuron_agent.data_gateway.executor import (
     ExecutionTimeout,
     planning_error,
 )
-from neuron_agent.data_gateway.validator import PiiPolicy
+from neuron_agent.data_gateway.validator import PiiPolicy, Rejection
 from neuron_agent.data_gateway.verified import load
 
 WRONG = "SELECT region, COUNT(*) AS complaints FROM acme.complaints GROUP BY region"
@@ -91,7 +91,7 @@ def test_a_statement_the_validator_refuses_for_a_mistake_is_tried_once_more() ->
     body, record = _ask(engine, executor)
     assert body["status"] == "ok"
     assert body["result"]["rows"] == [["EAST", 3]]
-    assert engine.told == [(WRONG, _NOT_IN_SCHEMA)]
+    assert engine.told == [(WRONG, "the column `region` is not in the schema above")]
     assert len(executor.calls) == 1
     assert (record.repaired_after, record.rejection) == ("validator:unknown_identifier", None)
 
@@ -121,19 +121,88 @@ def test_what_no_question_needs_gets_no_second_try(sql: str) -> None:
     assert record.repaired_after is None
 
 
+def _told(sql: str) -> str:
+    engine = Repairing(Proposal(sql, (), ()), Refusal(ReasonCode.NOT_IN_DATA))
+    _ask(engine, FakeExecutor(_by_region))
+    [(_, problem)] = engine.told
+    return problem
+
+
+@pytest.mark.parametrize(
+    ("sql", "told"),
+    [
+        ("SELECT zip_codes FROM acme.complaints", "the column `zip_codes` is not in"),
+        ("SELECT c.zip_codes FROM acme.complaints c", "the column `zip_codes` is not in"),
+        ("SELECT zip_code FROM acme.complaints", "the column `zip_code` is not in"),  # personal
+        ("SELECT company_public_response FROM acme.complaints", "the column `company_public_r"),
+        ("SELECT region_id FROM acme.nowhere", "the table `acme.nowhere` is not in"),
+        ("SELECT region_id FROM acme.complaints WHERE state_code ~ 'T'", "it matches a regular"),
+        ("SELECT md5(region_id) FROM acme.complaints", "it calls `md5`, which is not allowed"),
+        ("SELECT region_id::regclass FROM acme.complaints", "it casts to `REGCLASS`, which"),
+    ],
+)
+def test_the_fault_is_named_in_the_engines_own_words(sql: str, told: str) -> None:
+    assert _told(sql).startswith(told)
+
+
+def test_a_hidden_column_is_told_as_one_that_does_not_exist() -> None:
+    # Personal under `deny`, free text, and missing: one sentence, the engine's name in it.
+    told = {
+        _told(f"SELECT {name} FROM acme.complaints").replace(name, "X")  # noqa: S608 - a test
+        for name in ("zip_code", "company_public_response", "no_such_column")
+    }
+    assert told == {"the column `X` is not in the schema above"}
+
+
+def test_a_name_the_engines_sql_does_not_hold_is_not_told() -> None:
+    from neuron_agent.data_gateway.ask import _mistake
+    from neuron_agent.data_gateway.validator import Verdict
+
+    sent = "SELECT 1 FROM acme.complaints"
+    for reason, detail in [
+        (Rejection.UNKNOWN_IDENTIFIER, "Column 'secret_col' could not be resolved"),
+        (Rejection.FORBIDDEN_TABLE, "acme.hidden"),
+        (Rejection.FUNCTION_NOT_ALLOWED, "pg_sleep"),
+        (Rejection.UNKNOWN_IDENTIFIER, "complaints; DROP TABLE x"),
+    ]:
+        told = _mistake(Verdict(reason=reason, detail=detail), CATALOG, sent)
+        assert told == _MISTAKES[reason]
+
+
 @pytest.mark.parametrize(
     "sql",
     [
-        WRONG,  # no such column
-        "SELECT zip_code FROM acme.complaints",  # personal, not in the schema sent under `deny`
-        "SELECT region_id FROM acme.nowhere",  # no such table in the source
+        "SELECT * FROM acme.complaints /* zip_code */",
+        "SELECT * FROM acme.complaints WHERE state_code = 'company_public_response'",
+        "SELECT * FROM acme.complaints -- zip_code",
     ],
 )
-def test_a_hidden_column_is_told_as_one_that_does_not_exist(sql: str) -> None:
-    engine = Repairing(Proposal(sql, (), ()), Proposal(SQL, (), ()))
-    body, _ = _ask(engine, FakeExecutor(_by_region))
-    assert body["status"] == "ok"
-    assert [problem for _, problem in engine.told] == [_NOT_IN_SCHEMA]
+def test_a_hidden_column_only_star_names_is_not_confirmed(sql: str) -> None:
+    """`*` expands to the hidden columns: a name the engine wrote in a comment or a literal is
+    not one it wrote, so the reply is the generic sentence and confirms nothing."""
+    assert _told(sql) == _MISTAKES[Rejection.PII_COLUMN]
+
+
+@pytest.mark.parametrize(
+    ("hidden", "sql"),
+    [
+        ("text", "SELECT *, CAST(1 AS text) FROM acme.complaints"),
+        ("round", "SELECT *, round(1) FROM acme.complaints"),
+        ("complaints", "SELECT * FROM acme.complaints"),
+        ("zip_code", "WITH zip_code AS (SELECT 1) SELECT * FROM acme.complaints, zip_code AS z"),
+    ],
+)
+def test_a_hidden_column_named_like_a_type_function_or_table_is_not_confirmed(
+    hidden: str, sql: str
+) -> None:
+    """A name counts only as the kind it was written as: a column only `*` reaches, named like
+    a type, function, table or CTE the engine wrote, is not told back."""
+    from neuron_agent.data_gateway.ask import _mistake
+    from neuron_agent.data_gateway.validator import Verdict
+
+    for reason in (Rejection.FREE_TEXT_COLUMN, Rejection.PII_COLUMN):
+        told = _mistake(Verdict(reason=reason, detail=hidden), CATALOG, sql)
+        assert told == _MISTAKES[reason]
 
 
 def test_under_mask_a_personal_column_is_told_it_may_only_be_counted() -> None:
@@ -189,7 +258,7 @@ def test_a_statement_postgres_refuses_while_planning_is_tried_once_more_without_
     engine = Repairing(Proposal(SQL, (), ()), Proposal(SQL + " ORDER BY 1", (), ()))
     body, record = _ask(engine, _failing(_planning(psycopg.errors.GroupingError)))
     assert body["status"] == "ok"
-    assert engine.told == [(SQL, "PostgreSQL refused it: GroupingError")]
+    assert engine.told == [(SQL, _PLANNING["GroupingError"])]
     assert DB_MESSAGE not in json.dumps(engine.told)
     assert record.repaired_after == "postgres:GroupingError"
 

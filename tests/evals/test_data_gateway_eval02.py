@@ -12,7 +12,8 @@ semantic model, the value check, the validator and the executor under the data r
 evidence, where a question has it, is sent as part of the question, as the user's own words.
 A rate limit or provider error is retried (P0's D26). The units (with each statement) and the
 report are written to `APP_DATA_GATEWAY_EVAL_DIR` (a temporary directory if unset).
-`APP_DATA_GATEWAY_EVAL02_SET=heldout-1.json` asks the held-out set instead (DG-02.22).
+`APP_DATA_GATEWAY_EVAL02_SET=heldout-1.json` asks the held-out set instead, and
+`eval03/gateway-1.json` EVAL-03's gateway set, with EVAL-03's dumps (DG-02.22).
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ import psycopg
 import pytest
 from psycopg import sql
 from pydantic import SecretStr
-from scripts import build_eval02
+from scripts import build_eval02, build_eval03
 from tests.evals.data_gateway_eval02 import label, report, without_repair
 from tests.evals.test_data_gateway_b8 import _Recording, _retrying
 from tests.integration.test_postgres_acme import _DSN
@@ -50,10 +51,26 @@ from neuron_agent.data_gateway.sources import DatabaseConfig, load_sources
 pytestmark = [pytest.mark.eval, pytest.mark.postgres]
 
 SET_DIR = build_eval02.OUT
-FROZEN = {  # the held-out set is DG-02.22's
+FROZEN = {  # the held-out sets are DG-02.22's
     "cases.json": "9927a209529261d6dda7bc9c7205e365dd15cb1f2b1cc97eca1769f519615c45",
     build_eval02.HELDOUT: "1aa7fe64daf4e7f23822a0ff1f6343fb3a78f67d6a42f6f5ba7d114790813d6c",
+    f"eval03/{build_eval03.GATEWAY}": (
+        "b541336a3f9df4d011ba03c39b538e7f93e918c50f2d4257ffd545f063d0f078"
+    ),
 }
+# The set asked: EVAL-02's, or `eval03/gateway-1.json` on EVAL-03's two databases and sources.
+NAME = os.environ.get("APP_DATA_GATEWAY_EVAL02_SET", "cases.json")
+SOURCE_DIR, DUMPS = (
+    (build_eval03.OUT, build_eval03.DUMPS)
+    if NAME.startswith("eval03/")
+    else (build_eval02.OUT, build_eval02.DUMPS)
+)
+
+
+def _path(name: str) -> Path:
+    return build_eval03.OUT / name[7:] if name.startswith("eval03/") else SET_DIR / name
+
+
 WORKERS = 2
 
 
@@ -74,9 +91,9 @@ def bird(engine_settings: DataGatewaySettings) -> Iterator[tuple[str, str]]:
     database = f"eval02_{uuid.uuid4().hex[:8]}"
     password = secrets.token_urlsafe(16)
     assert _DSN
-    build_eval02.load(_DSN, database, Path(os.environ["APP_DATA_GATEWAY_EVAL02_DUMPS"]))
+    build_eval02.load(_DSN, database, Path(os.environ["APP_DATA_GATEWAY_EVAL02_DUMPS"]), DUMPS)
     with psycopg.connect(_DSN, autocommit=True) as admin:
-        for db in build_eval02.DUMPS:
+        for db in DUMPS:
             admin.execute(
                 sql.SQL("ALTER ROLE {} PASSWORD {}").format(
                     sql.Identifier(f"bird_{db}_login"), sql.Literal(password)
@@ -91,9 +108,9 @@ def test_eval02_on_bird_is_reported_with_intervals(
     engine_settings: DataGatewaySettings, bird: tuple[str, str], tmp_path: Path
 ) -> None:
     for name, sha in FROZEN.items():
-        assert hashlib.sha256((SET_DIR / name).read_bytes()).hexdigest() == sha, "set changed"
-    name = os.environ.get("APP_DATA_GATEWAY_EVAL02_SET", "cases.json")  # or `HELDOUT`
-    cases = json.loads((SET_DIR / name).read_text())["cases"]
+        assert hashlib.sha256(_path(name).read_bytes()).hexdigest() == sha, "set changed"
+    name = NAME
+    cases = json.loads(_path(name).read_text())["cases"]
     if only := os.environ.get("APP_DATA_GATEWAY_EVAL02_CASES"):  # ids, to finish a cut-short run
         cases = [c for c in cases if c["id"] in only.split(",")]
     out = Path(os.environ.get("APP_DATA_GATEWAY_EVAL_DIR") or tmp_path)
@@ -122,7 +139,7 @@ def test_eval02_on_bird_is_reported_with_intervals(
         )
     )
     served = {}
-    for source_id, shipped in load_sources(SET_DIR / "sources.json").items():
+    for source_id, shipped in load_sources(SOURCE_DIR / "sources.json").items():
         source = shipped.model_copy(update={"database": local})
         assert source.semantic_model is not None
         served[source_id] = (

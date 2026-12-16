@@ -23,6 +23,7 @@ through the envelope's rules (`envelope.py`).
 from __future__ import annotations
 
 import hashlib
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -32,7 +33,9 @@ from contextvars import copy_context
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+import sqlglot
 import structlog
+from sqlglot import exp
 
 from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
@@ -58,6 +61,7 @@ from neuron_agent.data_gateway.executor import (
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig
 from neuron_agent.data_gateway.validator import (
+    DIALECT,
     MAX_TABLES,
     Catalog,
     PiiPolicy,
@@ -106,13 +110,91 @@ _MISTAKES = {
     Rejection.WHOLE_ROW: "it selects or compares whole rows: name the columns instead",
 }
 _COUNTED_ONLY = "it uses a column marked personal data other than to count it"
+# The validator's detail names the column, table, function or type it refused. Only a plain
+# name that the engine's own SQL holds as an identifier is told back, so the sentence carries
+# the engine's words and nothing the database or the catalog adds.
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_$]{0,62}(?:\.[A-Za-z_][A-Za-z0-9_$]{0,62}){0,2}")
+_TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_ ]{0,40}")
+# sqlglot's words for a column it could not resolve: the name is the engine's own.
+_UNRESOLVED = re.compile(r"Column '([^']{1,63})' could not be resolved|Unknown column: (\S{1,63})")
+_COLUMN_SENT = "the column `{}` is not in the schema above"
 
 
-def _mistake(reason: Rejection | None, catalog: Catalog) -> str | None:
-    """What the engine is told of a statement the validator refused, or None: no second try."""
+def _written(sql: str, kind: type[exp.Expr]) -> frozenset[str]:
+    """The names the engine wrote as identifiers of one kind (column, table, function or type),
+    lowercased, parsed before anything is expanded. A name in a comment or a literal, one that
+    only `*` stands for, or one written as another kind (`CAST(1 AS text)` for a column `text`)
+    is not among them."""
+    try:
+        statements = [s for s in sqlglot.parse(sql, read=DIALECT) if s is not None]
+    except Exception:  # noqa: BLE001 - any surprise from the parser names nothing
+        return frozenset()
+    names: set[str] = set()
+    for node in (n for statement in statements for n in statement.find_all(kind)):
+        if isinstance(node, exp.Anonymous):
+            names.add(node.name)
+        elif isinstance(node, exp.Func):
+            names.add(node.sql_name())
+        elif isinstance(node, exp.DataType):
+            names.add(node.sql(dialect=DIALECT))
+        else:
+            names.update((node.name, node.sql(dialect=DIALECT)))
+    return frozenset(name.lower() for name in names)
+
+
+def _named(
+    name: str, sql: str, kind: type[exp.Expr], pattern: re.Pattern[str] = _NAME
+) -> str | None:
+    """`name` when it is a plain name the engine's SQL holds as an identifier of `kind`."""
+    if not pattern.fullmatch(name) or name.lower() not in _written(sql, kind):
+        return None
+    return name
+
+
+def _mistake(verdict: Verdict, catalog: Catalog, sql: str) -> str | None:
+    """What the engine is told of a statement the validator refused, or None: no second try.
+    A column the schema left out (personal under `deny`, or free text) is told in the very
+    words of one that does not exist."""
+    reason, detail = verdict.reason, verdict.detail
+    if reason is None or reason not in _MISTAKES:
+        return None
     if reason is Rejection.PII_COLUMN and catalog.pii is PiiPolicy.MASK:
         return _COUNTED_ONLY  # the schema sent lists the column, marked so
-    return _MISTAKES.get(reason) if reason is not None else None
+    if reason is Rejection.UNKNOWN_IDENTIFIER and (found := _UNRESOLVED.search(detail)):
+        detail = found.group(1) or found.group(2)
+    if reason in (Rejection.UNKNOWN_IDENTIFIER, Rejection.FREE_TEXT_COLUMN, Rejection.PII_COLUMN):
+        if (name := _named(detail, sql, exp.Column)) is not None:
+            return _COLUMN_SENT.format(name)
+    if reason is Rejection.FORBIDDEN_TABLE and (name := _named(detail, sql, exp.Table)) is not None:
+        return f"the table `{name}` is not in the schema above"
+    if reason is Rejection.FUNCTION_NOT_ALLOWED:
+        if detail == "regexp_like":  # what `~`, `SIMILAR TO` and `regexp_*` parse to
+            return "it matches a regular expression, which is not allowed"
+        if (name := _named(detail, sql, exp.Func)) is not None:
+            return f"it calls `{name}`, which is not allowed"
+    if (
+        reason is Rejection.CAST_NOT_ALLOWED
+        and (name := _named(detail, sql, exp.DataType, _TYPE)) is not None
+    ):
+        return f"it casts to `{name}`, which is not allowed"
+    return _MISTAKES[reason]
+
+
+# What the engine is told of a statement PostgreSQL refused while planning, by condition: a
+# fixed sentence, never the database's message. Any other condition is told by its name.
+_PLANNING = {
+    "UndefinedFunction": "a function or operator it uses does not exist for the types it is "
+    "given: check each column's type in the schema above and cast where needed",
+    "CannotCoerce": "it casts a value to a type that value cannot be cast to: check each "
+    "column's type in the schema above",
+    "DatatypeMismatch": "it compares or combines values of different types: check each "
+    "column's type in the schema above",
+    "GroupingError": "a column it selects must be in GROUP BY or inside an aggregate",
+    "AmbiguousColumn": "a column name it uses is in more than one table: qualify it",
+    "UndefinedColumn": _NOT_IN_SCHEMA,
+    "UndefinedTable": _NOT_IN_SCHEMA,
+    "SyntaxError": "it is not valid PostgreSQL 16",
+}
 
 
 @dataclass(frozen=True)
@@ -267,12 +349,13 @@ def ask(
         record.tables += tuple(t for t in tables if t not in record.tables)
 
     def answered(
-        verdict: Verdict, refs: Sequence[str], origin: envelope.Origin
+        verdict: Verdict, refs: Sequence[str], origin: envelope.Origin, written: str = ""
     ) -> Envelope | _NotRun:
+        """The rows of a validated statement; `written` is the engine's SQL, if it wrote it."""
         if verdict.statement is None:
             record.rejection = verdict.reason
             reply = refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
-            if (problem := _mistake(verdict.reason, catalog)) is None:
+            if (problem := _mistake(verdict, catalog, written)) is None:
                 return _NotRun(reply)
             return _NotRun(reply, problem, f"validator:{verdict.reason}")
         record.sql_sha256 = sql_hash(verdict.statement.sql)
@@ -285,7 +368,8 @@ def ask(
             reply = refused(Status.ERROR, ReasonCode.INTERNAL)
             if (condition := planning_error(exc)) is None:
                 return _NotRun(reply)
-            return _NotRun(reply, f"PostgreSQL refused it: {condition}", f"postgres:{condition}")
+            problem = _PLANNING.get(condition, f"PostgreSQL refused it: {condition}")
+            return _NotRun(reply, problem, f"postgres:{condition}")
         answer = envelope.answer(
             query_id=record.query_id,
             source_id=source.source_id,
@@ -403,7 +487,7 @@ def ask(
                 return refused(Status.ERROR, ReasonCode.INTERNAL)
             if literal is not valuecheck.Outcome.FOUND:
                 return refused(Status.NO_ANSWER, ReasonCode(literal.value))
-        return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+        return answered(verdict, decision.refs, envelope.Origin.ENGINE, sql)
 
     try:
         decision = (
