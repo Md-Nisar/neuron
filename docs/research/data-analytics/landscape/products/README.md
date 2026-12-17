@@ -14,6 +14,7 @@ the gateway (see [`../document-defined-terms-and-clarification.md`](../document-
 | [amazon-bedrock-and-quick.md](amazon-bedrock-and-quick.md) | Bedrock Knowledge Bases (structured), Quick Sight Topics |
 | [vanna-and-wrenai.md](vanna-and-wrenai.md) | Vanna, WrenAI (open source) |
 | [dataherald-uber-linkedin.md](dataherald-uber-linkedin.md) | Dataherald (open source), Uber QueryGPT, LinkedIn SQL Bot |
+| [duckdb-dux.md](duckdb-dux.md) | DuckDB dux, local "drag in a file and ask" (note, 2026-12-17; #830) |
 
 **Limits.**
 - Vendor pages state the vendors' own claims, and products change quickly.
