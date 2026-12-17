@@ -1409,7 +1409,11 @@ The two frozen sets and the harness's support for them are kept.
 
 **Left:**
 - Most refusals the engine met were `age()` and regular expressions, which the function list
-  forbids. Whether to allow an age and a numeric-text test is a security-rule change.
+  forbade. Allowed on 2026-12-17, each in one form only: `age` between two timestamps (its
+  one-argument form also takes an `xid`), and `~` or `!~` with a written pattern of digits and
+  number syntax that tests whether text holds a number. The column rules still apply inside
+  them. Under an engine that sees rows (T4, C7) the pattern is still a string the caller must
+  see in the data, so it refuses there: its digits could spell a value.
 - A model request sat in an SSL read past the engine limit (seen twice). Fixed on 2026-12-17:
   httpx times each read, not the call, so a reply that trickled in held its call. Each attempt
   now runs on one of at most 16 threads, reads its reply in pieces, stops at the deadline and
