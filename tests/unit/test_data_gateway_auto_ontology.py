@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import socket
+import threading
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import httpx2
@@ -16,6 +21,7 @@ from neuron_agent.data_gateway.auto_ontology import (
     PATH,
     AutoOntology,
     AutoOntologyFailed,
+    _Cut,
 )
 
 URL = "http://ao.internal:3000"
@@ -156,6 +162,85 @@ def test_a_stream_over_the_byte_limit_is_not_read_past_it() -> None:
     with pytest.raises(AutoOntologyFailed):
         client.write("q", "e", "acme")
     assert len(read) <= MAX_STREAM_BYTES // 10_000 + 1
+
+
+@contextlib.contextmanager
+def _server(stall_after: bytes, pause: float = 0.0, *, chunked: bool = True) -> Iterator[str]:
+    """A real server that waits `pause`, sends `stall_after`, then falls silent.
+
+    Not `chunked`: the body has no length and ends when the connection closes."""
+    listener = socket.create_server(("127.0.0.1", 0))
+    done = threading.Event()
+
+    def serve() -> None:
+        with contextlib.suppress(OSError):
+            conn, _ = listener.accept()
+            with conn:
+                request = b""
+                while b"\r\n\r\n" not in request:
+                    request += conn.recv(65536)
+                head, _, body = request.partition(b"\r\n\r\n")
+                size = next(
+                    int(line.split(b":")[1])
+                    for line in head.split(b"\r\n")
+                    if line.lower().startswith(b"content-length:")
+                )
+                while len(body) < size:
+                    body += conn.recv(65536)
+                conn.sendall(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\n"
+                    b"transfer-encoding: chunked\r\n\r\n"
+                )
+                time.sleep(pause)
+                conn.sendall(f"{len(stall_after):x}\r\n".encode() + stall_after + b"\r\n")
+                done.wait(10.0)
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{listener.getsockname()[1]}"
+    finally:
+        done.set()
+        listener.close()
+        thread.join(5.0)
+
+
+@pytest.mark.parametrize("chunked", [True, False])
+def test_a_stream_that_falls_silent_is_given_up_at_the_deadline(chunked: bool) -> None:
+    # httpx's read timeout counts each read: without the cut, the read after the chunk at 1.8 s
+    # would wait its whole 2 s, ending near 3.8 s. A body that ends at close reads the cut as
+    # its end, and still fails as the deadline.
+    with _server(b": thinking\n", pause=1.8, chunked=chunked) as url:
+        client = AutoOntology(url=url, api_key="viewer-token", timeout=2.0)
+        started = time.monotonic()
+        with pytest.raises(AutoOntologyFailed, match="deadline passed"):
+            client.write("q", "e", "acme")
+        assert time.monotonic() - started < 3.0
+        client.close()
+
+
+def test_a_cut_stopped_in_time_never_shuts_the_socket() -> None:
+    # stop() runs before the connection can go back to the pool, so a late timer is a no-op
+    shut: list[object] = []
+
+    class Stream:
+        def get_extra_info(self, info: str) -> object:
+            shut.append(info)
+            return None
+
+    response = httpx2.Response(200, extensions={"network_stream": Stream()})
+    cut = _Cut(response, 0.05)
+    assert cut.stop() is False
+    time.sleep(0.2)
+    assert shut == []
+
+
+def test_a_reply_over_a_real_socket_still_reads() -> None:
+    body = _sse(_result(sql="SELECT 1"))
+    with _server(body) as url:
+        client = AutoOntology(url=url, api_key="viewer-token", timeout=5.0)
+        assert client.write("q", "e", "acme") == "SELECT 1"
+        client.close()
 
 
 def _settings(tmp_path: Path, **values: object) -> DataGatewaySettings:

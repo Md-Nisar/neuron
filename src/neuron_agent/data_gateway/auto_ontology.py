@@ -19,7 +19,10 @@ reply without SQL is Auto Ontology's reasoned refusal, and `write` returns None 
 
 from __future__ import annotations
 
+import contextlib
 import json
+import socket
+import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -101,9 +104,20 @@ class AutoOntology:
             ) as response:
                 if response.status_code != 200:
                     raise AutoOntologyFailed(f"HTTP {response.status_code}")
-                reply = _read(_lines(response.iter_bytes(), deadline, self._clock))
+                cut = _Cut(response, max(deadline - self._clock(), 0.0))
+                try:
+                    reply = _read(_lines(response.iter_bytes(), deadline, self._clock))
+                except (AutoOntologyFailed, httpx2.HTTPError):
+                    if cut.stop():
+                        raise AutoOntologyFailed("deadline passed") from None
+                    raise
+                finally:
+                    cut.stop()  # before the connection can go back to the pool
+                if cut.stop():  # a reply that ends at close reads the cut as its end
+                    raise AutoOntologyFailed("deadline passed")
         except httpx2.HTTPError as exc:
-            raise AutoOntologyFailed(type(exc).__name__) from None
+            late = self._clock() >= deadline
+            raise AutoOntologyFailed("deadline passed" if late else type(exc).__name__) from None
         if reply.sql:
             return reply
         if not reply.response.strip():
@@ -114,6 +128,44 @@ class AutoOntology:
 
     def close(self) -> None:
         self._client.close()
+
+
+class _Cut:
+    """Shuts the reply's socket after `after` seconds, so a read blocked on it returns.
+
+    `after` is in real seconds: the client's clock is assumed to be `time.monotonic`. `stop()`
+    ends the timer before the connection can go back to the pool, under a lock, so a late timer
+    never shuts a socket that another request has taken; it says whether the cut was made. Each
+    HTTP/1.1 request owns its socket (the client is not set up for HTTP/2). A transport with no
+    `network_stream`, as in tests, is not cut.
+    """
+
+    def __init__(self, response: httpx2.Response, after: float) -> None:
+        self._response = response
+        self._lock = threading.Lock()
+        self._done = self._made = False
+        self._timer = threading.Timer(after, self._cut)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _cut(self) -> None:
+        with self._lock:
+            if self._done:
+                return
+            self._done = True
+            stream = self._response.extensions.get("network_stream")
+            sock = stream.get_extra_info("socket") if stream is not None else None
+            if isinstance(sock, socket.socket):
+                with contextlib.suppress(OSError):
+                    # the plain socket's shutdown, not SSLSocket's, which unwraps under the reader
+                    socket.socket.shutdown(sock, socket.SHUT_RDWR)
+                    self._made = True
+
+    def stop(self) -> bool:
+        with self._lock:
+            self._done = True
+        self._timer.cancel()
+        return self._made
 
 
 def _lines(chunks: Iterator[bytes], deadline: float, clock: Callable[[], float]) -> Iterator[str]:

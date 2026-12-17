@@ -4,6 +4,8 @@
 
 Security: the runtime image upgrades shadow's `login` and `passwd` to Debian's fixed 1:4.17.5-0+deb13u1 (CVE-2026-150246, HIGH), until the pinned base digest ships it. The advisory was published after `main` last passed the image scan, so `docker-build` failed on every pull request that changes the image.
 
+The data gateway's Auto Ontology client now ends at its deadline when the reply stream falls silent. httpx times each read, not the call, so a stream that stopped just before the deadline held the call for one more read timeout, up to twice `APP_DATA_GATEWAY_AUTO_ONTOLOGY_TIMEOUT_SECONDS`. At the deadline a timer shuts the connection's socket and the call fails as `deadline passed`.
+
 The data gateway's engine now ends a model call at its deadline however the reply arrives. httpx times each read, not the call, so a model server that sent a byte now and then held one call past the engine's 45 s limit (once for more than 15 minutes, in EVAL-02 and EVAL-03 runs). Each attempt runs on one of at most 16 shared threads (`MAX_MODEL_CALLS`), reads its reply in pieces, stops at the deadline and fails a reply over 1 MB; past 16 at once, a call waits for a thread only until its own deadline. The reply is asked for uncompressed. Retries are unchanged.
 
 Security: `vite` 8.3.5 → 8.3.7 in `web/` and `keycloak-theme/` (GHSA-p4f5-76q4-ffq7, critical: a dev server exposed on the network allowed remote code execution; it is a build tool here, so no shipped code changes), and the dev-only transitive `semver` 6.3.1 → 6.3.2 in `web/` (GHSA-rfgr-cjwv-66j6, moderate ReDoS). Both advisories were published after `main` last passed the npm audit gate.
