@@ -1414,6 +1414,9 @@ The two frozen sets and the harness's support for them are kept.
   httpx times each read, not the call, so a reply that trickled in held its call. Each attempt
   now runs on one of at most 16 threads, reads its reply in pieces, stops at the deadline and
   caps the reply at 1 MB; the caller waits only until the deadline.
+  Auto Ontology's client checked its deadline after each piece already, but a stream that fell
+  silent just before it held the call one more read timeout; at the deadline a timer now shuts
+  the socket (2026-12-17).
 
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
