@@ -167,6 +167,47 @@ CI gate is documented.
 8. **No documented code-level term check.** Neuron's check on the user's words remains stricter
    than what Databricks documents.
 
+## 10. Unity Ontology, open-sourced 2026-12-16 (note, not yet studied)
+
+Databricks renamed Genie Ontology to **Unity Ontology**, built it into Unity Catalog and
+open-sourced its core on the `ontology` branch of Unity Catalog OSS ([blog][uo-blog],
+[press release][uo-press], [code][uo-code]). These notes come from the announcement only. No code
+was read or run.
+
+- **What it is.** A governed context layer, holding:
+  - domains, with delegated stewards;
+  - definition **Pages**, with synonyms and a draft or published state;
+  - learned **Ontology Snippets**, which stay linked to their sources;
+  - metric views.
+- **What is open source.** The data model, the APIs for Domains, Pages and Snippets, and the
+  Ontology MCP server. The license is not stated. The automatic learning, Ontology Manager and
+  Unity Gateway appear to stay in the Databricks product.
+- **How agents use it.** MCP clients call:
+  - `ontology_search` to read;
+  - `ontology_create_page` to propose a Page, which stays a draft until a person publishes it;
+  - `ontology_submit_feedback` to report which context was used.
+
+  Every read is checked against the caller's Unity Catalog permissions.
+- **Context only.** It does not run queries. Answering is left to Genie or another agent.
+- **Standards.** Import and export in RDF, OWL and OKF. Ossie, the format the gateway reads, is
+  "coming soon" in the blog, though the press release lists it as supported.
+- **Against Neuron's Data Gateway:**
+  - It overlaps the gateway's semantic store and the promotion of reviewed answers (DG-04.04).
+  - It has no counterpart to the gateway's SQL validation, value check, or read-only execution
+    under the caller's database role.
+  - Through an Ossie export it could become a source for a gateway semantic model, with no new
+    code.
+- **Not known.** Whether the open-source branch runs without a Databricks workspace. How the
+  vendor benchmark was run (91% for Genie with Unity Ontology, against 45% and 58% for two
+  frontier agents).
+
+The research questions are in #828, which is deferred until the code is shown to run on its own,
+the Ossie export ships, or a deployment that uses Unity Catalog asks for it.
+
+[uo-blog]: https://www.databricks.com/blog/introducing-unity-ontology-open-governed-context-layer-enterprise-ai
+[uo-press]: https://www.databricks.com/company/newsroom/press-releases/databricks-introduces-unity-ontology-open-governed-context-every
+[uo-code]: https://github.com/unitycatalog/unitycatalog/tree/ontology
+
 ## Sources
 
 [concepts]: https://docs.databricks.com/aws/en/genie-agents/concepts
