@@ -1381,8 +1381,10 @@ citation rule (#815).
 **Measured** on the new frozen set `cases-13.json` (6 rates, 2 counts, 4 documents-only): 7 of 12
 on both sides. Gateway calls fell from 74 to 55
 (`docs/releases/data-gateway-e02/dg-02.21-combined-record.md`). The forced data query of DG-02.18
-cost up to four refused gateway calls on each documents-only question and changed no answer;
-whether to keep it is the owner's choice.
+changed no answer on the documents-only questions. Its cost was first read as up to four refused
+gateway calls each; corrected on 2026-12-17, that count added up whole-case retries, and per run
+it is the one call DG-02.18 expected. It is kept: the model cannot be relied on to say which
+questions the documents alone answer (DG-02.13, DG-02.18).
 
 **Left:** the model still asks the data about names only the documents define (S06, S07).
 
@@ -1428,7 +1430,8 @@ answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `m
 follow-up, the gateway hardening (#708), closed on 2026-12-11. **Open, as their own stories:**
 `not_in_data` on `cases-10.json`'s M10, whose cause was the desk's name, not a count of zero
 (done in DG-02.19); an answer ending before the list it announces (M11, done in DG-02.20); the
-cost of the forced data query on a question the documents alone answer.
+cost of the forced data query on a question the documents alone answer (measured in DG-02.21:
+one gateway call per run; kept on 2026-12-17).
 
 **Story.** As a user, I want "did complaints rise after the policy change in our handbook?"
 answered from the handbook and the data together, each part cited.
