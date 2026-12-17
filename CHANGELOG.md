@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The data gateway's engine now ends a model call at its deadline however the reply arrives. httpx times each read, not the call, so a model server that sent a byte now and then held one call past the engine's 45 s limit (once for more than 15 minutes, in EVAL-02 and EVAL-03 runs). Each attempt runs on one of at most 16 shared threads (`MAX_MODEL_CALLS`), reads its reply in pieces, stops at the deadline and fails a reply over 1 MB; past 16 at once, a call waits for a thread only until its own deadline. The reply is asked for uncompressed. Retries are unchanged.
+
 Security: `vite` 8.3.5 → 8.3.7 in `web/` and `keycloak-theme/` (GHSA-p4f5-76q4-ffq7, critical: a dev server exposed on the network allowed remote code execution; it is a build tool here, so no shipped code changes), and the dev-only transitive `semver` 6.3.1 → 6.3.2 in `web/` (GHSA-rfgr-cjwv-66j6, moderate ReDoS). Both advisories were published after `main` last passed the npm audit gate.
 
 A second try for the data gateway's engine after a mistake was measured and not adopted (DG-02.22). Two new frozen BIRD sets: EVAL-02's `heldout-1.json` (57 questions) and EVAL-03's `gateway-1.json` (80 questions on `thrombosis_prediction` and `financial`). On them the second try gave 15 against 15 of 57, and 10 against 9 of 80, and made one answer wrong (`docs/releases/eval-03/dg-02.22-gateway-1-record.md`). The EVAL-02 harness can now run either set (`APP_DATA_GATEWAY_EVAL02_SET`). It records a question over the contract's 1,000 characters as `invalid_request`, as a deployed gateway answers it. No gateway behaviour changed.

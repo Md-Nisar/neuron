@@ -23,8 +23,9 @@ import re
 import threading
 import time
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
@@ -285,6 +286,16 @@ class T4:
 _MAX_PAUSE = 8.0
 _MIN_ATTEMPT = 5.0
 
+# httpx times each read, not the whole call, so a server that sends a byte now and then held one
+# call 15 minutes. Each attempt runs on one of these threads, reads its reply in pieces and stops
+# at the deadline, and its caller waits for it only until then. At most this many at once, across
+# all requests: past that, a call waits for a thread within its own deadline.
+MAX_MODEL_CALLS = 16
+_CALL_SLOTS = threading.BoundedSemaphore(MAX_MODEL_CALLS)
+_CALL_POOL = ThreadPoolExecutor(MAX_MODEL_CALLS, thread_name_prefix="data-gateway-model")
+# A reply of at most 4,000 tokens is far smaller; a longer one is cut off and fails.
+_MAX_REPLY_BYTES = 1_000_000
+
 
 class EngineTimeout(Exception):  # noqa: N818 - named for what the reply says: `timeout`
     """The request's time for model calls is spent."""
@@ -327,9 +338,10 @@ class OpenAICompatible:
     in its own settings), at temperature 0.
 
     A call holds a worker thread, so retries share one deadline, `timeout` from the start: each
-    attempt gets only the time left (httpx applies it per phase, so one slow attempt can overrun
-    it somewhat). Rate limits, server errors and lost connections are retried with backoff only
-    while another attempt still fits before the deadline; anything else fails at once.
+    attempt gets only the time left, and is given up at the deadline even when the server keeps
+    sending a byte now and then (httpx times each read, not the call). Rate limits, server errors
+    and lost connections are retried with backoff only while another attempt still fits before
+    the deadline; anything else fails at once.
     `reasoning_off` asks the model not to reason first (DG-02.17)."""
 
     def __init__(
@@ -381,15 +393,7 @@ class OpenAICompatible:
             if budget is not None and budget.abandoned.is_set():
                 raise EngineTimeout
             try:
-                reply = self._client.with_options(
-                    timeout=max(deadline - self._clock(), 0.1)
-                ).chat.completions.create(
-                    model=self._model,
-                    temperature=0,
-                    max_tokens=4000,
-                    messages=[{"role": "user", "content": prompt}],
-                    extra_body=self._extra,
-                )
+                reply = self._attempt(prompt, deadline)
             # A timed-out attempt (APITimeoutError is an APIConnectionError) used the time left,
             # so the deadline check below re-raises it.
             except (RateLimitError, InternalServerError, APIConnectionError) as exc:
@@ -401,4 +405,58 @@ class OpenAICompatible:
                 self._sleep(pause)
                 attempt += 1
                 continue
-            return reply.choices[0].message.content or ""
+            return reply
+
+    def _attempt(self, prompt: str, deadline: float) -> str:
+        """One attempt, ended at the deadline however slowly the server sends its reply."""
+        slots = _CALL_SLOTS  # the attempt frees the slot it took
+        if not slots.acquire(timeout=max(deadline - self._clock(), 0)):
+            raise EngineTimeout
+        left = max(deadline - self._clock(), 0.1)
+        try:
+            future = _CALL_POOL.submit(
+                copy_context().run, self._create, prompt, left, time.monotonic() + left
+            )
+        except RuntimeError:  # no thread could be started
+            slots.release()
+            raise
+        future.add_done_callback(lambda _: slots.release())
+        if not wait([future], timeout=max(deadline - self._clock(), 0)).done:
+            future.cancel()  # not started yet: it never runs; started: it stops at the deadline
+            raise EngineTimeout
+        return future.result()
+
+    def _create(self, prompt: str, timeout: float, stop_at: float) -> str:
+        """The call, its reply read as it arrives and dropped at `stop_at` or past its size."""
+        import httpx2
+        from openai import APIConnectionError, APITimeoutError
+
+        with self._client.with_options(
+            timeout=timeout
+        ).chat.completions.with_streaming_response.create(
+            model=self._model,
+            temperature=0,
+            max_tokens=4000,
+            messages=[{"role": "user", "content": prompt}],
+            extra_body=self._extra,
+            # Uncompressed, so the size cap below bounds the memory a reply takes.
+            extra_headers={"Accept-Encoding": "identity"},
+        ) as response:
+            body = bytearray()
+            try:
+                for piece in response.iter_bytes():
+                    body += piece
+                    if time.monotonic() > stop_at:
+                        raise EngineTimeout
+                    if len(body) > _MAX_REPLY_BYTES:
+                        raise ValueError("the model's reply is too long")
+            except httpx2.TimeoutException as exc:
+                raise APITimeoutError(request=response.http_request) from exc
+            except httpx2.TransportError as exc:
+                raise APIConnectionError(request=response.http_request) from exc
+        content = json.loads(body)["choices"][0]["message"]["content"]
+        if content is None:
+            return ""
+        if not isinstance(content, str):
+            raise ValueError("the model's reply is not text")
+        return content

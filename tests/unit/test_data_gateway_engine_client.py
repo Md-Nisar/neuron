@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import json
+import socket
+import threading
+import time
 from typing import Any
 
 import httpx
 import openai
 import pytest
 
+from neuron_agent.data_gateway import engine as engine_module
 from neuron_agent.data_gateway.engine import (
     EngineTimeout,
     OpenAICompatible,
@@ -23,9 +28,20 @@ def _error(kind: type[openai.APIStatusError], code: int) -> openai.APIStatusErro
 
 
 class _Reply:
+    """A reply as the streaming-response context gives it: its JSON body, read in pieces."""
+
     def __init__(self, text: str) -> None:
-        message = type("M", (), {"content": text})
-        self.choices = [type("C", (), {"message": message})]
+        self.body = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+        self.http_request = _REQUEST
+
+    def __enter__(self) -> _Reply:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def iter_bytes(self) -> Any:
+        yield self.body
 
 
 class _Client:
@@ -35,6 +51,7 @@ class _Client:
         self.outcomes, self.timeouts, self.clock = outcomes, [], clock
         self.extra: list[Any] = []
         self.chat = type("Chat", (), {"completions": self})()
+        self.with_streaming_response = self
 
     def with_options(self, *, timeout: float) -> _Client:
         self.timeouts.append(timeout)
@@ -234,3 +251,100 @@ def test_the_deadline_header_is_read_strictly(header: str | None, limit: float |
     from neuron_agent.data_gateway.app import _limit
 
     assert _limit(header) == limit
+
+
+def _trickling_server(trickle: int = 30, text: str = "late") -> tuple[str, threading.Event]:
+    """A model endpoint that sends its reply's headers, then one byte a second for `trickle` s."""
+    sock = socket.create_server(("127.0.0.1", 0))
+    done = threading.Event()
+
+    def serve() -> None:
+        conn, _ = sock.accept()
+        with conn, sock:
+            conn.recv(65536)
+            body = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+            head = (
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(body) + trickle}\r\n\r\n"
+            )
+            conn.sendall(head.encode())
+            for _ in range(trickle):
+                if done.wait(1.0):
+                    return
+                conn.sendall(b" ")
+            conn.sendall(body)
+
+    threading.Thread(target=serve, daemon=True).start()
+    return f"http://127.0.0.1:{sock.getsockname()[1]}/v1", done
+
+
+def test_a_reply_that_trickles_in_is_given_up_at_the_deadline() -> None:
+    # httpx times each read, so before this a byte a second held the call until the server ended.
+    url, done = _trickling_server()
+    engine = OpenAICompatible(base_url=url, model="m", api_key="k", timeout=1.0)
+    started = time.monotonic()
+    try:
+        with pytest.raises(EngineTimeout):
+            engine("q")
+    finally:
+        done.set()
+    assert time.monotonic() - started < 3.0
+
+
+def test_with_every_call_thread_busy_a_call_waits_only_until_its_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(engine_module, "_CALL_SLOTS", threading.BoundedSemaphore(1))
+    engine_module._CALL_SLOTS.acquire()  # the one thread is held by a call given up on
+    engine, client, _ = _engine(["never sent"], timeout=0.2)
+    engine._clock = time.monotonic  # type: ignore[method-assign]
+
+    with pytest.raises(EngineTimeout):
+        engine("q")
+    assert client.outcomes == ["never sent"]
+
+
+def test_a_reply_sent_at_once_is_read_through_the_real_client() -> None:
+    url, done = _trickling_server(trickle=0, text="SELECT 1")
+    engine = OpenAICompatible(base_url=url, model="m", api_key="k", timeout=5.0)
+    try:
+        assert engine("q") == "SELECT 1"
+    finally:
+        done.set()
+
+
+def test_an_attempt_given_up_on_frees_its_thread_soon_after(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The attempt itself stops reading at the deadline, so trickling servers cannot hold every
+    # thread and leave the gateway with none for later calls.
+    slots = threading.BoundedSemaphore(1)
+    monkeypatch.setattr(engine_module, "_CALL_SLOTS", slots)
+    url, done = _trickling_server()
+    engine = OpenAICompatible(base_url=url, model="m", api_key="k", timeout=1.0)
+    try:
+        with pytest.raises(EngineTimeout):
+            engine("q")
+        assert slots.acquire(timeout=4.0)
+    finally:
+        done.set()
+
+
+def test_a_reply_past_the_size_cap_fails_and_is_not_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(engine_module, "_MAX_REPLY_BYTES", 10)
+    url, done = _trickling_server(trickle=0, text="SELECT a long reply")
+    engine = OpenAICompatible(base_url=url, model="m", api_key="k", timeout=5.0)
+    try:
+        with pytest.raises(ValueError, match="too long"):
+            engine("q")
+    finally:
+        done.set()
+
+
+def test_a_reply_whose_content_is_not_text_fails() -> None:
+    engine, _, _ = _engine([["not", "text"]])
+
+    with pytest.raises(ValueError, match="not text"):
+        engine("q")
