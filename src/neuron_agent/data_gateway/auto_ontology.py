@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextlib
 import json
 import socket
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -160,6 +161,10 @@ class _Cut:
                 with contextlib.suppress(OSError):
                     # the plain socket's shutdown, not SSLSocket's, which unwraps under the reader
                     socket.socket.shutdown(sock, socket.SHUT_RDWR)
+                    if sys.platform == "win32":
+                        # Windows' select() does not wake on a shutdown, only on a close; on
+                        # Linux a close could free the descriptor for reuse under the reader
+                        socket.socket.close(sock)
                     self._made = True
 
     def stop(self) -> bool:
