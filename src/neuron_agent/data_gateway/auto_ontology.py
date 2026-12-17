@@ -34,6 +34,7 @@ CANNED = "I couldn't write a query"  # its reply after a model error or an exhau
 MAX_STREAM_BYTES = 1_000_000
 _MAX_PAUSE = 8.0
 _MIN_ATTEMPT = 5.0
+_LATE = "deadline passed"
 
 
 class AutoOntologyFailed(Exception):
@@ -97,7 +98,7 @@ class AutoOntology:
     def _ask(self, payload: dict[str, object], deadline: float) -> _Reply:
         left = deadline - self._clock()
         if left <= 0:
-            raise AutoOntologyFailed("deadline passed")
+            raise AutoOntologyFailed(_LATE)
         try:
             with self._client.stream(
                 "POST", PATH, content=json.dumps(payload), timeout=httpx2.Timeout(left)
@@ -109,15 +110,15 @@ class AutoOntology:
                     reply = _read(_lines(response.iter_bytes(), deadline, self._clock))
                 except (AutoOntologyFailed, httpx2.HTTPError):
                     if cut.stop():
-                        raise AutoOntologyFailed("deadline passed") from None
+                        raise AutoOntologyFailed(_LATE) from None
                     raise
                 finally:
                     cut.stop()  # before the connection can go back to the pool
                 if cut.stop():  # a reply that ends at close reads the cut as its end
-                    raise AutoOntologyFailed("deadline passed")
+                    raise AutoOntologyFailed(_LATE)
         except httpx2.HTTPError as exc:
             late = self._clock() >= deadline
-            raise AutoOntologyFailed("deadline passed" if late else type(exc).__name__) from None
+            raise AutoOntologyFailed(_LATE if late else type(exc).__name__) from None
         if reply.sql:
             return reply
         if not reply.response.strip():
@@ -144,11 +145,11 @@ class _Cut:
         self._response = response
         self._lock = threading.Lock()
         self._done = self._made = False
-        self._timer = threading.Timer(after, self._cut)
+        self._timer = threading.Timer(after, self._shut)
         self._timer.daemon = True
         self._timer.start()
 
-    def _cut(self) -> None:
+    def _shut(self) -> None:
         with self._lock:
             if self._done:
                 return
@@ -176,7 +177,7 @@ def _lines(chunks: Iterator[bytes], deadline: float, clock: Callable[[], float])
         if read > MAX_STREAM_BYTES:
             raise AutoOntologyFailed("reply too large")
         if clock() > deadline:
-            raise AutoOntologyFailed("deadline passed")
+            raise AutoOntologyFailed(_LATE)
         pending += chunk
         *complete, pending = pending.split(b"\n")
         for line in complete:
