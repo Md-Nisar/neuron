@@ -15,6 +15,7 @@ the gateway (see [`../document-defined-terms-and-clarification.md`](../document-
 | [vanna-and-wrenai.md](vanna-and-wrenai.md) | Vanna, WrenAI (open source) |
 | [dataherald-uber-linkedin.md](dataherald-uber-linkedin.md) | Dataherald (open source), Uber QueryGPT, LinkedIn SQL Bot |
 | [duckdb-dux.md](duckdb-dux.md) | DuckDB dux, local "drag in a file and ask" (note, 2026-12-17; #830) |
+| [nvidia-auto-ontology-1.4.md](nvidia-auto-ontology-1.4.md) | NVIDIA Auto-Ontology 1.4.0, its MCP server and evaluation toolkit (note, 2026-12-17; #835) |
 
 **Limits.**
 - Vendor pages state the vendors' own claims, and products change quickly.
