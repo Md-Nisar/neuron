@@ -215,8 +215,10 @@ def _t4(sql: str) -> T4:
         "SELECT COUNT(*) FROM acme.complaints WHERE submitted_via NOT IN ('Web', 'Fax')",
         "SELECT COUNT(*) FROM acme.complaints WHERE submitted_via ILIKE '%postal%'",
         "SELECT COUNT(*) FROM acme.complaints WHERE date_received::text <> 'TX-secret-note'",
+        # a number test passes the validator, but its digits could spell a value it has seen
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '^4111[0-9]+$'",
     ],
-    ids=["case", "or", "selected", "not-in", "pattern", "any-column"],
+    ids=["case", "or", "selected", "not-in", "pattern", "any-column", "number-test"],
 )
 def test_a_string_the_caller_cannot_see_anywhere_in_t4s_sql_refuses(sql: str) -> None:
     executor = FakeExecutor(_lookups)

@@ -273,3 +273,99 @@ def test_a_source_keeps_one_catalog() -> None:
     )
     assert source.catalog() is source.catalog()
     assert source.catalog().mapping_schema is source.catalog().mapping_schema
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        # the forms the engine wrote on EVAL-03's gateway-1 (DG-02.22 record)
+        "SELECT AVG(EXTRACT(year FROM AGE(DATE '2026-10-09', date_received))) FROM acme.complaints",
+        "SELECT DATE_PART('year', AGE(DATE '2026-10-09', date_received))::int FROM acme.complaints",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '^[0-9]+$'",
+        r"SELECT MAX(region_id::numeric) FROM acme.complaints"
+        r" WHERE region_id ~ '^[0-9]+(\.[0-9]+)?$'",
+        r"SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '^\d+:\d{2}\.\d{3}$'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id !~ '^-?[0-9]+$'",
+    ],
+)
+def test_an_age_and_a_number_test_on_text_pass(sql: str) -> None:
+    reason, emitted = _check(sql)
+    assert reason is None, sql
+    assert "AGE(" in emitted or " ~ '" in emitted
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        # one-argument `age` also takes an `xid`
+        "SELECT AGE(date_received) FROM acme.complaints",
+        "SELECT AGE(DATE '2026-10-09', date_received, date_received) FROM acme.complaints",
+        # a pattern with letters, or not a written string, or case-insensitive
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '^[a-z]+$'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '.*'||'x'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ submitted_via",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~* '^[0-9]+$'",
+        r"SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '^\w+$'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '" + "1" * 101 + "'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ ''",
+        # string forms and shapes the check does not read
+        r"SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ E'^\\d+$'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ $$^1$$",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ U&'^1'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '1' COLLATE \"C\"",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '1'::text",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ ANY(ARRAY['1'])",
+        "SELECT COUNT(*) FROM acme.complaints WHERE REGEXP_LIKE(region_id, '1', 'i')",
+        # backslashes other than \d and \., quotes and line breaks
+        r"SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '\\d'",
+        r"SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '(1)\1'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '1''2'",
+        "SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '1\n2'",
+        # other regular-expression functions stay off the list
+        "SELECT REGEXP_MATCH(region_id, '[0-9]+') FROM acme.complaints",
+        "SELECT REGEXP_REPLACE(region_id, '[0-9]+', '') FROM acme.complaints",
+    ],
+)
+def test_other_ages_and_patterns_are_refused(sql: str) -> None:
+    assert _check(sql)[0] is Rejection.FUNCTION_NOT_ALLOWED, sql
+
+
+def test_a_number_pattern_runs_as_written() -> None:
+    # standard_conforming_strings is on (the executor sets it): a backslash is itself, no E''
+    _, emitted = _check(r"SELECT COUNT(*) FROM acme.complaints WHERE region_id ~ '^\d+\.\d+$'")
+    assert r"~ '^\d+\.\d+$'" in emitted
+    assert "E'" not in emitted
+    _, emitted = _check("SELECT COUNT(*) FROM acme.complaints WHERE REGEXP_LIKE(region_id, '1')")
+    assert "~ '1'" in emitted
+
+
+def test_a_qualified_age_and_an_age_of_transaction_ids_are_refused() -> None:
+    sql = "SELECT pg_catalog.age(date_received, date_received) FROM acme.complaints"
+    assert _check(sql)[0] is Rejection.FORBIDDEN_NODE
+    sql = "SELECT AGE(CAST(complaint_id AS xid), date_received) FROM acme.complaints"
+    assert _check(sql)[0] is Rejection.CAST_NOT_ALLOWED
+
+
+@pytest.mark.parametrize(
+    ("sql", "reason"),
+    [
+        # the column rules still hold inside the new forms
+        ("SELECT COUNT(*) FROM acme.complaints WHERE zip_code ~ '^[0-9]+$'", Rejection.PII_COLUMN),
+        (
+            "SELECT COUNT(zip_code) FROM acme.complaints WHERE zip_code ~ '^[0-9]+$'",
+            Rejection.PII_COLUMN,
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints WHERE company_response ~ '^[0-9]+$'",
+            Rejection.FREE_TEXT_COLUMN,
+        ),
+        (
+            "SELECT AGE(PG_POSTMASTER_START_TIME(), date_received) FROM acme.complaints",
+            Rejection.FUNCTION_NOT_ALLOWED,
+        ),
+        ("SELECT AGE(DATE '2026-01-01', xmin) FROM acme.complaints", Rejection.UNKNOWN_IDENTIFIER),
+    ],
+)
+def test_the_column_rules_hold_inside_an_age_or_a_number_test(sql: str, reason: Rejection) -> None:
+    assert _check(sql)[0] is reason
+    assert _check(sql, MASK)[0] is reason  # counting a personal column never opens a filter

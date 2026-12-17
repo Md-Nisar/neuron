@@ -8,7 +8,10 @@ Ported from `nl2data-ref/guard.py` with the P0 fix (#654); DG-01.06, #683. Fails
 - exactly one statement, and it is a read query (`SELECT`, set operations, plain CTEs);
 - no DML or DDL anywhere (so no data-modifying CTEs), no `INTO`, no locking clause, no
   recursive CTE, no command the parser does not understand;
-- every function on an allowlist, every cast to an allow-listed type;
+- every function on an allowlist, every cast to an allow-listed type; `age` only with two
+  arguments (Postgres resolves them to timestamps), and `~` only with a written pattern that
+  tests whether text is a number. `LIKE`, `ILIKE` and `SIMILAR TO` were already allowed, so the
+  narrow `~` keeps the change small rather than closing a channel;
 - every relation in the source's catalog: system schemas never, unqualified names never;
 - every column resolved against the catalog; untagged or `free_text` text columns denied;
   `pii` columns denied, or under the `mask` policy only counted (`COUNT`, `COUNT(DISTINCT)`),
@@ -79,6 +82,11 @@ _ALLOWED_FUNCTIONS = frozenset(
         *("LAST_VALUE", "PERCENT_RANK", "CUME_DIST"),
     }
 )
+
+# The characters of a pattern that tests whether text is a number: digits, `\d`, a literal
+# point, ranges, anchors, groups, quantifiers, alternation, and a sign, colon or comma.
+_NUMBER_PATTERN = re.compile(r"(?:\\[d.]|[0-9\[\]^$+*?(){},|:.\-])+")
+_MAX_PATTERN_CHARS = 100
 
 # A cast to `regclass`, `regproc` and the like looks names up in the system catalog.
 _ALLOWED_CAST_TYPES = frozenset(
@@ -222,6 +230,26 @@ def _fold(identifier: exp.Identifier) -> str:
     return name if identifier.quoted else name.translate(_ASCII_LOWER)
 
 
+def _allowed_in_one_form(node: exp.Func, name: str) -> bool:
+    """Functions allowed only in the form an analytics question needs (EVAL-03, DG-02.22)."""
+    # An age between two timestamps. `age` with one argument also takes an `xid`, which would
+    # read transaction ids.
+    if name == "AGE":
+        return isinstance(node, exp.Anonymous) and len(node.expressions) == 2
+    # `~`: whether text holds a number, against a written pattern of digits and number syntax.
+    # Any argument beyond the text and the pattern, such as a flag, fails closed.
+    extra = (v for k, v in node.args.items() if k not in ("this", "expression"))
+    if type(node) is exp.RegexpLike and all(v in (None, False) for v in extra):
+        pattern = node.expression
+        return (
+            isinstance(pattern, exp.Literal)
+            and pattern.is_string
+            and len(pattern.this) <= _MAX_PATTERN_CHARS
+            and _NUMBER_PATTERN.fullmatch(pattern.this) is not None
+        )
+    return False
+
+
 def _function_name(node: exp.Func) -> str:
     if isinstance(node, exp.Anonymous):
         name = str(node.name)
@@ -304,7 +332,7 @@ def _check_nodes(tree: exp.Expr) -> Verdict | None:
         # sqlglot models AND, OR, XOR and EXISTS as functions; they are operators (P0 F4, #654).
         if isinstance(node, exp.Func) and not isinstance(node, (exp.Connector, exp.Exists)):
             name = _function_name(node)
-            if name not in _ALLOWED_FUNCTIONS:
+            if name not in _ALLOWED_FUNCTIONS and not _allowed_in_one_form(node, name):
                 return _reject(Rejection.FUNCTION_NOT_ALLOWED, name.lower())
     return None
 
