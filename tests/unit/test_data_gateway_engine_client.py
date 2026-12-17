@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import threading
@@ -253,6 +254,21 @@ def test_the_deadline_header_is_read_strictly(header: str | None, limit: float |
     assert _limit(header) == limit
 
 
+def _read_request(conn: socket.socket) -> None:
+    """Reads one whole request (headers and body), so no unread bytes are left at close."""
+    data = b""
+    while b"\r\n\r\n" not in data:
+        data += conn.recv(65536)
+    head, _, body = data.partition(b"\r\n\r\n")
+    length = next(
+        int(line.split(b":", 1)[1])
+        for line in head.split(b"\r\n")
+        if line.lower().startswith(b"content-length:")
+    )
+    while len(body) < length:
+        body += conn.recv(65536)
+
+
 def _trickling_server(trickle: int = 30, text: str = "late") -> tuple[str, threading.Event]:
     """A model endpoint that sends its reply's headers, then one byte a second for `trickle` s."""
     sock = socket.create_server(("127.0.0.1", 0))
@@ -260,8 +276,8 @@ def _trickling_server(trickle: int = 30, text: str = "late") -> tuple[str, threa
 
     def serve() -> None:
         conn, _ = sock.accept()
-        with conn, sock:
-            conn.recv(65536)
+        with conn, sock, contextlib.suppress(OSError):  # the client may hang up first
+            _read_request(conn)
             body = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
             head = (
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
@@ -273,6 +289,9 @@ def _trickling_server(trickle: int = 30, text: str = "late") -> tuple[str, threa
                     return
                 conn.sendall(b" ")
             conn.sendall(body)
+            # Closing with the reply unread resets the connection on Windows, and the client then
+            # loses the reply: stay open until the test is done.
+            done.wait(10.0)
 
     threading.Thread(target=serve, daemon=True).start()
     return f"http://127.0.0.1:{sock.getsockname()[1]}/v1", done
