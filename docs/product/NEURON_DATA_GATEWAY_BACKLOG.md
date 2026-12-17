@@ -1410,7 +1410,10 @@ The two frozen sets and the harness's support for them are kept.
 **Left:**
 - Most refusals the engine met were `age()` and regular expressions, which the function list
   forbids. Whether to allow an age and a numeric-text test is a security-rule change.
-- A model request sat in an SSL read past the engine limit (seen twice).
+- A model request sat in an SSL read past the engine limit (seen twice). Fixed on 2026-12-17:
+  httpx times each read, not the call, so a reply that trickled in held its call. Each attempt
+  now runs on one of at most 16 threads, reads its reply in pieces, stops at the deadline and
+  caps the reply at 1 MB; the caller waits only until the deadline.
 
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined

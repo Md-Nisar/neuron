@@ -35,11 +35,12 @@ WORKDIR /app
 # Trivy fails image-publish and image-rescan on them: zlib1g (1:1.3.dfsg+really1.3.1-1+deb13u1),
 # libzstd1 (1.5.7+dfsg-1+deb13u1, CVE-2026-124851), OpenSSL's libssl3t64, openssl and
 # openssl-provider-legacy (3.5.10-1~deb13u1, CVE-2026-107494 and CVE-2026-124709) and glibc's
-# libc6 and libc-bin (2.41-12+deb13u6, CVE-2026-136270), #676.
+# libc6 and libc-bin (2.41-12+deb13u6, CVE-2026-136270), #676, and shadow's login and passwd
+# (1:4.17.5-0+deb13u1, CVE-2026-150246).
 # Upgrade only those packages; remove each once the base digest ships its fixed version.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends --only-upgrade \
-        libc-bin libc6 libssl3t64 libzstd1 openssl openssl-provider-legacy zlib1g \
+        libc-bin libc6 libssl3t64 libzstd1 login openssl openssl-provider-legacy passwd zlib1g \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
