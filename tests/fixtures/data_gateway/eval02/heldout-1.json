@@ -1,0 +1,1197 @@
+{
+ "version": "eval02-heldout-1",
+ "licence": "CC BY-SA 4.0",
+ "source": "huggingface.co/datasets/birdsql/bird_mini_dev@5b256b5a9c17478f06ed6912612e9a14d17065c8",
+ "cases": [
+  {
+   "id": "eval02-h1-001",
+   "bird_question_id": 332,
+   "source_id": "bird_superhero",
+   "question": "Among Marvel Comics superheroes with a known eye colour, rank the eye colours by number of superheroes. Give each colour, its hero count, and its rank, most common first; break display-order ties alphabetically.",
+   "evidence": "",
+   "difficulty": "moderate",
+   "gold_sql": "WITH colour_counts AS (SELECT c.colour AS eye_colour, COUNT(*) AS hero_count FROM superhero AS s JOIN colour AS c ON c.id = s.eye_colour_id JOIN publisher AS p ON p.id = s.publisher_id WHERE p.publisher_name = 'Marvel Comics' AND c.colour <> 'No Colour' GROUP BY c.colour) SELECT eye_colour, hero_count, RANK() OVER (ORDER BY hero_count DESC NULLS LAST) AS popularity_rank FROM colour_counts ORDER BY hero_count DESC NULLS LAST, eye_colour NULLS FIRST",
+   "expected": [
+    [
+     "Blue",
+     126,
+     1
+    ],
+    [
+     "Brown",
+     89,
+     2
+    ],
+    [
+     "Green",
+     40,
+     3
+    ],
+    [
+     "Red",
+     31,
+     4
+    ],
+    [
+     "Yellow",
+     13,
+     5
+    ],
+    [
+     "White",
+     12,
+     6
+    ],
+    [
+     "Black",
+     11,
+     7
+    ],
+    [
+     "Grey",
+     4,
+     8
+    ],
+    [
+     "Hazel",
+     3,
+     9
+    ],
+    [
+     "Gold",
+     2,
+     10
+    ],
+    [
+     "Purple",
+     2,
+     10
+    ],
+    [
+     "Amber",
+     1,
+     12
+    ],
+    [
+     "Blue/White",
+     1,
+     12
+    ],
+    [
+     "Green/Blue",
+     1,
+     12
+    ],
+    [
+     "Silver",
+     1,
+     12
+    ],
+    [
+     "Violet",
+     1,
+     12
+    ],
+    [
+     "White/Red",
+     1,
+     12
+    ],
+    [
+     "Yellow/Blue",
+     1,
+     12
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-002",
+   "bird_question_id": 334,
+   "source_id": "bird_superhero",
+   "question": "What percentage of all superheroes have Neutral alignment, and how many of those Neutral superheroes were published by Marvel Comics? Round the percentage to two decimals.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(100.0 * SUM(CASE WHEN a.alignment = 'Neutral' THEN 1 ELSE 0 END) / NULLIF(NULLIF(COUNT(*), 0), 0) AS DECIMAL), 2), SUM(CASE WHEN a.alignment = 'Neutral' AND p.publisher_name = 'Marvel Comics' THEN 1 ELSE 0 END) FROM superhero AS s LEFT JOIN alignment AS a ON a.id = s.alignment_id LEFT JOIN publisher AS p ON p.id = s.publisher_id",
+   "expected": [
+    [
+     3.73,
+     10
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-003",
+   "bird_question_id": 339,
+   "source_id": "bird_superhero",
+   "question": "List superheroes whose known eye, hair and skin colours are all the same, along with any recorded publisher name.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT s.superhero_name, p.publisher_name FROM superhero AS s LEFT JOIN publisher AS p ON p.id = s.publisher_id JOIN colour AS c ON c.id = s.eye_colour_id WHERE s.eye_colour_id = s.hair_colour_id AND s.eye_colour_id = s.skin_colour_id AND c.colour <> 'No Colour'",
+   "expected": [
+    [
+     "Beast",
+     "Marvel Comics"
+    ],
+    [
+     "Hulk",
+     "Marvel Comics"
+    ],
+    [
+     "Beast Boy",
+     "DC Comics"
+    ],
+    [
+     "Purple Man",
+     "Marvel Comics"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-004",
+   "bird_question_id": 342,
+   "source_id": "bird_superhero",
+   "question": "Which publisher has more superheroes, DC Comics or Marvel Comics, and by how many? Return Tie if their counts are equal.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH counts AS (SELECT SUM(CASE WHEN p.publisher_name = 'DC Comics' THEN 1 ELSE 0 END) AS dc, SUM(CASE WHEN p.publisher_name = 'Marvel Comics' THEN 1 ELSE 0 END) AS marvel FROM superhero AS s JOIN publisher AS p ON p.id = s.publisher_id) SELECT CASE WHEN dc > marvel THEN 'DC Comics' WHEN marvel > dc THEN 'Marvel Comics' ELSE 'Tie' END, ABS(dc - marvel) FROM counts",
+   "expected": [
+    [
+     "Marvel Comics",
+     163
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-005",
+   "bird_question_id": 343,
+   "source_id": "bird_superhero",
+   "question": "I'm comparing Marvel and DC rosters and want to quantify how tall Marvel's roster is for characters whose abilities DC cannot match. What is the average height, in centimetres, of Marvel Comics characters who have at least one power that no DC Comics character has? Only characters with a measured height count.",
+   "evidence": "A \"power\" is any single ability listed for a character in the database.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT AVG(CAST(s.height_cm AS DOUBLE PRECISION)) AS average_height_cm FROM superhero AS s JOIN publisher AS p ON s.publisher_id = p.id WHERE p.publisher_name = 'Marvel Comics' AND s.height_cm > 0 AND EXISTS(SELECT 1 FROM hero_power AS hp WHERE hp.hero_id = s.id AND NOT EXISTS(SELECT 1 FROM hero_power AS hp2 JOIN superhero AS s2 ON s2.id = hp2.hero_id JOIN publisher AS p2 ON p2.id = s2.publisher_id WHERE p2.publisher_name = 'DC Comics' AND hp2.power_id = hp.power_id))",
+   "expected": [
+    [
+     202.6154
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-006",
+   "bird_question_id": 344,
+   "source_id": "bird_superhero",
+   "question": "For a segment on strength heroes, I want to know how many superpowers are held only by heroes who have Super Strength. A power counts as held only if at least one hero who has Super Strength holds it, and Super Strength itself should be included if it meets that condition. Just give me the count.",
+   "evidence": "Super Strength is a super power name.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH strength_heroes AS (SELECT hp.hero_id FROM hero_power AS hp INNER JOIN superpower AS sp ON hp.power_id = sp.id WHERE sp.power_name = 'Super Strength') SELECT COUNT(*) AS power_count FROM superpower AS s WHERE EXISTS(SELECT 1 FROM hero_power AS hp WHERE hp.power_id = s.id AND hp.hero_id IN (SELECT hero_id FROM strength_heroes)) AND NOT EXISTS(SELECT 1 FROM hero_power AS hp2 WHERE hp2.power_id = s.id AND NOT hp2.hero_id IN (SELECT hero_id FROM strength_heroes))",
+   "expected": [
+    [
+     25
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-007",
+   "bird_question_id": 345,
+   "source_id": "bird_superhero",
+   "question": "I'm setting a typical weight for a green-skinned creature class. Can you tell me the average weight in kg of the heroes with green skin? Count only heroes whose weight is known, and give me one number rounded to one decimal place.",
+   "evidence": "Green skin means the hero's skin colour is green.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(t1.weight_kg) AS DECIMAL), 1) AS average_weight_kg FROM superhero AS t1 INNER JOIN colour AS t2 ON t1.skin_colour_id = t2.id WHERE t2.colour = 'Green' AND t1.weight_kg > 0",
+   "expected": [
+    [
+     1354.6
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-008",
+   "bird_question_id": 346,
+   "source_id": "bird_superhero",
+   "question": "I'm writing an article about heroes who fall outside the classic good-versus-evil divide. How many superheroes in the database have an alignment that is neither good nor bad? Please give me just that count. Note that this should cover all superheroes in the database.",
+   "evidence": "good: a superhero whose alignment is Good; bad: a superhero whose alignment is Bad; alignment: the moral category assigned to a superhero",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS neither_good_nor_bad FROM superhero AS s LEFT JOIN alignment AS a ON s.alignment_id = a.id WHERE a.alignment IS NULL OR NOT a.alignment IN ('Good', 'Bad')",
+   "expected": [
+    [
+     34
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-009",
+   "bird_question_id": 352,
+   "source_id": "bird_superhero",
+   "question": "How many characters published by A-Bomb's publisher have no race listed? I just need a single count. (By A-Bomb's publisher, I mean the publisher that publishes the character A-Bomb.)",
+   "evidence": "race: the character's race or group, e.g. Human, Alien, Mutant",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS character_count FROM superhero WHERE publisher_id = (SELECT publisher_id FROM superhero WHERE superhero_name = 'A-Bomb') AND (race_id IS NULL OR race_id = (SELECT id FROM race WHERE race = '-'))",
+   "expected": [
+    [
+     171
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-010",
+   "bird_question_id": 356,
+   "source_id": "bird_superhero",
+   "question": "I'm researching heroes like A-Bomb. What is the average height in centimetres of the superheroes in A-Bomb's group? Please give me just that single number, rounded to one decimal place. Note that A-Bomb itself belongs to its group and should be included, and only heroes whose height is actually on record should count toward the average-anyone without a recorded height should be left out rather than counted as some height.",
+   "evidence": "In this request, \"group\" refers to race.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(CASE WHEN height_cm > 0 THEN height_cm END) AS DECIMAL), 1) AS average_height_cm FROM superhero WHERE race_id = (SELECT race_id FROM superhero WHERE superhero_name = 'A-Bomb')",
+   "expected": [
+    [
+     181.2
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-011",
+   "bird_question_id": 358,
+   "source_id": "bird_superhero",
+   "question": "I'm writing a piece about which real publishing companies have put out very tall heroes. How many publishers in the database have released at least one hero taller than 200 cm? Note that taller than 200 cm means strictly more than 200 cm, and it counts if even one of their heroes is that tall. I just need the number of publishers, nothing else.",
+   "evidence": "A hero's publisher being 'released' means the publisher the hero is attributed to in the database.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.publisher_id) AS publisher_count FROM superhero AS t1 INNER JOIN publisher AS t2 ON t1.publisher_id = t2.id WHERE t1.height_cm > 200 AND t2.publisher_name <> ''",
+   "expected": [
+    [
+     7
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-012",
+   "bird_question_id": 359,
+   "source_id": "bird_superhero",
+   "question": "For a licensing survey of non-DC heroic characters, I need a single total count of superheroes whose alignment is Good and who are not published by DC Comics. Just that one number, please.",
+   "evidence": "Good means the hero's alignment is Good; DC Comics means the publisher named DC Comics.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS hero_count FROM superhero AS t1 INNER JOIN alignment AS t2 ON t1.alignment_id = t2.id WHERE t2.alignment = 'Good' AND NOT EXISTS(SELECT 1 FROM publisher AS t3 WHERE t3.id = t1.publisher_id AND t3.publisher_name = 'DC Comics')",
+   "expected": [
+    [
+     358
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-013",
+   "bird_question_id": 360,
+   "source_id": "bird_superhero",
+   "question": "I'm comparing superhero body weights to typical human weights for an article. What is the average weight in kilograms of superheroes published by DC Comics, rounded to one decimal place, and how many DC Comics superheroes is that average based on? Only superheroes with a known weight should count toward the average, so the count should be the number of superheroes it's based on. DC Comics means the publisher named DC Comics.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(s.weight_kg) AS DECIMAL), 1) AS avg_weight_kg, COUNT(*) AS hero_count FROM superhero AS s JOIN publisher AS p ON s.publisher_id = p.id WHERE p.publisher_name = 'DC Comics' AND s.weight_kg > 0",
+   "expected": [
+    [
+     101.9,
+     156
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-014",
+   "bird_question_id": 361,
+   "source_id": "bird_superhero",
+   "question": "How many heroes published by Blackwulf's publisher have an eye colour that at least one hero from a different publisher also has? By \"that publisher's heroes\" I mean all of its heroes, not just Blackwulf. A different publisher means any other publisher, and heroes with no publisher listed shouldn't count as coming from a different publisher. I just want that single count back.",
+   "evidence": "Eye colour: the colour of a hero's eyes as catalogued for that hero.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH blk AS (SELECT publisher_id AS pid FROM superhero WHERE superhero_name = 'Blackwulf') SELECT COUNT(*) AS hero_count FROM superhero AS m WHERE m.publisher_id = (SELECT pid FROM blk) AND m.eye_colour_id IN (SELECT d.eye_colour_id FROM superhero AS d WHERE NOT d.publisher_id IS NULL AND d.publisher_id <> (SELECT pid FROM blk))",
+   "expected": [
+    [
+     382
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-015",
+   "bird_question_id": 362,
+   "source_id": "bird_superhero",
+   "question": "Which race is the most common among the superheroes published by the same publisher as the superhero whose full name is Charles Chandler? I'd like, for that publisher's superheroes only, the name of the most common race and the count of that publisher's superheroes of that race. Ignore any superhero with no race recorded. If several races tie for most common, list every tied race with its count.",
+   "evidence": "Race: the superhero's species or type, e.g. Human, Mutant, Alien.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH counts AS (SELECT r.race AS race, COUNT(*) AS hero_count FROM superhero AS s INNER JOIN race AS r ON s.race_id = r.id WHERE s.publisher_id = (SELECT publisher_id FROM superhero WHERE full_name = 'Charles Chandler') AND r.race <> '-' GROUP BY r.id, r.race) SELECT race, hero_count FROM counts WHERE hero_count = (SELECT MAX(hero_count) FROM counts)",
+   "expected": [
+    [
+     "Human",
+     84
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-016",
+   "bird_question_id": 363,
+   "source_id": "bird_superhero",
+   "question": "What is the average weight in kg of the Female heroes in the database? Round it to two decimal places, and skip any heroes whose weight is unknown. I just need that single number.",
+   "evidence": "kg: kilograms",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(weight_kg) AS DECIMAL), 2) AS average_weight_kg FROM superhero WHERE gender_id = (SELECT id FROM gender WHERE gender = 'Female') AND weight_kg > 0",
+   "expected": [
+    [
+     78.51
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-017",
+   "bird_question_id": 370,
+   "source_id": "bird_superhero",
+   "question": "I'm doing a physical-profile breakdown of the George Lucas catalogue. For the heroes published by George Lucas that have at least one superpower in the database, what is their average weight in kilograms, counting only the heroes whose weight is recorded? Please give me just that one number, rounded to two decimal places.",
+   "evidence": "George Lucas refers to the publisher name.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(CASE WHEN s.weight_kg > 0 THEN s.weight_kg END) AS DECIMAL), 2) AS avg_weight_kg FROM superhero AS s INNER JOIN publisher AS p ON s.publisher_id = p.id WHERE p.publisher_name = 'George Lucas' AND EXISTS(SELECT 1 FROM hero_power AS hp WHERE hp.hero_id = s.id)",
+   "expected": [
+    [
+     77.4
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-018",
+   "bird_question_id": 371,
+   "source_id": "bird_superhero",
+   "question": "For the article I'm writing on heroic female characters, I'd like a physique stat for the trivia box: what is the average weight in kilograms of female superheroes whose alignment is good? Only count superheroes whose weight is known. Please round the result to two decimal places.",
+   "evidence": "Alignment: the superhero's moral category, e.g. good, bad, neutral.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(s.weight_kg) AS DECIMAL), 2) AS average_weight_kg FROM superhero AS s JOIN gender AS g ON g.id = s.gender_id JOIN alignment AS a ON a.id = s.alignment_id WHERE g.gender = 'Female' AND a.alignment = 'Good' AND s.weight_kg > 0",
+   "expected": [
+    [
+     70.76
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-019",
+   "bird_question_id": 372,
+   "source_id": "bird_superhero",
+   "question": "I'm picking powers for a lightweight male hero archetype. How many different superpowers are held by at least one male superhero who weighs under 70 kilograms? Heroes whose weight isn't recorded shouldn't count as weighing under 70.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT hp.power_id) AS power_count FROM superhero AS s JOIN hero_power AS hp ON hp.hero_id = s.id JOIN superpower AS sp ON sp.id = hp.power_id JOIN gender AS g ON g.id = s.gender_id WHERE g.gender = 'Male' AND s.weight_kg > 0 AND s.weight_kg < 70",
+   "expected": [
+    [
+     102
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-020",
+   "bird_question_id": 374,
+   "source_id": "bird_superhero",
+   "question": "I want to know about the lightest superhero whose weight has actually been recorded. Among all heroes sharing that lightest weight, give me the largest number of superpowers any of them has. If such a hero has no powers, that counts as 0. Please return just that one number.",
+   "evidence": "A superpower is one power a hero has, identified by its name.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT MAX(cnt) AS power_count FROM (SELECT COUNT(hp.power_id) AS cnt FROM superhero AS h LEFT JOIN hero_power AS hp ON h.id = hp.hero_id WHERE h.weight_kg = (SELECT MIN(weight_kg) FROM superhero WHERE weight_kg > 0) GROUP BY h.id) AS __photo_derived_1",
+   "expected": [
+    [
+     18
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-021",
+   "bird_question_id": 375,
+   "source_id": "bird_superhero",
+   "question": "I'm auditing identity info on our hero profile pages. How many neutral-alignment heroes have a known full name? Just give me the count.",
+   "evidence": "By \"full name\" I mean the hero's real-world identity name, not the superhero/costume name.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS neutral_heroes_with_known_full_name FROM superhero AS t1 INNER JOIN alignment AS t2 ON t1.alignment_id = t2.id WHERE t2.alignment = 'Neutral' AND NOT t1.full_name IS NULL AND t1.full_name <> '-'",
+   "expected": [
+    [
+     16
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-022",
+   "bird_question_id": 377,
+   "source_id": "bird_superhero",
+   "question": "I'm looking at how designers pair hair and eye colours. For every eye colour that appears on at least one brown-haired hero, how many heroes have that eye colour while their hair is NOT brown? Just give me each eye colour and that count, listing the eye colour with the highest count first. If two eye colours have the same count, the one whose name comes first alphabetically should come first.",
+   "evidence": "By a brown-haired hero I mean a hero whose hair colour is Brown.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH cohort AS (SELECT DISTINCT s.eye_colour_id AS eid FROM superhero AS s INNER JOIN colour AS h ON s.hair_colour_id = h.id WHERE h.colour = 'Brown') SELECT c.colour AS eye_colour, COUNT(CASE WHEN h.colour <> 'Brown' THEN 1 END) AS heroes FROM cohort AS t INNER JOIN colour AS c ON c.id = t.eid LEFT JOIN superhero AS s ON s.eye_colour_id = t.eid LEFT JOIN colour AS h ON h.id = s.hair_colour_id GROUP BY c.colour ORDER BY heroes DESC NULLS LAST, eye_colour NULLS FIRST",
+   "expected": [
+    [
+     "Blue",
+     212
+    ],
+    [
+     "No Colour",
+     168
+    ],
+    [
+     "Brown",
+     86
+    ],
+    [
+     "Green",
+     69
+    ],
+    [
+     "Red",
+     44
+    ],
+    [
+     "Black",
+     23
+    ],
+    [
+     "Yellow",
+     21
+    ],
+    [
+     "White",
+     15
+    ],
+    [
+     "Grey",
+     4
+    ],
+    [
+     "Purple",
+     3
+    ],
+    [
+     "Hazel",
+     1
+    ],
+    [
+     "Blue/White",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-023",
+   "bird_question_id": 379,
+   "source_id": "bird_superhero",
+   "question": "What percentage of Marvel Comics superheroes with a recorded superpower are classified as good? Round the percentage to two decimal places, and give me just that single value.",
+   "evidence": "Good means alignment 'Good'; superpower refers to a hero's recorded power.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(CASE WHEN (SUM(CASE WHEN a.alignment = 'Good' THEN 1 ELSE 0 END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUM(CASE WHEN a.alignment = 'Good' THEN 1 ELSE 0 END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(COUNT(*), 0) AS DECIMAL), 2) AS good_percentage FROM superhero AS s JOIN publisher AS p ON s.publisher_id = p.id LEFT JOIN alignment AS a ON s.alignment_id = a.id WHERE p.publisher_name = 'Marvel Comics' AND EXISTS(SELECT 1 FROM hero_power AS hp WHERE hp.hero_id = s.id)",
+   "expected": [
+    [
+     64.39
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-024",
+   "bird_question_id": 380,
+   "source_id": "bird_superhero",
+   "question": "I'm comparing the builds of heroes whose power sets overlap with 3-D Man's. What is the average weight in kg of the heroes other than 3-D Man that share at least one superpower with him? Please round it to two decimal places, leave out any heroes whose weight isn't recorded, and return just that single number.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(weight_kg) AS DECIMAL), 2) AS average_weight_kg FROM superhero WHERE superhero_name <> '3-D Man' AND weight_kg > 0 AND id IN (SELECT hero_id FROM hero_power WHERE power_id IN (SELECT power_id FROM hero_power WHERE hero_id = (SELECT id FROM superhero WHERE superhero_name = '3-D Man')))",
+   "expected": [
+    [
+     282411.79
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-025",
+   "bird_question_id": 480,
+   "source_id": "bird_toxicology",
+   "question": "In our toxicology library, how many carbon-carbon pairs joined by a double bond are there in total across the carcinogenic compounds? I want a single number for the whole library.",
+   "evidence": "A compound is carcinogenic when its label is '+' and non-carcinogenic when its label is '-'. In the bond notation, '-' is a single bond, '=' is a double bond, and '#' is a triple bond.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS num_pairs FROM connected AS c JOIN bond AS b ON b.bond_id = c.bond_id JOIN molecule AS m ON m.molecule_id = b.molecule_id JOIN atom AS a1 ON a1.atom_id = c.atom_id JOIN atom AS a2 ON a2.atom_id = c.atom_id2 WHERE m.label = '+' AND b.bond_type = '=' AND a1.element = 'c' AND a2.element = 'c' AND c.atom_id < c.atom_id2",
+   "expected": [
+    [
+     478
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-026",
+   "bird_question_id": 485,
+   "source_id": "bird_toxicology",
+   "question": "I'm studying the immediate chemical environment of sulfur atoms in carcinogenic molecules. Please tell me, as a single number, how many atoms are directly bonded to a sulfur atom in carcinogenic molecules. A molecule labeled '+' is carcinogenic; a molecule labeled '-' is not.",
+   "evidence": "Sulfur refers to the element 's'. A direct bond is a bond between two atoms.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t2.atom_id2) AS atom_count FROM atom AS t1 INNER JOIN connected AS t2 ON t1.atom_id = t2.atom_id INNER JOIN molecule AS m ON t1.molecule_id = m.molecule_id WHERE t1.element = 's' AND m.label = '+'",
+   "expected": [
+    [
+     81
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-027",
+   "bird_question_id": 492,
+   "source_id": "bird_toxicology",
+   "question": "I'm studying the hydrogen bonding pattern of the molecule that contains the yttrium atom. How many bonds in that molecule have a hydrogen atom at one end? Just give me the single overall count, please.",
+   "evidence": "An yttrium atom has element symbol Y; a hydrogen atom has element symbol H.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT c.bond_id) AS bond_count FROM connected AS c JOIN atom AS a ON a.atom_id = c.atom_id OR a.atom_id = c.atom_id2 WHERE a.element = 'h' AND a.molecule_id = (SELECT molecule_id FROM atom WHERE element = 'y')",
+   "expected": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-028",
+   "bird_question_id": 493,
+   "source_id": "bird_toxicology",
+   "question": "As part of a connectivity review, I'd like to know how heavily atoms are connected in molecule TR397: what is the average number of bonds an atom of TR397 has? Please give me just that one number, rounded to two decimal places.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(AVG(cnt) AS DECIMAL), 2) AS avg_bonds_per_atom FROM (SELECT a.atom_id, COUNT(DISTINCT c.bond_id) AS cnt FROM atom AS a LEFT JOIN connected AS c ON (c.atom_id = a.atom_id OR c.atom_id2 = a.atom_id) WHERE a.molecule_id = 'TR397' GROUP BY a.atom_id) AS __photo_derived_1",
+   "expected": [
+    [
+     2.02
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-029",
+   "bird_question_id": 496,
+   "source_id": "bird_toxicology",
+   "question": "I'm screening for molecules to flag for follow-up. Can you give me the molecule_id of the first three molecules, in alphabetical order, that are non-carcinogenic, contain at least one metal atom, and have single bonds between their atoms? Please return only the molecule ids.",
+   "evidence": "A molecule label of '-' means the molecule is non-carcinogenic. A bond type of '-' means a single bond between two atoms. The metals are sodium (na), potassium (k), calcium (ca), copper (cu), zinc (zn), tin (sn), lead (pb), magnesium (mg) and lithium (li).",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT DISTINCT t1.molecule_id FROM molecule AS t1 INNER JOIN bond AS t2 ON t1.molecule_id = t2.molecule_id INNER JOIN atom AS t3 ON t1.molecule_id = t3.molecule_id WHERE t2.bond_type = '-' AND t1.label = '-' AND t3.element IN ('na', 'k', 'ca', 'cu', 'zn', 'sn', 'pb', 'mg', 'li') ORDER BY t1.molecule_id NULLS FIRST LIMIT 3",
+   "expected": [
+    [
+     "TR011"
+    ],
+    [
+     "TR101"
+    ],
+    [
+     "TR139"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-030",
+   "bird_question_id": 240,
+   "source_id": "bird_formula_1",
+   "question": "By what percentage was Paul di Resta's fastest-lap speed in race 853 higher than in race 854? Use the speed in race 854 as the baseline and round to two decimals.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(100.0 * (MAX(CASE WHEN r.raceid = 853 THEN CAST(r.fastestlapspeed AS DECIMAL(12, 4)) END) - MAX(CASE WHEN r.raceid = 854 THEN CAST(r.fastestlapspeed AS DECIMAL(12, 4)) END)) / NULLIF(NULLIF(MAX(CASE WHEN r.raceid = 854 THEN CAST(r.fastestlapspeed AS DECIMAL(12, 4)) END), 0), 0) AS DECIMAL), 2) FROM drivers AS d JOIN results AS r ON r.driverid = d.driverid WHERE d.forename = 'Paul' AND d.surname = 'di Resta' AND r.raceid IN (853, 854)",
+   "expected": [
+    [
+     48.15
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-031",
+   "bird_question_id": 242,
+   "source_id": "bird_formula_1",
+   "question": "Which driver won the most recorded races? Give their first name, last name, nationality, and highest recorded driver-standings points total.",
+   "evidence": "",
+   "difficulty": "moderate",
+   "gold_sql": "WITH wins AS (SELECT driverid, COUNT(*) AS win_count FROM results WHERE positionorder = 1 GROUP BY driverid), winner AS (SELECT driverid FROM wins ORDER BY win_count DESC NULLS LAST, driverid NULLS FIRST LIMIT 1) SELECT d.forename, d.surname, d.nationality, (SELECT MAX(s.points) FROM driverstandings AS s WHERE s.driverid = d.driverid) FROM winner AS w JOIN drivers AS d ON d.driverid = w.driverid",
+   "expected": [
+    [
+     "Michael",
+     "Schumacher",
+     "German",
+     148
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-032",
+   "bird_question_id": 246,
+   "source_id": "bird_formula_1",
+   "question": "From 2000 through 2005, what percentage of race results were by drivers born before 1985 who completed more than 50 laps?",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT CASE WHEN (SUM(CASE WHEN EXTRACT(YEAR FROM CAST(t3.dob AS TIMESTAMP)) < '1985' AND t1.laps > 50 THEN 1 ELSE 0 END)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUM(CASE WHEN EXTRACT(YEAR FROM CAST(t3.dob AS TIMESTAMP)) < '1985' AND t1.laps > 50 THEN 1 ELSE 0 END)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END * 100 / NULLIF(COUNT(*), 0) FROM results AS t1 INNER JOIN races AS t2 ON t1.raceid = t2.raceid INNER JOIN drivers AS t3 ON t1.driverid = t3.driverid WHERE t2.year BETWEEN 2000 AND 2005",
+   "expected": [
+    [
+     64.8847
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-033",
+   "bird_question_id": 248,
+   "source_id": "bird_formula_1",
+   "question": "Who recorded the fastest Q3 qualifying time at Marina Bay Street Circuit in 2008? Give the driver's first and last name.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t2.forename, t2.surname FROM qualifying AS t1 INNER JOIN drivers AS t2 ON t1.driverid = t2.driverid INNER JOIN races AS t3 ON t1.raceid = t3.raceid WHERE NOT q3 IS NULL AND t3.year = 2008 AND t3.circuitid IN (SELECT circuitid FROM circuits WHERE name = 'Marina Bay Street Circuit') ORDER BY CASE WHEN (SUBSTRING(CAST(q3 AS TEXT) FROM 1 FOR POSITION(':' IN q3) - 1)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(q3 AS TEXT) FROM 1 FOR POSITION(':' IN q3) - 1)) AS TEXT) FROM '^[[:space:]]*[+-]?[0-9]+'), '0') AS BIGINT) END * 60 + CASE WHEN (SUBSTRING(CAST(q3 AS TEXT) FROM POSITION(':' IN q3) + 1 FOR POSITION('.' IN q3) - POSITION(':' IN q3) - 1)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(q3 AS TEXT) FROM POSITION(':' IN q3) + 1 FOR POSITION('.' IN q3) - POSITION(':' IN q3) - 1)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END + CASE WHEN (SUBSTRING(CAST(q3 AS TEXT) FROM POSITION('.' IN q3) + 1)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(q3 AS TEXT) FROM POSITION('.' IN q3) + 1)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END / NULLIF(1000, 0) ASC NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "Felipe",
+     "Massa"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-034",
+   "bird_question_id": 250,
+   "source_id": "bird_formula_1",
+   "question": "For each Formula 1 circuit in Italy with recorded laps, give the circuit name and its fastest recorded lap time in minutes:seconds.milliseconds format.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH ranked_laps AS (SELECT c.circuitid, c.name AS circuit_name, l.time AS lap_record, ROW_NUMBER() OVER (PARTITION BY c.circuitid ORDER BY l.milliseconds NULLS FIRST, l.raceid NULLS FIRST, l.driverid NULLS FIRST, l.lap NULLS FIRST) AS rn FROM laptimes AS l JOIN races AS r ON r.raceid = l.raceid JOIN circuits AS c ON c.circuitid = r.circuitid WHERE c.country = 'Italy' AND l.milliseconds > 0) SELECT circuit_name, lap_record FROM ranked_laps WHERE rn = 1 ORDER BY circuit_name NULLS FIRST, circuitid NULLS FIRST",
+   "expected": [
+    [
+     "Autodromo Enzo e Dino Ferrari",
+     "1:20.411"
+    ],
+    [
+     "Autodromo Nazionale di Monza",
+     "1:21.046"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-035",
+   "bird_question_id": 252,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing a retrospective on German F1 drivers born between 1971 and 1985, and I'd like to quantify how often each of them reached the final part of qualifying. For every German driver born in 1971 through 1985 inclusive, over their entire career (every race on record), please give me their forename, surname, Wikipedia page link, date of birth, and the number of Q3 times they set. Sort the list from most Q3 times to fewest, and where two drivers have the same number, put the older one (by date of birth) first.",
+   "evidence": "Q3 is the third and final part of the qualifying session that sets the starting grid; a driver's Q3 time is the lap time recorded for them in that part.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.forename, d.surname, d.url, d.dob, COUNT(NULLIF(q.q3, '')) AS q3_times FROM drivers AS d LEFT JOIN qualifying AS q ON q.driverid = d.driverid WHERE d.nationality = 'German' AND EXTRACT(YEAR FROM CAST(d.dob AS TIMESTAMP)) BETWEEN '1971' AND '1985' GROUP BY d.driverid ORDER BY q3_times DESC NULLS LAST, d.dob ASC NULLS FIRST",
+   "expected": [
+    [
+     "Nico",
+     "Rosberg",
+     "http://en.wikipedia.org/wiki/Nico_Rosberg",
+     "1985-06-27",
+     149
+    ],
+    [
+     "Nick",
+     "Heidfeld",
+     "http://en.wikipedia.org/wiki/Nick_Heidfeld",
+     "1977-05-10",
+     44
+    ],
+    [
+     "Adrian",
+     "Sutil",
+     "http://en.wikipedia.org/wiki/Adrian_Sutil",
+     "1983-01-11",
+     19
+    ],
+    [
+     "Ralf",
+     "Schumacher",
+     "http://en.wikipedia.org/wiki/Ralf_Schumacher",
+     "1975-06-30",
+     15
+    ],
+    [
+     "Timo",
+     "Glock",
+     "http://en.wikipedia.org/wiki/Timo_Glock",
+     "1982-03-18",
+     13
+    ],
+    [
+     "Markus",
+     "Winkelhock",
+     "http://en.wikipedia.org/wiki/Markus_Winkelhock",
+     "1980-06-13",
+     0
+    ],
+    [
+     "André",
+     "Lotterer",
+     "http://en.wikipedia.org/wiki/Andr%C3%A9_Lotterer",
+     "1981-11-19",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-036",
+   "bird_question_id": 253,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing a retrospective on the 1995 Japanese Grand Prix and want to highlight how far off the pace the slowest qualifier was. Could you tell me who set the slowest time in the first qualifying session (Q1) of that race? For that driver (or drivers, if two share the same slowest time, please list them all), I'd like their short reference name, nationality, birthday, and their Q1 time. To be clear, I mean the race named 'Japanese Grand Prix' in the 1995 season. Nothing else needed.",
+   "evidence": "By 'reference name' I mean the short driver code like 'hamilton'; by 'Q1' I mean the first of the three qualifying sessions; by 'birthday' I mean the driver's date of birth.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH t AS (SELECT d.driverref AS driverref, d.nationality AS nationality, d.dob AS dob, q.q1 AS q1 FROM qualifying AS q INNER JOIN races AS r ON q.raceid = r.raceid INNER JOIN drivers AS d ON q.driverid = d.driverid WHERE r.name = 'Japanese Grand Prix' AND r.year = 1995 AND NOT q.q1 IS NULL AND q.q1 <> '') SELECT a.driverref, a.nationality, a.dob, a.q1 FROM t AS a WHERE NOT EXISTS(SELECT 1 FROM t AS b WHERE CASE WHEN (b.q1) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((b.q1) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > CASE WHEN (a.q1) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((a.q1) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END OR (CASE WHEN (b.q1) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((b.q1) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = CASE WHEN (a.q1) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((a.q1) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END AND b.q1 > a.q1))",
+   "expected": [
+    [
+     "blundell",
+     "British",
+     "1966-04-08",
+     "16:42.640"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-037",
+   "bird_question_id": 258,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing an article about the Italian Grand Prix and want to know which first names recur among the drivers who finished second in that race. For every forename carried by two or more runners-up of the Italian Grand Prix across all its editions in the data, please give me one row with the forename and the number of runners-up who carried it. Order the rows from the most runners-up to the fewest, and alphabetically by forename when two forenames are tied. Leave out any forename held by only one runner-up.",
+   "evidence": "A runner-up is the driver who finished second in an edition of the Italian Grand Prix.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.forename AS forename, COUNT(DISTINCT d.driverid) AS runner_ups FROM races AS r INNER JOIN results AS x ON x.raceid = r.raceid INNER JOIN drivers AS d ON d.driverid = x.driverid WHERE r.name = 'Italian Grand Prix' AND x.position = 2 GROUP BY d.forename HAVING COUNT(DISTINCT d.driverid) > 1 ORDER BY runner_ups DESC NULLS LAST, d.forename NULLS FIRST",
+   "expected": [
+    [
+     "Mike",
+     3
+    ],
+    [
+     "Juan",
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-038",
+   "bird_question_id": 261,
+   "source_id": "bird_formula_1",
+   "question": "For the 2017 Italian Grand Prix qualifying, what is the nationality of the driver with the second fastest Q2 time? Only drivers who took part in Q2 count, and by second fastest I mean the second smallest Q2 time. If several drivers share that time, list each of their nationalities.",
+   "evidence": "Q2 is the second qualifying session of a Grand Prix weekend, after Q1.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH q2times AS (SELECT d.nationality, q.q2 FROM qualifying AS q JOIN drivers AS d ON d.driverid = q.driverid JOIN races AS r ON r.raceid = q.raceid WHERE r.name = 'Italian Grand Prix' AND r.year = 2017 AND NOT q.q2 IS NULL AND q.q2 <> '') SELECT DISTINCT t.nationality FROM q2times AS t WHERE t.q2 = (SELECT MIN(q2) FROM q2times WHERE q2 > (SELECT MIN(q2) FROM q2times))",
+   "expected": [
+    [
+     "Finnish"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-039",
+   "bird_question_id": 263,
+   "source_id": "bird_formula_1",
+   "question": "I'm reviewing the longest service pauses in races across the sport's whole history. Which racetrack saw the longest single pit stop ever? Please give me the racetrack name, location, country, the season year of that race, and the pit stop length. Consider all seasons in the data, and if several pit stops tie for the longest, give me one row for each of them.",
+   "evidence": "pit stop: a recorded pit-stop entry in a race; pit stop length: how long that pit stop lasted",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT c.name AS racetrack, c.location, c.country, r.year AS season_year, ps.duration AS pit_stop_length FROM pitstops AS ps JOIN races AS r ON r.raceid = ps.raceid JOIN circuits AS c ON c.circuitid = r.circuitid WHERE ps.milliseconds = (SELECT MAX(milliseconds) FROM pitstops) ORDER BY c.name NULLS FIRST",
+   "expected": [
+    [
+     "Autódromo José Carlos Pace",
+     "São Paulo",
+     "Brazil",
+     2016,
+     "33:31.266"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-040",
+   "bird_question_id": 264,
+   "source_id": "bird_formula_1",
+   "question": "I'm researching the generation of drivers born in the 1980s and want to know how much final-session qualifying that generation actually did as a whole cohort. How many Q3 lap times did a driver born between 1981 and 1991 set on average? Count every driver born in that period in the average, including any who never set a Q3 lap time. Please give me the average rounded to two decimal places.",
+   "evidence": "Q3: the third and final qualifying session of a race weekend, whose times decide the top starting grid positions.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(COUNT(q.q3 > '' OR NULL) * 1.0 / NULLIF(COUNT(DISTINCT d.driverid), 0) AS DECIMAL), 2) AS avg_q3_times_per_driver FROM drivers AS d LEFT JOIN qualifying AS q ON q.driverid = d.driverid WHERE EXTRACT(YEAR FROM CAST(d.dob AS TIMESTAMP)) BETWEEN '1981' AND '1991'",
+   "expected": [
+    [
+     29.18
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-041",
+   "bird_question_id": 265,
+   "source_id": "bird_formula_1",
+   "question": "I'm profiling drivers whose first name alone doesn't identify them. Across all races in the dataset throughout Formula 1 history, how many qualifying 1 times slower than two minutes were set by drivers who share their first name with at least one other driver and who have no code? I want just that single count.",
+   "evidence": "A driver's code is their three-letter abbreviation (e.g. 'HAM'); having no code means no such abbreviation is on record for them. The qualifying 1 time is the time a driver set in the first qualifying session of a race, one per race they took part in.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(*) AS n FROM qualifying AS q JOIN drivers AS d ON d.driverid = q.driverid WHERE d.code IS NULL AND EXISTS(SELECT 1 FROM drivers AS o WHERE o.forename = d.forename AND o.driverid <> d.driverid) AND NOT q.q1 IS NULL AND (CASE WHEN (SUBSTRING(CAST(q.q1 AS TEXT) FROM 1 FOR POSITION(':' IN q.q1) - 1)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(q.q1 AS TEXT) FROM 1 FOR POSITION(':' IN q.q1) - 1)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 2 OR (CASE WHEN (SUBSTRING(CAST(q.q1 AS TEXT) FROM 1 FOR POSITION(':' IN q.q1) - 1)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(q.q1 AS TEXT) FROM 1 FOR POSITION(':' IN q.q1) - 1)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END = 2 AND CASE WHEN (SUBSTRING(CAST(q.q1 AS TEXT) FROM POSITION(':' IN q.q1) + 1)) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((SUBSTRING(CAST(q.q1 AS TEXT) FROM POSITION(':' IN q.q1) + 1)) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END > 0))",
+   "expected": [
+    [
+     23
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-042",
+   "bird_question_id": 266,
+   "source_id": "bird_formula_1",
+   "question": "I'm checking how much of the championship points for drivers named Robert came from races covered by the lap-by-lap timing archive. For every driver whose forename is Robert, I need their reference name and the total points they scored in races where lap-by-lap timing data exists for that driver in that race. The totals should cover all seasons and races on record.",
+   "evidence": "The reference name is the driver's short identifier, and points are championship points recorded for that driver's race result.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.driverref AS reference_name, COALESCE(SUM(r.points), 0) AS total_points FROM drivers AS d LEFT JOIN results AS r ON r.driverid = d.driverid AND EXISTS(SELECT 1 FROM laptimes AS l WHERE l.raceid = r.raceid AND l.driverid = d.driverid) WHERE d.forename = 'Robert' GROUP BY d.driverid, d.driverref ORDER BY total_points DESC NULLS LAST, reference_name NULLS FIRST",
+   "expected": [
+    [
+     "kubica",
+     255
+    ],
+    [
+     "doornbos",
+     0
+    ],
+    [
+     "la_caze",
+     0
+    ],
+    [
+     "manzon",
+     0
+    ],
+    [
+     "obrien",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-043",
+   "bird_question_id": 268,
+   "source_id": "bird_formula_1",
+   "question": "I'm putting together a trivia fact about Italian drivers in Formula 1. Who holds the fastest lap time set in Q3 - the third and final part of qualifying - by an Italian driver, across the sport's entire history? Please give me the driver's forename, surname, and the fastest Q3 lap time exactly as it appears in the data. Only consider drivers who have a Q3 lap time recorded for some race, and if several Italian drivers share the exact same fastest Q3 time, list all of them.",
+   "evidence": "Q3 is the third and final part of qualifying.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.forename, d.surname, q.q3 AS q3_time FROM qualifying AS q JOIN drivers AS d ON d.driverid = q.driverid WHERE d.nationality = 'Italian' AND q.q3 <> '' AND q.q3 = (SELECT MIN(q2.q3) FROM qualifying AS q2 JOIN drivers AS d2 ON d2.driverid = q2.driverid WHERE d2.nationality = 'Italian' AND q2.q3 > '')",
+   "expected": [
+    [
+     "Jarno",
+     "Trulli",
+     "1:11.328"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-044",
+   "bird_question_id": 272,
+   "source_id": "bird_formula_1",
+   "question": "Can you rank the Italian Formula 1 constructors by career points and give me the three highest-placed ones? For each, I'd like the constructor name, their career points, and their introduction website. Career points means the total of the points the constructor finished each season with (a season being one calendar year of racing). Constructors with no points still count, ranked with 0. If there are ties, they share a rank and the next rank is skipped (so 1, 1, 3), and I'd like every constructor within the top three ranks returned.",
+   "evidence": "",
+   "difficulty": "challenging",
+   "gold_sql": "WITH season AS (SELECT cs.constructorid, cs.points, ROW_NUMBER() OVER (PARTITION BY cs.constructorid, r.year ORDER BY cs.raceid DESC NULLS LAST) AS rn FROM constructorstandings AS cs JOIN races AS r ON r.raceid = cs.raceid), career AS (SELECT constructorid, SUM(points) AS pts FROM season WHERE rn = 1 GROUP BY constructorid), ranked AS (SELECT c.name, COALESCE(cr.pts, 0) AS pts, c.url, RANK() OVER (ORDER BY COALESCE(cr.pts, 0) DESC NULLS LAST) AS rnk FROM constructors AS c LEFT JOIN career AS cr ON cr.constructorid = c.constructorid WHERE c.nationality = 'Italian') SELECT name, pts, url FROM ranked WHERE rnk <= 3 ORDER BY rnk NULLS FIRST, pts DESC NULLS LAST, name NULLS FIRST",
+   "expected": [
+    [
+     "Ferrari",
+     6991.5,
+     "http://en.wikipedia.org/wiki/Scuderia_Ferrari"
+    ],
+    [
+     "Benetton",
+     861.5,
+     "http://en.wikipedia.org/wiki/Benetton_Formula"
+    ],
+    [
+     "Toro Rosso",
+     381,
+     "http://en.wikipedia.org/wiki/Scuderia_Toro_Rosso"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-045",
+   "bird_question_id": 273,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing a piece about how the same common forenames recur across Formula 1 history. Could you tell me how many different drivers named Peter have ever won a Formula 1 race, and the same for drivers named John? Please give me one count per forename, so I can compare the two — if they turn out to be equal, just report both counts side by side. Nothing else needed.",
+   "evidence": "A race win means the driver finished first in that race.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT t1.forename, COUNT(DISTINCT t1.driverid) AS winner_drivers FROM drivers AS t1 INNER JOIN results AS t2 ON t2.driverid = t1.driverid WHERE t2.positionorder = 1 AND t1.forename IN ('John', 'Peter') GROUP BY t1.forename ORDER BY t1.forename NULLS FIRST",
+   "expected": [
+    [
+     "John",
+     2
+    ],
+    [
+     "Peter",
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-046",
+   "bird_question_id": 276,
+   "source_id": "bird_formula_1",
+   "question": "I'm studying how pit stop activity changed across the refuelling-rule change for Australia's F1 drivers. For each season from 2002 through 2013, can you give me the total number of pit stops made at the races of that season where, after the race, at least one Australian driver was placed better than 20th in the driver standings? I'd like the season year and the total pit stop count for each season. The pit stop total should cover every driver who pitted at those races, not just the Australian drivers.",
+   "evidence": "Better than 20th in the driver standings means a position of 1 through 19 after that race. A pit stop is any recorded pit stop made by any driver at the race.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH oz_races AS (SELECT DISTINCT r.raceid, r.year FROM races AS r INNER JOIN driverstandings AS ds ON ds.raceid = r.raceid INNER JOIN drivers AS d ON d.driverid = ds.driverid WHERE d.nationality = 'Australian' AND ds.position <= 19 AND r.year BETWEEN 2002 AND 2013) SELECT oz.year AS season, COUNT(ps.stop) AS pit_stops FROM oz_races AS oz LEFT JOIN pitstops AS ps ON ps.raceid = oz.raceid GROUP BY oz.year ORDER BY oz.year NULLS FIRST",
+   "expected": [
+    [
+     2002,
+     0
+    ],
+    [
+     2003,
+     0
+    ],
+    [
+     2004,
+     0
+    ],
+    [
+     2005,
+     0
+    ],
+    [
+     2006,
+     0
+    ],
+    [
+     2007,
+     0
+    ],
+    [
+     2008,
+     0
+    ],
+    [
+     2009,
+     0
+    ],
+    [
+     2010,
+     0
+    ],
+    [
+     2011,
+     1069
+    ],
+    [
+     2012,
+     905
+    ],
+    [
+     2013,
+     898
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-047",
+   "bird_question_id": 277,
+   "source_id": "bird_formula_1",
+   "question": "For the 1995 season (races held in the calendar year 1995), how many drivers set a Q1 lap time of more than two minutes - i.e., strictly longer than 2:00.000? I just need the number of drivers.",
+   "evidence": "Q1: the first of the qualifying sessions; a Q1 time is the lap time a driver set in that session.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.driverid) FROM qualifying AS t1 INNER JOIN races AS t2 ON t2.raceid = t1.raceid WHERE t2.year = 1995 AND (LENGTH(CAST(t1.q1 AS TEXT)) > LENGTH(CAST('2:00.000' AS TEXT)) OR t1.q1 > '2:00.000')",
+   "expected": [
+    [
+     10
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-048",
+   "bird_question_id": 278,
+   "source_id": "bird_formula_1",
+   "question": "For my monthly recap I need the fastest pit stop made during any F1 race held in September 2016. Please tell me the driver's full name, the pit stop time, the name of the race where it happened, the circuit name, and the circuit location. If two or more pit stops share the fastest time, list each of them with its own driver, race, circuit name and circuit location.",
+   "evidence": "By pit stop time I mean the elapsed time of a pit stop, from the car arriving at its pit to rejoining the race.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH scope AS (SELECT ps.driverid, ps.duration, ps.milliseconds, r.raceid FROM pitstops AS ps JOIN races AS r ON r.raceid = ps.raceid WHERE r.date >= '2016-09-01' AND r.date < '2016-10-01') SELECT d.forename || ' ' || d.surname AS driver_name, s.duration AS pit_stop_time, r.name AS race_name, c.name AS circuit_name, c.location AS circuit_location FROM scope AS s JOIN drivers AS d ON d.driverid = s.driverid JOIN races AS r ON r.raceid = s.raceid JOIN circuits AS c ON c.circuitid = r.circuitid WHERE s.milliseconds = (SELECT MIN(milliseconds) FROM scope)",
+   "expected": [
+    [
+     "Lewis Hamilton",
+     "23.633",
+     "Italian Grand Prix",
+     "Autodromo Nazionale di Monza",
+     "Monza"
+    ],
+    [
+     "Daniel Ricciardo",
+     "23.633",
+     "Italian Grand Prix",
+     "Autodromo Nazionale di Monza",
+     "Monza"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-049",
+   "bird_question_id": 279,
+   "source_id": "bird_formula_1",
+   "question": "I'm profiling the oldest driver ever to win a Formula 1 race. Please identify the winning driver with the earliest date of birth - if two winning drivers share that birth date, use the one whose full name (forename then surname) comes first alphabetically. For that driver, return his full name (forename then surname), his nationality, the name and date of the first race he won (the earliest date; if two of his wins share that date, the one whose race name comes first alphabetically), and the total number of races he started over his entire career. A win means finishing in position 1 in a race. The career covers every race in the database, from 1950 through 2017. Return a single row.",
+   "evidence": "Grand Prix: any race event in the database, whatever its name is; some race names do not contain the words 'Grand Prix'.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH winner AS (SELECT d.driverid, d.forename, d.surname, d.nationality FROM drivers AS d WHERE EXISTS(SELECT 1 FROM results AS res WHERE res.driverid = d.driverid AND res.position = 1) ORDER BY d.dob ASC NULLS FIRST, d.forename ASC NULLS FIRST, d.surname ASC NULLS FIRST LIMIT 1) SELECT w.forename || ' ' || w.surname AS full_name, w.nationality, (SELECT r.name FROM results AS res JOIN races AS r ON r.raceid = res.raceid WHERE res.driverid = w.driverid AND res.position = 1 ORDER BY r.date ASC NULLS FIRST, r.name ASC NULLS FIRST LIMIT 1) AS first_win_race, (SELECT r.date FROM results AS res JOIN races AS r ON r.raceid = res.raceid WHERE res.driverid = w.driverid AND res.position = 1 ORDER BY r.date ASC NULLS FIRST, r.name ASC NULLS FIRST LIMIT 1) AS first_win_date, (SELECT COUNT(DISTINCT res.raceid) FROM results AS res WHERE res.driverid = w.driverid) AS races_started FROM winner AS w",
+   "expected": [
+    [
+     "Luigi Fagioli",
+     "Italian",
+     "French Grand Prix",
+     "1951-07-01",
+     7
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-050",
+   "bird_question_id": 280,
+   "source_id": "bird_formula_1",
+   "question": "Across the history of the Canadian Grand Prix, how many runnings of the race have had at least one car retire with an accident? Please note that a crash in which the driver was killed is recorded as its own status and should not count as an accident here. I just need the single number of runnings, nothing else.",
+   "evidence": "accident: a car's race ends because of a crash",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT COUNT(DISTINCT t1.raceid) FROM results AS t1 INNER JOIN races AS t2 ON t1.raceid = t2.raceid INNER JOIN status AS t3 ON t1.statusid = t3.statusid WHERE t3.status = 'Accident' AND t2.name = 'Canadian Grand Prix'",
+   "expected": [
+    [
+     27
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-051",
+   "bird_question_id": 282,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing a season review piece and need the outright quickest Q2 time of the 2017 Formula One season – the fastest single Q2 time set at any race that year. Please give me the surname of the driver who set it and the name of the race where it was set. If two drivers share that fastest Q2 time, list every one of them along with the race names.",
+   "evidence": "Q2: the second of the three qualifying sessions of a Grand Prix weekend.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH t AS (SELECT d.surname AS surname, r.name AS race_name, q.driverid AS driverid, q.q2 AS q2 FROM qualifying AS q JOIN drivers AS d ON d.driverid = q.driverid JOIN races AS r ON r.raceid = q.raceid WHERE r.year = 2017 AND CAST(q.q2 AS TEXT) LIKE '%:%.%'), m AS (SELECT MIN(q2) AS q2 FROM t) SELECT t.surname, t.race_name FROM t JOIN m ON m.q2 = t.q2 ORDER BY t.driverid ASC NULLS FIRST",
+   "expected": [
+    [
+     "Bottas",
+     "Austrian Grand Prix"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-052",
+   "bird_question_id": 285,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing a report on the 2017 Italian Grand Prix (the one held in the 2017 season). Could you tell me the nationality of the driver who set the fastest time in Q3, the final part of qualifying? If several drivers share the same fastest Q3 time, please give each of their nationalities.",
+   "evidence": "Q3 is the third and final part of the qualifying session.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.nationality FROM qualifying AS q JOIN races AS r ON r.raceid = q.raceid JOIN drivers AS d ON d.driverid = q.driverid WHERE r.year = 2017 AND r.name = 'Italian Grand Prix' AND NOT q.q3 IS NULL AND q.q3 <> '' AND q.q3 = (SELECT MIN(q2.q3) FROM qualifying AS q2 JOIN races AS r2 ON r2.raceid = q2.raceid WHERE r2.year = 2017 AND r2.name = 'Italian Grand Prix' AND NOT q2.q3 IS NULL AND q2.q3 <> '')",
+   "expected": [
+    [
+     "British"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-053",
+   "bird_question_id": 287,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing a qualifying report. Can you give me the driver codes of all drivers who set a time in the third qualifying session at the 2017 Italian Grand Prix? One row per driver who set such a time, and please list the codes in alphabetical order. Nothing else needed.",
+   "evidence": "The third qualifying session is the final segment of the race weekend's qualifying, in which only the fastest drivers take part.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.code FROM qualifying AS q JOIN races AS r ON r.raceid = q.raceid JOIN drivers AS d ON d.driverid = q.driverid WHERE r.year = 2017 AND r.name = 'Italian Grand Prix' AND NOT q.q3 IS NULL AND q.q3 <> '' ORDER BY d.code NULLS FIRST",
+   "expected": [
+    [
+     "BOT"
+    ],
+    [
+     "HAM"
+    ],
+    [
+     "MAS"
+    ],
+    [
+     "OCO"
+    ],
+    [
+     "RAI"
+    ],
+    [
+     "RIC"
+    ],
+    [
+     "STR"
+    ],
+    [
+     "VAN"
+    ],
+    [
+     "VER"
+    ],
+    [
+     "VET"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-054",
+   "bird_question_id": 289,
+   "source_id": "bird_formula_1",
+   "question": "I'm writing a retrospective on the 2017 Italian Grand Prix at Monza. For the Q3 session of that race's qualifying, can you give me the permanent career race number and surname of every driver whose Q3 lap time was strictly faster than 1 minute 38.000 seconds? I want all drivers under that mark, not just the fastest, and no particular order. Note that by permanent career race number I mean the number a driver carries throughout his career, not a one-off entry number for that weekend.",
+   "evidence": "Q3 is the third and final qualifying session; a driver only has a Q3 time if he actually took part in that session.",
+   "difficulty": "challenging",
+   "gold_sql": "WITH mark(t) AS (SELECT '1' || ':' || '38.000') SELECT d.number, d.surname FROM qualifying AS q INNER JOIN races AS r ON r.raceid = q.raceid INNER JOIN drivers AS d ON d.driverid = q.driverid WHERE r.year = 2017 AND r.name = 'Italian Grand Prix' AND CAST(q.q3 AS TEXT) LIKE '%:%' AND q.q3 < (SELECT t FROM mark) ORDER BY d.number NULLS FIRST",
+   "expected": [
+    [
+     3,
+     "Ricciardo"
+    ],
+    [
+     7,
+     "Räikkönen"
+    ],
+    [
+     18,
+     "Stroll"
+    ],
+    [
+     31,
+     "Ocon"
+    ],
+    [
+     33,
+     "Verstappen"
+    ],
+    [
+     44,
+     "Hamilton"
+    ],
+    [
+     77,
+     "Bottas"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-055",
+   "bird_question_id": 291,
+   "source_id": "bird_formula_1",
+   "question": "I'm looking into fastest race laps recorded by drivers born in the 1980s. Can you tell me which three drivers born between 1980 and 1990 reached the highest single fastest-lap speed at any point in their career? I'd like their first and last names, ranked from the highest career-high speed down, and if two drivers are tied on that speed, list the one born earlier first, and then the one whose last name comes first alphabetically. Please give me just the three names, nothing else.",
+   "evidence": "Fastest lap speed: the average speed, in km/h, that a driver recorded on their single fastest lap of a race. A driver's career-high speed is based on that one lap, not an average across their laps.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.forename, d.surname FROM drivers AS d JOIN results AS r ON r.driverid = d.driverid WHERE SUBSTRING(CAST(d.dob AS TEXT) FROM 1 FOR 4) BETWEEN '1980' AND '1990' AND NOT r.fastestlapspeed IS NULL GROUP BY d.driverid, d.forename, d.surname, d.dob ORDER BY MAX(CASE WHEN (r.fastestlapspeed) IS NULL THEN NULL ELSE CAST(COALESCE(SUBSTRING(CAST((r.fastestlapspeed) AS TEXT) FROM '^[[:space:]]*[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?'), '0') AS DOUBLE PRECISION) END) DESC NULLS LAST, d.dob NULLS FIRST, d.surname NULLS FIRST LIMIT 3",
+   "expected": [
+    [
+     "Fernando",
+     "Alonso"
+    ],
+    [
+     "Antônio",
+     "Pizzonia"
+    ],
+    [
+     "Jenson",
+     "Button"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-056",
+   "bird_question_id": 292,
+   "source_id": "bird_formula_1",
+   "question": "For the 2017 Italian Grand Prix, I need the list of drivers who were eliminated after the first qualifying session. Give me one row per eliminated driver with their reference name, ordered by their first-segment time from slowest to fastest. If two eliminated drivers have the same first-segment time, list the one with the lower driverId first.",
+   "evidence": "Eliminated after the first qualifying session means the driver took part in qualifying but did not go out in the second qualifying session.",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT d.driverref FROM qualifying AS q JOIN races AS r ON r.raceid = q.raceid JOIN drivers AS d ON d.driverid = q.driverid WHERE r.name = 'Italian Grand Prix' AND r.year = 2017 AND NOT q.q1 IS NULL AND (q.q2 IS NULL OR q.q2 = '') ORDER BY q.q1 DESC NULLS LAST, d.driverid NULLS FIRST",
+   "expected": [
+    [
+     "grosjean"
+    ],
+    [
+     "wehrlein"
+    ],
+    [
+     "ericsson"
+    ],
+    [
+     "jolyon_palmer"
+    ],
+    [
+     "kevin_magnussen"
+    ]
+   ]
+  },
+  {
+   "id": "eval02-h1-057",
+   "bird_question_id": 294,
+   "source_id": "bird_formula_1",
+   "question": "For the 1957 British Grand Prix, what percentage of the drivers who took part in the race were classified finishers, rounded to two decimals? By classified finisher I mean a driver whose race record shows them finishing the race, whether on the lead lap or one or more laps behind the winner. I just need the one percentage figure.",
+   "evidence": "classified finisher: a driver whose race record shows them finishing the race, whether on the lead lap or one or more laps behind the winner",
+   "difficulty": "challenging",
+   "gold_sql": "SELECT ROUND(CAST(100.0 * COUNT(DISTINCT CASE WHEN NOT x.position IS NULL THEN x.driverid END) / NULLIF(COUNT(DISTINCT x.driverid), 0) AS DECIMAL), 2) AS finisher_percentage FROM races AS r JOIN results AS x ON x.raceid = r.raceid WHERE r.year = 1957 AND r.name = 'British Grand Prix'",
+   "expected": [
+    [
+     52.63
+    ]
+   ]
+  }
+ ]
+}

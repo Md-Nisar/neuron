@@ -37,6 +37,24 @@ def test_the_heldout_set_is_half_from_each_database_and_not_in_eval03() -> None:
         assert case["note"] and 1 <= len(case["expected_rows"]) <= build_eval03.MAX_ROWS
 
 
+def test_the_gateway_set_is_frozen_and_shares_no_question_with_eval03() -> None:
+    import hashlib
+    import json
+
+    from tests.evals.test_data_gateway_eval02 import FROZEN as GATEWAY_FROZEN
+
+    raw = (SET_DIR / build_eval03.GATEWAY).read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    assert sha == GATEWAY_FROZEN[f"eval03/{build_eval03.GATEWAY}"]
+    assert sha in (SET_DIR / "README.md").read_text()
+    cases = json.loads(raw)["cases"]
+    used = {c["bird_question_id"] for c in load_cases() + load_cases(build_eval03.HELDOUT)}
+    ids = {c["bird_question_id"] for c in cases}
+    assert len(ids) == len(cases) == 80
+    assert not ids & used
+    assert all(1 <= len(c["expected"]) <= 50 for c in cases)
+
+
 def test_a_note_is_needed_only_for_a_value_the_question_does_not_state() -> None:
     def question(text: str, note: str, query: str) -> dict[str, str]:
         return {"question": text, "evidence": note, "SQL": query}

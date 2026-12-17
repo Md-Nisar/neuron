@@ -15,6 +15,7 @@ from neuron_agent.data_gateway.sources import load_sources
 
 SET_DIR = build_eval02.OUT
 _CASES_SHA256 = "9927a209529261d6dda7bc9c7205e365dd15cb1f2b1cc97eca1769f519615c45"
+_HELDOUT_SHA256 = "1aa7fe64daf4e7f23822a0ff1f6343fb3a78f67d6a42f6f5ba7d114790813d6c"
 
 
 def test_the_set_is_frozen_audited_and_within_the_row_limit() -> None:
@@ -32,6 +33,20 @@ def test_the_set_is_frozen_audited_and_within_the_row_limit() -> None:
     assert not {c["bird_question_id"] for c in cases} & build_eval02.AUDITED_OUT
     assert all(1 <= len(c["expected"]) <= 50 for c in cases)
     assert len({c["id"] for c in cases}) == len({c["bird_question_id"] for c in cases}) == 74
+
+
+def test_the_heldout_set_is_frozen_and_shares_no_question_with_the_set() -> None:
+    raw = (SET_DIR / build_eval02.HELDOUT).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == _HELDOUT_SHA256
+    assert _HELDOUT_SHA256 in (SET_DIR / "README.md").read_text()
+    heldout = json.loads(raw)["cases"]
+    used = {
+        c["bird_question_id"] for c in json.loads((SET_DIR / "cases.json").read_text())["cases"]
+    }
+    ids = {c["bird_question_id"] for c in heldout}
+    assert len(ids) == len(heldout) == 57
+    assert not ids & (used | build_eval02.AUDITED_OUT)
+    assert all(1 <= len(c["expected"]) <= 50 for c in heldout)
 
 
 def test_each_source_reads_only_its_schema_and_its_model_loads() -> None:

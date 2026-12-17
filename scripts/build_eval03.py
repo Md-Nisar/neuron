@@ -3,6 +3,7 @@
     uv run python scripts/build_eval03.py fetch DIR   # download, checked by SHA-256
     uv run python scripts/build_eval03.py build DIR   # needs APP_TEST_POSTGRES_DSN
     uv run python scripts/build_eval03.py heldout DIR # the same, for `HELDOUT`
+    uv run python scripts/build_eval03.py gateway DIR # the same, for `GATEWAY`
 
 BIRD gives each question a short "evidence" note: a threshold, a code's meaning, a convention.
 Here the note is taken out of the question and stored as a document, and the database is a
@@ -60,6 +61,9 @@ HAND_IN = {
 }
 MAX_ROWS = 50
 HELDOUT = "heldout-1.json"
+# DG-02.22: every other question on the two databases whose gold query returns 1 to 50 rows, for
+# the gateway alone, as EVAL-02's (its evidence sent with the question, no document).
+GATEWAY = "gateway-1.json"
 HELDOUT_SIZE = 12
 HELDOUT_SEED = 815
 
@@ -173,14 +177,60 @@ def build(folder: Path, heldout: bool = False) -> None:
     )
 
 
+def gateway(folder: Path) -> None:
+    dsn = os.environ["APP_TEST_POSTGRES_DSN"]
+    database = f"eval03_build_{uuid.uuid4().hex[:8]}"
+    used = {
+        c["bird_question_id"]
+        for name in ("cases.json", HELDOUT)
+        for c in json.loads((OUT / name).read_text())["cases"]
+    }
+    eval02.load(dsn, database, folder, DUMPS)
+    questions = [json.loads(line) for line in (folder / "mini_dev_postgresql.jsonl").open()]
+    cases: list[dict[str, Any]] = []
+    try:
+        with psycopg.connect(make_conninfo(dsn, dbname=database), autocommit=True) as conn:
+            for db in DUMPS:
+                for q in sorted(questions, key=lambda q: q["question_id"]):
+                    if q["db_id"] != db or q["question_id"] in used:
+                        continue
+                    rows = eval02.gold_rows(conn, db, q["SQL"])
+                    if not 1 <= len(rows) <= MAX_ROWS:
+                        continue
+                    cases.append({
+                        "id": f"eval03-g1-{len(cases) + 1:03d}",
+                        "bird_question_id": q["question_id"],
+                        "source_id": f"bird_{db}",
+                        "question": q["question"],
+                        "evidence": q["evidence"],
+                        "difficulty": q["difficulty"],
+                        "gold_sql": q["SQL"],
+                        "expected": rows,
+                    })  # fmt: skip
+    finally:
+        with psycopg.connect(dsn, autocommit=True) as admin:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
+    dataset = {
+        "version": "eval03-gateway-1",
+        "licence": "CC BY-SA 4.0",
+        "source": f"huggingface.co/datasets/birdsql/bird_mini_dev@{eval02.REVISION}",
+        "cases": cases,
+    }
+    out = io.StringIO()
+    json.dump(dataset, out, indent=1, ensure_ascii=False)
+    (OUT / GATEWAY).write_text(out.getvalue() + "\n", encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("step", choices=["fetch", "build", "heldout"])
+    parser.add_argument("step", choices=["fetch", "build", "heldout", "gateway"])
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.step == "fetch":
         eval02.fetch(args.folder, DUMPS)
+    elif args.step == "gateway":
+        gateway(args.folder)
     else:
         build(args.folder, heldout=args.step == "heldout")
 

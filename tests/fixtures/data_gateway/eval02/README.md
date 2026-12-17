@@ -29,3 +29,14 @@ and `formula_1` (24).
 - **Frozen:** `cases.json` has SHA-256
   `9927a209529261d6dda7bc9c7205e365dd15cb1f2b1cc97eca1769f519615c45`, committed before any run.
   It must not be used to tune the gateway.
+
+## Held-out set 1 (DG-02.22)
+
+`heldout-1.json` holds the 57 other questions on these three databases whose gold query returns
+1 to 50 rows (`scripts/build_eval02.py heldout`): 28 on `formula_1`, 24 on `superhero` and 5 on
+`toxicology`. It shares no question with `cases.json`. Its audit read each question against its
+gold SQL and dropped two, 288 and 290, for the reason 259 was dropped: each asks for a local
+start time, but its key reads `races.time`.
+
+- **Frozen:** `heldout-1.json` has SHA-256
+  `1aa7fe64daf4e7f23822a0ff1f6343fb3a78f67d6a42f6f5ba7d114790813d6c`, committed before any run.

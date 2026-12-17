@@ -590,3 +590,19 @@ citation. Measured on a new frozen set: 7 of 12 on both sides, with fewer wasted
 (55 against 74). DG-02.18's forced query cost up to four refused gateway calls on each question
 the documents alone answered, and changed no answer
 (`docs/releases/data-gateway-e02/dg-02.21-combined-record.md`).
+
+*Addendum (2026-12-16, DG-02.22, not adopted):* a second try after a mistake was built,
+measured and dropped. When the validator refused the engine's statement for a mistake, or
+PostgreSQL refused it while planning (SQLSTATE class 42 except 42501), the engine was asked once
+more. It was shown its own SQL and a sentence chosen by code, first a general one, then one
+naming the refused column, table, function or type as the engine had written it.
+- **Measured:** 15 of 57 with and without on EVAL-02's held-out set 1, and 10 against 9 of 80
+  on EVAL-03's gateway set 1. Across both, 1 of 17 second tries gave a right answer and 1 made
+  an answer wrong. The engine resubmitted the same SQL in 7 of 11 named second tries
+  (`docs/releases/eval-03/dg-02.22-gateway-1-record.md`).
+- **Why it was dropped:** no measured benefit, and an extra model call on about one question in
+  seven. Telling the engine the refused names needed three security fixes, so that a sentence
+  could not confirm a hidden column's name: through `*`, a name of another kind, or an
+  ambiguous join.
+- **What blocked most of the questions:** the function list (`age()`, regular expressions), not
+  the engine's mistakes. Widening it is a security-rule change, for its own decision.

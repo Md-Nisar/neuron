@@ -1386,6 +1386,32 @@ whether to keep it is the owner's choice.
 
 **Left:** the model still asks the data about names only the documents define (S06, S07).
 
+**DG-02.22, 2026-12-16: measured and not adopted.** The story was one second try after a mistake.
+- When the validator refused the engine's SQL for a mistake, or PostgreSQL refused it while
+  planning, the engine was asked once more. It was shown its SQL and a sentence chosen by code.
+- After the first measurement the owner chose to name the fault: the column, table, function or
+  type, only as the engine wrote it.
+
+**Measured** in one run per set, with both arms taken from the same run:
+- EVAL-02 `heldout-1.json`, general sentences: 15 of 57 with and without
+  (`docs/releases/eval-02/dg-02.22-heldout-1-record.md`).
+- New frozen EVAL-03 `gateway-1.json`, named faults: 9 of 80 without and 10 of 80 with
+  (`docs/releases/eval-03/dg-02.22-gateway-1-record.md`).
+- The engine sent the same SQL again in 7 of 11 second tries.
+
+**Decision:** dropped (the owner left the choice to Claude Code). The reasons:
+- no measured benefit;
+- one answer made wrong;
+- an extra model call;
+- three security fixes needed to keep the sentences from confirming hidden names.
+
+The two frozen sets and the harness's support for them are kept.
+
+**Left:**
+- Most refusals the engine met were `age()` and regular expressions, which the function list
+  forbids. Whether to allow an age and a numeric-text test is a security-rule change.
+- A model request sat in an SSL read past the engine limit (seen twice).
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its

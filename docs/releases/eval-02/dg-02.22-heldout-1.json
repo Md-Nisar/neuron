@@ -1,0 +1,249 @@
+{
+ "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "engine": "baseline 4",
+ "reasoning": "off",
+ "set": {
+  "heldout-1.json": "1aa7fe64daf4e7f23822a0ff1f6343fb3a78f67d6a42f6f5ba7d114790813d6c"
+ },
+ "caveat": "BIRD has been public since 2023: indicative only",
+ "scored": 57,
+ "engine_errors": [],
+ "results": {
+  "all": {
+   "correct": {
+    "k": 15,
+    "n": 57,
+    "rate": 0.2632,
+    "wilson95": [
+     0.1665,
+     0.3898
+    ]
+   },
+   "wrong": {
+    "k": 31,
+    "n": 57,
+    "rate": 0.5439,
+    "wilson95": [
+     0.4159,
+     0.6663
+    ]
+   },
+   "clarified": {
+    "k": 0,
+    "n": 57,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0631
+    ]
+   },
+   "refused": {
+    "k": 9,
+    "n": 57,
+    "rate": 0.1579,
+    "wilson95": [
+     0.0854,
+     0.2736
+    ]
+   },
+   "validation_failed": {
+    "k": 2,
+    "n": 57,
+    "rate": 0.0351,
+    "wilson95": [
+     0.0097,
+     0.1192
+    ]
+   },
+   "timeout": {
+    "k": 0,
+    "n": 57,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.0631
+    ]
+   }
+  },
+  "bird_formula_1": {
+   "correct": {
+    "k": 12,
+    "n": 28,
+    "rate": 0.4286,
+    "wilson95": [
+     0.2651,
+     0.6093
+    ]
+   },
+   "wrong": {
+    "k": 10,
+    "n": 28,
+    "rate": 0.3571,
+    "wilson95": [
+     0.2071,
+     0.5417
+    ]
+   },
+   "clarified": {
+    "k": 0,
+    "n": 28,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.1206
+    ]
+   },
+   "refused": {
+    "k": 4,
+    "n": 28,
+    "rate": 0.1429,
+    "wilson95": [
+     0.057,
+     0.3149
+    ]
+   },
+   "validation_failed": {
+    "k": 2,
+    "n": 28,
+    "rate": 0.0714,
+    "wilson95": [
+     0.0198,
+     0.2265
+    ]
+   },
+   "timeout": {
+    "k": 0,
+    "n": 28,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.1206
+    ]
+   }
+  },
+  "bird_superhero": {
+   "correct": {
+    "k": 3,
+    "n": 24,
+    "rate": 0.125,
+    "wilson95": [
+     0.0434,
+     0.31
+    ]
+   },
+   "wrong": {
+    "k": 18,
+    "n": 24,
+    "rate": 0.75,
+    "wilson95": [
+     0.551,
+     0.88
+    ]
+   },
+   "clarified": {
+    "k": 0,
+    "n": 24,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.138
+    ]
+   },
+   "refused": {
+    "k": 3,
+    "n": 24,
+    "rate": 0.125,
+    "wilson95": [
+     0.0434,
+     0.31
+    ]
+   },
+   "validation_failed": {
+    "k": 0,
+    "n": 24,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.138
+    ]
+   },
+   "timeout": {
+    "k": 0,
+    "n": 24,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.138
+    ]
+   }
+  },
+  "bird_toxicology": {
+   "correct": {
+    "k": 0,
+    "n": 5,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.4345
+    ]
+   },
+   "wrong": {
+    "k": 3,
+    "n": 5,
+    "rate": 0.6,
+    "wilson95": [
+     0.2307,
+     0.8824
+    ]
+   },
+   "clarified": {
+    "k": 0,
+    "n": 5,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.4345
+    ]
+   },
+   "refused": {
+    "k": 2,
+    "n": 5,
+    "rate": 0.4,
+    "wilson95": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "validation_failed": {
+    "k": 0,
+    "n": 5,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.4345
+    ]
+   },
+   "timeout": {
+    "k": 0,
+    "n": 5,
+    "rate": 0.0,
+    "wilson95": [
+     0.0,
+     0.4345
+    ]
+   }
+  }
+ },
+ "repairs": {
+  "tried": [
+   "eval02-h1-029",
+   "eval02-h1-030",
+   "eval02-h1-034",
+   "eval02-h1-041",
+   "eval02-h1-046",
+   "eval02-h1-051"
+  ],
+  "correct_without": 15,
+  "correct_with": 15
+ }
+}
