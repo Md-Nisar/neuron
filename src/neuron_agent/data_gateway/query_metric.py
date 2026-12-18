@@ -6,7 +6,8 @@
 
 1. The compiler writes SQL from the source's Ossie model and the request (`metrics.py`); a term
    the model does not certify is refused, and clarification offers only certified terms of the
-   same kind, found by search, never the request's own text.
+   same kind, found by search or, for a dataset's name, among that dataset's fields; never the
+   request's own text.
 2. The validator checks that SQL like any other; each string it compares with a category column
    is looked up exactly under the caller's role; the executor runs it read-only under that role,
    so row-level security scopes a metric as it scopes `ask`.
@@ -100,6 +101,9 @@ def query_metric(
         if compiled.unknown is not None and kind is not None:
             found = store.search(compiled.unknown.replace(".", " "), envelope.MAX_CLARIFY_OPTIONS)
             options = tuple(t.id for t in found if t.kind == kind)
+            if not options:  # a dataset's name where one of its fields is needed (`products`)
+                prefix = f"{compiled.unknown}."
+                options = tuple(t.id for t in terms if t.kind == kind and t.id.startswith(prefix))
         return refused(compiled.status, compiled.reason, options)
 
     def run(sql: str, limit: int) -> Rows | None:
