@@ -7,8 +7,9 @@ Engine `t4` is experimental and off by default (DG-E03, owner decision D37).
 
 **Status (2026-12-18).** Steps 1 to 7 were run at the previous pin (1.3.0) on 2026-12-06, in
 Neuron's development container, on loopback, with the owner's permission for the gateway's Node
-build (see the end of step 7). The pin moved to 1.4.0 on 2026-12-18 (#835) from a reading of its
-source; the steps have not been run again at 1.4.0.
+build (see the end of step 7). The pin moved to 1.4.0 on 2026-12-18 (#835), and steps 1 to 7
+were run again at 1.4.0 the same day, on loopback, with the owner's permission (see the end of
+step 7). The ingestion service was not started, for the reason in step 4.
 
 ## What runs where
 
@@ -55,8 +56,8 @@ What else changed for this runbook, read from the source between the two commits
   off (`ask_user`, answer synthesis, the requirements check). [`env.example`](env.example) turns all
   five off, so answering runs no probes beyond those reviewed at 1.3.0. They are read from the
   environment only, not from Settings.
-- The model importer now reads Ossie 0.3 (step 7), and a second import of the same database is
-  refused with HTTP 409 instead of failing with 500.
+- The model importer now reads Ossie 0.3 (step 7). Importing the same model again changes
+  nothing (HTTP 200, everything skipped).
 
 1. **Acme with Auto Ontology's login.** `ACME_ADMIN_DSN=... python scripts/acme_load.py acme
    --auto-ontology` loads `deploy/acme/sql/06_auto_ontology.sql` as well. Set the login's password
@@ -65,8 +66,9 @@ What else changed for this runbook, read from the source between the two commits
    `"auto_ontology_target_db": "acme"`. `tests/integration/test_postgres_acme_auto_ontology.py`
    checks the login's limits.
 2. **Metadata store.** A database `auto_ontology` owned by its own login, with
-   `CREATE EXTENSION vector` (pgvector 0.6 or later). Size `max_connections` for 4 connections
-   per process per connected database (C4).
+   `CREATE EXTENSION vector` (pgvector 0.6 or later), on a UTF-8 cluster: on `SQL_ASCII` (a `C`
+   locale's default) the migrations fail, because psycopg returns bytes. Size `max_connections`
+   for 4 connections per process per connected database (C4).
 3. **Backend dependencies and migrations.** In the pinned checkout,
    `uv sync --no-dev --frozen`, then `alembic upgrade head` with [`env.example`](env.example)'s
    settings loaded.
@@ -98,7 +100,7 @@ What else changed for this runbook, read from the source between the two commits
    refused (403) on admin routes such as `POST /api/invitations`.
 7. **Acme's model, one way.** Auto Ontology 1.4.0 imports Ossie 0.3, as Neuron's model is
    (DG-00.02), but with each source as `database.schema.table`, so write a copy in that form, then
-   import it as the admin (read from the importer's source; not yet run at 1.4.0):
+   import it as the admin:
 
    ```sh
    uv run python scripts/ossie_for_auto_ontology.py deploy/acme/acme.ossie.yaml acme > acme.ao.yaml
@@ -108,14 +110,28 @@ What else changed for this runbook, read from the source between the two commits
 
    Import **before** Auto Ontology first crawls Acme. An Ossie import names its catalog rows with
    its own ids, so on a catalog the crawler already wrote it fails with a duplicate `acme`
-   database (HTTP 409 at 1.4.0, 500 at 1.3.0). Neuron never imports a model back from Auto
-   Ontology (ADR 0016 decision 7).
+   database (HTTP 500 at 1.3.0; 1.4.0's importer answers such conflicts with 409, read from its
+   source, not run). Neuron never imports a model back from Auto Ontology (ADR 0016 decision 7).
 
-Verified at 1.3.0 on 2026-12-06 in the development container, steps 1 to 7 on loopback: the import created
-8 tables, 29 columns, 8 terms and 10 relationships, and `AutoOntology.write` returned
+Verified at 1.3.0 on 2026-12-06 in the development container, steps 1 to 7 on loopback: the
+import created 8 tables, 29 columns, 8 terms and 10 relationships, and `AutoOntology.write` returned
 `SELECT COUNT(*) AS total_complaints FROM acme.complaints` for "How many complaints were received
 in total?" in 14 s on NVIDIA's free tier. Auto Ontology's connections to Acme were all
 `acme_ao_reader`'s (`pg_stat_activity`), and the ports check passed.
+
+Verified at 1.4.0 on 2026-12-18, the same way, with the same model
+(`nvidia/nemotron-3.5-super-vl-120b-a12b`) and [`env.example`](env.example) as merged:
+
+- Steps 1 to 3: Acme loaded (54,376 complaints), and the migrations reached `93ba8e1ed7a0`.
+  `tests/integration/test_postgres_acme_auto_ontology.py`: 5 passed.
+- Steps 4 to 6: backend and gateway on 127.0.0.1, the viewer's token minted and refused (403) on
+  `POST /api/invitations`.
+- Step 7: the import created 8 tables, 29 columns, 8 terms and 10 relationships, as at 1.3.0; a
+  second import of the same file changed nothing.
+- `AutoOntology.write` returned the same SQL for the same question in 6.3 s. Auto Ontology's
+  connections to Acme were all `acme_ao_reader`'s.
+- The ports check, against the container's own address, passed for 3001, 3002, 3003, 5050 and
+  5432; 3000 and 55432 did not answer there either, as every service was on loopback.
 
 **Free tier.** On NVIDIA's free tier Auto Ontology's agent did not finish a question within the
 gateway's 900 s maximum (DG-03.05,
