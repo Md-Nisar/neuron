@@ -5,8 +5,10 @@ security review in place
 ([`data-gateway-auto-ontology-security-review.md`](../../docs/releases/data-gateway-auto-ontology-security-review.md)).
 Engine `t4` is experimental and off by default (DG-E03, owner decision D37).
 
-**Status (2026-12-06).** Steps 1 to 7 were run in Neuron's development container, on loopback,
-with the owner's permission for the gateway's Node build (see the end of step 7).
+**Status (2026-12-18).** Steps 1 to 7 were run at the previous pin (1.3.0) on 2026-12-06, in
+Neuron's development container, on loopback, with the owner's permission for the gateway's Node
+build (see the end of step 7). The pin moved to 1.4.0 on 2026-12-18 (#835) from a reading of its
+source; the steps have not been run again at 1.4.0.
 
 ## What runs where
 
@@ -16,17 +18,45 @@ with the owner's permission for the gateway's Node build (see the end of step 7)
 | Metadata store (Postgres with pgvector) | the stack only | 5432 | C2, C4 |
 | Backend (`auto_ontology.server`) | the Next.js gateway only | 3001 | C2 (F8: it trusts an unauthenticated user header) |
 | Ingestion service | the backend only | 3002 | C2 (it takes no credential) |
+| MCP server (`mcp/`) | not run | 3003 | C2 (F7: the adapter uses the REST routes) |
 | Next.js gateway | the Data Gateway only | 3000 | C2 |
 | pgAdmin | not run | | C2 |
 
 Upstream binds both Python services to `0.0.0.0` in code and its Compose file publishes 3001,
 3002, 5050 and the metadata store. Do neither: publish no port but 3000, and that only on the
 network the Data Gateway shares. Run `scripts/auto_ontology_ports_check.py <host>` from outside the
-stack; it fails if 3001, 3002, 5050 or 5432 answers.
+stack; it fails if 3001, 3002, 3003, 5050 or 5432 answers. Name other ports as arguments when the
+stack uses them, such as 55432 for the native run in [`env.example`](env.example).
 
 ## Steps
 
-Pinned source: `NVIDIA/auto-ontology` at `7dac5ff7bce3daf42e2115ef392146a542fa15d2` (1.3.0).
+Pinned source: `NVIDIA/auto-ontology` tag `v1.4.0`, commit
+`f6a21107b6da9522f470114262e692e54c0c796a` (2026-12-09). Check the tag still names that commit.
+
+Why 1.4.0 (#835): at the previous pin, a chat worker that hit an error went back to the pool with
+its `done` message still queued, so the next question it took, whoever asked it, could receive the
+answer to the one before (fixed in `server/chat/worker.py` and `router.py`, which now also replace
+a worker after an error). The previous pin, `7dac5ff`, was the "Bump version to 1.3.0" commit of
+2026-11-17, not the `v1.3.0` tag (`2531876`, 2026-11-23).
+
+What else changed for this runbook, read from the source between the two commits:
+
+- The chat route, the `x-api-key` token, the stream's `result` (`answer.sql_code`), `error` and
+  `[DONE]` events, and the canned "I couldn't write a query" reply are unchanged, so
+  `data_gateway/auto_ontology.py` needs no change.
+- The backend still trusts the forwarded `x-auto-ontology-user-id` header and both Python services
+  still bind `0.0.0.0` (F8, C2). F6, F9, F14 and F16 are unchanged in substance.
+- Feature flags are read from Settings > Management first (`frontend.configurations`), then from an
+  environment variable named after the flag, then from the default in
+  `infra/feature_flags.json`. Leave `semantic_compilation_enabled`, `pii_detection_enabled`,
+  `table_sql_attributes_enabled` and `kumo_prediction_enabled` off, as they ship.
+  `PREVENT_SEMANTIC_FK_DB_QUERIES` and `ENABLE_TABLE_SQL_ATTRIBUTES` are no longer read.
+- Two answer checks are on by default (inflated aggregates, empty results) and three options are
+  off (`ask_user`, answer synthesis, the requirements check). [`env.example`](env.example) turns all
+  five off, so answering runs no probes beyond those reviewed at 1.3.0. They are read from the
+  environment only, not from Settings.
+- The model importer now reads Ossie 0.3 (step 7), and a second import of the same database is
+  refused with HTTP 409 instead of failing with 500.
 
 1. **Acme with Auto Ontology's login.** `ACME_ADMIN_DSN=... python scripts/acme_load.py acme
    --auto-ontology` loads `deploy/acme/sql/06_auto_ontology.sql` as well. Set the login's password
@@ -66,8 +96,9 @@ Pinned source: `NVIDIA/auto-ontology` at `7dac5ff7bce3daf42e2115ef392146a542fa15
    (`POST /api/api-tokens`, with `expires_in_days`). Put the token in the Data Gateway's secrets
    directory as `_auto_ontology_api_key`. Never give the gateway an admin token: the viewer's is
    refused (403) on admin routes such as `POST /api/invitations`.
-7. **Acme's model, one way.** Auto Ontology 1.3.0 imports Ossie 0.2, and Neuron's model is 0.3
-   (DG-00.02), so write a copy in its form, then import it as the admin:
+7. **Acme's model, one way.** Auto Ontology 1.4.0 imports Ossie 0.3, as Neuron's model is
+   (DG-00.02), but with each source as `database.schema.table`, so write a copy in that form, then
+   import it as the admin (read from the importer's source; not yet run at 1.4.0):
 
    ```sh
    uv run python scripts/ossie_for_auto_ontology.py deploy/acme/acme.ossie.yaml acme > acme.ao.yaml
@@ -77,10 +108,10 @@ Pinned source: `NVIDIA/auto-ontology` at `7dac5ff7bce3daf42e2115ef392146a542fa15
 
    Import **before** Auto Ontology first crawls Acme. An Ossie import names its catalog rows with
    its own ids, so on a catalog the crawler already wrote it fails with a duplicate `acme`
-   database (HTTP 500). Neuron never imports a model back from Auto Ontology (ADR 0016
-   decision 7).
+   database (HTTP 409 at 1.4.0, 500 at 1.3.0). Neuron never imports a model back from Auto
+   Ontology (ADR 0016 decision 7).
 
-Verified on 2026-12-06 in the development container, steps 1 to 7 on loopback: the import created
+Verified at 1.3.0 on 2026-12-06 in the development container, steps 1 to 7 on loopback: the import created
 8 tables, 29 columns, 8 terms and 10 relationships, and `AutoOntology.write` returned
 `SELECT COUNT(*) AS total_complaints FROM acme.complaints` for "How many complaints were received
 in total?" in 14 s on NVIDIA's free tier. Auto Ontology's connections to Acme were all

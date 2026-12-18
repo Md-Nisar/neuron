@@ -1,10 +1,12 @@
-"""Write Acme's Ossie model in the form Auto Ontology 1.3.0 imports (DG-03.04, #705).
+"""Write Acme's Ossie model in the form Auto Ontology 1.4.0 imports (DG-03.04, #705; #835).
 
-Neuron's model follows Ossie 0.3.0.dev0 (DG-00.02). Auto Ontology's importer at the pinned
-commit reads 0.2.x: sources as `database.schema.table` and each expression as a list of
-dialects. This writes a copy in that form and leaves Neuron's own model untouched. The copy
-drops `nonportable_extensions` (Neuron's certified terms, which Auto Ontology rejects). The
-import is one way: Neuron never reads a model back from Auto Ontology (ADR 0016 decision 7).
+Neuron's model follows Ossie 0.3.0.dev0 (DG-00.02), as does the importer pinned by Auto Ontology
+1.4.0 (`apache/ossie-converters` at `ba8c7b8`). That importer is called with no database name, so
+each source must be `database.schema.table`; Neuron's are `schema.table`. This writes a copy with
+the database added and leaves Neuron's own model untouched. The copy drops
+`nonportable_extensions` wherever they appear (Neuron's certified terms, which are Neuron's
+alone). The import is one
+way: Neuron never reads a model back from Auto Ontology (ADR 0016 decision 7).
 
     uv run python scripts/ossie_for_auto_ontology.py deploy/acme/acme.ossie.yaml acme > out.yaml
 """
@@ -19,27 +21,24 @@ from typing import Any
 
 import yaml
 
-VERSION = "0.2.0.dev0"
-DIALECT = "ANSI_SQL"
 
-
-def _expression(item: dict[str, Any]) -> None:
-    sql = item["expression"]["sql"]
-    item["expression"] = {"dialects": [{"dialect": DIALECT, "expression": sql}]}
+def _drop_extensions(node: Any) -> None:
+    if isinstance(node, dict):
+        node.pop("nonportable_extensions", None)
+        for value in node.values():
+            _drop_extensions(value)
+    elif isinstance(node, list):
+        for value in node:
+            _drop_extensions(value)
 
 
 def convert(model: dict[str, Any], database: str) -> dict[str, Any]:
     out = copy.deepcopy(model)
-    out.pop("nonportable_extensions", None)
-    out["version"] = VERSION
+    _drop_extensions(out)
     for dataset in out["datasets"]:
         if dataset["source"].count(".") != 1:
             raise ValueError(f"dataset {dataset['name']!r}: source must be schema.table")
         dataset["source"] = f"{database}.{dataset['source']}"
-        for field in dataset.get("fields", []):
-            _expression(field)
-    for metric in out.get("metrics", []):
-        _expression(metric)
     return out
 
 

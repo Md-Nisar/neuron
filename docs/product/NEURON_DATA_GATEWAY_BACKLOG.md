@@ -1653,6 +1653,11 @@ controls in place, so that enabling `t4` does not widen what anything can reach.
   all `acme_ao_reader`'s.
 - Found on the way: an Ossie import onto a catalog the crawler already wrote fails (duplicate
   database name), so the runbook imports first.
+- 2026-12-18 (#835): the pin moved to Auto Ontology 1.4.0 (`f6a2110`), for a fix to an answer
+  reaching the next question, possibly another user's. Its importer reads Ossie 0.3, so the
+  script now keeps 0.3 and only qualifies each source with the database. The ports check adds the
+  MCP server's 3003, and `env.example` turns 1.4.0's new answer options and checks off. Read from the source; the
+  runbook has not been run again at 1.4.0.
 
 ### DG-03.05 B8 with engine T4 on Acme (#706)
 

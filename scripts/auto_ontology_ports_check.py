@@ -4,10 +4,10 @@
 
 Run it from a machine outside the stack's network, against the address the stack's host is
 reached by. It fails (exit 1) if any of the ports accepts a TCP connection. By default the ports
-are the backend (3001), the ingestion service (3002), pgAdmin (5050) and the metadata store
-(5432): the backend trusts an unauthenticated user header and the ingestion service takes no
-credential at all (F8). Only Auto Ontology's Next.js gateway (3000) may be reachable, and only from
-the Data Gateway.
+are the backend (3001), the ingestion service (3002), the MCP server (3003), pgAdmin (5050) and
+the metadata store (5432): the backend trusts an unauthenticated user header and the ingestion
+service takes no credential at all (F8). The MCP server is not run (F7), so it must not answer.
+Only Auto Ontology's Next.js gateway (3000) may be reachable, and only from the Data Gateway.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from __future__ import annotations
 import socket
 import sys
 
-PRIVATE = (3001, 3002, 5050, 5432)
+PRIVATE = (3001, 3002, 3003, 5050, 5432)
 
 
 def open_ports(host: str, ports: tuple[int, ...], timeout: float = 2.0) -> list[int]:
