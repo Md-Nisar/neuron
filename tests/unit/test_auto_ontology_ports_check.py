@@ -31,4 +31,4 @@ def test_it_passes_when_none_answers(listening: int) -> None:
 
 
 def test_the_defaults_are_the_reviews_private_ports() -> None:
-    assert check.PRIVATE == (3001, 3002, 5050, 5432)
+    assert check.PRIVATE == (3001, 3002, 3003, 5050, 5432)

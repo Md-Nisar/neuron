@@ -19,8 +19,8 @@ code was written; that is DG-E03.
 
 | Item | Value |
 | --- | --- |
-| Pinned commit | `NVIDIA/auto-ontology` `7dac5ff7bce3daf42e2115ef392146a542fa15d2` (1.3.0, 2026-11-17), as in P0 (D17) |
-| Upstream now | `main` at `d1bc33e` (2026-12-03), version 1.4.0, still no release tags. The files behind F6, F8, F9 and F14 were compared with the pin: none of the findings is fixed or changed in substance |
+| Pinned commit | `NVIDIA/auto-ontology` `7dac5ff7bce3daf42e2115ef392146a542fa15d2` (labelled 1.3.0, 2026-11-17), as in P0 (D17). Since 2026-12-18 the pin is `v1.4.0`: see "Re-read at 1.4.0" |
+| Upstream then | As of 2026-12-03: `main` at `d1bc33e`, version 1.4.0, no release tags yet. The files behind F6, F8, F9 and F14 were compared with the pin: none of the findings is fixed or changed in substance |
 | Method | Source read at the pin, against F6, F8, F9 and F14 from P0's spike log (`data-gateway-p0/design-spike-log.md`, sections 7 and 8), Neuron's `SECURITY.md` and ADR 0016 decisions 2, 5, 7 and 8. P0's runtime evidence (egress log, write attempts, connection shortage) is reused, not re-run |
 | Stack | Four services: the FastAPI backend (port 3001), the ingestion service (3002), the Next.js gateway (3000) and the pgvector metadata store; the reference Compose also runs pgAdmin (5050) |
 
@@ -99,3 +99,34 @@ CTE and subquery names) are renamed before the SQL is shown or run; at most two 
 character (after trimming spaces) are allowed per statement, so a value cannot be spelled out one
 character at a time; date formats must be one of a fixed list of common formats. A second review
 pass found the padding, format and date-separator variants; each is closed, with a test.
+
+## Re-read at 1.4.0 (2026-12-18, #835)
+
+The pin moved to tag `v1.4.0`, commit `f6a21107b6da9522f470114262e692e54c0c796a` (2026-12-09).
+The table above records the review as made at `7dac5ff`, which is the "Bump version to 1.3.0"
+commit of 2026-11-17, not the `v1.3.0` tag (`2531876`). Source read between the two commits; no
+runtime check was re-run.
+
+- **Reason for the move.** At `7dac5ff`, `PrewarmedWorker.events()` raised on a worker error
+  before reading the `done` message the worker sends after it, and the router returned the worker
+  to the pool. The next question on that worker read the stale `done` as its own end and the
+  question after it received its answer, whoever asked it. For T4 that is SQL written for another
+  question, possibly another user's, carrying that question's literals. C7 refuses literals the
+  caller cannot see and the SQL runs under the caller's role, so rows were not exposed, but an
+  answer to the wrong question could pass. 1.4.0 drains `done` before raising and replaces a worker
+  after an error.
+- **F6, F8, F9, F14, F16: unchanged in substance.** `connectors/postgres.py` still sets
+  `transaction_read_only` and `statement_timeout` with `set_config`; `server/identity.py` still
+  takes the caller from `x-auto-ontology-user-id` unchecked, and both Python services still bind
+  `0.0.0.0`; `run_sql` still runs drafts and probes under Auto Ontology's login. C1 to C7 stand
+  as written.
+- **New probes on by default: turned off.** The inflated-aggregate (fan-out) and empty-result
+  checks run more probes under Auto Ontology's login while answering, so the writer would see more
+  rows and C7's accepted residual risk (numbers in its SQL) would widen. `env.example` turns both
+  off, with the three new options that already ship off (`ask_user`, answer synthesis, the
+  requirements check). These are environment settings, not Settings flags. Turning the checks on
+  is a decision for when T4 is revisited, with the residual risk above.
+- **Feature flags** are now read from the metadata store's `frontend.configurations` (Settings >
+  Management) before the environment. Only Auto Ontology's admin can write them; the gateway's
+  token is a viewer's.
+- **MCP server (F7).** Not run. Its port, 3003, is added to the ports check (C2).
