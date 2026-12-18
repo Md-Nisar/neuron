@@ -1656,8 +1656,10 @@ controls in place, so that enabling `t4` does not widen what anything can reach.
 - 2026-12-18 (#835): the pin moved to Auto Ontology 1.4.0 (`f6a2110`), for a fix to an answer
   reaching the next question, possibly another user's. Its importer reads Ossie 0.3, so the
   script now keeps 0.3 and only qualifies each source with the database. The ports check adds the
-  MCP server's 3003, and `env.example` turns 1.4.0's new answer options and checks off. Read from the source; the
-  runbook has not been run again at 1.4.0.
+  MCP server's 3003, and `env.example` turns 1.4.0's new answer options and checks off. The
+  runbook was run again at 1.4.0 on 2026-12-18: the same import counts, the viewer refused on
+  admin routes, the login tests passing, the ports check passing, and the same SQL for the same
+  question in 6.3 s.
 
 ### DG-03.05 B8 with engine T4 on Acme (#706)
 

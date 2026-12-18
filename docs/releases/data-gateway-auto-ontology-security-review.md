@@ -104,8 +104,10 @@ pass found the padding, format and date-separator variants; each is closed, with
 
 The pin moved to tag `v1.4.0`, commit `f6a21107b6da9522f470114262e692e54c0c796a` (2026-12-09).
 The table above records the review as made at `7dac5ff`, which is the "Bump version to 1.3.0"
-commit of 2026-11-17, not the `v1.3.0` tag (`2531876`). Source read between the two commits; no
-runtime check was re-run.
+commit of 2026-11-17, not the `v1.3.0` tag (`2531876`). Source read between the two commits. The
+runbook was then run end to end at 1.4.0 (`deploy/auto_ontology/README.md`, "Verified at 1.4.0"):
+C1 and C5 (the login tests), C2 (the ports check, 3003 included) and the viewer token's refusal on
+admin routes hold. The worker fix itself was not reproduced.
 
 - **Reason for the move.** At `7dac5ff`, `PrewarmedWorker.events()` raised on a worker error
   before reading the `done` message the worker sends after it, and the router returned the worker
