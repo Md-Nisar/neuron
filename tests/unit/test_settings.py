@@ -174,6 +174,7 @@ def test_env_example_documents_every_setting_and_nothing_else() -> None:
         "APP_NVIDIA_API_KEY",
         "APP_ANTHROPIC_API_KEY",
         "APP_LANGSMITH_API_KEY",
+        "APP_PGPASSWORD",
         "APP_OTEL_EXPORTER_OTLP_ENDPOINT",
         "APP_OTEL_EXPORTER_OTLP_HEADERS",
         "APP_OTEL_EXPORTER_OTLP_TRACES_HEADERS",
@@ -185,6 +186,7 @@ def test_env_example_documents_every_setting_and_nothing_else() -> None:
     assert documented - expected == set(), "remove stale settings from .env.example"
     assert re.search(r"^OPENAI_API_KEY=", text, re.MULTILINE)
     assert re.search(r"^NVIDIA_API_KEY=", text, re.MULTILINE)
+    assert re.search(r"^#?\s*PGPASSWORD=", text, re.MULTILINE)
     assert re.search(r"^ANTHROPIC_API_KEY=", text, re.MULTILINE)
     assert re.search(r"^#?\s*OTEL_EXPORTER_OTLP_ENDPOINT=", text, re.MULTILINE)
     assert re.search(r"^#?\s*OTEL_EXPORTER_OTLP_HEADERS=", text, re.MULTILINE)
@@ -204,16 +206,16 @@ def test_empty_provider_key_from_env_example_means_no_key(
 
 
 def _production(**overrides: object) -> Settings:
-    return Settings(
-        env="production",
-        auth_mode="jwt",
-        auth_issuer="https://issuer.example.test",
-        auth_audience="neuron-api",
-        auth_jwks_url="https://issuer.example.test/.well-known/jwks.json",
-        identity_hash_key="x" * 32,
-        openai_api_key="sk-test",
-        **{**PRODUCTION_PROFILE, **overrides},
-    )
+    base: dict[str, object] = {
+        "env": "production",
+        "auth_mode": "jwt",
+        "auth_issuer": "https://issuer.example.test",
+        "auth_audience": "neuron-api",
+        "auth_jwks_url": "https://issuer.example.test/.well-known/jwks.json",
+        "identity_hash_key": "x" * 32,
+        "openai_api_key": "sk-test",
+    }
+    return Settings(**{**base, **PRODUCTION_PROFILE, **overrides})  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -608,3 +610,63 @@ def test_open_auth_on_a_public_bind_stays_allowed_in_development() -> None:
 def test_open_auth_is_refused_in_staging_and_production_on_any_bind(env: str) -> None:
     with pytest.raises(ValidationError, match="APP_AUTH_MODE=none"):
         _hardened(env, auth_mode="none", host="127.0.0.1")
+
+
+_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("identity_hash_key", "local-stack-identity-key-local-only-0001"),
+        ("postgres_dsn", "postgresql://neuron_app:app-local-only@db:5432/neuron"),
+        ("postgres_migration_dsn", "postgresql://neuron_migrator:migrator-local-only@db/neuron"),
+        ("postgres_worker_dsn", "postgresql://neuron_worker:worker-local-only@db/neuron"),
+        ("PGPASSWORD", "worker-local-only"),
+    ],
+)
+def test_a_committed_development_secret_is_refused_outside_development(
+    env: str, field: str, value: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # L-07 (#525): the Compose stacks' secrets are in the repository; a shared environment
+    # copied from them must not start.
+    overrides: dict[str, object] = {}
+    if field == "PGPASSWORD":
+        monkeypatch.setenv("PGPASSWORD", value)
+    else:
+        overrides[field] = value
+    with pytest.raises(ValidationError, match="committed development value") as caught:
+        _production(env=env, **overrides)
+    assert "local-only" not in str(caught.value)  # names the setting, never the value
+
+
+def test_development_keeps_the_committed_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PGPASSWORD", "worker-local-only")
+    settings = Settings(
+        env="development",
+        identity_hash_key="local-stack-identity-key-local-only-0001",
+        postgres_dsn="postgresql://neuron_app:app-local-only@db:5432/neuron",
+    )
+    assert settings.identity_hash_key is not None
+
+
+def test_every_committed_development_secret_carries_the_refused_marker() -> None:
+    # The refusal matches `local-only`; a new committed secret without it would slip past.
+    pattern = re.compile(
+        r"(?:PASSWORD|IDENTITY_HASH_KEY):\s*(?:\$\{\w+:-)?([^\s}]+)"
+        r"|PASSWORD\s+'([^']+)'"
+        r"|postgresql://\w+:([^@]+)@"
+    )
+    files = [
+        "docker-compose.yml",
+        "docker-compose.reference.yml",
+        "deploy/reference/init-roles.sql",
+    ]
+    found = [
+        next(g for g in m.groups() if g)
+        for name in files
+        for m in pattern.finditer((_ROOT / name).read_text(encoding="utf-8"))
+    ]
+    assert len(found) >= 12
+    assert all("local-only" in value for value in found)

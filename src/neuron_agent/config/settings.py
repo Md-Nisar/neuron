@@ -22,6 +22,8 @@ from neuron_agent.errors.base import AuthorizationError, ValidationAppError
 from neuron_agent.security.input_policy import validate_safe_url
 
 _HTTPS = "https://"
+# Every secret in the development Compose stacks and their SQL contains this (L-07).
+_DEVELOPMENT_MARKER = "local-only"
 
 Environment = Literal["development", "staging", "production", "test"]
 CheckpointerBackend = Literal["auto", "memory", "postgres", "none"]
@@ -457,6 +459,9 @@ class Settings(BaseSettings):
     # Only the name LangSmith itself reads: an `APP_`-prefixed copy would pass validation
     # here and still leave the client without a key.
     langsmith_api_key: SecretStr | None = Field(default=None, validation_alias="LANGSMITH_API_KEY")
+    # libpq's own password variable, which the Compose stacks set; read here only to refuse a
+    # committed development value (L-07).
+    pgpassword: SecretStr | None = Field(default=None, validation_alias="PGPASSWORD")
 
     @field_validator("postgres_app_role", "postgres_worker_role")
     @classmethod
@@ -757,6 +762,27 @@ class Settings(BaseSettings):
             raise ValueError(
                 "APP_KNOWLEDGE_RERANKER=nvidia needs NVIDIA_API_KEY in staging/production"
             )
+        return self
+
+    @model_validator(mode="after")
+    def refuse_development_secrets(self) -> Settings:
+        """Refuse in staging/production a secret the repository's development files hold (L-07):
+        every one of them contains `local-only`. The error names the setting, never the value."""
+        if self.env not in {"staging", "production"}:
+            return self
+        secrets = {
+            "APP_IDENTITY_HASH_KEY": self.identity_hash_key,
+            "APP_POSTGRES_DSN": self.postgres_dsn,
+            "APP_POSTGRES_MIGRATION_DSN": self.postgres_migration_dsn,
+            "APP_POSTGRES_WORKER_DSN": self.postgres_worker_dsn,
+            "PGPASSWORD": self.pgpassword,
+        }
+        for name, secret in secrets.items():
+            if secret is not None and _DEVELOPMENT_MARKER in secret.get_secret_value():
+                raise ValueError(
+                    f"{name} holds a committed development value; set a real secret "
+                    "in staging/production"
+                )
         return self
 
     @model_validator(mode="after")
