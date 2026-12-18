@@ -99,6 +99,28 @@ def test_clarification_offers_only_certified_terms_of_the_same_kind_never_the_re
     assert executor.calls == []
 
 
+@pytest.mark.parametrize(
+    ("dimension", "expected"),
+    [("products", "products.product_name"), ("regions", "regions.region_name")],
+)
+def test_a_datasets_name_where_a_field_is_needed_offers_that_datasets_fields(
+    dimension: str, expected: str
+) -> None:
+    # S06/S07 run 1: "products" for "products.product_name" was a dead end with no option.
+    executor = FakeExecutor(_answer)
+    body, _ = _query(
+        executor,
+        metric="complaints.complaint_count",
+        filters=[{"dimension": dimension, "op": "eq", "value": "Mortgage"}],
+    )
+    assert (body["status"], body["reason_code"]) == ("needs_clarification", "ambiguous_term")
+    options = [o["semantic_ref"] for o in body["clarify"]["options"]]
+    assert expected in options
+    by_id = {t.id: t for t in STORE.terms()}
+    assert all(by_id[o].kind == "dimension" for o in options)
+    assert executor.calls == []
+
+
 def test_a_timeout_is_an_error() -> None:
     def slow(sql: str) -> Rows | Exception:
         return ExecutionTimeout() if not sql.startswith("SELECT 1") else _answer(sql)

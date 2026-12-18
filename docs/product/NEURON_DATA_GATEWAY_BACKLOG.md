@@ -1387,6 +1387,10 @@ it is the one call DG-02.18 expected. It is kept: the model cannot be relied on 
 questions the documents alone answer (DG-02.13, DG-02.18).
 
 **Left:** the model still asks the data about names only the documents define (S06, S07).
+Diagnosed on 2026-12-18 (`docs/releases/data-gateway-e02/s06-s07-diagnosis-record.md`).
+`query_metric` now offers a dataset's fields when given the dataset's name (`products` →
+`products.product_name`); before, that was refused with nothing to offer. Still open: the agent
+keeps the desk's name in the data question, and gives up after a refusal.
 
 **DG-02.22, 2026-12-16: measured and not adopted.** The story was one second try after a mistake.
 - When the validator refused the engine's SQL for a mistake, or PostgreSQL refused it while
