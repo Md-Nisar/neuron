@@ -19,7 +19,13 @@ from pydantic import SecretStr
 from tests.integration.test_postgres_acme import acme  # noqa: F401 - the shared fixture
 
 from neuron_agent.data_gateway import validator
-from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Executor
+from neuron_agent.data_gateway.executor import (
+    ROW_BYTES,
+    ExecutionFailed,
+    ExecutionTimeout,
+    Executor,
+    NotHardened,
+)
 from neuron_agent.data_gateway.sources import DatabaseConfig, SourceConfig, load_sources
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres]
@@ -329,3 +335,44 @@ def test_a_kept_connection_the_server_closed_is_replaced_once(executor: Executor
     time.sleep(0.2)
     assert _counts(executor, role)  # ran again on a new connection
     executor.close()
+
+
+def test_a_table_without_forced_row_security_runs_nothing(
+    executor: Executor,
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    database, _ = acme
+    with psycopg.connect(make_conninfo(_DSN, dbname=database), autocommit=True) as admin:
+        admin.execute("ALTER TABLE acme.regions NO FORCE ROW LEVEL SECURITY")
+        try:
+            with pytest.raises(NotHardened):
+                executor.run(_validated(BY_REGION), role="acme_compliance_analyst", max_rows=5)
+            assert not executor.reachable()
+        finally:  # the database is the module's: later tests need it hardened
+            admin.execute("ALTER TABLE acme.regions FORCE ROW LEVEL SECURITY")
+
+
+def test_a_role_that_bypasses_row_security_runs_nothing(executor: Executor) -> None:
+    # Roles are the server's, not the test database's: restored whatever happens.
+    with psycopg.connect(_DSN, autocommit=True) as admin:
+        admin.execute("ALTER ROLE acme_complaints_lead_east BYPASSRLS")
+        try:
+            with pytest.raises(NotHardened):
+                executor.run(_validated(BY_REGION), role="acme_complaints_lead_east", max_rows=5)
+            assert not executor.reachable()
+        finally:
+            admin.execute("ALTER ROLE acme_complaints_lead_east NOBYPASSRLS")
+
+
+def test_a_hardened_source_is_found_hardened_once_per_role(executor: Executor) -> None:
+    executor.run(_validated(BY_REGION), role="acme_mortgage_lead", max_rows=5)
+    assert "acme_mortgage_lead" in executor._hardened
+    assert executor.reachable()
+
+
+def test_a_row_over_the_row_cap_is_cut_in_the_database(executor: Executor) -> None:
+    wide = _bypassing_the_validator(
+        f"SELECT repeat('x', {ROW_BYTES + 1}) AS v FROM acme.regions"  # noqa: S608 - a constant
+    )
+    result = executor.run(wide, role="acme_compliance_analyst", max_rows=5)
+    assert result.truncated and result.rows == []

@@ -113,9 +113,9 @@ def _literal(value: str, kind: ParamType) -> exp.Expr | None:
     return exp.Cast(this=exp.Literal.string(parsed.isoformat()), to=exp.DataType.build("date"))
 
 
-def load(path: Path, catalog: Catalog, source_id: str) -> list[Verified]:
+def load(path: Path, catalog: Catalog, source_id: str, *, strict: bool = False) -> list[Verified]:
     """The source's verified queries that pass the validator; the rest are dropped and logged
-    with their id and the validator's code."""
+    with their id and the validator's code; when `strict`, any of them makes the load fail."""
     parsed = VerifiedFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
     if len({q.id for q in parsed.queries}) != len(parsed.queries):
         raise ValueError(f"verified query ids must be unique in {path.name}")
@@ -133,6 +133,8 @@ def load(path: Path, catalog: Catalog, source_id: str) -> list[Verified]:
             log.error("data_gateway_verified_query_rejected", id=query.id, reason=str(reason))
             continue
         loaded.append(verified)
+    if strict and len(loaded) != len(parsed.queries):
+        raise ValueError(f"a verified query in {path.name} does not load: see the log")
     return loaded
 
 

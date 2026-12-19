@@ -22,6 +22,9 @@ def test_the_reader_dsn_never_names_a_password(extra: str) -> None:
 def test_the_reader_dsn_must_verify_tls_when_asked() -> None:
     with pytest.raises(ValueError, match="verify the database's certificate"):
         AnswerCheck(f"{_DSN} sslmode=require", SecretStr("pw"), verify_tls=True)
+    with pytest.raises(ValueError, match="verify the database's certificate"):
+        # The chain only: any certificate the CA signed, for any host, would do.
+        AnswerCheck(f"{_DSN} sslmode=verify-ca", SecretStr("pw"), verify_tls=True)
     AnswerCheck(f"{_DSN} sslmode=verify-full", SecretStr("pw"), verify_tls=True)
 
 

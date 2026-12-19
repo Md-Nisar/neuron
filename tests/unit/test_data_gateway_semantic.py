@@ -34,6 +34,9 @@ def _edited(tmp_path: Path, change: str = "", text: str | None = None) -> Path:
         model["nonportable_extensions"][0]["data"]["certified_terms"].append("payroll")
     elif change == "dangling_relationship":
         model["relationships"][0]["to_columns"] = ["no_such_field"]
+    elif change == "unpaired_relationship":
+        relationship = model["relationships"][0]
+        relationship["from_columns"] = relationship["from_columns"] * 2
     elif change == "version":
         model["version"] = "0.1.1"
     elif change == "no_datasets":
@@ -119,6 +122,7 @@ def test_an_uncertified_term_is_never_returned(tmp_path: Path) -> None:
         ("outside_table", None),
         ("unknown_certified", None),
         ("dangling_relationship", None),
+        ("unpaired_relationship", None),
         ("version", None),
         ("no_datasets", None),
         ("second_extension", None),

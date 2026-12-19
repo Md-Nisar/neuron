@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -163,8 +165,15 @@ def test_without_sources_nothing_is_answered() -> None:
 def test_health_and_no_api_docs(client: TestClient) -> None:
     assert client.get("/health/live").json() == {"status": "ok"}
     assert client.get("/health/ready").json() == {"status": "ok"}
-    assert client.get("/openapi.json").status_code == 404
-    assert client.get("/docs").status_code == 404
+    for path in ("/openapi.json", "/docs"):
+        assert client.get(path).status_code == 401  # credentials before anything else
+        assert client.get(path, headers=_as_analyst()).status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/admin", "/v2/ask", "/health/live/x", "/v1"])
+def test_every_path_but_health_needs_credentials(client: TestClient, path: str) -> None:
+    """A route added outside `/v1/` later is not public by default."""
+    assert client.post(path, json={}).status_code == 401
 
 
 def test_settings_default_to_loopback_and_follow_app_env(
@@ -267,3 +276,96 @@ def test_the_engine_reasoning_setting_reaches_the_model_client(tmp_path: Path) -
     assert default is not None
     assert off._complete._extra == {"chat_template_kwargs": {"enable_thinking": False}}  # type: ignore[attr-defined]
     assert default._complete._extra is None  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(("total", "per_user"), [(2, 8), (8, 2)])
+def test_a_call_past_the_concurrency_limits_is_refused_at_once(
+    monkeypatch: pytest.MonkeyPatch, total: int, per_user: int
+) -> None:
+    release, started = threading.Event(), threading.Semaphore(0)
+
+    def held(*_: Any, **__: Any) -> contract.Envelope:
+        started.release()
+        release.wait(10)
+        return contract.Envelope(
+            status=contract.Status.NO_ANSWER,
+            reason_code=contract.ReasonCode.NOT_IN_DATA,
+            source_id="acme",
+        )
+
+    monkeypatch.setattr("neuron_agent.data_gateway.app.answer", held)
+    app = create_app(
+        _settings(max_concurrent_calls=total, max_concurrent_calls_per_user=per_user),
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": ACME},
+        executors={"acme": object()},  # type: ignore[dict-item]
+    )
+    ask = {"source_id": "acme", "question": "q"}
+    with TestClient(app) as client, ThreadPoolExecutor(2) as pool:
+        running = [pool.submit(client.post, "/v1/ask", json=ask, headers=_as_analyst())]
+        running.append(pool.submit(client.post, "/v1/ask", json=ask, headers=_as_analyst()))
+        for _ in running:
+            assert started.acquire(timeout=10)
+        refused = client.post("/v1/ask", json=ask, headers=_as_analyst())
+        # Health and the cheap calls still have threads while every slot is taken.
+        assert client.get("/health/live").status_code == 200
+        assert client.post("/v1/list_sources", headers=_as_analyst()).status_code == 200
+        release.set()
+        assert [f.result().status_code for f in running] == [200, 200]
+    assert refused.status_code == 503
+    assert refused.json()["reason_code"] == "timeout"
+    with TestClient(app) as client:  # every slot is free again
+        assert client.post("/v1/ask", json=ask, headers=_as_analyst()).status_code == 200
+
+
+def test_staging_serves_https_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from neuron_agent.data_gateway import main as entry
+
+    ready = {
+        "APP_DATA_GATEWAY_ENV": "staging",
+        "service_token": SERVICE_TOKEN,
+        "assertion_issuer": ISSUER,
+        "assertion_jwks_url": "https://neuron.test/.well-known/jwks.json",
+        **audit_ready(tmp_path),
+    }
+    settings = _settings(**ready)
+    with pytest.raises(ValueError, match="TLS_CERT_FILE"):
+        _settings(**{**ready, "tls_cert_file": None, "tls_key_file": None})
+    with pytest.raises(ValueError, match="go together"):
+        _settings(tls_cert_file=tmp_path / "tls.crt")
+    served: list[dict[str, Any]] = []
+    monkeypatch.setattr(entry, "get_data_gateway_settings", lambda: settings)
+    monkeypatch.setattr(entry, "configure_logging", lambda **_: None)
+    monkeypatch.setattr(entry, "create_app", lambda settings: object())
+    monkeypatch.setattr(entry.uvicorn, "run", lambda target, **kw: served.append(kw))
+    main(["run"])
+    assert served[0]["ssl_certfile"] == tmp_path / "tls.crt"
+    assert served[0]["ssl_keyfile"] == tmp_path / "tls.key"
+
+
+def test_shutdown_closes_connections_the_audit_sink_and_engines() -> None:
+    closed: list[str] = []
+
+    class Closing:
+        def __init__(self, name: str, fails: bool = False) -> None:
+            self.name, self.fails = name, fails
+
+        def close(self) -> None:
+            closed.append(self.name)
+            if self.fails:
+                raise RuntimeError  # one failing close does not stop the others
+
+        def write(self, record: Any) -> None:
+            pass
+
+    app = create_app(
+        _settings(),
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": ACME},
+        executors={"acme": Closing("executor", fails=True)},  # type: ignore[dict-item]
+        audit_sink=Closing("sink"),  # type: ignore[arg-type]
+        engine=Closing("engine"),  # type: ignore[arg-type]
+    )
+    with TestClient(app):
+        assert closed == []
+    assert sorted(closed) == ["engine", "executor", "sink"]

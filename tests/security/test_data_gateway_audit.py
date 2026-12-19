@@ -180,7 +180,7 @@ def test_a_cancelled_call_still_leaves_one_record() -> None:
     from neuron_agent.data_gateway.app import _audited
 
     sink = Memory()
-    middleware = _audited(sink, b"k" * 32)
+    middleware = _audited(sink)
 
     class _State:
         pass

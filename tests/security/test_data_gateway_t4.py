@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,15 @@ from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.auto_ontology import AutoOntologyFailed
 from neuron_agent.data_gateway.contract import AskRequest, QueryMetricRequest, ReasonCode, Status
-from neuron_agent.data_gateway.engine import T4, Proposal, Refusal, evidence
+from neuron_agent.data_gateway.engine import (
+    T4,
+    Context,
+    EngineTimeout,
+    Proposal,
+    Refusal,
+    evidence,
+    one_budget,
+)
 from neuron_agent.data_gateway.executor import ExecutionFailed, Rows
 from neuron_agent.data_gateway.query_metric import query_metric
 from neuron_agent.data_gateway.sources import SourceConfig
@@ -45,9 +54,13 @@ class FakeWriter:
     def __init__(self, reply: str | None | Exception) -> None:
         self.reply = reply
         self.calls: list[tuple[str, str, str]] = []
+        self.timeouts: list[float | None] = []
 
-    def write(self, question: str, evidence: str, target_db: str) -> str | None:
+    def write(
+        self, question: str, evidence: str, target_db: str, *, timeout: float | None = None
+    ) -> str | None:
         self.calls.append((question, evidence, target_db))
+        self.timeouts.append(timeout)
         if isinstance(self.reply, Exception):
             raise self.reply
         return self.reply
@@ -424,3 +437,25 @@ def test_on_query_metric_t4_only_decides_on_the_words_and_never_writes() -> None
     )
     assert reply.reason_code == ReasonCode.OUT_OF_SCOPE
     assert writer.calls == []
+
+
+def test_the_writer_gets_what_is_left_of_the_callers_wait() -> None:
+    writer = FakeWriter(AO_SQL)
+    engine = T4(FakeEngine(Proposal("SELECT 1", (), ())), writer, "acme")
+    context = Context("acme", SOURCE.catalog(), (), ROLE, date(2026, 1, 1))
+    engine.write("q", context)
+    with one_budget(30.0):
+        engine.write("q", context)
+    assert writer.timeouts[0] is None
+    assert writer.timeouts[1] is not None and 29.0 < writer.timeouts[1] <= 30.0
+    with one_budget(0.0), pytest.raises(EngineTimeout):
+        engine.write("q", context)
+    assert len(writer.calls) == 2
+
+
+def test_closing_t4_closes_its_writer() -> None:
+    closed: list[bool] = []
+    writer = FakeWriter(AO_SQL)
+    writer.close = lambda: closed.append(True)  # type: ignore[attr-defined]
+    T4(FakeEngine(Proposal("SELECT 1", (), ())), writer, "acme").close()
+    assert closed == [True]

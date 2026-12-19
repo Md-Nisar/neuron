@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
+import ssl
 import sys
 import urllib.request
 from pathlib import Path
@@ -33,10 +34,19 @@ def _probe_target(host: str) -> str:
         return host
 
 
-def healthy(host: str, port: int) -> bool:
+def healthy(host: str, port: int, *, tls: bool = False) -> bool:
     probe = _probe_target(host)
+    scheme, context = "http", None
+    if tls:
+        # Liveness of this host's own server: its certificate names the gateway's host, not
+        # the address probed, and nothing is sent that needs protecting.
+        scheme, context = "https", ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE  # NOSONAR - a probe of itself, no data sent
     try:
-        with urllib.request.urlopen(f"http://{probe}:{port}/health/live", timeout=2) as reply:  # noqa: S310 # nosec B310 # NOSONAR - fixed http URL to itself
+        with urllib.request.urlopen(  # noqa: S310 # nosec B310 # NOSONAR - fixed URL to itself
+            f"{scheme}://{probe}:{port}/health/live", timeout=2, context=context
+        ) as reply:
             return bool(reply.status == 200)
     except OSError:
         return False
@@ -130,7 +140,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(draft_verified(args, DraftVerifiedSettings()))
     settings = get_data_gateway_settings()
     if command == "health":
-        raise SystemExit(0 if healthy(settings.host, settings.port) else 1)
+        tls = settings.tls_cert_file is not None
+        raise SystemExit(0 if healthy(settings.host, settings.port, tls=tls) else 1)
     configure_logging(
         level=settings.log_level,
         service=settings.name,
@@ -146,4 +157,6 @@ def main(argv: list[str] | None = None) -> None:
         port=settings.port,
         workers=1,
         access_log=False,
+        ssl_certfile=settings.tls_cert_file,
+        ssl_keyfile=settings.tls_key_file,
     )

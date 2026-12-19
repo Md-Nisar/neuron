@@ -292,13 +292,16 @@ class OriginClient:
     async def post(
         self, path: str, body: dict[str, object], *, headers: dict[str, str]
     ) -> tuple[int, bytes]:
-        response = await self._current().post(
-            f"{self._origin.rstrip('/')}{path}", json=body, headers=headers
-        )
-        try:
-            return response.status_code, await response.aread()
-        finally:
-            await response.aclose()
+        """At most `timeout` in all: httpx times each read, so a server sending a byte now and
+        then could otherwise hold the call far longer (asyncio.TimeoutError when it runs out)."""
+        async with asyncio.timeout(self._timeout):
+            response = await self._current().post(
+                f"{self._origin.rstrip('/')}{path}", json=body, headers=headers
+            )
+            try:
+                return response.status_code, await response.aread()
+            finally:
+                await response.aclose()
 
     async def aclose(self) -> None:
         if self._client is not None and self._loop is asyncio.get_running_loop():

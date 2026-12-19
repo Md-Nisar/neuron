@@ -19,7 +19,6 @@ from the model file, never from the database.
 from __future__ import annotations
 
 import json
-import re
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -36,7 +35,6 @@ from neuron_agent.data_gateway.validator import Catalog, PiiPolicy, Tag, readabl
 
 MAX_VALUES = 5
 _MAX_REPLY_CHARS = 20_000
-_THINKING = re.compile(r"<think>.*?</think>", flags=re.S)
 
 
 @dataclass(frozen=True)
@@ -195,10 +193,24 @@ def _decision(text: str) -> object:
     return found[0] if found and all(f == found[0] for f in found) else None
 
 
+def _without_thinking(text: str) -> str:
+    """`text` without its `<think>...</think>` blocks, in one pass: a reasoning model's thinking
+    can outrun the cap on what is parsed, which must then hold the decision after it."""
+    kept, at = [], 0
+    while (start := text.find("<think>", at)) >= 0:
+        end = text.find("</think>", start)
+        if end < 0:
+            break
+        kept.append(text[at:start])
+        at = end + len("</think>")
+    kept.append(text[at:])
+    return "".join(kept)
+
+
 def parse(text: str) -> Proposal | Refusal:
     """The engine's decision. Any reply that is not one of the three shapes is an error; prose
     anywhere in it is dropped."""
-    reply = _decision(_THINKING.sub("", text[:_MAX_REPLY_CHARS]))
+    reply = _decision(_without_thinking(text)[:_MAX_REPLY_CHARS])
     if not isinstance(reply, dict):
         return Refusal(ReasonCode.INTERNAL)
     action = reply.get("action")
@@ -248,7 +260,9 @@ class Writer(Protocol):
     """Writes the SQL for a question another engine has decided to answer: the SQL, `None` when
     it writes none, or an exception when it fails (DG-03.02)."""
 
-    def write(self, question: str, evidence: str, target_db: str) -> str | None: ...
+    def write(
+        self, question: str, evidence: str, target_db: str, *, timeout: float | None = None
+    ) -> str | None: ...
 
 
 def evidence(context: Context) -> str:
@@ -279,7 +293,16 @@ class T4:
         return self._triage.propose(question, context)
 
     def write(self, question: str, context: Context) -> str | None:
-        return self._writer.write(question, evidence(context), self._target_db)
+        """Within what is left of the caller's wait, if it sent one (DG-10)."""
+        left = caller_seconds_left()
+        if left is not None and left <= 0:
+            raise EngineTimeout
+        return self._writer.write(question, evidence(context), self._target_db, timeout=left)
+
+    def close(self) -> None:
+        close = getattr(self._writer, "close", None)
+        if callable(close):
+            close()
 
 
 # A retry waits 1, 2, 4, then 8 seconds, and is made only if it keeps this long before the deadline.
@@ -305,6 +328,7 @@ class EngineTimeout(Exception):  # noqa: N818 - named for what the reply says: `
 class _Budget:
     deadline: float | None = None  # set by the request's first model call, on its engine's clock
     limit: float | None = None  # the caller's remaining wait in seconds, if it sent one (DG-10)
+    started: float = field(default_factory=time.monotonic)  # when `limit` was measured
     # `ask` makes its two calls at once (DG-02.13): the first to start sets the deadline, and a
     # call whose answer will not be read stops before its next attempt.
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -318,6 +342,14 @@ def abandon_budget() -> None:
     """The request has its answer: its model calls still under way make no further attempt."""
     if (budget := _BUDGET.get()) is not None:
         budget.abandoned.set()
+
+
+def caller_seconds_left() -> float | None:
+    """What is left of the caller's wait, or None when it sent none or outside `one_budget`."""
+    budget = _BUDGET.get()
+    if budget is None or budget.limit is None:
+        return None
+    return budget.limit - (time.monotonic() - budget.started)
 
 
 @contextmanager
