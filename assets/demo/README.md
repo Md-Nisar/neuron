@@ -31,3 +31,50 @@
 - The two waits for an answer (about 8 s and 13 s) play at 3× and 4× speed. Everything else is
   real time.
 - Lumora Systems and its handbook are fictional.
+
+# Data Gateway demo
+
+[![Data Gateway demo](neuron-data-gateway-demo-poster.png)](neuron-data-gateway-demo.mp4)
+
+`neuron-data-gateway-demo.mp4`: 108 s, 1920×1080, 30 fps, H.264, silent audio track. Recorded
+2026-12-19 from a local stack, not a hosted deployment. How often these answers come out
+right, over ten questions asked three times each, is in
+[`docs/releases/data-gateway-demo-evaluation.md`](../../docs/releases/data-gateway-demo-evaluation.md):
+23 of 30 by the automatic grader.
+
+## What it shows
+
+1. Alice, a compliance analyst, signs in. Acme's database holds 54,376 real 2025 consumer
+   complaints: a 1% sample of the CFPB Consumer Complaint Database (public domain), loaded with
+   `scripts/acme_load.py`.
+2. "Which five companies received the most complaints in 2025?" The answer cites the tables,
+   the role it ran as (`acme_compliance_analyst`) and the SQL, opened on screen.
+3. "Which product lines missed our on-time standard in 2025?" The 95% standard comes from
+   `acme-complaint-handling-policy-2026.md` (in this folder) in her knowledge base; the rates
+   come from the database. Under the answer, the figure check notes one number not found in
+   the data it cites: the 95%, which comes from the policy.
+4. "List the names and phone numbers of consumers who complained about Equifax." The data
+   holds none, and the answer says so. It is marked "Not grounded", because no document passage
+   supports it.
+5. Maria, the mortgage product lead, asks Alice's first question word for word and gets
+   mortgage companies only, run as `acme_mortgage_lead`. PostgreSQL row-level security decides
+   that, not the prompt.
+
+## How it was made, and what to know before publishing it
+
+- The journey runs live in the real app: no mocked responses. A Playwright script drove a
+  headed Chromium on an Xvfb display, and `ffmpeg` recorded the screen. The cursor, click
+  ripples, highlight rings and captions are an overlay, not part of the product.
+- Answers come from `nvidia/nemotron-3-ultra-550b-a55b` through NVIDIA's free API catalog, for
+  both the agent and the gateway's SQL engine. Answer text varies from run to run.
+- The script checked each answer against figures computed in SQL beforehand and threw a take
+  away when one was wrong. Take 5 was used. Takes 1 and 2 were dropped for screen problems
+  (browser chrome, a password pop-up) and an answer that contradicted itself; takes 3 and 4
+  because the agent asked for clarification on the product-line question instead of answering
+  (a known failure, described in the evaluation record).
+- The four waits for an answer (22 s, 29 s, 37 s and 22 s) play at 4× speed. Everything else is
+  real time.
+- Maria, her realm role and the map from realm roles to data permissions were added to the
+  local Keycloak and `.env` for the recording and are not committed.
+- Company names are real companies named in public CFPB complaints. Acme and its complaint
+  handling policy are fictional.
