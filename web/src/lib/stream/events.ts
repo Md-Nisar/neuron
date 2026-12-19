@@ -1,5 +1,5 @@
 /**
- * The seven events of `POST /v1/agent/stream` (protocol version 1), validated at runtime.
+ * The eight events of `POST /v1/agent/stream` (protocol version 1), validated at runtime.
  *
  * Payloads are model- and tool-influenced text: they are checked for shape here and rendered
  * as text only. An unknown event name is ignored (additive protocol changes); a known event
@@ -39,6 +39,8 @@ export interface ApprovalRequired {
 export type StreamEvent =
   | { type: "run_started"; data: { request_id: string; thread_id: string; run_id?: string } }
   | { type: "token"; data: { text: string } }
+  /** The answer text streamed so far was set aside by the server: a later reply replaces it. */
+  | { type: "preview_reset"; data: Record<string, never> }
   | { type: "tool_call"; data: { name: string } }
   | { type: "final"; data: FinalResponse }
   | { type: "approval_required"; data: ApprovalRequired }
@@ -160,6 +162,7 @@ export function parseStreamEvent(name: string, raw: string): StreamEvent | null 
   switch (name) {
     case "run_started":
     case "token":
+    case "preview_reset":
     case "tool_call":
     case "final":
     case "approval_required":
@@ -196,6 +199,8 @@ export function parseStreamEvent(name: string, raw: string): StreamEvent | null 
       const value = text(payload, "text");
       return value === undefined ? invalid(name) : { type: "token", data: { text: value } };
     }
+    case "preview_reset":
+      return { type: "preview_reset", data: {} };
     case "tool_call": {
       const value = text(payload, "name");
       return value === undefined ? invalid(name) : { type: "tool_call", data: { name: value } };

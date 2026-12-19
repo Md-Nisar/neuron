@@ -21,7 +21,7 @@ from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import RateLimitError
 from neuron_agent.graphs import main_graph
 from neuron_agent.models import factory
-from neuron_agent.schemas.agent import AgentRequest
+from neuron_agent.schemas.agent import AgentAnswer, AgentRequest
 from neuron_agent.security.rate_limiter import InMemoryTokenBucketRateLimiter
 from neuron_agent.services.agent_service import AgentService
 from neuron_agent.services.streaming import AnswerTokenExtractor, StreamEvent, tool_call_names
@@ -189,6 +189,65 @@ async def test_stream_reports_tool_calls_by_name_only(stream_replies: Any) -> No
     assert [event.data for event in tool_events] == [{"name": "calculator"}]
     assert "6*7" not in json.dumps([event.data for event in events if event.event != "final"])
     assert events[-2].data["answer"] == "It is 42"
+
+
+_DRAFT = "You may work abroad for up to 30 working days a year with approval in advance."
+_ANSWER = "You may work from another country for up to 30 working days per calendar year."
+
+
+class _ScriptedGraph:
+    """Yields scripted model chunks, then the agent node's answer, as `graph.astream` does."""
+
+    def __init__(self, *chunks: AIMessageChunk) -> None:
+        self._chunks = chunks
+
+    async def astream(self, *args: Any, **kwargs: Any) -> Any:
+        for chunk in self._chunks:
+            yield ("agent:1",), "messages", (chunk, {"langgraph_node": "model"})
+        answer = AgentAnswer(answer=_ANSWER, confidence=0.9)
+        yield (), "updates", {"agent": {"answer": answer, "messages": [AIMessage(_ANSWER)]}}
+
+
+def _words(text: str, message_id: str) -> list[AIMessageChunk]:
+    return [AIMessageChunk(content=f"{w} ", id=message_id) for w in text.split(" ")]
+
+
+async def _scripted(*chunks: AIMessageChunk) -> list[StreamEvent]:
+    service = AgentService(Settings(env="test"))
+    run = await service.prepare(AgentRequest(message="Can I work abroad?"))
+    service._graph = _ScriptedGraph(*chunks)
+    return [event async for event in service.stream(run)]
+
+
+async def test_a_set_aside_answer_is_withdrawn_before_the_next_reply() -> None:
+    # The video's run: an answer the forced data query set aside (DG-02.18), the forced
+    # `data_ask` in a new reply, then the answer that stands.
+    data_ask = AIMessageChunk(
+        content="", id="b", tool_call_chunks=[{"name": "data_ask", "args": "{}", "index": 0}]
+    )
+    events = await _scripted(*_words(_DRAFT, "a"), data_ask, *_words(_ANSWER, "c"))
+
+    names = _names(events)
+    reset = names.index("preview_reset")
+    assert names.count("preview_reset") == 1
+    assert names[reset + 1] == "tool_call"
+    before, after = events[:reset], events[reset + 1 :]
+    assert _text(before)  # the set-aside answer had reached the client
+    assert _DRAFT.startswith(_text(before).strip())
+    # Only the answer that stands is shown after the reset: none of the draft's held words.
+    assert _text(after).strip() == _ANSWER
+    assert events[-2].data["answer"] == _ANSWER
+
+
+async def test_text_and_a_tool_call_in_one_reply_are_not_withdrawn() -> None:
+    # The approval case: the model's words and its tool call come in the same reply.
+    call = AIMessageChunk(
+        content="", id="a", tool_call_chunks=[{"name": "calculator", "args": "{}", "index": 0}]
+    )
+    events = await _scripted(*_words(_ANSWER, "a"), call)
+
+    assert "preview_reset" not in _names(events)
+    assert _text(events).strip() == _ANSWER
 
 
 async def test_stream_failure_after_start_emits_single_error_then_done(echo_agent: Any) -> None:

@@ -674,7 +674,8 @@ class AgentService:
         """Execute a prepared run, yielding the ADR 0005 event sequence.
 
         Always yields `run_started` first and `done` last. Between them come `token` and
-        `tool_call` events, then exactly one of `final` (success) or `error` (failure,
+        `tool_call` events, and `preview_reset` when a later model reply replaces the answer
+        text streamed so far; then exactly one of `final` (success) or `error` (failure,
         timeout, or `stop` being set during shutdown).
 
         The graph runs in a producer task that also enforces `APP_RUN_TIMEOUT_SECONDS`. If
@@ -750,6 +751,9 @@ class AgentService:
         answer: AgentAnswer | None = None
         answered: BaseMessage | None = None
         pending: Interrupt | None = None
+        # The model reply whose answer text the client is showing, if any. A later reply means
+        # that text was set aside (e.g. by the forced data query, DG-02.18): it is withdrawn.
+        previewing: str | None = None
         try:
             async with asyncio.timeout(self._settings.run_timeout_seconds):
                 with self._persistence_errors():
@@ -777,9 +781,17 @@ class AgentService:
                             continue
                         if metadata.get("langgraph_node") != "model":
                             continue
-                        for name in tool_call_names(message):
+                        names = tool_call_names(message)
+                        text = extractor.feed(message)
+                        if previewing not in (None, message.id) and (names or text):
+                            guard.flush()  # the set-aside reply's held text is never sent
+                            previewing = None
+                            queue.put_nowait(StreamEvent("preview_reset"))
+                        if text:
+                            previewing = message.id
+                        for name in names:
                             queue.put_nowait(StreamEvent("tool_call", {"name": name}))
-                        if delta := guard.feed(extractor.feed(message)):
+                        if delta := guard.feed(text):
                             queue.put_nowait(StreamEvent("token", {"text": delta}))
         except TimeoutError:
             logger.warning("agent_run_timed_out")
