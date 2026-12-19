@@ -141,7 +141,7 @@ describe("opening a conversation", () => {
     ]);
     await open();
 
-    expect(await screen.findByText("Used: calculator")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Calculated" })).toBeInTheDocument();
     expect(screen.getByText("You rejected: note_taker")).toBeInTheDocument();
     expect(screen.getByText("Could not run: fetch_url")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Approval required" })).not.toBeInTheDocument();

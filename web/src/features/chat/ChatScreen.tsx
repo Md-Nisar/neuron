@@ -10,7 +10,6 @@ import {
   ShieldAlert,
   Square,
   SquarePen,
-  Wrench,
 } from "lucide-react";
 import {
   memo,
@@ -44,6 +43,7 @@ import { Markdown } from "./Markdown";
 import { MessageActions } from "./MessageActions";
 import { DataCards } from "./DataCards";
 import { Sources } from "./Sources";
+import { Steps } from "./Steps";
 import { draftProblemText, failureText, openFailureText } from "./messages";
 import { useChat, type ChatDeps } from "./useChat";
 
@@ -117,23 +117,20 @@ const MessageView = memo(function MessageView({
     );
   }
   const finished = message.status === "done" && message.text !== "";
+  // Before the answer starts; again after the server withdrew a set-aside answer.
+  const working = message.status === "streaming" && message.text === "";
   return (
     <li className="flex animate-in gap-3 duration-300 fade-in-0">
       <AssistantAvatar />
       <div className="min-w-0 flex-1 space-y-3">
         <p className="sr-only">neuron</p>
+        <Steps toolCalls={message.toolCalls} working={working} />
         {message.text !== "" && <Markdown text={message.text} />}
-        {message.status === "streaming" && message.text === "" && <Thinking />}
+        {working && message.toolCalls.length === 0 && <Thinking />}
         <Sources citations={message.citations} grounded={message.grounded} deps={feedback?.deps} />
         <DataCards citations={message.dataCitations} numbersUnmatched={message.numbersUnmatched} />
-        {(message.toolCalls.length > 0 || message.skipped.length > 0) && (
+        {message.skipped.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {message.toolCalls.length > 0 && (
-              <Badge variant="outline" className="font-normal text-muted-foreground">
-                <Wrench aria-hidden="true" />
-                <span>Used: {message.toolCalls.join(", ")}</span>
-              </Badge>
-            )}
             {message.skipped.map((tool, index) => (
               <Badge
                 key={index}
