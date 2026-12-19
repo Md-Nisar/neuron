@@ -92,7 +92,7 @@ def test_a_connected_source_without_a_password_stops_the_start() -> None:
         create_app(settings, sources={"acme": source})
 
 
-@pytest.mark.parametrize("sslmode", ["disable", "require"])
+@pytest.mark.parametrize("sslmode", ["disable", "require", "verify-ca"])
 def test_production_sources_must_verify_the_database_certificate(
     sslmode: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -174,6 +174,8 @@ def _recording(monkeypatch: pytest.MonkeyPatch, conn: _Conn) -> Executor:
         SourceConfig.model_validate(_connected()), {"acme_login_analyst": SecretStr("x")}
     )
     monkeypatch.setattr(executor, "_connect", lambda login: conn)
+    # Found hardened already: the catalog check runs against Postgres (integration tests).
+    executor._hardened.add("acme_analyst")
     original = conn.execute
 
     def execute(query: Any, prepare: bool | None = None) -> None:

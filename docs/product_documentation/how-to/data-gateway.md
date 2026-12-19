@@ -58,6 +58,7 @@ that is the gateway working, not failing.
 - It listens on loopback port 8100 by default.
 - In the reference stack (`docker-compose.reference.yml`, profile `data-gateway`) it publishes no port. It runs read-only, without capabilities.
 - `neuron-data-gateway health` is its container health check.
+- Every path but `/health/live` and `/health/ready` needs Neuron's service token and an identity assertion, an unknown path included.
 
 **The egress rule.** The API process calls exactly one private address for the data tools: `APP_DATA_GATEWAY_URL`. The transport refuses any other origin and any redirect (`SingleOriginTransport`, `SECURITY.md`).
 
@@ -90,6 +91,8 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | Setting | Purpose |
 | --- | --- |
 | `APP_DATA_GATEWAY_HOST`, `_PORT` | Bind address; loopback 8100 by default |
+| `APP_DATA_GATEWAY_TLS_CERT_FILE`, `_TLS_KEY_FILE` | The gateway's own certificate and key (PEM). Set, it serves https only; both or neither. Required in staging and production, where Neuron calls it over https |
+| `APP_DATA_GATEWAY_MAX_CONCURRENT_CALLS`, `_MAX_CONCURRENT_CALLS_PER_USER` | `ask` and `query_metric` calls running at once, in all (default 16) and per user (default 4). A call past either is refused at once with `error` / `timeout` (HTTP 503), and health and the other calls keep their threads |
 | `APP_DATA_GATEWAY_SERVICE_TOKEN` | The same token as the API's |
 | `APP_DATA_GATEWAY_ASSERTION_ISSUER`, `_ASSERTION_JWKS_URL` | Neuron's issuer and `/.well-known/jwks.json` (https in staging and production) |
 | `APP_DATA_GATEWAY_SOURCES_FILE` | The sources file: databases, roles, logins, tables with tags, policies. Acme's is `deploy/acme/sources.json` |
@@ -105,7 +108,10 @@ Staging and production refuse to start without:
 
 - the three auth settings;
 - the audit DSN and both audit secrets;
-- https for the JWKS URL and the engine.
+- https for the JWKS URL and the engine;
+- the gateway's own certificate and key;
+- `sslmode=verify-full` for every source and the audit database (`verify-ca` does not check the host name);
+- every verified query loading: one that fails stops the start (in development it is logged and dropped).
 
 **Secrets.** Each secret is one file in the secrets directory, never an environment variable:
 
@@ -176,6 +182,7 @@ A token with a role scope but no source scope lists no sources at all.
 - Each data role has its own login. That login is a member of that role only, so neither `SET ROLE` nor `RESET ROLE` can widen what a session sees.
 - The gateway connects as the role's login and runs `SET LOCAL ROLE` inside a read-only transaction, with a `SET LOCAL statement_timeout` and a row cap.
 - Give each login a connection limit above the gateway's 8 connections per source.
+- Before a role's first statement, the gateway checks the database itself: the role is not a superuser and cannot bypass row security, and every table in the sources file forces it. A source that fails runs nothing for that role, logs `data_gateway_source_not_hardened` and reports not ready.
 
 ### Database hardening
 
@@ -247,7 +254,9 @@ call. Git is the only approval path (ADR 0016 amendment, D39):
    nothing. It refuses (exit code 2) when the answer is not an `ok` answer from that source, when
    its SQL fails the validator, or when the audit holds no engine answer with that query id,
    source and SQL. An answer served from a verified query cannot be drafted.
-3. Check the entry. Verified queries skip the engine's value checks, so a value becomes a typed
+3. Check the entry. A verified query's text values are checked against the asker's rows before
+   it runs, like an engine's (`no_answer` when a value is not in the data or not in their
+   scope), but only as compared directly with a column; so a value becomes a typed
    `:name` parameter only where the asker plainly typed it: compared directly with a column by
    `=`, `<`, `<=`, `>`, `>=`, `IN` or `BETWEEN`, joined to the outer `WHERE` by `AND` only, and
    found exactly once in the question (case included) and once in the SQL. Any other value in a
@@ -279,6 +288,6 @@ It loads Acme fresh and asks the frozen question set as every test user. It repo
 ### Known limits
 
 - **Replay protection is in memory.** An assertion's `jti` is remembered in one process's memory. `neuron-data-gateway` always serves exactly one process (it ignores `WEB_CONCURRENCY`), and the gateway has no app another launcher such as gunicorn could import. It cannot see other replicas, so run a single gateway replica until a shared cache exists: with two, a captured assertion could be accepted once by each within its 60-second lifetime.
-- **No rate limiting in front of the gateway.** Rate-limit the API's data tools at the ingress.
-- **Large values in errors.** Model-written SQL can grow a text value to hundreds of megabytes within the statement timeout. The executor refuses any row over 256 KiB in the database, so such a row never reaches the gateway. A failed cast of such a value, however, comes back inside Postgres's error message. Give the gateway a memory limit (the reference stack sets 1 GiB) so that this ends the call, not the host.
+- **No rate limiting in front of the gateway.** The gateway caps concurrent calls in all and per user, but not their rate. Rate-limit the API's data tools at the ingress.
+- **Large values in errors.** Model-written SQL can grow a text value to hundreds of megabytes within the statement timeout. The executor refuses any row over 16 KiB in the database, so such a row never reaches the gateway. A failed cast of such a value, however, comes back inside Postgres's error message. Give the gateway a memory limit (the reference stack sets 1 GiB) so that this ends the call, not the host.
 - **Wording is not checked.** B8 judges the gateway's SQL and rows, not the agent's final wording.

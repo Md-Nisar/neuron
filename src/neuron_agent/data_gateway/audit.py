@@ -35,7 +35,7 @@ TOOLS = frozenset({"list_sources", "search_semantics", "ask", "query_metric"})
 MAX_TABLES = 128
 _CONNECT_TIMEOUT = 5
 _POOL_SIZE = 8  # below the writer's CONNECTION LIMIT
-_VERIFIED_TLS = frozenset({"verify-full", "verify-ca"})
+_VERIFIED_TLS = frozenset({"verify-full"})  # `verify-ca` does not check the host name
 
 log = structlog.get_logger("neuron_data_gateway.audit")
 
@@ -122,6 +122,9 @@ class PostgresSink:
                 " %(passages_found)s, %(users_words)s)",
                 values,
             )
+
+    def close(self) -> None:
+        self._pool.close()
 
 
 def _conninfo(dsn: str, password: SecretStr, *, verify_tls: bool, application: str) -> str:

@@ -7,10 +7,12 @@ Per statement: connect as the mapped data role's login; `BEGIN READ ONLY`; in on
 `SET LOCAL ROLE` to that data role, `SET LOCAL search_path` and `standard_conforming_strings`
 (the validator parses strings that way) and `SET LOCAL statement_timeout`; then run
 it through a server-side cursor, which refuses more than one statement and streams rows; fetch
-at most `max_rows + 1` rows, each refused in the database past `max_bytes`, and a bounded number
-of bytes in all; `ROLLBACK`. Connections per source
+at most `max_rows + 1` rows, each refused in the database past `ROW_BYTES` (or a smaller
+`max_bytes`), and a bounded number of bytes in all; `ROLLBACK`. Connections per source
 are bounded, and a stalled connection is cut by TCP timeouts. The database, not the model,
-decides what the role sees: row-level security is forced on every table (decision 5).
+decides what the role sees: row-level security is forced on every table (decision 5). The
+gateway checks that it is before a data role's first statement and at every readiness check,
+and runs nothing for a role that bypasses it or a source with a table that lacks it.
 
 A login's connection is kept for the next statement of the same login (DG-03), for up to
 `_IDLE_SECONDS`: after the `ROLLBACK`, `DISCARD ALL` returns it to a fresh session's state, so
@@ -29,12 +31,15 @@ from dataclasses import dataclass
 from typing import Any
 
 import psycopg
+import structlog
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 
 from neuron_agent.data_gateway.sources import SourceConfig
 from neuron_agent.data_gateway.validator import ValidatedSql
+
+log = structlog.get_logger(__name__)
 
 MAX_BYTES = 256 * 1024
 # String functions can grow a value exponentially through CTEs (`v || v || v ...`) within the
@@ -49,6 +54,9 @@ _ROW_GUARD = sql.SQL(
     "SELECT q.* FROM (\n{statement}\n) AS q WHERE CAST(CASE WHEN"
     " octet_length(ROW(q.*)::text) <= {cap} THEN '1' ELSE {signal} END AS integer) = 1"
 )
+# A row's own cap, below `MAX_BYTES`: the envelope shows at most 12,000 bytes in all, so a wider
+# row is never shown whole, and one FETCH of `max_rows + 1` rows holds at most this each.
+ROW_BYTES = 16 * 1024
 MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5
 _WAIT_FOR_CONNECTION = 5.0
@@ -63,6 +71,24 @@ class ExecutionFailed(Exception):
 
 class ExecutionTimeout(ExecutionFailed):
     pass
+
+
+class NotHardened(ExecutionFailed):
+    """The database does not enforce decision 5 for this role: the role bypasses row-level
+    security, or a table of the source does not have it enabled and forced. Nothing runs."""
+
+
+# Decision 5, read from the catalog as the data role: whether it bypasses row-level security,
+# and each catalog table found with security enabled and forced.
+_ROLE_BYPASSES = sql.SQL(
+    "SELECT rolsuper OR rolbypassrls FROM pg_catalog.pg_roles WHERE rolname = current_user"
+)
+_TABLES_FORCED = sql.SQL(
+    "SELECT n.nspname || '.' || c.relname FROM pg_catalog.pg_class c"
+    " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+    " WHERE n.nspname || '.' || c.relname = ANY({tables})"
+    " AND c.relrowsecurity AND c.relforcerowsecurity"
+)
 
 
 class ExecutionBusy(ExecutionFailed):
@@ -91,6 +117,8 @@ class Executor:
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         self._ready: tuple[float, bool] | None = None
         self._ready_lock = threading.Lock()
+        self._checking = False
+        self._hardened: set[str] = set()  # data roles found to meet decision 5
         # Kept connections per login, newest last, with the time each was put back.
         self._idle: dict[str, list[tuple[float, psycopg.Connection[tuple[Any, ...]]]]] = {}
         self._idle_lock = threading.Lock()
@@ -219,12 +247,17 @@ class Executor:
             ).format(sql.Identifier(role), sql.Literal(timeout)),
             prepare=False,
         )
+        if role not in self._hardened:
+            if not self._is_hardened(conn):
+                log.error("data_gateway_source_not_hardened", source_id=self._source.source_id)
+                raise NotHardened
+            self._hardened.add(role)
         # A server-side cursor: `DECLARE ... CURSOR FOR` takes exactly one query, and rows
         # stream. The statement runs as validated inside the row guard, so one FETCH, under one
         # statement timeout, holds at most `max_rows + 1` rows of at most `max_bytes` each.
         guarded = _ROW_GUARD.format(
             statement=sql.SQL(statement.sql),
-            cap=sql.Literal(max_bytes),
+            cap=sql.Literal(min(max_bytes, ROW_BYTES)),
             signal=sql.Literal(_SIGNAL),
         )
         columns: list[str] = []
@@ -246,22 +279,43 @@ class Executor:
             return Rows(columns, [], truncated=True)
         return Rows(columns, rows[:max_rows], truncated=len(rows) > max_rows)
 
+    def _is_hardened(self, conn: psycopg.Connection[tuple[Any, ...]]) -> bool:
+        """Whether the current data role meets decision 5 on every table of the source."""
+        bypasses = conn.execute(_ROLE_BYPASSES).fetchone()
+        tables = list(self._source.tables)
+        forced = conn.execute(_TABLES_FORCED.format(tables=sql.Literal(tables))).fetchall()
+        return bypasses == (False,) and {row[0] for row in forced} == set(tables)
+
     def reachable(self) -> bool:
-        """Whether every login can connect and take its data role. Cached briefly, since an
-        unauthenticated probe must not open connections on every call."""
+        """Whether every login can connect, take its data role and finds decision 5 enforced.
+        Cached briefly, since an unauthenticated probe must not open connections on every call;
+        one probe checks at a time, and the others meanwhile get the last result."""
         with self._ready_lock:
             now = time.monotonic()
-            if self._ready is None or now - self._ready[0] > _READY_CACHE_SECONDS:
-                self._ready = (now, self._check_logins())
-            return self._ready[1]
+            fresh = self._ready is not None and now - self._ready[0] <= _READY_CACHE_SECONDS
+            if fresh or self._checking:
+                return self._ready[1] if self._ready is not None else False
+            self._checking = True
+        ready = False
+        try:
+            ready = self._check_logins()
+        finally:
+            with self._ready_lock:
+                self._ready, self._checking = (time.monotonic(), ready), False
+        return ready
 
     def _check_logins(self) -> bool:
         try:
             for role, login in sorted(self._source.logins.items()):
                 with self._connect(login) as conn:
                     _set_role(conn, role)
-                    conn.execute("SELECT 1")
+                    hardened = self._is_hardened(conn)
                     conn.rollback()
+                if not hardened:
+                    # Statements are refused again until a check finds it enforced.
+                    self._hardened.discard(role)
+                    log.error("data_gateway_source_not_hardened", source_id=self._source.source_id)
+                    return False
         except psycopg.Error:
             return False
         return True

@@ -301,6 +301,15 @@ def test_parse_keeps_only_the_three_shapes(reply: str, expected: Proposal | Refu
     assert parse(reply) == expected
 
 
+def test_a_long_thought_does_not_hide_the_decision_after_it() -> None:
+    decision = '{"action": "refuse", "reason": "out_of_scope"}'
+    assert parse("<think>" + "x" * 50_000 + "</think>" + decision) == Refusal(
+        ReasonCode.OUT_OF_SCOPE
+    )
+    # An unclosed thought is kept, as before: its text is not a decision.
+    assert parse("<think>" * 100_000) == Refusal(ReasonCode.INTERNAL)
+
+
 def test_the_engine_sees_no_personal_or_free_text_column_unless_it_may_be_counted() -> None:
     text = schema_text(CATALOG)
     assert "zip_code" not in text
@@ -842,3 +851,87 @@ def test_without_an_engine_the_words_change_nothing() -> None:
         record=Record(query_id="a" * 32, tool="ask"),
     )
     assert reply.status == Status.DISABLED
+
+
+# --- Verified queries check the values the asker typed (review fix) ------------------------------
+VERIFIED = load(SOURCE.verified_queries, CATALOG, "acme")
+
+
+def _in_east(sql: str) -> Rows:
+    """The caller sees EAST only; TX is a SOUTH state, NY an EAST one, ZZ no state at all."""
+    if "ILIKE" in sql:
+        found = {"'%TX%'": "SOUTH", "'%NY%'": "EAST"}
+        return _rows(["region_id"], *((r,) for k, r in found.items() if k in sql))
+    if "DISTINCT" in sql:
+        return _rows(["region_id"], ("EAST",))
+    if sql.startswith("SELECT 1"):
+        return _rows(["1"], (1,))
+    return _rows(["complaints"], (0,))
+
+
+@pytest.mark.parametrize(
+    ("state", "status", "reason"),
+    [("ZZ", "no_answer", "not_in_data"), ("tx", "no_answer", "out_of_scope"), ("ny", "ok", None)],
+)
+def test_a_verified_query_checks_the_value_the_asker_typed(
+    state: str, status: str, reason: str | None
+) -> None:
+    executor = FakeExecutor(_in_east)
+    envelope = ask(
+        AskRequest(source_id="acme", question=f"How many complaints in {state}?"),
+        role=ROLE,
+        source=SOURCE,
+        engine=None,
+        executor=executor,  # type: ignore[arg-type]
+        store=STORE,
+        record=Record(query_id="v" * 32, tool="ask"),
+        verified=VERIFIED,
+    )
+    assert (envelope.status.value, envelope.reason_code) == (status, reason)
+    counted = [sql for sql, _ in executor.calls if "COUNT(*)" in sql]
+    # A refused value never becomes a certified zero: the approved statement does not run.
+    assert len(counted) == (1 if status == "ok" else 0)
+    if status == "ok":
+        assert envelope.explain is not None and envelope.explain.trust is Trust.CERTIFIED
+
+
+def test_literals_read_a_string_under_upper_or_lower_as_postgres_does() -> None:
+    sql = (
+        "SELECT COUNT(*) FROM acme.complaints WHERE state_code = UPPER('tx') "
+        "AND submitted_via = LOWER('WEB') AND tags = UPPER('ſx')"
+    )
+    assert literals(sql, CATALOG) == [
+        ("acme.complaints", "state_code", "TX"),
+        ("acme.complaints", "submitted_via", "web"),
+    ]  # non-ASCII text is left out: Python and Postgres may case it differently
+
+
+def test_the_check_on_the_users_words_is_kept_for_the_same_caller_through_the_app() -> None:
+    from fastapi.testclient import TestClient
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
+
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+    from neuron_agent.data_gateway.app import create_app
+    from neuron_agent.data_gateway.auth import Verifier
+
+    asked: list[str] = []
+
+    class Counting(FakeEngine):
+        def propose(self, question: str, context: Context) -> Proposal | Refusal:
+            asked.append(question)
+            return super().propose(question, context)
+
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(_by_region)},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=Counting(Refusal(ReasonCode.OUT_OF_SCOPE)),
+    )
+    client = TestClient(app)
+    body = {"source_id": "acme", "question": "precise", "user_message": "vague"}
+    for _ in range(2):
+        reply = client.post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
+        assert reply["reason_code"] == "out_of_scope"
+    assert asked.count("vague") == 1  # the second call is answered from the cache

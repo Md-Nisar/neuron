@@ -99,3 +99,39 @@ def test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows(
         regions[role] = {row[0] for row in envelope.result.rows}
     assert len(regions["acme_compliance_analyst"]) == 4
     assert len(regions["acme_complaints_lead_east"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("role", "state", "status", "reason"),
+    [
+        ("acme_compliance_analyst", "tx", Status.OK, None),
+        ("acme_complaints_lead_east", "tx", Status.NO_ANSWER, ReasonCode.OUT_OF_SCOPE),
+        ("acme_compliance_analyst", "ZZ", Status.NO_ANSWER, ReasonCode.NOT_IN_DATA),
+    ],
+)
+def test_a_verified_query_refuses_a_value_outside_the_data_or_the_callers_scope(
+    acme: tuple[str, str],  # noqa: F811
+    role: str,
+    state: str,
+    status: Status,
+    reason: ReasonCode | None,
+) -> None:
+    """Never a certified zero for a state that does not exist or that the caller cannot see."""
+    from neuron_agent.data_gateway.verified import load
+
+    database, password = acme
+    source = _source(database)
+    executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
+    envelope = ask(
+        AskRequest(source_id="acme", question=f"How many complaints in {state}?"),
+        role=role,
+        source=source,
+        engine=None,
+        executor=executor,
+        store=SemanticStore(DEPLOY / "acme.ossie.yaml", source.catalog()),
+        record=Record(query_id="d" * 32, tool="ask"),
+        verified=load(DEPLOY / "acme.verified.json", source.catalog(), "acme"),
+    )
+    assert (envelope.status, envelope.reason_code) == (status, reason)
+    if status is Status.OK:
+        assert envelope.result is not None and envelope.result.rows[0][0] > 0  # type: ignore[operator]

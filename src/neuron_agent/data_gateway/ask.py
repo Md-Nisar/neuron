@@ -50,8 +50,8 @@ from neuron_agent.data_gateway.executor import (
     Rows,
 )
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.data_gateway.sources import SourceConfig
-from neuron_agent.data_gateway.validator import Verdict, validate
+from neuron_agent.data_gateway.sources import SourceConfig, ValueScope
+from neuron_agent.data_gateway.validator import Catalog, Verdict, validate
 from neuron_agent.data_gateway.verified import Verified, match
 
 log = structlog.get_logger(__name__)
@@ -271,9 +271,19 @@ def ask(
                 abandon_budget()  # the proposal's answer is never read: no retry for it
             return refused(*first)
 
+    run = lookups(executor, catalog, source.source_id, role, record)
     if found is not None and bound is not None:
         query, _ = found
         record.engine, record.engine_version = VERIFIED_ADAPTER, query.query.id
+        if bound.sql is not None:
+            # A value the asker typed may not exist, or may be outside their scope: refused like
+            # an engine's, never a certified zero (ADR 0016's product requirement).
+            sql = bound.sql
+            refusal = value_refusal(
+                lambda: _verified_values(sql, catalog, source.value_scope, run), refused
+            )
+            if refusal is not None:
+                return refusal
         return answered(bound, query.query.terms, envelope.Origin.VERIFIED_QUERY)
 
     if engine is None:
@@ -283,19 +293,6 @@ def ask(
             source_id=source.source_id,
         )
     record.engine, record.engine_version = engine.name, engine.version
-
-    def run(sql: str, limit: int) -> Rows | None:
-        """A value-check lookup: validated and run like any statement, or inconclusive."""
-        verdict = validate(sql, catalog, max_rows=limit, source_id=source.source_id)
-        if verdict.statement is None:
-            return None
-        read(verdict.tables)
-        try:
-            return executor.run(verdict.statement, role=role, max_rows=limit)
-        except ExecutionBusy:
-            raise  # never inconclusive: the call fails below (DG-04)
-        except ExecutionFailed:
-            return None
 
     try:
         decision = (
@@ -311,20 +308,18 @@ def ask(
         status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
         return refused(status, decision.reason, decision.clarify)
 
-    try:
-        outcome = valuecheck.check(decision.values, catalog, source.value_scope, run)
-    except ExecutionBusy:
-        log.warning("data_gateway_connections_busy")
-        return refused(Status.ERROR, ReasonCode.TIMEOUT)
-    except Exception as exc:  # noqa: BLE001 - e.g. an unhashable scope value: fail closed
-        log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-        return refused(Status.ERROR, ReasonCode.INTERNAL)
-    if outcome is not valuecheck.Outcome.FOUND:
-        return refused(Status.NO_ANSWER, ReasonCode(outcome.value))
+    named = decision.values
+    refusal = value_refusal(
+        lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
+    )
+    if refusal is not None:
+        return refusal
     sql = decision.sql
     if isinstance(engine, T4):
         try:
             written = engine.write(request.question, context)
+        except EngineTimeout:
+            return refused(Status.ERROR, ReasonCode.TIMEOUT)
         except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
             log.warning("data_gateway_writer_failed", error=type(exc).__name__)
             return refused(Status.ERROR, ReasonCode.INTERNAL)
@@ -341,19 +336,69 @@ def ask(
             return refused(Status.ERROR, ReasonCode.INTERNAL)
         verdict = validate(neutral, catalog, max_rows=request.max_rows, source_id=source.source_id)
     if verdict.sql is not None:
-        try:
-            literal = valuecheck.check_literals(verdict.sql, catalog, run)
-            if literal is valuecheck.Outcome.FOUND and getattr(engine, "sees_rows", False):
-                literal = valuecheck.check_every_literal(verdict.sql, catalog, run)  # C7
-        except ExecutionBusy:
-            log.warning("data_gateway_connections_busy")
-            return refused(Status.ERROR, ReasonCode.TIMEOUT)
-        except Exception as exc:  # noqa: BLE001 - as the value check: fail closed
-            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        if literal is not valuecheck.Outcome.FOUND:
-            return refused(Status.NO_ANSWER, ReasonCode(literal.value))
+        checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
+
+        def literals() -> valuecheck.Outcome:
+            found = valuecheck.check_literals(checked, catalog, run)
+            if found is valuecheck.Outcome.FOUND and sees_rows:
+                found = valuecheck.check_every_literal(checked, catalog, run)  # C7
+            return found
+
+        refusal = value_refusal(literals, refused)
+        if refusal is not None:
+            return refusal
     return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+
+
+def lookups(
+    executor: Executor, catalog: Catalog, source_id: str, role: str, record: Record
+) -> valuecheck.Run:
+    """How the value check runs a lookup: validated and run under the caller's role like any
+    statement, its tables audited; None (inconclusive) when it is refused or fails. A saturated
+    source raises `ExecutionBusy` instead, so the call fails (DG-04)."""
+
+    def run(sql: str, limit: int) -> Rows | None:
+        verdict = validate(sql, catalog, max_rows=limit, source_id=source_id)
+        if verdict.statement is None:
+            return None
+        record.tables += tuple(t for t in verdict.tables if t not in record.tables)
+        try:
+            return executor.run(verdict.statement, role=role, max_rows=limit)
+        except ExecutionBusy:
+            raise  # never inconclusive
+        except ExecutionFailed:
+            return None
+
+    return run
+
+
+def value_refusal(
+    decide: Callable[[], valuecheck.Outcome], refused: Callable[[Status, ReasonCode], Envelope]
+) -> Envelope | None:
+    """The refusal a value check gives, or None when every value was found. A saturated source
+    is a timeout; any other failure fails closed."""
+    try:
+        outcome = decide()
+    except ExecutionBusy:
+        log.warning("data_gateway_connections_busy")
+        return refused(Status.ERROR, ReasonCode.TIMEOUT)
+    except Exception as exc:  # noqa: BLE001 - e.g. an unhashable scope value: fail closed
+        log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+        return refused(Status.ERROR, ReasonCode.INTERNAL)
+    if outcome is not valuecheck.Outcome.FOUND:
+        return refused(Status.NO_ANSWER, ReasonCode(outcome.value))
+    return None
+
+
+def _verified_values(
+    sql: str, catalog: Catalog, scope: ValueScope | None, run: valuecheck.Run
+) -> valuecheck.Outcome:
+    """A verified query's bound strings, checked as an engine's named values are: present in
+    the caller's data and in their scope, then present exactly."""
+    found = valuecheck.check(valuecheck.named(sql, catalog), catalog, scope, run)
+    if found is not valuecheck.Outcome.FOUND:
+        return found
+    return valuecheck.check_literals(sql, catalog, run)
 
 
 def _engine(record: Record) -> tuple[str, str] | None:

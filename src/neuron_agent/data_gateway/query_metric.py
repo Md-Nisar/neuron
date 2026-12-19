@@ -24,16 +24,14 @@ from datetime import UTC, datetime
 import structlog
 
 from neuron_agent.data_gateway import envelope, valuecheck
-from neuron_agent.data_gateway.ask import on_users_words
+from neuron_agent.data_gateway.ask import lookups, on_users_words, value_refusal
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import Envelope, QueryMetricRequest, ReasonCode, Status
 from neuron_agent.data_gateway.engine import Context, Engine
 from neuron_agent.data_gateway.executor import (
-    ExecutionBusy,
     ExecutionFailed,
     ExecutionTimeout,
     Executor,
-    Rows,
 )
 from neuron_agent.data_gateway.metrics import Refused, compile_metric
 from neuron_agent.data_gateway.semantic import SemanticStore
@@ -106,33 +104,15 @@ def query_metric(
                 options = tuple(t.id for t in terms if t.kind == kind and t.id.startswith(prefix))
         return refused(compiled.status, compiled.reason, options)
 
-    def run(sql: str, limit: int) -> Rows | None:
-        """A value-check lookup: validated and run like any statement, or inconclusive."""
-        verdict = validate(sql, catalog, max_rows=limit, source_id=source.source_id)
-        if verdict.statement is None:
-            return None
-        record.tables += tuple(t for t in verdict.tables if t not in record.tables)
-        try:
-            return executor.run(verdict.statement, role=role, max_rows=limit)
-        except ExecutionBusy:
-            raise  # never inconclusive: the call fails below (DG-04)
-        except ExecutionFailed:
-            return None
-
+    run = lookups(executor, catalog, source.source_id, role, record)
     verdict = validate(compiled.sql, catalog, max_rows=request.limit, source_id=source.source_id)
     if verdict.statement is None or verdict.sql is None:
         record.rejection = verdict.reason
         return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
-    try:
-        literal = valuecheck.check_literals(verdict.sql, catalog, run)
-    except ExecutionBusy:
-        log.warning("data_gateway_connections_busy")
-        return refused(Status.ERROR, ReasonCode.TIMEOUT)
-    except Exception as exc:  # noqa: BLE001 - as in `ask`: fail closed
-        log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-        return refused(Status.ERROR, ReasonCode.INTERNAL)
-    if literal is not valuecheck.Outcome.FOUND:
-        return refused(Status.NO_ANSWER, ReasonCode(literal.value))
+    checked = verdict.sql
+    refusal = value_refusal(lambda: valuecheck.check_literals(checked, catalog, run), refused)
+    if refusal is not None:
+        return refusal
     record.sql_sha256 = sql_hash(verdict.statement.sql)
     record.tables += tuple(t for t in verdict.tables if t not in record.tables)
     try:
