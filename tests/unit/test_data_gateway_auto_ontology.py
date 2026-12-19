@@ -274,6 +274,8 @@ def test_outside_development_the_url_must_be_https(
         "assertion_issuer": "https://neuron.test",
         "assertion_jwks_url": "https://neuron.test/.well-known/jwks.json",
         "audit_dsn": "host=audit dbname=audit user=audit",
+        "tls_cert_file": tmp_path / "tls.crt",
+        "tls_key_file": tmp_path / "tls.key",
     }
 
     def make(env: str, url: str) -> DataGatewaySettings:
@@ -284,3 +286,15 @@ def test_outside_development_the_url_must_be_https(
     assert make("production", "https://ao.test").auto_ontology_url == "https://ao.test"
     with pytest.raises(ValidationError, match="AUTO_ONTOLOGY_URL"):
         make("production", "http://ao.test")
+
+
+def test_the_callers_shorter_wait_bounds_the_retries() -> None:
+    def asked(timeout: float | None) -> int:
+        canned = [_ok(_sse(_result(response=f"{CANNED}."))) for _ in range(10)]
+        client, seen, _ = _client(canned, timeout=30.0)
+        with pytest.raises(AutoOntologyFailed):
+            client.write("q", "e", "acme", timeout=timeout)
+        return len(seen)
+
+    # 1 s an attempt, then pauses of 1, 2, 4 and 8 s while 5 s are left after the pause.
+    assert (asked(None), asked(60.0), asked(7.0)) == (5, 5, 2)

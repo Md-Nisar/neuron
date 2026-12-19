@@ -334,3 +334,28 @@ async def test_a_kept_client_never_sends_back_a_cookie() -> None:
         client.cookies = {"session": "forced"}
         await client.get("https://gateway.internal/v1/x")
     assert sent == [None] * 4
+
+
+async def test_a_gateway_reply_sent_a_byte_at_a_time_is_cut_at_the_timeout() -> None:
+    import asyncio
+    import time
+
+    async def trickle(_: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        writer.write(b"HTTP/1.1 200 OK\r\ncontent-length: 1000\r\n\r\n")
+        for _ in range(100):  # each read is well within httpx's own per-read timeout
+            writer.write(b"x")
+            await writer.drain()
+            await asyncio.sleep(0.1)
+        writer.close()
+
+    server = await asyncio.start_server(trickle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    client = egress.OriginClient(f"http://127.0.0.1:{port}", limit=10_000, timeout=1.0)
+    started = time.monotonic()
+    try:
+        with pytest.raises(TimeoutError):
+            await client.post("/v1/ask", {}, headers={})
+    finally:
+        await client.aclose()
+        server.close()
+    assert time.monotonic() - started < 3.0

@@ -75,14 +75,18 @@ class AutoOntology:
         self._timeout = timeout
         self._sleep, self._clock = sleep, clock
 
-    def write(self, question: str, evidence: str, target_db: str) -> str | None:
+    def write(
+        self, question: str, evidence: str, target_db: str, *, timeout: float | None = None
+    ) -> str | None:
+        """Within this writer's timeout, or `timeout` (the caller's wait) if that is shorter."""
         payload = {
             "question": question,
             "evidence": evidence,
             "prediction": False,
             "target_db": target_db,
         }
-        deadline = self._clock() + self._timeout
+        limit = self._timeout if timeout is None else min(self._timeout, timeout)
+        deadline = self._clock() + limit
         attempt = 0
         while True:
             try:

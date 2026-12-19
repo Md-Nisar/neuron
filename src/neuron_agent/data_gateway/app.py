@@ -15,8 +15,11 @@ outcome, leaves exactly one audit record (DG-01.13).
 
 from __future__ import annotations
 
+import contextlib
 import secrets
 import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal, cast
 from uuid import uuid4
 
@@ -60,24 +63,34 @@ class _Refused(Exception):
 
 
 _UNAUTHENTICATED = ErrorResponse(status=Status.DENIED, reason_code=ReasonCode.UNAUTHENTICATED)
+# The only paths served without Neuron's credentials: every other path, a route added later
+# included, needs them.
+PUBLIC_PATHS = frozenset({"/health/live", "/health/ready"})
 
 
 async def _authenticate(request: Request, call_next: Any) -> Response:
-    """Verify every `/v1` caller before FastAPI reads or parses the request body."""
-    if not request.url.path.startswith("/v1/"):
+    """Verify every caller outside `PUBLIC_PATHS` before FastAPI reads or parses the body."""
+    if request.url.path in PUBLIC_PATHS:
         return cast(Response, await call_next(request))
     verifier: Verifier | None = request.app.state.verifier
     try:
         if verifier is None:
             raise Unauthenticated
         # In the thread pool: a JWKS fetch must not block the event loop.
-        request.state.caller = await run_in_threadpool(
+        caller = await run_in_threadpool(
             verifier.verify,
             request.headers.get("authorization"),
             request.headers.get("neuron-identity"),
         )
     except Unauthenticated:
         return JSONResponse(_UNAUTHENTICATED.model_dump(mode="json"), status_code=401)
+    request.state.caller = caller
+    record = getattr(request.state, "audit", None)
+    if isinstance(record, audit.Record):
+        # Set now, not when the call ends: the verdict cache is keyed on it during the call.
+        record.subject_hash = audit.subject_hash(
+            caller.identity_provider, caller.subject, request.app.state.subject_key
+        )
     return cast(Response, await call_next(request))
 
 
@@ -109,13 +122,42 @@ def _limit(
     return max(seconds - _DEADLINE_MARGIN_SECONDS, 1.0)
 
 
+class _Admission:
+    """Slots for the calls that run SQL or a model: their own threads, fewer than the pool that
+    authentication, audit and health share, and a few per user, so no caller takes them all. A
+    call past either limit is refused at once rather than queued behind the others."""
+
+    def __init__(self, total: int, per_user: int) -> None:
+        self._limiter = anyio.CapacityLimiter(total)
+        self._total, self._per_user = total, per_user
+        self._running = 0
+        self._by_user: dict[tuple[str, str], int] = {}
+
+    async def run(self, who: Caller, work: Callable[[], Envelope]) -> Envelope:
+        user = (who.identity_provider, who.subject)
+        held = self._by_user.get(user, 0)
+        if self._running >= self._total or held >= self._per_user:
+            raise _Refused(503, Status.ERROR, ReasonCode.TIMEOUT)
+        # On the event loop, so no await between the check and the counts.
+        self._running, self._by_user[user] = self._running + 1, held + 1
+        try:
+            # Not cancellable: a slot is free only once its thread is.
+            return await anyio.to_thread.run_sync(work, limiter=self._limiter)
+        finally:
+            self._running -= 1
+            if self._by_user[user] == 1:
+                del self._by_user[user]
+            else:
+                self._by_user[user] -= 1
+
+
 Who = Annotated[Caller, Depends(_caller)]
 Audit = Annotated[audit.Record, Depends(_record)]
 Limit = Annotated[float | None, Depends(_limit)]
 _ERROR = ErrorResponse(status=Status.ERROR, reason_code=ReasonCode.INTERNAL)
 
 
-def _audited(sink: audit.Sink, subject_key: bytes) -> Any:
+def _audited(sink: audit.Sink) -> Any:
     async def finish(record: audit.Record) -> bool:
         """Write the row, then the log event; whether the row was written. Shielded, so a
         caller who disconnects cannot stop the record half way."""
@@ -143,11 +185,6 @@ def _audited(sink: audit.Sink, subject_key: bytes) -> Any:
         started = time.monotonic()
 
         def close(status_code: int) -> None:
-            caller = getattr(request.state, "caller", None)
-            if isinstance(caller, Caller):
-                record.subject_hash = audit.subject_hash(
-                    caller.identity_provider, caller.subject, subject_key
-                )
             if record.status is None:
                 record.status, record.reason_code = _by_http_status(status_code)
             record.duration_ms = int((time.monotonic() - started) * 1000)
@@ -212,10 +249,8 @@ def _executors(
     for source in sources.values():
         if source.database is None:
             continue
-        if settings.env in {"staging", "production"} and source.database.sslmode in {
-            "disable",
-            "require",
-        }:
+        # `verify-ca` checks the certificate's chain but not that it names the host.
+        if settings.env in {"staging", "production"} and source.database.sslmode != "verify-full":
             raise ValueError(f"source {source.source_id} must verify the database's certificate")
         passwords = {}
         for login in set(source.logins.values()):
@@ -270,10 +305,17 @@ def _engines(
     return engines
 
 
-def _verified_queries(sources: dict[str, SourceConfig]) -> dict[str, list[Verified]]:
-    """Each source's verified queries that pass the validator; the rest are logged and dropped."""
+def _verified_queries(
+    sources: dict[str, SourceConfig], settings: DataGatewaySettings
+) -> dict[str, list[Verified]]:
+    """Each source's verified queries that pass the validator. In development the rest are
+    logged and dropped; in staging and production one that fails stops the start, so a broken
+    file cannot quietly turn certified answers into an engine's."""
+    strict = settings.env in {"staging", "production"}
     return {
-        source.source_id: load_verified(source.verified_queries, source.catalog(), source.source_id)
+        source.source_id: load_verified(
+            source.verified_queries, source.catalog(), source.source_id, strict=strict
+        )
         for source in sources.values()
         if source.verified_queries is not None
     }
@@ -319,25 +361,35 @@ def create_app(
         if engine is not None
         else _engines(settings, sources, _engine(settings))
     )
-    verified = _verified_queries(sources) if verified is None else verified
+    verified = _verified_queries(sources, settings) if verified is None else verified
+    sink = audit_sink or _audit_sink(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        # Database connections, the audit pool and engine clients end with the process.
+        for resource in (*executors.values(), sink, *set(engines.values())):
+            close = getattr(resource, "close", None)
+            if callable(close):
+                with contextlib.suppress(Exception):
+                    close()
+
     app = FastAPI(
         title=settings.name,
         version=settings.version,
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        lifespan=lifespan,
     )
     app.state.verifier = verifier
+    admission = _Admission(settings.max_concurrent_calls, settings.max_concurrent_calls_per_user)
+    key = settings.audit_subject_key()
+    # Development without a key: hashes are stable for this process only.
+    app.state.subject_key = key.get_secret_value().encode() if key else secrets.token_bytes(32)
     app.middleware("http")(_authenticate)
     # Added last, so it runs first: a call refused by `_authenticate` is audited too.
-    key = settings.audit_subject_key()
-    app.middleware("http")(
-        _audited(
-            audit_sink or _audit_sink(settings),
-            # Development without a key: hashes are stable for this process only.
-            key.get_secret_value().encode() if key else secrets.token_bytes(32),
-        )
-    )
+    app.middleware("http")(_audited(sink))
 
     @app.exception_handler(RequestValidationError)
     async def _invalid(request: Request, __: RequestValidationError) -> JSONResponse:
@@ -425,7 +477,7 @@ def create_app(
         return SemanticSearchResult(status=Status.OK, terms=terms)
 
     @app.post("/v1/ask")
-    def ask(request: AskRequest, who: Who, record: Audit, limit: Limit) -> Envelope:
+    async def ask(request: AskRequest, who: Who, record: Audit, limit: Limit) -> Envelope:
         role = permitted(who, "ask", request.source_id, record)
         executor = executors.get(request.source_id)
         if executor is None:
@@ -435,23 +487,28 @@ def create_app(
                 reason_code=ReasonCode.FEATURE_DISABLED,
                 source_id=request.source_id,
             )
-        # One timeout for all of the request's model calls (DG-02.12), within the caller's wait.
-        with one_budget(limit):
-            envelope = answer(
-                request,
-                role=role,
-                source=sources[request.source_id],
-                engine=engines.get(request.source_id),
-                executor=executor,
-                store=semantic.get(request.source_id),
-                record=record,
-                verified=verified.get(request.source_id, ()),
-            )
+
+        def work() -> Envelope:
+            # One timeout for all of the request's model calls (DG-02.12), within the caller's
+            # wait.
+            with one_budget(limit):
+                return answer(
+                    request,
+                    role=role,
+                    source=sources[request.source_id],
+                    engine=engines.get(request.source_id),
+                    executor=executor,
+                    store=semantic.get(request.source_id),
+                    record=record,
+                    verified=verified.get(request.source_id, ()),
+                )
+
+        envelope = await admission.run(who, work)
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope
 
     @app.post("/v1/query_metric")
-    def query_metric(
+    async def query_metric(
         request: QueryMetricRequest, who: Who, record: Audit, limit: Limit
     ) -> Envelope:
         role = permitted(who, "query_metric", request.source_id, record)
@@ -463,16 +520,20 @@ def create_app(
                 reason_code=ReasonCode.FEATURE_DISABLED,
                 source_id=request.source_id,
             )
-        with one_budget(limit):
-            envelope = metric(
-                request,
-                role=role,
-                source=sources[request.source_id],
-                executor=executor,
-                store=store,
-                record=record,
-                engine=engines.get(request.source_id),
-            )
+
+        def work() -> Envelope:
+            with one_budget(limit):
+                return metric(
+                    request,
+                    role=role,
+                    source=sources[request.source_id],
+                    executor=executor,
+                    store=store,
+                    record=record,
+                    engine=engines.get(request.source_id),
+                )
+
+        envelope = await admission.run(who, work)
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope
 

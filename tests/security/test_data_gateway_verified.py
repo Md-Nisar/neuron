@@ -120,6 +120,9 @@ def test_a_query_that_fails_validation_is_rejected_and_logged(
     assert event["id"] == "bad"
     assert event["log_level"] == "error"
     assert event["reason"] == reason
+    # Staging and production: one query that fails stops the start.
+    with pytest.raises(ValueError, match="verified"):
+        load(path, CATALOG, "acme", strict=True)
 
 
 def test_a_pattern_must_match_the_whole_question() -> None:

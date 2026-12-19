@@ -178,7 +178,8 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, an inner
     join's `ON` or a `HAVING` that every row of the answer passes through (`_every_row_must_meet`),
     so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set operation, a CTE or a
-    select list, where a string absent from the data can be right.
+    select list, where a string absent from the data can be right. A string under `UPPER` or
+    `LOWER` is included as Postgres computes it (`_string`).
     A column under a function, in a pattern, or behind an alias that is unknown or names two
     tables is not included."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
@@ -200,9 +201,8 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
         return _every_row_must_meet(parent)
 
     def add(column: exp.Expression, value: exp.Expression) -> None:
-        if not (isinstance(column, exp.Column) and isinstance(value, exp.Literal)):
-            return
-        if not value.is_string:
+        text = _string(value)
+        if not isinstance(column, exp.Column) or text is None:
             return
         if column.table:
             tables = [aliases[column.table]] if column.table in aliases else []
@@ -212,7 +212,7 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
             return
         spec = catalog.tables[tables[0]].get(column.name)
         if spec is not None and spec.tag is Tag.CATEGORY:
-            entry = (tables[0], column.name, value.this)
+            entry = (tables[0], column.name, text)
             if entry not in found:
                 found.append(entry)
 
@@ -226,6 +226,34 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
             for value in node.expressions:
                 add(node.this, value)
     return found
+
+
+def _string(node: exp.Expression) -> str | None:
+    """A string literal's text, or the text of `UPPER('…')` or `LOWER('…')` of an ASCII string
+    as Postgres computes it (the same for ASCII letters in every locale); else None."""
+    if isinstance(node, exp.Literal):
+        return str(node.this) if node.is_string else None
+    inner = node.this if isinstance(node, exp.Upper | exp.Lower) else None
+    if isinstance(inner, exp.Literal) and inner.is_string and str(inner.this).isascii():
+        return str(inner.this).upper() if isinstance(node, exp.Upper) else str(inner.this).lower()
+    return None
+
+
+def named(sql: str, catalog: Catalog) -> tuple[NamedValue, ...]:
+    """The strings `literals` finds, as values for `check` (a verified query's bound values,
+    which no engine named). Each is looked up in another table holding its column as a category
+    where there is one, such as a reference table (`states`) whose rows show which scope a
+    value is in, so a value outside the caller's scope is told from one that does not exist;
+    else in the compared table."""
+    values = []
+    for table, column, text in literals(sql, catalog):
+        others = sorted(
+            t
+            for t, columns in catalog.tables.items()
+            if t != table and (spec := columns.get(column)) and spec.tag is Tag.CATEGORY
+        )
+        values.append(NamedValue(text, text, others[0] if others else table, (column,)))
+    return tuple(values)
 
 
 def check_literals(sql: str, catalog: Catalog, run: Run) -> Outcome:

@@ -50,6 +50,10 @@ class DataGatewaySettings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = Field(default=8100, ge=1, le=65_535)
     log_level: str = "INFO"
+    # Its own certificate and key (PEM files): it then serves https, which Neuron requires of it
+    # in staging and production; and so do they of it.
+    tls_cert_file: Path | None = None
+    tls_key_file: Path | None = None
     # Who may call (DG-01.05): Neuron's service token, and where its identity assertions come
     # from. Without all three every `/v1` request is refused; staging and production refuse to
     # start without them.
@@ -57,6 +61,10 @@ class DataGatewaySettings(BaseSettings):
     assertion_issuer: str | None = None
     assertion_jwks_url: str | None = None
     jwks_cache_seconds: int = Field(default=300, ge=1, le=86_400)
+    # `ask` and `query_metric` calls running at once, in all and per user: a call past either is
+    # refused at once. Below the thread pool's 40, so authentication and health keep threads.
+    max_concurrent_calls: int = Field(default=16, ge=1, le=32)
+    max_concurrent_calls_per_user: int = Field(default=4, ge=1, le=32)
     # Sources and the data roles each scope maps to (a JSON file; `data_gateway/sources.py`).
     sources_file: Path | None = None
     # Data-role login passwords (DG-01.07): one file `<source_id>__<login>` per login in this
@@ -128,6 +136,10 @@ class DataGatewaySettings(BaseSettings):
     def _require_auth_outside_development(self) -> DataGatewaySettings:
         if self.service_token is not None and len(self.service_token.get_secret_value()) < 32:
             raise ValueError("APP_DATA_GATEWAY_SERVICE_TOKEN must be at least 32 characters")
+        if (self.tls_cert_file is None) != (self.tls_key_file is None):
+            raise ValueError(
+                "APP_DATA_GATEWAY_TLS_CERT_FILE and APP_DATA_GATEWAY_TLS_KEY_FILE go together"
+            )
         if self.env in {"staging", "production"}:
             if not self.auth_configured:
                 raise ValueError(
@@ -149,6 +161,12 @@ class DataGatewaySettings(BaseSettings):
                 and urlsplit(self.engine_base_url).scheme != "https"
             ):
                 raise ValueError("APP_DATA_GATEWAY_ENGINE_BASE_URL must be an HTTPS URL")
+            if self.tls_cert_file is None:
+                raise ValueError(
+                    "the Data Gateway needs APP_DATA_GATEWAY_TLS_CERT_FILE and "
+                    "APP_DATA_GATEWAY_TLS_KEY_FILE in staging/production: Neuron calls it over "
+                    "https"
+                )
         elif self.assertion_jwks_url is not None:
             url = urlsplit(self.assertion_jwks_url)
             if url.scheme not in {"http", "https"} or not url.hostname:

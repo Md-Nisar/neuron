@@ -242,6 +242,9 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
             declared = {f["name"] for f in (dataset or {}).get("fields", [])}
             if dataset is None or not set(relationship[keys]) <= declared:
                 raise InvalidModel(f"relationship {_name(relationship['name'])} is unresolved")
+        if len(relationship["from_columns"]) != len(relationship["to_columns"]):
+            # Not dropped: a metric across it would fail later, far from the cause.
+            raise InvalidModel(f"relationship {_name(relationship['name'])} pairs no columns")
     for metric in model.get("metrics", []):
         add(_metric_term(metric["name"], None, metric, metrics_by_id, shown))
     certified = _certified_names(model)
@@ -267,7 +270,6 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
             r["from"], r["to"], tuple(zip(r["from_columns"], r["to_columns"], strict=True))
         )
         for r in model.get("relationships", [])
-        if len(r["from_columns"]) == len(r["to_columns"])
     )
     shape = Model(parts, fields_by_id, metrics_by_id, relationships, frozenset(certified))
     return tuple(terms[name] for name in sorted(certified)), shape

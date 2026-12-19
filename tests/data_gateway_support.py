@@ -88,7 +88,13 @@ def user(role: str | None) -> set[str]:
 
 
 def audit_ready(secrets_dir: Path) -> dict[str, Any]:
-    """Settings a staging or production gateway needs for its audit table (DG-01.13)."""
+    """Settings a staging or production gateway needs for its audit table (DG-01.13), and its
+    certificate (the paths only: settings do not read them)."""
     (secrets_dir / "_audit_password").write_text("audit-password")
     (secrets_dir / "_audit_subject_key").write_text("k" * 32)
-    return {"secrets_dir": secrets_dir, "audit_dsn": "host=audit-db dbname=gateway_audit"}
+    return {
+        "secrets_dir": secrets_dir,
+        "audit_dsn": "host=audit-db dbname=gateway_audit",
+        "tls_cert_file": secrets_dir / "tls.crt",
+        "tls_key_file": secrets_dir / "tls.key",
+    }
