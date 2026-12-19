@@ -270,7 +270,8 @@ def test_groups_are_ranked_by_the_metric_so_the_limit_keeps_the_top_ones(model: 
         _request("complaints.complaint_count", dimensions=["companies.company_name"]), model
     ).sql
     order = _order(sql)
-    assert order[0].startswith("COUNT(") and order[0].endswith(" DESC NULLS LAST"), order
+    assert order[0].startswith("COUNT("), order
+    assert order[0].endswith(" DESC NULLS LAST"), order
     assert order[1:] == ['"companies"."name"']
 
 
