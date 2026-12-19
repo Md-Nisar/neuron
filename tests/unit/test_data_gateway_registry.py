@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,12 @@ from tests.data_gateway_support import ACME, audit_ready, gateway
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import validator
 from neuron_agent.data_gateway.app import create_app
-from neuron_agent.data_gateway.executor import ExecutionTimeout, Executor
+from neuron_agent.data_gateway.executor import (
+    HARDENED_SECONDS,
+    ExecutionTimeout,
+    Executor,
+    NotHardened,
+)
 from neuron_agent.data_gateway.sources import Egress, SourceConfig, load_sources
 
 REGISTRY = Path(__file__).resolve().parents[2] / "deploy" / "acme" / "sources.json"
@@ -175,7 +181,7 @@ def _recording(monkeypatch: pytest.MonkeyPatch, conn: _Conn) -> Executor:
     )
     monkeypatch.setattr(executor, "_connect", lambda login: conn)
     # Found hardened already: the catalog check runs against Postgres (integration tests).
-    executor._hardened.add("acme_analyst")
+    executor._hardened["acme_analyst"] = time.monotonic()
     original = conn.execute
 
     def execute(query: Any, prepare: bool | None = None) -> None:
@@ -223,6 +229,39 @@ def test_the_transaction_sequence_and_rollback_on_every_path(
     with pytest.raises(ExecutionTimeout):
         recording.run(statement, role="acme_analyst", max_rows=3)
     assert slow.sent[-2:] == ["ROLLBACK", "DISCARD ALL"]
+
+
+def test_a_role_found_hardened_is_checked_again_once_the_check_is_old(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    executor = _recording(monkeypatch, _Conn())
+    executor._hardened.clear()
+    now, found, checks = [1000.0], [True], [0]
+
+    def is_hardened(_: object) -> bool:
+        checks[0] += 1
+        return found[0]
+
+    monkeypatch.setattr("neuron_agent.data_gateway.executor.time.monotonic", lambda: now[0])
+    monkeypatch.setattr(executor, "_is_hardened", is_hardened)
+
+    def run() -> object:
+        return executor.run(_statement(), role="acme_analyst", max_rows=3)
+
+    run()
+    now[0] += HARDENED_SECONDS
+    run()
+    assert checks[0] == 1  # still trusted
+    found[0] = False  # row security switched off since
+    now[0] += 1
+    with pytest.raises(NotHardened):
+        run()
+    with pytest.raises(NotHardened):
+        run()  # and every statement after, until a check finds it enforced again
+    assert checks[0] == 3
+    found[0] = True
+    run()
+    assert checks[0] == 4
 
 
 def test_an_executor_needs_a_database_and_every_password() -> None:
