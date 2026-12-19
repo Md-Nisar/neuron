@@ -71,6 +71,13 @@ _ASK_AGAIN = (
     "definition's own terms (its product, region, period or threshold) instead of the name. "
     "If that is refused too, say the question was not answered.\n"
 )
+_PICK_TERM = (
+    "Note: the options in `clarify` are the data service's own certified term ids, not a "
+    "question for the user. If one plainly fits the question, call data_query_metric once more "
+    "with it; otherwise ask the question in plain words with data_ask. Never ask the user to "
+    "choose between these ids.\n"
+)
+_AMBIGUOUS = frozenset({ReasonCode.AMBIGUOUS_TERM, ReasonCode.AMBIGUOUS_METRIC})
 # Seen live (EVAL-03): with two sources, the model sent `registry` and `default`, words from the
 # question, as the source_id.
 SourceIdArg = Annotated[
@@ -185,6 +192,12 @@ class _Gateway:
         framed, parsed = await self.reply(path, body, reply, runtime)
         if getattr(parsed, "reason_code", None) == ReasonCode.SOURCE_FORBIDDEN:
             raise _NoSuchSource
+        if _pick_term(parsed, runtime):
+            # Demo evaluation: refused a near-miss field name with the right options, the model
+            # asked the user to choose between field ids or announced a retry and stopped. Here,
+            # so a note that the source was filled in still comes first.
+            log.info("data_pick_term_suggested", path=path)
+            framed = _PICK_TERM + framed
         return framed, parsed
 
     async def _source_ids(self, runtime: Any) -> tuple[list[str], int]:
@@ -379,6 +392,19 @@ def _ask_again(parsed: BaseModel, runtime: Any) -> bool:
         return False
     if not _passages_found(runtime):
         return False
+    return _first_data_answer(runtime)
+
+
+def _pick_term(parsed: BaseModel, runtime: Any) -> bool:
+    """Whether a refusal that offers certified terms should suggest retrying with one: only on
+    the first data answer since the user's latest message, so a run retries at most once."""
+    clarify = getattr(parsed, "clarify", None)
+    if getattr(parsed, "reason_code", None) not in _AMBIGUOUS or not clarify or not clarify.options:
+        return False
+    return _first_data_answer(runtime)
+
+
+def _first_data_answer(runtime: Any) -> bool:
     state = runtime.state
     messages = state.get("messages", []) if isinstance(state, dict) else []
     for message in reversed(messages):

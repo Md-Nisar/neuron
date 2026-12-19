@@ -256,3 +256,27 @@ def test_a_boolean_filter_compiles(model: Model) -> None:
         "responses.monetary_relief_count", filters=[MetricFilter.model_validate_json(sent)]
     )
     assert "TRUE" in _compiled(request, model).sql
+
+
+def _order(sql: str) -> list[str]:
+    ordered = sqlglot.parse_one(sql, dialect="postgres").args["order"].expressions
+    return [o.sql(dialect="postgres") for o in ordered]
+
+
+def test_groups_are_ranked_by_the_metric_so_the_limit_keeps_the_top_ones(model: Model) -> None:
+    # Demo evaluation: ordered by name, "late responses by company" returned the first 50
+    # companies alphabetically, and the answer said none was over 20 while MOHELA had 68.
+    sql = _compiled(
+        _request("complaints.complaint_count", dimensions=["companies.company_name"]), model
+    ).sql
+    order = _order(sql)
+    assert order[0].startswith("COUNT(") and order[0].endswith(" DESC NULLS LAST"), order
+    assert order[1:] == ['"companies"."name"']
+
+
+def test_a_time_series_stays_in_time_order(model: Model) -> None:
+    request = _request(
+        "complaints.complaint_count", dimensions=["products.product_name"], time_grain="month"
+    )
+    order = _order(_compiled(request, model).sql)
+    assert not any("DESC" in o for o in order), order

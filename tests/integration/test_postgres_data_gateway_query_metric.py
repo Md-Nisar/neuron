@@ -66,7 +66,8 @@ def _reference(metric: str, dimension: str | None) -> str | None:
         else "acme.complaints c"
     )
     select = f"{column}, " if column else ""
-    tail = f" GROUP BY {column} ORDER BY {column}" if column else ""
+    order = f"{AGGREGATE[metric]} DESC NULLS LAST, {column}"  # largest first, as compiled
+    tail = f" GROUP BY {column} ORDER BY {order}" if column else ""
     return f"SELECT {select}{AGGREGATE[metric]} FROM {start}{join}{tail} LIMIT 50"  # noqa: S608 - fixed text
 
 

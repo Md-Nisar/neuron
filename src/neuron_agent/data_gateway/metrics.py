@@ -150,7 +150,12 @@ def _compile(request: QueryMetricRequest, model: Model) -> Compiled:
         select = select.where(exp.and_(*conditions))
     if grouped:
         keys = [g.this.copy() for g in grouped]
-        select = select.group_by(*keys).order_by(*(k.copy() for k in keys))
+        order = [k.copy() for k in keys]
+        if request.time_grain is None:
+            # Largest first, so the limit keeps the top groups: ordered by key, a ranking over
+            # more groups than the limit returned the alphabetical first ones (demo evaluation).
+            order.insert(0, exp.Ordered(this=measure.copy(), desc=True, nulls_first=False))
+        select = select.group_by(*keys).order_by(*order)
     select = select.limit(request.limit + 1)  # one over, so the executor can see a cut
     return Compiled(select.sql(dialect=DIALECT), tuple(refs))
 

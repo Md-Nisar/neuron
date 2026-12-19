@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The data gateway's `query_metric` now ranks grouped results by the metric, largest first, unless a time grain is asked (a time series stays in time order). Ordered by the groups' names, a ranking over more groups than the limit returned the alphabetical first ones: in the Data Gateway demo evaluation, asked which companies passed 20 late responses, an answer read "none" from companies starting with A while MOHELA had 68 (`docs/releases/data-gateway-demo-evaluation.md`). After an `ambiguous_term` or `ambiguous_metric` refusal that offers options, the `data_query_metric` tool now tells the model, once per user message, that the options are the service's own term ids, to retry with one that fits or ask with `data_ask`, and never to ask the user to choose between them. In the same evaluation the model asked the user to choose, or announced a retry and stopped.
+
 Security: in staging and production, the API and the knowledge worker now refuse to start when `APP_IDENTITY_HASH_KEY`, `APP_POSTGRES_DSN`, `APP_POSTGRES_MIGRATION_DSN`, `APP_POSTGRES_WORKER_DSN` or `PGPASSWORD` holds one of the development values committed in the Compose stacks (security audit L-07, #525). Every such value contains `local-only`, and a test keeps it so. The error names the setting, never the value. Development and test are unchanged.
 
 The data gateway's `query_metric` now asks back instead of giving up when a filter or grouping names a dataset where one of its fields is needed, such as `products` for `products.product_name`: it offers that dataset's certified fields. Before, search found no field and the reply was `no_answer`, as in a diagnosis of the combined set's S06 (`docs/releases/data-gateway-e02/s06-s07-diagnosis-record.md`).

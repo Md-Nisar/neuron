@@ -91,9 +91,15 @@ before plain-language SQL:
    `ambiguous_term` with the right options, and the agent then asks the user to clarify
    (Q02) or announces a retry and stops (the first runs of Q03 and Q04).
 
-Possible fixes, not made here: order by the measure with a top-N, accept a threshold filter
-(`> 20`), mark a grouped result as incomplete when it stopped at the limit, and retry once with
-the first `ambiguous_term` option.
+Fixed after this run, not yet measured again:
+
+- grouped results without a time grain are now ranked by the measure, largest first, so the
+  limit keeps the top groups;
+- after an `ambiguous_term` or `ambiguous_metric` refusal that offers options, the data tool
+  tells the model, once per message, that the options are the service's own term ids: retry with
+  one that fits, or ask in plain words, and never ask the user to choose between them.
+
+Still open: a threshold filter on the measure (`> 20`).
 
 ## Notes
 

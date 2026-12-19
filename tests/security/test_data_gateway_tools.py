@@ -200,9 +200,17 @@ async def test_a_source_id_the_user_cannot_use_asks_their_only_source_instead(
     # Seen live (DG-02.10, DG-02.13): the model guessed a source id, was refused, and told the
     # user the data service was unavailable, or that the data had no answer.
     text = await _invoke(gateway_url, name, source_id=source_id, **args)
-    assert text.startswith(
+    filled = (
         "Note: that source_id is not one of the user's data sources, so `acme`, their only "
-        "one, was asked instead.\nA reply from the data service."
+        "one, was asked instead.\n"
+    )
+    # `complaint_count` is not a certified id: the metric refusal adds its own note after.
+    picked = "Note: the options in `clarify`" if name == "data_query_metric" else ""
+    assert text.startswith(filled + picked)
+    assert (
+        text.removeprefix(filled)
+        .split("\n")[1 if picked else 0]
+        .startswith("A reply from the data service.")
     )
     _payload(text)  # the gateway's framed reply follows the note
     assert source_id not in text
@@ -878,3 +886,45 @@ async def test_data_calls_reuse_one_connection_and_send_the_agents_wait(
     assert [deadline for _, deadline, _ in seen] == ["45000"] * 3
     assert len({port for port, _, _ in seen}) == 1  # the same connection each time
     assert [cookie for _, _, cookie in seen] == [None] * 3
+
+
+@pytest.mark.parametrize(
+    ("messages", "suggested"),
+    [
+        ([], True),
+        # Once per message: after a data answer since it, the model has had its retry.
+        ([_asked("data_query_metric")], False),
+        ([_asked()], False),
+    ],
+)
+async def test_a_near_miss_term_suggests_retrying_with_an_offered_one(
+    gateway_url: str, messages: list[Any], suggested: bool
+) -> None:
+    # Demo evaluation: refused `company` with the right field among the options, the model
+    # asked the user to choose between field ids, or announced a retry and stopped.
+    (tool,) = [s.tool for s in data_specs(_settings(gateway_url)) if s.name == "data_query_metric"]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = messages
+    args = {"source_id": "acme", "metric": "complaints.complaint_count", "dimensions": ["company"]}
+    with structlog.testing.capture_logs() as logs:
+        reply = await tool.ainvoke(
+            {
+                "name": "data_query_metric",
+                "args": {**args, "runtime": runtime},
+                "id": "call-1",
+                "type": "tool_call",
+            }
+        )
+    text = str(reply.content)
+    payload = _payload(text)
+    assert payload["reason_code"] == "ambiguous_term"
+    assert payload["clarify"]["options"]
+    assert text.startswith("Note: the options in `clarify`") is suggested
+    events = [e for e in logs if e["event"] == "data_pick_term_suggested"]
+    assert len(events) == int(suggested)
+
+
+async def test_a_refusal_without_options_suggests_no_retry(gateway_url: str) -> None:
+    text = await _invoke(gateway_url, "data_query_metric", source_id="acme", metric="no_such")
+    assert _payload(text)["reason_code"] == "ambiguous_metric"
+    assert "Note:" not in text
