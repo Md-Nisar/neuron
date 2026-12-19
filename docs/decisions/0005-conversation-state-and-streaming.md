@@ -78,6 +78,7 @@ Rejected for now: `SummarizationMiddleware`. It adds a second model call per lon
   | --- | --- |
   | `run_started` | `request_id`, `thread_id`, `run_id` |
   | `token` | `text` (answer delta) |
+  | `preview_reset` | empty: a later model reply replaces the answer text streamed so far, which the client clears (e.g. an answer set aside by the forced data query, DG-02.18). Additive: protocol version 1 |
   | `tool_call` | `name` only, never arguments |
   | `final` | the validated `AgentAnswer` payload (same fields as `AgentResponse`) |
   | `approval_required` | (ADR 0009) the pause: `request_id`, `thread_id`, `approval` (`approval_id`, `actions` with their arguments in full, `allowed_decisions`); instead of `final`. Additive: protocol version 1 |

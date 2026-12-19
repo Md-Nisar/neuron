@@ -1,6 +1,15 @@
 {
   "protocol_version": "1",
-  "events": ["run_started", "token", "tool_call", "final", "approval_required", "error", "done"],
+  "events": [
+    "run_started",
+    "token",
+    "preview_reset",
+    "tool_call",
+    "final",
+    "approval_required",
+    "error",
+    "done"
+  ],
   "payloads": {
     "final": {
       "citations": null,

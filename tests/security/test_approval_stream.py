@@ -20,9 +20,15 @@ _NOT_FOUND = {"detail": "approval_not_found"}
 
 
 class _TextThenToolModel(StreamingFakeModel):
-    """Streams a reply's text, then its tool calls, as providers do."""
+    """Streams a reply's text, then its tool calls, under one message id, as providers do."""
 
     def _stream(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
+        reply_id = f"run-{uuid.uuid4()}"
+        for chunk in self._parts(messages, *args, **kwargs):
+            chunk.message.id = reply_id
+            yield chunk
+
+    def _parts(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
         reply = next(self.messages)
         run_manager = kwargs.get("run_manager") or (args[1] if len(args) > 1 else None)
         if reply.content:
