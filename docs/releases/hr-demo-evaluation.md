@@ -17,7 +17,7 @@ record says how often the same questions come out right when asked again and aga
   running.
 - **People.** `alice` runs as `lumora_people_analytics` and sees every department. `daniel`
   runs as `lumora_eng_manager`, whose database role sees Engineering only (PostgreSQL row-level
-  security). Daniel, his realm role and the role-to-permission map were added to the local
+  security). The demo user Daniel, the realm role and the role-to-permission map were added to the local
   Keycloak and `.env` for the demo; they are not committed. Salary and full name are tagged
   personal data in the semantic model, and the gateway's personal-data policy is `deny`.
 - **Models.** `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA's free API catalog, for the agent and

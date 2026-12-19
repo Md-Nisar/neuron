@@ -85,7 +85,7 @@ Three short videos for a general audience, recorded 2026-12-19 from a local stac
 deployment) on synthetic HR data. Each is 1920×1080, 30 fps, H.264, with a silent audio track,
 and opens and closes with the same title and end cards as the Knowledge Bases demo. Each has its
 own highlight colour: violet for Knowledge, blue for Data Gateway, emerald for the combined demo.
-How often these answers come out right is in
+Posts and architecture diagrams for LinkedIn are in [`linkedin-posts.md`](linkedin-posts.md). How often these answers come out right is in
 [`docs/releases/hr-demo-evaluation.md`](../../docs/releases/hr-demo-evaluation.md).
 
 Lumora Systems is fictional. Its database is synthetic: 800 active employees in six departments,
@@ -149,6 +149,6 @@ threshold, which comes from the document.
   `APP_RUN_TIMEOUT_SECONDS=300` (defaults 2 and 120), to outlast rate-limit windows.
 - During streaming the parental-leave answer briefly showed a sentence twice before the final
   text replaced it. It is visible for a fraction of a second in the sped-up wait.
-- Daniel, his realm role and the map from realm roles to data permissions were added to the
+- The demo user Daniel, the realm role and the map from realm roles to data permissions were added to the
   local Keycloak and `.env` for the recording and are not committed. The data generator,
   schema and semantic model are not committed either.
