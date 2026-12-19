@@ -97,7 +97,7 @@ describe("sending and streaming", () => {
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ Authorization: "Bearer tok-1" });
   });
 
-  it("lists the tools the reply used, as text", async () => {
+  it("sums up the steps the reply took, as text", async () => {
     const { fetchMock, say } = setup();
     fetchMock.mockResolvedValueOnce(
       sseResponse(
@@ -111,7 +111,7 @@ describe("sending and streaming", () => {
     );
     await say("19*3");
 
-    expect(await screen.findByText("Used: calculator")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Calculated" })).toBeInTheDocument();
   });
 
   it("sends once even if Send is pressed again while the reply is streaming", async () => {
