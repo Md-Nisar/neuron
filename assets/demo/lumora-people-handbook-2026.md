@@ -11,11 +11,15 @@ contract.
 
 ### Working from home
 
-In a hybrid role you may work from home up to three days a week. Agree your office days with your
-manager; each team keeps one shared office day a week. Before your first day at home, complete the
-home workspace safety check in Workday. Lumora pays a one-off home equipment allowance of 500 EUR
-(or the local equivalent) and 30 EUR a month towards internet and power, through payroll. Days you
-work from home in your own country do not count towards the 30 working days abroad below.
+In a hybrid role you may work from home up to three days a week. Agree your office days
+with your manager; each team keeps one shared office day a week. Before your first day
+at home, complete the home workspace safety check in Workday. Days you work from home in
+your own country do not count towards the 30 working days abroad below.
+
+### Home equipment
+
+Lumora pays a one-off home equipment allowance of 500 EUR (or the local equivalent) and
+30 EUR a month towards internet and power, through payroll.
 
 ### Working from another country
 

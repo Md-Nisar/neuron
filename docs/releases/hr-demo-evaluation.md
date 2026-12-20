@@ -11,7 +11,7 @@ record says how often the same questions come out right when asked again and aga
   2026, generated deterministically so that each department's figures are exact. No real
   person's data is in it.
 - **Policies.** `assets/demo/lumora-people-handbook-2026.md` (working abroad, parental leave,
-  promotions) and `assets/demo/lumora-people-standards-2026.md` (retention review above 10
+  promotions; working from home and home equipment were added on 2026-12-20) and `assets/demo/lumora-people-standards-2026.md` (retention review above 10
   regretted leavers, 45-day time to fill, engagement of at least 70, at least 20 training
   hours). Both were written for the demo and uploaded as Markdown, because docling-serve was not
   running.
@@ -78,8 +78,11 @@ not of the product, but it means set 2 is not a held-out measurement.
 
 ## What this means for the videos
 
-- The knowledge and data questions are reliable on this data. The videos use K1, K2, D2, D4 and
-  D6.
+- The knowledge and data questions are reliable on this data. The videos used K1, K2, D2, D4 and
+  D6. On 2026-12-20 the Knowledge video was re-recorded with a four-question conversation about
+  working from home, on a handbook section added that day. Those questions were checked by the
+  recording script in that one take (two rehearsals, both right), not graded here
+  ([`assets/demo/README.md`](../../assets/demo/README.md)).
 - Questions that combine a standard with data work best when they name the figure wanted.
   The combined video uses C1b and C3b.
 - A vague "are we meeting the target?" gets the company-wide answer (C2). That is the clearest

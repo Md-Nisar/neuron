@@ -10,7 +10,7 @@ One post per video, with its architecture diagram as the first comment. Every fi
 
 **Your HR policies, answered in seconds, with the source.** 📄
 
-Upload a handbook. Ask "Can I work from abroad?" Get a straight answer and the exact passage it came from.
+Upload a handbook. Ask "Can I work from home?", then follow up like you would with a colleague. Get straight answers and the exact passage each came from.
 
 ✅ 57 of 60 checked by hand on public financial-report and legal-contract benchmarks (TAT-QA, CUAD)
 ✅ Right passage in the top 5 results 98% of the time, ~0.6 s per search

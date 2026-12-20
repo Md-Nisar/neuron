@@ -93,14 +93,23 @@ with leavers, open roles, an engagement survey and training hours for 2026. The 
 [`lumora-people-handbook-2026.md`](lumora-people-handbook-2026.md) and
 [`lumora-people-standards-2026.md`](lumora-people-standards-2026.md), were written for the demo.
 
-## Knowledge (`neuron-hr-knowledge-demo.mp4`, 83 s)
+## Knowledge (`neuron-hr-knowledge-demo.mp4`, 107 s)
 
 [![Knowledge demo on HR policies](neuron-hr-knowledge-demo-poster.png)](neuron-hr-knowledge-demo.mp4)
 
-Alice signs in, creates "Lumora People Policies", uploads both policy files (Ready in about
-a second), and asks "Can I work from another country for a few weeks?" (30 working days, with
-manager and People team approval). She opens the citation to show the passage, then asks "How
-much paid parental leave do new parents get?" (20 weeks at full pay, then 6 weeks at half pay).
+Re-recorded on 2026-12-20. Alice signs in, creates "Lumora People Policies", uploads both policy
+files (Ready in seconds), and holds one conversation of four questions:
+
+1. "Can I work from home a few days a week?" Up to three days, with office days agreed with
+   her manager and one shared team day. She opens the citation to show the passage.
+2. "Do I get anything for my home setup?" 500 EUR once and 30 EUR a month, through payroll.
+3. "I'm based in London. Could I work from my family's home in Spain for two weeks?" Yes,
+   within the 30 working days a year abroad, with manager and People team approval 10 working
+   days ahead.
+4. "Do my work-from-home days count towards that limit?" No: days at home in your own country
+   do not count. The answer resolves "that limit" from the conversation.
+
+Each answer shows its steps ("Searched your documents") above the text.
 
 ## Data Gateway (`neuron-hr-data-gateway-demo.mp4`, 92 s)
 
@@ -136,8 +145,15 @@ threshold, which comes from the document.
   ripples, highlight rings and captions are an overlay, not part of the product.
 - Answers come from `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA's free API catalog, for the
   agent and the gateway's SQL engine. Answer text varies from run to run.
+- The Knowledge video was re-recorded on 2026-12-20, when NVIDIA's free tier served neither
+  Nemotron 3 Ultra nor its embedding models (`DEGRADED function cannot be invoked`). Its answers
+  come from `nvidia/nemotron-3.5-super-vl-120b-a12b`, and the documents were embedded locally by
+  `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0) on Hugging Face's text-embeddings-inference
+  (`cpu-1.8`), the self-hosted provider ADR 0014 names (`APP_KNOWLEDGE_EMBEDDING_PROVIDER=openai_compatible`).
+  The index moved to it with `persistence.cli reindex start`. The base still shows "Hosted",
+  its default processing setting; no document text left the machine for embedding.
 - The script checked each answer against figures computed in SQL beforehand and threw a take
-  away when one was wrong or failed. Used takes: Knowledge 6, Data Gateway 3, combined 4.
+  away when one was wrong or failed. Used takes: Knowledge 8 (2026-12-20), Data Gateway 3, combined 4.
   Discarded takes: two script errors (the upload button's locator) and two with the browser
   window wider than the screen. All the others failed on the free tier's rate limits: two
   Knowledge, one Data Gateway, and three combined, one of them hitting the agent's 120 s run
@@ -147,8 +163,6 @@ threshold, which comes from the document.
   per-minute limit; those rests are cut. Everything else is real time.
 - For the combined take only, the local API ran with `APP_PROVIDER_MAX_RETRIES=5` and
   `APP_RUN_TIMEOUT_SECONDS=300` (defaults 2 and 120), to outlast rate-limit windows.
-- During streaming the parental-leave answer briefly showed a sentence twice before the final
-  text replaced it. It is visible for a fraction of a second in the sped-up wait.
 - The demo user Daniel, the realm role and the map from realm roles to data permissions were added to the
   local Keycloak and `.env` for the recording and are not committed. The data generator,
   schema and semantic model are not committed either.
