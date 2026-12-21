@@ -6,6 +6,8 @@ import type { DataCitation } from "@/lib/stream";
 
 import { displaySafe } from "./displaySafe";
 import { ResultTable } from "./ResultTable";
+import { ResultView } from "./ResultView";
+import { chooseChart } from "./chartRule";
 
 /**
  * How each number of an answer was made (DG-02.05): one card per data citation the server
@@ -66,18 +68,23 @@ function DataCard({ citation }: Readonly<{ citation: DataCitation }>) {
         <dt>Result</dt>
         <dd>{citation.truncated ? `${rows}, truncated` : rows}</dd>
       </dl>
-      {citation.result && citation.result.rows.length > 0 && (
-        <>
-          <Toggle
-            open={rowsOpen}
-            label="Rows"
-            onToggle={() => {
-              setRowsOpen(!rowsOpen);
-            }}
-          />
-          {rowsOpen && <ResultTable result={citation.result} label="Rows of this result" />}
-        </>
+      {citation.result && chooseChart(citation.result) !== null && (
+        <ResultView result={citation.result} />
       )}
+      {citation.result &&
+        citation.result.rows.length > 0 &&
+        chooseChart(citation.result) === null && (
+          <>
+            <Toggle
+              open={rowsOpen}
+              label="Rows"
+              onToggle={() => {
+                setRowsOpen(!rowsOpen);
+              }}
+            />
+            {rowsOpen && <ResultTable result={citation.result} label="Rows of this result" />}
+          </>
+        )}
       <Toggle
         open={open}
         label="SQL"

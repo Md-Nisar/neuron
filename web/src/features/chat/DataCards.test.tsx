@@ -20,15 +20,17 @@ const CERTIFIED: DataCitation = {
   truncated: false,
   result: null,
 };
+// Two text columns: the rules draw no chart, so the card offers the table alone.
 const RESULT: DataResult = {
   columns: [
     { name: "department", type: "string", masked: false },
+    { name: "site", type: "string", masked: false },
     { name: "headcount", type: "number", masked: false },
   ],
   rows: [
-    ["Engineering", 42],
-    ["Sales", 17.5],
-    [null, 3],
+    ["Engineering", "Berlin", 42],
+    ["Sales", "Lyon", 17.5],
+    [null, "Lyon", 3],
   ],
   truncated: false,
 };
@@ -97,12 +99,12 @@ describe("data cards under an answer (DG-02.05)", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((h) => h.textContent),
-    ).toEqual(["department", "headcount"]);
+    ).toEqual(["department", "site", "headcount"]);
     expect(
       within(table)
         .getAllByRole("row")
         .map((r) => r.textContent),
-    ).toEqual(["departmentheadcount", "Engineering42", "Sales17.5", "—3"]);
+    ).toEqual(["departmentsiteheadcount", "EngineeringBerlin42", "SalesLyon17.5", "—Lyon3"]);
     expect(screen.queryByText(/cut to fit/)).toBeNull();
     expect(await accessibilityViolations(container)).toEqual([]);
   });
@@ -161,8 +163,8 @@ describe("data citation fields of a final payload", () => {
     { ...CERTIFIED, terms: [{ id: "x", name: "y", kind: "column" }] },
     { ...CERTIFIED, row_count: -1 },
     { ...CERTIFIED, result: { ...RESULT, rows: [["Engineering"]] } },
-    { ...CERTIFIED, result: { ...RESULT, rows: [["Engineering", { n: 1 }]] } },
-    { ...CERTIFIED, result: { ...RESULT, rows: Array.from({ length: 51 }, () => ["a", 1]) } },
+    { ...CERTIFIED, result: { ...RESULT, rows: [["Engineering", "Lyon", { n: 1 }]] } },
+    { ...CERTIFIED, result: { ...RESULT, rows: Array.from({ length: 51 }, () => ["a", "b", 1]) } },
     { ...CERTIFIED, result: { ...RESULT, columns: [{ name: "x", type: "html", masked: false }] } },
     { ...CERTIFIED, result: { ...RESULT, truncated: "no" } },
   ])("refuses a malformed citation", (bad) => {
