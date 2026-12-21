@@ -11,7 +11,12 @@ export function ResultTable({ result, label }: Readonly<{ result: DataResult; la
   const shown = result.rows.length;
   return (
     <div className="space-y-1">
-      <div className="max-h-64 overflow-auto rounded-sm border">
+      {/* Focusable, so the rows can be scrolled from the keyboard. */}
+      <section
+        aria-label={label}
+        tabIndex={0}
+        className="max-h-64 overflow-auto rounded-sm border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
         <table className="w-full border-collapse text-left tabular-nums">
           <caption className="sr-only">{label}</caption>
           <thead className="sticky top-0 bg-muted">
@@ -40,7 +45,7 @@ export function ResultTable({ result, label }: Readonly<{ result: DataResult; la
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
       {result.truncated && (
         <p className="text-muted-foreground">
           First {shown} {shown === 1 ? "row" : "rows"}: the result was cut to fit.
