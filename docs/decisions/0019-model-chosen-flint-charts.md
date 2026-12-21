@@ -147,6 +147,8 @@ Evidence:
      injected element or `javascript:` link.
    - The chart sits in a `role="img"` wrapper, as in ADR 0018. The Chart/Table switch and the
      table stay. Legend-click and keyboard behaviour get an axe pass.
+   - Text cells are passed through `displaySafe` before Flint mounts them, so bidirectional
+     and invisible characters cannot reorder or hide a label (browser gate finding 1).
    - Size budget: the Flint chunk is lazy and must stay under 700 KB gzipped. ADR 0018's Vega
      chunk is dropped if Flint carries its own Vega, so the two are not both shipped.
 6. **Not built.**
@@ -207,7 +209,9 @@ Evidence:
 
 Each pull request is under 400 lines of code and tests, on `claude/chart-poc`.
 
-1. **Browser gate first.**
+1. **Browser gate first.** Done on 2026-12-21: it passed
+   ([record](../research/data-analytics/FLINT_BROWSER_GATE.md)). The bundled runtime measured
+   about 750 KB gzipped, over the 700 KB budget in decision 5; the owner decides the budget.
    - Mount a hand-written Flint chart with hostile labels under the deployed headers, using
      the runtime from decision 5.
    - Prove there are no injected styles, the tooltips are escaped, axe is clean, and the chunk
