@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { parseGrounding, type DataCitation } from "@/lib/stream";
+import { parseGrounding, type DataCitation, type DataResult } from "@/lib/stream";
 import { accessibilityViolations } from "@/test/axe";
 
 import { DataCards } from "./DataCards";
@@ -17,6 +17,19 @@ const CERTIFIED: DataCitation = {
   verified_query: false,
   executed_as: "acme_analyst",
   row_count: 1,
+  truncated: false,
+  result: null,
+};
+const RESULT: DataResult = {
+  columns: [
+    { name: "department", type: "string", masked: false },
+    { name: "headcount", type: "number", masked: false },
+  ],
+  rows: [
+    ["Engineering", 42],
+    ["Sales", 17.5],
+    [null, 3],
+  ],
   truncated: false,
 };
 const EXPLORATORY: DataCitation = {
@@ -73,6 +86,49 @@ describe("data cards under an answer (DG-02.05)", () => {
     expect(screen.getByText("1 number in this answer is not in the data it cites.")).toBeVisible();
   });
 
+  it("shows the cited rows as a table only when asked, numbers as returned", async () => {
+    const { container } = render(
+      <DataCards citations={[{ ...CERTIFIED, result: RESULT }]} numbersUnmatched={null} />,
+    );
+    expect(screen.queryByRole("table")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Rows" }));
+    const table = screen.getByRole("table", { name: "Rows of this result" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["department", "headcount"]);
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .map((r) => r.textContent),
+    ).toEqual(["departmentheadcount", "Engineering42", "Sales17.5", "—3"]);
+    expect(screen.queryByText(/cut to fit/)).toBeNull();
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
+  it("shows cells and column names holding markup as text, and says when rows were cut", async () => {
+    const markup = "<img src=x onerror=alert(1)>";
+    const result: DataResult = {
+      columns: [{ name: markup, type: "string", masked: false }],
+      rows: [[markup], ["\u202Etxt.exe"]],
+      truncated: true,
+    };
+    const { container } = render(
+      <DataCards citations={[{ ...CERTIFIED, result }]} numbersUnmatched={null} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Rows" }));
+    expect(screen.getAllByText(markup)).toHaveLength(2);
+    expect(screen.getByText("[U+202E]txt.exe")).toBeInTheDocument();
+    expect(screen.getByText("First 2 rows: the result was cut to fit.")).toBeVisible();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("offers no rows for a citation without a result", () => {
+    render(<DataCards citations={[CERTIFIED]} numbersUnmatched={null} />);
+    expect(screen.queryByRole("button", { name: "Rows" })).toBeNull();
+  });
+
   it("shows nothing for an answer without data citations", () => {
     const { container } = render(<DataCards citations={[]} numbersUnmatched={null} />);
     expect(container).toBeEmptyDOMElement();
@@ -91,11 +147,24 @@ describe("data citation fields of a final payload", () => {
     expect([parsed.dataCitations, parsed.numbersUnmatched]).toEqual([[CERTIFIED], 2]);
   });
 
+  it("keeps a citation's result, and reads a missing one as none", () => {
+    const withRows = { ...CERTIFIED, result: RESULT };
+    const older: Record<string, unknown> = { ...CERTIFIED };
+    delete older.result;
+    const parsed = parseGrounding({ ...payload, data_citations: [withRows, older] });
+    expect(parsed.dataCitations.map((c) => c.result)).toEqual([RESULT, null]);
+  });
+
   it.each([
     { ...CERTIFIED, trust: "trusted" },
     { ...CERTIFIED, sql: 1 },
     { ...CERTIFIED, terms: [{ id: "x", name: "y", kind: "column" }] },
     { ...CERTIFIED, row_count: -1 },
+    { ...CERTIFIED, result: { ...RESULT, rows: [["Engineering"]] } },
+    { ...CERTIFIED, result: { ...RESULT, rows: [["Engineering", { n: 1 }]] } },
+    { ...CERTIFIED, result: { ...RESULT, rows: Array.from({ length: 51 }, () => ["a", 1]) } },
+    { ...CERTIFIED, result: { ...RESULT, columns: [{ name: "x", type: "html", masked: false }] } },
+    { ...CERTIFIED, result: { ...RESULT, truncated: "no" } },
   ])("refuses a malformed citation", (bad) => {
     expect(() => parseGrounding({ ...payload, data_citations: [bad] })).toThrow(TypeError);
   });

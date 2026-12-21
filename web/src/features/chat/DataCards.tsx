@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import type { DataCitation } from "@/lib/stream";
 
 import { displaySafe } from "./displaySafe";
+import { ResultTable } from "./ResultTable";
 
 /**
  * How each number of an answer was made (DG-02.05): one card per data citation the server
@@ -41,6 +42,7 @@ export function DataCards({
 
 function DataCard({ citation }: Readonly<{ citation: DataCitation }>) {
   const [open, setOpen] = useState(false);
+  const [rowsOpen, setRowsOpen] = useState(false);
   const certified = citation.trust === "certified";
   const names = citation.terms.map((term) => displaySafe(term.name));
   const rows = `${String(citation.row_count)} ${citation.row_count === 1 ? "row" : "rows"}`;
@@ -64,22 +66,48 @@ function DataCard({ citation }: Readonly<{ citation: DataCitation }>) {
         <dt>Result</dt>
         <dd>{citation.truncated ? `${rows}, truncated` : rows}</dd>
       </dl>
-      <button
-        type="button"
-        aria-expanded={open}
-        className="flex cursor-pointer items-center gap-1 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        onClick={() => {
+      {citation.result && citation.result.rows.length > 0 && (
+        <>
+          <Toggle
+            open={rowsOpen}
+            label="Rows"
+            onToggle={() => {
+              setRowsOpen(!rowsOpen);
+            }}
+          />
+          {rowsOpen && <ResultTable result={citation.result} label="Rows of this result" />}
+        </>
+      )}
+      <Toggle
+        open={open}
+        label="SQL"
+        onToggle={() => {
           setOpen(!open);
         }}
-      >
-        <ChevronRight aria-hidden="true" className={open ? "size-3.5 rotate-90" : "size-3.5"} />
-        SQL
-      </button>
+      />
       {open && (
         <pre className="overflow-x-auto rounded-sm bg-muted p-2 font-mono whitespace-pre-wrap">
           <code>{displaySafe(citation.sql)}</code>
         </pre>
       )}
     </section>
+  );
+}
+
+function Toggle({
+  open,
+  label,
+  onToggle,
+}: Readonly<{ open: boolean; label: string; onToggle: () => void }>) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      className="flex cursor-pointer items-center gap-1 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      onClick={onToggle}
+    >
+      <ChevronRight aria-hidden="true" className={open ? "size-3.5 rotate-90" : "size-3.5"} />
+      {label}
+    </button>
   );
 }

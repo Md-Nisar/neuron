@@ -170,9 +170,10 @@ Three pull requests, each under 400 lines of code and tests, from `claude/chart-
      - masked columns are flagged;
      - a refused or uncited result carries nothing.
 2. **Web, no chart library yet.**
-   - The result table and the Chart and Table switch on the data card.
+   - The result table on the data card, behind a "Rows" toggle like the SQL one.
    - The chart rules as a pure function, with a test for each shape.
 3. **Web, chart.**
+   - The Chart and Table switch, shown when the rules choose a chart.
    - The lazy Vega renderer.
    - A Playwright test under the deployed headers that fails on any CSP violation.
    - The hostile-payload set, axe on both views, and the chunk-size check.
