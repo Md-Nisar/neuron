@@ -69,7 +69,12 @@ Diagnosis, from the refused arguments:
 3. **Gateway column names.** In take 2 the gateway returned `column_0`, `column_1`: it renames
    result columns that are neither schema columns nor semantic terms (by design,
    `data_gateway/envelope.py`). The model then charted those names, which is correct but
-   unreadable. Take 3's queries kept readable aliases. Not changed here.
+   unreadable. Take 3's queries kept readable aliases. Fixed after the run: the alias is still
+   never shown, but such a column is now named by what it reads, from registry column names and
+   function names only (`validator.labels`). Take 2's `d.name AS department` and
+   `COUNT(e.employee_id) AS resignations` now come back as `name` and `count_employee_id`.
+   A computed expression other than one aggregate of one column (`COUNT(*) + 1`,
+   `COUNT(...) FILTER (...)`) still becomes `column_<n>`.
 4. **Q3's gateway error** (takes 1 and 2) logged no detail and did not recur in take 3. Not
    diagnosed.
 
@@ -89,5 +94,5 @@ sample: revisit if a broader run shows wrong chart types or fields.
 
 - Other models, other sources, and chart types beyond bar charts.
 - Click-highlight was not exercised in the recorded run; the Playwright test in step 4 covers it.
-- The gateway's `column_N` names reaching a chart's axis labels when a query uses computed
-  aliases.
+- The column name fix (point 3) was checked on the recorded statements and in tests, not in a
+  new run with the model.
