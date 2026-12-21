@@ -75,8 +75,25 @@ Diagnosis, from the refused arguments:
    `COUNT(e.employee_id) AS resignations` now come back as `name` and `count_employee_id`.
    A computed expression other than one aggregate of one column (`COUNT(*) + 1`,
    `COUNT(...) FILTER (...)`) still becomes `column_<n>`.
-4. **Q3's gateway error** (takes 1 and 2) logged no detail and did not recur in take 3. Not
-   diagnosed.
+4. **Q3's gateway error** (takes 1 and 2) logged no detail and did not recur in take 3. Its
+   audit record shows `internal` with no statement and no tables, so the engine step failed,
+   before any SQL was checked. A failed model call logs `data_gateway_engine_failed`, and none
+   was logged, so the likeliest cause is an engine reply that `parse` could not read: that path
+   answered `internal` and logged nothing. It did not recur in a later attempt to reproduce it
+   (three agent runs and eight direct engine calls on the same model, all correct). Fixed after
+   the run, so a next occurrence can be told apart: an unreadable reply now logs
+   `data_gateway_engine_unreadable` (why, its length, whether a thought was left open) and a
+   reply the model did not end itself logs `data_gateway_engine_reply_ended` (`length` when cut
+   at the token limit). Neither logs the reply's text, which can echo the question or values.
+
+## Take 4, on the fixes above
+
+Run on 2026-12-21 after the column name and logging fixes, same frozen questions, model and
+headers. All three answers matched take 3: both charts drawn by Flint (Q2 with
+click-highlight), 310 for Q3 with no chart, no CSP reports. The gateway logged no unreadable
+reply; one `ask` call asked to clarify a term and the agent went on. Both charts used certified
+term names (`department_name`, `voluntary_leaver_count`, `average_engagement`), so the new
+column names were not needed in this take.
 
 ## Is `chart_guide` needed?
 
