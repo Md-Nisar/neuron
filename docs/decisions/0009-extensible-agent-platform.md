@@ -182,6 +182,13 @@ embeddings, no background jobs. Anything beyond it needs a new requirement and A
   into code or behaviour we did not review.
 - Prompt-injected memory: better recall, larger poisoning surface; deferred.
 
+## Proposed amendment: a Neuron-run Flint server (ADR 0019)
+
+[ADR 0019](0019-model-chosen-flint-charts.md) (Proposed 2026-12-21) would add one exception to
+the approval-after-untrusted-data rule below: Neuron's own `make_chart` tool calling the
+Flint sidecar it runs. Those calls are not model-facing MCP tools, carry only cited rows the
+model already saw, and stay on Neuron's network. Every other rule in decision 5 still applies.
+
 ## Amendment: the `mcp` SDK instead of `langchain.mcp` (issue #239)
 
 Decision 5 named `langchain.mcp` (`MCPAdapter`). Reading it before use showed it works against
