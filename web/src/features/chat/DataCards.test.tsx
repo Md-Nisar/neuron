@@ -48,8 +48,8 @@ describe("data cards under an answer (DG-02.05)", () => {
     const { container } = render(
       <DataCards citations={[CERTIFIED, EXPLORATORY]} numbersUnmatched={0} />,
     );
-    const certified = screen.getByRole("region", { name: "Certified data" });
-    const exploratory = screen.getByRole("region", { name: "Exploratory data" });
+    const certified = screen.getByRole("region", { name: "Certified data, 1 of 2" });
+    const exploratory = screen.getByRole("region", { name: "Exploratory data, 2 of 2" });
     expect(within(certified).getByText("Certified")).toBeInTheDocument();
     expect(within(certified).getByText("Complaint count")).toBeInTheDocument();
     expect(within(certified).getByText("acme_analyst")).toBeInTheDocument();

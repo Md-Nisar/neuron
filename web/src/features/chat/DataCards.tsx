@@ -26,7 +26,7 @@ export function DataCards({
         {citations.map((citation, index) => (
           // The server keeps each id once; the position keeps keys unique regardless.
           <li key={`${String(index)}:${citation.query_id}`}>
-            <DataCard citation={citation} />
+            <DataCard citation={citation} position={index + 1} count={citations.length} />
           </li>
         ))}
       </ul>
@@ -42,17 +42,21 @@ export function DataCards({
   );
 }
 
-function DataCard({ citation }: Readonly<{ citation: DataCitation }>) {
+function DataCard({
+  citation,
+  position,
+  count,
+}: Readonly<{ citation: DataCitation; position: number; count: number }>) {
   const [open, setOpen] = useState(false);
   const [rowsOpen, setRowsOpen] = useState(false);
   const certified = citation.trust === "certified";
   const names = citation.terms.map((term) => displaySafe(term.name));
   const rows = `${String(citation.row_count)} ${citation.row_count === 1 ? "row" : "rows"}`;
+  // Cards of one trust level would share a name; their position tells them apart.
+  const name = certified ? "Certified data" : "Exploratory data";
+  const label = count > 1 ? `${name}, ${String(position)} of ${String(count)}` : name;
   return (
-    <section
-      aria-label={certified ? "Certified data" : "Exploratory data"}
-      className="space-y-1.5 rounded-md border p-3 text-xs"
-    >
+    <section aria-label={label} className="space-y-1.5 rounded-md border p-3 text-xs">
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant={certified ? "default" : "outline"} className="font-normal">
           {certified ? <ShieldCheck aria-hidden="true" /> : <Database aria-hidden="true" />}
