@@ -316,6 +316,7 @@ def test_a_long_thought_does_not_hide_the_decision_after_it() -> None:
     [
         ("Sorry, salaries in Engineering are private.", "no_decision", False),
         ('<think>salaries in Engineering are {"action"', "no_decision", True),
+        ("<think>a</think><think>salaries in Engineering", "no_decision", True),
         ('{"action": "drop", "sql": "salaries in Engineering"}', "unknown_action", False),
     ],
 )

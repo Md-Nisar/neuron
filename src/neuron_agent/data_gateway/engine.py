@@ -240,7 +240,7 @@ def _unreadable(text: str, why: str) -> Refusal:
         "data_gateway_engine_unreadable",
         why=why,
         chars=len(text),
-        unclosed_thinking="<think>" in text and "</think>" not in text,
+        unclosed_thinking=text.rfind("<think>") > text.rfind("</think>"),
     )
     return Refusal(ReasonCode.INTERNAL)
 
@@ -508,7 +508,9 @@ class OpenAICompatible:
         if finish is not None and finish != "stop":  # `length`: cut at max_tokens
             log.warning(
                 "data_gateway_engine_reply_ended",
-                finish_reason=finish if finish in _FINISH_REASONS else "other",
+                finish_reason=finish
+                if isinstance(finish, str) and finish in _FINISH_REASONS
+                else "other",
             )
         content = choice["message"]["content"]
         if content is None:

@@ -32,7 +32,7 @@ def _error(kind: type[openai.APIStatusError], code: int) -> openai.APIStatusErro
 class _Reply:
     """A reply as the streaming-response context gives it: its JSON body, read in pieces."""
 
-    def __init__(self, text: str, finish: str | None = None) -> None:
+    def __init__(self, text: str, finish: Any = None) -> None:
         choice: dict[str, Any] = {"message": {"content": text}}
         if finish is not None:
             choice["finish_reason"] = finish
@@ -377,9 +377,9 @@ def test_a_reply_whose_content_is_not_text_fails() -> None:
 
 @pytest.mark.parametrize(
     ("finish", "logged"),
-    [("stop", None), ("length", "length"), ("a provider's own words", "other")],
+    [("stop", None), ("length", "length"), ("a provider's own words", "other"), ([], "other")],
 )
-def test_a_reply_that_did_not_end_by_itself_is_logged(finish: str, logged: str | None) -> None:
+def test_a_reply_that_did_not_end_by_itself_is_logged(finish: Any, logged: str | None) -> None:
     engine, _, _ = _engine([_Reply('{"action": "sql", "sql": "SELECT salary', finish)])
 
     with structlog.testing.capture_logs() as logs:
