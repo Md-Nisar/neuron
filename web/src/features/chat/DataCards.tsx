@@ -52,6 +52,8 @@ function DataCard({
   const certified = citation.trust === "certified";
   const names = citation.terms.map((term) => displaySafe(term.name));
   const rows = `${String(citation.row_count)} ${citation.row_count === 1 ? "row" : "rows"}`;
+  const charted =
+    citation.result !== null && (citation.chart !== null || chooseChart(citation.result) !== null);
   // Cards of one trust level would share a name; their position tells them apart.
   const name = certified ? "Certified data" : "Exploratory data";
   const label = count > 1 ? `${name}, ${String(position)} of ${String(count)}` : name;
@@ -72,23 +74,19 @@ function DataCard({
         <dt>Result</dt>
         <dd>{citation.truncated ? `${rows}, truncated` : rows}</dd>
       </dl>
-      {citation.result && chooseChart(citation.result) !== null && (
-        <ResultView result={citation.result} />
+      {citation.result && charted && <ResultView result={citation.result} chart={citation.chart} />}
+      {citation.result && citation.result.rows.length > 0 && !charted && (
+        <>
+          <Toggle
+            open={rowsOpen}
+            label="Rows"
+            onToggle={() => {
+              setRowsOpen(!rowsOpen);
+            }}
+          />
+          {rowsOpen && <ResultTable result={citation.result} label="Rows of this result" />}
+        </>
       )}
-      {citation.result &&
-        citation.result.rows.length > 0 &&
-        chooseChart(citation.result) === null && (
-          <>
-            <Toggle
-              open={rowsOpen}
-              label="Rows"
-              onToggle={() => {
-                setRowsOpen(!rowsOpen);
-              }}
-            />
-            {rowsOpen && <ResultTable result={citation.result} label="Rows of this result" />}
-          </>
-        )}
       <Toggle
         open={open}
         label="SQL"

@@ -19,6 +19,7 @@ const CERTIFIED: DataCitation = {
   row_count: 1,
   truncated: false,
   result: null,
+  chart: null,
 };
 // Two text columns: the rules draw no chart, so the card offers the table alone.
 const RESULT: DataResult = {

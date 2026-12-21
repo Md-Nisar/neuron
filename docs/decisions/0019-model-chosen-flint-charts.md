@@ -252,6 +252,35 @@ Each pull request is under 400 lines of code and tests, on `claude/chart-poc`.
 4. **Web.**
    - Draw the stored chart with Flint, falling back to the rule chart and then the table.
    - Hostile-payload Playwright set.
+   - Done on 2026-12-21 (`web/src/features/chat/flintChart.ts`, `ResultView.tsx`).
+     - The browser checks the stored chart against decision 4's rules again
+       (`web/src/lib/stream/flintChart.ts`) and drops a chart that fails, not the citation.
+     - Columns go to Flint under fixed field names (`f0`, `f1`, ...), with each column's own name
+       as its display name, so a column named `a.b` is never a field path. Masked columns are left
+       out and every text goes through `displaySafe`.
+     - Flint carries the same Vega 6.4.3 as ADR 0018's renderer, so the two share one Vega
+       chunk, which the rule chart still uses. Drawing a Flint chart loads about 740 KB gzipped:
+       Flint's runtime, its interactive chunk and that Vega chunk. Map topologies stay in their
+       own chunks and never load, since maps are refused.
+     - The chart sits hidden from assistive technology in the `role="img"` wrapper, with the
+       table as its text alternative, as decision 5 says. Flint makes its container a tab stop
+       so Escape can clear a selection, so the renderer takes it out of the tab order after
+       mounting, and keyboard targeting is off. Keyboard users read the table.
+     - `context-menu` is refused by the server and the browser: it lists host actions, and the
+       app has none.
+     - Security review: no high findings. Fixed: `null` display names or semantic types now
+       refused in the browser as on the server; `sortBy` naming a column is mapped to the fixed
+       field names like `field`; keys a JavaScript object already has (`__proto__`,
+       `constructor`, ...) and numbers beyond ±1,000,000 are refused on both sides; focusable
+       elements Flint adds after mounting are kept out of the tab order. Not done: channel names
+       are not allow-listed against Flint's catalogue, and a chart the browser drops is not
+       counted anywhere.
+     - The Playwright test draws a bar chart over hostile rows under the deployed headers. It
+       checks the escaped tooltip, click-highlight, a masked column left out, no `<style>`
+       element, no CSP report, no injected element and no axe violation. A chart the browser
+       refuses keeps the rule chart.
+     - Not yet seen: a chart from a real model. With Flint's `inspect` preset no hover tooltip
+       appeared in a trial run; what that preset shows instead was not checked.
 5. **Recorded local run** on the HR demo source, with a model on the NVIDIA free tier. Three
    questions: one where the model picks a chart, one where it adds an interaction, and one
    table-only.

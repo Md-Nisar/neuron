@@ -1,23 +1,58 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { DataResult } from "@/lib/stream";
+import type { DataResult, FlintChart } from "@/lib/stream";
 
 import { chooseChart, type ChartChoice } from "./chartRule";
 import { displaySafe } from "./displaySafe";
 import { ResultTable } from "./ResultTable";
 
+type Draw = (element: HTMLElement) => Promise<() => void>;
+
 /**
- * A cited result the rules can chart (ADR 0018 decisions 3 and 5): the chart, with a switch to
- * the table it is drawn from. Vega is loaded only here, the first time a chart is drawn. If it
- * cannot be drawn, the table is shown instead.
+ * A cited result as a chart, with a switch to the table it is drawn from. The model's Flint chart
+ * is drawn first (ADR 0019); if there is none, or it cannot be drawn, the rule chart (ADR 0018
+ * decisions 3 and 5); if neither, the table. Each renderer is loaded only when it draws.
  */
-export function ResultView({ result }: Readonly<{ result: DataResult }>) {
+export function ResultView({
+  result,
+  chart = null,
+}: Readonly<{ result: DataResult; chart?: FlintChart | null }>) {
   const choice = useMemo(() => chooseChart(result), [result]);
   const [view, setView] = useState<"chart" | "table">("chart");
-  const [failed, setFailed] = useState(false);
-  if (choice === null) return null;
-  const label = chartLabel(choice, result.rows.length);
-  const showChart = view === "chart" && !failed;
+  const [flintFailed, setFlintFailed] = useState(false);
+  const [ruleFailed, setRuleFailed] = useState(false);
+  const failFlint = useCallback(() => {
+    setFlintFailed(true);
+  }, []);
+  const failRule = useCallback(() => {
+    setRuleFailed(true);
+  }, []);
+  const drawFlint = useCallback<Draw>(
+    async (element) => {
+      if (chart === null) throw new Error("no chart");
+      const { drawFlintChart } = await import("./flintChart");
+      return drawFlintChart(element, chart, result);
+    },
+    [chart, result],
+  );
+  const drawRule = useCallback<Draw>(
+    async (element) => {
+      if (choice === null) throw new Error("no chart");
+      const { drawChart } = await import("./vegaChart");
+      return drawChart(element, choice, result, chartLabel(choice, result.rows.length));
+    },
+    [choice, result],
+  );
+  if (chart === null && choice === null) return null;
+  const use =
+    chart !== null && !flintFailed ? "flint" : choice !== null && !ruleFailed ? "rule" : null;
+  const label =
+    use === "flint" && chart !== null
+      ? flintLabel(chart, result.rows.length)
+      : choice !== null
+        ? chartLabel(choice, result.rows.length)
+        : "Rows of this result";
+  const showChart = view === "chart" && use !== null;
   return (
     <div className="space-y-1.5">
       <div role="group" aria-label="Show the result as" className="flex gap-1">
@@ -35,17 +70,15 @@ export function ResultView({ result }: Readonly<{ result: DataResult }>) {
           </button>
         ))}
       </div>
-      {failed && view === "chart" && (
+      {use === null && view === "chart" && (
         <p className="text-muted-foreground">The chart could not be drawn; here are the rows.</p>
       )}
       {showChart ? (
         <Chart
-          choice={choice}
-          result={result}
+          key={use}
+          draw={use === "flint" ? drawFlint : drawRule}
           label={label}
-          onFail={() => {
-            setFailed(true);
-          }}
+          onFail={use === "flint" ? failFlint : failRule}
         />
       ) : (
         <ResultTable result={result} label={label} />
@@ -59,6 +92,13 @@ export function ResultView({ result }: Readonly<{ result: DataResult }>) {
   );
 }
 
+/** The model's chart named by its type and title, both shown safe. */
+function flintLabel(chart: FlintChart, rows: number): string {
+  const { chartType, title } = chart.chart_spec;
+  const named = title ? `${chartType}: ${displaySafe(title)}` : chartType;
+  return `${named}, ${String(rows)} rows`;
+}
+
 function chartLabel(choice: ChartChoice, rows: number): string {
   const ys = (choice.kind === "line" ? choice.y : [choice.y]).map(displaySafe).join(", ");
   const kind = choice.kind === "line" ? "Line chart" : "Bar chart";
@@ -66,23 +106,19 @@ function chartLabel(choice: ChartChoice, rows: number): string {
 }
 
 function Chart({
-  choice,
-  result,
+  draw,
   label,
   onFail,
-}: Readonly<{ choice: ChartChoice; result: DataResult; label: string; onFail: () => void }>) {
+}: Readonly<{ draw: Draw; label: string; onFail: () => void }>) {
   const element = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState(false);
   useEffect(() => {
     let live = true;
     let remove: (() => void) | undefined;
-    import("./vegaChart")
-      .then(({ drawChart }) => {
-        if (!live || element.current === null) return undefined;
-        return drawChart(element.current, choice, result, label);
-      })
+    const target = element.current;
+    if (target === null) return undefined;
+    draw(target)
       .then((done) => {
-        if (done === undefined) return;
         if (live) {
           remove = done;
           setDrawn(true);
@@ -97,12 +133,12 @@ function Chart({
       live = false;
       remove?.();
     };
-  }, [choice, result, label, onFail]);
+  }, [draw, onFail]);
   return (
     <div>
       {!drawn && <p className="text-muted-foreground">Drawing the chart…</p>}
-      {/* Vega sets its container's own role and label, so the name goes on a wrapper and the
-          drawing is hidden from assistive technology; the table is its text alternative. */}
+      {/* The renderer sets its container's own role and label, so the name goes on a wrapper and
+          the drawing is hidden from assistive technology; the table is its text alternative. */}
       <div role="img" aria-label={label}>
         <div ref={element} aria-hidden="true" className="w-full" />
       </div>

@@ -83,6 +83,14 @@ def test_a_chart_on_the_results_columns_passes() -> None:
         ({**CHART, "semantic_types": ["x"]}, "must map column names"),
         ({**CHART, "theme_spec": {"extends": "nyt"}}, "theme_spec must be one of"),
         ({**CHART, "interaction_spec": {"interactions": [{"type": "x"}]}}, "interaction_spec"),
+        (_spec(encodings={"__proto__": "region"}), "object property names"),
+        (_spec(chartProperties={"toString": 1}), "object property names"),
+        (_spec(chartProperties={"facetColumns": 1e9}), "limited to 1,000,000"),
+        # The host-action menu: the web app has no actions to list.
+        (
+            {**CHART, "interaction_spec": {"interactions": [{"type": "context-menu"}]}},
+            "interaction_spec",
+        ),
         ({**CHART, "interaction_spec": {"interactions": [{"type": "select"}] * 6}}, "at most"),
         ({**CHART, "interaction_spec": [1]}, "interaction_spec"),
         (_spec(title="Totals \u202eby region"), "invisible"),

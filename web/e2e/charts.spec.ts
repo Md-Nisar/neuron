@@ -37,6 +37,10 @@ const MARKUP = `<img src=x onerror="document.title='ran'">`;
 // Category labels are database text: markup, a script URL, a right-to-left override, a long cell.
 const LABELS = [MARKUP, "javascript:alert(1)", "\u202Etxt.exe", "x".repeat(256)];
 const CHUNK_LIMIT = 300 * 1024; // ADR 0018 decision 4, gzipped
+const FLINT_LIMIT = 800 * 1024; // ADR 0019 decision 5, gzipped, with the Vega chunk it shares
+// The model's chart text passed the server's checks (no markup or links), but can still hold
+// quotes, ampersands and entity-like text; the rows it is drawn over are hostile database text.
+const TITLE = `Headcount "])+alert(1)+([" &amp; co`;
 
 function citation(id: string, result: Record<string, unknown>): Record<string, unknown> {
   const rows = (result["rows"] as unknown[]).length;
@@ -65,6 +69,28 @@ const BARS = citation("a", {
   rows: LABELS.map((label, i) => [label, 10 + i]),
   truncated: false,
 });
+// A chart the browser refuses (a map type) is dropped: this result keeps the rule chart.
+BARS["chart"] = { chart_spec: { chartType: "Choropleth", encodings: { x: MARKUP } } };
+// Column names that would be a Vega expression or a field path if they reached Vega as fields.
+const DEPT = "x'] + alert(1) + datum['";
+const FLINT = citation("c", {
+  columns: [
+    { name: DEPT, type: "string", masked: false },
+    { name: "a.b", type: "number", masked: false },
+    { name: "salary", type: "number", masked: true },
+  ],
+  rows: LABELS.map((label, i) => [label, 10 + i, "***"]),
+  truncated: false,
+});
+FLINT["chart"] = {
+  chart_spec: {
+    chartType: "Bar Chart",
+    title: TITLE,
+    encodings: { x: { field: DEPT, sortBy: "a.b" }, y: { field: "a.b" } },
+  },
+  field_display_names: { "a.b": "Head &lt;count&gt;" },
+  interaction_spec: { interactions: [{ type: "click-highlight" }] },
+};
 // Both cards are exploratory: their regions are told apart by position.
 const LINES = citation("b", {
   columns: [
@@ -111,7 +137,7 @@ async function setUp(page: Page): Promise<string[]> {
     answer: "Headcount by department, and hires and leavers by month.",
     citation_schema_version: 1,
     grounded: true,
-    data_citations: [BARS, LINES],
+    data_citations: [BARS, LINES, FLINT],
     numbers_checked: 0,
     numbers_unmatched: 0,
   };
@@ -158,7 +184,7 @@ test("a data answer is charted under the deployed CSP", { tag: ["@data"] }, asyn
   await expect(page.locator(`[title*="headcount: 10"]`)).toHaveCount(1);
   expect(await page.locator(`[title*="headcount: 10"]`).getAttribute("title")).toContain(MARKUP);
 
-  const card = page.getByRole("region", { name: "Exploratory data, 1 of 2" });
+  const card = page.getByRole("region", { name: "Exploratory data, 1 of 3" });
   await card.getByRole("button", { name: "Table" }).click();
   await expect(card.getByRole("table")).toBeVisible();
   await expect(card.getByRole("cell", { name: "javascript:alert(1)" })).toBeVisible();
@@ -168,6 +194,84 @@ test("a data answer is charted under the deployed CSP", { tag: ["@data"] }, asyn
   expect(await page.title()).not.toBe("ran");
   expect(await violations(page)).toEqual([]);
   expect(blocked).toEqual([]);
+});
+
+test(
+  "the model's chart is drawn by Flint under the deployed CSP",
+  {
+    tag: ["@data"],
+  },
+  async ({ page }) => {
+    const blocked = await setUp(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.locator("#username").fill(`flint${Date.now().toString(36)}`);
+    await page.locator("#login").click();
+    await page.getByRole("textbox").fill("Headcount by department?");
+    await page.getByRole("button", { name: "Send" }).click();
+
+    const chart = page.getByRole("img", {
+      name: `Bar Chart: ${TITLE}, ${String(LABELS.length)} rows`,
+    });
+    await expect(chart).toBeVisible();
+    const bars = chart.locator('path[aria-roledescription="bar"]');
+    await expect(bars).toHaveCount(LABELS.length);
+    // Database text is drawn as SVG text, made safe: the override is shown, not obeyed.
+    await expect(chart.locator("text", { hasText: "[U+202E]txt.exe" })).toHaveCount(1);
+    await expect(chart.locator("text", { hasText: TITLE })).toHaveCount(1);
+    // The masked column never reaches the chart.
+    expect(await chart.innerHTML()).not.toContain("***");
+
+    // Flint's tooltip is HTML: the hostile label is escaped in it.
+    await bars.first().scrollIntoViewIfNeeded();
+    const box = await bars.first().boundingBox();
+    expect(box).not.toBeNull();
+    if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const tooltip = page.locator("#vg-tooltip-element");
+    await expect(tooltip).toHaveClass(/visible/);
+    expect(await tooltip.innerHTML()).toContain("&lt;img");
+    await expect(tooltip.locator("img")).toHaveCount(0);
+    // Click-highlight dims the other bars.
+    if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(bars.nth(1)).toHaveAttribute("opacity", /^0\.[0-4]/);
+    // The chart is hidden from assistive technology: nothing in it is a tab stop, even after use.
+    expect(
+      await chart.evaluate(
+        (node) =>
+          [...node.querySelectorAll<HTMLElement>("*")].filter((e) => e.tabIndex >= 0).length,
+      ),
+    ).toBe(0);
+
+    const card = page.getByRole("region", { name: "Exploratory data, 3 of 3" });
+    await card.getByRole("button", { name: "Table" }).click();
+    await expect(card.getByRole("cell", { name: "javascript:alert(1)" })).toBeVisible();
+    await card.getByRole("button", { name: "Chart" }).click();
+    await expect(card.locator('path[aria-roledescription="bar"]')).toHaveCount(LABELS.length);
+
+    // Flint found its styles under the ids it checks and injected none.
+    expect(await page.locator("style").count()).toBe(0);
+    await expect(page.locator('img[src="x"]')).toHaveCount(0);
+    await expect(page.locator("a[href^='javascript:']")).toHaveCount(0);
+    expect(await page.title()).not.toBe("ran");
+    expect(await violations(page)).toEqual([]);
+    expect(blocked).toEqual([]);
+  },
+);
+
+test("Flint is lazy and within its size budget with the Vega chunk", () => {
+  const dist = new URL("../dist/", import.meta.url);
+  const assets = new URL("assets/", dist);
+  const loaded = readdirSync(assets).filter((name) =>
+    /^(flintChart|interactive|vega)-.*\.js$/.test(name),
+  );
+  expect(loaded).toHaveLength(3);
+  const page = readFileSync(new URL("index.html", dist), "utf8");
+  for (const chunk of loaded) expect(page).not.toContain(chunk);
+  const size = loaded.reduce(
+    (sum, c) => sum + gzipSync(readFileSync(new URL(c, assets))).length,
+    0,
+  );
+  expect(size).toBeLessThan(FLINT_LIMIT);
 });
 
 test("Vega is a lazy chunk within its size budget", () => {

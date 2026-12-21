@@ -53,13 +53,14 @@ CHART_TYPES = frozenset(
         "Waterfall Chart",
     }
 )  # fmt: skip
+# Less `context-menu`: it lists host actions, and the web app has none to offer.
 PRESETS = frozenset(
     {
         "click-highlight", "axis-highlight", "click-group-focus", "hover-group-focus",
         "click-annotate", "select", "lasso-select", "brush-x", "brush-y", "brush-angle",
         "brush-zoom", "linked-brush", "legend-toggle", "context-activate", "long-press",
         "double-activate", "inspect", "inspect-index", "navigate", "drag-reorder",
-        "accessible-navigation", "filter-controls", "context-menu",
+        "accessible-navigation", "filter-controls",
     }
 )  # fmt: skip
 THEMES = frozenset(
@@ -82,6 +83,15 @@ _DATA_KEYS = frozenset({"data", "values", "url", "href", "src", "format", "file"
 # Text that could be read as markup or a link by whatever draws the chart.
 _UNSAFE_TEXT = re.compile(r"[<>]|(?:javascript|vbscript|data)\s*:", re.IGNORECASE)
 _MAX_DEPTH = 6
+_MAX_NUMBER = 1e6  # a chart's numbers are sizes and counts, never this large
+# Keys a JavaScript object already has: in the browser they reach a prototype, not a value.
+_INHERITED = frozenset(
+    {
+        "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__",
+        "__lookupSetter__", "constructor", "hasOwnProperty", "isPrototypeOf",
+        "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+    }
+)  # fmt: skip
 
 _NO_RESULT = (
     "Error: that query_id is not a result returned in this conversation turn. Chart only a "
@@ -151,6 +161,8 @@ def _walk(value: Any, depth: int) -> str | None:
         for key, item in value.items():
             if not isinstance(key, str) or key.lower() in _DATA_KEYS:
                 return "the chart may not hold data, links or files: Neuron supplies the rows"
+            if key in _INHERITED:
+                return "chart keys may not be JavaScript object property names"
             if problem := _walk(key, depth) or _walk(item, depth + 1):
                 return problem
     elif isinstance(value, list):
@@ -166,6 +178,10 @@ def _walk(value: Any, depth: int) -> str | None:
             return "chart text may not hold markup or links"
     elif value is not None and not isinstance(value, bool | int | float):
         return "the chart holds only JSON values"
+    elif (
+        isinstance(value, int | float) and not isinstance(value, bool) and abs(value) > _MAX_NUMBER
+    ):
+        return f"chart numbers are limited to {_MAX_NUMBER:,.0f}"
     return None
 
 

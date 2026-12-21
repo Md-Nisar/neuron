@@ -3,7 +3,10 @@
  * the server keeps only data replies a data tool returned in the run, and fills every field
  * from the gateway's reply, none from the model. This checks their shape. `sql` and term names
  * can hold text from a question or the data: they are shown as text only, never as HTML.
+ * `chart` is the one field the model chose (ADR 0019): it is checked again here, and a chart
+ * that fails is dropped, not the citation.
  */
+import { parseChart, type FlintChart } from "./flintChart";
 
 export interface DataTerm {
   id: string;
@@ -40,6 +43,8 @@ export interface DataCitation {
   truncated: boolean;
   /** Null when the server sent none: a reply with no rows, or an older server. */
   result: DataResult | null;
+  /** The model's Flint chart for `result`; null when there is none or it fails the checks. */
+  chart: FlintChart | null;
 }
 
 export interface DataGrounding {
@@ -127,6 +132,7 @@ function parseDataCitation(value: unknown): DataCitation {
   ) {
     return shape();
   }
+  const result = parseResult(item["result"]);
   return {
     query_id: str(item, "query_id"),
     source_id: str(item, "source_id"),
@@ -138,7 +144,8 @@ function parseDataCitation(value: unknown): DataCitation {
     executed_as: str(item, "executed_as"),
     row_count: count(item["row_count"]),
     truncated,
-    result: parseResult(item["result"]),
+    result,
+    chart: parseChart(item["chart"], result),
   };
 }
 
