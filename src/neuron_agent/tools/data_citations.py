@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from neuron_agent.schemas.agent import DataCitation
 
 ANSWERING_TOOLS = ("data_ask", "data_query_metric")
+CHART_TOOL = "make_chart"
 
 
 def returned(messages: Sequence[Any]) -> dict[str, dict[str, Any]]:
@@ -42,6 +43,7 @@ def validate(
     """The listed data citations this run returned, resolved, in the order listed and without
     repeats; and how many listed ids were rejected."""
     known = returned(run_messages)
+    charts = _charts(run_messages)
     kept: dict[str, DataCitation] = {}
     rejected = 0
     for query_id in query_ids:
@@ -49,10 +51,25 @@ def validate(
             continue
         try:
             fields = {k: v for k, v in known[query_id].items() if k != "values"}
-            kept[query_id] = DataCitation(query_id=query_id, **fields)
+            chart = charts.get(query_id) if fields.get("result") else None
+            kept[query_id] = DataCitation(query_id=query_id, chart=chart, **fields)
         except (KeyError, TypeError, ValidationError):
             rejected += 1
     return list(kept.values()), rejected
+
+
+def _charts(messages: Sequence[BaseMessage]) -> dict[str, dict[str, Any]]:
+    """The latest chart `make_chart` passed for each `query_id` in `messages` (ADR 0019)."""
+    found: dict[str, dict[str, Any]] = {}
+    for message in messages:
+        if (
+            isinstance(message, ToolMessage)
+            and message.name == CHART_TOOL
+            and message.status != "error"
+            and isinstance(message.artifact, dict)
+        ):
+            found.update(message.artifact)
+    return found
 
 
 def values(cited: Sequence[DataCitation], run_messages: Sequence[BaseMessage]) -> list[object]:

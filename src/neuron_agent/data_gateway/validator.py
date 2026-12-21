@@ -37,7 +37,7 @@ import sqlglot
 from sqlglot import exp
 from sqlglot.errors import OptimizeError, SqlglotError
 from sqlglot.optimizer.qualify import qualify
-from sqlglot.optimizer.scope import Scope, traverse_scope
+from sqlglot.optimizer.scope import Scope, build_scope, traverse_scope
 from sqlglot.schema import MappingSchema
 
 DIALECT = "postgres"
@@ -203,6 +203,9 @@ class Verdict:
     reason: Rejection | None = None
     tables: tuple[str, ...] = ()  # the catalog tables the statement reads
     counted: tuple[str, ...] = ()  # `table.column` of `pii` columns it only counts
+    # Per output column, a name built only from registry column names and function names
+    # (`labels`), or None; empty when the statement's outputs could not be named.
+    labels: tuple[str | None, ...] = ()
     detail: str = field(default="", compare=False)  # for the audit log, never the caller
 
     @property
@@ -309,7 +312,58 @@ def _checked(tree: exp.Query, catalog: Catalog, max_rows: int, source_id: str) -
         statement=ValidatedSql(emitted, source_id, _mac(source_id, emitted)),
         tables=tuple(sorted(tables)),
         counted=tuple(sorted(counted)),
+        labels=labels(tree),
     )
+
+
+_AGGREGATES: dict[type[exp.Expr], str] = {
+    exp.Count: "count",
+    exp.Sum: "sum",
+    exp.Avg: "avg",
+    exp.Min: "min",
+    exp.Max: "max",
+}
+_LABEL = re.compile(r"[a-z][a-z0-9_]{0,62}")
+_MAX_DEPTH = 8
+
+
+def labels(tree: exp.Query) -> tuple[str | None, ...]:
+    """A name for each output column of a qualified statement, from what it reads, never from
+    an alias: `d.name AS department` is `name`, `COUNT(x.employee_id) AS resignations` is
+    `count_employee_id`, `COUNT(*)` is `count`. A column read through a CTE or subquery is
+    followed to its base column. Anything else, or a name that is not a plain lower-case
+    identifier, is None. Empty when the statement is not one `SELECT`."""
+    try:
+        scope = build_scope(tree)
+        if scope is None or not isinstance(tree, exp.Select):
+            return ()
+        return tuple(_label(s.unalias(), scope, 0) for s in tree.selects)
+    except Exception:  # noqa: BLE001 - a name is optional: anything unexpected names nothing
+        return ()
+
+
+def _label(node: exp.Expr, scope: Scope, depth: int) -> str | None:
+    if depth > _MAX_DEPTH:
+        return None
+    while isinstance(node, (exp.Round, exp.Cast, exp.Paren, exp.Distinct)):
+        node = node.this if not isinstance(node, exp.Distinct) else node.expressions[0]
+    name: str | None = None
+    if isinstance(node, exp.Column):
+        source = _source_of(scope, node.table)
+        if isinstance(source, exp.Table):
+            name = node.name
+        elif isinstance(source, Scope) and isinstance(source.expression, exp.Select):
+            inner = [s for s in source.expression.selects if s.alias_or_name == node.name]
+            if len(inner) == 1:
+                name = _label(inner[0].unalias(), source, depth + 1)
+    elif type(node) in _AGGREGATES:
+        argument = node.this
+        if isinstance(argument, exp.Star):
+            name = _AGGREGATES[type(node)]
+        elif argument is not None:
+            inner_name = _label(argument, scope, depth + 1)
+            name = f"{_AGGREGATES[type(node)]}_{inner_name}" if inner_name else None
+    return name if name is not None and _LABEL.fullmatch(name) else None
 
 
 def _check_nodes(tree: exp.Expr) -> Verdict | None:

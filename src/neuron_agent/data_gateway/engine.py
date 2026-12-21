@@ -29,9 +29,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
+import structlog
+
 from neuron_agent.data_gateway.contract import ReasonCode
 from neuron_agent.data_gateway.semantic import Term
 from neuron_agent.data_gateway.validator import Catalog, PiiPolicy, Tag, readable
+
+log = structlog.get_logger(__name__)
 
 MAX_VALUES = 5
 _MAX_REPLY_CHARS = 20_000
@@ -170,6 +174,7 @@ class Baseline:
 
 
 _MAX_OBJECT_STARTS = 50
+_FINISH_REASONS = frozenset({"length", "content_filter", "tool_calls", "function_call"})
 
 
 def _decision(text: str) -> object:
@@ -212,7 +217,7 @@ def parse(text: str) -> Proposal | Refusal:
     anywhere in it is dropped."""
     reply = _decision(_without_thinking(text)[:_MAX_REPLY_CHARS])
     if not isinstance(reply, dict):
-        return Refusal(ReasonCode.INTERNAL)
+        return _unreadable(text, "no_decision")
     action = reply.get("action")
     if action == "sql" and isinstance(reply.get("sql"), str) and reply["sql"].strip():
         return Proposal(
@@ -225,6 +230,18 @@ def parse(text: str) -> Proposal | Refusal:
         return Refusal(ReasonCode.OUT_OF_SCOPE if out_of_scope else ReasonCode.NOT_IN_DATA)
     if action == "clarify":
         return Refusal(ReasonCode.AMBIGUOUS_TERM, clarify=_strings(reply.get("terms")))
+    return _unreadable(text, "unknown_action")
+
+
+def _unreadable(text: str, why: str) -> Refusal:
+    """An unreadable reply answers `internal`; the log says how, never what it said (it can
+    echo the question, the schema or values)."""
+    log.warning(
+        "data_gateway_engine_unreadable",
+        why=why,
+        chars=len(text),
+        unclosed_thinking=text.rfind("<think>") > text.rfind("</think>"),
+    )
     return Refusal(ReasonCode.INTERNAL)
 
 
@@ -486,7 +503,16 @@ class OpenAICompatible:
                 raise APITimeoutError(request=response.http_request) from exc
             except httpx2.TransportError as exc:
                 raise APIConnectionError(request=response.http_request) from exc
-        content = json.loads(body)["choices"][0]["message"]["content"]
+        choice = json.loads(body)["choices"][0]
+        finish = choice.get("finish_reason")
+        if finish is not None and finish != "stop":  # `length`: cut at max_tokens
+            log.warning(
+                "data_gateway_engine_reply_ended",
+                finish_reason=finish
+                if isinstance(finish, str) and finish in _FINISH_REASONS
+                else "other",
+            )
+        content = choice["message"]["content"]
         if content is None:
             return ""
         if not isinstance(content, str):

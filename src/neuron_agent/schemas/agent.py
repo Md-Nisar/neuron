@@ -166,7 +166,9 @@ class DataCitation(BaseModel):
     from the model. `sql` is the statement the gateway ran, under the role `executed_as`.
     `sql` and `terms` can hold text from the user's question: render them as text only.
     `result` holds the rows themselves (ADR 0018), so a client can show them as a table or a
-    chart; it is null when the envelope had none."""
+    chart; it is null when the envelope had none. `chart` is the Flint chart the model chose
+    for those rows (ADR 0019), as `make_chart` checked it, without data: its text is the
+    model's, so render it as text only. Null when no chart was made."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -183,6 +185,7 @@ class DataCitation(BaseModel):
     row_count: int
     truncated: bool
     result: DataResult | None = None
+    chart: dict[str, Any] | None = None
 
 
 class CitationFields(BaseModel):

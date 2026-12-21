@@ -135,11 +135,13 @@ services:
     <<: *api
     ports:
       - "127.0.0.1:8101:8000"
+    networks: [default, charts]
 
   api2:
     <<: *api
     ports:
       - "127.0.0.1:8102:8000"
+    networks: [default, charts]
 
   # KNOWLEDGE_ENABLED=true docker compose -f docker-compose.reference.yml --profile knowledge up
   worker:
@@ -234,8 +236,32 @@ services:
       start_period: 60s
       retries: 3
 
+  # Flint's chart validator (ADR 0019, proof of concept), built from deploy/flint:
+  #   set APP_FLINT_ENDPOINT=self and APP_FLINT_URL=http://flint:8090/mcp on the API, then
+  #   docker compose -f docker-compose.reference.yml --profile charts up
+  # It receives each cited result's rows, so it is only on `charts`, an internal network with
+  # no route out, publishes no port, reads no files and runs read-only without capabilities.
+  # Plain http on that network: production needs https (settings), so a TLS terminator or a
+  # mesh in front of it, which this local stack does not have.
+  flint:
+    build: deploy/flint
+    image: neuron-flint:local
+    restart: unless-stopped
+    profiles: ["charts"]
+    networks: [charts]
+    user: "1000:1000"
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
 networks:
   parser:
+    internal: true
+  charts:
     internal: true
 
 volumes:

@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import openai
 import pytest
+import structlog
 
 from neuron_agent.data_gateway import engine as engine_module
 from neuron_agent.data_gateway.engine import (
@@ -31,8 +32,11 @@ def _error(kind: type[openai.APIStatusError], code: int) -> openai.APIStatusErro
 class _Reply:
     """A reply as the streaming-response context gives it: its JSON body, read in pieces."""
 
-    def __init__(self, text: str) -> None:
-        self.body = json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+    def __init__(self, text: str, finish: Any = None) -> None:
+        choice: dict[str, Any] = {"message": {"content": text}}
+        if finish is not None:
+            choice["finish_reason"] = finish
+        self.body = json.dumps({"choices": [choice]}).encode()
         self.http_request = _REQUEST
 
     def __enter__(self) -> _Reply:
@@ -64,6 +68,8 @@ class _Client:
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
+        if isinstance(outcome, _Reply):
+            return outcome
         return _Reply(outcome)
 
 
@@ -367,3 +373,26 @@ def test_a_reply_whose_content_is_not_text_fails() -> None:
 
     with pytest.raises(ValueError, match="not text"):
         engine("q")
+
+
+@pytest.mark.parametrize(
+    ("finish", "logged"),
+    [("stop", None), ("length", "length"), ("a provider's own words", "other"), ([], "other")],
+)
+def test_a_reply_that_did_not_end_by_itself_is_logged(finish: Any, logged: str | None) -> None:
+    engine, _, _ = _engine([_Reply('{"action": "sql", "sql": "SELECT salary', finish)])
+
+    with structlog.testing.capture_logs() as logs:
+        assert engine("q") == '{"action": "sql", "sql": "SELECT salary'
+    expected = (
+        []
+        if logged is None
+        else [
+            {
+                "event": "data_gateway_engine_reply_ended",
+                "finish_reason": logged,
+                "log_level": "warning",
+            }
+        ]
+    )
+    assert logs == expected

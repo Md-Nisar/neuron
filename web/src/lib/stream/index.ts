@@ -3,6 +3,8 @@ export type { StartErrorKind, StreamRequest } from "./client";
 export type { Citation, Grounding } from "./citations";
 export { parseGrounding } from "./citations";
 export type { DataCell, DataCitation, DataColumn, DataResult, DataTerm } from "./dataCitations";
+export { encodingField } from "./flintChart";
+export type { ChartValue, Encoding, FlintChart } from "./flintChart";
 export { SAFE_ID, StreamProtocolError, parseApprovalBody } from "./events";
 export type {
   ApprovalRequired,

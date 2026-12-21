@@ -23,6 +23,7 @@
   "dependencies": {
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "flint-chart": "1.2.2",
     "lucide-react": "1.83.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
