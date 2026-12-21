@@ -244,6 +244,11 @@ Each pull request is under 400 lines of code and tests, on `claude/chart-poc`.
    - From the step 2 review: allow-list `chart`'s keys and cap its size before the call, and
      never send a file-reference key, even though the sidecar refuses them. Flint's report
      reaches the model framed as untrusted text and taints the run.
+   - Done on 2026-12-21 (`tools/charts.py`). `chart_guide` was not built: the tool's
+     description carries the common types and an example, and Flint's report says what to
+     fix. Step 5's recorded run decides whether the model needs it. `options` and `updates`
+     are refused for now (free-form; `updates` can set data), and so are interaction options
+     and ids. Step 4's renderer still treats the stored chart's text as untrusted.
 4. **Web.**
    - Draw the stored chart with Flint, falling back to the rule chart and then the table.
    - Hostile-payload Playwright set.
