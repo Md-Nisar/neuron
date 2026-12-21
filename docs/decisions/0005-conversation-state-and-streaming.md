@@ -6,6 +6,8 @@ Accepted. Partially supersedes ADR 0002 (the "local invocation has no checkpoint
 
 > **Amended by [ADR 0014](0014-knowledge-engine.md)** (Knowledge Engine, accepted 2026-11-02). A Postgres job queue runs ingestion jobs in a separate worker. It does not queue agent runs: the reject-on-busy policy and the rejection of run queues in decision 5 are unchanged.
 
+> **Proposed amendment by [ADR 0018](0018-charts-in-data-answers.md)** (charts in data answers, proposed 2026-12-21, not accepted). The `final` payload's data citations gain an optional `result` (the cited query's columns and at most 50 rows, copied in code from the run's tool artifact). No new event type; protocol version 1 is unchanged, and clients that do not know the field ignore it.
+
 ## Problem
 
 v0.3.0 ("Stateful + Streaming", `docs/ROADMAP.md`) requires multi-turn conversations and real-time responses. Today:

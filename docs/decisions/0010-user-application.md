@@ -17,6 +17,14 @@ NVIDIA development model.
   question 2), delete the renew frame and return to `'none'`.
 - 2026-10-28: open question 3 is answered by ADR 0011. There is no thread-ownership table
   (ownership lives in checkpoint metadata), so titles get their own table and migration.
+- Proposed 2026-12-21, not accepted: [ADR 0018](0018-charts-in-data-answers.md) (charts in
+  data answers).
+  - Decision 3: the stack gains `vega`, `vega-lite` and `vega-interpreter`, lazy-loaded, for
+    charts only.
+  - Decision 7: chart labels are database values, drawn as SVG text and `title` attributes,
+    never as HTML. The CSP does not change. The UI security test set gains hostile chart
+    payloads.
+  - Decision 8: every chart has a table view, and axe runs on both views.
 
 ## Context
 
