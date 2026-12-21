@@ -86,7 +86,7 @@ def test_the_sidecar_needs_https_in_production() -> None:
 
 @pytest.mark.parametrize("endpoint", ["self", "hosted"])
 def test_pins_match_the_recorded_definitions(endpoint: str) -> None:
-    recorded = json.loads((_FIXTURES / f"validate_chart-{endpoint}.json").read_text())
+    recorded = json.loads((_FIXTURES / f"validate_chart-{endpoint}.json").read_text("utf-8"))
     assert flint.PINS[endpoint] == tool_pin(FetchedTool(**recorded))
 
 
