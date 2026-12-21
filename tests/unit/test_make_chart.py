@@ -3,6 +3,7 @@ attempt limit, and the chart a data citation keeps."""
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -150,7 +151,11 @@ def _data_turn(query_id: str = QID) -> list[BaseMessage]:
 
 
 def _chart_turn(n: int, query_id: str = QID) -> list[BaseMessage]:
-    call = {"name": "make_chart", "args": {"query_id": query_id}, "id": f"chart-{n}"}
+    call = {
+        "name": "make_chart",
+        "args": {"query_id": query_id, **CHART},
+        "id": f"chart-{n}",
+    }
     return [
         AIMessage(content="", tool_calls=[call]),
         ToolMessage(content="x", name="make_chart", tool_call_id=f"chart-{n}", status="error"),
@@ -173,7 +178,7 @@ async def _make(
         tool_call_id=call_id,
         store=None,
     )
-    args = {"query_id": query_id, "chart": CHART if chart is None else chart, "runtime": runtime}
+    args = {"query_id": query_id, **(CHART if chart is None else chart), "runtime": runtime}
     message = await spec.tool.ainvoke(
         {"name": "make_chart", "args": args, "id": call_id, "type": "tool_call"}
     )
@@ -241,7 +246,9 @@ async def test_two_attempts_per_result_then_no_more_calls_to_flint() -> None:
 @pytest.mark.anyio
 async def test_a_refused_chart_and_an_unreachable_flint_reach_the_model_as_errors() -> None:
     flint = FakeFlint(down=True)
-    refused = await _make(flint, [HumanMessage("q"), *_data_turn()], chart={"data": 1})
+    refused = await _make(
+        flint, [HumanMessage("q"), *_data_turn()], chart={"chart_spec": {"data": 1}}
+    )
     assert refused.status == "error" and flint.calls == []
     down = await _make(flint, [HumanMessage("q"), *_data_turn()])
     assert down.status == "error"
@@ -288,7 +295,8 @@ def test_make_chart_is_registered_with_the_data_tools_only_when_flint_is_on() ->
 
 @pytest.mark.anyio
 async def test_calls_made_side_by_side_count_against_the_limit() -> None:
-    calls = [{"name": "make_chart", "args": {"query_id": QID}, "id": f"side-{n}"} for n in range(3)]
+    args = {"query_id": QID, **CHART}
+    calls = [{"name": "make_chart", "args": args, "id": f"side-{n}"} for n in range(3)]
     messages = [HumanMessage("q"), *_data_turn(), AIMessage(content="", tool_calls=calls)]
     flint = FakeFlint()
     second = await _make(flint, messages, call_id="side-1")
@@ -305,3 +313,74 @@ def test_a_deeply_nested_chart_is_refused_not_a_crash() -> None:
         deep = [deep]
     reason = refusal(_spec(chartProperties={"x": deep}), COLUMNS)
     assert reason is not None and "nested" in reason
+
+
+@pytest.mark.anyio
+async def test_a_call_whose_arguments_were_refused_does_not_count() -> None:
+    # Seen with a real model: the chart under a name the tool does not take, refused before it.
+    split = {"query_id": QID, "chart": {"chartType": "Bar Chart"}}
+    bad = [{"name": "make_chart", "args": split, "id": f"bad-{n}"} for n in range(2)]
+    good = {"name": "make_chart", "args": {"query_id": QID, **CHART}, "id": "good"}
+    messages = [
+        HumanMessage("q"),
+        *_data_turn(),
+        AIMessage(content="", tool_calls=bad),
+        AIMessage(content="", tool_calls=[good]),
+    ]
+    flint = FakeFlint()
+    message = await _make(flint, messages, call_id="good")
+    assert message.status != "error"
+    assert len(flint.calls) == 1
+
+
+@pytest.mark.anyio
+async def test_a_part_sent_as_json_text_is_read_as_an_object() -> None:
+    # Seen with a real model: chart_spec and field_display_names as JSON strings.
+    flint = FakeFlint()
+    as_text = {
+        key: json.dumps(value) if isinstance(value, dict) else value for key, value in CHART.items()
+    }
+    message = await _make(flint, [HumanMessage("q"), *_data_turn()], chart=as_text)
+    assert message.status != "error"
+    assert message.artifact == {QID: CHART}
+
+
+@pytest.mark.parametrize(
+    "text", ["not json", "[" * 5000, '"' + "x" * 9000 + '"'], ids=["text", "deep", "large"]
+)
+@pytest.mark.anyio
+async def test_text_that_is_not_a_small_json_object_is_refused(text: str) -> None:
+    # Refused before the tool runs, with fixed text that echoes none of the model's.
+    flint = FakeFlint()
+    message = await _make(flint, [HumanMessage("q"), *_data_turn()], chart={"chart_spec": text})
+    assert message.status == "error"
+    assert message.content.startswith("Error: the chart arguments are invalid")
+    assert flint.calls == []
+
+
+@pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity"])
+@pytest.mark.anyio
+async def test_a_number_that_is_not_finite_is_refused(number: str) -> None:
+    flint = FakeFlint()
+    spec = json.dumps(CHART["chart_spec"])[:-1] + f', "chartProperties": {{"x": {number}}}}}'
+    message = await _make(flint, [HumanMessage("q"), *_data_turn()], chart={"chart_spec": spec})
+    assert message.status == "error"
+    assert flint.calls == []
+
+
+@pytest.mark.anyio
+async def test_calls_with_unreadable_text_do_not_use_up_the_attempts() -> None:
+    bad = [
+        AIMessage(
+            "",
+            tool_calls=[
+                {"name": "make_chart", "args": {"query_id": QID, "chart_spec": "{"}, "id": i}
+            ],
+        )
+        for i in ("bad-1", "bad-2")
+    ]
+    flint = FakeFlint()
+    good = {"name": "make_chart", "args": {"query_id": QID, **CHART}, "id": "good"}
+    messages = [HumanMessage("q"), *_data_turn(), *bad, AIMessage("", tool_calls=[good])]
+    message = await _make(flint, messages, call_id="good")
+    assert message.status != "error"

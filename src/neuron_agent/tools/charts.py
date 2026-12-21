@@ -14,6 +14,7 @@ final answer.
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -23,7 +24,7 @@ import structlog
 from langchain.tools import ToolRuntime
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.tools import ToolException, tool
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from neuron_agent.tools.data_citations import returned
 from neuron_agent.tools.flint import FlintClient, FlintUnavailableError
@@ -72,6 +73,10 @@ THEMES = frozenset(
 
 _CHART_KEYS = frozenset(
     {"chart_spec", "semantic_types", "interaction_spec", "field_display_names", "theme_spec"}
+)
+_INVALID = (
+    "Error: the chart arguments are invalid. Send chart_spec as an object with chartType, "
+    "title and encodings; the other parts are optional objects, theme_spec is text."
 )
 _SPEC_KEYS = frozenset(
     {"chartType", "title", "subtitle", "label", "source", "encodings", "chartProperties"}
@@ -179,7 +184,9 @@ def _walk(value: Any, depth: int) -> str | None:
     elif value is not None and not isinstance(value, bool | int | float):
         return "the chart holds only JSON values"
     elif (
-        isinstance(value, int | float) and not isinstance(value, bool) and abs(value) > _MAX_NUMBER
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and not (math.isfinite(value) and abs(value) <= _MAX_NUMBER)
     ):
         return f"chart numbers are limited to {_MAX_NUMBER:,.0f}"
     return None
@@ -232,16 +239,42 @@ def _run_messages(runtime: Any) -> list[BaseMessage]:
 def _attempt(messages: Sequence[BaseMessage], query_id: str, call_id: str | None) -> int:
     """Which `make_chart` call on `query_id` this is in the run, counting from 1: every call
     the model asked for counts, finished or not, so calls made side by side cannot each be the
-    first."""
+    first. A call whose `chart_spec` is not an object, or JSON text of one, never reached this
+    tool (its arguments were refused), so it does not count."""
     asked = [
         call.get("id")
         for message in messages
         if isinstance(message, AIMessage)
         for call in message.tool_calls
-        if call["name"] == TOOL_NAME and call["args"].get("query_id") == query_id
+        if call["name"] == TOOL_NAME
+        and call["args"].get("query_id") == query_id
+        and _reached(call["args"].get("chart_spec"))
     ]
     # A call missing from the state (it should not be) counts as the next one.
     return asked.index(call_id) + 1 if call_id in asked else len(asked) + 1
+
+
+def _object(value: object) -> object:
+    """An object the model sent as JSON text, as some models do, parsed to one; else unchanged."""
+    if not isinstance(value, str):
+        return value
+    if len(value.encode("utf-8")) > MAX_CHART_BYTES:
+        raise ValueError(f"the chart is over {MAX_CHART_BYTES:,} bytes")
+    try:
+        return json.loads(value)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("send an object, not text") from exc
+
+
+def _reached(chart_spec: object) -> bool:
+    """Whether a call's `chart_spec` passed argument validation, so the call reached the tool."""
+    try:
+        return isinstance(_object(chart_spec), dict)
+    except ValueError:
+        return False
+
+
+_Object = Annotated[dict[str, Any], BeforeValidator(_object)]
 
 
 def chart_specs(client: FlintClient) -> list[ToolSpec]:
@@ -250,18 +283,31 @@ def chart_specs(client: FlintClient) -> list[ToolSpec]:
     @tool(TOOL_NAME, response_format="content_and_artifact")
     async def make_chart(
         query_id: Annotated[str, Field(min_length=1, max_length=100)],
-        chart: dict[str, Any],
+        chart_spec: _Object,
         runtime: ToolRuntime[Any, Any],
+        interaction_spec: _Object | None = None,
+        field_display_names: _Object | None = None,
+        semantic_types: _Object | None = None,
+        theme_spec: str | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """Optional: show a cited data result as a chart, when a chart helps the user see it.
-        `query_id` is one data_ask or data_query_metric returned in this turn. `chart` is
-        Flint's chart without data: Neuron adds the result's rows. Example:
-        {"chart_spec": {"chartType": "Bar Chart", "title": "Headcount by department",
+        `query_id` is one data_ask or data_query_metric returned in this turn. The other
+        arguments are Flint's chart without data: Neuron adds the result's rows. Example:
+        chart_spec={"chartType": "Bar Chart", "title": "Headcount by department",
         "encodings": {"x": {"field": "department"}, "y": {"field": "headcount"}}},
-        "interaction_spec": {"interactions": [{"type": "click-highlight"}]}}.
+        interaction_spec={"interactions": [{"type": "click-highlight"}]}.
         Common types: Bar Chart, Line Chart, Area Chart, Scatter Plot, Pie Chart, Heatmap,
-        Histogram, Grouped Bar Chart, Stacked Bar Chart. Encode only the result's columns.
-        Optional keys: field_display_names, semantic_types, theme_spec (a preset id)."""
+        Histogram, Grouped Bar Chart, Stacked Bar Chart. Encode only the result's columns, by
+        the names the data tool returned; field_display_names maps them to readable names.
+        Optional: semantic_types, theme_spec (a preset id)."""
+        parts = {
+            "chart_spec": chart_spec,
+            "interaction_spec": interaction_spec,
+            "field_display_names": field_display_names,
+            "semantic_types": semantic_types,
+            "theme_spec": theme_spec,
+        }
+        chart = {key: value for key, value in parts.items() if value is not None}
         messages = _run_messages(runtime)
         result = returned(messages).get(query_id, {}).get("result")
         if not isinstance(result, dict) or not result.get("rows"):
@@ -292,4 +338,6 @@ def chart_specs(client: FlintClient) -> list[ToolSpec]:
         return frame(_DRAWN, "flint_report", report), {query_id: dict(chart)}
 
     make_chart.handle_tool_error = True
+    # Fixed text: the arguments are the model's, and pydantic's message would echo them.
+    make_chart.handle_validation_error = _INVALID
     return [ToolSpec(make_chart, SCOPE, "read", taints_run=True)]

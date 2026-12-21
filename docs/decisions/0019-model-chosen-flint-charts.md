@@ -284,5 +284,13 @@ Each pull request is under 400 lines of code and tests, on `claude/chart-poc`.
 5. **Recorded local run** on the HR demo source, with a model on the NVIDIA free tier. Three
    questions: one where the model picks a chart, one where it adds an interaction, and one
    table-only.
+   - Done on 2026-12-21 ([`FLINT_RECORDED_RUN.md`](../research/data-analytics/FLINT_RECORDED_RUN.md)).
+     In the third take all three answers were right. Both charts drew with Flint, with
+     click-highlight, and the table-only question drew none.
+   - The first two takes found that the model would not nest its chart in one `chart` object.
+     `make_chart` now takes the chart's parts as its own arguments and reads an object sent as
+     JSON text. The parts are rebuilt into one chart before decision 4's checks. Arguments
+     refused before the tool runs no longer use up an attempt.
+   - `chart_guide` is not needed on this evidence.
 
 Done when every decision has a passing test and the recorded run exists.

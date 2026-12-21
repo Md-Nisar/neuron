@@ -44,7 +44,7 @@ def _scripted(monkeypatch: pytest.MonkeyPatch) -> None:
         seen = [m for m in holder["model"].seen[-1] if isinstance(m, ToolMessage)]
         envelope = _payload(str(seen[-1].content))
         column = envelope["result"]["columns"][-1]["name"]
-        yield _call("make_chart", query_id=envelope["query_id"], chart=_chart(column))
+        yield _call("make_chart", query_id=envelope["query_id"], **_chart(column))
         yield _call(
             "AgentAnswer",
             answer="3 complaints.",
