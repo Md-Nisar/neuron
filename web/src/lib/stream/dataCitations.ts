@@ -11,6 +11,22 @@ export interface DataTerm {
   kind: "metric" | "dimension" | "entity";
 }
 
+export type DataCell = string | number | boolean | null;
+
+export interface DataColumn {
+  name: string;
+  type: "string" | "number" | "boolean" | "date" | "timestamp" | "null";
+  masked: boolean;
+}
+
+/** The rows a citation stands for (ADR 0018), copied by the server from the gateway's reply:
+ * at most 50 rows, one cell per column. Cells and column names are database text. */
+export interface DataResult {
+  columns: DataColumn[];
+  rows: DataCell[][];
+  truncated: boolean;
+}
+
 export interface DataCitation {
   query_id: string;
   source_id: string;
@@ -22,6 +38,8 @@ export interface DataCitation {
   executed_as: string;
   row_count: number;
   truncated: boolean;
+  /** Null when the server sent none: a reply with no rows, or an older server. */
+  result: DataResult | null;
 }
 
 export interface DataGrounding {
@@ -32,6 +50,37 @@ export interface DataGrounding {
 
 const KINDS = new Set(["metric", "dimension", "entity"]);
 const TRUST = new Set(["certified", "exploratory"]);
+const COLUMN_TYPES = new Set(["string", "number", "boolean", "date", "timestamp", "null"]);
+const MAX_ROWS = 50; // the gateway's bound, which the server re-checks
+
+function parseColumn(value: unknown): DataColumn {
+  const item = record(value);
+  const { type, masked } = item;
+  if (typeof type !== "string" || !COLUMN_TYPES.has(type) || typeof masked !== "boolean") shape();
+  return { name: str(item, "name"), type: type as DataColumn["type"], masked };
+}
+
+function cell(value: unknown): DataCell {
+  return value === null || ["string", "number", "boolean"].includes(typeof value)
+    ? (value as DataCell)
+    : shape();
+}
+
+function parseResult(value: unknown): DataResult | null {
+  if (value === null || value === undefined) return null;
+  const item = record(value);
+  const { columns, rows, truncated } = item;
+  if (!Array.isArray(columns) || !Array.isArray(rows) || typeof truncated !== "boolean") shape();
+  if (rows.length > MAX_ROWS) shape();
+  const parsed = columns.map(parseColumn);
+  return {
+    columns: parsed,
+    rows: rows.map((row: unknown) =>
+      Array.isArray(row) && row.length === parsed.length ? row.map(cell) : shape(),
+    ),
+    truncated,
+  };
+}
 
 function shape(): never {
   throw new TypeError("shape");
@@ -89,6 +138,7 @@ function parseDataCitation(value: unknown): DataCitation {
     executed_as: str(item, "executed_as"),
     row_count: count(item["row_count"]),
     truncated,
+    result: parseResult(item["result"]),
   };
 }
 
