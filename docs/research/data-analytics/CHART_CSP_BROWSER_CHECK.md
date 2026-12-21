@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Date | 2026-12-21 |
-| Status | Research evidence for ADR 0018 (proposed). No product code. |
+| Status | Research evidence for ADR 0018 (accepted 2026-12-21). No product code. |
 
 A follow-up to the research report "Flint visualization for Neuron" (2026-12-20, `reports/` on branch `claude/new-session-wedz68`), which said this was its biggest open question. It is evidence for [ADR 0018](../../decisions/0018-charts-in-data-answers.md). That report inferred whether each library works under Neuron's deployed Content Security Policy; this check tests it in a real browser.
 

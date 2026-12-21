@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Date | 2026-11-12 |
-| Status | Research proposal. No code, configuration or ADR changes. Replaced in part (2026-12-21) by [ADR 0018](../../../decisions/0018-charts-in-data-answers.md) (proposed): no Flint, rows on the data citation, rules only. |
+| Status | Research proposal. No code, configuration or ADR changes. Replaced in part (2026-12-21) by [ADR 0018](../../../decisions/0018-charts-in-data-answers.md) (accepted): no Flint, rows on the data citation, rules only. |
 | Question | Should Neuron adopt Microsoft's Flint for charts in data answers, use an alternative, or combine them? Where does it sit on the roadmap? |
 | Companion | `STRUCTURED_DATA_DECISION_AND_HANDOFF.md` (the Data Gateway decision, proposed separately). This document depends on it. |
 | Evidence | **VERIFIED** = read in the named source on the date above. **INFERRED** = my reasoning or background knowledge not re-read. **UNKNOWN** = could not be established. Nothing was installed or run. |

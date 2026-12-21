@@ -2,10 +2,10 @@
 
 ## Status
 
-Proposed (2026-12-21). Not accepted, not implemented. No product code may be written for it until
-the owner accepts this ADR. The owner deferred "charts and SQL workspace" on 2026-12-20 and asked,
-on 2026-12-21, for a proof of concept on a branch with the ADR amendments it needs; this is that
-ADR.
+Accepted (2026-12-21, owner approval), including decision 2: the cited rows are stored with the
+answer. Being built as a proof of concept on `claude/chart-poc`, in the three pull requests below.
+The owner deferred "charts and SQL workspace" on 2026-12-20 and asked, on 2026-12-21, for this
+proof of concept with the ADR amendments it needs.
 
 Charts depend on the Data Gateway, which is off by default and not released (ADR 0016, D43). The
 charts are therefore off by default and experimental too: they appear only on an answer that cites
@@ -18,7 +18,7 @@ This ADR would amend:
 - **ADR 0005:** decision 4, where the `final` payload grows by one optional field.
 - **ADR 0010:** decisions 3, 7 and 8.
 
-Each of those ADRs carries a proposed-amendment note that points here.
+Each of those ADRs carries an amendment note that points here.
 
 It replaces the plan in
 [`CHART_GENERATION_DECISION_AND_HANDOFF.md`](../research/data-analytics/proposals/CHART_GENERATION_DECISION_AND_HANDOFF.md)
@@ -160,7 +160,7 @@ category. Every number in the table and the chart is the gateway's, never the mo
 
 ## Proof of concept
 
-Three pull requests, each under 400 lines, on `claude/chart-poc`, written only after acceptance:
+Three pull requests, each under 400 lines of code and tests, from `claude/chart-poc`:
 
 1. **Backend.**
    - `DataCitation.result` filled from the artifact.

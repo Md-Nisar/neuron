@@ -45,9 +45,9 @@ first two conditions still wait for a hosted deployment, so the gateway is not r
 
 No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
 
-Amendment proposed (2026-12-21, not accepted): rows and charts on data citations,
-[ADR 0018](0018-charts-in-data-answers.md). See "Proposed amendment: rows and charts on data
-citations" below.
+Amendment accepted (2026-12-21, owner approval): rows and charts on data citations,
+[ADR 0018](0018-charts-in-data-answers.md). See "Amendment: rows and charts on data citations"
+below.
 
 Amendment accepted (2026-12-10, under the owner's instruction to build DG-E02; owner to confirm;
 DG-02.03, #760): data citations on the answer, validated in code. See "Amendment: data citations
@@ -611,9 +611,9 @@ naming the refused column, table, function or type as the engine had written it.
 - **What blocked most of the questions:** the function list (`age()`, regular expressions), not
   the engine's mistakes. Widening it is a security-rule change, for its own decision.
 
-### Proposed amendment: rows and charts on data citations (2026-12-21, ADR 0018)
+### Amendment: rows and charts on data citations (2026-12-21, ADR 0018)
 
-**Status.** Proposed, not accepted. Nothing may be built until the owner accepts
+**Status.** Accepted (2026-12-21, owner approval) with
 [ADR 0018](0018-charts-in-data-answers.md).
 
 - *Amendment "data citations on the answer", item 1.* A kept citation also carries the cited
