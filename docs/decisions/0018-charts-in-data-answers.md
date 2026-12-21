@@ -7,10 +7,9 @@ answer. Being built as a proof of concept on `claude/chart-poc`, in the three pu
 The owner deferred "charts and SQL workspace" on 2026-12-20 and asked, on 2026-12-21, for this
 proof of concept with the ADR amendments it needs.
 
-[ADR 0019](0019-model-chosen-flint-charts.md) (Proposed 2026-12-21) would let the model choose
-charts with Flint. If it is accepted, decision 3 becomes the fallback, decision 6 drops
-"charts chosen or specified by the model" and "Flint", and the rejection of Flint below is
-replaced.
+[ADR 0019](0019-model-chosen-flint-charts.md) (Accepted 2026-12-21) lets the model choose
+charts with Flint. Decision 3 becomes the fallback, decision 6 drops "charts chosen or
+specified by the model" and "Flint", and the rejection of Flint below is replaced.
 
 Charts depend on the Data Gateway, which is off by default and not released (ADR 0016, D43). The
 charts are therefore off by default and experimental too: they appear only on an answer that cites

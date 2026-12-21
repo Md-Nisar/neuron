@@ -2,14 +2,16 @@
 
 ## Status
 
-Proposed (2026-12-21). The owner asked for it on 2026-12-21: "let the model choose charts,
-because our agent is not a charting or visualisation tool", and for Flint's interactive charts
-because Microsoft maintains Flint.
+Accepted (2026-12-21, owner approval). The owner asked for it on 2026-12-21: "let the model
+choose charts, because our agent is not a charting or visualisation tool", and for Flint's
+interactive charts because Microsoft maintains Flint. On accepting it, the owner asked for one
+setting to switch between Neuron's own Flint server and Microsoft's hosted endpoint
+(decision 3). The proof of concept is built on `claude/chart-poc`.
 
 Charts stay behind the Data Gateway, which is off by default and not released (ADR 0016, D43).
 So this ADR's charts are off by default and experimental too.
 
-If accepted, this ADR amends:
+This ADR amends:
 
 - **ADR 0018:**
   - Decision 3 (charts chosen by rules) becomes the fallback.
@@ -82,8 +84,25 @@ Evidence:
    - Encodings must name the result's columns.
    - Masked columns may not be encoded.
    - Any `data`, `url`, `format` or file field in `chart` is refused, not stripped.
-3. **Flint runs as a sidecar that Neuron operates, never Microsoft's hosted endpoint.**
-   - `flint-chart-mcp` runs pinned to an exact version as its own container, `neuron-flint`:
+3. **Flint runs as a sidecar that Neuron operates by default. One setting can switch to
+   Microsoft's hosted endpoint.**
+   - **The setting.** `APP_FLINT_ENDPOINT` is one of:
+     - `self` (the default): Neuron's sidecar at `APP_FLINT_URL`;
+     - `hosted`: Microsoft's endpoint, `https://flint.data-formulator.ai/mcp`, fixed in code
+       and not configurable;
+     - `off`: no model charts, so ADR 0018's rule chart is shown.
+   - **Guard on `hosted`.** It sends each cited result's rows (up to 50 rows of the user's
+     data) to a service Neuron does not run.
+     - Settings validation refuses `hosted` in staging and production.
+     - At start-up, Neuron logs a warning naming the endpoint.
+     - Each chart call records `flint_endpoint` in its audit event.
+     - Pins, the size cap and the timeout apply unchanged. If Microsoft's server changes a
+       tool definition, the tool is not registered and `make_chart` returns
+       `chart_unavailable`.
+     - The ADR 0009 exception below covers `self` only. With `hosted`, the run's data still
+       goes out without per-call approval, because the setting is the operator's consent,
+       given once.
+   - **The sidecar.** `flint-chart-mcp` runs pinned to an exact version as its own container, `neuron-flint`:
      - `--transport http`;
      - `--disable-file-reference`;
      - `--backends vegalite`;
@@ -93,7 +112,8 @@ Evidence:
      Streamable HTTP at `APP_FLINT_URL`, with pinned tool definitions. Only `validate_chart`,
      `list_chart_types`, `list_interaction_presets` and `get_flint_skill` are used.
    - **ADR 0009 exception.** These calls are not model-facing MCP tools. They carry only cited
-     rows, which the model already saw, to a process Neuron runs on its own network. So the
+     rows, which the model already saw, to a process Neuron runs on its own network (`self`).
+     So the
      approval-after-untrusted-data rule does not apply to them. Every other MCP rule does: pins,
      text-only results, size cap, timeout, and a fresh connection per call.
 4. **Flint checks the chart, and Neuron decides.**
@@ -136,13 +156,16 @@ Evidence:
    - Charts over uploaded tables (`query_table`).
    - Server-rendered PNG or SVG.
    - The ECharts and Chart.js backends.
-   - Microsoft's hosted endpoint, `flint.data-formulator.ai`.
+   - The hosted endpoint in staging or production.
 
 ## Consequences
 
 - **Exposure.**
-  - Cited rows go to one more process, `neuron-flint`, inside Neuron's deployment. Nothing
-    leaves it, and nothing new reaches the model provider: the model already read the rows.
+  - With `self`, cited rows go to one more process, `neuron-flint`, inside Neuron's
+    deployment. Nothing leaves it, and nothing new reaches the model provider: the model
+    already read the rows.
+  - With `hosted`, cited rows go to Microsoft's Flint service. Development and test only, as
+    an explicit operator choice.
   - The browser receives the model's chart choice, which is untrusted text in titles and
     notes. Injected text in a result can shape the chart, such as its emphasis or its title.
     It cannot change the numbers, which come from the citation.
@@ -166,7 +189,9 @@ Evidence:
 
 ## Alternatives rejected
 
-- **Flint's hosted MCP endpoint.** It sends cited rows to a third party.
+- **The hosted endpoint as the default, or allowed in production.** It sends cited rows to a
+  third party. It is kept behind `APP_FLINT_ENDPOINT=hosted` for development and comparison
+  only.
 - **Exposing Flint's MCP tools to the model directly** through `APP_MCP_SERVERS`.
   - Every call after a data result would need approval (ADR 0009 amendment R2).
   - The model would pass the data itself.
@@ -192,6 +217,8 @@ Each pull request is under 400 lines of code and tests, on `claude/chart-poc`.
    - The `neuron-flint` container and its local Compose service, with pins and a health
      check.
    - A client that calls `validate_chart`, using the existing `mcp` code.
+   - `APP_FLINT_ENDPOINT` (`self`, `hosted`, `off`), with settings validation refusing
+     `hosted` in staging and production, and tests for each value.
    - Tests use a recorded fake for offline runs.
 3. **Tool.**
    - `make_chart` and `chart_guide`, wired through the `add-tool` checklist.
