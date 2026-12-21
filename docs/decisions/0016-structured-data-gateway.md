@@ -45,6 +45,10 @@ first two conditions still wait for a hosted deployment, so the gateway is not r
 
 No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
 
+Amendment accepted (2026-12-21, owner approval): rows and charts on data citations,
+[ADR 0018](0018-charts-in-data-answers.md). See "Amendment: rows and charts on data citations"
+below.
+
 Amendment accepted (2026-12-10, under the owner's instruction to build DG-E02; owner to confirm;
 DG-02.03, #760): data citations on the answer, validated in code. See "Amendment: data citations
 on the answer" below.
@@ -606,3 +610,20 @@ naming the refused column, table, function or type as the engine had written it.
   ambiguous join.
 - **What blocked most of the questions:** the function list (`age()`, regular expressions), not
   the engine's mistakes. Widening it is a security-rule change, for its own decision.
+
+### Amendment: rows and charts on data citations (2026-12-21, ADR 0018)
+
+**Status.** Accepted (2026-12-21, owner approval) with
+[ADR 0018](0018-charts-in-data-answers.md).
+
+- *Amendment "data citations on the answer", item 1.* A kept citation also carries the cited
+  result's `columns` (`name`, `type`, `masked`), its `rows` and `truncated`, copied from the
+  artifact, within the gateway's bounds (50 rows, 12,000 bytes, 256 characters a cell). The
+  result cells are no longer "never sent to the client". They reach the user who ran the query,
+  and the thread history that already holds the answer quoting them.
+- *Decision 10.* "Charts" leaves the "Deliberately not built" list. ADR 0018's two rule-chosen
+  shapes, a line over time and a bar by category, are built, with a table beside them.
+  Dashboards, scheduled reports, forecasting, model-chosen charts and pinned charts stay on
+  the list.
+- *Unchanged:* the gateway, its contract and envelope; what the model sees; decisions 1 to 9.
+
