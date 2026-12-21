@@ -65,24 +65,20 @@ const BARS = citation("a", {
   rows: LABELS.map((label, i) => [label, 10 + i]),
   truncated: false,
 });
-// Certified, so the two cards' regions have different names.
-const LINES = {
-  ...citation("b", {
-    columns: [
-      { name: "month", type: "date", masked: false },
-      { name: "hires", type: "number", masked: false },
-      { name: "leavers", type: "number", masked: false },
-    ],
-    rows: [
-      ["2026-01-01", 4, 1],
-      ["2026-02-01", 6, 2],
-      ["2026-03-01", 5, 4],
-    ],
-    truncated: false,
-  }),
-  trust: "certified",
-  verified_query: true,
-};
+// Both cards are exploratory: their regions are told apart by position.
+const LINES = citation("b", {
+  columns: [
+    { name: "month", type: "date", masked: false },
+    { name: "hires", type: "number", masked: false },
+    { name: "leavers", type: "number", masked: false },
+  ],
+  rows: [
+    ["2026-01-01", 4, 1],
+    ["2026-02-01", 6, 2],
+    ["2026-03-01", 5, 4],
+  ],
+  truncated: false,
+});
 
 // A page Playwright serves through `route.fulfill` has no address, so Chromium treats it as
 // public and blocks its calls to the sign-in provider on localhost as local-network requests.
@@ -162,7 +158,7 @@ test("a data answer is charted under the deployed CSP", { tag: ["@data"] }, asyn
   await expect(page.locator(`[title*="headcount: 10"]`)).toHaveCount(1);
   expect(await page.locator(`[title*="headcount: 10"]`).getAttribute("title")).toContain(MARKUP);
 
-  const card = page.getByRole("region", { name: "Exploratory data" }).first();
+  const card = page.getByRole("region", { name: "Exploratory data, 1 of 2" });
   await card.getByRole("button", { name: "Table" }).click();
   await expect(card.getByRole("table")).toBeVisible();
   await expect(card.getByRole("cell", { name: "javascript:alert(1)" })).toBeVisible();
