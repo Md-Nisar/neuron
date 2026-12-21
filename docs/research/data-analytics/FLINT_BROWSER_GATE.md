@@ -61,7 +61,7 @@ dims the others. The tooltip is styled and escapes HTML.
    go through `displaySafe` in the browser before Flint mounts them, as ADR 0018's chart does.
 2. **Size.**
    - The bundled runtime is about **750 KB gzipped**: a 67 KB entry and a 682 KB `interactive`
-     chunk. That is over ADR 0019's 700 KB budget.
+     chunk. That was over ADR 0019's 700 KB budget; the owner raised it to 800 KB on 2026-12-21.
    - Map topologies (US counties, states, world) are split into their own chunks and load
      only for map charts, which ADR 0019 excludes.
    - The chunk loads lazily, only when a chart is shown.

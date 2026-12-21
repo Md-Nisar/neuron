@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import Any
 
 import httpx2
@@ -67,9 +68,17 @@ class _LimitedTransport(LimitedTransport):
 
 
 def _http_client(
-    url: str, *, token: SecretStr | None, env: str, timeout: float, max_response_bytes: int
+    url: str,
+    *,
+    token: SecretStr | None,
+    env: str,
+    timeout: float,
+    max_response_bytes: int,
+    private_allowed: bool = False,
 ) -> httpx2.AsyncClient:
-    public_only = not is_local_test_server(url, env=env)
+    # `private_allowed` is for a server Neuron runs on its own network, named by the operator
+    # (ADR 0019's Flint sidecar), never for a configured third-party server.
+    public_only = not (private_allowed or is_local_test_server(url, env=env))
     if public_only:
         validate_safe_url(url)
     headers = {"Authorization": f"Bearer {token.get_secret_value()}"} if token else None
@@ -78,6 +87,8 @@ def _http_client(
         timeout=httpx2.Timeout(timeout),
         transport=_LimitedTransport(max_response_bytes, public_only=public_only),
         trust_env=False,
+        # A redirect would move a call off the checked URL, private servers included.
+        follow_redirects=False,
     )
 
 
@@ -229,6 +240,66 @@ async def _list_definitions(client: Client) -> list[FetchedTool]:
         if not cursor:
             return fetched
     raise McpResultError("the MCP server lists too many tool pages")
+
+
+class PinnedToolUnavailableError(Exception):
+    """A pinned tool gave no usable reply: unreachable, changed, or not text within the cap."""
+
+
+@dataclass(frozen=True)
+class PinnedReply:
+    """A pinned tool's reply: its text blocks (untrusted) and whether it reported an error."""
+
+    texts: list[str]
+    is_error: bool
+
+
+async def call_pinned_tool(
+    url: str,
+    *,
+    name: str,
+    pin: str,
+    arguments: Mapping[str, Any],
+    env: str,
+    timeout: float,
+    max_reply_bytes: int,
+    private_allowed: bool = False,
+) -> PinnedReply:
+    """Call one tool whose definition must match `pin`, in a fresh session (ADR 0009 decision 5).
+
+    For Neuron's own use of a server (ADR 0019's Flint validator), not a model-facing tool.
+    """
+    max_bytes = max_reply_bytes * _JSON_EXPANSION + _ENVELOPE_BYTES
+    try:
+        async with asyncio.timeout(timeout):
+            async with (
+                _http_client(
+                    url,
+                    token=None,
+                    env=env,
+                    timeout=timeout,
+                    max_response_bytes=max_bytes,
+                    private_allowed=private_allowed,
+                ) as http,
+                _session(url, http, timeout=timeout, max_response_bytes=max_bytes) as client,
+            ):
+                listed = [t for t in await _list_definitions(client) if t.name == name]
+                if name not in check_pins({name: pin}, listed).accepted:
+                    logger.warning("mcp_tool_rejected", tool=name, reason="changed")
+                    raise PinnedToolUnavailableError(f"{name} does not match its pin")
+                result = await client.call_tool(name, dict(arguments))
+    except PinnedToolUnavailableError:
+        raise
+    except (httpx2.HTTPError, MCPError, McpResultError, TimeoutError, ExceptionGroup) as exc:
+        raise PinnedToolUnavailableError(f"{name} could not be reached") from exc
+    texts = []
+    for block in result.content:
+        if not isinstance(block, TextContent):
+            raise PinnedToolUnavailableError(f"{name} replied with content that is not text")
+        texts.append(block.text)
+    if sum(len(text.encode("utf-8")) for text in texts) > max_reply_bytes:
+        raise PinnedToolUnavailableError(f"{name}'s reply is larger than allowed")
+    return PinnedReply(texts=texts, is_error=bool(result.is_error))
 
 
 async def fetch_definitions(

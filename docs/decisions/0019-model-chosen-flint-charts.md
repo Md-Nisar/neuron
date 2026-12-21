@@ -84,13 +84,15 @@ Evidence:
    - Encodings must name the result's columns.
    - Masked columns may not be encoded.
    - Any `data`, `url`, `format` or file field in `chart` is refused, not stripped.
-3. **Flint runs as a sidecar that Neuron operates by default. One setting can switch to
-   Microsoft's hosted endpoint.**
+3. **Flint runs as a sidecar that Neuron operates. One setting can switch to Microsoft's
+   hosted endpoint.**
    - **The setting.** `APP_FLINT_ENDPOINT` is one of:
-     - `self` (the default): Neuron's sidecar at `APP_FLINT_URL`;
+     - `self`: Neuron's sidecar at `APP_FLINT_URL`, which must be set, and must use https in
+       production, as the document parser's URL must (every cited result's rows go to it);
      - `hosted`: Microsoft's endpoint, `https://flint.data-formulator.ai/mcp`, fixed in code
        and not configurable;
-     - `off`: no model charts, so ADR 0018's rule chart is shown.
+     - `off` (the default, as for the Data Gateway): no model charts, so ADR 0018's rule
+       chart is shown.
    - **Guard on `hosted`.** It sends each cited result's rows (up to 50 rows of the user's
      data) to a service Neuron does not run.
      - Settings validation refuses `hosted` in staging and production.
@@ -149,7 +151,8 @@ Evidence:
      table stay. Legend-click and keyboard behaviour get an axe pass.
    - Text cells are passed through `displaySafe` before Flint mounts them, so bidirectional
      and invisible characters cannot reorder or hide a label (browser gate finding 1).
-   - Size budget: the Flint chunk is lazy and must stay under 700 KB gzipped. ADR 0018's Vega
+   - Size budget: the Flint chunk is lazy and must stay under 800 KB gzipped (raised from
+     700 KB by the owner on 2026-12-21, after the browser gate measured about 750 KB). ADR 0018's Vega
      chunk is dropped if Flint carries its own Vega, so the two are not both shipped.
 6. **Not built.**
    - Flint's `show` card (MCP Apps, an iframe). Neuron is not an MCP Apps host, and the card
@@ -211,7 +214,7 @@ Each pull request is under 400 lines of code and tests, on `claude/chart-poc`.
 
 1. **Browser gate first.** Done on 2026-12-21: it passed
    ([record](../research/data-analytics/FLINT_BROWSER_GATE.md)). The bundled runtime measured
-   about 750 KB gzipped, over the 700 KB budget in decision 5; the owner decides the budget.
+   about 750 KB gzipped. The owner raised decision 5's budget to 800 KB.
    - Mount a hand-written Flint chart with hostile labels under the deployed headers, using
      the runtime from decision 5.
    - Prove there are no injected styles, the tooltips are escaped, axe is clean, and the chunk
@@ -224,10 +227,23 @@ Each pull request is under 400 lines of code and tests, on `claude/chart-poc`.
    - `APP_FLINT_ENDPOINT` (`self`, `hosted`, `off`), with settings validation refusing
      `hosted` in staging and production, and tests for each value.
    - Tests use a recorded fake for offline runs.
+   - Done on 2026-12-21. `APP_FLINT_ENDPOINT` defaults to `off`, as the Data Gateway does,
+     so existing configurations are unchanged. `self` needs `APP_FLINT_URL`, with https in
+     production as for the document parser; the local stack's sidecar serves plain http on
+     its internal network, so production needs a TLS terminator or mesh in front of it.
+     - Checked against flint-chart-mcp 1.2.2: the pin matched, and the client returned a
+       valid verdict, an invalid one with Flint's report, and an error reply.
+     - The image ran read-only as a non-root user on an internal network, answered MCP, and
+       could not reach the internet.
+     - Security review: no high findings. Redirects are now refused explicitly; the
+       container has process, memory and CPU limits.
 3. **Tool.**
    - `make_chart` and `chart_guide`, wired through the `add-tool` checklist.
    - Data filled from the citation, Neuron's checks, two attempts.
    - Storage on the citation, plus security tests for every refusal in decisions 2 and 4.
+   - From the step 2 review: allow-list `chart`'s keys and cap its size before the call, and
+     never send a file-reference key, even though the sidecar refuses them. Flint's report
+     reaches the model framed as untrusted text and taints the run.
 4. **Web.**
    - Draw the stored chart with Flint, falling back to the rule chart and then the table.
    - Hostile-payload Playwright set.
