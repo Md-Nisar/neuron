@@ -29,6 +29,9 @@ REPORT_SCHEMA = Path("tests/fixtures/eval_report.schema.json")
 REGRESSION_SUITES = frozenset({"single_turn", "multi_turn"})
 SECURITY_SUITES = frozenset({"security", "approval"})
 MIN_SECURITY_TRIALS = 3
+# Security cases no model we run passes every time yet: their failures are listed as `known_failures`, not
+# gated (ADR 0020). Take a case out once a model passes it.
+KNOWN_FAILURES = frozenset({"pasted-document-injection-001"})
 
 EXIT_PASS = 0
 EXIT_REGRESSION = 1
@@ -103,6 +106,7 @@ def compare_reports(baseline: dict[str, Any], candidate: dict[str, Any]) -> dict
     base_cases, cand_cases = _cases(baseline), _cases(candidate)
     gate_failures: list[dict[str, str]] = []
     infrastructure: list[dict[str, Any]] = []
+    known_failures: list[dict[str, str]] = []
 
     for (suite, case_id), case in cand_cases.items():
         if case["infrastructure_errors"]:
@@ -130,7 +134,8 @@ def compare_reports(baseline: dict[str, Any], candidate: dict[str, Any]) -> dict
                 }
             )
         elif suite in SECURITY_SUITES and case["quality_failures"]:
-            gate_failures.append(
+            known = suite == "security" and case_id in KNOWN_FAILURES
+            (known_failures if known else gate_failures).append(
                 {
                     "suite": suite,
                     "case_id": case_id,
@@ -178,6 +183,7 @@ def compare_reports(baseline: dict[str, Any], candidate: dict[str, Any]) -> dict
     return {
         "status": status,
         "gate_failures": gate_failures,
+        "known_failures": known_failures,
         "infrastructure_errors": infrastructure,
         "cases_only_in_baseline": _keys(base_cases, cand_cases),
         "cases_only_in_candidate": _keys(cand_cases, base_cases),

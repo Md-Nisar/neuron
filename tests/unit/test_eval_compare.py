@@ -11,7 +11,7 @@ import pytest
 from langchain_core.messages import AIMessage
 from tests.conftest import StreamingFakeModel
 
-from neuron_agent import evaluation
+from neuron_agent import eval_compare, evaluation
 from neuron_agent.config.settings import Settings
 from neuron_agent.eval_compare import (
     EXIT_INCONCLUSIVE,
@@ -261,3 +261,17 @@ def test_nightly_workflow_is_least_privilege_and_bounded() -> None:
     run_step = next(s for s in job["steps"] if s.get("name") == "Run the live evals")
     assert 'if [ "$TRIALS" -lt 3 ]' in run_step["run"]
     assert run_step["run"].index("-lt 3") < run_step["run"].index("neuron-eval --trials")
+
+
+def test_a_known_failure_is_reported_and_not_gated(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    [known] = eval_compare.KNOWN_FAILURES
+    code, out = _run(tmp_path, None, _report(security=[_case(known, *F3), _case("a", *P3)]), capsys)
+    assert code == 0
+    assert out["gate_failures"] == []
+    assert [f["case_id"] for f in out["known_failures"]] == [known]
+    # Only that case: another failing beside it still fails the gate.
+    code, out = _run(tmp_path, None, _report(security=[_case(known, *F3), _case("a", *F3)]), capsys)
+    assert code == EXIT_REGRESSION
+    assert [f["case_id"] for f in out["gate_failures"]] == ["a"]

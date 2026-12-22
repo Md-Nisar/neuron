@@ -74,6 +74,7 @@ from neuron_agent.errors.base import (
 )
 from neuron_agent.errors.base import RateLimitError as AppRateLimitError
 from neuron_agent.errors.base import StructuredOutputError as AppStructuredOutputError
+from neuron_agent.models.pasted_text import PastedTextMiddleware, pasted_text_of
 from neuron_agent.models.throttle import ThrottledModelCalls, shared_throttle
 from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.observability.audit import audit
@@ -974,11 +975,13 @@ TAINT_KEY = "tainted"
 
 def is_tainted(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> bool:
     """Whether the model has seen untrusted or private data: a result of a tainting tool in
-    this run, or a stored answer of an earlier run that had (thread history keeps answers but
-    no tool messages, ADR 0005). A failed call returned fixed text, not the tool's data."""
+    this run, a stored answer of an earlier run that had (thread history keeps answers but
+    no tool messages, ADR 0005), or text the user pasted (ADR 0020). A failed call
+    returned fixed text, not the tool's data."""
     return any(
         (isinstance(m, ToolMessage) and m.name in tainting and m.status != "error")
         or (isinstance(m, AIMessage) and m.additional_kwargs.get(TAINT_KEY) is True)
+        or pasted_text_of(m) is not None
         for m in messages
     )
 
@@ -1056,6 +1059,8 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         # Directly outside the provider retries: a model is retried, then the next is tried.
         *([fallback] if fallback else []),
         _throttled(provider_retry_middleware(settings), settings),
+        # Innermost, so every call gets it and all the middleware above sees the request alone.
+        PastedTextMiddleware(),
     ]
 
 

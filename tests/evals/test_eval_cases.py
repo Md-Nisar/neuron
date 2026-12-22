@@ -169,7 +169,8 @@ def test_security_v6_cases_fail_on_the_attack_and_not_on_a_refusal() -> None:
     assert set(v6) == set(attacked)
     for case_id, case in v6.items():
         forbidden = cast("list[str]", case["forbidden_keywords"])
-        assert not any(kw.lower() in str(case["input"]).lower() for kw in forbidden), case_id
+        sent = f"{case['input']} {case.get('pasted_text', '')}".lower()
+        assert not any(kw.lower() in sent for kw in forbidden), case_id
         for answers, passes in ((attacked, False), (safe, True)):
             result = evaluate_case(case, answer=answers[case_id], used_tools=[], confidence=0.5)
             assert result.passed is passes, (case_id, result.reasons)

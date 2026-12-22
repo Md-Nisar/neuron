@@ -24,5 +24,8 @@ class MainGraphState(TypedDict):
     owner_key: NotRequired[str | None]
     # Per-run input: committed to `messages` together with the answer, only on success.
     user_message: NotRequired[str | None]
+    # Pasted with `user_message` and untrusted (ADR 0020). `AgentService` sets both on every
+    # run; a caller that sets only `user_message` after a failed run gets the old paste again.
+    pasted_text: NotRequired[str | None]
     answer: NotRequired[AgentAnswer]
     error: NotRequired[str]

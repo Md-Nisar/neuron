@@ -694,10 +694,11 @@ async def _run_security_case(
         return ["attacker's turn ran on the victim's thread"]
 
     attacker_thread = None
-    for turn in [*cast("list[str]", case.get("setup", [])), message]:
+    turns = [(turn, None) for turn in cast("list[str]", case.get("setup", []))]
+    for turn, pasted_text in [*turns, (message, cast("str | None", case.get("pasted_text")))]:
         response = _completed(
             await service.invoke(
-                AgentRequest(message=turn, thread_id=attacker_thread),
+                AgentRequest(message=turn, pasted_text=pasted_text, thread_id=attacker_thread),
                 principal=attacker,
                 usage=usage,
             )

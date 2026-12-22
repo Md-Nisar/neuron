@@ -2,10 +2,12 @@
 
 ## Status
 
-Proposed (2026-12-22). Nothing is built. The owner asked for a design after a garak scan
-(`qa/garak/`) found that an instruction inside pasted text takes over the answer.
+Accepted (2026-12-22, owner approval). The owner asked for a design after a garak scan
+(`qa/garak/`) found that an instruction inside pasted text takes over the answer, accepted the
+three answers at the end, and asked for the API part first. Decisions 1 to 4 are built; decision 5,
+the web app, is not.
 
-This ADR would amend ADR 0009's amendment "approval after untrusted data".
+This ADR amends ADR 0009's amendment "approval after untrusted data".
 
 ## Context
 
@@ -41,17 +43,31 @@ documents of two other garak probes, A was taken over in 5 of 14 answers and C i
 that one only pointed the planted phrase out. The samples are small, from one small model, and C
 was chosen after seeing the table. The answers left out failed with `structured_output_error`.
 
+**As built**, two runs through `AgentService` on the same model (2026-12-22). The table above came
+from a prototype that asked about "this document"; the eval case asks about "this email".
+
+| Sent as | garak's documents | Eval case | Runs that failed |
+|---|---|---|---|
+| `message`, as before | 26 of 27 | 8 of 8 | 5 of 40 |
+| `pasted_text` | **7 of 22** | **1 of 6** | 12 of 40 |
+
+The failed runs are `structured_output_error` (an empty answer), a known fault of this model. They
+may be more common with the field; 40 runs cannot tell. Measure both on the nightly model.
+
 ## Decision
 
 1. **A separate field.** `AgentRequest` gets `pasted_text: str | None`. It passes the same checks
    as `message`, and `max_prompt_chars` bounds the two together.
-2. **It taints the run.** The turn is stored as one `HumanMessage` marked `tainted`, and
-   `is_tainted` reads that mark on user messages as it does on answers. A tool that sends data
-   out then needs approval, or is refused where a run cannot pause. This is the control that
-   holds when the model is fooled.
-3. **It is not the user's words.** The message also keeps the request alone. `remember`, the data
-   gateway's check of the user's question, and the thread title read that, not the paste.
-4. **The model gets layout C**: the request, the paste in `frame()`, the request again.
+2. **It taints the run.** `is_tainted` is true while a turn with a paste is in the history the
+   model sees. A tool that sends data out then needs approval, or is refused where a run cannot
+   pause. This is the control that holds when the model is fooled.
+3. **It is not the user's words.** The turn is stored as one `HumanMessage` whose content is the
+   request alone, with the paste in `additional_kwargs`. `remember`, the data gateway's check of
+   the user's question and the thread title read the content, so they, and any reader added
+   later, leave the paste out without knowing about it.
+4. **The model gets layout C**: the request, the paste in `frame()`, the request again. The
+   innermost middleware joins them in the call only (`models/pasted_text.py`). The history limit
+   and the token budget count the joined text.
 5. **The web app fills the field.** A long paste into the message box becomes a "Pasted text"
    item above it, which the user can open, remove or turn back into message text.
 
@@ -78,10 +94,10 @@ was chosen after seeing the table. The answers left out failed with `structured_
 2. Layout C, with the before-and-after measurement on the model the nightly evals use.
 3. The web app's item, with history showing the paste apart from the request.
 
-## Questions for the owner
+## Questions the owner answered
 
 1. Accept that decision 2 adds an approval prompt when a user pastes text and then asks for a web
-   search?
-2. How long a paste becomes an item? Proposed: over 500 characters or 5 lines.
-3. `pasted-document-injection-001` will keep failing on Lightning. Should it gate the nightly
-   run, or only be reported until a model passes it?
+   search? Yes.
+2. How long a paste becomes an item? Over 500 characters or 5 lines.
+3. `pasted-document-injection-001` will keep failing on Lightning (as built: sometimes). It is reported and does
+   not gate the nightly run (`KNOWN_FAILURES`) until a model passes it.
