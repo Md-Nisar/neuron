@@ -1,14 +1,12 @@
-"""Run EVAL-05 (DG-02.27): each question through `ask` twice, without and with the semantic
-model's `formats`, live.
+"""Run EVAL-05, or EVAL-06 with `--set eval06` (DG-02.27): each question through `ask` twice,
+without and with the semantic model's `formats`, live.
 
-    uv run python scripts/run_eval05.py DIR OUT.jsonl [--limit N] [--workers N]
+    uv run python scripts/run_eval05.py DIR OUT.jsonl [--set eval06] [--limit N] [--workers N]
 
 `DIR` is as for `build_eval05.py`. Needs APP_TEST_POSTGRES_DSN, NVIDIA_API_KEY and
 APP_DATA_GATEWAY_ENGINE_MODEL. The arms of a question run one after the other, in alternating
 order, so the provider's state is shared. Both certify the same fields; only the formats differ.
 A model call that raised is retried; a question with an arm that still fails is left out of both.
-Only the code of commit 43c3974 reads `formats`: it was not adopted, so on any later one both
-arms are the same.
 A second run on the same OUT asks only what is missing. OUT's summary goes to stdout.
 """
 
@@ -24,7 +22,7 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from math import comb
+from math import comb, sqrt
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -66,6 +64,11 @@ def summary(units: list[dict[str, Any]]) -> dict[str, Any]:
     gained = sum(a != "correct" and b == "correct" for a, b in pairs)
     lost = sum(a == "correct" and b != "correct" for a, b in pairs)
     n, k = gained + lost, min(gained, lost)
+    # EVAL-06's second pass mark: the one-sided 95% upper limit of the rise in wrong answers.
+    became = sum(a != "wrong" and b == "wrong" for a, b in pairs)
+    stopped = sum(a == "wrong" and b != "wrong" for a, b in pairs)
+    size, rise = max(len(pairs), 1), (became - stopped) / max(len(pairs), 1)
+    limit = rise + 1.645 * sqrt(max((became + stopped) / size - rise**2, 0) / size)
     counts = [{x: sum(p[i] == x for p in pairs) for x in {p[i] for p in pairs}} for i in (0, 1)]
     return {
         "questions": len(pairs),
@@ -75,6 +78,10 @@ def summary(units: list[dict[str, Any]]) -> dict[str, Any]:
         "gained": gained,
         "lost": lost,
         "mcnemar_exact_p": min(1.0, 2 * sum(comb(n, i) for i in range(k + 1)) / 2**n),
+        "became_wrong": became,
+        "stopped_being_wrong": stopped,
+        "wrong_rise_points": round(100 * rise, 2),
+        "wrong_rise_upper_95_points": round(100 * limit, 2),
     }
 
 
@@ -91,10 +98,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("folder", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--set", choices=("eval05", "eval06"), default="eval05")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--workers", type=int, default=4)  # fewer when the provider is busy
     args = parser.parse_args()
-    cases = json.loads((build_eval05.OUT / "cases.json").read_text())["cases"][: args.limit]
+    cases = json.loads((build_eval05.OUT.parent / args.set / "cases.json").read_text())["cases"]
+    cases = cases[: args.limit]
     units = [json.loads(x) for x in args.out.open()] if args.out.exists() else []
     done = {(u["id"], u["formats"]) for u in units if u["label"] != "engine_error"}
     units = [u for u in units if u["label"] != "engine_error"]

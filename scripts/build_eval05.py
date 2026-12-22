@@ -338,7 +338,8 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build(folder: Path) -> None:
+def every_usable(folder: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Every usable question, and each database's columns and formats."""
     dsn, database = os.environ["APP_TEST_POSTGRES_DSN"], "eval05_build"
     assert _sha256(folder / "train.jsonl") == QUESTIONS_SHA, "not the pinned questions"
     lines = (folder / "train.jsonl").read_text(encoding="utf-8").splitlines()
@@ -364,6 +365,11 @@ def build(folder: Path) -> None:
             admin.execute(
                 sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(database))
             )
+    return pool, shapes
+
+
+def build(folder: Path) -> None:
+    pool, shapes = every_usable(folder)
     cases = sample(pool)
     sources = []
     for db in sorted({c["source_id"].removeprefix("bird_") for c in cases}):

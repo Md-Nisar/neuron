@@ -150,10 +150,11 @@ def terms_text(terms: tuple[Term, ...]) -> str:
             if term.unknown
             else ""
         )
+        written = f"; its values are written as: {term.format}" if term.format else ""
         computed = f"; computed as: {term.expression}" if term.expression else ""
         lines.append(
             f"- {term.id}, {term.kind}, {term.name}: {term.definition}"
-            f"{synonyms}{stored}{unknown}{computed}"
+            f"{synonyms}{stored}{unknown}{written}{computed}"
         )
     return "\n".join(lines) or "(none)"
 
@@ -163,8 +164,9 @@ class Baseline:
 
     name = "baseline"
     # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21); 4: a term's unknown
-    # values (DG-02.24), so the prompt is as in 3 for a model that lists none.
-    version = "4"
+    # values (DG-02.24), so the prompt is as in 3 for a model that lists none; 5: how a field's
+    # values are written (DG-02.27), likewise.
+    version = "5"
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete
