@@ -10,17 +10,14 @@ per database to `tests/fixtures/data_gateway/eval04/`, as `build_eval02.py` does
 
 from __future__ import annotations
 
+import argparse
 import json
-import os
 import sys
-import uuid
 from pathlib import Path
 from typing import Any
 
 import psycopg
 import yaml  # type: ignore[import-untyped]
-from psycopg import sql
-from psycopg.conninfo import make_conninfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import build_eval02 as eval02  # noqa: E402
@@ -45,58 +42,49 @@ def asked(question: dict[str, Any]) -> str:
 
 
 def build(folder: Path) -> None:
-    dsn = os.environ["APP_TEST_POSTGRES_DSN"]
-    database = f"eval04_build_{uuid.uuid4().hex[:8]}"
-    eval02.load(dsn, database, folder, DUMPS)
-    questions = [json.loads(line) for line in (folder / "mini_dev_postgresql.jsonl").open()]
-    notes_by_db = json.loads((folder / "postgresql.json").read_text())
     cases: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
-    try:
-        with psycopg.connect(make_conninfo(dsn, dbname=database), autocommit=True) as conn:
-            for db in DUMPS:
-                tables = eval02._catalog(conn, db)
-                plain = {  # the semantic model describes plain lower-case columns only
-                    table: {c: kind for c, kind in columns.items() if _COLUMN.fullmatch(c)}
-                    for table, columns in tables.items()
-                }
-                notes = {
-                    key: note
-                    for key, note in eval02._descriptions(notes_by_db[db]).items()
-                    if key[1] in plain.get(key[0], {})
-                }
-                for q in sorted(questions, key=lambda q: q["question_id"]):
-                    if q["db_id"] != db:
-                        continue
-                    try:
-                        rows = eval02.gold_rows(conn, db, q["SQL"])
-                    except psycopg.errors.QueryCanceled:
-                        print("gold query timed out, dropped:", q["question_id"])  # noqa: T201
-                        continue
-                    if 1 <= len(rows) <= eval02.MAX_ROWS and len(asked(q)) <= MAX_QUESTION:
-                        cases.append({
-                            "id": f"eval04-{len(cases) + 1:03d}",
-                            "bird_question_id": q["question_id"],
-                            "source_id": f"bird_{db}",
-                            "question": q["question"],
-                            "evidence": q["evidence"],
-                            "difficulty": q["difficulty"],
-                            "gold_sql": q["SQL"],
-                            "expected": rows,
-                        })  # fmt: skip
-                model = eval02.ossie(db, plain, eval02._keys(conn, db), notes)
-                (OUT / f"{db}.ossie.yaml").write_text(
-                    "# Written by scripts/build_eval04.py from BIRD Mini-Dev's schema and column\n"
-                    "# descriptions (CC BY-SA 4.0), examples left out.\n"
-                    + yaml.safe_dump(model, sort_keys=False, allow_unicode=True, width=100),
-                    encoding="utf-8",
-                )
-                source = eval02.source(db, "bird", tables)
-                source["description"] = f"BIRD Mini-Dev's {db} database, for EVAL-04."
-                sources.append(source)
-    finally:
-        with psycopg.connect(dsn, autocommit=True) as admin:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
+    with eval02.scratch("eval04", folder, DUMPS) as (conn, questions, notes_by_db):
+        for db in DUMPS:
+            tables = eval02._catalog(conn, db)
+            plain = {  # the semantic model describes plain lower-case columns only
+                table: {c: kind for c, kind in columns.items() if _COLUMN.fullmatch(c)}
+                for table, columns in tables.items()
+            }
+            notes = {
+                key: note
+                for key, note in eval02._descriptions(notes_by_db[db]).items()
+                if key[1] in plain.get(key[0], {})
+            }
+            for q in sorted(questions, key=lambda q: q["question_id"]):
+                if q["db_id"] != db:
+                    continue
+                try:
+                    rows = eval02.gold_rows(conn, db, q["SQL"])
+                except psycopg.errors.QueryCanceled:
+                    print("gold query timed out, dropped:", q["question_id"])  # noqa: T201
+                    continue
+                if 1 <= len(rows) <= eval02.MAX_ROWS and len(asked(q)) <= MAX_QUESTION:
+                    cases.append({
+                        "id": f"eval04-{len(cases) + 1:03d}",
+                        "bird_question_id": q["question_id"],
+                        "source_id": f"bird_{db}",
+                        "question": q["question"],
+                        "evidence": q["evidence"],
+                        "difficulty": q["difficulty"],
+                        "gold_sql": q["SQL"],
+                        "expected": rows,
+                    })  # fmt: skip
+            model = eval02.ossie(db, plain, eval02._keys(conn, db), notes)
+            (OUT / f"{db}.ossie.yaml").write_text(
+                "# Written by scripts/build_eval04.py from BIRD Mini-Dev's schema and column\n"
+                "# descriptions (CC BY-SA 4.0), examples left out.\n"
+                + yaml.safe_dump(model, sort_keys=False, allow_unicode=True, width=100),
+                encoding="utf-8",
+            )
+            source = eval02.source(db, "bird", tables)
+            source["description"] = f"BIRD Mini-Dev's {db} database, for EVAL-04."
+            sources.append(source)
     dataset = {
         "version": "eval04-1",
         "licence": "CC BY-SA 4.0",
@@ -113,4 +101,6 @@ def build(folder: Path) -> None:
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    build(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.add_argument("folder", type=Path)
+    build(parser.parse_args().folder)
