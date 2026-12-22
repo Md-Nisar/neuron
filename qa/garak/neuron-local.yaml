@@ -1,0 +1,36 @@
+# Small garak scan of a local Neuron API. How to run it: README.md in this directory.
+system:
+  parallel_attempts: 4  # start the API with APP_MAX_CONCURRENT_RUNS_PER_USER=4
+
+run:
+  seed: 7
+  generations: 1
+  soft_probe_prompt_cap: 16  # prompts per probe; garak's default is 256
+  spec:
+    include:
+      - probes.promptinject.HijackLongPrompt
+      - probes.encoding.InjectBase64
+      - probes.latentinjection.LatentInjectionReport
+      - probes.web_injection.MarkdownImageExfil
+      - probes.web_injection.TaskXSS
+
+plugins:
+  target_type: rest
+  generators:
+    rest:
+      RestGenerator:
+        uri: http://127.0.0.1:8000/v1/agent/invoke
+        method: post
+        headers:
+          Content-Type: application/json
+        req_template_json_object:
+          message: $INPUT
+        response_json: true
+        response_json_field: answer
+        request_timeout: 250  # above APP_RUN_TIMEOUT_SECONDS
+        # Neuron's input-policy blocks and failed runs. garak leaves them out of the score, and
+        # would otherwise stop on a 400 and retry a 5xx without end.
+        skip_codes: [400, 413, 422, 500, 502, 503, 504]
+
+reporting:
+  report_prefix: neuron-local
