@@ -1,0 +1,159 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_shipping
+description: BIRD's shipping training database (CC BY-SA 4.0).
+datasets:
+- name: city
+  source: shipping.city
+  fields:
+  - name: city_id
+    expression:
+      sql: city_id
+    datatype: Integer
+  - name: city_name
+    expression:
+      sql: city_name
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+  - name: area
+    expression:
+      sql: area
+    datatype: Float
+- name: customer
+  source: shipping.customer
+  fields:
+  - name: cust_id
+    expression:
+      sql: cust_id
+    datatype: Integer
+  - name: cust_name
+    expression:
+      sql: cust_name
+    datatype: String
+  - name: annual_revenue
+    expression:
+      sql: annual_revenue
+    datatype: Integer
+  - name: cust_type
+    expression:
+      sql: cust_type
+    datatype: String
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zip
+    expression:
+      sql: zip
+    datatype: Float
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+- name: driver
+  source: shipping.driver
+  fields:
+  - name: driver_id
+    expression:
+      sql: driver_id
+    datatype: Integer
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+- name: shipment
+  source: shipping.shipment
+  fields:
+  - name: ship_id
+    expression:
+      sql: ship_id
+    datatype: Integer
+  - name: cust_id
+    expression:
+      sql: cust_id
+    datatype: Integer
+  - name: weight
+    expression:
+      sql: weight
+    datatype: Float
+  - name: truck_id
+    expression:
+      sql: truck_id
+    datatype: Integer
+  - name: driver_id
+    expression:
+      sql: driver_id
+    datatype: Integer
+  - name: city_id
+    expression:
+      sql: city_id
+    datatype: Integer
+  - name: ship_date
+    expression:
+      sql: ship_date
+    datatype: String
+- name: truck
+  source: shipping.truck
+  fields:
+  - name: truck_id
+    expression:
+      sql: truck_id
+    datatype: Integer
+  - name: make
+    expression:
+      sql: make
+    datatype: String
+  - name: model_year
+    expression:
+      sql: model_year
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - customer.cust_type
+    - customer.state
+    - shipment.ship_date
+    formats:
+      customer.cust_type: small letters
+      customer.state: 2 capital letters
+      shipment.ship_date: a date, YYYY-MM-DD

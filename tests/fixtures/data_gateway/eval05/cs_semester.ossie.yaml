@@ -1,0 +1,143 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_cs_semester
+description: BIRD's cs_semester training database (CC BY-SA 4.0).
+datasets:
+- name: course
+  source: cs_semester.course
+  fields:
+  - name: course_id
+    expression:
+      sql: course_id
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: credit
+    expression:
+      sql: credit
+    datatype: Integer
+  - name: diff
+    expression:
+      sql: diff
+    datatype: Integer
+- name: prof
+  source: cs_semester.prof
+  fields:
+  - name: prof_id
+    expression:
+      sql: prof_id
+    datatype: Integer
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: popularity
+    expression:
+      sql: popularity
+    datatype: Integer
+  - name: teachingability
+    expression:
+      sql: teachingability
+    datatype: Integer
+  - name: graduate_from
+    expression:
+      sql: graduate_from
+    datatype: String
+- name: ra
+  source: cs_semester.ra
+  fields:
+  - name: student_id
+    expression:
+      sql: student_id
+    datatype: Integer
+  - name: capability
+    expression:
+      sql: capability
+    datatype: Integer
+  - name: prof_id
+    expression:
+      sql: prof_id
+    datatype: Integer
+  - name: salary
+    expression:
+      sql: salary
+    datatype: String
+- name: registration
+  source: cs_semester.registration
+  fields:
+  - name: course_id
+    expression:
+      sql: course_id
+    datatype: Integer
+  - name: student_id
+    expression:
+      sql: student_id
+    datatype: Integer
+  - name: grade
+    expression:
+      sql: grade
+    datatype: String
+  - name: sat
+    expression:
+      sql: sat
+    datatype: Integer
+- name: student
+  source: cs_semester.student
+  fields:
+  - name: student_id
+    expression:
+      sql: student_id
+    datatype: Integer
+  - name: f_name
+    expression:
+      sql: f_name
+    datatype: String
+  - name: l_name
+    expression:
+      sql: l_name
+    datatype: String
+  - name: phone_number
+    expression:
+      sql: phone_number
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: intelligence
+    expression:
+      sql: intelligence
+    datatype: Integer
+  - name: gpa
+    expression:
+      sql: gpa
+    datatype: Float
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - ra.salary
+    - registration.grade
+    - student.type
+    formats:
+      ra.salary: small letters
+      registration.grade: 1 capital letter
+      student.type: capital letters

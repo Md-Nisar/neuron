@@ -1,0 +1,45 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_citeseer
+description: BIRD's citeseer training database (CC BY-SA 4.0).
+datasets:
+- name: cites
+  source: citeseer.cites
+  fields:
+  - name: cited_paper_id
+    expression:
+      sql: cited_paper_id
+    datatype: String
+  - name: citing_paper_id
+    expression:
+      sql: citing_paper_id
+    datatype: String
+- name: content
+  source: citeseer.content
+  fields:
+  - name: paper_id
+    expression:
+      sql: paper_id
+    datatype: String
+  - name: word_cited_id
+    expression:
+      sql: word_cited_id
+    datatype: String
+- name: paper
+  source: citeseer.paper
+  fields:
+  - name: paper_id
+    expression:
+      sql: paper_id
+    datatype: String
+  - name: class_label
+    expression:
+      sql: class_label
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - content.word_cited_id
+    formats:
+      content.word_cited_id: 'a code: small letters then digits'

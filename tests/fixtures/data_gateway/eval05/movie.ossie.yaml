@@ -1,0 +1,137 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_movie
+description: BIRD's movie training database (CC BY-SA 4.0).
+datasets:
+- name: actor
+  source: movie.actor
+  fields:
+  - name: actorid
+    expression:
+      sql: actorid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: date_of_birth
+    expression:
+      sql: date_of_birth
+    datatype: String
+  - name: birth_city
+    expression:
+      sql: birth_city
+    datatype: String
+  - name: birth_country
+    expression:
+      sql: birth_country
+    datatype: String
+  - name: height_inches
+    expression:
+      sql: height_inches
+    datatype: Integer
+  - name: biography
+    expression:
+      sql: biography
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: ethnicity
+    expression:
+      sql: ethnicity
+    datatype: String
+  - name: networth
+    expression:
+      sql: networth
+    datatype: String
+- name: characters
+  source: movie.characters
+  fields:
+  - name: movieid
+    expression:
+      sql: movieid
+    datatype: Integer
+  - name: actorid
+    expression:
+      sql: actorid
+    datatype: Integer
+  - name: character_name
+    expression:
+      sql: character_name
+    datatype: String
+  - name: creditorder
+    expression:
+      sql: creditorder
+    datatype: Integer
+  - name: pay
+    expression:
+      sql: pay
+    datatype: String
+  - name: screentime
+    expression:
+      sql: screentime
+    datatype: String
+- name: movie
+  source: movie.movie
+  fields:
+  - name: movieid
+    expression:
+      sql: movieid
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: mpaa_rating
+    expression:
+      sql: mpaa_rating
+    datatype: String
+  - name: budget
+    expression:
+      sql: budget
+    datatype: Integer
+  - name: gross
+    expression:
+      sql: gross
+    datatype: Integer
+  - name: release_date
+    expression:
+      sql: release_date
+    datatype: String
+  - name: genre
+    expression:
+      sql: genre
+    datatype: String
+  - name: runtime
+    expression:
+      sql: runtime
+    datatype: Integer
+  - name: rating
+    expression:
+      sql: rating
+    datatype: Float
+  - name: rating_count
+    expression:
+      sql: rating_count
+    datatype: Integer
+  - name: summary
+    expression:
+      sql: summary
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - actor.date_of_birth
+    - actor.networth
+    - characters.pay
+    - characters.screentime
+    - movie.release_date
+    formats:
+      actor.date_of_birth: a date, YYYY-MM-DD
+      actor.networth: 'text: a dollar sign, then a number with commas'
+      characters.pay: 'text: a dollar sign, then a number with commas'
+      characters.screentime: a time, H:MM, 24 hours or with minutes and seconds
+      movie.release_date: a date, YYYY-MM-DD

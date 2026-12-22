@@ -1,0 +1,177 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_olympics
+description: BIRD's olympics training database (CC BY-SA 4.0).
+datasets:
+- name: city
+  source: olympics.city
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: city_name
+    expression:
+      sql: city_name
+    datatype: String
+- name: competitor_event
+  source: olympics.competitor_event
+  fields:
+  - name: event_id
+    expression:
+      sql: event_id
+    datatype: Integer
+  - name: competitor_id
+    expression:
+      sql: competitor_id
+    datatype: Integer
+  - name: medal_id
+    expression:
+      sql: medal_id
+    datatype: Integer
+- name: event
+  source: olympics.event
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: sport_id
+    expression:
+      sql: sport_id
+    datatype: Integer
+  - name: event_name
+    expression:
+      sql: event_name
+    datatype: String
+- name: games
+  source: olympics.games
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: games_year
+    expression:
+      sql: games_year
+    datatype: Integer
+  - name: games_name
+    expression:
+      sql: games_name
+    datatype: String
+  - name: season
+    expression:
+      sql: season
+    datatype: String
+- name: games_city
+  source: olympics.games_city
+  fields:
+  - name: games_id
+    expression:
+      sql: games_id
+    datatype: Integer
+  - name: city_id
+    expression:
+      sql: city_id
+    datatype: Integer
+- name: games_competitor
+  source: olympics.games_competitor
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: games_id
+    expression:
+      sql: games_id
+    datatype: Integer
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: Integer
+  - name: age
+    expression:
+      sql: age
+    datatype: Integer
+- name: medal
+  source: olympics.medal
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: medal_name
+    expression:
+      sql: medal_name
+    datatype: String
+- name: noc_region
+  source: olympics.noc_region
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: noc
+    expression:
+      sql: noc
+    datatype: String
+  - name: region_name
+    expression:
+      sql: region_name
+    datatype: String
+- name: person
+  source: olympics.person
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: full_name
+    expression:
+      sql: full_name
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: height
+    expression:
+      sql: height
+    datatype: Integer
+  - name: weight
+    expression:
+      sql: weight
+    datatype: Integer
+- name: person_region
+  source: olympics.person_region
+  fields:
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: Integer
+  - name: region_id
+    expression:
+      sql: region_id
+    datatype: Integer
+- name: sport
+  source: olympics.sport
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: sport_name
+    expression:
+      sql: sport_name
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - games.games_name
+    - noc_region.noc
+    - person.gender
+    formats:
+      games.games_name: 'a code: digits then a space then capitals then small letters'
+      noc_region.noc: 3 capital letters
+      person.gender: 1 capital letter

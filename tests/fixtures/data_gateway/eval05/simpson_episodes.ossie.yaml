@@ -1,0 +1,217 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_simpson_episodes
+description: BIRD's simpson_episodes training database (CC BY-SA 4.0).
+datasets:
+- name: award
+  source: simpson_episodes.award
+  fields:
+  - name: award_id
+    expression:
+      sql: award_id
+    datatype: Integer
+  - name: organization
+    expression:
+      sql: organization
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: award_category
+    expression:
+      sql: award_category
+    datatype: String
+  - name: award
+    expression:
+      sql: award
+    datatype: String
+  - name: person
+    expression:
+      sql: person
+    datatype: String
+  - name: role
+    expression:
+      sql: role
+    datatype: String
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: season
+    expression:
+      sql: season
+    datatype: String
+  - name: song
+    expression:
+      sql: song
+    datatype: String
+  - name: result
+    expression:
+      sql: result
+    datatype: String
+- name: character_award
+  source: simpson_episodes.character_award
+  fields:
+  - name: award_id
+    expression:
+      sql: award_id
+    datatype: Integer
+  - name: character
+    expression:
+      sql: character
+    datatype: String
+- name: credit
+  source: simpson_episodes.credit
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+  - name: person
+    expression:
+      sql: person
+    datatype: String
+  - name: role
+    expression:
+      sql: role
+    datatype: String
+  - name: credited
+    expression:
+      sql: credited
+    datatype: String
+- name: episode
+  source: simpson_episodes.episode
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: season
+    expression:
+      sql: season
+    datatype: Integer
+  - name: episode
+    expression:
+      sql: episode
+    datatype: Integer
+  - name: number_in_series
+    expression:
+      sql: number_in_series
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: summary
+    expression:
+      sql: summary
+    datatype: String
+  - name: air_date
+    expression:
+      sql: air_date
+    datatype: String
+  - name: episode_image
+    expression:
+      sql: episode_image
+    datatype: String
+  - name: rating
+    expression:
+      sql: rating
+    datatype: Float
+  - name: votes
+    expression:
+      sql: votes
+    datatype: Integer
+- name: keyword
+  source: simpson_episodes.keyword
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: keyword
+    expression:
+      sql: keyword
+    datatype: String
+- name: person
+  source: simpson_episodes.person
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: birthdate
+    expression:
+      sql: birthdate
+    datatype: String
+  - name: birth_name
+    expression:
+      sql: birth_name
+    datatype: String
+  - name: birth_place
+    expression:
+      sql: birth_place
+    datatype: String
+  - name: birth_region
+    expression:
+      sql: birth_region
+    datatype: String
+  - name: birth_country
+    expression:
+      sql: birth_country
+    datatype: String
+  - name: height_meters
+    expression:
+      sql: height_meters
+    datatype: Float
+  - name: nickname
+    expression:
+      sql: nickname
+    datatype: String
+- name: vote
+  source: simpson_episodes.vote
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: stars
+    expression:
+      sql: stars
+    datatype: Integer
+  - name: votes
+    expression:
+      sql: votes
+    datatype: Integer
+  - name: percent
+    expression:
+      sql: percent
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - award.episode_id
+    - credit.episode_id
+    - credit.credited
+    - episode.episode_id
+    - episode.air_date
+    - episode.episode_image
+    - keyword.episode_id
+    - person.birthdate
+    - vote.episode_id
+    formats:
+      award.episode_id: 'a code: capitals then digits then - then capitals then digits'
+      credit.episode_id: 'a code: capitals then digits then - then capitals then digits'
+      credit.credited: small letters
+      episode.episode_id: 'a code: capitals then digits then - then capitals then digits'
+      episode.air_date: a date, YYYY-MM-DD
+      episode.episode_image: a list in one text, commas between items
+      keyword.episode_id: 'a code: capitals then digits then - then capitals then digits'
+      person.birthdate: a date, YYYY-MM-DD
+      vote.episode_id: 'a code: capitals then digits then - then capitals then digits'

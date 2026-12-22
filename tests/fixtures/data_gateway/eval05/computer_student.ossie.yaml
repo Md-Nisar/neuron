@@ -1,0 +1,72 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_computer_student
+description: BIRD's computer_student training database (CC BY-SA 4.0).
+datasets:
+- name: advisedby
+  source: computer_student.advisedby
+  fields:
+  - name: p_id
+    expression:
+      sql: p_id
+    datatype: Integer
+  - name: p_id_dummy
+    expression:
+      sql: p_id_dummy
+    datatype: Integer
+- name: course
+  source: computer_student.course
+  fields:
+  - name: course_id
+    expression:
+      sql: course_id
+    datatype: Integer
+  - name: courselevel
+    expression:
+      sql: courselevel
+    datatype: String
+- name: person
+  source: computer_student.person
+  fields:
+  - name: p_id
+    expression:
+      sql: p_id
+    datatype: Integer
+  - name: professor
+    expression:
+      sql: professor
+    datatype: Integer
+  - name: student
+    expression:
+      sql: student
+    datatype: Integer
+  - name: hasposition
+    expression:
+      sql: hasposition
+    datatype: String
+  - name: inphase
+    expression:
+      sql: inphase
+    datatype: String
+  - name: yearsinprogram
+    expression:
+      sql: yearsinprogram
+    datatype: String
+- name: taughtby
+  source: computer_student.taughtby
+  fields:
+  - name: course_id
+    expression:
+      sql: course_id
+    datatype: Integer
+  - name: p_id
+    expression:
+      sql: p_id
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - course.courselevel
+    formats:
+      course.courselevel: 'a code: capitals then small letters then _ then digits'

@@ -1,0 +1,1576 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_hockey
+description: BIRD's hockey training database (CC BY-SA 4.0).
+datasets:
+- name: abbrev
+  source: hockey.abbrev
+  fields:
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: String
+  - name: fullname
+    expression:
+      sql: fullname
+    datatype: String
+- name: awardscoaches
+  source: hockey.awardscoaches
+  fields:
+  - name: coachid
+    expression:
+      sql: coachid
+    datatype: String
+  - name: award
+    expression:
+      sql: award
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: note
+    expression:
+      sql: note
+    datatype: String
+- name: awardsmisc
+  source: hockey.awardsmisc
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: id
+    expression:
+      sql: id
+    datatype: String
+  - name: award
+    expression:
+      sql: award
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: note
+    expression:
+      sql: note
+    datatype: String
+- name: awardsplayers
+  source: hockey.awardsplayers
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: award
+    expression:
+      sql: award
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: note
+    expression:
+      sql: note
+    datatype: String
+  - name: pos
+    expression:
+      sql: pos
+    datatype: String
+- name: coaches
+  source: hockey.coaches
+  fields:
+  - name: coachid
+    expression:
+      sql: coachid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: stint
+    expression:
+      sql: stint
+    datatype: Integer
+  - name: notes
+    expression:
+      sql: notes
+    datatype: String
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: postg
+    expression:
+      sql: postg
+    datatype: String
+  - name: postw
+    expression:
+      sql: postw
+    datatype: String
+  - name: postl
+    expression:
+      sql: postl
+    datatype: String
+  - name: postt
+    expression:
+      sql: postt
+    datatype: String
+- name: combinedshutouts
+  source: hockey.combinedshutouts
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: month
+    expression:
+      sql: month
+    datatype: Integer
+  - name: date
+    expression:
+      sql: date
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: oppid
+    expression:
+      sql: oppid
+    datatype: String
+  - name: r_p
+    expression:
+      sql: r_p
+    datatype: String
+  - name: idgoalie1
+    expression:
+      sql: idgoalie1
+    datatype: String
+  - name: idgoalie2
+    expression:
+      sql: idgoalie2
+    datatype: String
+- name: goalies
+  source: hockey.goalies
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: stint
+    expression:
+      sql: stint
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: gp
+    expression:
+      sql: gp
+    datatype: String
+  - name: min
+    expression:
+      sql: min
+    datatype: String
+  - name: w
+    expression:
+      sql: w
+    datatype: String
+  - name: l
+    expression:
+      sql: l
+    datatype: String
+  - name: t_ol
+    expression:
+      sql: t_ol
+    datatype: String
+  - name: eng
+    expression:
+      sql: eng
+    datatype: String
+  - name: sho
+    expression:
+      sql: sho
+    datatype: String
+  - name: ga
+    expression:
+      sql: ga
+    datatype: String
+  - name: sa
+    expression:
+      sql: sa
+    datatype: String
+  - name: postgp
+    expression:
+      sql: postgp
+    datatype: String
+  - name: postmin
+    expression:
+      sql: postmin
+    datatype: String
+  - name: postw
+    expression:
+      sql: postw
+    datatype: String
+  - name: postl
+    expression:
+      sql: postl
+    datatype: String
+  - name: postt
+    expression:
+      sql: postt
+    datatype: String
+  - name: posteng
+    expression:
+      sql: posteng
+    datatype: String
+  - name: postsho
+    expression:
+      sql: postsho
+    datatype: String
+  - name: postga
+    expression:
+      sql: postga
+    datatype: String
+  - name: postsa
+    expression:
+      sql: postsa
+    datatype: String
+- name: goaliessc
+  source: hockey.goaliessc
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: gp
+    expression:
+      sql: gp
+    datatype: Integer
+  - name: min
+    expression:
+      sql: min
+    datatype: Integer
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: sho
+    expression:
+      sql: sho
+    datatype: Integer
+  - name: ga
+    expression:
+      sql: ga
+    datatype: Integer
+- name: goaliesshootout
+  source: hockey.goaliesshootout
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: stint
+    expression:
+      sql: stint
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: sa
+    expression:
+      sql: sa
+    datatype: Integer
+  - name: ga
+    expression:
+      sql: ga
+    datatype: Integer
+- name: hof
+  source: hockey.hof
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: hofid
+    expression:
+      sql: hofid
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+- name: master
+  source: hockey.master
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: coachid
+    expression:
+      sql: coachid
+    datatype: String
+  - name: hofid
+    expression:
+      sql: hofid
+    datatype: String
+  - name: firstname
+    expression:
+      sql: firstname
+    datatype: String
+  - name: lastname
+    expression:
+      sql: lastname
+    datatype: String
+  - name: namenote
+    expression:
+      sql: namenote
+    datatype: String
+  - name: namegiven
+    expression:
+      sql: namegiven
+    datatype: String
+  - name: namenick
+    expression:
+      sql: namenick
+    datatype: String
+  - name: height
+    expression:
+      sql: height
+    datatype: String
+  - name: weight
+    expression:
+      sql: weight
+    datatype: String
+  - name: shootcatch
+    expression:
+      sql: shootcatch
+    datatype: String
+  - name: legendsid
+    expression:
+      sql: legendsid
+    datatype: String
+  - name: ihdbid
+    expression:
+      sql: ihdbid
+    datatype: String
+  - name: hrefid
+    expression:
+      sql: hrefid
+    datatype: String
+  - name: firstnhl
+    expression:
+      sql: firstnhl
+    datatype: String
+  - name: lastnhl
+    expression:
+      sql: lastnhl
+    datatype: String
+  - name: firstwha
+    expression:
+      sql: firstwha
+    datatype: String
+  - name: lastwha
+    expression:
+      sql: lastwha
+    datatype: String
+  - name: pos
+    expression:
+      sql: pos
+    datatype: String
+  - name: birthyear
+    expression:
+      sql: birthyear
+    datatype: String
+  - name: birthmon
+    expression:
+      sql: birthmon
+    datatype: String
+  - name: birthday
+    expression:
+      sql: birthday
+    datatype: String
+  - name: birthcountry
+    expression:
+      sql: birthcountry
+    datatype: String
+  - name: birthstate
+    expression:
+      sql: birthstate
+    datatype: String
+  - name: birthcity
+    expression:
+      sql: birthcity
+    datatype: String
+  - name: deathyear
+    expression:
+      sql: deathyear
+    datatype: String
+  - name: deathmon
+    expression:
+      sql: deathmon
+    datatype: String
+  - name: deathday
+    expression:
+      sql: deathday
+    datatype: String
+  - name: deathcountry
+    expression:
+      sql: deathcountry
+    datatype: String
+  - name: deathstate
+    expression:
+      sql: deathstate
+    datatype: String
+  - name: deathcity
+    expression:
+      sql: deathcity
+    datatype: String
+- name: scoring
+  source: hockey.scoring
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: stint
+    expression:
+      sql: stint
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: pos
+    expression:
+      sql: pos
+    datatype: String
+  - name: gp
+    expression:
+      sql: gp
+    datatype: Integer
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: a
+    expression:
+      sql: a
+    datatype: Integer
+  - name: pts
+    expression:
+      sql: pts
+    datatype: Integer
+  - name: pim
+    expression:
+      sql: pim
+    datatype: Integer
+  - name: x
+    expression:
+      sql: x
+    datatype: String
+  - name: ppg
+    expression:
+      sql: ppg
+    datatype: String
+  - name: ppa
+    expression:
+      sql: ppa
+    datatype: String
+  - name: shg
+    expression:
+      sql: shg
+    datatype: String
+  - name: sha
+    expression:
+      sql: sha
+    datatype: String
+  - name: gwg
+    expression:
+      sql: gwg
+    datatype: String
+  - name: gtg
+    expression:
+      sql: gtg
+    datatype: String
+  - name: sog
+    expression:
+      sql: sog
+    datatype: String
+  - name: postgp
+    expression:
+      sql: postgp
+    datatype: String
+  - name: postg
+    expression:
+      sql: postg
+    datatype: String
+  - name: posta
+    expression:
+      sql: posta
+    datatype: String
+  - name: postpts
+    expression:
+      sql: postpts
+    datatype: String
+  - name: postpim
+    expression:
+      sql: postpim
+    datatype: String
+  - name: post
+    expression:
+      sql: post
+    datatype: String
+  - name: postppg
+    expression:
+      sql: postppg
+    datatype: String
+  - name: postppa
+    expression:
+      sql: postppa
+    datatype: String
+  - name: postshg
+    expression:
+      sql: postshg
+    datatype: String
+  - name: postsha
+    expression:
+      sql: postsha
+    datatype: String
+  - name: postgwg
+    expression:
+      sql: postgwg
+    datatype: String
+  - name: postsog
+    expression:
+      sql: postsog
+    datatype: String
+- name: scoringsc
+  source: hockey.scoringsc
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: pos
+    expression:
+      sql: pos
+    datatype: String
+  - name: gp
+    expression:
+      sql: gp
+    datatype: Integer
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: a
+    expression:
+      sql: a
+    datatype: Integer
+  - name: pts
+    expression:
+      sql: pts
+    datatype: Integer
+  - name: pim
+    expression:
+      sql: pim
+    datatype: Integer
+- name: scoringshootout
+  source: hockey.scoringshootout
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: stint
+    expression:
+      sql: stint
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: s
+    expression:
+      sql: s
+    datatype: Integer
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: gdg
+    expression:
+      sql: gdg
+    datatype: Integer
+- name: scoringsup
+  source: hockey.scoringsup
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: ppa
+    expression:
+      sql: ppa
+    datatype: String
+  - name: sha
+    expression:
+      sql: sha
+    datatype: String
+- name: seriespost
+  source: hockey.seriespost
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: round
+    expression:
+      sql: round
+    datatype: String
+  - name: series
+    expression:
+      sql: series
+    datatype: String
+  - name: tmidwinner
+    expression:
+      sql: tmidwinner
+    datatype: String
+  - name: lgidwinner
+    expression:
+      sql: lgidwinner
+    datatype: String
+  - name: tmidloser
+    expression:
+      sql: tmidloser
+    datatype: String
+  - name: lgidloser
+    expression:
+      sql: lgidloser
+    datatype: String
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: goalswinner
+    expression:
+      sql: goalswinner
+    datatype: Integer
+  - name: goalsloser
+    expression:
+      sql: goalsloser
+    datatype: Integer
+  - name: note
+    expression:
+      sql: note
+    datatype: String
+- name: teams
+  source: hockey.teams
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: franchid
+    expression:
+      sql: franchid
+    datatype: String
+  - name: confid
+    expression:
+      sql: confid
+    datatype: String
+  - name: divid
+    expression:
+      sql: divid
+    datatype: String
+  - name: rank
+    expression:
+      sql: rank
+    datatype: Integer
+  - name: playoff
+    expression:
+      sql: playoff
+    datatype: String
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: otl
+    expression:
+      sql: otl
+    datatype: String
+  - name: pts
+    expression:
+      sql: pts
+    datatype: Integer
+  - name: sow
+    expression:
+      sql: sow
+    datatype: String
+  - name: sol
+    expression:
+      sql: sol
+    datatype: String
+  - name: gf
+    expression:
+      sql: gf
+    datatype: Integer
+  - name: ga
+    expression:
+      sql: ga
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: pim
+    expression:
+      sql: pim
+    datatype: String
+  - name: benchminor
+    expression:
+      sql: benchminor
+    datatype: String
+  - name: ppg
+    expression:
+      sql: ppg
+    datatype: String
+  - name: ppc
+    expression:
+      sql: ppc
+    datatype: String
+  - name: sha
+    expression:
+      sql: sha
+    datatype: String
+  - name: pkg
+    expression:
+      sql: pkg
+    datatype: String
+  - name: pkc
+    expression:
+      sql: pkc
+    datatype: String
+  - name: shf
+    expression:
+      sql: shf
+    datatype: String
+- name: teamshalf
+  source: hockey.teamshalf
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: half
+    expression:
+      sql: half
+    datatype: Integer
+  - name: rank
+    expression:
+      sql: rank
+    datatype: Integer
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: gf
+    expression:
+      sql: gf
+    datatype: Integer
+  - name: ga
+    expression:
+      sql: ga
+    datatype: Integer
+- name: teamsplits
+  source: hockey.teamsplits
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: hw
+    expression:
+      sql: hw
+    datatype: Integer
+  - name: hl
+    expression:
+      sql: hl
+    datatype: Integer
+  - name: ht
+    expression:
+      sql: ht
+    datatype: Integer
+  - name: hotl
+    expression:
+      sql: hotl
+    datatype: String
+  - name: rw
+    expression:
+      sql: rw
+    datatype: Integer
+  - name: rl
+    expression:
+      sql: rl
+    datatype: Integer
+  - name: rt
+    expression:
+      sql: rt
+    datatype: Integer
+  - name: rotl
+    expression:
+      sql: rotl
+    datatype: String
+  - name: sepw
+    expression:
+      sql: sepw
+    datatype: String
+  - name: sepl
+    expression:
+      sql: sepl
+    datatype: String
+  - name: sept
+    expression:
+      sql: sept
+    datatype: String
+  - name: sepol
+    expression:
+      sql: sepol
+    datatype: String
+  - name: octw
+    expression:
+      sql: octw
+    datatype: String
+  - name: octl
+    expression:
+      sql: octl
+    datatype: String
+  - name: octt
+    expression:
+      sql: octt
+    datatype: String
+  - name: octol
+    expression:
+      sql: octol
+    datatype: String
+  - name: novw
+    expression:
+      sql: novw
+    datatype: String
+  - name: novl
+    expression:
+      sql: novl
+    datatype: String
+  - name: novt
+    expression:
+      sql: novt
+    datatype: String
+  - name: novol
+    expression:
+      sql: novol
+    datatype: String
+  - name: decw
+    expression:
+      sql: decw
+    datatype: String
+  - name: decl
+    expression:
+      sql: decl
+    datatype: String
+  - name: dect
+    expression:
+      sql: dect
+    datatype: String
+  - name: decol
+    expression:
+      sql: decol
+    datatype: String
+  - name: janw
+    expression:
+      sql: janw
+    datatype: Integer
+  - name: janl
+    expression:
+      sql: janl
+    datatype: Integer
+  - name: jant
+    expression:
+      sql: jant
+    datatype: Integer
+  - name: janol
+    expression:
+      sql: janol
+    datatype: String
+  - name: febw
+    expression:
+      sql: febw
+    datatype: Integer
+  - name: febl
+    expression:
+      sql: febl
+    datatype: Integer
+  - name: febt
+    expression:
+      sql: febt
+    datatype: Integer
+  - name: febol
+    expression:
+      sql: febol
+    datatype: String
+  - name: marw
+    expression:
+      sql: marw
+    datatype: String
+  - name: marl
+    expression:
+      sql: marl
+    datatype: String
+  - name: mart
+    expression:
+      sql: mart
+    datatype: String
+  - name: marol
+    expression:
+      sql: marol
+    datatype: String
+  - name: aprw
+    expression:
+      sql: aprw
+    datatype: String
+  - name: aprl
+    expression:
+      sql: aprl
+    datatype: String
+  - name: aprt
+    expression:
+      sql: aprt
+    datatype: String
+  - name: aprol
+    expression:
+      sql: aprol
+    datatype: String
+- name: teamspost
+  source: hockey.teamspost
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: gf
+    expression:
+      sql: gf
+    datatype: Integer
+  - name: ga
+    expression:
+      sql: ga
+    datatype: Integer
+  - name: pim
+    expression:
+      sql: pim
+    datatype: String
+  - name: benchminor
+    expression:
+      sql: benchminor
+    datatype: String
+  - name: ppg
+    expression:
+      sql: ppg
+    datatype: String
+  - name: ppc
+    expression:
+      sql: ppc
+    datatype: String
+  - name: sha
+    expression:
+      sql: sha
+    datatype: String
+  - name: pkg
+    expression:
+      sql: pkg
+    datatype: String
+  - name: pkc
+    expression:
+      sql: pkc
+    datatype: String
+  - name: shf
+    expression:
+      sql: shf
+    datatype: String
+- name: teamssc
+  source: hockey.teamssc
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: gf
+    expression:
+      sql: gf
+    datatype: Integer
+  - name: ga
+    expression:
+      sql: ga
+    datatype: Integer
+  - name: pim
+    expression:
+      sql: pim
+    datatype: String
+- name: teamvsteam
+  source: hockey.teamvsteam
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: oppid
+    expression:
+      sql: oppid
+    datatype: String
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+  - name: t
+    expression:
+      sql: t
+    datatype: Integer
+  - name: otl
+    expression:
+      sql: otl
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - awardscoaches.coachid
+    - awardscoaches.lgid
+    - awardsplayers.playerid
+    - awardsplayers.lgid
+    - awardsplayers.pos
+    - coaches.coachid
+    - coaches.lgid
+    - coaches.postg
+    - coaches.postw
+    - coaches.postl
+    - coaches.postt
+    - combinedshutouts.tmid
+    - combinedshutouts.oppid
+    - combinedshutouts.r_p
+    - combinedshutouts.idgoalie1
+    - combinedshutouts.idgoalie2
+    - goalies.playerid
+    - goalies.lgid
+    - goalies.gp
+    - goalies.min
+    - goalies.w
+    - goalies.l
+    - goalies.t_ol
+    - goalies.eng
+    - goalies.sho
+    - goalies.ga
+    - goalies.sa
+    - goalies.postgp
+    - goalies.postmin
+    - goalies.postw
+    - goalies.postl
+    - goalies.postt
+    - goalies.posteng
+    - goalies.postsho
+    - goalies.postga
+    - goalies.postsa
+    - goaliessc.playerid
+    - goaliessc.lgid
+    - goaliesshootout.playerid
+    - goaliesshootout.tmid
+    - hof.hofid
+    - master.playerid
+    - master.coachid
+    - master.hofid
+    - master.height
+    - master.weight
+    - master.shootcatch
+    - master.legendsid
+    - master.ihdbid
+    - master.firstnhl
+    - master.lastnhl
+    - master.firstwha
+    - master.lastwha
+    - master.pos
+    - master.birthyear
+    - master.birthmon
+    - master.birthday
+    - master.deathyear
+    - master.deathmon
+    - master.deathday
+    - master.deathstate
+    - scoring.playerid
+    - scoring.lgid
+    - scoring.pos
+    - scoring.x
+    - scoring.ppg
+    - scoring.ppa
+    - scoring.shg
+    - scoring.sha
+    - scoring.gwg
+    - scoring.gtg
+    - scoring.sog
+    - scoring.postgp
+    - scoring.postg
+    - scoring.posta
+    - scoring.postpts
+    - scoring.postpim
+    - scoring.post
+    - scoring.postppg
+    - scoring.postppa
+    - scoring.postshg
+    - scoring.postsha
+    - scoring.postgwg
+    - scoring.postsog
+    - scoringsc.playerid
+    - scoringsc.lgid
+    - scoringsc.pos
+    - scoringshootout.playerid
+    - scoringshootout.tmid
+    - scoringsup.playerid
+    - scoringsup.ppa
+    - scoringsup.sha
+    - seriespost.series
+    - seriespost.lgidwinner
+    - seriespost.lgidloser
+    - seriespost.note
+    - teams.lgid
+    - teams.confid
+    - teams.divid
+    - teams.playoff
+    - teams.otl
+    - teams.sow
+    - teams.sol
+    - teams.pim
+    - teams.benchminor
+    - teams.ppg
+    - teams.ppc
+    - teams.sha
+    - teams.pkg
+    - teams.pkc
+    - teams.shf
+    - teamshalf.lgid
+    - teamsplits.lgid
+    - teamsplits.hotl
+    - teamsplits.rotl
+    - teamsplits.octw
+    - teamsplits.octl
+    - teamsplits.octt
+    - teamsplits.octol
+    - teamsplits.novw
+    - teamsplits.novl
+    - teamsplits.novt
+    - teamsplits.novol
+    - teamsplits.decw
+    - teamsplits.decl
+    - teamsplits.dect
+    - teamsplits.decol
+    - teamsplits.janol
+    - teamsplits.febol
+    - teamsplits.marw
+    - teamsplits.marl
+    - teamsplits.mart
+    - teamsplits.marol
+    - teamsplits.aprw
+    - teamsplits.aprl
+    - teamsplits.aprt
+    - teamsplits.aprol
+    - teamspost.lgid
+    - teamspost.pim
+    - teamspost.benchminor
+    - teamspost.ppg
+    - teamspost.ppc
+    - teamspost.sha
+    - teamspost.pkg
+    - teamspost.pkc
+    - teamspost.shf
+    - teamssc.lgid
+    - teamssc.pim
+    - teamvsteam.lgid
+    - teamvsteam.otl
+    formats:
+      awardscoaches.coachid: 'a code: small letters then digits then small letters'
+      awardscoaches.lgid: 3 capital letters
+      awardsplayers.playerid: 'a code: small letters then digits'
+      awardsplayers.lgid: 3 capital letters
+      awardsplayers.pos: capital letters
+      coaches.coachid: 'a code: small letters then digits then small letters'
+      coaches.lgid: capital letters
+      coaches.postg: 'text: a number'
+      coaches.postw: 'text: a number'
+      coaches.postl: 'text: a number'
+      coaches.postt: 1 digit
+      combinedshutouts.tmid: 3 capital letters
+      combinedshutouts.oppid: 3 capital letters
+      combinedshutouts.r_p: 1 capital letter
+      combinedshutouts.idgoalie1: 'a code: small letters then digits'
+      combinedshutouts.idgoalie2: 'a code: small letters then digits'
+      goalies.playerid: 'a code: small letters then digits'
+      goalies.lgid: capital letters
+      goalies.gp: 'text: a number'
+      goalies.min: 'text: a number'
+      goalies.w: 'text: a number'
+      goalies.l: 'text: a number'
+      goalies.t_ol: 'text: a number'
+      goalies.eng: 'text: a number'
+      goalies.sho: 'text: a number'
+      goalies.ga: 'text: a number'
+      goalies.sa: 'text: a number'
+      goalies.postgp: 'text: a number'
+      goalies.postmin: 'text: a number'
+      goalies.postw: 'text: a number'
+      goalies.postl: 'text: a number'
+      goalies.postt: 1 digit
+      goalies.posteng: 1 digit
+      goalies.postsho: 1 digit
+      goalies.postga: 'text: a number'
+      goalies.postsa: 'text: a number'
+      goaliessc.playerid: 'a code: small letters then digits'
+      goaliessc.lgid: capital letters
+      goaliesshootout.playerid: 'a code: small letters then digits'
+      goaliesshootout.tmid: 3 capital letters
+      hof.hofid: 'a code: small letters then digits then small letters'
+      master.playerid: 'a code: small letters then digits'
+      master.coachid: 'a code: small letters then digits then small letters'
+      master.hofid: 'a code: small letters then digits then small letters'
+      master.height: 2 digits
+      master.weight: 3 digits
+      master.shootcatch: 1 capital letter
+      master.legendsid: 5 digits
+      master.ihdbid: 'text: a number'
+      master.firstnhl: 4 digits
+      master.lastnhl: 4 digits
+      master.firstwha: 4 digits
+      master.lastwha: 4 digits
+      master.pos: capital letters
+      master.birthyear: 4 digits
+      master.birthmon: 'text: a number'
+      master.birthday: 'text: a number'
+      master.deathyear: 4 digits
+      master.deathmon: 'text: a number'
+      master.deathday: 'text: a number'
+      master.deathstate: 2 capital letters
+      scoring.playerid: 'a code: small letters then digits'
+      scoring.lgid: capital letters
+      scoring.pos: capital letters
+      scoring.x: 'text: a number'
+      scoring.ppg: 'text: a number'
+      scoring.ppa: 'text: a number'
+      scoring.shg: 'text: a number'
+      scoring.sha: 'text: a number'
+      scoring.gwg: 'text: a number'
+      scoring.gtg: 1 digit
+      scoring.sog: 'text: a number'
+      scoring.postgp: 'text: a number'
+      scoring.postg: 'text: a number'
+      scoring.posta: 'text: a number'
+      scoring.postpts: 'text: a number'
+      scoring.postpim: 'text: a number'
+      scoring.post: 'text: a number'
+      scoring.postppg: 1 digit
+      scoring.postppa: 'text: a number'
+      scoring.postshg: 1 digit
+      scoring.postsha: 1 digit
+      scoring.postgwg: 1 digit
+      scoring.postsog: 'text: a number'
+      scoringsc.playerid: 'a code: small letters then digits'
+      scoringsc.lgid: capital letters
+      scoringsc.pos: capital letters
+      scoringshootout.playerid: 'a code: small letters then digits'
+      scoringshootout.tmid: 3 capital letters
+      scoringsup.playerid: 'a code: small letters then digits'
+      scoringsup.ppa: 'text: a number'
+      scoringsup.sha: 1 digit
+      seriespost.series: 1 capital letter
+      seriespost.lgidwinner: capital letters
+      seriespost.lgidloser: capital letters
+      seriespost.note: capital letters
+      teams.lgid: capital letters
+      teams.confid: 2 capital letters
+      teams.divid: 2 capital letters
+      teams.playoff: capital letters
+      teams.otl: 'text: a number'
+      teams.sow: 'text: a number'
+      teams.sol: 'text: a number'
+      teams.pim: 'text: a number'
+      teams.benchminor: 'text: a number'
+      teams.ppg: 'text: a number'
+      teams.ppc: 3 digits
+      teams.sha: 'text: a number'
+      teams.pkg: 'text: a number'
+      teams.pkc: 3 digits
+      teams.shf: 'text: a number'
+      teamshalf.lgid: 3 capital letters
+      teamsplits.lgid: capital letters
+      teamsplits.hotl: 'text: a number'
+      teamsplits.rotl: 'text: a number'
+      teamsplits.octw: 'text: a number'
+      teamsplits.octl: 'text: a number'
+      teamsplits.octt: 1 digit
+      teamsplits.octol: 1 digit
+      teamsplits.novw: 'text: a number'
+      teamsplits.novl: 'text: a number'
+      teamsplits.novt: 1 digit
+      teamsplits.novol: 1 digit
+      teamsplits.decw: 'text: a number'
+      teamsplits.decl: 'text: a number'
+      teamsplits.dect: 1 digit
+      teamsplits.decol: 1 digit
+      teamsplits.janol: 1 digit
+      teamsplits.febol: 1 digit
+      teamsplits.marw: 'text: a number'
+      teamsplits.marl: 'text: a number'
+      teamsplits.mart: 1 digit
+      teamsplits.marol: 1 digit
+      teamsplits.aprw: 'text: a number'
+      teamsplits.aprl: 'text: a number'
+      teamsplits.aprt: 1 digit
+      teamsplits.aprol: 1 digit
+      teamspost.lgid: capital letters
+      teamspost.pim: 'text: a number'
+      teamspost.benchminor: 'text: a number'
+      teamspost.ppg: 'text: a number'
+      teamspost.ppc: 'text: a number'
+      teamspost.sha: 1 digit
+      teamspost.pkg: 'text: a number'
+      teamspost.pkc: 'text: a number'
+      teamspost.shf: 'text: a number'
+      teamssc.lgid: capital letters
+      teamssc.pim: 2 digits
+      teamvsteam.lgid: capital letters
+      teamvsteam.otl: 1 digit

@@ -1,0 +1,108 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_university
+description: BIRD's university training database (CC BY-SA 4.0).
+datasets:
+- name: country
+  source: university.country
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: country_name
+    expression:
+      sql: country_name
+    datatype: String
+- name: ranking_criteria
+  source: university.ranking_criteria
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: ranking_system_id
+    expression:
+      sql: ranking_system_id
+    datatype: Integer
+  - name: criteria_name
+    expression:
+      sql: criteria_name
+    datatype: String
+- name: ranking_system
+  source: university.ranking_system
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: system_name
+    expression:
+      sql: system_name
+    datatype: String
+- name: university
+  source: university.university
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+  - name: university_name
+    expression:
+      sql: university_name
+    datatype: String
+- name: university_ranking_year
+  source: university.university_ranking_year
+  fields:
+  - name: university_id
+    expression:
+      sql: university_id
+    datatype: Integer
+  - name: ranking_criteria_id
+    expression:
+      sql: ranking_criteria_id
+    datatype: Integer
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: score
+    expression:
+      sql: score
+    datatype: Integer
+- name: university_year
+  source: university.university_year
+  fields:
+  - name: university_id
+    expression:
+      sql: university_id
+    datatype: Integer
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: num_students
+    expression:
+      sql: num_students
+    datatype: Integer
+  - name: student_staff_ratio
+    expression:
+      sql: student_staff_ratio
+    datatype: Float
+  - name: pct_international_students
+    expression:
+      sql: pct_international_students
+    datatype: Integer
+  - name: pct_female_students
+    expression:
+      sql: pct_female_students
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms: []
+    formats: {}

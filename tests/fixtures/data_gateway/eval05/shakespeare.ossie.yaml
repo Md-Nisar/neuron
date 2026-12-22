@@ -1,0 +1,98 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_shakespeare
+description: BIRD's shakespeare training database (CC BY-SA 4.0).
+datasets:
+- name: chapters
+  source: shakespeare.chapters
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: act
+    expression:
+      sql: act
+    datatype: Integer
+  - name: scene
+    expression:
+      sql: scene
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: work_id
+    expression:
+      sql: work_id
+    datatype: Integer
+- name: characters
+  source: shakespeare.characters
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: charname
+    expression:
+      sql: charname
+    datatype: String
+  - name: abbrev
+    expression:
+      sql: abbrev
+    datatype: String
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+- name: paragraphs
+  source: shakespeare.paragraphs
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: paragraphnum
+    expression:
+      sql: paragraphnum
+    datatype: Integer
+  - name: plaintext
+    expression:
+      sql: plaintext
+    datatype: String
+  - name: character_id
+    expression:
+      sql: character_id
+    datatype: Integer
+  - name: chapter_id
+    expression:
+      sql: chapter_id
+    datatype: Integer
+- name: works
+  source: shakespeare.works
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: longtitle
+    expression:
+      sql: longtitle
+    datatype: String
+  - name: date
+    expression:
+      sql: date
+    datatype: Integer
+  - name: genretype
+    expression:
+      sql: genretype
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms: []
+    formats: {}

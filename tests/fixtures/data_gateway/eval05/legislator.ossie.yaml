@@ -1,0 +1,527 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_legislator
+description: BIRD's legislator training database (CC BY-SA 4.0).
+datasets:
+- name: current
+  source: legislator.current
+  fields:
+  - name: ballotpedia_id
+    expression:
+      sql: ballotpedia_id
+    datatype: String
+  - name: bioguide_id
+    expression:
+      sql: bioguide_id
+    datatype: String
+  - name: birthday_bio
+    expression:
+      sql: birthday_bio
+    datatype: Date
+  - name: cspan_id
+    expression:
+      sql: cspan_id
+    datatype: Float
+  - name: fec_id
+    expression:
+      sql: fec_id
+    datatype: String
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: gender_bio
+    expression:
+      sql: gender_bio
+    datatype: String
+  - name: google_entity_id_id
+    expression:
+      sql: google_entity_id_id
+    datatype: String
+  - name: govtrack_id
+    expression:
+      sql: govtrack_id
+    datatype: Integer
+  - name: house_history_id
+    expression:
+      sql: house_history_id
+    datatype: Float
+  - name: icpsr_id
+    expression:
+      sql: icpsr_id
+    datatype: Float
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: lis_id
+    expression:
+      sql: lis_id
+    datatype: String
+  - name: maplight_id
+    expression:
+      sql: maplight_id
+    datatype: Float
+  - name: middle_name
+    expression:
+      sql: middle_name
+    datatype: String
+  - name: nickname_name
+    expression:
+      sql: nickname_name
+    datatype: String
+  - name: official_full_name
+    expression:
+      sql: official_full_name
+    datatype: String
+  - name: opensecrets_id
+    expression:
+      sql: opensecrets_id
+    datatype: String
+  - name: religion_bio
+    expression:
+      sql: religion_bio
+    datatype: String
+  - name: suffix_name
+    expression:
+      sql: suffix_name
+    datatype: String
+  - name: thomas_id
+    expression:
+      sql: thomas_id
+    datatype: Integer
+  - name: votesmart_id
+    expression:
+      sql: votesmart_id
+    datatype: Float
+  - name: wikidata_id
+    expression:
+      sql: wikidata_id
+    datatype: String
+  - name: wikipedia_id
+    expression:
+      sql: wikipedia_id
+    datatype: String
+- name: current_terms
+  source: legislator.current_terms
+  fields:
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: bioguide
+    expression:
+      sql: bioguide
+    datatype: String
+  - name: caucus
+    expression:
+      sql: caucus
+    datatype: String
+  - name: chamber
+    expression:
+      sql: chamber
+    datatype: String
+  - name: class
+    expression:
+      sql: class
+    datatype: Float
+  - name: contact_form
+    expression:
+      sql: contact_form
+    datatype: String
+  - name: district
+    expression:
+      sql: district
+    datatype: Float
+  - name: end
+    expression:
+      sql: end
+    datatype: String
+  - name: fax
+    expression:
+      sql: fax
+    datatype: String
+  - name: last
+    expression:
+      sql: last
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: office
+    expression:
+      sql: office
+    datatype: String
+  - name: party
+    expression:
+      sql: party
+    datatype: String
+  - name: party_affiliations
+    expression:
+      sql: party_affiliations
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: relation
+    expression:
+      sql: relation
+    datatype: String
+  - name: rss_url
+    expression:
+      sql: rss_url
+    datatype: String
+  - name: start
+    expression:
+      sql: start
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: state_rank
+    expression:
+      sql: state_rank
+    datatype: String
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: url
+    expression:
+      sql: url
+    datatype: String
+- name: historical
+  source: legislator.historical
+  fields:
+  - name: ballotpedia_id
+    expression:
+      sql: ballotpedia_id
+    datatype: String
+  - name: bioguide_id
+    expression:
+      sql: bioguide_id
+    datatype: String
+  - name: bioguide_previous_id
+    expression:
+      sql: bioguide_previous_id
+    datatype: String
+  - name: birthday_bio
+    expression:
+      sql: birthday_bio
+    datatype: String
+  - name: cspan_id
+    expression:
+      sql: cspan_id
+    datatype: String
+  - name: fec_id
+    expression:
+      sql: fec_id
+    datatype: String
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: gender_bio
+    expression:
+      sql: gender_bio
+    datatype: String
+  - name: google_entity_id_id
+    expression:
+      sql: google_entity_id_id
+    datatype: String
+  - name: govtrack_id
+    expression:
+      sql: govtrack_id
+    datatype: Integer
+  - name: house_history_alternate_id
+    expression:
+      sql: house_history_alternate_id
+    datatype: String
+  - name: house_history_id
+    expression:
+      sql: house_history_id
+    datatype: Float
+  - name: icpsr_id
+    expression:
+      sql: icpsr_id
+    datatype: Float
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: lis_id
+    expression:
+      sql: lis_id
+    datatype: String
+  - name: maplight_id
+    expression:
+      sql: maplight_id
+    datatype: String
+  - name: middle_name
+    expression:
+      sql: middle_name
+    datatype: String
+  - name: nickname_name
+    expression:
+      sql: nickname_name
+    datatype: String
+  - name: official_full_name
+    expression:
+      sql: official_full_name
+    datatype: String
+  - name: opensecrets_id
+    expression:
+      sql: opensecrets_id
+    datatype: String
+  - name: religion_bio
+    expression:
+      sql: religion_bio
+    datatype: String
+  - name: suffix_name
+    expression:
+      sql: suffix_name
+    datatype: String
+  - name: thomas_id
+    expression:
+      sql: thomas_id
+    datatype: String
+  - name: votesmart_id
+    expression:
+      sql: votesmart_id
+    datatype: String
+  - name: wikidata_id
+    expression:
+      sql: wikidata_id
+    datatype: String
+  - name: wikipedia_id
+    expression:
+      sql: wikipedia_id
+    datatype: String
+- name: historical_terms
+  source: legislator.historical_terms
+  fields:
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: bioguide
+    expression:
+      sql: bioguide
+    datatype: String
+  - name: chamber
+    expression:
+      sql: chamber
+    datatype: String
+  - name: class
+    expression:
+      sql: class
+    datatype: Float
+  - name: contact_form
+    expression:
+      sql: contact_form
+    datatype: String
+  - name: district
+    expression:
+      sql: district
+    datatype: Float
+  - name: end
+    expression:
+      sql: end
+    datatype: String
+  - name: fax
+    expression:
+      sql: fax
+    datatype: String
+  - name: last
+    expression:
+      sql: last
+    datatype: String
+  - name: middle
+    expression:
+      sql: middle
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: office
+    expression:
+      sql: office
+    datatype: String
+  - name: party
+    expression:
+      sql: party
+    datatype: String
+  - name: party_affiliations
+    expression:
+      sql: party_affiliations
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: relation
+    expression:
+      sql: relation
+    datatype: String
+  - name: rss_url
+    expression:
+      sql: rss_url
+    datatype: String
+  - name: start
+    expression:
+      sql: start
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: state_rank
+    expression:
+      sql: state_rank
+    datatype: String
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: url
+    expression:
+      sql: url
+    datatype: String
+- name: social_media
+  source: legislator.social_media
+  fields:
+  - name: bioguide
+    expression:
+      sql: bioguide
+    datatype: String
+  - name: facebook
+    expression:
+      sql: facebook
+    datatype: String
+  - name: facebook_id
+    expression:
+      sql: facebook_id
+    datatype: Float
+  - name: govtrack
+    expression:
+      sql: govtrack
+    datatype: Float
+  - name: instagram
+    expression:
+      sql: instagram
+    datatype: String
+  - name: instagram_id
+    expression:
+      sql: instagram_id
+    datatype: Float
+  - name: thomas
+    expression:
+      sql: thomas
+    datatype: Integer
+  - name: twitter
+    expression:
+      sql: twitter
+    datatype: String
+  - name: twitter_id
+    expression:
+      sql: twitter_id
+    datatype: Float
+  - name: youtube
+    expression:
+      sql: youtube
+    datatype: String
+  - name: youtube_id
+    expression:
+      sql: youtube_id
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - current.bioguide_id
+    - current.fec_id
+    - current.gender_bio
+    - current.lis_id
+    - current.opensecrets_id
+    - current.wikidata_id
+    - current_terms.bioguide
+    - current_terms.chamber
+    - current_terms.end
+    - current_terms.phone
+    - current_terms.relation
+    - current_terms.start
+    - current_terms.state
+    - current_terms.state_rank
+    - current_terms.type
+    - historical.bioguide_id
+    - historical.bioguide_previous_id
+    - historical.birthday_bio
+    - historical.cspan_id
+    - historical.fec_id
+    - historical.gender_bio
+    - historical.lis_id
+    - historical.maplight_id
+    - historical.opensecrets_id
+    - historical.thomas_id
+    - historical.votesmart_id
+    - historical.wikidata_id
+    - historical_terms.bioguide
+    - historical_terms.chamber
+    - historical_terms.end
+    - historical_terms.phone
+    - historical_terms.start
+    - historical_terms.state
+    - historical_terms.state_rank
+    - historical_terms.type
+    - historical_terms.url
+    - social_media.bioguide
+    formats:
+      current.bioguide_id: 'a code: capitals then digits'
+      current.fec_id: a list in brackets
+      current.gender_bio: 1 capital letter
+      current.lis_id: 'a code: capitals then digits'
+      current.opensecrets_id: 'a code: capitals then digits'
+      current.wikidata_id: 'a code: capitals then digits'
+      current_terms.bioguide: 'a code: capitals then digits'
+      current_terms.chamber: small letters
+      current_terms.end: a date, YYYY-MM-DD
+      current_terms.phone: 'a code: digits then - then digits then - then digits'
+      current_terms.relation: small letters
+      current_terms.start: a date, YYYY-MM-DD
+      current_terms.state: 2 capital letters
+      current_terms.state_rank: 6 small letters
+      current_terms.type: 3 small letters
+      historical.bioguide_id: 'a code: capitals then digits'
+      historical.bioguide_previous_id: a list in brackets
+      historical.birthday_bio: a date, YYYY-MM-DD
+      historical.cspan_id: 'text: a number'
+      historical.fec_id: a list in brackets
+      historical.gender_bio: 1 capital letter
+      historical.lis_id: 'a code: capitals then digits'
+      historical.maplight_id: 'text: a number'
+      historical.opensecrets_id: 'a code: capitals then digits'
+      historical.thomas_id: 5 digits
+      historical.votesmart_id: 'text: a number'
+      historical.wikidata_id: 'a code: capitals then digits'
+      historical_terms.bioguide: 'a code: capitals then digits'
+      historical_terms.chamber: small letters
+      historical_terms.end: a date, YYYY-MM-DD
+      historical_terms.phone: 'a code: digits then - then digits then - then digits'
+      historical_terms.start: a date, YYYY-MM-DD
+      historical_terms.state: 2 capital letters
+      historical_terms.state_rank: 6 small letters
+      historical_terms.type: 3 small letters
+      historical_terms.url: small letters
+      social_media.bioguide: 'a code: capitals then digits'

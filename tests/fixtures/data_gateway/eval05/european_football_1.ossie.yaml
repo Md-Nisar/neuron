@@ -1,0 +1,62 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_european_football_1
+description: BIRD's european_football_1 training database (CC BY-SA 4.0).
+datasets:
+- name: divisions
+  source: european_football_1.divisions
+  fields:
+  - name: division
+    expression:
+      sql: division
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+- name: matchs
+  source: european_football_1.matchs
+  fields:
+  - name: div
+    expression:
+      sql: div
+    datatype: String
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: hometeam
+    expression:
+      sql: hometeam
+    datatype: String
+  - name: awayteam
+    expression:
+      sql: awayteam
+    datatype: String
+  - name: fthg
+    expression:
+      sql: fthg
+    datatype: Integer
+  - name: ftag
+    expression:
+      sql: ftag
+    datatype: Integer
+  - name: ftr
+    expression:
+      sql: ftr
+    datatype: String
+  - name: season
+    expression:
+      sql: season
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - matchs.ftr
+    formats:
+      matchs.ftr: 1 capital letter

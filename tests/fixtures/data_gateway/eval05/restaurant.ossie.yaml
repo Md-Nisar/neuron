@@ -1,0 +1,77 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_restaurant
+description: BIRD's restaurant training database (CC BY-SA 4.0).
+datasets:
+- name: generalinfo
+  source: restaurant.generalinfo
+  fields:
+  - name: id_restaurant
+    expression:
+      sql: id_restaurant
+    datatype: Integer
+  - name: label
+    expression:
+      sql: label
+    datatype: String
+  - name: food_type
+    expression:
+      sql: food_type
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: review
+    expression:
+      sql: review
+    datatype: Float
+- name: geographic
+  source: restaurant.geographic
+  fields:
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: county
+    expression:
+      sql: county
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+- name: location
+  source: restaurant.location
+  fields:
+  - name: id_restaurant
+    expression:
+      sql: id_restaurant
+    datatype: Integer
+  - name: street_num
+    expression:
+      sql: street_num
+    datatype: Integer
+  - name: street_name
+    expression:
+      sql: street_name
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - generalinfo.city
+    - geographic.city
+    - geographic.county
+    - geographic.region
+    - location.city
+    formats:
+      generalinfo.city: small letters
+      geographic.city: small letters
+      geographic.county: small letters
+      geographic.region: small letters
+      location.city: small letters

@@ -1456,7 +1456,7 @@ correct, and no more wrong answers. On 214 new questions (EVAL-04) it gave 54 co
 chosen by the data owner. Forty of the wrong answers were then sorted by cause
 (`docs/releases/eval-04/dg-02.25-wrong-answers.md`). Two candidates came out of it: the
 exact-value check should follow values into a `WITH` block (DG-02.26), and the model could be told
-a column's format (such as "14 digits") without being shown its values (not started).
+a column's format (such as "14 digits") without being shown its values (DG-02.27).
 
 **DG-02.26, 2026-12-22: the exact-value check follows a `WITH` block.** A string compared inside
 one was never looked up, so SQL asking for a value no row holds answered with an empty result. The
@@ -1467,6 +1467,15 @@ held-out result. It makes wrong answers into refusals; it adds no correct ones. 
 scalar subquery, a pattern or an outer join is still not checked. Columns
 are now matched to tables scope by scope: a computed column under a table's alias was taken for
 the table's own, which could refuse a right answer.
+
+**DG-02.27, 2026-12-22: measured and not adopted.** A semantic model could say how a certified
+field's values are written ("14 digits"), never a value, and the engine was told. The pass mark was
+agreed and committed before the run. On EVAL-05's 250 questions chosen because formats could help,
+it gave 111 correct against 77 (+13.6 points, exact McNemar p = 1.4e-7), which met the first mark.
+Over all 400 it gave 82 wrong against 78, which missed the second: no more wrong answers. The 150
+ordinary questions did not gain (`docs/releases/eval-05/dg-02.27-record.md`). The code was removed;
+it is in commit 43c3974. The four extra may be chance, since the mark had no margin; settling it
+needs new questions and a mark set beforehand.
 
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined

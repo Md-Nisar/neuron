@@ -1,0 +1,277 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_movies_4
+description: BIRD's movies_4 training database (CC BY-SA 4.0).
+datasets:
+- name: country
+  source: movies_4.country
+  fields:
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+  - name: country_iso_code
+    expression:
+      sql: country_iso_code
+    datatype: String
+  - name: country_name
+    expression:
+      sql: country_name
+    datatype: String
+- name: department
+  source: movies_4.department
+  fields:
+  - name: department_id
+    expression:
+      sql: department_id
+    datatype: Integer
+  - name: department_name
+    expression:
+      sql: department_name
+    datatype: String
+- name: gender
+  source: movies_4.gender
+  fields:
+  - name: gender_id
+    expression:
+      sql: gender_id
+    datatype: Integer
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+- name: genre
+  source: movies_4.genre
+  fields:
+  - name: genre_id
+    expression:
+      sql: genre_id
+    datatype: Integer
+  - name: genre_name
+    expression:
+      sql: genre_name
+    datatype: String
+- name: keyword
+  source: movies_4.keyword
+  fields:
+  - name: keyword_id
+    expression:
+      sql: keyword_id
+    datatype: Integer
+  - name: keyword_name
+    expression:
+      sql: keyword_name
+    datatype: String
+- name: language
+  source: movies_4.language
+  fields:
+  - name: language_id
+    expression:
+      sql: language_id
+    datatype: Integer
+  - name: language_code
+    expression:
+      sql: language_code
+    datatype: String
+  - name: language_name
+    expression:
+      sql: language_name
+    datatype: String
+- name: language_role
+  source: movies_4.language_role
+  fields:
+  - name: role_id
+    expression:
+      sql: role_id
+    datatype: Integer
+  - name: language_role
+    expression:
+      sql: language_role
+    datatype: String
+- name: movie
+  source: movies_4.movie
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: budget
+    expression:
+      sql: budget
+    datatype: Integer
+  - name: homepage
+    expression:
+      sql: homepage
+    datatype: String
+  - name: overview
+    expression:
+      sql: overview
+    datatype: String
+  - name: popularity
+    expression:
+      sql: popularity
+    datatype: Float
+  - name: release_date
+    expression:
+      sql: release_date
+    datatype: Date
+  - name: revenue
+    expression:
+      sql: revenue
+    datatype: Integer
+  - name: runtime
+    expression:
+      sql: runtime
+    datatype: Integer
+  - name: movie_status
+    expression:
+      sql: movie_status
+    datatype: String
+  - name: tagline
+    expression:
+      sql: tagline
+    datatype: String
+  - name: vote_average
+    expression:
+      sql: vote_average
+    datatype: Float
+  - name: vote_count
+    expression:
+      sql: vote_count
+    datatype: Integer
+- name: movie_cast
+  source: movies_4.movie_cast
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: Integer
+  - name: character_name
+    expression:
+      sql: character_name
+    datatype: String
+  - name: gender_id
+    expression:
+      sql: gender_id
+    datatype: Integer
+  - name: cast_order
+    expression:
+      sql: cast_order
+    datatype: Integer
+- name: movie_company
+  source: movies_4.movie_company
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: company_id
+    expression:
+      sql: company_id
+    datatype: Integer
+- name: movie_crew
+  source: movies_4.movie_crew
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: Integer
+  - name: department_id
+    expression:
+      sql: department_id
+    datatype: Integer
+  - name: job
+    expression:
+      sql: job
+    datatype: String
+- name: movie_genres
+  source: movies_4.movie_genres
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: genre_id
+    expression:
+      sql: genre_id
+    datatype: Integer
+- name: movie_keywords
+  source: movies_4.movie_keywords
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: keyword_id
+    expression:
+      sql: keyword_id
+    datatype: Integer
+- name: movie_languages
+  source: movies_4.movie_languages
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: language_id
+    expression:
+      sql: language_id
+    datatype: Integer
+  - name: language_role_id
+    expression:
+      sql: language_role_id
+    datatype: Integer
+- name: person
+  source: movies_4.person
+  fields:
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: Integer
+  - name: person_name
+    expression:
+      sql: person_name
+    datatype: String
+- name: production_company
+  source: movies_4.production_company
+  fields:
+  - name: company_id
+    expression:
+      sql: company_id
+    datatype: Integer
+  - name: company_name
+    expression:
+      sql: company_name
+    datatype: String
+- name: production_country
+  source: movies_4.production_country
+  fields:
+  - name: movie_id
+    expression:
+      sql: movie_id
+    datatype: Integer
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - country.country_iso_code
+    - language.language_code
+    formats:
+      country.country_iso_code: 2 capital letters
+      language.language_code: 2 small letters

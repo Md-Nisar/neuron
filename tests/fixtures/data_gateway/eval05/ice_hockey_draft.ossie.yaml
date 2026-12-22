@@ -1,0 +1,178 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_ice_hockey_draft
+description: BIRD's ice_hockey_draft training database (CC BY-SA 4.0).
+datasets:
+- name: height_info
+  source: ice_hockey_draft.height_info
+  fields:
+  - name: height_id
+    expression:
+      sql: height_id
+    datatype: Integer
+  - name: height_in_cm
+    expression:
+      sql: height_in_cm
+    datatype: Integer
+  - name: height_in_inch
+    expression:
+      sql: height_in_inch
+    datatype: String
+- name: playerinfo
+  source: ice_hockey_draft.playerinfo
+  fields:
+  - name: eliteid
+    expression:
+      sql: eliteid
+    datatype: Integer
+  - name: playername
+    expression:
+      sql: playername
+    datatype: String
+  - name: birthdate
+    expression:
+      sql: birthdate
+    datatype: String
+  - name: birthyear
+    expression:
+      sql: birthyear
+    datatype: Integer
+  - name: birthmonth
+    expression:
+      sql: birthmonth
+    datatype: Integer
+  - name: birthday
+    expression:
+      sql: birthday
+    datatype: Integer
+  - name: birthplace
+    expression:
+      sql: birthplace
+    datatype: String
+  - name: nation
+    expression:
+      sql: nation
+    datatype: String
+  - name: height
+    expression:
+      sql: height
+    datatype: Integer
+  - name: weight
+    expression:
+      sql: weight
+    datatype: Integer
+  - name: position_info
+    expression:
+      sql: position_info
+    datatype: String
+  - name: shoots
+    expression:
+      sql: shoots
+    datatype: String
+  - name: draftyear
+    expression:
+      sql: draftyear
+    datatype: Integer
+  - name: draftround
+    expression:
+      sql: draftround
+    datatype: Integer
+  - name: overall
+    expression:
+      sql: overall
+    datatype: Integer
+  - name: overallby
+    expression:
+      sql: overallby
+    datatype: String
+  - name: css_rank
+    expression:
+      sql: css_rank
+    datatype: Integer
+  - name: sum_7yr_gp
+    expression:
+      sql: sum_7yr_gp
+    datatype: Integer
+  - name: sum_7yr_toi
+    expression:
+      sql: sum_7yr_toi
+    datatype: Integer
+  - name: gp_greater_than_0
+    expression:
+      sql: gp_greater_than_0
+    datatype: String
+- name: seasonstatus
+  source: ice_hockey_draft.seasonstatus
+  fields:
+  - name: eliteid
+    expression:
+      sql: eliteid
+    datatype: Integer
+  - name: season
+    expression:
+      sql: season
+    datatype: String
+  - name: team
+    expression:
+      sql: team
+    datatype: String
+  - name: league
+    expression:
+      sql: league
+    datatype: String
+  - name: gametype
+    expression:
+      sql: gametype
+    datatype: String
+  - name: gp
+    expression:
+      sql: gp
+    datatype: Integer
+  - name: g
+    expression:
+      sql: g
+    datatype: Integer
+  - name: a
+    expression:
+      sql: a
+    datatype: Integer
+  - name: p
+    expression:
+      sql: p
+    datatype: Integer
+  - name: pim
+    expression:
+      sql: pim
+    datatype: Integer
+  - name: plusminus
+    expression:
+      sql: plusminus
+    datatype: Integer
+- name: weight_info
+  source: ice_hockey_draft.weight_info
+  fields:
+  - name: weight_id
+    expression:
+      sql: weight_id
+    datatype: Integer
+  - name: weight_in_kg
+    expression:
+      sql: weight_in_kg
+    datatype: Integer
+  - name: weight_in_lbs
+    expression:
+      sql: weight_in_lbs
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - playerinfo.birthdate
+    - playerinfo.position_info
+    - playerinfo.gp_greater_than_0
+    - seasonstatus.season
+    formats:
+      playerinfo.birthdate: a date, YYYY-MM-DD
+      playerinfo.position_info: capital letters
+      playerinfo.gp_greater_than_0: small letters
+      seasonstatus.season: 'a code: digits then - then digits'

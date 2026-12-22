@@ -1,0 +1,126 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_student_loan
+description: BIRD's student_loan training database (CC BY-SA 4.0).
+datasets:
+- name: bool
+  source: student_loan.bool
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+- name: disabled
+  source: student_loan.disabled
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+- name: enlist
+  source: student_loan.enlist
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: organ
+    expression:
+      sql: organ
+    datatype: String
+- name: enrolled
+  source: student_loan.enrolled
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: school
+    expression:
+      sql: school
+    datatype: String
+  - name: month
+    expression:
+      sql: month
+    datatype: Integer
+- name: filed_for_bankrupcy
+  source: student_loan.filed_for_bankrupcy
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+- name: longest_absense_from_school
+  source: student_loan.longest_absense_from_school
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: month
+    expression:
+      sql: month
+    datatype: Integer
+- name: male
+  source: student_loan.male
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+- name: no_payment_due
+  source: student_loan.no_payment_due
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: bool
+    expression:
+      sql: bool
+    datatype: String
+- name: person
+  source: student_loan.person
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+- name: unemployed
+  source: student_loan.unemployed
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - bool.name
+    - disabled.name
+    - enlist.name
+    - enlist.organ
+    - enrolled.name
+    - enrolled.school
+    - filed_for_bankrupcy.name
+    - longest_absense_from_school.name
+    - male.name
+    - no_payment_due.name
+    - no_payment_due.bool
+    - person.name
+    - unemployed.name
+    formats:
+      bool.name: 3 small letters
+      disabled.name: 'a code: small letters then digits'
+      enlist.name: 'a code: small letters then digits'
+      enlist.organ: small letters, underscores between words
+      enrolled.name: 'a code: small letters then digits'
+      enrolled.school: small letters
+      filed_for_bankrupcy.name: 'a code: small letters then digits'
+      longest_absense_from_school.name: 'a code: small letters then digits'
+      male.name: 'a code: small letters then digits'
+      no_payment_due.name: 'a code: small letters then digits'
+      no_payment_due.bool: 3 small letters
+      person.name: 'a code: small letters then digits'
+      unemployed.name: 'a code: small letters then digits'

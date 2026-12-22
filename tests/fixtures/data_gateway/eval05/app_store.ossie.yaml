@@ -1,0 +1,86 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_app_store
+description: BIRD's app_store training database (CC BY-SA 4.0).
+datasets:
+- name: playstore
+  source: app_store.playstore
+  fields:
+  - name: app
+    expression:
+      sql: app
+    datatype: String
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+  - name: rating
+    expression:
+      sql: rating
+    datatype: Float
+  - name: reviews
+    expression:
+      sql: reviews
+    datatype: Integer
+  - name: size
+    expression:
+      sql: size
+    datatype: String
+  - name: installs
+    expression:
+      sql: installs
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: price
+    expression:
+      sql: price
+    datatype: String
+  - name: content_rating
+    expression:
+      sql: content_rating
+    datatype: String
+  - name: genres
+    expression:
+      sql: genres
+    datatype: String
+- name: user_reviews
+  source: app_store.user_reviews
+  fields:
+  - name: app
+    expression:
+      sql: app
+    datatype: String
+  - name: translated_review
+    expression:
+      sql: translated_review
+    datatype: String
+  - name: sentiment
+    expression:
+      sql: sentiment
+    datatype: String
+  - name: sentiment_polarity
+    expression:
+      sql: sentiment_polarity
+    datatype: String
+  - name: sentiment_subjectivity
+    expression:
+      sql: sentiment_subjectivity
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - playstore.category
+    - playstore.price
+    - playstore.genres
+    - user_reviews.sentiment_polarity
+    - user_reviews.sentiment_subjectivity
+    formats:
+      playstore.category: capital letters, underscores between words
+      playstore.price: 'text: a dollar sign, then a number with commas'
+      playstore.genres: a list in one text, semicolons between items
+      user_reviews.sentiment_polarity: 'text: a number'
+      user_reviews.sentiment_subjectivity: 'text: a number'

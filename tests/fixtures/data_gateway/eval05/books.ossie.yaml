@@ -1,0 +1,259 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_books
+description: BIRD's books training database (CC BY-SA 4.0).
+datasets:
+- name: address
+  source: books.address
+  fields:
+  - name: address_id
+    expression:
+      sql: address_id
+    datatype: Integer
+  - name: street_number
+    expression:
+      sql: street_number
+    datatype: String
+  - name: street_name
+    expression:
+      sql: street_name
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+- name: address_status
+  source: books.address_status
+  fields:
+  - name: status_id
+    expression:
+      sql: status_id
+    datatype: Integer
+  - name: address_status
+    expression:
+      sql: address_status
+    datatype: String
+- name: author
+  source: books.author
+  fields:
+  - name: author_id
+    expression:
+      sql: author_id
+    datatype: Integer
+  - name: author_name
+    expression:
+      sql: author_name
+    datatype: String
+- name: book
+  source: books.book
+  fields:
+  - name: book_id
+    expression:
+      sql: book_id
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: isbn13
+    expression:
+      sql: isbn13
+    datatype: String
+  - name: language_id
+    expression:
+      sql: language_id
+    datatype: Integer
+  - name: num_pages
+    expression:
+      sql: num_pages
+    datatype: Integer
+  - name: publication_date
+    expression:
+      sql: publication_date
+    datatype: Date
+  - name: publisher_id
+    expression:
+      sql: publisher_id
+    datatype: Integer
+- name: book_author
+  source: books.book_author
+  fields:
+  - name: book_id
+    expression:
+      sql: book_id
+    datatype: Integer
+  - name: author_id
+    expression:
+      sql: author_id
+    datatype: Integer
+- name: book_language
+  source: books.book_language
+  fields:
+  - name: language_id
+    expression:
+      sql: language_id
+    datatype: Integer
+  - name: language_code
+    expression:
+      sql: language_code
+    datatype: String
+  - name: language_name
+    expression:
+      sql: language_name
+    datatype: String
+- name: country
+  source: books.country
+  fields:
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+  - name: country_name
+    expression:
+      sql: country_name
+    datatype: String
+- name: cust_order
+  source: books.cust_order
+  fields:
+  - name: order_id
+    expression:
+      sql: order_id
+    datatype: Integer
+  - name: order_date
+    expression:
+      sql: order_date
+    datatype: DateTime
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: Integer
+  - name: shipping_method_id
+    expression:
+      sql: shipping_method_id
+    datatype: Integer
+  - name: dest_address_id
+    expression:
+      sql: dest_address_id
+    datatype: Integer
+- name: customer
+  source: books.customer
+  fields:
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: Integer
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+- name: customer_address
+  source: books.customer_address
+  fields:
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: Integer
+  - name: address_id
+    expression:
+      sql: address_id
+    datatype: Integer
+  - name: status_id
+    expression:
+      sql: status_id
+    datatype: Integer
+- name: order_history
+  source: books.order_history
+  fields:
+  - name: history_id
+    expression:
+      sql: history_id
+    datatype: Integer
+  - name: order_id
+    expression:
+      sql: order_id
+    datatype: Integer
+  - name: status_id
+    expression:
+      sql: status_id
+    datatype: Integer
+  - name: status_date
+    expression:
+      sql: status_date
+    datatype: DateTime
+- name: order_line
+  source: books.order_line
+  fields:
+  - name: line_id
+    expression:
+      sql: line_id
+    datatype: Integer
+  - name: order_id
+    expression:
+      sql: order_id
+    datatype: Integer
+  - name: book_id
+    expression:
+      sql: book_id
+    datatype: Integer
+  - name: price
+    expression:
+      sql: price
+    datatype: Float
+- name: order_status
+  source: books.order_status
+  fields:
+  - name: status_id
+    expression:
+      sql: status_id
+    datatype: Integer
+  - name: status_value
+    expression:
+      sql: status_value
+    datatype: String
+- name: publisher
+  source: books.publisher
+  fields:
+  - name: publisher_id
+    expression:
+      sql: publisher_id
+    datatype: Integer
+  - name: publisher_name
+    expression:
+      sql: publisher_name
+    datatype: String
+- name: shipping_method
+  source: books.shipping_method
+  fields:
+  - name: method_id
+    expression:
+      sql: method_id
+    datatype: Integer
+  - name: method_name
+    expression:
+      sql: method_name
+    datatype: String
+  - name: cost
+    expression:
+      sql: cost
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - address.street_number
+    - book.isbn13
+    formats:
+      address.street_number: 'text: a number'
+      book.isbn13: 'text: a number'

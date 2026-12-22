@@ -1,0 +1,76 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_trains
+description: BIRD's trains training database (CC BY-SA 4.0).
+datasets:
+- name: cars
+  source: trains.cars
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: train_id
+    expression:
+      sql: train_id
+    datatype: Integer
+  - name: position
+    expression:
+      sql: position
+    datatype: Integer
+  - name: shape
+    expression:
+      sql: shape
+    datatype: String
+  - name: len
+    expression:
+      sql: len
+    datatype: String
+  - name: sides
+    expression:
+      sql: sides
+    datatype: String
+  - name: roof
+    expression:
+      sql: roof
+    datatype: String
+  - name: wheels
+    expression:
+      sql: wheels
+    datatype: Integer
+  - name: load_shape
+    expression:
+      sql: load_shape
+    datatype: String
+  - name: load_num
+    expression:
+      sql: load_num
+    datatype: Integer
+- name: trains
+  source: trains.trains
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: direction
+    expression:
+      sql: direction
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - cars.shape
+    - cars.len
+    - cars.sides
+    - cars.roof
+    - cars.load_shape
+    - trains.direction
+    formats:
+      cars.shape: small letters, underscores between words
+      cars.len: small letters
+      cars.sides: small letters, underscores between words
+      cars.roof: small letters
+      cars.load_shape: small letters
+      trains.direction: 4 small letters
