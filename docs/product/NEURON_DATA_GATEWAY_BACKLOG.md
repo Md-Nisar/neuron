@@ -1453,7 +1453,10 @@ correct, and no more wrong answers. On 214 new questions (EVAL-04) it gave 54 co
 (+7.5 points, exact McNemar p = 0.007) and 100 wrong against 99, so it met neither
 (`docs/releases/eval-04/dg-02.25-record.md`). The code was removed; it is in commit 07ddb78.
 `stored_values` (DG-02.16) and `unknown_values` (DG-02.24) stay the way to give the engine values,
-chosen by the data owner.
+chosen by the data owner. Forty of the wrong answers were then sorted by cause
+(`docs/releases/eval-04/dg-02.25-wrong-answers.md`). Two candidates came out of it, neither
+started: the exact-value check should follow values into a `WITH` block, and the model could be
+told a column's format (such as "14 digits") without being shown its values.
 
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
