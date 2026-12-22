@@ -525,6 +525,14 @@ checked against its data in a Postgres test. Measured with DG-02.15 on a new fro
 `main`, 3 of 12 with both changes (p = 1.0), with the engine's timeouts deciding most cases; no
 effect is shown (`docs/releases/data-gateway-e02/dg-02.15-16-combined-record.md`).
 
+*Addendum (2026-12-22, DG-02.24):* the data owner may also list, in the same extension
+(`unknown_values`), the values a certified text or number field stores for "not known", such as
+0, `'-'` or `'No Colour'`. The baseline engine's prompt tells it to read each as NULL in that
+column (engine version 4); a model that lists none gets the same prompt as before. The values are
+the owner's own words, loaded under the limits of `stored_values`, never read from the data, and
+disclosed the same way. 14 EVAL-02 failures read such a value as real. Certified metrics are
+unchanged: their SQL is the owner's.
+
 *Addendum (2026-12-13, DG-02.17, owner's choice):* the gateway's settings gain
 `engine_reasoning`: `off` asks the engine's model not to reason first, by sending the chat
 template's `enable_thinking: false` with every call; `default` sends nothing extra and stays the

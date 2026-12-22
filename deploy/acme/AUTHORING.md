@@ -35,6 +35,14 @@ certified text fields on `category` columns, at most 50 short plain-text values 
 repeats. `tests/integration/test_postgres_acme.py` checks that each list is exactly the values
 the data holds.
 
+## Values that mean "not known" (DG-02.24)
+
+`unknown_values`, in the same extension, lists what a field stores when the value is not known,
+where the data uses something other than NULL: `superhero.weight_kg: [0]`, `full_name: ["-"]`.
+The engine is told to read each as NULL in that column. The loader accepts certified text or
+number fields, with values of the field's type. Every role's engine prompt shows them. It does not
+change `query_metric`: a certified metric's own SQL must leave them out. Acme lists none.
+
 ## Validation
 
 - The gateway's loader (`src/neuron_agent/data_gateway/semantic.py`) validates the model

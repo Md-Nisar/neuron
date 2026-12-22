@@ -144,9 +144,16 @@ def terms_text(terms: tuple[Term, ...]) -> str:
     for term in terms:
         synonyms = f"; {', '.join(term.synonyms)}" if term.synonyms else ""
         stored = f"; stored values: {json.dumps(list(term.values))}" if term.values else ""
+        unknown = (
+            f"; stored when the value is not known, so read it as NULL, in this column only "
+            f"(NULLIF): {json.dumps(list(term.unknown))}"
+            if term.unknown
+            else ""
+        )
         computed = f"; computed as: {term.expression}" if term.expression else ""
         lines.append(
-            f"- {term.id}, {term.kind}, {term.name}: {term.definition}{synonyms}{stored}{computed}"
+            f"- {term.id}, {term.kind}, {term.name}: {term.definition}"
+            f"{synonyms}{stored}{unknown}{computed}"
         )
     return "\n".join(lines) or "(none)"
 
@@ -155,7 +162,9 @@ class Baseline:
     """P0's arm B over a source's certified terms, through any `complete(prompt) -> text`."""
 
     name = "baseline"
-    version = "3"  # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21)
+    # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21); 4: a term's unknown
+    # values (DG-02.24), so the prompt is as in 3 for a model that lists none.
+    version = "4"
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete
