@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The data gateway now refuses (`not_in_data`) when SQL compares a category column with a value no row holds inside a `WITH` block, as it already did elsewhere (DG-02.26). It used to run such SQL and answer with an empty result or a zero. Over EVAL-04's recorded answers this refuses 9 of 99 wrong ones and none of 38 correct ones; the gap was found on that set. A computed column that shares a table's alias is no longer checked as the table's own.
+
 A semantic model can say which stored values mean "not known" (`unknown_values`: 0, `'-'`, `'No Colour'`), and the data gateway's baseline engine then reads them as NULL (DG-02.24). No measured rate yet.
 
 The data gateway's `query_metric` takes a threshold on the metric (`measure_filter`, DG-02.23), so "which companies had more than 20 late responses?" returns every such company with a certified answer. Before, the agent had to read a ranked list of at most 50 groups. Upgrade the gateway before the agent: an older gateway refuses the new field.

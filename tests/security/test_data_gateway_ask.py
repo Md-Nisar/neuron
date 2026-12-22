@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -567,11 +568,90 @@ def test_a_literal_the_data_holds_answers() -> None:
             " WHERE c.submitted_via = 'Web') AS s",
             [("acme.complaints", "submitted_via", "Web")],
         ),
-        # One alias naming two tables in two scopes is not resolved.
+        # So is a CTE's condition, when one of its uses is (DG-02.26): directly, through another
+        # CTE, or beside a use that is not.
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')"
+            " SELECT COUNT(*) FROM acme.complaints c JOIN s ON s.product_id = c.product_id",
+            [("acme.products", "name", "Zed")],
+        ),
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed'),"
+            " t AS (SELECT s.product_id FROM s) SELECT COUNT(*) FROM acme.complaints c"
+            " WHERE c.product_id IN (SELECT t.product_id FROM t)",
+            [("acme.products", "name", "Zed")],
+        ),
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')"
+            " SELECT (SELECT COUNT(*) FROM s), s.product_id FROM s",
+            [("acme.products", "name", "Zed")],
+        ),
+        # Not when each use is optional, the condition is optional inside the CTE, no query uses
+        # it, or two CTEs share its name.
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed'),"
+            " t AS (SELECT s.product_id FROM s)"
+            " SELECT COUNT(*) FROM acme.complaints c LEFT JOIN t ON t.product_id = c.product_id",
+            [],
+        ),
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')"
+            " SELECT c.region_id FROM acme.regions r JOIN s ON TRUE"
+            " RIGHT JOIN acme.complaints c ON s.product_id = c.product_id",
+            [],
+        ),
+        (
+            "WITH s AS (SELECT c.region_id FROM acme.complaints c LEFT JOIN acme.products p"
+            " ON p.product_id = c.product_id AND p.name = 'Zed') SELECT COUNT(*) FROM s",
+            [],
+        ),
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed'),"
+            " t AS (SELECT c.region_id FROM acme.complaints c WHERE c.product_id NOT IN"
+            " (SELECT s.product_id FROM s)) SELECT COUNT(*) FROM t",
+            [],
+        ),
+        (
+            "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')"
+            " SELECT COUNT(*) FROM acme.complaints c",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM (WITH s AS (SELECT p.product_id FROM acme.products p"
+            " WHERE p.name = 'Zed') SELECT c.region_id FROM acme.complaints c LEFT JOIN s"
+            " ON s.product_id = c.product_id) AS a JOIN (WITH s AS (SELECT r.region_id"
+            " FROM acme.regions r) SELECT s.region_id FROM s) AS b ON a.region_id = b.region_id",
+            [],
+        ),
+        # A CTE's or a subquery's own column is not the table's, whatever its alias.
+        (
+            "WITH s AS (SELECT CASE WHEN p.product_id > 5 THEN 'late' END AS name"
+            " FROM acme.products p) SELECT COUNT(*) FROM s AS p WHERE p.name = 'late'",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM (SELECT CASE WHEN p.product_id > 5 THEN 'late' END AS name"
+            " FROM acme.products p) AS p WHERE p.name = 'late'",
+            [],
+        ),
+        (
+            "SELECT COUNT(*) FROM acme.complaints c CROSS JOIN LATERAL"
+            " (SELECT CASE WHEN c.product_id > 5 THEN 'late' END AS name) AS p"
+            " WHERE p.name = 'late' AND c.product_id IN (SELECT p.product_id FROM acme.products p)",
+            [],
+        ),
+        # An inner join after a RIGHT join still filters every row.
+        (
+            "SELECT COUNT(*) FROM acme.regions r RIGHT JOIN acme.complaints c"
+            " ON c.region_id = r.region_id JOIN acme.products p"
+            " ON p.product_id = c.product_id AND p.name = 'Zed'",
+            [("acme.products", "name", "Zed")],
+        ),
+        # One alias naming two tables in two scopes is each scope's own.
         (
             "SELECT (SELECT COUNT(*) FROM acme.regions x WHERE x.name = 'East'),"
             " COUNT(*) FROM acme.products x WHERE x.name = 'Mortgage'",
-            [],
+            [("acme.products", "name", "Mortgage")],
         ),
     ],
 )
@@ -579,6 +659,39 @@ def test_literals_are_the_strings_compared_with_category_columns(
     sql: str, expected: list[tuple[str, str, str]]
 ) -> None:
     assert literals(sql, CATALOG) == expected
+
+
+def test_ctes_that_use_each_other_twice_are_followed_once_each() -> None:
+    """Forty steps of two uses each: 2**40 paths if every path were walked."""
+    ctes = ["c0 AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'Zed')"]
+    for n in range(1, 40):
+        ctes.append(f"c{n} AS (SELECT a.product_id FROM c{n - 1} a, c{n - 1} b)")  # noqa: S608 - a fixed test statement
+    start = f"WITH {', '.join(ctes)} SELECT COUNT(*) FROM acme.complaints c "  # noqa: S608 - as above
+    assert literals(start + "LEFT JOIN c39 ON TRUE", CATALOG) == []
+    assert literals(start + "JOIN c39 ON TRUE", CATALOG) == [("acme.products", "name", "Zed")]
+
+
+def test_many_conditions_in_a_long_chain_of_ctes_are_read_quickly() -> None:
+    """About the longest statement the validator takes: each condition once walked every CTE."""
+    conditions = " AND ".join(["p.name = 'Zed'"] * 250)
+    ctes = [f"c0 AS (SELECT p.product_id FROM acme.products p WHERE {conditions})"]  # noqa: S608 - a fixed test statement
+    ctes += [f"c{n} AS (SELECT product_id FROM c{n - 1})" for n in range(1, 120)]  # noqa: S608 - as above
+    sql = f"WITH {', '.join(ctes)} SELECT COUNT(*) FROM c119"  # noqa: S608 - as above
+    started = time.process_time()
+    assert literals(sql, CATALOG) == [("acme.products", "name", "Zed")]
+    assert time.process_time() - started < 5
+
+
+def test_a_literal_in_a_cte_refuses_and_the_statement_never_runs() -> None:
+    sql = (
+        "WITH s AS (SELECT p.product_id FROM acme.products p WHERE p.name = 'student loans')"
+        " SELECT COUNT(*) AS n FROM acme.complaints c JOIN s ON s.product_id = c.product_id"
+    )
+    executor = FakeExecutor(lambda statement: _rows(["?column?"]))
+    body, record = _ask(FakeEngine(Proposal(sql, (), ())), executor)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
+    assert executor.calls and all("LIMIT 1" in statement for statement, _ in executor.calls)
+    assert record.sql_sha256 is None
 
 
 def test_literals_are_found_in_the_validators_own_output() -> None:
