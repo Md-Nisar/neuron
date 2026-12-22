@@ -1434,6 +1434,17 @@ metric's own expression, before the row limit. A request with no groups is refus
 Acme's database; its effect on the agent's answers is not measured. ADR 0016, "Amendment: a
 threshold on a certified metric".
 
+**DG-02.24, 2026-12-22:** a semantic model can list the values a field stores for "not known"
+(`unknown_values`), and the engine is told to read them as NULL in that column. EVAL-02 had 14
+failures from 0, `'-'` and `'No Colour'`.
+
+**Checked, not measured:** the 15 EVAL-02 `superhero` questions whose key handles such a value
+were asked of the engine model alone, without a database, on
+`nvidia/nemotron-3.5-super-vl-120b-a12b`. By reading the SQL, none handled the value without the
+list and all 15 did with it. The validator accepted 13 of 15 either way; nothing was run. These questions gave the idea and chose the wording (a first one,
+"leave these rows out", dropped a row from both averages when one column was unknown), so this is
+not an accuracy figure. That needs a new frozen set.
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its
