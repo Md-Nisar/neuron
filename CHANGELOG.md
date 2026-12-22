@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+A semantic model can say which stored values mean "not known" (`unknown_values`: 0, `'-'`, `'No Colour'`), and the data gateway's baseline engine then reads them as NULL (DG-02.24). No measured rate yet.
+
+The data gateway's `query_metric` takes a threshold on the metric (`measure_filter`, DG-02.23), so "which companies had more than 20 late responses?" returns every such company with a certified answer. Before, the agent had to read a ranked list of at most 50 groups. Upgrade the gateway before the agent: an older gateway refuses the new field.
+
 Charts of trends and comparisons work more often (ADR 0019, `FLINT_RECORDED_RUN.md` takes 5 to 8). The data gateway accepts a metric asked by its date field and a time grain together ("leavers by month"), which it refused before, and names a month column by what it reads (`month_exit_date`), not `column_0`. `make_chart` reads chart parts a model nested in `chart_spec`, logs the rule when it refuses a chart (`chart_refused`), and tells the model never to chart only part of what was asked.
 
 The chat now shows the steps a run takes, above its answer: "Searching your documents…", then "Querying your data…", each with a spinner while it runs and a tick when done. The panel is open while the run works and folds to one line once the answer arrives ("Searched your documents · Queried your data"), which opens again on a click. It replaces the "Used: …" badge. It is built from shadcn/ui's `trace` and `collapsible` components (AI Elements' Chain of Thought pattern), with no new dependency, and shows only the tool names the stream already sends, in plain words: never the model's reasoning or a tool's arguments.

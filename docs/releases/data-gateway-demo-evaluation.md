@@ -99,7 +99,8 @@ Fixed after this run, not yet measured again:
   tells the model, once per message, that the options are the service's own term ids: retry with
   one that fits, or ask in plain words, and never ask the user to choose between them.
 
-Still open: a threshold filter on the measure (`> 20`).
+A threshold filter on the measure (`> 20`) was added on 2026-12-22 (DG-02.23), also not yet
+measured on these questions.
 
 ## Notes
 
