@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The data gateway's `query_metric` takes a threshold on the metric (`measure_filter`, DG-02.23), so "which companies had more than 20 late responses?" returns every such company with a certified answer. Before, the agent had to read a ranked list of at most 50 groups. Upgrade the gateway before the agent: an older gateway refuses the new field.
+
 The chat now shows the steps a run takes, above its answer: "Searching your documents…", then "Querying your data…", each with a spinner while it runs and a tick when done. The panel is open while the run works and folds to one line once the answer arrives ("Searched your documents · Queried your data"), which opens again on a click. It replaces the "Used: …" badge. It is built from shadcn/ui's `trace` and `collapsible` components (AI Elements' Chain of Thought pattern), with no new dependency, and shows only the tool names the stream already sends, in plain words: never the model's reasoning or a tool's arguments.
 
 The chat no longer shows an answer twice. When a run searched the documents and then answered, the forced data query (DG-02.18) set that answer aside and the model answered again, but the first answer had already streamed: the screen showed both, one under the other, until the final answer replaced them. The stream now sends a `preview_reset` event when a later model reply replaces the answer text streamed so far, and the web client clears its preview on it, showing "Thinking…" again while the data is queried. The event is additive (protocol version 1); a client that does not know it ignores it, as before. Text and a tool call in the same reply, as before an approval, are not withdrawn.

@@ -116,6 +116,13 @@ class MetricFilter(_Model):
     )
 
 
+class MeasureFilter(_Model):
+    """Keeps the groups whose metric value compares so to `value` (`> 20`)."""
+
+    op: Literal["lt", "lte", "gt", "gte"]
+    value: StrictInt | Annotated[float, Field(strict=True, allow_inf_nan=False)]
+
+
 class TimeRange(_Model):
     start: date
     end: date
@@ -126,6 +133,7 @@ class QueryMetricRequest(_Model):
     metric: Name
     dimensions: list[Name] = Field(default_factory=list, max_length=4)
     filters: list[MetricFilter] = Field(default_factory=list, max_length=6)
+    measure_filter: MeasureFilter | None = None
     time_grain: Literal["day", "week", "month", "quarter", "year"] | None = None
     time_range: TimeRange | None = None
     limit: int = Field(default=20, ge=1, le=50)

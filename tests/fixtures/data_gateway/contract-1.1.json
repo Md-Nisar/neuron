@@ -549,6 +549,39 @@
         "title": "FilterOp",
         "type": "string"
       },
+      "MeasureFilter": {
+        "additionalProperties": false,
+        "description": "Keeps the groups whose metric value compares so to `value` (`> 20`).",
+        "properties": {
+          "op": {
+            "enum": [
+              "lt",
+              "lte",
+              "gt",
+              "gte"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "op",
+          "value"
+        ],
+        "title": "MeasureFilter",
+        "type": "object"
+      },
       "MetricFilter": {
         "additionalProperties": false,
         "properties": {
@@ -655,6 +688,17 @@
         "minimum": 1,
         "title": "Limit",
         "type": "integer"
+      },
+      "measure_filter": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/MeasureFilter"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "metric": {
         "pattern": "^[a-z][a-z0-9_.]{0,99}$",

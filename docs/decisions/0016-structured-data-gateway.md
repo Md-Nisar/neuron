@@ -627,3 +627,21 @@ naming the refused column, table, function or type as the engine had written it.
   the list.
 - *Unchanged:* the gateway, its contract and envelope; what the model sees; decisions 1 to 9.
 
+### Amendment: a threshold on a certified metric (2026-12-22, owner approval, DG-02.23)
+
+**Status.** Accepted. The owner chose it from the open items on 2026-12-20 and asked for it to be
+built on 2026-12-21.
+
+- *Contract C2, amendment A5.* `query_metric` takes an optional `measure_filter`: one of `lt`,
+  `lte`, `gt` or `gte`, and one finite number. The contract stays at version 1.1, as it did for
+  `user_message` and `passages_found`: the field is optional, but a gateway older than the agent
+  refuses it, so upgrade the gateway first.
+- *What it does.* It keeps the groups whose metric value passes the comparison, in a `HAVING` on
+  the metric's own certified expression. It applies before the row limit, so "which companies had
+  more than 20 late responses?" returns every such company, or says the list was cut.
+- *What it refuses.* A request with no dimension and no time grain: that answer is one figure,
+  not a list of groups.
+- *Why.* In the demo evaluation, "which companies belong on the watch list?" (more than 20 late
+  responses) could be answered only by reading a ranked list of at most 50 groups.
+- *Unchanged:* the SQL still passes the validator and runs read-only under the caller's role,
+  and the answer stays `certified`.
