@@ -15,6 +15,8 @@ each column is written, without any value, make it answer more questions correct
   and clauses that show how a value is cut or matched, are taken out. Both arms see the same text.
 - **Formats:** the output of `scripts/suggest_formats.py`, unedited. Its rules were corrected
   while the set was built, before any question was put to a model.
+- **Used once,** on 2026-12-22 (`docs/releases/eval-05/dg-02.27-record.md`): it must not be used
+  to tune the gateway and then measure it.
 
 ## Pass mark, set before any run
 

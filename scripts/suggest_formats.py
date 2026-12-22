@@ -1,5 +1,8 @@
 """Suggest how each column of a Data Gateway source is written (DG-02.27), for its owner to review.
 
+EVAL-05 was built with it. The gateway does not read `formats`: that was not adopted, and its
+code is in commit 43c3974 (`docs/releases/eval-05/dg-02.27-record.md`).
+
     uv run python scripts/suggest_formats.py SOURCES.json SOURCE_ID   # needs SUGGEST_FORMATS_DSN
 
 Prints a `formats` map for the `neuron` extension of the source's semantic model, by certified

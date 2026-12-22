@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import yaml
 from scripts import build_eval05
 from scripts.run_eval05 import summary, without_formats
 
@@ -38,13 +39,12 @@ def test_the_set_is_frozen_and_shares_no_database_with_an_earlier_one() -> None:
 def test_the_arms_differ_only_in_their_formats(tmp_path: Path) -> None:
     for source in load_sources(build_eval05.OUT / "sources.json").values():
         assert source.semantic_model is not None
-        full = SemanticStore(source.semantic_model, source.catalog()).terms()
-        bare = SemanticStore(
-            without_formats(source.semantic_model, tmp_path), source.catalog()
-        ).terms()
-        assert [t.id for t in full] == [t.id for t in bare]
-        assert all(t.format for t in full)
-        assert not any(t.format for t in bare)
+        full = yaml.safe_load(source.semantic_model.read_text())
+        bare = yaml.safe_load(without_formats(source.semantic_model, tmp_path).read_text())
+        data = full["nonportable_extensions"][0]["data"]
+        assert set(data.pop("formats")) == set(data["certified_terms"])
+        assert full == bare
+        SemanticStore(source.semantic_model, source.catalog()).terms()
 
 
 def test_a_hint_keeps_what_the_user_wrote_and_loses_how_it_is_stored() -> None:
