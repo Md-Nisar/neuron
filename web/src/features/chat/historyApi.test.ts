@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { parseHistory } from "./history";
+import { parseHistory, toChatMessages } from "./history";
 import { getHistory, getPendingApproval } from "./historyApi";
 
 const deps = (fetchMock: typeof fetch) => ({
@@ -39,5 +39,20 @@ describe("run IDs in history", () => {
 
   it.each(["../x", "a/b", "", 7, {}])("refuse the run id %j", (run) => {
     expect(() => parseHistory(page(run))).toThrow();
+  });
+});
+
+describe("pasted text in history", () => {
+  const page = (pasted_text: unknown) => ({
+    messages: [{ role: "user", content: "Summarize", pasted_text }],
+    total: 1,
+  });
+
+  it("is kept apart from the message, and may be absent", () => {
+    const [message] = toChatMessages(parseHistory(page("An email.")).messages, () => "m1");
+    expect(message).toMatchObject({ text: "Summarize", pastedText: "An email." });
+    expect(parseHistory(page(null)).messages[0]?.pastedText).toBeNull();
+    expect(parseHistory(page(undefined)).messages[0]?.pastedText).toBeNull();
+    expect(() => parseHistory(page(7))).toThrow();
   });
 });

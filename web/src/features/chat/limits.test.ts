@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { characterCount, checkDraft, DEFAULT_MAX_PROMPT_CHARS, maxPromptChars } from "./limits";
+import {
+  characterCount,
+  checkDraft,
+  DEFAULT_MAX_PROMPT_CHARS,
+  isLongPaste,
+  maxPromptChars,
+} from "./limits";
 
 describe("checkDraft", () => {
   it("accepts ordinary text and trims it, like the server", () => {
@@ -31,6 +37,23 @@ describe("checkDraft", () => {
     expect(characterCount("😀😀")).toBe(2);
     expect(checkDraft("😀".repeat(100), 100).problem).toBeNull();
     expect(checkDraft("😀".repeat(101), 100).problem).toBe("too_long");
+  });
+});
+
+describe("pasted text", () => {
+  it("is long over 500 characters or 5 lines", () => {
+    expect(isLongPaste("a".repeat(500))).toBe(false);
+    expect(isLongPaste("a".repeat(501))).toBe(true);
+    expect(isLongPaste("1\n2\n3\n4\n5")).toBe(false);
+    expect(isLongPaste("1\n2\n3\n4\n5\n6")).toBe(true);
+    expect(isLongPaste("\n".repeat(20))).toBe(false); // nothing to keep apart
+  });
+
+  it("shares the message's limit and rules, and needs a message", () => {
+    expect(checkDraft("a".repeat(40), 100, "b".repeat(60)).problem).toBeNull();
+    expect(checkDraft("a".repeat(40), 100, "b".repeat(61)).problem).toBe("too_long");
+    expect(checkDraft("a", 100, "b\u0000").problem).toBe("control_characters");
+    expect(checkDraft(" ", 100, "b").problem).toBe("empty");
   });
 });
 

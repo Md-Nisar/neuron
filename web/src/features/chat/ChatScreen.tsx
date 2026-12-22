@@ -19,6 +19,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
   type SubmitEvent,
@@ -37,11 +38,12 @@ import { ApprovalCard } from "./ApprovalCard";
 import type { ChatMessage } from "./chatState";
 import { displaySafe } from "./displaySafe";
 import { FeedbackBar } from "./FeedbackBar";
-import { characterCount, checkDraft, type DraftProblem } from "./limits";
+import { characterCount, checkDraft, isLongPaste, type DraftProblem } from "./limits";
 import { KnowledgePicker } from "./KnowledgePicker";
 import { Markdown } from "./Markdown";
 import { MessageActions } from "./MessageActions";
 import { DataCards } from "./DataCards";
+import { PastedText } from "./PastedText";
 import { Sources } from "./Sources";
 import { Steps } from "./Steps";
 import { draftProblemText, failureText, openFailureText } from "./messages";
@@ -106,7 +108,12 @@ const MessageView = memo(function MessageView({
 }>) {
   if (message.role === "user") {
     return (
-      <li className="flex animate-in justify-end duration-300 fade-in-0 slide-in-from-bottom-1">
+      <li className="flex animate-in flex-col items-end gap-2 duration-300 fade-in-0 slide-in-from-bottom-1">
+        {message.pastedText !== null && (
+          <div className="max-w-[85%]">
+            <PastedText text={message.pastedText} />
+          </div>
+        )}
         <div className="max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-secondary-foreground">
           <p className="sr-only">You</p>
           <p className="text-[0.9375rem] leading-7 break-words whitespace-pre-wrap">
@@ -242,7 +249,10 @@ export function ChatView({
 }>) {
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<DraftProblem | null>(null);
-  const count = characterCount(draft.trim());
+  // Each long paste is an item of its own, so moving one into the message moves only that one.
+  const [pastes, setPastes] = useState<string[]>([]);
+  const pasted = pastes.length === 0 ? null : pastes.join("\n\n");
+  const count = characterCount(draft.trim() + (pasted ?? ""));
   const blocked = chat.running || draft.trim() === "";
   const composer = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -292,19 +302,32 @@ export function ChatView({
   }, [chat.messages]);
 
   async function submit(): Promise<void> {
-    const found = checkDraft(draft, maxChars).problem;
+    const found = checkDraft(draft, maxChars, pasted).problem;
     setProblem(found);
     if (found !== null || chat.running) return;
     setDraft("");
+    setPastes([]);
     following.current = true;
     // Clicking Send disables it while the reply streams: keep the user in the composer.
     composer.current?.focus();
-    await chat.send(draft);
+    await chat.send(draft, pasted);
   }
 
   function onSubmit(event: SubmitEvent): void {
     event.preventDefault();
     void submit();
+  }
+
+  /** A long paste is probably someone else's text: keep it apart, so it is sent as data. */
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>): void {
+    // As a textarea would store it.
+    const text = event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+    if (!isLongPaste(text)) return;
+    event.preventDefault();
+    const { selectionStart, selectionEnd } = event.currentTarget;
+    setDraft(draft.slice(0, selectionStart) + draft.slice(selectionEnd)); // a paste replaces it
+    setPastes([...pastes, text.trim()]);
+    setProblem(null);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
@@ -393,6 +416,28 @@ export function ChatView({
               problem !== null && "border-destructive",
             )}
           >
+            {pastes.length > 0 && (
+              <div className="space-y-2 px-3 pt-3">
+                {pastes.map((text, index) => {
+                  const drop = () => {
+                    setPastes(pastes.filter((_, other) => other !== index));
+                    setProblem(null);
+                    composer.current?.focus();
+                  };
+                  return (
+                    <PastedText
+                      key={index}
+                      text={text}
+                      onRemove={drop}
+                      onMoveToMessage={() => {
+                        setDraft(draft.trim() === "" ? text : `${draft}\n\n${text}`);
+                        drop();
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            )}
             <label htmlFor="message" className="sr-only">
               Message
             </label>
@@ -401,7 +446,9 @@ export function ChatView({
               ref={composer}
               value={draft}
               rows={1}
-              placeholder="Message neuron…"
+              placeholder={
+                pasted === null ? "Message neuron…" : "What should neuron do with the pasted text?"
+              }
               className="max-h-52 min-h-14 resize-none border-0 bg-transparent px-4 pt-3.5 pb-1 text-[0.9375rem] shadow-none focus-visible:ring-0 dark:bg-transparent"
               aria-describedby="message-count"
               aria-invalid={problem !== null || undefined}
@@ -410,6 +457,7 @@ export function ChatView({
                 setProblem(null);
               }}
               onKeyDown={onKeyDown}
+              onPaste={onPaste}
             />
             <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
               {feedback !== undefined && (

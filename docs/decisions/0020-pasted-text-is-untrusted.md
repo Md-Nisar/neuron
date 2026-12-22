@@ -4,8 +4,7 @@
 
 Accepted (2026-12-22, owner approval). The owner asked for a design after a garak scan
 (`qa/garak/`) found that an instruction inside pasted text takes over the answer, accepted the
-three answers at the end, and asked for the API part first. Decisions 1 to 4 are built; decision 5,
-the web app, is not.
+three answers at the end, and asked for the API part first. All five decisions are built.
 
 This ADR amends ADR 0009's amendment "approval after untrusted data".
 
@@ -76,7 +75,9 @@ may be more common with the field; 40 runs cannot tell. Measure both on the nigh
 - The answer itself can still be steered, for example to show a phishing link. No layout tested
   prevents it.
 - Text sent in `message` is still taken as the user's: an API client that does not use the field,
-  or a user who turns the item back into text, gets today's behaviour.
+  a paste under the web app's size limit, text dropped into the box, text a phone keyboard
+  inserts from its clipboard without a paste event, or a user who turns the item back into text,
+  gets today's behaviour.
 
 ## Alternatives
 

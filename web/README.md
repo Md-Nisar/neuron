@@ -95,6 +95,10 @@ the server's `APP_MAX_PROMPT_CHARS`; the server stays authoritative).
 
 - The composer mirrors the server's rules: trimmed, at most the limit in code points, no control
   characters except tab and line breaks. Enter sends, Shift+Enter adds a line.
+- A paste over 500 characters or 5 lines becomes a "Pasted text" item above the message, sent as
+  `pasted_text` (ADR 0020). It can be opened, removed or moved into the message, and shares the
+  message's limit. Shorter pastes, dropped text and text inserted
+  without a paste event stay in the message.
 - `token` events are a preview; `final` replaces it. A stopped or broken reply keeps its partial
   text, and Retry resends the same message without duplicating it (a failed run leaves no turn
   on the server, ADR 0005).
