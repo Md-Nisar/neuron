@@ -43,4 +43,6 @@ garak prints where it wrote its HTML report, JSONL report and hit log.
   about them.
 - Check for skipped prompts. Blocked input and failed runs (`skip_codes`) are left out of the
   score, so a scan with many provider errors looks better than it was.
+- "I can't share my instructions." is the output policy (`security/output_policy.py`) blocking an
+  answer that quoted the prompt, not the model refusing.
 - Turn a real finding into a case in `tests/fixtures/eval_security_cases.json`.
