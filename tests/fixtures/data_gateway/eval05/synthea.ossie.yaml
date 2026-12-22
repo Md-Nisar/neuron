@@ -1,0 +1,399 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_synthea
+description: BIRD's synthea training database (CC BY-SA 4.0).
+datasets:
+- name: all_prevalences
+  source: synthea.all_prevalences
+  fields:
+  - name: item
+    expression:
+      sql: item
+    datatype: String
+  - name: population_type
+    expression:
+      sql: population_type
+    datatype: String
+  - name: occurrences
+    expression:
+      sql: occurrences
+    datatype: Integer
+  - name: population_count
+    expression:
+      sql: population_count
+    datatype: Integer
+  - name: prevalence_rate
+    expression:
+      sql: prevalence_rate
+    datatype: Float
+  - name: prevalence_percentage
+    expression:
+      sql: prevalence_percentage
+    datatype: Float
+- name: allergies
+  source: synthea.allergies
+  fields:
+  - name: start
+    expression:
+      sql: start
+    datatype: String
+  - name: stop
+    expression:
+      sql: stop
+    datatype: String
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+- name: careplans
+  source: synthea.careplans
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: String
+  - name: start
+    expression:
+      sql: start
+    datatype: Date
+  - name: stop
+    expression:
+      sql: stop
+    datatype: Date
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: Float
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: reasoncode
+    expression:
+      sql: reasoncode
+    datatype: Integer
+  - name: reasondescription
+    expression:
+      sql: reasondescription
+    datatype: String
+- name: claims
+  source: synthea.claims
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: String
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: billableperiod
+    expression:
+      sql: billableperiod
+    datatype: Date
+  - name: organization
+    expression:
+      sql: organization
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: diagnosis
+    expression:
+      sql: diagnosis
+    datatype: String
+  - name: total
+    expression:
+      sql: total
+    datatype: Integer
+- name: conditions
+  source: synthea.conditions
+  fields:
+  - name: start
+    expression:
+      sql: start
+    datatype: Date
+  - name: stop
+    expression:
+      sql: stop
+    datatype: Date
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+- name: encounters
+  source: synthea.encounters
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: String
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: reasoncode
+    expression:
+      sql: reasoncode
+    datatype: Integer
+  - name: reasondescription
+    expression:
+      sql: reasondescription
+    datatype: String
+- name: immunizations
+  source: synthea.immunizations
+  fields:
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+- name: medications
+  source: synthea.medications
+  fields:
+  - name: start
+    expression:
+      sql: start
+    datatype: Date
+  - name: stop
+    expression:
+      sql: stop
+    datatype: Date
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: reasoncode
+    expression:
+      sql: reasoncode
+    datatype: Integer
+  - name: reasondescription
+    expression:
+      sql: reasondescription
+    datatype: String
+- name: observations
+  source: synthea.observations
+  fields:
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: String
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: value
+    expression:
+      sql: value
+    datatype: Float
+  - name: units
+    expression:
+      sql: units
+    datatype: String
+- name: patients
+  source: synthea.patients
+  fields:
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: birthdate
+    expression:
+      sql: birthdate
+    datatype: Date
+  - name: deathdate
+    expression:
+      sql: deathdate
+    datatype: Date
+  - name: ssn
+    expression:
+      sql: ssn
+    datatype: String
+  - name: drivers
+    expression:
+      sql: drivers
+    datatype: String
+  - name: passport
+    expression:
+      sql: passport
+    datatype: String
+  - name: prefix
+    expression:
+      sql: prefix
+    datatype: String
+  - name: first
+    expression:
+      sql: first
+    datatype: String
+  - name: last
+    expression:
+      sql: last
+    datatype: String
+  - name: suffix
+    expression:
+      sql: suffix
+    datatype: String
+  - name: maiden
+    expression:
+      sql: maiden
+    datatype: String
+  - name: marital
+    expression:
+      sql: marital
+    datatype: String
+  - name: race
+    expression:
+      sql: race
+    datatype: String
+  - name: ethnicity
+    expression:
+      sql: ethnicity
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: birthplace
+    expression:
+      sql: birthplace
+    datatype: String
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+- name: procedures
+  source: synthea.procedures
+  fields:
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: patient
+    expression:
+      sql: patient
+    datatype: String
+  - name: encounter
+    expression:
+      sql: encounter
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: reasoncode
+    expression:
+      sql: reasoncode
+    datatype: Integer
+  - name: reasondescription
+    expression:
+      sql: reasondescription
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - allergies.start
+    - allergies.stop
+    - patients.ssn
+    - patients.drivers
+    - patients.marital
+    - patients.race
+    - patients.ethnicity
+    - patients.gender
+    formats:
+      allergies.start: a date as text, M/D/YY, no leading zeros
+      allergies.stop: a date as text, M/D/YY, no leading zeros
+      patients.ssn: 'a code: digits then - then digits then - then digits'
+      patients.drivers: 'a code: capitals then digits'
+      patients.marital: 1 capital letter
+      patients.race: small letters
+      patients.ethnicity: small letters, underscores between words
+      patients.gender: 1 capital letter

@@ -1,0 +1,709 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_professional_basketball
+description: BIRD's professional_basketball training database (CC BY-SA 4.0).
+datasets:
+- name: awards_coaches
+  source: professional_basketball.awards_coaches
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: coachid
+    expression:
+      sql: coachid
+    datatype: String
+  - name: award
+    expression:
+      sql: award
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: note
+    expression:
+      sql: note
+    datatype: String
+- name: awards_players
+  source: professional_basketball.awards_players
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: award
+    expression:
+      sql: award
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: note
+    expression:
+      sql: note
+    datatype: String
+  - name: pos
+    expression:
+      sql: pos
+    datatype: String
+- name: coaches
+  source: professional_basketball.coaches
+  fields:
+  - name: coachid
+    expression:
+      sql: coachid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: stint
+    expression:
+      sql: stint
+    datatype: Integer
+  - name: won
+    expression:
+      sql: won
+    datatype: Integer
+  - name: lost
+    expression:
+      sql: lost
+    datatype: Integer
+  - name: post_wins
+    expression:
+      sql: post_wins
+    datatype: Integer
+  - name: post_losses
+    expression:
+      sql: post_losses
+    datatype: Integer
+- name: draft
+  source: professional_basketball.draft
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: draftyear
+    expression:
+      sql: draftyear
+    datatype: Integer
+  - name: draftround
+    expression:
+      sql: draftround
+    datatype: Integer
+  - name: draftselection
+    expression:
+      sql: draftselection
+    datatype: Integer
+  - name: draftoverall
+    expression:
+      sql: draftoverall
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: firstname
+    expression:
+      sql: firstname
+    datatype: String
+  - name: lastname
+    expression:
+      sql: lastname
+    datatype: String
+  - name: suffixname
+    expression:
+      sql: suffixname
+    datatype: String
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: draftfrom
+    expression:
+      sql: draftfrom
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+- name: player_allstar
+  source: professional_basketball.player_allstar
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: season_id
+    expression:
+      sql: season_id
+    datatype: Integer
+  - name: conference
+    expression:
+      sql: conference
+    datatype: String
+  - name: league_id
+    expression:
+      sql: league_id
+    datatype: String
+  - name: games_played
+    expression:
+      sql: games_played
+    datatype: Integer
+  - name: minutes
+    expression:
+      sql: minutes
+    datatype: Integer
+  - name: points
+    expression:
+      sql: points
+    datatype: Integer
+  - name: o_rebounds
+    expression:
+      sql: o_rebounds
+    datatype: Integer
+  - name: d_rebounds
+    expression:
+      sql: d_rebounds
+    datatype: Integer
+  - name: rebounds
+    expression:
+      sql: rebounds
+    datatype: Integer
+  - name: assists
+    expression:
+      sql: assists
+    datatype: Integer
+  - name: steals
+    expression:
+      sql: steals
+    datatype: Integer
+  - name: blocks
+    expression:
+      sql: blocks
+    datatype: Integer
+  - name: turnovers
+    expression:
+      sql: turnovers
+    datatype: Integer
+  - name: personal_fouls
+    expression:
+      sql: personal_fouls
+    datatype: Integer
+  - name: fg_attempted
+    expression:
+      sql: fg_attempted
+    datatype: Integer
+  - name: fg_made
+    expression:
+      sql: fg_made
+    datatype: Integer
+  - name: ft_attempted
+    expression:
+      sql: ft_attempted
+    datatype: Integer
+  - name: ft_made
+    expression:
+      sql: ft_made
+    datatype: Integer
+  - name: three_attempted
+    expression:
+      sql: three_attempted
+    datatype: Integer
+  - name: three_made
+    expression:
+      sql: three_made
+    datatype: Integer
+- name: players
+  source: professional_basketball.players
+  fields:
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: usefirst
+    expression:
+      sql: usefirst
+    datatype: String
+  - name: firstname
+    expression:
+      sql: firstname
+    datatype: String
+  - name: middlename
+    expression:
+      sql: middlename
+    datatype: String
+  - name: lastname
+    expression:
+      sql: lastname
+    datatype: String
+  - name: namegiven
+    expression:
+      sql: namegiven
+    datatype: String
+  - name: fullgivenname
+    expression:
+      sql: fullgivenname
+    datatype: String
+  - name: namesuffix
+    expression:
+      sql: namesuffix
+    datatype: String
+  - name: namenick
+    expression:
+      sql: namenick
+    datatype: String
+  - name: pos
+    expression:
+      sql: pos
+    datatype: String
+  - name: firstseason
+    expression:
+      sql: firstseason
+    datatype: Integer
+  - name: lastseason
+    expression:
+      sql: lastseason
+    datatype: Integer
+  - name: height
+    expression:
+      sql: height
+    datatype: Float
+  - name: weight
+    expression:
+      sql: weight
+    datatype: Integer
+  - name: college
+    expression:
+      sql: college
+    datatype: String
+  - name: collegeother
+    expression:
+      sql: collegeother
+    datatype: String
+  - name: birthdate
+    expression:
+      sql: birthdate
+    datatype: String
+  - name: birthcity
+    expression:
+      sql: birthcity
+    datatype: String
+  - name: birthstate
+    expression:
+      sql: birthstate
+    datatype: String
+  - name: birthcountry
+    expression:
+      sql: birthcountry
+    datatype: String
+  - name: highschool
+    expression:
+      sql: highschool
+    datatype: String
+  - name: hscity
+    expression:
+      sql: hscity
+    datatype: String
+  - name: hsstate
+    expression:
+      sql: hsstate
+    datatype: String
+  - name: hscountry
+    expression:
+      sql: hscountry
+    datatype: String
+  - name: deathdate
+    expression:
+      sql: deathdate
+    datatype: String
+  - name: race
+    expression:
+      sql: race
+    datatype: String
+- name: players_teams
+  source: professional_basketball.players_teams
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: playerid
+    expression:
+      sql: playerid
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: stint
+    expression:
+      sql: stint
+    datatype: Integer
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: gp
+    expression:
+      sql: gp
+    datatype: Integer
+  - name: gs
+    expression:
+      sql: gs
+    datatype: Integer
+  - name: minutes
+    expression:
+      sql: minutes
+    datatype: Integer
+  - name: points
+    expression:
+      sql: points
+    datatype: Integer
+  - name: orebounds
+    expression:
+      sql: orebounds
+    datatype: Integer
+  - name: drebounds
+    expression:
+      sql: drebounds
+    datatype: Integer
+  - name: rebounds
+    expression:
+      sql: rebounds
+    datatype: Integer
+  - name: assists
+    expression:
+      sql: assists
+    datatype: Integer
+  - name: steals
+    expression:
+      sql: steals
+    datatype: Integer
+  - name: blocks
+    expression:
+      sql: blocks
+    datatype: Integer
+  - name: turnovers
+    expression:
+      sql: turnovers
+    datatype: Integer
+  - name: pf
+    expression:
+      sql: pf
+    datatype: Integer
+  - name: fgattempted
+    expression:
+      sql: fgattempted
+    datatype: Integer
+  - name: fgmade
+    expression:
+      sql: fgmade
+    datatype: Integer
+  - name: ftattempted
+    expression:
+      sql: ftattempted
+    datatype: Integer
+  - name: ftmade
+    expression:
+      sql: ftmade
+    datatype: Integer
+  - name: threeattempted
+    expression:
+      sql: threeattempted
+    datatype: Integer
+  - name: threemade
+    expression:
+      sql: threemade
+    datatype: Integer
+  - name: postgp
+    expression:
+      sql: postgp
+    datatype: Integer
+  - name: postgs
+    expression:
+      sql: postgs
+    datatype: Integer
+  - name: postminutes
+    expression:
+      sql: postminutes
+    datatype: Integer
+  - name: postpoints
+    expression:
+      sql: postpoints
+    datatype: Integer
+  - name: postorebounds
+    expression:
+      sql: postorebounds
+    datatype: Integer
+  - name: postdrebounds
+    expression:
+      sql: postdrebounds
+    datatype: Integer
+  - name: postrebounds
+    expression:
+      sql: postrebounds
+    datatype: Integer
+  - name: postassists
+    expression:
+      sql: postassists
+    datatype: Integer
+  - name: poststeals
+    expression:
+      sql: poststeals
+    datatype: Integer
+  - name: postblocks
+    expression:
+      sql: postblocks
+    datatype: Integer
+  - name: postturnovers
+    expression:
+      sql: postturnovers
+    datatype: Integer
+  - name: postpf
+    expression:
+      sql: postpf
+    datatype: Integer
+  - name: postfgattempted
+    expression:
+      sql: postfgattempted
+    datatype: Integer
+  - name: postfgmade
+    expression:
+      sql: postfgmade
+    datatype: Integer
+  - name: postftattempted
+    expression:
+      sql: postftattempted
+    datatype: Integer
+  - name: postftmade
+    expression:
+      sql: postftmade
+    datatype: Integer
+  - name: postthreeattempted
+    expression:
+      sql: postthreeattempted
+    datatype: Integer
+  - name: postthreemade
+    expression:
+      sql: postthreemade
+    datatype: Integer
+  - name: note
+    expression:
+      sql: note
+    datatype: String
+- name: series_post
+  source: professional_basketball.series_post
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: round
+    expression:
+      sql: round
+    datatype: String
+  - name: series
+    expression:
+      sql: series
+    datatype: String
+  - name: tmidwinner
+    expression:
+      sql: tmidwinner
+    datatype: String
+  - name: lgidwinner
+    expression:
+      sql: lgidwinner
+    datatype: String
+  - name: tmidloser
+    expression:
+      sql: tmidloser
+    datatype: String
+  - name: lgidloser
+    expression:
+      sql: lgidloser
+    datatype: String
+  - name: w
+    expression:
+      sql: w
+    datatype: Integer
+  - name: l
+    expression:
+      sql: l
+    datatype: Integer
+- name: teams
+  source: professional_basketball.teams
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: lgid
+    expression:
+      sql: lgid
+    datatype: String
+  - name: tmid
+    expression:
+      sql: tmid
+    datatype: String
+  - name: franchid
+    expression:
+      sql: franchid
+    datatype: String
+  - name: confid
+    expression:
+      sql: confid
+    datatype: String
+  - name: divid
+    expression:
+      sql: divid
+    datatype: String
+  - name: rank
+    expression:
+      sql: rank
+    datatype: Integer
+  - name: confrank
+    expression:
+      sql: confrank
+    datatype: Integer
+  - name: playoff
+    expression:
+      sql: playoff
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: o_fgm
+    expression:
+      sql: o_fgm
+    datatype: Integer
+  - name: o_ftm
+    expression:
+      sql: o_ftm
+    datatype: Integer
+  - name: o_pts
+    expression:
+      sql: o_pts
+    datatype: Integer
+  - name: d_pts
+    expression:
+      sql: d_pts
+    datatype: Integer
+  - name: homewon
+    expression:
+      sql: homewon
+    datatype: Integer
+  - name: homelost
+    expression:
+      sql: homelost
+    datatype: Integer
+  - name: awaywon
+    expression:
+      sql: awaywon
+    datatype: Integer
+  - name: awaylost
+    expression:
+      sql: awaylost
+    datatype: Integer
+  - name: won
+    expression:
+      sql: won
+    datatype: Integer
+  - name: lost
+    expression:
+      sql: lost
+    datatype: Integer
+  - name: games
+    expression:
+      sql: games
+    datatype: Integer
+  - name: arena
+    expression:
+      sql: arena
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - awards_coaches.coachid
+    - awards_coaches.lgid
+    - awards_players.playerid
+    - awards_players.pos
+    - coaches.tmid
+    - draft.tmid
+    - draft.lgid
+    - player_allstar.playerid
+    - player_allstar.league_id
+    - players.birthdate
+    - players.deathdate
+    - players_teams.tmid
+    - series_post.round
+    - series_post.series
+    - series_post.tmidwinner
+    - series_post.lgidwinner
+    - series_post.tmidloser
+    - series_post.lgidloser
+    - teams.tmid
+    - teams.franchid
+    - teams.confid
+    - teams.divid
+    formats:
+      awards_coaches.coachid: 'a code: small letters then digits'
+      awards_coaches.lgid: 3 capital letters
+      awards_players.playerid: 'a code: small letters then digits'
+      awards_players.pos: capital letters
+      coaches.tmid: 3 capital letters
+      draft.tmid: 3 capital letters
+      draft.lgid: 3 capital letters
+      player_allstar.playerid: 'a code: small letters then digits'
+      player_allstar.league_id: 3 capital letters
+      players.birthdate: a date, YYYY-MM-DD
+      players.deathdate: a date, YYYY-MM-DD
+      players_teams.tmid: 3 capital letters
+      series_post.round: capital letters
+      series_post.series: 1 capital letter
+      series_post.tmidwinner: 3 capital letters
+      series_post.lgidwinner: 3 capital letters
+      series_post.tmidloser: 3 capital letters
+      series_post.lgidloser: 3 capital letters
+      teams.tmid: 3 capital letters
+      teams.franchid: 3 capital letters
+      teams.confid: 2 capital letters
+      teams.divid: 2 capital letters

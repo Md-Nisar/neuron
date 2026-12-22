@@ -47,7 +47,7 @@ function setup(options: { token?: string | null; maxChars?: number } = {}) {
       fetch={fetchMock}
     />,
   );
-  const box = () => screen.getByRole("textbox", { name: "Message" });
+  const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
   const paste = async (text: string) => {
     await user.click(box());
     await user.paste(text);
@@ -97,7 +97,7 @@ describe("sending and streaming", () => {
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ Authorization: "Bearer tok-1" });
   });
 
-  it("lists the tools the reply used, as text", async () => {
+  it("sums up the steps the reply took, as text", async () => {
     const { fetchMock, say } = setup();
     fetchMock.mockResolvedValueOnce(
       sseResponse(
@@ -111,7 +111,7 @@ describe("sending and streaming", () => {
     );
     await say("19*3");
 
-    expect(await screen.findByText("Used: calculator")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Calculated" })).toBeInTheDocument();
   });
 
   it("sends once even if Send is pressed again while the reply is streaming", async () => {
@@ -446,5 +446,118 @@ describe("hostile content", () => {
     expect(box()).toHaveValue("What is 18% of 2,450?");
     expect(box()).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("pasted text", () => {
+  const EMAIL = `Dear team,\n${"The office moves in March. ".repeat(30)}`.trim();
+  const item = () => screen.getByRole("button", { name: /^Pasted text/ });
+  const nth = (name: string | RegExp, index: number) => {
+    const button = screen.getAllByRole("button", { name })[index];
+    if (button === undefined) throw new Error("no such button");
+    return button;
+  };
+  const gone = () => {
+    expect(screen.queryByRole("button", { name: /^Pasted text/ })).toBeNull();
+  };
+
+  it("is sent apart from the message, and shown apart in the conversation", async () => {
+    const { fetchMock, paste, box, user, bodyOf } = setup();
+    fetchMock.mockResolvedValueOnce(reply("It moves in March."));
+    await paste(EMAIL);
+    expect(box()).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled(); // no request yet
+
+    await user.type(box(), "Summarize this{Enter}");
+    await screen.findByText("It moves in March.");
+
+    expect(bodyOf(0)).toEqual({ message: "Summarize this", pasted_text: EMAIL });
+    expect(screen.getByText("Summarize this")).toBeInTheDocument();
+    await user.click(item()); // one item: the conversation's; the composer's is gone
+    expect(screen.getByText(/^Dear team/)).toBeInTheDocument();
+  });
+
+  it("stays in the message when it is short", async () => {
+    const { paste, box } = setup();
+    await paste("a short line");
+    expect(box()).toHaveValue("a short line");
+    gone();
+  });
+
+  it("can be removed, or moved into the message", async () => {
+    const { paste, box, user } = setup();
+    await paste(EMAIL);
+    await user.click(screen.getByRole("button", { name: "Remove pasted text" }));
+    gone();
+    expect(box()).toHaveValue("");
+    expect(box()).toHaveFocus();
+
+    await user.type(box(), "Mine:");
+    await paste(EMAIL);
+    await user.click(screen.getByRole("button", { name: "Move to message" }));
+    gone();
+    expect(box()).toHaveValue(`Mine:\n\n${EMAIL}`);
+  });
+
+  it("keeps each paste apart, and counts them all toward the limit", async () => {
+    const { fetchMock, paste, user, box, bodyOf } = setup({ maxChars: 1300 });
+    await paste("a".repeat(600));
+    await paste("b".repeat(600));
+    await user.type(box(), "Compare");
+    expect(screen.getByText("1209 / 1300")).toBeInTheDocument();
+
+    await paste("c".repeat(600));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("too long");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("button", { name: /^Pasted text/ })).toHaveLength(3); // none is lost
+
+    // Moving one into the message leaves the others as pasted text.
+    fetchMock.mockResolvedValueOnce(reply("ok"));
+    await user.click(nth("Remove pasted text", 2));
+    await user.click(nth("Move to message", 1));
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("ok");
+    expect(bodyOf(0)).toEqual({
+      message: `Compare\n\n${"b".repeat(600)}`,
+      pasted_text: "a".repeat(600),
+    });
+  });
+
+  it("does not open the next paste when an opened one is removed", async () => {
+    const { paste, user } = setup();
+    await paste("a".repeat(600));
+    await paste("b".repeat(600));
+    await user.click(nth(/^Pasted text/, 0));
+    await user.click(nth("Remove pasted text", 0));
+    expect(item()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("replaces the selected text, like any paste", async () => {
+    const { user, box } = setup();
+    await user.type(box(), "old draft");
+    box().setSelectionRange(0, 4);
+    fireEvent.paste(box(), { clipboardData: { getData: () => EMAIL } });
+    expect(box()).toHaveValue("draft");
+    expect(item()).toBeInTheDocument();
+  });
+
+  it("shows hidden characters in the item", async () => {
+    const { paste, user } = setup();
+    await paste(`${EMAIL} \u202e`);
+    await user.click(item());
+    expect(screen.getByText(/^Dear team/)).not.toHaveTextContent("\u202e");
+  });
+
+  it("is sent again by Retry", async () => {
+    const { fetchMock, paste, user, box, bodyOf } = setup();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(503, { detail: "unavailable" }))
+      .mockResolvedValueOnce(reply("done"));
+    await paste(EMAIL);
+    await user.type(box(), "Summarize this{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    await screen.findByText("done");
+    expect(bodyOf(1)).toEqual({ message: "Summarize this", pasted_text: EMAIL });
   });
 });

@@ -1,0 +1,70 @@
+{
+ "all": {
+  "questions": 400,
+  "left_out": 0,
+  "off": {
+   "validation_failed": 11,
+   "wrong": 78,
+   "failed": 15,
+   "correct": 160,
+   "clarified": 3,
+   "refused": 133
+  },
+  "on": {
+   "validation_failed": 9,
+   "wrong": 82,
+   "failed": 13,
+   "correct": 194,
+   "clarified": 4,
+   "refused": 98
+  },
+  "gained": 47,
+  "lost": 13,
+  "mcnemar_exact_p": 1.2146708022957309e-05
+ },
+ "target": {
+  "questions": 250,
+  "left_out": 0,
+  "off": {
+   "validation_failed": 4,
+   "wrong": 53,
+   "failed": 7,
+   "correct": 77,
+   "clarified": 3,
+   "refused": 106
+  },
+  "on": {
+   "validation_failed": 5,
+   "wrong": 53,
+   "failed": 5,
+   "correct": 111,
+   "clarified": 3,
+   "refused": 73
+  },
+  "gained": 39,
+  "lost": 5,
+  "mcnemar_exact_p": 1.4051624930289108e-07
+ },
+ "ordinary": {
+  "questions": 150,
+  "left_out": 0,
+  "off": {
+   "validation_failed": 7,
+   "wrong": 25,
+   "failed": 8,
+   "correct": 83,
+   "refused": 27
+  },
+  "on": {
+   "validation_failed": 4,
+   "wrong": 29,
+   "failed": 8,
+   "correct": 83,
+   "clarified": 1,
+   "refused": 25
+  },
+  "gained": 8,
+  "lost": 8,
+  "mcnemar_exact_p": 1.0
+ }
+}

@@ -1,0 +1,698 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_mondial_geo
+description: BIRD's mondial_geo training database (CC BY-SA 4.0).
+datasets:
+- name: borders
+  source: mondial_geo.borders
+  fields:
+  - name: country1
+    expression:
+      sql: country1
+    datatype: String
+  - name: country2
+    expression:
+      sql: country2
+    datatype: String
+  - name: length
+    expression:
+      sql: length
+    datatype: Float
+- name: city
+  source: mondial_geo.city
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+- name: continent
+  source: mondial_geo.continent
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: area
+    expression:
+      sql: area
+    datatype: Float
+- name: country
+  source: mondial_geo.country
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: code
+    expression:
+      sql: code
+    datatype: String
+  - name: capital
+    expression:
+      sql: capital
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+  - name: area
+    expression:
+      sql: area
+    datatype: Float
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+- name: desert
+  source: mondial_geo.desert
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: area
+    expression:
+      sql: area
+    datatype: Float
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+- name: economy
+  source: mondial_geo.economy
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: gdp
+    expression:
+      sql: gdp
+    datatype: Float
+  - name: agriculture
+    expression:
+      sql: agriculture
+    datatype: Float
+  - name: service
+    expression:
+      sql: service
+    datatype: Float
+  - name: industry
+    expression:
+      sql: industry
+    datatype: Float
+  - name: inflation
+    expression:
+      sql: inflation
+    datatype: Float
+- name: encompasses
+  source: mondial_geo.encompasses
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: continent
+    expression:
+      sql: continent
+    datatype: String
+  - name: percentage
+    expression:
+      sql: percentage
+    datatype: Float
+- name: ethnicgroup
+  source: mondial_geo.ethnicgroup
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: percentage
+    expression:
+      sql: percentage
+    datatype: Float
+- name: geo_desert
+  source: mondial_geo.geo_desert
+  fields:
+  - name: desert
+    expression:
+      sql: desert
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: geo_estuary
+  source: mondial_geo.geo_estuary
+  fields:
+  - name: river
+    expression:
+      sql: river
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: geo_island
+  source: mondial_geo.geo_island
+  fields:
+  - name: island
+    expression:
+      sql: island
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: geo_lake
+  source: mondial_geo.geo_lake
+  fields:
+  - name: lake
+    expression:
+      sql: lake
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: geo_mountain
+  source: mondial_geo.geo_mountain
+  fields:
+  - name: mountain
+    expression:
+      sql: mountain
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: geo_river
+  source: mondial_geo.geo_river
+  fields:
+  - name: river
+    expression:
+      sql: river
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: geo_sea
+  source: mondial_geo.geo_sea
+  fields:
+  - name: sea
+    expression:
+      sql: sea
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: geo_source
+  source: mondial_geo.geo_source
+  fields:
+  - name: river
+    expression:
+      sql: river
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+- name: island
+  source: mondial_geo.island
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: islands
+    expression:
+      sql: islands
+    datatype: String
+  - name: area
+    expression:
+      sql: area
+    datatype: Float
+  - name: height
+    expression:
+      sql: height
+    datatype: Float
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+- name: islandin
+  source: mondial_geo.islandin
+  fields:
+  - name: island
+    expression:
+      sql: island
+    datatype: String
+  - name: sea
+    expression:
+      sql: sea
+    datatype: String
+  - name: lake
+    expression:
+      sql: lake
+    datatype: String
+  - name: river
+    expression:
+      sql: river
+    datatype: String
+- name: ismember
+  source: mondial_geo.ismember
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: organization
+    expression:
+      sql: organization
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+- name: lake
+  source: mondial_geo.lake
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: area
+    expression:
+      sql: area
+    datatype: Float
+  - name: depth
+    expression:
+      sql: depth
+    datatype: Float
+  - name: altitude
+    expression:
+      sql: altitude
+    datatype: Float
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: river
+    expression:
+      sql: river
+    datatype: String
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+- name: language
+  source: mondial_geo.language
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: percentage
+    expression:
+      sql: percentage
+    datatype: Float
+- name: located
+  source: mondial_geo.located
+  fields:
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: river
+    expression:
+      sql: river
+    datatype: String
+  - name: lake
+    expression:
+      sql: lake
+    datatype: String
+  - name: sea
+    expression:
+      sql: sea
+    datatype: String
+- name: locatedon
+  source: mondial_geo.locatedon
+  fields:
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: island
+    expression:
+      sql: island
+    datatype: String
+- name: mergeswith
+  source: mondial_geo.mergeswith
+  fields:
+  - name: sea1
+    expression:
+      sql: sea1
+    datatype: String
+  - name: sea2
+    expression:
+      sql: sea2
+    datatype: String
+- name: mountain
+  source: mondial_geo.mountain
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: mountains
+    expression:
+      sql: mountains
+    datatype: String
+  - name: height
+    expression:
+      sql: height
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: String
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: String
+- name: mountainonisland
+  source: mondial_geo.mountainonisland
+  fields:
+  - name: mountain
+    expression:
+      sql: mountain
+    datatype: String
+  - name: island
+    expression:
+      sql: island
+    datatype: String
+- name: organization
+  source: mondial_geo.organization
+  fields:
+  - name: abbreviation
+    expression:
+      sql: abbreviation
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: province
+    expression:
+      sql: province
+    datatype: String
+  - name: established
+    expression:
+      sql: established
+    datatype: String
+- name: politics
+  source: mondial_geo.politics
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: independence
+    expression:
+      sql: independence
+    datatype: String
+  - name: dependent
+    expression:
+      sql: dependent
+    datatype: String
+  - name: government
+    expression:
+      sql: government
+    datatype: String
+- name: population
+  source: mondial_geo.population
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: population_growth
+    expression:
+      sql: population_growth
+    datatype: Float
+  - name: infant_mortality
+    expression:
+      sql: infant_mortality
+    datatype: Float
+- name: province
+  source: mondial_geo.province
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+  - name: area
+    expression:
+      sql: area
+    datatype: Float
+  - name: capital
+    expression:
+      sql: capital
+    datatype: String
+  - name: capprov
+    expression:
+      sql: capprov
+    datatype: String
+- name: religion
+  source: mondial_geo.religion
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: percentage
+    expression:
+      sql: percentage
+    datatype: Float
+- name: river
+  source: mondial_geo.river
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: river
+    expression:
+      sql: river
+    datatype: String
+  - name: lake
+    expression:
+      sql: lake
+    datatype: String
+  - name: sea
+    expression:
+      sql: sea
+    datatype: String
+  - name: length
+    expression:
+      sql: length
+    datatype: Float
+  - name: sourcelongitude
+    expression:
+      sql: sourcelongitude
+    datatype: Float
+  - name: sourcelatitude
+    expression:
+      sql: sourcelatitude
+    datatype: Float
+  - name: mountains
+    expression:
+      sql: mountains
+    datatype: String
+  - name: sourcealtitude
+    expression:
+      sql: sourcealtitude
+    datatype: Float
+  - name: estuarylongitude
+    expression:
+      sql: estuarylongitude
+    datatype: Float
+  - name: estuarylatitude
+    expression:
+      sql: estuarylatitude
+    datatype: Float
+- name: sea
+  source: mondial_geo.sea
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: depth
+    expression:
+      sql: depth
+    datatype: Float
+- name: target
+  source: mondial_geo.target
+  fields:
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: target
+    expression:
+      sql: target
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - borders.country1
+    - borders.country2
+    - city.country
+    - country.code
+    - economy.country
+    - encompasses.country
+    - ethnicgroup.country
+    - geo_island.province
+    - island.type
+    - lake.type
+    - language.country
+    - organization.established
+    - population.country
+    - province.country
+    - religion.country
+    formats:
+      borders.country1: capital letters
+      borders.country2: capital letters
+      city.country: capital letters
+      country.code: capital letters
+      economy.country: capital letters
+      encompasses.country: capital letters
+      ethnicgroup.country: capital letters
+      geo_island.province: 'text: a number'
+      island.type: small letters
+      lake.type: small letters
+      language.country: capital letters
+      organization.established: a date, YYYY-MM-DD
+      population.country: capital letters
+      province.country: capital letters
+      religion.country: capital letters

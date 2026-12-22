@@ -1,0 +1,109 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_shooting
+description: BIRD's shooting training database (CC BY-SA 4.0).
+datasets:
+- name: incidents
+  source: shooting.incidents
+  fields:
+  - name: case_number
+    expression:
+      sql: case_number
+    datatype: String
+  - name: date
+    expression:
+      sql: date
+    datatype: String
+  - name: location
+    expression:
+      sql: location
+    datatype: String
+  - name: subject_statuses
+    expression:
+      sql: subject_statuses
+    datatype: String
+  - name: subject_weapon
+    expression:
+      sql: subject_weapon
+    datatype: String
+  - name: subjects
+    expression:
+      sql: subjects
+    datatype: String
+  - name: subject_count
+    expression:
+      sql: subject_count
+    datatype: Integer
+  - name: officers
+    expression:
+      sql: officers
+    datatype: String
+- name: officers
+  source: shooting.officers
+  fields:
+  - name: case_number
+    expression:
+      sql: case_number
+    datatype: String
+  - name: race
+    expression:
+      sql: race
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: full_name
+    expression:
+      sql: full_name
+    datatype: String
+- name: subjects
+  source: shooting.subjects
+  fields:
+  - name: case_number
+    expression:
+      sql: case_number
+    datatype: String
+  - name: race
+    expression:
+      sql: race
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: full_name
+    expression:
+      sql: full_name
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - incidents.date
+    - officers.race
+    - officers.gender
+    - subjects.race
+    - subjects.gender
+    formats:
+      incidents.date: 'a code: digits then / then digits then / then digits'
+      officers.race: 1 capital letter
+      officers.gender: 1 capital letter
+      subjects.race: 1 capital letter
+      subjects.gender: 1 capital letter

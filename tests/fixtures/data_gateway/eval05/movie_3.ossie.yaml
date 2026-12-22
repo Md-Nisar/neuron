@@ -1,0 +1,432 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_movie_3
+description: BIRD's movie_3 training database (CC BY-SA 4.0).
+datasets:
+- name: actor
+  source: movie_3.actor
+  fields:
+  - name: actor_id
+    expression:
+      sql: actor_id
+    datatype: Integer
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: address
+  source: movie_3.address
+  fields:
+  - name: address_id
+    expression:
+      sql: address_id
+    datatype: Integer
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: address2
+    expression:
+      sql: address2
+    datatype: String
+  - name: district
+    expression:
+      sql: district
+    datatype: String
+  - name: city_id
+    expression:
+      sql: city_id
+    datatype: Integer
+  - name: postal_code
+    expression:
+      sql: postal_code
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: category
+  source: movie_3.category
+  fields:
+  - name: category_id
+    expression:
+      sql: category_id
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: city
+  source: movie_3.city
+  fields:
+  - name: city_id
+    expression:
+      sql: city_id
+    datatype: Integer
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: country
+  source: movie_3.country
+  fields:
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: customer
+  source: movie_3.customer
+  fields:
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: Integer
+  - name: store_id
+    expression:
+      sql: store_id
+    datatype: Integer
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: address_id
+    expression:
+      sql: address_id
+    datatype: Integer
+  - name: active
+    expression:
+      sql: active
+    datatype: Integer
+  - name: create_date
+    expression:
+      sql: create_date
+    datatype: DateTime
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: film
+  source: movie_3.film
+  fields:
+  - name: film_id
+    expression:
+      sql: film_id
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: release_year
+    expression:
+      sql: release_year
+    datatype: String
+  - name: language_id
+    expression:
+      sql: language_id
+    datatype: Integer
+  - name: original_language_id
+    expression:
+      sql: original_language_id
+    datatype: String
+  - name: rental_duration
+    expression:
+      sql: rental_duration
+    datatype: Integer
+  - name: rental_rate
+    expression:
+      sql: rental_rate
+    datatype: Float
+  - name: length
+    expression:
+      sql: length
+    datatype: Integer
+  - name: replacement_cost
+    expression:
+      sql: replacement_cost
+    datatype: Float
+  - name: rating
+    expression:
+      sql: rating
+    datatype: String
+  - name: special_features
+    expression:
+      sql: special_features
+    datatype: String
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: film_actor
+  source: movie_3.film_actor
+  fields:
+  - name: actor_id
+    expression:
+      sql: actor_id
+    datatype: Integer
+  - name: film_id
+    expression:
+      sql: film_id
+    datatype: Integer
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: film_category
+  source: movie_3.film_category
+  fields:
+  - name: film_id
+    expression:
+      sql: film_id
+    datatype: Integer
+  - name: category_id
+    expression:
+      sql: category_id
+    datatype: Integer
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: film_text
+  source: movie_3.film_text
+  fields:
+  - name: film_id
+    expression:
+      sql: film_id
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+- name: inventory
+  source: movie_3.inventory
+  fields:
+  - name: inventory_id
+    expression:
+      sql: inventory_id
+    datatype: Integer
+  - name: film_id
+    expression:
+      sql: film_id
+    datatype: Integer
+  - name: store_id
+    expression:
+      sql: store_id
+    datatype: Integer
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: language
+  source: movie_3.language
+  fields:
+  - name: language_id
+    expression:
+      sql: language_id
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: payment
+  source: movie_3.payment
+  fields:
+  - name: payment_id
+    expression:
+      sql: payment_id
+    datatype: Integer
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: Integer
+  - name: staff_id
+    expression:
+      sql: staff_id
+    datatype: Integer
+  - name: rental_id
+    expression:
+      sql: rental_id
+    datatype: Integer
+  - name: amount
+    expression:
+      sql: amount
+    datatype: Float
+  - name: payment_date
+    expression:
+      sql: payment_date
+    datatype: DateTime
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: rental
+  source: movie_3.rental
+  fields:
+  - name: rental_id
+    expression:
+      sql: rental_id
+    datatype: Integer
+  - name: rental_date
+    expression:
+      sql: rental_date
+    datatype: DateTime
+  - name: inventory_id
+    expression:
+      sql: inventory_id
+    datatype: Integer
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: Integer
+  - name: return_date
+    expression:
+      sql: return_date
+    datatype: DateTime
+  - name: staff_id
+    expression:
+      sql: staff_id
+    datatype: Integer
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: staff
+  source: movie_3.staff
+  fields:
+  - name: staff_id
+    expression:
+      sql: staff_id
+    datatype: Integer
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: address_id
+    expression:
+      sql: address_id
+    datatype: Integer
+  - name: picture
+    expression:
+      sql: picture
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: store_id
+    expression:
+      sql: store_id
+    datatype: Integer
+  - name: active
+    expression:
+      sql: active
+    datatype: Integer
+  - name: username
+    expression:
+      sql: username
+    datatype: String
+  - name: password
+    expression:
+      sql: password
+    datatype: String
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+- name: store
+  source: movie_3.store
+  fields:
+  - name: store_id
+    expression:
+      sql: store_id
+    datatype: Integer
+  - name: manager_staff_id
+    expression:
+      sql: manager_staff_id
+    datatype: Integer
+  - name: address_id
+    expression:
+      sql: address_id
+    datatype: Integer
+  - name: last_update
+    expression:
+      sql: last_update
+    datatype: DateTime
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - actor.first_name
+    - actor.last_name
+    - address.postal_code
+    - address.phone
+    - customer.first_name
+    - customer.last_name
+    - film.title
+    - film.special_features
+    - film_text.title
+    formats:
+      actor.first_name: capital letters
+      actor.last_name: capital letters
+      address.postal_code: 'text: a number'
+      address.phone: 'text: a number'
+      customer.first_name: capital letters
+      customer.last_name: capital letters
+      film.title: capital letters
+      film.special_features: a list in one text, commas between items
+      film_text.title: capital letters

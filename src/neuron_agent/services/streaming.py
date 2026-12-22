@@ -15,7 +15,14 @@ from langchain_core.messages import AIMessageChunk
 STREAM_PROTOCOL_VERSION = "1"
 
 StreamEventType = Literal[
-    "run_started", "token", "tool_call", "final", "approval_required", "error", "done"
+    "run_started",
+    "token",
+    "preview_reset",
+    "tool_call",
+    "final",
+    "approval_required",
+    "error",
+    "done",
 ]
 
 # Tool name `create_agent` uses when structured output falls back to a tool call.

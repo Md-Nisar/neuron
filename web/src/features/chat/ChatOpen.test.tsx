@@ -108,6 +108,38 @@ describe("opening a conversation", () => {
     ]);
   });
 
+  it("keeps a message written while it loads, and sends it once it is open", async () => {
+    let arrive = () => {};
+    const loaded = new Promise<undefined>((resolve) => {
+      arrive = () => {
+        resolve(undefined);
+      };
+    });
+    const { open, posted, user } = setup(
+      [conversation([say("user", "What is 2+2?")])],
+      (method, url) =>
+        method === "GET" && url.pathname.endsWith("/messages")
+          ? loaded
+          : Promise.resolve(undefined),
+    );
+    await open();
+    await screen.findByText("Opening conversation…");
+    const box = screen.getByRole("textbox", { name: "Message" });
+    await user.type(box, "and 3+3?{Enter}");
+
+    expect(posted).toEqual([]);
+    expect(box).toHaveValue("and 3+3?");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+
+    arrive();
+    await screen.findByText("What is 2+2?");
+    await user.type(box, "{Enter}");
+    await screen.findByText("continued");
+    expect(posted).toEqual([
+      { path: "/v1/agent/stream", body: { message: "and 3+3?", thread_id: ID } },
+    ]);
+  });
+
   it("rates an answer from an earlier session by the run ID the server reported", async () => {
     const past = conversation([say("user", "hi"), say("assistant", "hello", [], RUN)]);
     const { open, user } = setup([past]);
@@ -141,7 +173,7 @@ describe("opening a conversation", () => {
     ]);
     await open();
 
-    expect(await screen.findByText("Used: calculator")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Calculated" })).toBeInTheDocument();
     expect(screen.getByText("You rejected: note_taker")).toBeInTheDocument();
     expect(screen.getByText("Could not run: fetch_url")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Approval required" })).not.toBeInTheDocument();

@@ -1,0 +1,121 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_food_inspection
+description: BIRD's food_inspection training database (CC BY-SA 4.0).
+datasets:
+- name: businesses
+  source: food_inspection.businesses
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: postal_code
+    expression:
+      sql: postal_code
+    datatype: String
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+  - name: phone_number
+    expression:
+      sql: phone_number
+    datatype: Integer
+  - name: tax_code
+    expression:
+      sql: tax_code
+    datatype: String
+  - name: business_certificate
+    expression:
+      sql: business_certificate
+    datatype: Integer
+  - name: application_date
+    expression:
+      sql: application_date
+    datatype: Date
+  - name: owner_name
+    expression:
+      sql: owner_name
+    datatype: String
+  - name: owner_address
+    expression:
+      sql: owner_address
+    datatype: String
+  - name: owner_city
+    expression:
+      sql: owner_city
+    datatype: String
+  - name: owner_state
+    expression:
+      sql: owner_state
+    datatype: String
+  - name: owner_zip
+    expression:
+      sql: owner_zip
+    datatype: String
+- name: inspections
+  source: food_inspection.inspections
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: score
+    expression:
+      sql: score
+    datatype: Integer
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+- name: violations
+  source: food_inspection.violations
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: violation_type_id
+    expression:
+      sql: violation_type_id
+    datatype: String
+  - name: risk_category
+    expression:
+      sql: risk_category
+    datatype: String
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - violations.violation_type_id
+    formats:
+      violations.violation_type_id: 6 digits

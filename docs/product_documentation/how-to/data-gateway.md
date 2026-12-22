@@ -159,6 +159,9 @@ sources file); `list_sources` then offers `metrics`. Only the terms listed in th
 - a text field takes only `eq` and `in`, and every value is looked up exactly under the caller's
   role, as in `ask`. A certified text field must be a `category` column, or the model does not
   load;
+- a measure filter ("more than 20") keeps the groups whose metric value passes it, before the row
+  limit, so the list holds every such group or says it was cut. It takes one number, in the
+  metric's own unit (a rate of 95% is `0.95`), and needs at least one group;
 - joins are `LEFT JOIN`s: if row-level security hides a joined row while the row it describes
   stays visible, that dimension shows as an empty value, not as a refusal.
 

@@ -5,7 +5,7 @@ import { initialRunState, reduceRunState, type RunState, type StreamEvent } from
 import {
   chatReducer,
   initialChatState,
-  retryableText,
+  retryableTurn,
   type ChatState,
   type MessageStatus,
 } from "./chatState";
@@ -13,7 +13,13 @@ import {
 const started: StreamEvent = { type: "run_started", data: { request_id: "r", thread_id: "t1" } };
 const fold = (events: StreamEvent[]): RunState => events.reduce(reduceRunState, initialRunState);
 const sent = (text = "hi"): ChatState =>
-  chatReducer(initialChatState, { type: "send", userId: "u", assistantId: "a", text });
+  chatReducer(initialChatState, {
+    type: "send",
+    userId: "u",
+    assistantId: "a",
+    text,
+    pastedText: null,
+  });
 
 /** The chat after the run ended, with the assistant's message in `status`. */
 const settled = (state: ChatState, status: MessageStatus): ChatState => ({
@@ -130,6 +136,7 @@ describe("attach_approval", () => {
           id: "m1",
           role: "assistant",
           text: "",
+          pastedText: null,
           toolCalls: [],
           skipped: [{ name: "x", why }],
           runId: null,
@@ -160,18 +167,18 @@ describe("attach_approval", () => {
   });
 });
 
-describe("retryableText", () => {
+describe("retryableTurn", () => {
   it("offers the last user message after a failed or stopped reply", () => {
     for (const status of ["failed", "stopped"] as const) {
-      expect(retryableText(settled(sent("again"), status))).toBe("again");
+      expect(retryableTurn(settled(sent("again"), status))?.text).toBe("again");
     }
   });
 
   it("offers nothing while running, after success, or in an empty chat", () => {
-    expect(retryableText(sent())).toBeNull();
-    expect(retryableText(settled(sent(), "done"))).toBeNull();
-    expect(retryableText(settled(sent(), "needs_approval"))).toBeNull();
-    expect(retryableText(initialChatState)).toBeNull();
+    expect(retryableTurn(sent())).toBeNull();
+    expect(retryableTurn(settled(sent(), "done"))).toBeNull();
+    expect(retryableTurn(settled(sent(), "needs_approval"))).toBeNull();
+    expect(retryableTurn(initialChatState)).toBeNull();
   });
 
   it("drop_last_turn removes the user message and the failed reply", () => {

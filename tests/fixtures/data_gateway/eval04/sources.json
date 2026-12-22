@@ -1,0 +1,2084 @@
+{
+ "sources": [
+  {
+   "source_id": "bird_california_schools",
+   "title": "BIRD california_schools",
+   "description": "BIRD Mini-Dev's california_schools database, for EVAL-04.",
+   "roles": {
+    "reader": "bird_california_schools_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_california_schools_reader": "bird_california_schools_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "california_schools.frpm": {
+     "cdscode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "Academic Year": {
+      "type": "text",
+      "tag": "category"
+     },
+     "County Code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "District Code": {
+      "type": "bigint"
+     },
+     "School Code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "County Name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "District Name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "School Name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "District Type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "School Type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "Educational Option Type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "NSLP Provision Status": {
+      "type": "text",
+      "tag": "category"
+     },
+     "Charter School (Y/N)": {
+      "type": "bigint"
+     },
+     "Charter School Number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "Charter Funding Type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "irc": {
+      "type": "bigint"
+     },
+     "Low Grade": {
+      "type": "text",
+      "tag": "category"
+     },
+     "High Grade": {
+      "type": "text",
+      "tag": "category"
+     },
+     "Enrollment (K-12)": {
+      "type": "real"
+     },
+     "Free Meal Count (K-12)": {
+      "type": "real"
+     },
+     "Percent (%) Eligible Free (K-12)": {
+      "type": "real"
+     },
+     "FRPM Count (K-12)": {
+      "type": "real"
+     },
+     "Percent (%) Eligible FRPM (K-12)": {
+      "type": "real"
+     },
+     "Enrollment (Ages 5-17)": {
+      "type": "real"
+     },
+     "Free Meal Count (Ages 5-17)": {
+      "type": "real"
+     },
+     "Percent (%) Eligible Free (Ages 5-17)": {
+      "type": "real"
+     },
+     "FRPM Count (Ages 5-17)": {
+      "type": "real"
+     },
+     "Percent (%) Eligible FRPM (Ages 5-17)": {
+      "type": "real"
+     },
+     "2013-14 CALPADS Fall 1 Certification Status": {
+      "type": "bigint"
+     }
+    },
+    "california_schools.satscores": {
+     "cds": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rtype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "dname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "enroll12": {
+      "type": "bigint"
+     },
+     "numtsttakr": {
+      "type": "bigint"
+     },
+     "avgscrread": {
+      "type": "bigint"
+     },
+     "avgscrmath": {
+      "type": "bigint"
+     },
+     "avgscrwrite": {
+      "type": "bigint"
+     },
+     "numge1500": {
+      "type": "bigint"
+     }
+    },
+    "california_schools.schools": {
+     "cdscode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ncesdist": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ncesschool": {
+      "type": "text",
+      "tag": "category"
+     },
+     "statustype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "county": {
+      "type": "text",
+      "tag": "category"
+     },
+     "district": {
+      "type": "text",
+      "tag": "category"
+     },
+     "school": {
+      "type": "text",
+      "tag": "category"
+     },
+     "street": {
+      "type": "text",
+      "tag": "category"
+     },
+     "streetabr": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zip": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mailstreet": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mailstrabr": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mailcity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mailzip": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mailstate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "website": {
+      "type": "text",
+      "tag": "category"
+     },
+     "opendate": {
+      "type": "date"
+     },
+     "closeddate": {
+      "type": "date"
+     },
+     "charter": {
+      "type": "bigint"
+     },
+     "charternum": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fundingtype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "doc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "doctype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "soc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "soctype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "edopscode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "edopsname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "eilcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "eilname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gsoffered": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gsserved": {
+      "type": "text",
+      "tag": "category"
+     },
+     "virtual": {
+      "type": "text",
+      "tag": "category"
+     },
+     "magnet": {
+      "type": "bigint"
+     },
+     "latitude": {
+      "type": "real"
+     },
+     "longitude": {
+      "type": "real"
+     },
+     "admfname1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admlname1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admemail1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admfname2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admlname2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admemail2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admfname3": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admlname3": {
+      "type": "text",
+      "tag": "category"
+     },
+     "admemail3": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastupdate": {
+      "type": "date"
+     }
+    }
+   },
+   "semantic_model": "california_schools.ossie.yaml"
+  },
+  {
+   "source_id": "bird_card_games",
+   "title": "BIRD card_games",
+   "description": "BIRD Mini-Dev's card_games database, for EVAL-04.",
+   "roles": {
+    "reader": "bird_card_games_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_card_games_reader": "bird_card_games_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "card_games.cards": {
+     "id": {
+      "type": "bigint"
+     },
+     "artist": {
+      "type": "text",
+      "tag": "category"
+     },
+     "asciiname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "availability": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bordercolor": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cardkingdomfoilid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cardkingdomid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "coloridentity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "colorindicator": {
+      "type": "text",
+      "tag": "category"
+     },
+     "colors": {
+      "type": "text",
+      "tag": "category"
+     },
+     "convertedmanacost": {
+      "type": "real"
+     },
+     "dueldeck": {
+      "type": "text",
+      "tag": "category"
+     },
+     "edhrecrank": {
+      "type": "bigint"
+     },
+     "faceconvertedmanacost": {
+      "type": "real"
+     },
+     "facename": {
+      "type": "text",
+      "tag": "category"
+     },
+     "flavorname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "flavortext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "frameeffects": {
+      "type": "text",
+      "tag": "category"
+     },
+     "frameversion": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hand": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hasalternativedecklimit": {
+      "type": "bigint"
+     },
+     "hascontentwarning": {
+      "type": "bigint"
+     },
+     "hasfoil": {
+      "type": "bigint"
+     },
+     "hasnonfoil": {
+      "type": "bigint"
+     },
+     "isalternative": {
+      "type": "bigint"
+     },
+     "isfullart": {
+      "type": "bigint"
+     },
+     "isonlineonly": {
+      "type": "bigint"
+     },
+     "isoversized": {
+      "type": "bigint"
+     },
+     "ispromo": {
+      "type": "bigint"
+     },
+     "isreprint": {
+      "type": "bigint"
+     },
+     "isreserved": {
+      "type": "bigint"
+     },
+     "isstarter": {
+      "type": "bigint"
+     },
+     "isstoryspotlight": {
+      "type": "bigint"
+     },
+     "istextless": {
+      "type": "bigint"
+     },
+     "istimeshifted": {
+      "type": "bigint"
+     },
+     "keywords": {
+      "type": "text",
+      "tag": "category"
+     },
+     "layout": {
+      "type": "text",
+      "tag": "category"
+     },
+     "leadershipskills": {
+      "type": "text",
+      "tag": "category"
+     },
+     "life": {
+      "type": "text",
+      "tag": "category"
+     },
+     "loyalty": {
+      "type": "text",
+      "tag": "category"
+     },
+     "manacost": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mcmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mcmmetaid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mtgarenaid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mtgjsonv4id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mtgofoilid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mtgoid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "multiverseid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "originalreleasedate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "originaltext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "originaltype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "otherfaceids": {
+      "type": "text",
+      "tag": "category"
+     },
+     "power": {
+      "type": "text",
+      "tag": "category"
+     },
+     "printings": {
+      "type": "text",
+      "tag": "category"
+     },
+     "promotypes": {
+      "type": "text",
+      "tag": "category"
+     },
+     "purchaseurls": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rarity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "scryfallid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "scryfallillustrationid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "scryfalloracleid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "setcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "side": {
+      "type": "text",
+      "tag": "category"
+     },
+     "subtypes": {
+      "type": "text",
+      "tag": "category"
+     },
+     "supertypes": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tcgplayerproductid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "text": {
+      "type": "text",
+      "tag": "category"
+     },
+     "toughness": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "types": {
+      "type": "text",
+      "tag": "category"
+     },
+     "uuid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "variations": {
+      "type": "text",
+      "tag": "category"
+     },
+     "watermark": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "card_games.foreign_data": {
+     "id": {
+      "type": "bigint"
+     },
+     "flavortext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "language": {
+      "type": "text",
+      "tag": "category"
+     },
+     "multiverseid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "text": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "uuid": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "card_games.legalities": {
+     "id": {
+      "type": "bigint"
+     },
+     "format": {
+      "type": "text",
+      "tag": "category"
+     },
+     "status": {
+      "type": "text",
+      "tag": "category"
+     },
+     "uuid": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "card_games.rulings": {
+     "id": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "date"
+     },
+     "text": {
+      "type": "text",
+      "tag": "category"
+     },
+     "uuid": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "card_games.set_translations": {
+     "id": {
+      "type": "bigint"
+     },
+     "language": {
+      "type": "text",
+      "tag": "category"
+     },
+     "setcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "translation": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "card_games.sets": {
+     "id": {
+      "type": "bigint"
+     },
+     "basesetsize": {
+      "type": "bigint"
+     },
+     "block": {
+      "type": "text",
+      "tag": "category"
+     },
+     "booster": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "isfoilonly": {
+      "type": "bigint"
+     },
+     "isforeignonly": {
+      "type": "bigint"
+     },
+     "isnonfoilonly": {
+      "type": "bigint"
+     },
+     "isonlineonly": {
+      "type": "bigint"
+     },
+     "ispartialpreview": {
+      "type": "bigint"
+     },
+     "keyrunecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mcmid": {
+      "type": "bigint"
+     },
+     "mcmidextras": {
+      "type": "bigint"
+     },
+     "mcmname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mtgocode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "parentcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "releasedate": {
+      "type": "date"
+     },
+     "tcgplayergroupid": {
+      "type": "bigint"
+     },
+     "totalsetsize": {
+      "type": "bigint"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "card_games.ossie.yaml"
+  },
+  {
+   "source_id": "bird_codebase_community",
+   "title": "BIRD codebase_community",
+   "description": "BIRD Mini-Dev's codebase_community database, for EVAL-04.",
+   "roles": {
+    "reader": "bird_codebase_community_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_codebase_community_reader": "bird_codebase_community_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "codebase_community.badges": {
+     "id": {
+      "type": "bigint"
+     },
+     "userid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "timestamp with time zone"
+     }
+    },
+    "codebase_community.comments": {
+     "id": {
+      "type": "bigint"
+     },
+     "postid": {
+      "type": "bigint"
+     },
+     "score": {
+      "type": "bigint"
+     },
+     "text": {
+      "type": "text",
+      "tag": "category"
+     },
+     "creationdate": {
+      "type": "timestamp with time zone"
+     },
+     "userid": {
+      "type": "bigint"
+     },
+     "userdisplayname": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "codebase_community.posthistory": {
+     "id": {
+      "type": "bigint"
+     },
+     "posthistorytypeid": {
+      "type": "bigint"
+     },
+     "postid": {
+      "type": "bigint"
+     },
+     "revisionguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "creationdate": {
+      "type": "timestamp with time zone"
+     },
+     "userid": {
+      "type": "bigint"
+     },
+     "text": {
+      "type": "text",
+      "tag": "category"
+     },
+     "comment": {
+      "type": "text",
+      "tag": "category"
+     },
+     "userdisplayname": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "codebase_community.postlinks": {
+     "id": {
+      "type": "bigint"
+     },
+     "creationdate": {
+      "type": "timestamp with time zone"
+     },
+     "postid": {
+      "type": "bigint"
+     },
+     "relatedpostid": {
+      "type": "bigint"
+     },
+     "linktypeid": {
+      "type": "bigint"
+     }
+    },
+    "codebase_community.posts": {
+     "id": {
+      "type": "bigint"
+     },
+     "posttypeid": {
+      "type": "bigint"
+     },
+     "acceptedanswerid": {
+      "type": "bigint"
+     },
+     "creaiondate": {
+      "type": "timestamp with time zone"
+     },
+     "score": {
+      "type": "bigint"
+     },
+     "viewcount": {
+      "type": "bigint"
+     },
+     "body": {
+      "type": "text",
+      "tag": "category"
+     },
+     "owneruserid": {
+      "type": "bigint"
+     },
+     "lasactivitydate": {
+      "type": "timestamp with time zone"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tags": {
+      "type": "text",
+      "tag": "category"
+     },
+     "answercount": {
+      "type": "bigint"
+     },
+     "commentcount": {
+      "type": "bigint"
+     },
+     "favoritecount": {
+      "type": "bigint"
+     },
+     "lasteditoruserid": {
+      "type": "bigint"
+     },
+     "lasteditdate": {
+      "type": "timestamp with time zone"
+     },
+     "communityowneddate": {
+      "type": "timestamp with time zone"
+     },
+     "parentid": {
+      "type": "bigint"
+     },
+     "closeddate": {
+      "type": "timestamp with time zone"
+     },
+     "ownerdisplayname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lasteditordisplayname": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "codebase_community.tags": {
+     "id": {
+      "type": "bigint"
+     },
+     "tagname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "count": {
+      "type": "bigint"
+     },
+     "excerptpostid": {
+      "type": "bigint"
+     },
+     "wikipostid": {
+      "type": "bigint"
+     }
+    },
+    "codebase_community.users": {
+     "id": {
+      "type": "bigint"
+     },
+     "reputation": {
+      "type": "bigint"
+     },
+     "creationdate": {
+      "type": "timestamp with time zone"
+     },
+     "displayname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastaccessdate": {
+      "type": "timestamp with time zone"
+     },
+     "websiteurl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "location": {
+      "type": "text",
+      "tag": "category"
+     },
+     "aboutme": {
+      "type": "text",
+      "tag": "category"
+     },
+     "views": {
+      "type": "bigint"
+     },
+     "upvotes": {
+      "type": "bigint"
+     },
+     "downvotes": {
+      "type": "bigint"
+     },
+     "accountid": {
+      "type": "bigint"
+     },
+     "age": {
+      "type": "bigint"
+     },
+     "profileimageurl": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "codebase_community.votes": {
+     "id": {
+      "type": "bigint"
+     },
+     "postid": {
+      "type": "bigint"
+     },
+     "votetypeid": {
+      "type": "bigint"
+     },
+     "creationdate": {
+      "type": "date"
+     },
+     "userid": {
+      "type": "bigint"
+     },
+     "bountyamount": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "codebase_community.ossie.yaml"
+  },
+  {
+   "source_id": "bird_debit_card_specializing",
+   "title": "BIRD debit_card_specializing",
+   "description": "BIRD Mini-Dev's debit_card_specializing database, for EVAL-04.",
+   "roles": {
+    "reader": "bird_debit_card_specializing_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_debit_card_specializing_reader": "bird_debit_card_specializing_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "debit_card_specializing.customers": {
+     "customerid": {
+      "type": "bigint"
+     },
+     "segment": {
+      "type": "text",
+      "tag": "category"
+     },
+     "currency": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "debit_card_specializing.gasstations": {
+     "gasstationid": {
+      "type": "bigint"
+     },
+     "chainid": {
+      "type": "bigint"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "segment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "debit_card_specializing.products": {
+     "productid": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "debit_card_specializing.transactions_1k": {
+     "transactionid": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "date"
+     },
+     "time": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customerid": {
+      "type": "bigint"
+     },
+     "cardid": {
+      "type": "bigint"
+     },
+     "gasstationid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "amount": {
+      "type": "bigint"
+     },
+     "price": {
+      "type": "real"
+     }
+    },
+    "debit_card_specializing.yearmonth": {
+     "customerid": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "consumption": {
+      "type": "real"
+     }
+    }
+   },
+   "semantic_model": "debit_card_specializing.ossie.yaml"
+  },
+  {
+   "source_id": "bird_european_football_2",
+   "title": "BIRD european_football_2",
+   "description": "BIRD Mini-Dev's european_football_2 database, for EVAL-04.",
+   "roles": {
+    "reader": "bird_european_football_2_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_european_football_2_reader": "bird_european_football_2_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "european_football_2.country": {
+     "id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "european_football_2.league": {
+     "id": {
+      "type": "bigint"
+     },
+     "country_id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "european_football_2.match": {
+     "id": {
+      "type": "bigint"
+     },
+     "country_id": {
+      "type": "bigint"
+     },
+     "league_id": {
+      "type": "bigint"
+     },
+     "season": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stage": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "match_api_id": {
+      "type": "bigint"
+     },
+     "home_team_api_id": {
+      "type": "bigint"
+     },
+     "away_team_api_id": {
+      "type": "bigint"
+     },
+     "home_team_goal": {
+      "type": "bigint"
+     },
+     "away_team_goal": {
+      "type": "bigint"
+     },
+     "home_player_x1": {
+      "type": "bigint"
+     },
+     "home_player_x2": {
+      "type": "bigint"
+     },
+     "home_player_x3": {
+      "type": "bigint"
+     },
+     "home_player_x4": {
+      "type": "bigint"
+     },
+     "home_player_x5": {
+      "type": "bigint"
+     },
+     "home_player_x6": {
+      "type": "bigint"
+     },
+     "home_player_x7": {
+      "type": "bigint"
+     },
+     "home_player_x8": {
+      "type": "bigint"
+     },
+     "home_player_x9": {
+      "type": "bigint"
+     },
+     "home_player_x10": {
+      "type": "bigint"
+     },
+     "home_player_x11": {
+      "type": "bigint"
+     },
+     "away_player_x1": {
+      "type": "bigint"
+     },
+     "away_player_x2": {
+      "type": "bigint"
+     },
+     "away_player_x3": {
+      "type": "bigint"
+     },
+     "away_player_x4": {
+      "type": "bigint"
+     },
+     "away_player_x5": {
+      "type": "bigint"
+     },
+     "away_player_x6": {
+      "type": "bigint"
+     },
+     "away_player_x7": {
+      "type": "bigint"
+     },
+     "away_player_x8": {
+      "type": "bigint"
+     },
+     "away_player_x9": {
+      "type": "bigint"
+     },
+     "away_player_x10": {
+      "type": "bigint"
+     },
+     "away_player_x11": {
+      "type": "bigint"
+     },
+     "home_player_y1": {
+      "type": "bigint"
+     },
+     "home_player_y2": {
+      "type": "bigint"
+     },
+     "home_player_y3": {
+      "type": "bigint"
+     },
+     "home_player_y4": {
+      "type": "bigint"
+     },
+     "home_player_y5": {
+      "type": "bigint"
+     },
+     "home_player_y6": {
+      "type": "bigint"
+     },
+     "home_player_y7": {
+      "type": "bigint"
+     },
+     "home_player_y8": {
+      "type": "bigint"
+     },
+     "home_player_y9": {
+      "type": "bigint"
+     },
+     "home_player_y10": {
+      "type": "bigint"
+     },
+     "home_player_y11": {
+      "type": "bigint"
+     },
+     "away_player_y1": {
+      "type": "bigint"
+     },
+     "away_player_y2": {
+      "type": "bigint"
+     },
+     "away_player_y3": {
+      "type": "bigint"
+     },
+     "away_player_y4": {
+      "type": "bigint"
+     },
+     "away_player_y5": {
+      "type": "bigint"
+     },
+     "away_player_y6": {
+      "type": "bigint"
+     },
+     "away_player_y7": {
+      "type": "bigint"
+     },
+     "away_player_y8": {
+      "type": "bigint"
+     },
+     "away_player_y9": {
+      "type": "bigint"
+     },
+     "away_player_y10": {
+      "type": "bigint"
+     },
+     "away_player_y11": {
+      "type": "bigint"
+     },
+     "home_player_1": {
+      "type": "bigint"
+     },
+     "home_player_2": {
+      "type": "bigint"
+     },
+     "home_player_3": {
+      "type": "bigint"
+     },
+     "home_player_4": {
+      "type": "bigint"
+     },
+     "home_player_5": {
+      "type": "bigint"
+     },
+     "home_player_6": {
+      "type": "bigint"
+     },
+     "home_player_7": {
+      "type": "bigint"
+     },
+     "home_player_8": {
+      "type": "bigint"
+     },
+     "home_player_9": {
+      "type": "bigint"
+     },
+     "home_player_10": {
+      "type": "bigint"
+     },
+     "home_player_11": {
+      "type": "bigint"
+     },
+     "away_player_1": {
+      "type": "bigint"
+     },
+     "away_player_2": {
+      "type": "bigint"
+     },
+     "away_player_3": {
+      "type": "bigint"
+     },
+     "away_player_4": {
+      "type": "bigint"
+     },
+     "away_player_5": {
+      "type": "bigint"
+     },
+     "away_player_6": {
+      "type": "bigint"
+     },
+     "away_player_7": {
+      "type": "bigint"
+     },
+     "away_player_8": {
+      "type": "bigint"
+     },
+     "away_player_9": {
+      "type": "bigint"
+     },
+     "away_player_10": {
+      "type": "bigint"
+     },
+     "away_player_11": {
+      "type": "bigint"
+     },
+     "goal": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shoton": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shotoff": {
+      "type": "text",
+      "tag": "category"
+     },
+     "foulcommit": {
+      "type": "text",
+      "tag": "category"
+     },
+     "card": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cross": {
+      "type": "text",
+      "tag": "category"
+     },
+     "corner": {
+      "type": "text",
+      "tag": "category"
+     },
+     "possession": {
+      "type": "text",
+      "tag": "category"
+     },
+     "b365h": {
+      "type": "real"
+     },
+     "b365d": {
+      "type": "real"
+     },
+     "b365a": {
+      "type": "real"
+     },
+     "bwh": {
+      "type": "real"
+     },
+     "bwd": {
+      "type": "real"
+     },
+     "bwa": {
+      "type": "real"
+     },
+     "iwh": {
+      "type": "real"
+     },
+     "iwd": {
+      "type": "real"
+     },
+     "iwa": {
+      "type": "real"
+     },
+     "lbh": {
+      "type": "real"
+     },
+     "lbd": {
+      "type": "real"
+     },
+     "lba": {
+      "type": "real"
+     },
+     "psh": {
+      "type": "real"
+     },
+     "psd": {
+      "type": "real"
+     },
+     "psa": {
+      "type": "real"
+     },
+     "whh": {
+      "type": "real"
+     },
+     "whd": {
+      "type": "real"
+     },
+     "wha": {
+      "type": "real"
+     },
+     "sjh": {
+      "type": "real"
+     },
+     "sjd": {
+      "type": "real"
+     },
+     "sja": {
+      "type": "real"
+     },
+     "vch": {
+      "type": "real"
+     },
+     "vcd": {
+      "type": "real"
+     },
+     "vca": {
+      "type": "real"
+     },
+     "gbh": {
+      "type": "real"
+     },
+     "gbd": {
+      "type": "real"
+     },
+     "gba": {
+      "type": "real"
+     },
+     "bsh": {
+      "type": "real"
+     },
+     "bsd": {
+      "type": "real"
+     },
+     "bsa": {
+      "type": "real"
+     }
+    },
+    "european_football_2.player": {
+     "id": {
+      "type": "bigint"
+     },
+     "player_api_id": {
+      "type": "bigint"
+     },
+     "player_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "player_fifa_api_id": {
+      "type": "bigint"
+     },
+     "birthday": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height": {
+      "type": "bigint"
+     },
+     "weight": {
+      "type": "bigint"
+     }
+    },
+    "european_football_2.player_attributes": {
+     "id": {
+      "type": "bigint"
+     },
+     "player_fifa_api_id": {
+      "type": "bigint"
+     },
+     "player_api_id": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "overall_rating": {
+      "type": "bigint"
+     },
+     "potential": {
+      "type": "bigint"
+     },
+     "preferred_foot": {
+      "type": "text",
+      "tag": "category"
+     },
+     "attacking_work_rate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "defensive_work_rate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "crossing": {
+      "type": "bigint"
+     },
+     "finishing": {
+      "type": "bigint"
+     },
+     "heading_accuracy": {
+      "type": "bigint"
+     },
+     "short_passing": {
+      "type": "bigint"
+     },
+     "volleys": {
+      "type": "bigint"
+     },
+     "dribbling": {
+      "type": "bigint"
+     },
+     "curve": {
+      "type": "bigint"
+     },
+     "free_kick_accuracy": {
+      "type": "bigint"
+     },
+     "long_passing": {
+      "type": "bigint"
+     },
+     "ball_control": {
+      "type": "bigint"
+     },
+     "acceleration": {
+      "type": "bigint"
+     },
+     "sprint_speed": {
+      "type": "bigint"
+     },
+     "agility": {
+      "type": "bigint"
+     },
+     "reactions": {
+      "type": "bigint"
+     },
+     "balance": {
+      "type": "bigint"
+     },
+     "shot_power": {
+      "type": "bigint"
+     },
+     "jumping": {
+      "type": "bigint"
+     },
+     "stamina": {
+      "type": "bigint"
+     },
+     "strength": {
+      "type": "bigint"
+     },
+     "long_shots": {
+      "type": "bigint"
+     },
+     "aggression": {
+      "type": "bigint"
+     },
+     "interceptions": {
+      "type": "bigint"
+     },
+     "positioning": {
+      "type": "bigint"
+     },
+     "vision": {
+      "type": "bigint"
+     },
+     "penalties": {
+      "type": "bigint"
+     },
+     "marking": {
+      "type": "bigint"
+     },
+     "standing_tackle": {
+      "type": "bigint"
+     },
+     "sliding_tackle": {
+      "type": "bigint"
+     },
+     "gk_diving": {
+      "type": "bigint"
+     },
+     "gk_handling": {
+      "type": "bigint"
+     },
+     "gk_kicking": {
+      "type": "bigint"
+     },
+     "gk_positioning": {
+      "type": "bigint"
+     },
+     "gk_reflexes": {
+      "type": "bigint"
+     }
+    },
+    "european_football_2.team": {
+     "id": {
+      "type": "bigint"
+     },
+     "team_api_id": {
+      "type": "bigint"
+     },
+     "team_fifa_api_id": {
+      "type": "bigint"
+     },
+     "team_long_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "team_short_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "european_football_2.team_attributes": {
+     "id": {
+      "type": "bigint"
+     },
+     "team_fifa_api_id": {
+      "type": "bigint"
+     },
+     "team_api_id": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "buildupplayspeed": {
+      "type": "bigint"
+     },
+     "buildupplayspeedclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "buildupplaydribbling": {
+      "type": "bigint"
+     },
+     "buildupplaydribblingclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "buildupplaypassing": {
+      "type": "bigint"
+     },
+     "buildupplaypassingclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "buildupplaypositioningclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "chancecreationpassing": {
+      "type": "bigint"
+     },
+     "chancecreationpassingclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "chancecreationcrossing": {
+      "type": "bigint"
+     },
+     "chancecreationcrossingclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "chancecreationshooting": {
+      "type": "bigint"
+     },
+     "chancecreationshootingclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "chancecreationpositioningclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "defencepressure": {
+      "type": "bigint"
+     },
+     "defencepressureclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "defenceaggression": {
+      "type": "bigint"
+     },
+     "defenceaggressionclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "defenceteamwidth": {
+      "type": "bigint"
+     },
+     "defenceteamwidthclass": {
+      "type": "text",
+      "tag": "category"
+     },
+     "defencedefenderlineclass": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "european_football_2.ossie.yaml"
+  },
+  {
+   "source_id": "bird_student_club",
+   "title": "BIRD student_club",
+   "description": "BIRD Mini-Dev's student_club database, for EVAL-04.",
+   "roles": {
+    "reader": "bird_student_club_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_student_club_reader": "bird_student_club_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "student_club.attendance": {
+     "link_to_event": {
+      "type": "text",
+      "tag": "category"
+     },
+     "link_to_member": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_club.budget": {
+     "budget_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "spent": {
+      "type": "real"
+     },
+     "remaining": {
+      "type": "real"
+     },
+     "amount": {
+      "type": "bigint"
+     },
+     "event_status": {
+      "type": "text",
+      "tag": "category"
+     },
+     "link_to_event": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_club.event": {
+     "event_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "event_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "event_date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "notes": {
+      "type": "text",
+      "tag": "category"
+     },
+     "location": {
+      "type": "text",
+      "tag": "category"
+     },
+     "status": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_club.expense": {
+     "expense_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "expense_description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "expense_date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cost": {
+      "type": "real"
+     },
+     "approved": {
+      "type": "text",
+      "tag": "category"
+     },
+     "link_to_member": {
+      "type": "text",
+      "tag": "category"
+     },
+     "link_to_budget": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_club.income": {
+     "income_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date_received": {
+      "type": "text",
+      "tag": "category"
+     },
+     "amount": {
+      "type": "bigint"
+     },
+     "source": {
+      "type": "text",
+      "tag": "category"
+     },
+     "notes": {
+      "type": "text",
+      "tag": "category"
+     },
+     "link_to_member": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_club.major": {
+     "major_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "major_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "department": {
+      "type": "text",
+      "tag": "category"
+     },
+     "college": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_club.member": {
+     "member_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "position": {
+      "type": "text",
+      "tag": "category"
+     },
+     "t_shirt_size": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zip": {
+      "type": "bigint"
+     },
+     "link_to_major": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_club.zip_code": {
+     "zip_code": {
+      "type": "bigint"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "county": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "short_state": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "student_club.ossie.yaml"
+  }
+ ]
+}

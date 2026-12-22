@@ -1428,6 +1428,55 @@ The two frozen sets and the harness's support for them are kept.
   silent just before it held the call one more read timeout; at the deadline a timer now shuts
   the socket (2026-12-17).
 
+**DG-02.23, 2026-12-22 (owner's choice): a threshold on a certified metric.** `query_metric` takes
+`measure_filter` (`lt`, `lte`, `gt` or `gte`, and one finite number), compiled to a `HAVING` on the
+metric's own expression, before the row limit. A request with no groups is refused. Tested against
+Acme's database; its effect on the agent's answers is not measured. ADR 0016, "Amendment: a
+threshold on a certified metric".
+
+**DG-02.24, 2026-12-22:** a semantic model can list the values a field stores for "not known"
+(`unknown_values`), and the engine is told to read them as NULL in that column. EVAL-02 had 14
+failures from 0, `'-'` and `'No Colour'`.
+
+**Checked, not measured:** the 15 EVAL-02 `superhero` questions whose key handles such a value
+were asked of the engine model alone, without a database, on
+`nvidia/nemotron-3.5-super-vl-120b-a12b`. By reading the SQL, none handled the value without the
+list and all 15 did with it. The validator accepted 13 of 15 either way; nothing was run. These questions gave the idea and chose the wording (a first one,
+"leave these rows out", dropped a row from both averages when one column was unknown), so this is
+not an accuracy figure. That needs a new frozen set.
+
+**DG-02.25, 2026-12-22: measured and not adopted.** The owner asked whether showing the engine's
+model stored values is worth the values leaving the system. With a source's `egress` at
+`sample_values`, the prompt listed every value of each short category column, read under the
+caller's role. The pass mark was agreed and committed before the run: at least 10 points more
+correct, and no more wrong answers. On 214 new questions (EVAL-04) it gave 54 correct against 38
+(+7.5 points, exact McNemar p = 0.007) and 100 wrong against 99, so it met neither
+(`docs/releases/eval-04/dg-02.25-record.md`). The code was removed; it is in commit 07ddb78.
+`stored_values` (DG-02.16) and `unknown_values` (DG-02.24) stay the way to give the engine values,
+chosen by the data owner. Forty of the wrong answers were then sorted by cause
+(`docs/releases/eval-04/dg-02.25-wrong-answers.md`). Two candidates came out of it: the
+exact-value check should follow values into a `WITH` block (DG-02.26), and the model could be told
+a column's format (such as "14 digits") without being shown its values (DG-02.27).
+
+**DG-02.26, 2026-12-22: the exact-value check follows a `WITH` block.** A string compared inside
+one was never looked up, so SQL asking for a value no row holds answered with an empty result. The
+check now covers it when a use of the block is one every row of the answer passes through. Run
+again over EVAL-04's recorded answers, it refuses 9 of the 99 wrong ones, none of the 38 correct
+ones and none of the 214 reference queries. EVAL-04 is where the gap was found, so this is not a
+held-out result. It makes wrong answers into refusals; it adds no correct ones. A string in a
+scalar subquery, a pattern or an outer join is still not checked. Columns
+are now matched to tables scope by scope: a computed column under a table's alias was taken for
+the table's own, which could refuse a right answer.
+
+**DG-02.27, 2026-12-22: measured and not adopted.** A semantic model could say how a certified
+field's values are written ("14 digits"), never a value, and the engine was told. The pass mark was
+agreed and committed before the run. On EVAL-05's 250 questions chosen because formats could help,
+it gave 111 correct against 77 (+13.6 points, exact McNemar p = 1.4e-7), which met the first mark.
+Over all 400 it gave 82 wrong against 78, which missed the second: no more wrong answers. The 150
+ordinary questions did not gain (`docs/releases/eval-05/dg-02.27-record.md`). The code was removed;
+it is in commit 43c3974. The four extra may be chance, since the mark had no margin; settling it
+needs new questions and a mark set beforehand.
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its

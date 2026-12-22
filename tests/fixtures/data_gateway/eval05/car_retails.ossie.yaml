@@ -1,0 +1,284 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_car_retails
+description: BIRD's car_retails training database (CC BY-SA 4.0).
+datasets:
+- name: customers
+  source: car_retails.customers
+  fields:
+  - name: customernumber
+    expression:
+      sql: customernumber
+    datatype: Integer
+  - name: customername
+    expression:
+      sql: customername
+    datatype: String
+  - name: contactlastname
+    expression:
+      sql: contactlastname
+    datatype: String
+  - name: contactfirstname
+    expression:
+      sql: contactfirstname
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: addressline1
+    expression:
+      sql: addressline1
+    datatype: String
+  - name: addressline2
+    expression:
+      sql: addressline2
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: postalcode
+    expression:
+      sql: postalcode
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: salesrepemployeenumber
+    expression:
+      sql: salesrepemployeenumber
+    datatype: Integer
+  - name: creditlimit
+    expression:
+      sql: creditlimit
+    datatype: Float
+- name: employees
+  source: car_retails.employees
+  fields:
+  - name: employeenumber
+    expression:
+      sql: employeenumber
+    datatype: Integer
+  - name: lastname
+    expression:
+      sql: lastname
+    datatype: String
+  - name: firstname
+    expression:
+      sql: firstname
+    datatype: String
+  - name: extension
+    expression:
+      sql: extension
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: officecode
+    expression:
+      sql: officecode
+    datatype: String
+  - name: reportsto
+    expression:
+      sql: reportsto
+    datatype: Integer
+  - name: jobtitle
+    expression:
+      sql: jobtitle
+    datatype: String
+- name: offices
+  source: car_retails.offices
+  fields:
+  - name: officecode
+    expression:
+      sql: officecode
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: addressline1
+    expression:
+      sql: addressline1
+    datatype: String
+  - name: addressline2
+    expression:
+      sql: addressline2
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: postalcode
+    expression:
+      sql: postalcode
+    datatype: String
+  - name: territory
+    expression:
+      sql: territory
+    datatype: String
+- name: orderdetails
+  source: car_retails.orderdetails
+  fields:
+  - name: ordernumber
+    expression:
+      sql: ordernumber
+    datatype: Integer
+  - name: productcode
+    expression:
+      sql: productcode
+    datatype: String
+  - name: quantityordered
+    expression:
+      sql: quantityordered
+    datatype: Integer
+  - name: priceeach
+    expression:
+      sql: priceeach
+    datatype: Float
+  - name: orderlinenumber
+    expression:
+      sql: orderlinenumber
+    datatype: Integer
+- name: orders
+  source: car_retails.orders
+  fields:
+  - name: ordernumber
+    expression:
+      sql: ordernumber
+    datatype: Integer
+  - name: orderdate
+    expression:
+      sql: orderdate
+    datatype: Date
+  - name: requireddate
+    expression:
+      sql: requireddate
+    datatype: Date
+  - name: shippeddate
+    expression:
+      sql: shippeddate
+    datatype: Date
+  - name: status
+    expression:
+      sql: status
+    datatype: String
+  - name: comments
+    expression:
+      sql: comments
+    datatype: String
+  - name: customernumber
+    expression:
+      sql: customernumber
+    datatype: Integer
+- name: payments
+  source: car_retails.payments
+  fields:
+  - name: customernumber
+    expression:
+      sql: customernumber
+    datatype: Integer
+  - name: checknumber
+    expression:
+      sql: checknumber
+    datatype: String
+  - name: paymentdate
+    expression:
+      sql: paymentdate
+    datatype: Date
+  - name: amount
+    expression:
+      sql: amount
+    datatype: Float
+- name: productlines
+  source: car_retails.productlines
+  fields:
+  - name: productline
+    expression:
+      sql: productline
+    datatype: String
+  - name: textdescription
+    expression:
+      sql: textdescription
+    datatype: String
+  - name: htmldescription
+    expression:
+      sql: htmldescription
+    datatype: String
+  - name: image
+    expression:
+      sql: image
+    datatype: String
+- name: products
+  source: car_retails.products
+  fields:
+  - name: productcode
+    expression:
+      sql: productcode
+    datatype: String
+  - name: productname
+    expression:
+      sql: productname
+    datatype: String
+  - name: productline
+    expression:
+      sql: productline
+    datatype: String
+  - name: productscale
+    expression:
+      sql: productscale
+    datatype: String
+  - name: productvendor
+    expression:
+      sql: productvendor
+    datatype: String
+  - name: productdescription
+    expression:
+      sql: productdescription
+    datatype: String
+  - name: quantityinstock
+    expression:
+      sql: quantityinstock
+    datatype: Integer
+  - name: buyprice
+    expression:
+      sql: buyprice
+    datatype: Float
+  - name: msrp
+    expression:
+      sql: msrp
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - employees.extension
+    - employees.email
+    - employees.officecode
+    - offices.officecode
+    - orderdetails.productcode
+    - payments.checknumber
+    - products.productcode
+    formats:
+      employees.extension: 'a code: small letters then digits'
+      employees.email: small letters
+      employees.officecode: 1 digit
+      offices.officecode: 1 digit
+      orderdetails.productcode: 'a code: capitals then digits then _ then digits'
+      payments.checknumber: 'a code: capitals then digits'
+      products.productcode: 'a code: capitals then digits then _ then digits'

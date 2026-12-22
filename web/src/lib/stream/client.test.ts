@@ -36,6 +36,7 @@ describe("contract fixture", () => {
     expect(contract.events).toEqual([
       "run_started",
       "token",
+      "preview_reset",
       "tool_call",
       "final",
       "approval_required",
@@ -47,10 +48,11 @@ describe("contract fixture", () => {
 });
 
 describe("streamRun: events", () => {
-  it("yields all seven events in order, validated", async () => {
+  it("yields all eight events in order, validated", async () => {
     const wire = [
       frame("run_started", started),
       frame("token", { text: "5" }),
+      frame("preview_reset", {}),
       frame("tool_call", { name: "calculator" }),
       frame("final", answer),
       frame("approval_required", approval),
@@ -62,14 +64,15 @@ describe("streamRun: events", () => {
     expect(types(events)).toEqual([
       "run_started",
       "token",
+      "preview_reset",
       "tool_call",
       "final",
       "approval_required",
       "error",
       "done",
     ]);
-    expect(events[3]).toMatchObject({ type: "final", data: { answer: "57", run_id: "u1" } });
-    expect(events[4]).toMatchObject({
+    expect(events[4]).toMatchObject({ type: "final", data: { answer: "57", run_id: "u1" } });
+    expect(events[5]).toMatchObject({
       type: "approval_required",
       data: { approval: { approval_id: "a1" } },
     });

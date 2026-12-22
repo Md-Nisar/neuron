@@ -1,30 +1,78 @@
-# Neuron Agent
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/neuron-logo-dark.png">
+    <img src="assets/brand/neuron-logo-light.png" alt="Neuron" width="340">
+  </picture>
+</p>
 
-Neuron Agent is a production-oriented Python baseline for a LangChain/LangGraph agent service. It provides a small deployable graph, typed configuration, a FastAPI API, structured logging, bounded tools, security checks, deterministic tests, and documentation for operating and extending the system.
+<p align="center">
+  <strong>Ask your company's documents and data in plain language, and get answers you can check.</strong>
+</p>
 
-![Neuron Agent — AI and LangGraph architecture](assets/neuron-readme-hero.png)
+<p align="center">
+  v1.4.0 · Python 3.13 · LangGraph · FastAPI · PostgreSQL + pgvector · <a href="LICENSE">Apache-2.0</a>
+</p>
 
-## Architecture Summary
+---
 
-The application uses a single LangGraph `StateGraph` with one agent node. The node invokes a LangChain `create_agent` harness configured with:
+## What Neuron does
 
-- a versioned system prompt in `src/neuron_agent/prompts/system/main.md`
-- read-only tools: `utc_now` and `calculator`
-- a structured output schema: `AgentAnswer`
+- **Answers from your documents.** Upload PDFs, Office files, Markdown or public web pages into a
+  knowledge base. Every answer cites the exact passage it came from, and citations are checked in
+  code.
+- **Answers from your tables.** Totals, counts and averages over uploaded spreadsheets and CSV
+  files, computed with a read-only query and cited to the sheet.
+- **Answers from your database** (experimental, off by default). The Data Gateway turns a
+  question into SQL, validates it, and runs it read-only under the asker's own database role.
+- **Secure by design.** Sign-in through any OIDC provider, every tool allow-listed and checked on
+  each call, retrieved text treated as untrusted. The model is never the security boundary.
+- **Shows its work.** Answers stream as they are written, with the steps taken above them.
 
-The API layer validates HTTP input and delegates to `AgentService`; the graph does not know about HTTP objects.
+## See it
 
-Since v0.3.0, conversations are stateful and responses can be streamed (ADR 0005, `docs/decisions/0005-conversation-state-and-streaming.md`):
-- **Persistence.** Thread history is persisted by a LangGraph checkpointer: in memory for local development, Postgres for production.
-- **Streaming.** `POST /v1/agent/stream` returns server-sent events.
+| Documents | Database | Both together |
+| :---: | :---: | :---: |
+| [![Knowledge demo](assets/demo/neuron-hr-knowledge-demo-poster.png)](assets/demo/neuron-hr-knowledge-demo.mp4) | [![Data Gateway demo](assets/demo/neuron-hr-data-gateway-demo-poster.png)](assets/demo/neuron-hr-data-gateway-demo.mp4) | [![Documents and data demo](assets/demo/neuron-hr-combined-demo-poster.png)](assets/demo/neuron-hr-combined-demo.mp4) |
 
-## Prerequisites
+Recorded live on a fictional company's synthetic data. [How they were made](assets/demo/README.md).
 
-- Python 3.13
-- `uv` 0.11 or newer
-- Optional: `OPENAI_API_KEY`, or `NVIDIA_API_KEY` for free-tier development models, for live model calls
+## Architecture
 
-## Run everything with Docker
+```mermaid
+flowchart TB
+    user([People]) --> web[Web app]
+    web -. sign-in .-> idp[OIDC provider]
+    web -- bearer token --> api
+
+    subgraph neuron[Neuron]
+        direction LR
+        api[API<br/>FastAPI] --> service[Agent service<br/>threads · streaming] --> agent[Agent<br/>LangGraph] --> tools[Allow-listed<br/>tools]
+        worker[Ingestion<br/>worker]
+    end
+
+    agent --> llm[Chat model]
+    api -. queues uploads .-> worker
+    worker --> parse[Parser and<br/>embedding model]
+
+    subgraph pg[PostgreSQL + pgvector]
+        direction LR
+        state[(Threads<br/>memory · jobs)]
+        kb[(Knowledge<br/>index)]
+    end
+
+    service --> state
+    tools --> kb
+    worker --> kb
+    tools -. optional .-> gateway[Data Gateway<br/>read-only SQL] --> db[(Your database)]
+```
+
+A request is verified at the API, authorized for each tool call, and answered by one agent loop
+that searches only the knowledge bases the person may use. Uploads are parsed, chunked and
+embedded by a separate worker. The Data Gateway is its own process: it holds the database
+credentials, and the agent reaches it only over HTTP. Details: [ARCHITECTURE.md](ARCHITECTURE.md)
+and the [decision records](docs/decisions/).
+
+## Quick start
 
 One command starts the whole local stack: Postgres with pgvector, Keycloak with the login theme, the API, the knowledge worker and the web app. You need only Docker with Compose v2.
 
@@ -35,6 +83,12 @@ docker compose up --build    # or: make up (detached; make down stops it)
 Open http://localhost:5173 and sign in as `alice` / `dev-only-alice` (`bob` / `dev-only-bob` can only read threads). The API is on http://127.0.0.1:8000 and Keycloak on http://localhost:8180 (`admin` / `admin-local-only`). Every port binds to loopback and every credential is a throwaway one, so this is for development only.
 
 With no key the stack uses the fake development model and fake embeddings, and makes no external call. For a real model, put `NVIDIA_API_KEY` (or `OPENAI_API_KEY`) and `APP_DEFAULT_MODEL` in `.env`; add `APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia` to embed documents with NVIDIA too. PDF and Office files need docling-serve, a 7.6 GB image that takes about 2.5 minutes to start: add `COMPOSE_PROFILES=pdf` and `APP_KNOWLEDGE_PARSER_URL=http://docling:5001` to `.env`. The top of `docker-compose.yml` lists every option. `docker compose down -v` deletes the data.
+
+## Prerequisites
+
+- Python 3.13
+- `uv` 0.11 or newer
+- Optional: `OPENAI_API_KEY`, or `NVIDIA_API_KEY` for free-tier development models, for live model calls
 
 ## Setup
 
@@ -174,7 +228,7 @@ Persistence is selected with `APP_CHECKPOINTER`:
 
 ### Streaming
 
-`POST /v1/agent/stream` takes the same body as `/invoke` and streams server-sent events: `run_started` (with `request_id`, `thread_id` and a server-generated `run_id`), then `token` events (answer text deltas) and `tool_call` events (tool names only), then `final` (the same fields as the `/invoke` response, including the same `run_id`) or `error`, and finally `done`.
+`POST /v1/agent/stream` takes the same body as `/invoke` and streams server-sent events: `run_started` (with `request_id`, `thread_id` and a server-generated `run_id`), then `token` events (answer text deltas), `preview_reset` (the answer text so far was set aside: clear it, a later reply replaces it) and `tool_call` events (tool names only), then `final` (the same fields as the `/invoke` response, including the same `run_id`) or `error`, and finally `done`.
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/v1/agent/stream \

@@ -144,50 +144,92 @@ def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
 # answer, so the question is refused instead. It also covers values the engine did not name.
 
 
-def _every_row_must_meet(clause: exp.Expr) -> bool:
-    """Whether every row of the answer passes through `clause`: each step up to the root is a
-    `WHERE`, `HAVING`, inner join or `FROM` of a query reached the same way, or a positive
-    `IN`/`EXISTS` in one. Anything else (OR, NOT, CASE, FILTER, a select list, ALL, a set
-    operation, a CTE, an outer join's optional side) may hold a string absent from the data."""
-    node = clause
-    while (above := node.parent) is not None:
+def _passes_up_to(node: exp.Expr) -> exp.Expr | None:
+    """The CTE `node` is in, or else the statement, when each step up to it is a `WHERE`,
+    `HAVING`, inner join or `FROM` of a query reached the same way, or a positive `IN`/`EXISTS`
+    in one. None for anything else (OR, NOT, CASE, FILTER, a select list, ALL, a set operation, an
+    outer join's optional side), which may hold a string absent from the data."""
+    while (above := node.parent) is not None and not isinstance(node, exp.CTE):
         key = node.arg_key
         if isinstance(above, exp.Join):
             if above.side:
-                return False
+                return None
         elif isinstance(above, exp.Select):
-            joins = above.args.get("joins") or []
             if key not in {"where", "having", "joins", "from_"}:
-                return False
-            if key == "from_" and any(j.side in {"RIGHT", "FULL"} for j in joins):
-                return False
+                return None
+            if key in {"from_", "joins"}:
+                joins = above.args.get("joins") or []
+                later = joins if key == "from_" else joins[(node.index or 0) + 1 :]
+                if any(j.side in {"RIGHT", "FULL"} for j in later):
+                    return None
         elif isinstance(above, exp.In):
             if key != "query":
-                return False
+                return None
         elif not isinstance(
             above,
-            exp.And | exp.Paren | exp.Where | exp.Having | exp.From | exp.Subquery | exp.Exists,
+            exp.And
+            | exp.Paren
+            | exp.Where
+            | exp.Having
+            | exp.From
+            | exp.Subquery
+            | exp.Exists
+            | exp.CTE,
         ):
-            return False
+            return None
         node = above
-    return True
+    return node
+
+
+def _required_ctes(tree: exp.Expr) -> set[str]:
+    """The CTEs with at least one use the statement's rows all pass through, directly or through
+    another such CTE (DG-02.26). As with a subquery in `FROM`, a count over no rows is included:
+    its zero would come from the absent string. A name two CTEs share is left out, since its uses
+    cannot be told apart."""
+    names = [cte.alias for cte in tree.find_all(exp.CTE)]
+    tops: dict[str, list[exp.Expr]] = {n: [] for n in names if names.count(n) == 1}
+    for table in tree.find_all(exp.Table):
+        if not table.db and table.name in tops and (top := _passes_up_to(table)) is not None:
+            tops[table.name].append(top)
+    required: set[str] = set()
+    while found := {n for n in tops.keys() - required if _reached(tops[n], required)}:
+        required |= found
+    return required
+
+
+def _reached(tops: Sequence[exp.Expr], required: set[str]) -> bool:
+    return any(not isinstance(top, exp.CTE) or top.alias in required for top in tops)
+
+
+def _table_of(column: exp.Column, catalog: Catalog) -> str | None:
+    """The catalog table `column` reads, by the nearest query with a source of its name; None for
+    a CTE's or a subquery's column, which may be computed, or one that could be two tables'."""
+    query = column.find_ancestor(exp.Select)
+    while query is not None:
+        clauses = [query.args.get("from_"), *(query.args.get("joins") or [])]
+        sources = [clause.this for clause in clauses if clause is not None]
+        if column.table:
+            sources = [source for source in sources if source.alias_or_name == column.table]
+        if sources:
+            tables = [f"{s.db}.{s.name}" if isinstance(s, exp.Table) else "" for s in sources]
+            if any(table not in catalog.tables for table in tables):
+                return None
+            held = [table for table in tables if column.name in catalog.tables[table]]
+            return held[0] if len(held) == 1 else None
+        query = query.find_ancestor(exp.Select)
+    return None
 
 
 def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
     column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, an inner
-    join's `ON` or a `HAVING` that every row of the answer passes through (`_every_row_must_meet`),
-    so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set operation, a CTE or a
-    select list, where a string absent from the data can be right. A string under `UPPER` or
-    `LOWER` is included as Postgres computes it (`_string`).
-    A column under a function, in a pattern, or behind an alias that is unknown or names two
-    tables is not included."""
+    join's `ON` or a `HAVING` that every row of the answer passes through (`_passes_up_to`,
+    `_required_ctes`), so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set
+    operation or a select list, where a string absent from the data can be right. A string under
+    `UPPER` or `LOWER` is included as Postgres computes it (`_string`). A column under a function,
+    in a pattern, or not known to be one table's (`_table_of`) is not included."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
-    named: dict[str, set[str]] = {}
-    for t in tree.find_all(exp.Table):
-        if f"{t.db}.{t.name}" in catalog.tables:
-            named.setdefault(t.alias_or_name, set()).add(f"{t.db}.{t.name}")
-    aliases = {alias: next(iter(tables)) for alias, tables in named.items() if len(tables) == 1}
+    ctes = _required_ctes(tree)
     found: list[tuple[str, str, str]] = []
 
     def required(node: exp.Expr) -> bool:
@@ -198,33 +240,26 @@ def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
             return False  # an outer join's ON keeps the rows it does not match
         if not isinstance(parent, exp.Where | exp.Having | exp.Join):
             return False
-        return _every_row_must_meet(parent)
+        top = _passes_up_to(parent)
+        return top is not None and _reached([top], ctes)
 
-    def add(column: exp.Expression, value: exp.Expression) -> None:
+    def compared(column: exp.Expression, value: exp.Expression) -> list[tuple[str, str, str]]:
         text = _string(value)
         if not isinstance(column, exp.Column) or text is None:
-            return
-        if column.table:
-            tables = [aliases[column.table]] if column.table in aliases else []
-        else:
-            tables = [t for t in set(aliases.values()) if column.name in catalog.tables[t]]
-        if len(tables) != 1:
-            return
-        spec = catalog.tables[tables[0]].get(column.name)
-        if spec is not None and spec.tag is Tag.CATEGORY:
-            entry = (tables[0], column.name, text)
-            if entry not in found:
-                found.append(entry)
+            return []
+        table = _table_of(column, catalog)
+        spec = catalog.tables[table].get(column.name) if table is not None else None
+        if table is None or spec is None or spec.tag is not Tag.CATEGORY:
+            return []
+        return [(table, column.name, text)]
 
     for node in tree.find_all(exp.EQ, exp.In):
-        if not required(node):
-            continue
         if isinstance(node, exp.EQ):
-            add(node.this, node.expression)
-            add(node.expression, node.this)
+            entries = compared(node.this, node.expression) + compared(node.expression, node.this)
         else:
-            for value in node.expressions:
-                add(node.this, value)
+            entries = [entry for value in node.expressions for entry in compared(node.this, value)]
+        if entries and required(node):
+            found += [e for e in dict.fromkeys(entries) if e not in found]
     return found
 
 

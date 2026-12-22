@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 import sqlglot
 import yaml
+from pydantic import ValidationError
 from sqlglot import exp
 
 from neuron_agent.data_gateway.contract import MetricFilter, QueryMetricRequest, ReasonCode, Status
@@ -115,6 +116,14 @@ def test_time_applies_to_the_nearest_certified_time_field_in_whole_days(
     assert 'CAST("complaints"."date_received" AS DATE) BETWEEN' in stamped
 
 
+def test_a_grain_applies_to_the_time_field_also_asked_as_a_dimension(model: Model) -> None:
+    by = ["products.product_name", "complaints.date_received"]
+    both = _compiled(_request("timely_response_rate", dimensions=by, time_grain="month"), model)
+    grain = _request("timely_response_rate", dimensions=by[:1], time_grain="month")
+    assert both.sql == _compiled(grain, model).sql
+    assert "complaints.date_received" in both.refs
+
+
 def test_joins_follow_relationships_to_the_one_side_only(model: Model) -> None:
     sql = _compiled(_request("timely_response_rate", dimensions=["products.product_name"]), model)
     assert "LEFT JOIN acme.complaints" in sql.sql
@@ -184,7 +193,6 @@ def test_a_term_the_model_does_not_certify_asks_for_clarification(
         },
         {"filters": [{"dimension": "complaints.date_received", "op": "gt", "value": "soon"}]},
         {"time_range": {"start": "2025-03-01", "end": "2025-01-01"}},
-        {"dimensions": ["complaints.date_received"], "time_grain": "month"},
     ],
 )
 def test_a_shape_it_cannot_compile_is_refused(model: Model, changes: dict[str, Any]) -> None:
@@ -256,3 +264,70 @@ def test_a_boolean_filter_compiles(model: Model) -> None:
         "responses.monetary_relief_count", filters=[MetricFilter.model_validate_json(sent)]
     )
     assert "TRUE" in _compiled(request, model).sql
+
+
+def _order(sql: str) -> list[str]:
+    ordered = sqlglot.parse_one(sql, dialect="postgres").args["order"].expressions
+    return [o.sql(dialect="postgres") for o in ordered]
+
+
+def test_groups_are_ranked_by_the_metric_so_the_limit_keeps_the_top_ones(model: Model) -> None:
+    # Demo evaluation: ordered by name, "late responses by company" returned the first 50
+    # companies alphabetically, and the answer said none was over 20 while MOHELA had 68.
+    sql = _compiled(
+        _request("complaints.complaint_count", dimensions=["companies.company_name"]), model
+    ).sql
+    order = _order(sql)
+    assert order[0].startswith("COUNT("), order
+    assert order[0].endswith(" DESC NULLS LAST"), order
+    assert order[1:] == ['"companies"."name"']
+
+
+@pytest.mark.parametrize(
+    ("op", "value", "text"),
+    [("gt", 20, "> 20"), ("gte", 0.95, ">= 0.95"), ("lt", -3, "< -3"), ("lte", 5, "<= 5")],
+)
+def test_a_measure_filter_keeps_groups_by_the_metrics_own_expression(
+    model: Model, op: str, value: float, text: str
+) -> None:
+    asked = _request(
+        "untimely_response_count",
+        dimensions=["companies.company_name"],
+        measure_filter={"op": op, "value": value},
+        limit=50,
+    )
+    sql = _compiled(asked, model).sql
+    tree = sqlglot.parse_one(sql, dialect="postgres")
+    measure = next(e for e in tree.expressions if e.alias == "untimely_response_count").this
+    assert tree.args["having"].sql("postgres") == f"HAVING ({measure.sql('postgres')}) {text}"
+    assert tree.args["limit"].expression.name == "51"  # applied after the HAVING
+    assert validate(sql, CATALOG, max_rows=50, source_id="acme").statement is not None
+
+
+def test_a_measure_filter_needs_groups_to_keep(model: Model) -> None:
+    asked = _request("untimely_response_count", measure_filter={"op": "gt", "value": 20})
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.INVALID_REQUEST)
+
+
+@pytest.mark.parametrize("value", ["20", True, float("nan"), float("inf"), None, [20]])
+def test_a_measure_filter_takes_one_finite_number(value: Any) -> None:
+    with pytest.raises(ValidationError):
+        _request("untimely_response_count", measure_filter={"op": "gt", "value": value})
+
+
+@pytest.mark.parametrize("value", [10**15, -1e300])
+def test_a_measure_filter_past_any_real_figure_is_refused(model: Model, value: float) -> None:
+    asked = _request(
+        "untimely_response_count",
+        dimensions=["companies.company_name"],
+        measure_filter={"op": "gt", "value": value},
+    )
+    assert _refused(asked, model) == (Status.NO_ANSWER, ReasonCode.INVALID_REQUEST)
+
+
+def test_a_time_series_stays_in_time_order(model: Model) -> None:
+    request = _request(
+        "complaints.complaint_count", dimensions=["products.product_name"], time_grain="month"
+    )
+    order = _order(_compiled(request, model).sql)
+    assert not any("DESC" in o for o in order), order

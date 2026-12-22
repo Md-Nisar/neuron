@@ -1,0 +1,125 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_world
+description: BIRD's world training database (CC BY-SA 4.0).
+datasets:
+- name: city
+  source: world.city
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: countrycode
+    expression:
+      sql: countrycode
+    datatype: String
+  - name: district
+    expression:
+      sql: district
+    datatype: String
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+- name: country
+  source: world.country
+  fields:
+  - name: code
+    expression:
+      sql: code
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: continent
+    expression:
+      sql: continent
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+  - name: surfacearea
+    expression:
+      sql: surfacearea
+    datatype: Float
+  - name: indepyear
+    expression:
+      sql: indepyear
+    datatype: Integer
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+  - name: lifeexpectancy
+    expression:
+      sql: lifeexpectancy
+    datatype: Float
+  - name: gnp
+    expression:
+      sql: gnp
+    datatype: Float
+  - name: gnpold
+    expression:
+      sql: gnpold
+    datatype: Float
+  - name: localname
+    expression:
+      sql: localname
+    datatype: String
+  - name: governmentform
+    expression:
+      sql: governmentform
+    datatype: String
+  - name: headofstate
+    expression:
+      sql: headofstate
+    datatype: String
+  - name: capital
+    expression:
+      sql: capital
+    datatype: Integer
+  - name: code2
+    expression:
+      sql: code2
+    datatype: String
+- name: countrylanguage
+  source: world.countrylanguage
+  fields:
+  - name: countrycode
+    expression:
+      sql: countrycode
+    datatype: String
+  - name: language
+    expression:
+      sql: language
+    datatype: String
+  - name: isofficial
+    expression:
+      sql: isofficial
+    datatype: String
+  - name: percentage
+    expression:
+      sql: percentage
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - city.countrycode
+    - country.code
+    - country.code2
+    - countrylanguage.countrycode
+    - countrylanguage.isofficial
+    formats:
+      city.countrycode: 3 capital letters
+      country.code: 3 capital letters
+      country.code2: 2 capital letters
+      countrylanguage.countrycode: 3 capital letters
+      countrylanguage.isofficial: 1 capital letter

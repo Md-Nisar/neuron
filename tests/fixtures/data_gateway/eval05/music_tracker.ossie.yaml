@@ -1,0 +1,58 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_music_tracker
+description: BIRD's music_tracker training database (CC BY-SA 4.0).
+datasets:
+- name: tags
+  source: music_tracker.tags
+  fields:
+  - name: index
+    expression:
+      sql: index
+    datatype: Integer
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: tag
+    expression:
+      sql: tag
+    datatype: String
+- name: torrents
+  source: music_tracker.torrents
+  fields:
+  - name: groupname
+    expression:
+      sql: groupname
+    datatype: String
+  - name: totalsnatched
+    expression:
+      sql: totalsnatched
+    datatype: Integer
+  - name: artist
+    expression:
+      sql: artist
+    datatype: String
+  - name: groupyear
+    expression:
+      sql: groupyear
+    datatype: Integer
+  - name: releasetype
+    expression:
+      sql: releasetype
+    datatype: String
+  - name: groupid
+    expression:
+      sql: groupid
+    datatype: Integer
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - torrents.releasetype
+    formats:
+      torrents.releasetype: small letters

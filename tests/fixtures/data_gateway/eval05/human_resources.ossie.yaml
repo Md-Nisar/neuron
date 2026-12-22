@@ -1,0 +1,110 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_human_resources
+description: BIRD's human_resources training database (CC BY-SA 4.0).
+datasets:
+- name: employee
+  source: human_resources.employee
+  fields:
+  - name: ssn
+    expression:
+      sql: ssn
+    datatype: String
+  - name: lastname
+    expression:
+      sql: lastname
+    datatype: String
+  - name: firstname
+    expression:
+      sql: firstname
+    datatype: String
+  - name: hiredate
+    expression:
+      sql: hiredate
+    datatype: String
+  - name: salary
+    expression:
+      sql: salary
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: performance
+    expression:
+      sql: performance
+    datatype: String
+  - name: positionid
+    expression:
+      sql: positionid
+    datatype: Integer
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+- name: location
+  source: human_resources.location
+  fields:
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: locationcity
+    expression:
+      sql: locationcity
+    datatype: String
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zipcode
+    expression:
+      sql: zipcode
+    datatype: Integer
+  - name: officephone
+    expression:
+      sql: officephone
+    datatype: String
+- name: position
+  source: human_resources.position
+  fields:
+  - name: positionid
+    expression:
+      sql: positionid
+    datatype: Integer
+  - name: positiontitle
+    expression:
+      sql: positiontitle
+    datatype: String
+  - name: educationrequired
+    expression:
+      sql: educationrequired
+    datatype: String
+  - name: minsalary
+    expression:
+      sql: minsalary
+    datatype: String
+  - name: maxsalary
+    expression:
+      sql: maxsalary
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - employee.ssn
+    - employee.hiredate
+    - employee.gender
+    - location.state
+    - position.educationrequired
+    formats:
+      employee.ssn: 'a code: digits then - then digits then - then digits'
+      employee.hiredate: a date as text, M/D/YY, no leading zeros
+      employee.gender: 1 capital letter
+      location.state: 2 capital letters
+      position.educationrequired: 'a code: digits then a space then small letters then a space then small
+        letters'

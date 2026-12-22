@@ -18,12 +18,15 @@ from neuron_agent.errors.base import AuthorizationError
 from neuron_agent.observability.logging import correlation_context
 from neuron_agent.security import egress, identity_assertion
 from neuron_agent.security.authorization import AuthorizationContext
+from neuron_agent.tools.charts import chart_specs
 from neuron_agent.tools.data_gateway import DEADLINE_HEADER, MAX_REPLY_BYTES, data_specs
+from neuron_agent.tools.flint import flint_client
 from neuron_agent.tools.registry import ToolSpec
 
 
 def data_gateway_specs(settings: Settings) -> list[ToolSpec]:
-    """The four data tools, or none when `APP_DATA_GATEWAY_URL` is unset."""
+    """The four data tools, or none when `APP_DATA_GATEWAY_URL` is unset; with them,
+    `make_chart` unless `APP_FLINT_ENDPOINT` is `off` (ADR 0019)."""
     url, token, key = (
         settings.data_gateway_url,
         settings.data_gateway_service_token,
@@ -56,4 +59,10 @@ def data_gateway_specs(settings: Settings) -> list[ToolSpec]:
         }
         return await client.post(path, body, headers=headers)
 
-    return data_specs(mint, post)
+    flint = flint_client(
+        settings.flint_endpoint,
+        settings.flint_url,
+        env=settings.env,
+        timeout=settings.flint_timeout_seconds,
+    )
+    return data_specs(mint, post) + (chart_specs(flint) if flint else [])

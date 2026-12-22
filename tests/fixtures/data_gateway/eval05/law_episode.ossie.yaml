@@ -1,0 +1,214 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_law_episode
+description: BIRD's law_episode training database (CC BY-SA 4.0).
+datasets:
+- name: award
+  source: law_episode.award
+  fields:
+  - name: award_id
+    expression:
+      sql: award_id
+    datatype: Integer
+  - name: organization
+    expression:
+      sql: organization
+    datatype: String
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: award_category
+    expression:
+      sql: award_category
+    datatype: String
+  - name: award
+    expression:
+      sql: award
+    datatype: String
+  - name: series
+    expression:
+      sql: series
+    datatype: String
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: String
+  - name: role
+    expression:
+      sql: role
+    datatype: String
+  - name: result
+    expression:
+      sql: result
+    datatype: String
+- name: credit
+  source: law_episode.credit
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: String
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+  - name: role
+    expression:
+      sql: role
+    datatype: String
+  - name: credited
+    expression:
+      sql: credited
+    datatype: String
+- name: episode
+  source: law_episode.episode
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: series
+    expression:
+      sql: series
+    datatype: String
+  - name: season
+    expression:
+      sql: season
+    datatype: Integer
+  - name: episode
+    expression:
+      sql: episode
+    datatype: Integer
+  - name: number_in_series
+    expression:
+      sql: number_in_series
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: summary
+    expression:
+      sql: summary
+    datatype: String
+  - name: air_date
+    expression:
+      sql: air_date
+    datatype: Date
+  - name: episode_image
+    expression:
+      sql: episode_image
+    datatype: String
+  - name: rating
+    expression:
+      sql: rating
+    datatype: Float
+  - name: votes
+    expression:
+      sql: votes
+    datatype: Integer
+- name: keyword
+  source: law_episode.keyword
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: keyword
+    expression:
+      sql: keyword
+    datatype: String
+- name: person
+  source: law_episode.person
+  fields:
+  - name: person_id
+    expression:
+      sql: person_id
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: birthdate
+    expression:
+      sql: birthdate
+    datatype: Date
+  - name: birth_name
+    expression:
+      sql: birth_name
+    datatype: String
+  - name: birth_place
+    expression:
+      sql: birth_place
+    datatype: String
+  - name: birth_region
+    expression:
+      sql: birth_region
+    datatype: String
+  - name: birth_country
+    expression:
+      sql: birth_country
+    datatype: String
+  - name: height_meters
+    expression:
+      sql: height_meters
+    datatype: Float
+  - name: nickname
+    expression:
+      sql: nickname
+    datatype: String
+- name: vote
+  source: law_episode.vote
+  fields:
+  - name: episode_id
+    expression:
+      sql: episode_id
+    datatype: String
+  - name: stars
+    expression:
+      sql: stars
+    datatype: Integer
+  - name: votes
+    expression:
+      sql: votes
+    datatype: Integer
+  - name: percent
+    expression:
+      sql: percent
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - award.episode_id
+    - award.person_id
+    - credit.episode_id
+    - credit.person_id
+    - credit.credited
+    - episode.episode_id
+    - episode.episode_image
+    - keyword.episode_id
+    - keyword.keyword
+    - person.person_id
+    - vote.episode_id
+    formats:
+      award.episode_id: 'a code: small letters then digits'
+      award.person_id: 'a code: small letters then digits'
+      credit.episode_id: 'a code: small letters then digits'
+      credit.person_id: 'a code: small letters then digits'
+      credit.credited: small letters
+      episode.episode_id: 'a code: small letters then digits'
+      episode.episode_image: a list in one text, commas between items
+      keyword.episode_id: 'a code: small letters then digits'
+      keyword.keyword: small letters
+      person.person_id: 'a code: small letters then digits'
+      vote.episode_id: 'a code: small letters then digits'

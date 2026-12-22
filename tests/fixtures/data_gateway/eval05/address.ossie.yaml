@@ -1,0 +1,371 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_address
+description: BIRD's address training database (CC BY-SA 4.0).
+datasets:
+- name: alias
+  source: address.alias
+  fields:
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: alias
+    expression:
+      sql: alias
+    datatype: String
+- name: area_code
+  source: address.area_code
+  fields:
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: area_code
+    expression:
+      sql: area_code
+    datatype: Integer
+- name: avoid
+  source: address.avoid
+  fields:
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: bad_alias
+    expression:
+      sql: bad_alias
+    datatype: String
+- name: cbsa
+  source: address.cbsa
+  fields:
+  - name: cbsa
+    expression:
+      sql: cbsa
+    datatype: Integer
+  - name: cbsa_name
+    expression:
+      sql: cbsa_name
+    datatype: String
+  - name: cbsa_type
+    expression:
+      sql: cbsa_type
+    datatype: String
+- name: congress
+  source: address.congress
+  fields:
+  - name: cognress_rep_id
+    expression:
+      sql: cognress_rep_id
+    datatype: String
+  - name: first_name
+    expression:
+      sql: first_name
+    datatype: String
+  - name: last_name
+    expression:
+      sql: last_name
+    datatype: String
+  - name: cid
+    expression:
+      sql: cid
+    datatype: String
+  - name: party
+    expression:
+      sql: party
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: abbreviation
+    expression:
+      sql: abbreviation
+    datatype: String
+  - name: house
+    expression:
+      sql: house
+    datatype: String
+  - name: district
+    expression:
+      sql: district
+    datatype: Integer
+  - name: land_area
+    expression:
+      sql: land_area
+    datatype: Float
+- name: country
+  source: address.country
+  fields:
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: county
+    expression:
+      sql: county
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+- name: state
+  source: address.state
+  fields:
+  - name: abbreviation
+    expression:
+      sql: abbreviation
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+- name: zip_congress
+  source: address.zip_congress
+  fields:
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: district
+    expression:
+      sql: district
+    datatype: String
+- name: zip_data
+  source: address.zip_data
+  fields:
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: multi_county
+    expression:
+      sql: multi_county
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: organization
+    expression:
+      sql: organization
+    datatype: String
+  - name: time_zone
+    expression:
+      sql: time_zone
+    datatype: String
+  - name: daylight_savings
+    expression:
+      sql: daylight_savings
+    datatype: String
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+  - name: elevation
+    expression:
+      sql: elevation
+    datatype: Integer
+  - name: state_fips
+    expression:
+      sql: state_fips
+    datatype: Integer
+  - name: county_fips
+    expression:
+      sql: county_fips
+    datatype: Integer
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+  - name: division
+    expression:
+      sql: division
+    datatype: String
+  - name: population_2020
+    expression:
+      sql: population_2020
+    datatype: Integer
+  - name: population_2010
+    expression:
+      sql: population_2010
+    datatype: Integer
+  - name: households
+    expression:
+      sql: households
+    datatype: Integer
+  - name: avg_house_value
+    expression:
+      sql: avg_house_value
+    datatype: Integer
+  - name: avg_income_per_household
+    expression:
+      sql: avg_income_per_household
+    datatype: Integer
+  - name: persons_per_household
+    expression:
+      sql: persons_per_household
+    datatype: Float
+  - name: white_population
+    expression:
+      sql: white_population
+    datatype: Integer
+  - name: black_population
+    expression:
+      sql: black_population
+    datatype: Integer
+  - name: hispanic_population
+    expression:
+      sql: hispanic_population
+    datatype: Integer
+  - name: asian_population
+    expression:
+      sql: asian_population
+    datatype: Integer
+  - name: american_indian_population
+    expression:
+      sql: american_indian_population
+    datatype: Integer
+  - name: hawaiian_population
+    expression:
+      sql: hawaiian_population
+    datatype: Integer
+  - name: other_population
+    expression:
+      sql: other_population
+    datatype: Integer
+  - name: male_population
+    expression:
+      sql: male_population
+    datatype: Integer
+  - name: female_population
+    expression:
+      sql: female_population
+    datatype: Integer
+  - name: median_age
+    expression:
+      sql: median_age
+    datatype: Float
+  - name: male_median_age
+    expression:
+      sql: male_median_age
+    datatype: Float
+  - name: female_median_age
+    expression:
+      sql: female_median_age
+    datatype: Float
+  - name: residential_mailboxes
+    expression:
+      sql: residential_mailboxes
+    datatype: Integer
+  - name: business_mailboxes
+    expression:
+      sql: business_mailboxes
+    datatype: Integer
+  - name: total_delivery_receptacles
+    expression:
+      sql: total_delivery_receptacles
+    datatype: Integer
+  - name: businesses
+    expression:
+      sql: businesses
+    datatype: Integer
+  - name: n_1st_quarter_payroll
+    expression:
+      sql: n_1st_quarter_payroll
+    datatype: Integer
+  - name: annual_payroll
+    expression:
+      sql: annual_payroll
+    datatype: Integer
+  - name: employees
+    expression:
+      sql: employees
+    datatype: Integer
+  - name: water_area
+    expression:
+      sql: water_area
+    datatype: Float
+  - name: land_area
+    expression:
+      sql: land_area
+    datatype: Float
+  - name: single_family_delivery_units
+    expression:
+      sql: single_family_delivery_units
+    datatype: Integer
+  - name: multi_family_delivery_units
+    expression:
+      sql: multi_family_delivery_units
+    datatype: Integer
+  - name: total_beneficiaries
+    expression:
+      sql: total_beneficiaries
+    datatype: Integer
+  - name: retired_workers
+    expression:
+      sql: retired_workers
+    datatype: Integer
+  - name: disabled_workers
+    expression:
+      sql: disabled_workers
+    datatype: Integer
+  - name: parents_and_widowed
+    expression:
+      sql: parents_and_widowed
+    datatype: Integer
+  - name: spouses
+    expression:
+      sql: spouses
+    datatype: Integer
+  - name: children
+    expression:
+      sql: children
+    datatype: Integer
+  - name: over_65
+    expression:
+      sql: over_65
+    datatype: Integer
+  - name: monthly_benefits_all
+    expression:
+      sql: monthly_benefits_all
+    datatype: Integer
+  - name: monthly_benefits_retired_workers
+    expression:
+      sql: monthly_benefits_retired_workers
+    datatype: Integer
+  - name: monthly_benefits_widowed
+    expression:
+      sql: monthly_benefits_widowed
+    datatype: Integer
+  - name: cbsa
+    expression:
+      sql: cbsa
+    datatype: Integer
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - congress.cid
+    - congress.abbreviation
+    - country.state
+    - state.abbreviation
+    - zip_data.state
+    formats:
+      congress.cid: 'a code: capitals then digits'
+      congress.abbreviation: 2 capital letters
+      country.state: 2 capital letters
+      state.abbreviation: 2 capital letters
+      zip_data.state: 2 capital letters

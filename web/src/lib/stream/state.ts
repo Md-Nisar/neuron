@@ -33,7 +33,8 @@ export function displayText(state: RunState): string {
 }
 
 /**
- * Fold one event into the run state. `token` deltas only build a preview; `final` replaces it.
+ * Fold one event into the run state. `token` deltas only build a preview; `preview_reset` clears
+ * it (the server set that answer aside); `final` replaces it.
  * A partial preview is kept after `error` or `approval_required` so the user sees what arrived.
  */
 export function reduceRunState(state: RunState, event: StreamEvent): RunState {
@@ -52,6 +53,8 @@ export function reduceRunState(state: RunState, event: StreamEvent): RunState {
     }
     case "token":
       return state.final === null ? { ...state, preview: state.preview + event.data.text } : state;
+    case "preview_reset":
+      return { ...state, preview: "" };
     case "tool_call":
       return { ...state, toolCalls: [...state.toolCalls, event.data.name] };
     case "final":

@@ -6,6 +6,8 @@ Accepted. Partially supersedes ADR 0002 (the "local invocation has no checkpoint
 
 > **Amended by [ADR 0014](0014-knowledge-engine.md)** (Knowledge Engine, accepted 2026-11-02). A Postgres job queue runs ingestion jobs in a separate worker. It does not queue agent runs: the reject-on-busy policy and the rejection of run queues in decision 5 are unchanged.
 
+> **Amended by [ADR 0018](0018-charts-in-data-answers.md)** (charts in data answers, accepted 2026-12-21). The `final` payload's data citations gain an optional `result` (the cited query's columns and at most 50 rows, copied in code from the run's tool artifact). No new event type; protocol version 1 is unchanged, and clients that do not know the field ignore it.
+
 ## Problem
 
 v0.3.0 ("Stateful + Streaming", `docs/ROADMAP.md`) requires multi-turn conversations and real-time responses. Today:
@@ -78,6 +80,7 @@ Rejected for now: `SummarizationMiddleware`. It adds a second model call per lon
   | --- | --- |
   | `run_started` | `request_id`, `thread_id`, `run_id` |
   | `token` | `text` (answer delta) |
+  | `preview_reset` | empty: a later model reply replaces the answer text streamed so far, which the client clears (e.g. an answer set aside by the forced data query, DG-02.18). Additive: protocol version 1 |
   | `tool_call` | `name` only, never arguments |
   | `final` | the validated `AgentAnswer` payload (same fields as `AgentResponse`) |
   | `approval_required` | (ADR 0009) the pause: `request_id`, `thread_id`, `approval` (`approval_id`, `actions` with their arguments in full, `allowed_decisions`); instead of `final`. Additive: protocol version 1 |

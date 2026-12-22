@@ -1,0 +1,290 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_superstore
+description: BIRD's superstore training database (CC BY-SA 4.0).
+datasets:
+- name: central_superstore
+  source: superstore.central_superstore
+  fields:
+  - name: row_id
+    expression:
+      sql: row_id
+    datatype: Integer
+  - name: order_id
+    expression:
+      sql: order_id
+    datatype: String
+  - name: order_date
+    expression:
+      sql: order_date
+    datatype: Date
+  - name: ship_date
+    expression:
+      sql: ship_date
+    datatype: Date
+  - name: ship_mode
+    expression:
+      sql: ship_mode
+    datatype: String
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+  - name: product_id
+    expression:
+      sql: product_id
+    datatype: String
+  - name: sales
+    expression:
+      sql: sales
+    datatype: Float
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: discount
+    expression:
+      sql: discount
+    datatype: Float
+  - name: profit
+    expression:
+      sql: profit
+    datatype: Float
+- name: east_superstore
+  source: superstore.east_superstore
+  fields:
+  - name: row_id
+    expression:
+      sql: row_id
+    datatype: Integer
+  - name: order_id
+    expression:
+      sql: order_id
+    datatype: String
+  - name: order_date
+    expression:
+      sql: order_date
+    datatype: Date
+  - name: ship_date
+    expression:
+      sql: ship_date
+    datatype: Date
+  - name: ship_mode
+    expression:
+      sql: ship_mode
+    datatype: String
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+  - name: product_id
+    expression:
+      sql: product_id
+    datatype: String
+  - name: sales
+    expression:
+      sql: sales
+    datatype: Float
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: discount
+    expression:
+      sql: discount
+    datatype: Float
+  - name: profit
+    expression:
+      sql: profit
+    datatype: Float
+- name: people
+  source: superstore.people
+  fields:
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: String
+  - name: customer_name
+    expression:
+      sql: customer_name
+    datatype: String
+  - name: segment
+    expression:
+      sql: segment
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: postal_code
+    expression:
+      sql: postal_code
+    datatype: Integer
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+- name: product
+  source: superstore.product
+  fields:
+  - name: product_id
+    expression:
+      sql: product_id
+    datatype: String
+  - name: product_name
+    expression:
+      sql: product_name
+    datatype: String
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+  - name: sub_category
+    expression:
+      sql: sub_category
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+- name: south_superstore
+  source: superstore.south_superstore
+  fields:
+  - name: row_id
+    expression:
+      sql: row_id
+    datatype: Integer
+  - name: order_id
+    expression:
+      sql: order_id
+    datatype: String
+  - name: order_date
+    expression:
+      sql: order_date
+    datatype: Date
+  - name: ship_date
+    expression:
+      sql: ship_date
+    datatype: Date
+  - name: ship_mode
+    expression:
+      sql: ship_mode
+    datatype: String
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+  - name: product_id
+    expression:
+      sql: product_id
+    datatype: String
+  - name: sales
+    expression:
+      sql: sales
+    datatype: Float
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: discount
+    expression:
+      sql: discount
+    datatype: Float
+  - name: profit
+    expression:
+      sql: profit
+    datatype: Float
+- name: west_superstore
+  source: superstore.west_superstore
+  fields:
+  - name: row_id
+    expression:
+      sql: row_id
+    datatype: Integer
+  - name: order_id
+    expression:
+      sql: order_id
+    datatype: String
+  - name: order_date
+    expression:
+      sql: order_date
+    datatype: Date
+  - name: ship_date
+    expression:
+      sql: ship_date
+    datatype: Date
+  - name: ship_mode
+    expression:
+      sql: ship_mode
+    datatype: String
+  - name: customer_id
+    expression:
+      sql: customer_id
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+  - name: product_id
+    expression:
+      sql: product_id
+    datatype: String
+  - name: sales
+    expression:
+      sql: sales
+    datatype: Float
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: discount
+    expression:
+      sql: discount
+    datatype: Float
+  - name: profit
+    expression:
+      sql: profit
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - central_superstore.order_id
+    - central_superstore.product_id
+    - east_superstore.order_id
+    - east_superstore.product_id
+    - product.product_id
+    - south_superstore.order_id
+    - south_superstore.product_id
+    - west_superstore.order_id
+    - west_superstore.product_id
+    formats:
+      central_superstore.order_id: 'a code: capitals then - then digits then - then digits'
+      central_superstore.product_id: 'a code: capitals then - then capitals then - then digits'
+      east_superstore.order_id: 'a code: capitals then - then digits then - then digits'
+      east_superstore.product_id: 'a code: capitals then - then capitals then - then digits'
+      product.product_id: 'a code: capitals then - then capitals then - then digits'
+      south_superstore.order_id: 'a code: capitals then - then digits then - then digits'
+      south_superstore.product_id: 'a code: capitals then - then capitals then - then digits'
+      west_superstore.order_id: 'a code: capitals then - then digits then - then digits'
+      west_superstore.product_id: 'a code: capitals then - then capitals then - then digits'

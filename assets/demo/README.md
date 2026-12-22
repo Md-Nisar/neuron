@@ -78,3 +78,91 @@ right, over ten questions asked three times each, is in
   local Keycloak and `.env` for the recording and are not committed.
 - Company names are real companies named in public CFPB complaints. Acme and its complaint
   handling policy are fictional.
+
+# HR demos: Knowledge, Data Gateway, and both together
+
+Three short videos for a general audience, recorded 2026-12-19 from a local stack (not a hosted
+deployment) on synthetic HR data. Each is 1920×1080, 30 fps, H.264, with a silent audio track,
+and opens and closes with the same title and end cards as the Knowledge Bases demo. Each has its
+own highlight colour: violet for Knowledge, blue for Data Gateway, emerald for the combined demo.
+Posts and architecture diagrams for LinkedIn are in [`linkedin-posts.md`](linkedin-posts.md). How often these answers come out right is in
+[`docs/releases/hr-demo-evaluation.md`](../../docs/releases/hr-demo-evaluation.md).
+
+Lumora Systems is fictional. Its database is synthetic: 800 active employees in six departments,
+with leavers, open roles, an engagement survey and training hours for 2026. The two policy files,
+[`lumora-people-handbook-2026.md`](lumora-people-handbook-2026.md) and
+[`lumora-people-standards-2026.md`](lumora-people-standards-2026.md), were written for the demo.
+
+## Knowledge (`neuron-hr-knowledge-demo.mp4`, 107 s)
+
+[![Knowledge demo on HR policies](neuron-hr-knowledge-demo-poster.png)](neuron-hr-knowledge-demo.mp4)
+
+Re-recorded on 2026-12-20. Alice signs in, creates "Lumora People Policies", uploads both policy
+files (Ready in seconds), and holds one conversation of four questions:
+
+1. "Can I work from home a few days a week?" Up to three days, with office days agreed with
+   her manager and one shared team day. She opens the citation to show the passage.
+2. "Do I get anything for my home setup?" 500 EUR once and 30 EUR a month, through payroll.
+3. "I'm based in London. Could I work from my family's home in Spain for two weeks?" Yes,
+   within the 30 working days a year abroad, with manager and People team approval 10 working
+   days ahead.
+4. "Do my work-from-home days count towards that limit?" No: days at home in your own country
+   do not count. The answer resolves "that limit" from the conversation.
+
+Each answer shows its steps ("Searched your documents") above the text.
+
+## Data Gateway (`neuron-hr-data-gateway-demo.mp4`, 92 s)
+
+[![Data Gateway demo on HR data](neuron-hr-data-gateway-demo-poster.png)](neuron-hr-data-gateway-demo.mp4)
+
+1. Alice, Head of People Analytics, asks "Which departments lost the most people to
+   resignations in 2026?" and gets Customer Support 37, Sales 31, Engineering 28 and the rest,
+   with the tables, the role it ran as (`lumora_people_analytics`) and the SQL.
+2. "What is the average salary in Engineering?" gets no figure. Salary is tagged personal data
+   and the gateway refuses it. The answer itself only says the documents and data "do not
+   contain" it, and is marked "Not grounded"; the caption gives the real reason.
+3. Daniel, who manages Engineering, asks "What is our headcount by department?" and gets
+   Engineering only (310), run as `lumora_eng_manager`. PostgreSQL row-level security decides
+   that, not the prompt.
+
+## Documents + Data (`neuron-hr-combined-demo.mp4`, 70 s)
+
+[![Documents and data together](neuron-hr-combined-demo-poster.png)](neuron-hr-combined-demo.mp4)
+
+1. "Which departments need a retention review this year, and how many regretted leavers did each
+   have?" The rule (more than 10) comes from the standards document, the counts from the
+   database: Engineering 14 and Customer Support 12. Both sources are cited and the SQL is opened.
+2. "Which teams scored below our engagement threshold, what did they score, and when is their
+   action plan due?" Customer Support scored 61 against 70; the plan is due by 31 March 2027.
+
+Under each answer, the figure check notes one number that is not in the data it cites: the
+threshold, which comes from the document.
+
+## How they were made, and what to know before publishing them
+
+- Each journey runs live in the real app: no mocked responses. A Playwright script drove a
+  headed Chromium on an Xvfb display, and `ffmpeg` recorded the screen. The cursor, click
+  ripples, highlight rings and captions are an overlay, not part of the product.
+- Answers come from `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA's free API catalog, for the
+  agent and the gateway's SQL engine. Answer text varies from run to run.
+- The Knowledge video was re-recorded on 2026-12-20, when NVIDIA's free tier served neither
+  Nemotron 3 Ultra nor its embedding models (`DEGRADED function cannot be invoked`). Its answers
+  come from `nvidia/nemotron-3.5-super-vl-120b-a12b`, and the documents were embedded locally by
+  `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0) on Hugging Face's text-embeddings-inference
+  (`cpu-1.8`), the self-hosted provider ADR 0014 names (`APP_KNOWLEDGE_EMBEDDING_PROVIDER=openai_compatible`).
+  The index moved to it with `persistence.cli reindex start`. The base still shows "Hosted",
+  its default processing setting; no document text left the machine for embedding.
+- The script checked each answer against figures computed in SQL beforehand and threw a take
+  away when one was wrong or failed. Used takes: Knowledge 8 (2026-12-20), Data Gateway 3, combined 4.
+  Discarded takes: two script errors (the upload button's locator) and two with the browser
+  window wider than the screen. All the others failed on the free tier's rate limits: two
+  Knowledge, one Data Gateway, and three combined, one of them hitting the agent's 120 s run
+  timeout. No take was dropped for a wrong figure in an answer.
+- Waits for an answer play at 4× speed or faster, so none lasts more than 7 s on screen.
+  Before each later question the script rested 65–90 s to stay under the free tier's
+  per-minute limit; those rests are cut. Everything else is real time.
+- For the combined take only, the local API ran with `APP_PROVIDER_MAX_RETRIES=5` and
+  `APP_RUN_TIMEOUT_SECONDS=300` (defaults 2 and 120), to outlast rate-limit windows.
+- The demo user Daniel, the realm role and the map from realm roles to data permissions were added to the
+  local Keycloak and `.env` for the recording and are not committed. The data generator,
+  schema and semantic model are not committed either.

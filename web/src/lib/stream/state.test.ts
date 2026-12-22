@@ -114,6 +114,22 @@ describe("reduceRunState", () => {
     expect(state.toolCalls).toEqual(["calculator"]);
   });
 
+  it("clears a set-aside answer on preview_reset and shows only the next one", () => {
+    const reset: StreamEvent = { type: "preview_reset", data: {} };
+    const state = fold([
+      started,
+      token("First draft."),
+      reset,
+      { type: "tool_call", data: { name: "data_ask" } },
+    ]);
+
+    expect(displayText(state)).toBe("");
+    expect(state.toolCalls).toEqual(["data_ask"]);
+    expect(displayText(fold([started, token("First draft."), reset, token("Answer.")]))).toBe(
+      "Answer.",
+    );
+  });
+
   it("starts clean on a new run_started", () => {
     const state = fold([started, token("old"), final("old answer"), started]);
 

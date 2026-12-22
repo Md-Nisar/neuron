@@ -54,6 +54,7 @@ from neuron_agent.knowledge.service import KnowledgeBases
 from neuron_agent.knowledge.tools import knowledge_specs
 from neuron_agent.memory.store import Memory, MemoryStore, memory_id_key
 from neuron_agent.memory.tools import memory_specs
+from neuron_agent.models.pasted_text import pasted_text_of, with_pasted_text
 from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_correlation_context
@@ -304,10 +305,16 @@ class AgentService:
         request_id = str(uuid.uuid4())
         run_id = str(uuid.uuid4())
         owner_key = self._owner_key(request.user_id, principal)
-        message = validate_user_message(request.message, max_chars=self._settings.max_prompt_chars)
+        max_chars = self._settings.max_prompt_chars
+        message = validate_user_message(request.message, max_chars=max_chars)
+        pasted_text = request.pasted_text
+        if pasted_text is not None:  # one limit for the two together
+            pasted_text = validate_user_message(pasted_text, max_chars=max_chars - len(message))
         budget_key = owner_key or "anonymous"
         reservation = await self._reserve_budget(
-            budget_key, self._settings.max_output_tokens + estimate_prompt_tokens(message)
+            budget_key,
+            self._settings.max_output_tokens
+            + estimate_prompt_tokens(with_pasted_text(message, pasted_text)),
         )
         try:
             bind_correlation_context(
@@ -346,6 +353,7 @@ class AgentService:
             run_id=run_id,
             graph_input={
                 "user_message": message,
+                "pasted_text": pasted_text,
                 "request_id": request_id,
                 "thread_id": thread_id,
                 "run_id": run_id,
@@ -674,7 +682,8 @@ class AgentService:
         """Execute a prepared run, yielding the ADR 0005 event sequence.
 
         Always yields `run_started` first and `done` last. Between them come `token` and
-        `tool_call` events, then exactly one of `final` (success) or `error` (failure,
+        `tool_call` events, and `preview_reset` when a later model reply replaces the answer
+        text streamed so far; then exactly one of `final` (success) or `error` (failure,
         timeout, or `stop` being set during shutdown).
 
         The graph runs in a producer task that also enforces `APP_RUN_TIMEOUT_SECONDS`. If
@@ -750,6 +759,9 @@ class AgentService:
         answer: AgentAnswer | None = None
         answered: BaseMessage | None = None
         pending: Interrupt | None = None
+        # The model reply whose answer text the client is showing, if any. A later reply means
+        # that text was set aside (e.g. by the forced data query, DG-02.18): it is withdrawn.
+        previewing: str | None = None
         try:
             async with asyncio.timeout(self._settings.run_timeout_seconds):
                 with self._persistence_errors():
@@ -777,9 +789,17 @@ class AgentService:
                             continue
                         if metadata.get("langgraph_node") != "model":
                             continue
-                        for name in tool_call_names(message):
+                        names = tool_call_names(message)
+                        text = extractor.feed(message)
+                        if previewing not in (None, message.id) and (names or text):
+                            guard.flush()  # the set-aside reply's held text is never sent
+                            previewing = None
+                            queue.put_nowait(StreamEvent("preview_reset"))
+                        if text:
+                            previewing = message.id
+                        for name in names:
                             queue.put_nowait(StreamEvent("tool_call", {"name": name}))
-                        if delta := guard.feed(extractor.feed(message)):
+                        if delta := guard.feed(text):
                             queue.put_nowait(StreamEvent("token", {"text": delta}))
         except TimeoutError:
             logger.warning("agent_run_timed_out")
@@ -1603,6 +1623,7 @@ def _public_thread_messages(
                     **_stamped_citations(message),
                     role=role,
                     content=text,
+                    pasted_text=pasted_text_of(message),
                     tool_calls=calls,
                     run_id=_stamped_run(message),
                 )

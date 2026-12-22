@@ -561,6 +561,7 @@ def test_get_messages_endpoint(client: TestClient) -> None:
                 "grounded": None,
                 "role": "user",
                 "content": "hi",
+                "pasted_text": None,
                 "tool_calls": [],
                 "run_id": None,
             }

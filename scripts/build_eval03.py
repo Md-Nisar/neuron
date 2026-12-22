@@ -89,67 +89,58 @@ def needed(question: dict[str, Any], descriptions: str) -> list[str]:
 
 
 def build(folder: Path, heldout: bool = False) -> None:
-    dsn = os.environ["APP_TEST_POSTGRES_DSN"]
-    database = f"eval03_build_{uuid.uuid4().hex[:8]}"
-    eval02.load(dsn, database, folder, DUMPS)
-    questions = [json.loads(line) for line in (folder / "mini_dev_postgresql.jsonl").open()]
-    notes_by_db = json.loads((folder / "postgresql.json").read_text())
     cases: list[dict[str, Any]] = []
     sources: list[dict[str, Any]] = []
-    try:
-        with psycopg.connect(make_conninfo(dsn, dbname=database), autocommit=True) as conn:
-            for db in DUMPS:
-                tables = eval02._catalog(conn, db)
-                # The semantic model describes only plain lower-case columns (`semantic._COLUMN`),
-                # so the others (`"U-PRO"`, `"T-BIL"`, ...) are left out of it: the engine still
-                # sees them by name in the schema, without BIRD's description.
-                plain = {
-                    table: {c: kind for c, kind in columns.items() if _COLUMN.fullmatch(c)}
-                    for table, columns in tables.items()
-                }
-                notes = {
-                    key: note
-                    for key, note in eval02._descriptions(notes_by_db[db]).items()
-                    if key[1] in plain[key[0]]
-                }
-                descriptions = " ".join(notes.values())
-                for q in sorted(questions, key=lambda q: q["question_id"]):
-                    if q["db_id"] != db or not q["evidence"].strip():
-                        continue
-                    values = needed(q, descriptions)
-                    keep = (bool(values) or q["question_id"] in HAND_IN) and (
-                        q["question_id"] not in HAND_OUT
-                    )
-                    if keep == heldout:
-                        continue
-                    rows = eval02.gold_rows(conn, db, q["SQL"])
-                    if not 1 <= len(rows) <= MAX_ROWS:
-                        continue
-                    cases.append({
-                        "id": f"eval03-{len(cases) + 1:03d}",
-                        "bird_question_id": q["question_id"],
-                        "source_id": f"bird_{db}",
-                        "question": q["question"].strip(),
-                        "note": q["evidence"].strip(),
-                        "needs": values,
-                        "difficulty": q["difficulty"],
-                        "gold_sql": q["SQL"],
-                        "expected_rows": rows,
-                        "expected": "; ".join(", ".join(str(v) for v in row) for row in rows),
-                    })  # fmt: skip
-                model = eval02.ossie(db, plain, eval02._keys(conn, db), notes)
-                text = yaml.safe_dump(model, sort_keys=False, allow_unicode=True, width=100)
-                (OUT / f"{db}.ossie.yaml").write_text(
-                    "# Written by scripts/build_eval03.py from BIRD Mini-Dev's schema and column\n"
-                    "# descriptions (CC BY-SA 4.0), examples left out.\n" + text,
-                    encoding="utf-8",
+    with eval02.scratch("eval03", folder, DUMPS) as (conn, questions, notes_by_db):
+        for db in DUMPS:
+            tables = eval02._catalog(conn, db)
+            # The semantic model describes only plain lower-case columns (`semantic._COLUMN`),
+            # so the others (`"U-PRO"`, `"T-BIL"`, ...) are left out of it: the engine still
+            # sees them by name in the schema, without BIRD's description.
+            plain = {
+                table: {c: kind for c, kind in columns.items() if _COLUMN.fullmatch(c)}
+                for table, columns in tables.items()
+            }
+            notes = {
+                key: note
+                for key, note in eval02._descriptions(notes_by_db[db]).items()
+                if key[1] in plain[key[0]]
+            }
+            descriptions = " ".join(notes.values())
+            for q in sorted(questions, key=lambda q: q["question_id"]):
+                if q["db_id"] != db or not q["evidence"].strip():
+                    continue
+                values = needed(q, descriptions)
+                keep = (bool(values) or q["question_id"] in HAND_IN) and (
+                    q["question_id"] not in HAND_OUT
                 )
-                source = eval02.source(db, "bird", tables)
-                source["description"] = f"BIRD Mini-Dev's {db} database, for EVAL-03."
-                sources.append(source)
-    finally:
-        with psycopg.connect(dsn, autocommit=True) as admin:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
+                if keep == heldout:
+                    continue
+                rows = eval02.gold_rows(conn, db, q["SQL"])
+                if not 1 <= len(rows) <= MAX_ROWS:
+                    continue
+                cases.append({
+                    "id": f"eval03-{len(cases) + 1:03d}",
+                    "bird_question_id": q["question_id"],
+                    "source_id": f"bird_{db}",
+                    "question": q["question"].strip(),
+                    "note": q["evidence"].strip(),
+                    "needs": values,
+                    "difficulty": q["difficulty"],
+                    "gold_sql": q["SQL"],
+                    "expected_rows": rows,
+                    "expected": "; ".join(", ".join(str(v) for v in row) for row in rows),
+                })  # fmt: skip
+            model = eval02.ossie(db, plain, eval02._keys(conn, db), notes)
+            text = yaml.safe_dump(model, sort_keys=False, allow_unicode=True, width=100)
+            (OUT / f"{db}.ossie.yaml").write_text(
+                "# Written by scripts/build_eval03.py from BIRD Mini-Dev's schema and column\n"
+                "# descriptions (CC BY-SA 4.0), examples left out.\n" + text,
+                encoding="utf-8",
+            )
+            source = eval02.source(db, "bird", tables)
+            source["description"] = f"BIRD Mini-Dev's {db} database, for EVAL-03."
+            sources.append(source)
     if heldout:  # half from each database
         draw = random.Random(HELDOUT_SEED)  # noqa: S311 - a reproducible sample, not a secret
         drawn = [

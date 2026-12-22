@@ -11,9 +11,9 @@ survive. Its SQL goes through the validator like any model-written SQL.
 
 The baseline engine is P0's arm B, with its values named in the same call (T4, D26): one prompt,
 temperature 0. By default it sends the model only the schema and certified terms (decision 8):
-no rows, and no `pii` or `free_text` column. A certified category term's stored values, where
-the data owner lists them in the semantic model (DG-02.16), go to every caller's prompt; read
-from the model file, never from the database.
+no rows, and no `pii` or `free_text` column. A certified term's stored values and the values that
+mean "not known", where the data owner lists them in the semantic model (DG-02.16, DG-02.24), go
+to every caller's prompt; read from the model file, never from the database.
 """
 
 from __future__ import annotations
@@ -29,9 +29,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
+import structlog
+
 from neuron_agent.data_gateway.contract import ReasonCode
 from neuron_agent.data_gateway.semantic import Term
 from neuron_agent.data_gateway.validator import Catalog, PiiPolicy, Tag, readable
+
+log = structlog.get_logger(__name__)
 
 MAX_VALUES = 5
 _MAX_REPLY_CHARS = 20_000
@@ -140,9 +144,16 @@ def terms_text(terms: tuple[Term, ...]) -> str:
     for term in terms:
         synonyms = f"; {', '.join(term.synonyms)}" if term.synonyms else ""
         stored = f"; stored values: {json.dumps(list(term.values))}" if term.values else ""
+        unknown = (
+            f"; stored when the value is not known, so read it as NULL, in this column only "
+            f"(NULLIF): {json.dumps(list(term.unknown))}"
+            if term.unknown
+            else ""
+        )
         computed = f"; computed as: {term.expression}" if term.expression else ""
         lines.append(
-            f"- {term.id}, {term.kind}, {term.name}: {term.definition}{synonyms}{stored}{computed}"
+            f"- {term.id}, {term.kind}, {term.name}: {term.definition}"
+            f"{synonyms}{stored}{unknown}{computed}"
         )
     return "\n".join(lines) or "(none)"
 
@@ -151,7 +162,9 @@ class Baseline:
     """P0's arm B over a source's certified terms, through any `complete(prompt) -> text`."""
 
     name = "baseline"
-    version = "3"  # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21)
+    # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21); 4: a term's unknown
+    # values (DG-02.24), so the prompt is as in 3 for a model that lists none.
+    version = "4"
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete
@@ -170,6 +183,7 @@ class Baseline:
 
 
 _MAX_OBJECT_STARTS = 50
+_FINISH_REASONS = frozenset({"length", "content_filter", "tool_calls", "function_call"})
 
 
 def _decision(text: str) -> object:
@@ -212,7 +226,7 @@ def parse(text: str) -> Proposal | Refusal:
     anywhere in it is dropped."""
     reply = _decision(_without_thinking(text)[:_MAX_REPLY_CHARS])
     if not isinstance(reply, dict):
-        return Refusal(ReasonCode.INTERNAL)
+        return _unreadable(text, "no_decision")
     action = reply.get("action")
     if action == "sql" and isinstance(reply.get("sql"), str) and reply["sql"].strip():
         return Proposal(
@@ -225,6 +239,18 @@ def parse(text: str) -> Proposal | Refusal:
         return Refusal(ReasonCode.OUT_OF_SCOPE if out_of_scope else ReasonCode.NOT_IN_DATA)
     if action == "clarify":
         return Refusal(ReasonCode.AMBIGUOUS_TERM, clarify=_strings(reply.get("terms")))
+    return _unreadable(text, "unknown_action")
+
+
+def _unreadable(text: str, why: str) -> Refusal:
+    """An unreadable reply answers `internal`; the log says how, never what it said (it can
+    echo the question, the schema or values)."""
+    log.warning(
+        "data_gateway_engine_unreadable",
+        why=why,
+        chars=len(text),
+        unclosed_thinking=text.rfind("<think>") > text.rfind("</think>"),
+    )
     return Refusal(ReasonCode.INTERNAL)
 
 
@@ -486,7 +512,16 @@ class OpenAICompatible:
                 raise APITimeoutError(request=response.http_request) from exc
             except httpx2.TransportError as exc:
                 raise APIConnectionError(request=response.http_request) from exc
-        content = json.loads(body)["choices"][0]["message"]["content"]
+        choice = json.loads(body)["choices"][0]
+        finish = choice.get("finish_reason")
+        if finish is not None and finish != "stop":  # `length`: cut at max_tokens
+            log.warning(
+                "data_gateway_engine_reply_ended",
+                finish_reason=finish
+                if isinstance(finish, str) and finish in _FINISH_REASONS
+                else "other",
+            )
+        content = choice["message"]["content"]
         if content is None:
             return ""
         if not isinstance(content, str):

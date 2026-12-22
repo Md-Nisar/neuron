@@ -10,7 +10,15 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 from neuron_agent.schemas.knowledge import ExportedKnowledgeBase, KnowledgeErasureResponse
 
@@ -31,6 +39,9 @@ class AgentRequest(BaseModel):
     # max_length is the absolute ceiling (matches Settings.max_prompt_chars upper
     # bound); the actually configured limit is enforced by validate_user_message.
     message: str = Field(min_length=1, max_length=200_000)
+    # Someone else's words the user pasted, such as an email: untrusted (ADR 0020). The
+    # configured limit covers it and `message` together.
+    pasted_text: str | None = Field(default=None, min_length=1, max_length=200_000)
     thread_id: str | None = Field(default=None, max_length=255)
     user_id: str | None = Field(default=None, max_length=128)
     knowledge_base_ids: KnowledgeBaseIds = None
@@ -114,13 +125,55 @@ class DataTerm(BaseModel):
     kind: Literal["metric", "dimension", "entity"]
 
 
+# The gateway's own bounds on a result (`data_gateway/envelope.py`), restated here because the
+# agent process never imports the gateway: a citation whose result exceeds them is dropped.
+MAX_RESULT_ROWS = 50
+MAX_RESULT_CELL_CHARS = 256
+MAX_RESULT_COLUMNS = 50  # the gateway's 12,000-byte bound allows no more in practice
+
+DataCell = (
+    Annotated[str, StringConstraints(max_length=MAX_RESULT_CELL_CHARS)] | int | float | bool | None
+)
+
+
+class DataResultColumn(BaseModel):
+    """A column of a cited result. `name` is the database's or `column_<i>`: user text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=MAX_RESULT_CELL_CHARS)
+    type: Literal["string", "number", "boolean", "date", "timestamp", "null"]
+    masked: bool
+
+
+class DataResult(BaseModel):
+    """The rows a data citation stands for (ADR 0018): the gateway's result, copied in code.
+    Cells are database values: render them as text only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    columns: list[DataResultColumn] = Field(max_length=MAX_RESULT_COLUMNS)
+    rows: list[list[DataCell]] = Field(max_length=MAX_RESULT_ROWS)
+    truncated: bool
+
+    @model_validator(mode="after")
+    def _rows_match_columns(self) -> DataResult:
+        if any(len(row) != len(self.columns) for row in self.rows):
+            raise ValueError("every row has one cell per column")
+        return self
+
+
 class DataCitation(BaseModel):
     """A data reply an answer cites, validated by the server (DG-02.03, ADR 0016 amendment).
     Every field is from the gateway's `ok` envelope, kept beside the run's tool message; none
     from the model. `sql` is the statement the gateway ran, under the role `executed_as`.
-    `sql` and `terms` can hold text from the user's question: render them as text only."""
+    `sql` and `terms` can hold text from the user's question: render them as text only.
+    `result` holds the rows themselves (ADR 0018), so a client can show them as a table or a
+    chart; it is null when the envelope had none. `chart` is the Flint chart the model chose
+    for those rows (ADR 0019), as `make_chart` checked it, without data: its text is the
+    model's, so render it as text only. Null when no chart was made."""
 
-    model_config = ConfigDict(extra="forbid")  # the result cells behind it are never sent
+    model_config = ConfigDict(extra="forbid")
 
     query_id: str
     source_id: str
@@ -134,6 +187,8 @@ class DataCitation(BaseModel):
     masked_columns: list[str]
     row_count: int
     truncated: bool
+    result: DataResult | None = None
+    chart: dict[str, Any] | None = None
 
 
 class CitationFields(BaseModel):
@@ -280,6 +335,7 @@ class ThreadMessage(CitationFields):
 
     role: Literal["user", "assistant"]
     content: str
+    pasted_text: str | None = None
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
     run_id: str | None = None
 

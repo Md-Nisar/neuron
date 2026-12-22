@@ -29,6 +29,14 @@ export default defineConfig({
                 if (id.includes("node_modules/lucide-react")) {
                   return "icons";
                 }
+                // ADR 0018: the chart renderer, loaded only when a chart is drawn.
+                if (
+                  id.includes("node_modules/vega") ||
+                  id.includes("node_modules/d3-") ||
+                  id.includes("node_modules/topojson-client")
+                ) {
+                  return "vega";
+                }
                 return null;
               },
             },

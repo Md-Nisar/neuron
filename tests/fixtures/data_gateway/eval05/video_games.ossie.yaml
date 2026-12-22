@@ -1,0 +1,118 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_video_games
+description: BIRD's video_games training database (CC BY-SA 4.0).
+datasets:
+- name: game
+  source: video_games.game
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: genre_id
+    expression:
+      sql: genre_id
+    datatype: Integer
+  - name: game_name
+    expression:
+      sql: game_name
+    datatype: String
+- name: game_platform
+  source: video_games.game_platform
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: game_publisher_id
+    expression:
+      sql: game_publisher_id
+    datatype: Integer
+  - name: platform_id
+    expression:
+      sql: platform_id
+    datatype: Integer
+  - name: release_year
+    expression:
+      sql: release_year
+    datatype: Integer
+- name: game_publisher
+  source: video_games.game_publisher
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: game_id
+    expression:
+      sql: game_id
+    datatype: Integer
+  - name: publisher_id
+    expression:
+      sql: publisher_id
+    datatype: Integer
+- name: genre
+  source: video_games.genre
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: genre_name
+    expression:
+      sql: genre_name
+    datatype: String
+- name: platform
+  source: video_games.platform
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: platform_name
+    expression:
+      sql: platform_name
+    datatype: String
+- name: publisher
+  source: video_games.publisher
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: publisher_name
+    expression:
+      sql: publisher_name
+    datatype: String
+- name: region
+  source: video_games.region
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: region_name
+    expression:
+      sql: region_name
+    datatype: String
+- name: region_sales
+  source: video_games.region_sales
+  fields:
+  - name: region_id
+    expression:
+      sql: region_id
+    datatype: Integer
+  - name: game_platform_id
+    expression:
+      sql: game_platform_id
+    datatype: Integer
+  - name: num_sales
+    expression:
+      sql: num_sales
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms: []
+    formats: {}

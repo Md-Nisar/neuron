@@ -7,8 +7,10 @@ decision 6; DG-01.11, #688).
 Nothing an engine writes reaches the envelope as free text, with one stated exception. What
 may reach it:
 - rows from the database, as typed cells, each string cut to 256 characters;
-- column names that are a registry column of a table the statement read, or a certified term's
-  name (any other name, such as an alias the model wrote, becomes `column_<n>`);
+- column names that are a certified term's name, or else the name the validator built from what
+  the column reads (`validator.labels`: `COUNT(e.employee_id) AS resignations` is
+  `count_employee_id`, never the alias). A registry column's name the statement wrote stays only
+  when the validator could name no output (a `UNION`); any other name becomes `column_<n>`;
 - references that name a certified term of the source's semantic model (others are dropped);
 - the tables the statement read and the `pii` columns it only counted, as the validator
   reported them;
@@ -97,10 +99,8 @@ def answer(
     if not 1 <= max_rows <= MAX_ROWS:
         raise ValueError("max_rows is out of range")
     _tokens(query_id, source_id, executed_as)
-    known = {t.name for t in terms.values()} | {
-        column for table in verdict.tables for column in catalog.tables.get(table, {})
-    }
-    names = [n if n in known else f"column_{i}" for i, n in enumerate(rows.columns)]
+    registry = {column for table in verdict.tables for column in catalog.tables.get(table, {})}
+    names = _names(rows.columns, {t.name for t in terms.values()}, registry, verdict.labels)
     converted = [[_cell(value) for value in row] for row in rows.rows[:max_rows]]
     cells = [[cell for cell, _ in row] for row in converted]
     cut = rows.truncated or len(rows.rows) > max_rows
@@ -131,6 +131,27 @@ def answer(
         timing_ms=max(0, timing_ms),
     )
     return _fit(envelope)
+
+
+def _names(
+    columns: Sequence[str],
+    term_names: set[str],
+    registry: set[str],
+    labels: Sequence[str | None],
+) -> list[str]:
+    """Each column's name, never engine text:
+    - a certified term's name stays (`query_metric` names its outputs so);
+    - otherwise the validator's label for its position, if no other column has that name;
+    - otherwise a registry column's name, only where the statement could not be named at all
+      (`SELECT COUNT(*) AS region_id` is `count`, not `region_id`);
+    - otherwise `column_<i>`."""
+    aligned = len(labels) == len(columns)
+    stays = term_names if aligned else term_names | registry
+    names: list[str | None] = [n if n in stays else None for n in columns]
+    for i, label in enumerate(labels if aligned else ()):
+        if names[i] is None and label is not None and label not in names:
+            names[i] = label
+    return [n if n is not None else f"column_{i}" for i, n in enumerate(names)]
 
 
 def refusal(

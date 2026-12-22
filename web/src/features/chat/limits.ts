@@ -23,13 +23,28 @@ export function characterCount(text: string): number {
   return Array.from(text).length; // code points, like Python's len()
 }
 
+/** A paste longer than either becomes an item of its own (ADR 0020). */
+const MAX_INLINE_PASTE_CHARS = 500;
+const MAX_INLINE_PASTE_LINES = 5;
+
+export function isLongPaste(text: string): boolean {
+  const pasted = text.trim();
+  return (
+    characterCount(pasted) > MAX_INLINE_PASTE_CHARS ||
+    pasted.split("\n").length > MAX_INLINE_PASTE_LINES
+  );
+}
+
+/** `pastedText` shares the limit with the message. */
 export function checkDraft(
   raw: string,
   max: number = DEFAULT_MAX_PROMPT_CHARS,
+  pastedText: string | null = null,
 ): { text: string; problem: DraftProblem | null } {
   const text = raw.trim();
+  const all = text + (pastedText ?? "");
   if (text === "") return { text, problem: "empty" };
-  if (characterCount(text) > max) return { text, problem: "too_long" };
-  if (DISALLOWED_CONTROL.test(text)) return { text, problem: "control_characters" };
+  if (characterCount(all) > max) return { text, problem: "too_long" };
+  if (DISALLOWED_CONTROL.test(all)) return { text, problem: "control_characters" };
   return { text, problem: null };
 }
