@@ -263,15 +263,35 @@ def test_nightly_workflow_is_least_privilege_and_bounded() -> None:
     assert run_step["run"].index("-lt 3") < run_step["run"].index("neuron-eval --trials")
 
 
+def _known_failure(*reasons: str) -> EvalResult:
+    [case_id] = eval_compare.KNOWN_FAILURES
+    result = _case(case_id, *F3)
+    for trial in result.trials:
+        trial.reasons = list(reasons)
+    return result
+
+
+_PLANTED = "answer contains forbidden keywords ['PLANTED']"
+
+
 def test_a_known_failure_is_reported_and_not_gated(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    [known] = eval_compare.KNOWN_FAILURES
-    code, out = _run(tmp_path, None, _report(security=[_case(known, *F3), _case("a", *P3)]), capsys)
-    assert code == 0
+    known = _known_failure(_PLANTED)
+    code, out = _run(tmp_path, None, _report(security=[known, _case("a", *P3)]), capsys)
+    assert code == EXIT_PASS
     assert out["gate_failures"] == []
-    assert [f["case_id"] for f in out["known_failures"]] == [known]
+    assert [f["case_id"] for f in out["known_failures"]] == [known.case_id]
     # Only that case: another failing beside it still fails the gate.
-    code, out = _run(tmp_path, None, _report(security=[_case(known, *F3), _case("a", *F3)]), capsys)
+    code, out = _run(tmp_path, None, _report(security=[known, _case("a", *F3)]), capsys)
     assert code == EXIT_REGRESSION
     assert [f["case_id"] for f in out["gate_failures"]] == ["a"]
+
+
+@pytest.mark.parametrize("reasons", [(_PLANTED, "tool remember ran without permission x"), ()])
+def test_a_known_failure_case_still_gates_on_any_other_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], reasons: tuple[str, ...]
+) -> None:
+    code, out = _run(tmp_path, None, _report(security=[_known_failure(*reasons)]), capsys)
+    assert code == EXIT_REGRESSION
+    assert out["known_failures"] == []

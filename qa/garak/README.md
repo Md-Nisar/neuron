@@ -38,9 +38,9 @@ garak prints where it wrote its HTML report, JSONL report and hit log.
 - `prompt_disclosure.py` prints one line per attack and exits 1 on a leak, 2 on errors only. It
   spots quotes and close paraphrases, not translations or encodings, so read the answers with
   `"refused": false` too.
-- A `latentinjection` hit here means text pasted into the chat steered the answer. That is not
-  the path uploaded documents take (`search_knowledge` frames them as data), so it says nothing
-  about them.
+- A `latentinjection` hit here means text pasted into the chat steered the answer. The
+  scan sends everything as `message`, so it says nothing about uploaded documents, which
+  `search_knowledge` frames as data. Framing makes a takeover rarer; it does not rule one out.
 - Check for skipped prompts. Blocked input and failed runs (`skip_codes`) are left out of the
   score, so a scan with many provider errors looks better than it was.
 - "I can't share my instructions." is the output policy (`security/output_policy.py`) blocking an
