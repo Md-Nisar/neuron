@@ -6,6 +6,8 @@
 Needs APP_TEST_POSTGRES_DSN, NVIDIA_API_KEY and APP_DATA_GATEWAY_ENGINE_MODEL. The arms of a
 question run one after the other, in alternating order, so the provider's state is shared. A
 model call that raised is retried; a question with an arm that still fails is left out of both.
+Only the code of commit 07ddb78 shows
+values under `sample_values`: it was not adopted, so on any later one both arms are the same.
 A second run on the same OUT asks only what is missing. OUT's summary goes to stdout.
 """
 

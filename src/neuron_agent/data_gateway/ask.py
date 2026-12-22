@@ -26,9 +26,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Hashable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextvars import copy_context
-from dataclasses import replace
 from datetime import UTC, datetime
-from weakref import WeakKeyDictionary
 
 import structlog
 
@@ -52,7 +50,7 @@ from neuron_agent.data_gateway.executor import (
     Rows,
 )
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.data_gateway.sources import Egress, SourceConfig, ValueScope
+from neuron_agent.data_gateway.sources import SourceConfig, ValueScope
 from neuron_agent.data_gateway.validator import Catalog, Verdict, validate
 from neuron_agent.data_gateway.verified import Verified, match
 
@@ -126,33 +124,6 @@ class VerdictCache:
 
 VERDICTS = VerdictCache()
 
-SHORT_VALUES_TTL_SECONDS = 600.0
-Values = tuple[tuple[str, str, tuple[str, ...]], ...]
-# Per source (its executor) and data role: the role decides which rows, so which values.
-_SHORT_VALUES: WeakKeyDictionary[Executor, dict[str, tuple[float, Values]]] = WeakKeyDictionary()
-_SHORT_VALUES_LOCK = threading.Lock()
-
-
-def _short_values(
-    catalog: Catalog, executor: Executor, source_id: str, role: str, record: Record
-) -> Values:
-    """`valuecheck.short_columns`, kept a while per role. A saturated source gives none, which is
-    not kept: the engine then writes its SQL from the schema alone."""
-    now = time.monotonic()
-    with _SHORT_VALUES_LOCK:
-        kept = _SHORT_VALUES.get(executor, {}).get(role)
-    if kept is not None and now - kept[0] < SHORT_VALUES_TTL_SECONDS:
-        return kept[1]
-    try:
-        values = valuecheck.short_columns(
-            catalog, lookups(executor, catalog, source_id, role, record)
-        )
-    except ExecutionBusy:
-        return ()
-    with _SHORT_VALUES_LOCK:
-        _SHORT_VALUES.setdefault(executor, {})[role] = (now, values)
-    return values
-
 
 def on_users_words(
     user_message: str,
@@ -173,7 +144,6 @@ def on_users_words(
         context.role,
         context.today,
         context.terms,
-        context.values,
         engine.name,
         engine.version,
         passages_found,
@@ -282,14 +252,6 @@ def ask(
         query, values = found
         # None when a value did not fit its type: the engine may answer
         bound = query.bind(values, catalog, max_rows=request.max_rows, source_id=source.source_id)
-    if (
-        engine is not None
-        and not isinstance(engine, T4)
-        and source.egress is Egress.SAMPLE_VALUES
-        and bound is None
-    ):
-        shown = _short_values(catalog, executor, source.source_id, role, record)
-        context = replace(context, values=shown)
     proposal: Future[Proposal | Refusal] | None = None
     if engine is not None and request.user_message not in (None, request.question):
         # DG-02.08: decided first on the user's own words, before any verified query or SQL.

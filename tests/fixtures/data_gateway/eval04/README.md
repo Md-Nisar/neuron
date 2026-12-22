@@ -13,6 +13,9 @@ used: `card_games`, `california_schools`, `student_club`, `codebase_community`,
 - **Frozen:** `cases.json` has SHA-256
   `f3224b495974685ff443c38300185d613c0bb91ff6dc20aee77f5e503c94cf0b`, committed before any run.
 
+- **Used once,** on 2026-12-22 (`docs/releases/eval-04/dg-02.25-record.md`): it must not be used
+  to tune the gateway and then measure it.
+
 ## What is compared
 
 `scripts/run_eval04.py` asks each question twice, with the source's `egress` set to

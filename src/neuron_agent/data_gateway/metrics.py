@@ -303,7 +303,7 @@ def _literal(target: ModelField, value: str | int | float | bool) -> exp.Expr:
         if abs(value) < 2**63:
             return exp.Literal.number(value)
     elif kind in {"Decimal", "Float"} and isinstance(value, int | float):
-        if not isinstance(value, bool) and value == value and abs(value) < _MAX_NUMBER:  # not NaN
+        if not isinstance(value, bool) and abs(value) < _MAX_NUMBER:  # False for NaN too
             return exp.Literal.number(value)
     elif kind == "Date" and isinstance(value, str):
         try:

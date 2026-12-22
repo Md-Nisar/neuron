@@ -27,14 +27,9 @@ from neuron_agent.data_gateway.engine import (
     parse,
     schema_text,
 )
-from neuron_agent.data_gateway.executor import (
-    ExecutionBusy,
-    ExecutionFailed,
-    ExecutionTimeout,
-    Rows,
-)
+from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.data_gateway.sources import Egress, SourceConfig, load_sources
+from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
 from neuron_agent.data_gateway.valuecheck import MAX_LOOKUPS, Outcome, check, forms, literals
 from neuron_agent.data_gateway.verified import load
@@ -967,93 +962,3 @@ def test_the_check_on_the_users_words_is_kept_for_the_same_caller_through_the_ap
         reply = client.post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
         assert reply["reason_code"] == "out_of_scope"
     assert asked.count("vague") == 1  # the second call is answered from the cache
-
-
-class SeenEngine(FakeEngine):
-    """Keeps the prompt the baseline would send."""
-
-    def __init__(self) -> None:
-        super().__init__(Refusal(ReasonCode.NOT_IN_DATA))
-        self.prompt = ""
-
-    def propose(self, question: str, context: Context) -> Proposal | Refusal:
-        self.prompt = Baseline(lambda _: "").prompt(question, context)
-        return super().propose(question, context)
-
-
-def _short_values(sql: str) -> Rows:
-    if '"submitted_via"' in sql:
-        return _rows(["submitted_via"], ("Web",), ("Phone",))
-    if '"tags"' in sql:  # one value is not short plain text: the whole column is left out
-        return _rows(["tags"], ("Older American",), (f"x\n{INJECTION}",))
-    if '"state_code"' in sql:  # too many to be a short category
-        return _rows(["state_code"], *((f"S{n}",) for n in range(31)))
-    return _rows(["v"])
-
-
-def _ask_shown(source: SourceConfig, engine: SeenEngine, executor: FakeExecutor, role: str) -> None:
-    ask(
-        AskRequest(source_id="acme", question="Which channel?", max_rows=20),
-        role=role,
-        source=source,
-        engine=engine,
-        executor=executor,  # type: ignore[arg-type]
-        store=STORE,
-        record=Record(query_id="a" * 32, tool="ask"),
-    )
-
-
-def test_stored_values_reach_the_engine_only_when_the_source_lets_them_out() -> None:
-    # DG-02.25: the default sends the schema alone, and reads nothing to build the prompt.
-    assert SOURCE.egress == "schema_only"
-    engine, executor = SeenEngine(), FakeExecutor(_short_values)
-    _ask_shown(SOURCE, engine, executor, ROLE)
-    assert executor.calls == []
-    assert "every value stored" not in engine.prompt
-
-    open_source = SOURCE.model_copy(update={"egress": Egress.SAMPLE_VALUES})
-    _ask_shown(open_source, engine, executor, ROLE)
-    assert 'submitted_via text  -- every value stored: ["Phone", "Web"]' in engine.prompt
-    assert engine.prompt.count("every value stored") == engine.prompt.count('["Phone", "Web"]')
-    assert INJECTION not in engine.prompt
-    assert "S30" not in engine.prompt
-    # Read as the caller, from category columns only, and kept for the role.
-    assert {role for _, role in executor.calls} == {ROLE}
-    read = " ".join(sql for sql, _ in executor.calls)
-    assert "zip_code" not in read
-    assert "company_public_response" not in read
-    before = len(executor.calls)
-    _ask_shown(open_source, engine, executor, ROLE)
-    assert len(executor.calls) == before
-
-
-def test_one_roles_stored_values_are_never_shown_to_another() -> None:
-    source = SOURCE.model_copy(update={"egress": Egress.SAMPLE_VALUES})
-
-    class PerRole(FakeExecutor):
-        def run(self, statement: ValidatedSql, *, role: str, max_rows: int) -> Rows:
-            self.calls.append((statement.sql, role))
-            return _rows(["v"], (f"seen by {role}",))
-
-    executor = PerRole(_short_values)
-    for role, other in ((ROLE, "acme_analyst"), ("acme_analyst", ROLE)):
-        engine = SeenEngine()
-        engine.propose = lambda q, c, e=engine: (  # type: ignore[method-assign,misc]
-            setattr(e, "prompt", Baseline(lambda _: "").prompt(q, c)),
-            Refusal(ReasonCode.NOT_IN_DATA),
-        )[1]
-        _ask_shown(source, engine, executor, role)
-        assert f"seen by {role}" in engine.prompt
-        assert f"seen by {other}" not in engine.prompt
-
-
-def test_a_busy_source_answers_from_the_schema_and_the_miss_is_not_kept() -> None:
-    source = SOURCE.model_copy(update={"egress": Egress.SAMPLE_VALUES})
-    busy = [True]
-    executor = FakeExecutor(lambda sql: ExecutionBusy() if busy[0] else _short_values(sql))
-    engine = SeenEngine()
-    _ask_shown(source, engine, executor, ROLE)
-    assert "every value stored" not in engine.prompt
-    busy[0] = False
-    _ask_shown(source, engine, executor, ROLE)
-    assert "every value stored" in engine.prompt
