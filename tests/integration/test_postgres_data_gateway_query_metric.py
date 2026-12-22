@@ -90,6 +90,22 @@ def _metric(acme: tuple[str, str], role: str, **kwargs: Any) -> Any:  # noqa: F8
     )
 
 
+def test_a_measure_filter_returns_every_group_past_the_threshold(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    by = {"metric": "complaints.complaint_count", "dimensions": ["companies.company_name"]}
+    top = _metric(acme, "acme_compliance_analyst", **by, limit=50).result.rows
+    bar = top[10][1]  # largest first, so every company over it is in the first ten
+    over = _metric(
+        acme, "acme_compliance_analyst", **by, limit=50, measure_filter={"op": "gt", "value": bar}
+    )
+    assert over.status is Status.OK and over.explain.trust is Trust.CERTIFIED
+    assert over.result.rows == [row for row in top if row[1] > bar]
+    assert not over.result.truncated
+    none = _metric(acme, "acme_compliance_analyst", **by, measure_filter={"op": "gt", "value": 1e9})
+    assert none.status is Status.OK and none.result.rows == []
+
+
 @pytest.mark.parametrize("dimension", list(DIMENSION))
 @pytest.mark.parametrize("metric", sorted(AGGREGATE))
 def test_each_metric_alone_and_by_each_dimension_matches_sql_written_by_hand(

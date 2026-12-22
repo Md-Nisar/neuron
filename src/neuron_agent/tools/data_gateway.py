@@ -30,6 +30,7 @@ from neuron_agent.data_gateway.contract import (
     AskRequest,
     Envelope,
     ErrorResponse,
+    MeasureFilter,
     MetricFilter,
     QueryMetricRequest,
     ReasonCode,
@@ -281,12 +282,15 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         runtime: ToolRuntime[Any, Any],
         dimensions: Annotated[list[str], Field(max_length=4)] | None = None,
         filters: Annotated[list[MetricFilter], Field(max_length=6)] | None = None,
+        measure_filter: MeasureFilter | None = None,
         time_grain: str | None = None,
         time_range: TimeRange | None = None,
         limit: Annotated[int, Field(ge=1, le=50)] = 20,
     ) -> tuple[str, Citable]:
         """Compute a certified metric (an id from data_search_semantics), optionally by
-        dimensions, filtered, over a time range. The answer is certified by the data owner."""
+        dimensions, filtered, over a time range. The answer is certified by the data owner.
+        To list only the groups past a threshold ("more than 20"), set `measure_filter` on the
+        metric's value, in the metric's own unit."""
         return await gateway.answer(
             "/v1/query_metric",
             QueryMetricRequest,
@@ -295,6 +299,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             metric=metric,
             dimensions=dimensions or [],
             filters=filters or [],
+            measure_filter=measure_filter,
             time_grain=time_grain,
             time_range=time_range,
             limit=limit,

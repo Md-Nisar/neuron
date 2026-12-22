@@ -1428,6 +1428,12 @@ The two frozen sets and the harness's support for them are kept.
   silent just before it held the call one more read timeout; at the deadline a timer now shuts
   the socket (2026-12-17).
 
+**DG-02.23, 2026-12-22 (owner's choice): a threshold on a certified metric.** `query_metric` takes
+`measure_filter` (`lt`, `lte`, `gt` or `gte`, and one finite number), compiled to a `HAVING` on the
+metric's own expression, before the row limit. A request with no groups is refused. Tested against
+Acme's database; its effect on the agent's answers is not measured. ADR 0016, "Amendment: a
+threshold on a certified metric".
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its

@@ -14,7 +14,9 @@ model file and the request only:
 - the time grain and range apply to the certified time field nearest the metric's dataset,
   counted in whole days with both ends included;
 - each filter value becomes a typed literal node (`FilterOp` is closed), never text spliced in;
-  a text field takes only `eq` and `in`, so the exact-value check covers every text value.
+  a text field takes only `eq` and `in`, so the exact-value check covers every text value;
+- a measure filter compares the metric's own expression to one number in a `HAVING`, before the
+  limit, so "which are over 20?" returns every such group, or shows that the list was cut.
 
 The result is SQL text for the validator, which checks it like any other statement before it
 runs. Same request, same model: byte-identical SQL.
@@ -32,6 +34,7 @@ from sqlglot.errors import SqlglotError
 
 from neuron_agent.data_gateway.contract import (
     FilterOp,
+    MeasureFilter,
     MetricFilter,
     QueryMetricRequest,
     ReasonCode,
@@ -42,6 +45,7 @@ from neuron_agent.data_gateway.validator import DIALECT
 
 MAX_EXPRESSION_CHARS = 2_000
 _MAX_TEXT = 200
+_MAX_NUMBER = 1e15
 _COMPARE = {
     FilterOp.EQ: exp.EQ,
     FilterOp.NE: exp.NEQ,
@@ -156,6 +160,10 @@ def _compile(request: QueryMetricRequest, model: Model) -> Compiled:
             # more groups than the limit returned the alphabetical first ones (demo evaluation).
             order.insert(0, exp.Ordered(this=measure.copy(), desc=True, nulls_first=False))
         select = select.group_by(*keys).order_by(*order)
+        if request.measure_filter is not None:
+            select = select.having(_over(measure, request.measure_filter))
+    elif request.measure_filter is not None:  # one figure, not a list of groups to keep from
+        raise _invalid()
     select = select.limit(request.limit + 1)  # one over, so the executor can see a cut
     return Compiled(select.sql(dialect=DIALECT), tuple(refs))
 
@@ -275,6 +283,13 @@ def _condition(target: ModelField, f: MetricFilter) -> exp.Expr:
     return inside if f.op is FilterOp.IN else exp.Not(this=inside)
 
 
+def _over(measure: exp.Expr, f: MeasureFilter) -> exp.Expr:
+    if abs(f.value) >= _MAX_NUMBER:
+        raise _invalid()
+    compare = _COMPARE[FilterOp(f.op)]
+    return compare(this=exp.paren(measure.copy()), expression=exp.Literal.number(f.value))
+
+
 def _literal(target: ModelField, value: str | int | float | bool) -> exp.Expr:
     """`value` as a literal of the field's type, or a refusal when it is not one."""
     kind = target.datatype
@@ -287,7 +302,7 @@ def _literal(target: ModelField, value: str | int | float | bool) -> exp.Expr:
         if abs(value) < 2**63:
             return exp.Literal.number(value)
     elif kind in {"Decimal", "Float"} and isinstance(value, int | float):
-        if not isinstance(value, bool) and value == value and abs(value) < 1e15:  # not NaN
+        if not isinstance(value, bool) and value == value and abs(value) < _MAX_NUMBER:  # not NaN
             return exp.Literal.number(value)
     elif kind == "Date" and isinstance(value, str):
         try:
