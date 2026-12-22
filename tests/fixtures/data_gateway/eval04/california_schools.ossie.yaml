@@ -1,0 +1,333 @@
+# Written by scripts/build_eval04.py from BIRD Mini-Dev's schema and column
+# descriptions (CC BY-SA 4.0), examples left out.
+version: 0.3.0.dev0
+name: bird_california_schools
+description: BIRD Mini-Dev's california_schools database (CC BY-SA 4.0).
+datasets:
+- name: frpm
+  source: california_schools.frpm
+  fields:
+  - name: cdscode
+    expression:
+      sql: cdscode
+    datatype: String
+  - name: irc
+    expression:
+      sql: irc
+    datatype: Integer
+- name: satscores
+  source: california_schools.satscores
+  fields:
+  - name: cds
+    expression:
+      sql: cds
+    datatype: String
+    description: California Department Schools
+  - name: rtype
+    expression:
+      sql: rtype
+    datatype: String
+  - name: sname
+    expression:
+      sql: sname
+    datatype: String
+    description: school name
+  - name: dname
+    expression:
+      sql: dname
+    datatype: String
+    description: district segment
+  - name: cname
+    expression:
+      sql: cname
+    datatype: String
+    description: county name
+  - name: enroll12
+    expression:
+      sql: enroll12
+    datatype: Integer
+    description: enrollment (1st-12nd grade)
+  - name: numtsttakr
+    expression:
+      sql: numtsttakr
+    datatype: Integer
+    description: Number of Test Takers in this school
+  - name: avgscrread
+    expression:
+      sql: avgscrread
+    datatype: Integer
+    description: average scores in Reading
+  - name: avgscrmath
+    expression:
+      sql: avgscrmath
+    datatype: Integer
+    description: average scores in Math
+  - name: avgscrwrite
+    expression:
+      sql: avgscrwrite
+    datatype: Integer
+    description: average scores in writing
+  - name: numge1500
+    expression:
+      sql: numge1500
+    datatype: Integer
+    description: Number of Test Takers Whose Total SAT Scores Are Greater or Equal to 1500
+  primary_key:
+  - cds
+- name: schools
+  source: california_schools.schools
+  fields:
+  - name: cdscode
+    expression:
+      sql: cdscode
+    datatype: String
+  - name: ncesdist
+    expression:
+      sql: ncesdist
+    datatype: String
+    description: This field represents the 7-digit National Center for Educational Statistics (NCES) school
+      district identification numbe
+  - name: ncesschool
+    expression:
+      sql: ncesschool
+    datatype: String
+    description: This field represents the 5-digit NCES school identification number. The NCESSchool combined
+      with the NCESDist form a un
+  - name: statustype
+    expression:
+      sql: statustype
+    datatype: String
+    description: This field identifies the status of the district.
+  - name: county
+    expression:
+      sql: county
+    datatype: String
+    description: County name
+  - name: district
+    expression:
+      sql: district
+    datatype: String
+  - name: school
+    expression:
+      sql: school
+    datatype: String
+  - name: street
+    expression:
+      sql: street
+    datatype: String
+  - name: streetabr
+    expression:
+      sql: streetabr
+    datatype: String
+    description: The abbreviated street address of the school, district, or administrative authority’s
+      physical location.
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: zip
+    expression:
+      sql: zip
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: mailstreet
+    expression:
+      sql: mailstreet
+    datatype: String
+  - name: mailstrabr
+    expression:
+      sql: mailstrabr
+    datatype: String
+    description: mailing street address
+  - name: mailcity
+    expression:
+      sql: mailcity
+    datatype: String
+    description: mailing city
+  - name: mailzip
+    expression:
+      sql: mailzip
+    datatype: String
+    description: mailing zip
+  - name: mailstate
+    expression:
+      sql: mailstate
+    datatype: String
+    description: mailing state
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: ext
+    expression:
+      sql: ext
+    datatype: String
+    description: The phone number extension of the school, district, or administrative authority.
+  - name: website
+    expression:
+      sql: website
+    datatype: String
+    description: The website address of the school, district, or administrative authority.
+  - name: opendate
+    expression:
+      sql: opendate
+    datatype: Date
+    description: The date the school opened.
+  - name: closeddate
+    expression:
+      sql: closeddate
+    datatype: Date
+    description: The date the school closed.
+  - name: charter
+    expression:
+      sql: charter
+    datatype: Integer
+    description: This field identifies a charter school.
+  - name: charternum
+    expression:
+      sql: charternum
+    datatype: String
+    description: The charter school number,
+  - name: fundingtype
+    expression:
+      sql: fundingtype
+    datatype: String
+    description: Indicates the charter school funding type
+  - name: doc
+    expression:
+      sql: doc
+    datatype: String
+    description: District Ownership Code
+  - name: doctype
+    expression:
+      sql: doctype
+    datatype: String
+    description: The District Ownership Code Type is the text description of the DOC category.
+  - name: soc
+    expression:
+      sql: soc
+    datatype: String
+    description: The School Ownership Code is a numeric code used to identify the type of school.
+  - name: soctype
+    expression:
+      sql: soctype
+    datatype: String
+    description: The School Ownership Code Type is the text description of the type of school.
+  - name: edopscode
+    expression:
+      sql: edopscode
+    datatype: String
+    description: The Education Option Code is a short text description of the type of education offered.
+  - name: edopsname
+    expression:
+      sql: edopsname
+    datatype: String
+    description: Educational Option Name
+  - name: eilcode
+    expression:
+      sql: eilcode
+    datatype: String
+    description: The Educational Instruction Level Code is a short text description of the institution's
+      type relative to the grade range
+  - name: eilname
+    expression:
+      sql: eilname
+    datatype: String
+    description: The Educational Instruction Level Name is the long text description of the institution’s
+      type relative to the grade rang
+  - name: gsoffered
+    expression:
+      sql: gsoffered
+    datatype: String
+    description: The grade span offered is the lowest grade and the highest grade offered or supported
+      by the school, district, or admini
+  - name: gsserved
+    expression:
+      sql: gsserved
+    datatype: String
+    description: It is the lowest grade and the highest grade of student enrollment as reported in the
+      most recent certified CALPADS Fall
+  - name: virtual
+    expression:
+      sql: virtual
+    datatype: String
+    description: This field identifies the type of virtual instruction offered by the school. Virtual
+      instruction is instruction in which
+  - name: magnet
+    expression:
+      sql: magnet
+    datatype: Integer
+    description: This field identifies whether a school is a magnet school and/or provides a magnet program.
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+    description: The angular distance (expressed in degrees) between the location of the school, district,
+      or administrative authority an
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+    description: The angular distance (expressed in degrees) between the location of the school, district,
+      or administrative authority an
+  - name: admfname1
+    expression:
+      sql: admfname1
+    datatype: String
+    description: administrator's first name
+  - name: admlname1
+    expression:
+      sql: admlname1
+    datatype: String
+    description: administrator's last name
+  - name: admemail1
+    expression:
+      sql: admemail1
+    datatype: String
+    description: administrator's email address
+  - name: admfname2
+    expression:
+      sql: admfname2
+    datatype: String
+  - name: admlname2
+    expression:
+      sql: admlname2
+    datatype: String
+  - name: admemail2
+    expression:
+      sql: admemail2
+    datatype: String
+  - name: admfname3
+    expression:
+      sql: admfname3
+    datatype: String
+  - name: admlname3
+    expression:
+      sql: admlname3
+    datatype: String
+  - name: admemail3
+    expression:
+      sql: admemail3
+    datatype: String
+  - name: lastupdate
+    expression:
+      sql: lastupdate
+    datatype: Date
+relationships:
+- name: frpm_cdscode_fkey
+  from: frpm
+  to: schools
+  from_columns:
+  - cdscode
+  to_columns:
+  - cdscode
+- name: satscores_cds_fkey
+  from: satscores
+  to: schools
+  from_columns:
+  - cds
+  to_columns:
+  - cdscode

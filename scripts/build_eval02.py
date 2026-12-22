@@ -38,6 +38,8 @@ import sys
 import tarfile
 import urllib.request
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -178,6 +180,25 @@ def load(dsn: str, database: str, folder: Path, dumps: dict[str, str] = DUMPS) -
                 )
             )
             conn.execute("ANALYZE")
+
+
+@contextmanager
+def scratch(
+    name: str, folder: Path, dumps: dict[str, str]
+) -> Iterator[tuple[psycopg.Connection[Any], list[dict[str, Any]], dict[str, str]]]:
+    """A connection to a throwaway database holding `dumps`, with BIRD's questions and its
+    schema notes per database. The database is dropped at the end."""
+    dsn = os.environ["APP_TEST_POSTGRES_DSN"]
+    database = f"{name}_build_{uuid.uuid4().hex[:8]}"
+    load(dsn, database, folder, dumps)
+    try:
+        lines = (folder / "mini_dev_postgresql.jsonl").read_text(encoding="utf-8").splitlines()
+        notes = json.loads((folder / "postgresql.json").read_text(encoding="utf-8"))
+        with psycopg.connect(make_conninfo(dsn, dbname=database), autocommit=True) as conn:
+            yield conn, [json.loads(line) for line in lines], notes
+    finally:
+        with psycopg.connect(dsn, autocommit=True) as admin:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
 
 
 def gold_rows(conn: psycopg.Connection[Any], db: str, query: str) -> list[list[Any]]:

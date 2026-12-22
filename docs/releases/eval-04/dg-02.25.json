@@ -1,0 +1,23 @@
+{
+ "questions": 214,
+ "left_out": 0,
+ "schema_only": {
+  "validation_failed": 25,
+  "failed": 12,
+  "refused": 39,
+  "wrong": 99,
+  "correct": 38,
+  "timeout": 1
+ },
+ "sample_values": {
+  "validation_failed": 19,
+  "failed": 5,
+  "refused": 34,
+  "wrong": 100,
+  "correct": 54,
+  "timeout": 2
+ },
+ "gained": 24,
+ "lost": 8,
+ "mcnemar_exact_p": 0.0070003666914999485
+}

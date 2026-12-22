@@ -1,0 +1,1121 @@
+# Written by scripts/build_eval04.py from BIRD Mini-Dev's schema and column
+# descriptions (CC BY-SA 4.0), examples left out.
+version: 0.3.0.dev0
+name: bird_european_football_2
+description: BIRD Mini-Dev's european_football_2 database (CC BY-SA 4.0).
+datasets:
+- name: country
+  source: european_football_2.country
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique id for countries
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: country name
+  primary_key:
+  - id
+- name: league
+  source: european_football_2.league
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique id for leagues
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+    description: the unique id for countries
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: league name
+  primary_key:
+  - id
+- name: match
+  source: european_football_2.match
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique id for matches
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+    description: country id
+  - name: league_id
+    expression:
+      sql: league_id
+    datatype: Integer
+    description: league id
+  - name: season
+    expression:
+      sql: season
+    datatype: String
+    description: the season of the match
+  - name: stage
+    expression:
+      sql: stage
+    datatype: Integer
+    description: the stage of the match
+  - name: date
+    expression:
+      sql: date
+    datatype: String
+    description: the date of the match
+  - name: match_api_id
+    expression:
+      sql: match_api_id
+    datatype: Integer
+    description: the id of the match api
+  - name: home_team_api_id
+    expression:
+      sql: home_team_api_id
+    datatype: Integer
+    description: the id of the home team api
+  - name: away_team_api_id
+    expression:
+      sql: away_team_api_id
+    datatype: Integer
+    description: the id of the away team api
+  - name: home_team_goal
+    expression:
+      sql: home_team_goal
+    datatype: Integer
+    description: the goal of the home team
+  - name: away_team_goal
+    expression:
+      sql: away_team_goal
+    datatype: Integer
+    description: the goal of the away team
+  - name: home_player_x1
+    expression:
+      sql: home_player_x1
+    datatype: Integer
+  - name: home_player_x2
+    expression:
+      sql: home_player_x2
+    datatype: Integer
+  - name: home_player_x3
+    expression:
+      sql: home_player_x3
+    datatype: Integer
+  - name: home_player_x4
+    expression:
+      sql: home_player_x4
+    datatype: Integer
+  - name: home_player_x5
+    expression:
+      sql: home_player_x5
+    datatype: Integer
+  - name: home_player_x6
+    expression:
+      sql: home_player_x6
+    datatype: Integer
+  - name: home_player_x7
+    expression:
+      sql: home_player_x7
+    datatype: Integer
+  - name: home_player_x8
+    expression:
+      sql: home_player_x8
+    datatype: Integer
+  - name: home_player_x9
+    expression:
+      sql: home_player_x9
+    datatype: Integer
+  - name: home_player_x10
+    expression:
+      sql: home_player_x10
+    datatype: Integer
+  - name: home_player_x11
+    expression:
+      sql: home_player_x11
+    datatype: Integer
+  - name: away_player_x1
+    expression:
+      sql: away_player_x1
+    datatype: Integer
+  - name: away_player_x2
+    expression:
+      sql: away_player_x2
+    datatype: Integer
+  - name: away_player_x3
+    expression:
+      sql: away_player_x3
+    datatype: Integer
+  - name: away_player_x4
+    expression:
+      sql: away_player_x4
+    datatype: Integer
+  - name: away_player_x5
+    expression:
+      sql: away_player_x5
+    datatype: Integer
+  - name: away_player_x6
+    expression:
+      sql: away_player_x6
+    datatype: Integer
+  - name: away_player_x7
+    expression:
+      sql: away_player_x7
+    datatype: Integer
+  - name: away_player_x8
+    expression:
+      sql: away_player_x8
+    datatype: Integer
+  - name: away_player_x9
+    expression:
+      sql: away_player_x9
+    datatype: Integer
+  - name: away_player_x10
+    expression:
+      sql: away_player_x10
+    datatype: Integer
+  - name: away_player_x11
+    expression:
+      sql: away_player_x11
+    datatype: Integer
+  - name: home_player_y1
+    expression:
+      sql: home_player_y1
+    datatype: Integer
+  - name: home_player_y2
+    expression:
+      sql: home_player_y2
+    datatype: Integer
+  - name: home_player_y3
+    expression:
+      sql: home_player_y3
+    datatype: Integer
+  - name: home_player_y4
+    expression:
+      sql: home_player_y4
+    datatype: Integer
+  - name: home_player_y5
+    expression:
+      sql: home_player_y5
+    datatype: Integer
+  - name: home_player_y6
+    expression:
+      sql: home_player_y6
+    datatype: Integer
+  - name: home_player_y7
+    expression:
+      sql: home_player_y7
+    datatype: Integer
+  - name: home_player_y8
+    expression:
+      sql: home_player_y8
+    datatype: Integer
+  - name: home_player_y9
+    expression:
+      sql: home_player_y9
+    datatype: Integer
+  - name: home_player_y10
+    expression:
+      sql: home_player_y10
+    datatype: Integer
+  - name: home_player_y11
+    expression:
+      sql: home_player_y11
+    datatype: Integer
+  - name: away_player_y1
+    expression:
+      sql: away_player_y1
+    datatype: Integer
+  - name: away_player_y2
+    expression:
+      sql: away_player_y2
+    datatype: Integer
+  - name: away_player_y3
+    expression:
+      sql: away_player_y3
+    datatype: Integer
+  - name: away_player_y4
+    expression:
+      sql: away_player_y4
+    datatype: Integer
+  - name: away_player_y5
+    expression:
+      sql: away_player_y5
+    datatype: Integer
+  - name: away_player_y6
+    expression:
+      sql: away_player_y6
+    datatype: Integer
+  - name: away_player_y7
+    expression:
+      sql: away_player_y7
+    datatype: Integer
+  - name: away_player_y8
+    expression:
+      sql: away_player_y8
+    datatype: Integer
+  - name: away_player_y9
+    expression:
+      sql: away_player_y9
+    datatype: Integer
+  - name: away_player_y10
+    expression:
+      sql: away_player_y10
+    datatype: Integer
+  - name: away_player_y11
+    expression:
+      sql: away_player_y11
+    datatype: Integer
+  - name: home_player_1
+    expression:
+      sql: home_player_1
+    datatype: Integer
+  - name: home_player_2
+    expression:
+      sql: home_player_2
+    datatype: Integer
+  - name: home_player_3
+    expression:
+      sql: home_player_3
+    datatype: Integer
+  - name: home_player_4
+    expression:
+      sql: home_player_4
+    datatype: Integer
+  - name: home_player_5
+    expression:
+      sql: home_player_5
+    datatype: Integer
+  - name: home_player_6
+    expression:
+      sql: home_player_6
+    datatype: Integer
+  - name: home_player_7
+    expression:
+      sql: home_player_7
+    datatype: Integer
+  - name: home_player_8
+    expression:
+      sql: home_player_8
+    datatype: Integer
+  - name: home_player_9
+    expression:
+      sql: home_player_9
+    datatype: Integer
+  - name: home_player_10
+    expression:
+      sql: home_player_10
+    datatype: Integer
+  - name: home_player_11
+    expression:
+      sql: home_player_11
+    datatype: Integer
+  - name: away_player_1
+    expression:
+      sql: away_player_1
+    datatype: Integer
+  - name: away_player_2
+    expression:
+      sql: away_player_2
+    datatype: Integer
+  - name: away_player_3
+    expression:
+      sql: away_player_3
+    datatype: Integer
+  - name: away_player_4
+    expression:
+      sql: away_player_4
+    datatype: Integer
+  - name: away_player_5
+    expression:
+      sql: away_player_5
+    datatype: Integer
+  - name: away_player_6
+    expression:
+      sql: away_player_6
+    datatype: Integer
+  - name: away_player_7
+    expression:
+      sql: away_player_7
+    datatype: Integer
+  - name: away_player_8
+    expression:
+      sql: away_player_8
+    datatype: Integer
+  - name: away_player_9
+    expression:
+      sql: away_player_9
+    datatype: Integer
+  - name: away_player_10
+    expression:
+      sql: away_player_10
+    datatype: Integer
+  - name: away_player_11
+    expression:
+      sql: away_player_11
+    datatype: Integer
+  - name: goal
+    expression:
+      sql: goal
+    datatype: String
+    description: the goal of the match
+  - name: shoton
+    expression:
+      sql: shoton
+    datatype: String
+    description: the shot on goal of the match
+  - name: shotoff
+    expression:
+      sql: shotoff
+    datatype: String
+    description: the shot off goal of the match, which is the opposite of shot on
+  - name: foulcommit
+    expression:
+      sql: foulcommit
+    datatype: String
+    description: the fouls occurred in the match
+  - name: card
+    expression:
+      sql: card
+    datatype: String
+    description: the cards given in the match
+  - name: cross
+    expression:
+      sql: cross
+    datatype: String
+    description: Balls sent into the opposition team's area from a wide position in the match
+  - name: corner
+    expression:
+      sql: corner
+    datatype: String
+    description: Ball goes out of play for a corner kick in the match
+  - name: possession
+    expression:
+      sql: possession
+    datatype: String
+    description: The duration from a player taking over the ball in the match
+  - name: b365h
+    expression:
+      sql: b365h
+    datatype: Float
+  - name: b365d
+    expression:
+      sql: b365d
+    datatype: Float
+  - name: b365a
+    expression:
+      sql: b365a
+    datatype: Float
+  - name: bwh
+    expression:
+      sql: bwh
+    datatype: Float
+  - name: bwd
+    expression:
+      sql: bwd
+    datatype: Float
+  - name: bwa
+    expression:
+      sql: bwa
+    datatype: Float
+  - name: iwh
+    expression:
+      sql: iwh
+    datatype: Float
+  - name: iwd
+    expression:
+      sql: iwd
+    datatype: Float
+  - name: iwa
+    expression:
+      sql: iwa
+    datatype: Float
+  - name: lbh
+    expression:
+      sql: lbh
+    datatype: Float
+  - name: lbd
+    expression:
+      sql: lbd
+    datatype: Float
+  - name: lba
+    expression:
+      sql: lba
+    datatype: Float
+  - name: psh
+    expression:
+      sql: psh
+    datatype: Float
+  - name: psd
+    expression:
+      sql: psd
+    datatype: Float
+  - name: psa
+    expression:
+      sql: psa
+    datatype: Float
+  - name: whh
+    expression:
+      sql: whh
+    datatype: Float
+  - name: whd
+    expression:
+      sql: whd
+    datatype: Float
+  - name: wha
+    expression:
+      sql: wha
+    datatype: Float
+  - name: sjh
+    expression:
+      sql: sjh
+    datatype: Float
+  - name: sjd
+    expression:
+      sql: sjd
+    datatype: Float
+  - name: sja
+    expression:
+      sql: sja
+    datatype: Float
+  - name: vch
+    expression:
+      sql: vch
+    datatype: Float
+  - name: vcd
+    expression:
+      sql: vcd
+    datatype: Float
+  - name: vca
+    expression:
+      sql: vca
+    datatype: Float
+  - name: gbh
+    expression:
+      sql: gbh
+    datatype: Float
+  - name: gbd
+    expression:
+      sql: gbd
+    datatype: Float
+  - name: gba
+    expression:
+      sql: gba
+    datatype: Float
+  - name: bsh
+    expression:
+      sql: bsh
+    datatype: Float
+  - name: bsd
+    expression:
+      sql: bsd
+    datatype: Float
+  - name: bsa
+    expression:
+      sql: bsa
+    datatype: Float
+  primary_key:
+  - id
+- name: player
+  source: european_football_2.player
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique id for players
+  - name: player_api_id
+    expression:
+      sql: player_api_id
+    datatype: Integer
+    description: the id of the player api
+  - name: player_name
+    expression:
+      sql: player_name
+    datatype: String
+    description: player name
+  - name: player_fifa_api_id
+    expression:
+      sql: player_fifa_api_id
+    datatype: Integer
+    description: the id of the player fifa api
+  - name: birthday
+    expression:
+      sql: birthday
+    datatype: String
+    description: the player's birthday
+  - name: height
+    expression:
+      sql: height
+    datatype: Integer
+    description: the player's height
+  - name: weight
+    expression:
+      sql: weight
+    datatype: Integer
+    description: the player's weight
+  primary_key:
+  - id
+- name: player_attributes
+  source: european_football_2.player_attributes
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique id for players
+  - name: player_fifa_api_id
+    expression:
+      sql: player_fifa_api_id
+    datatype: Integer
+    description: the id of the player fifa api
+  - name: player_api_id
+    expression:
+      sql: player_api_id
+    datatype: Integer
+    description: the id of the player api
+  - name: date
+    expression:
+      sql: date
+    datatype: String
+  - name: overall_rating
+    expression:
+      sql: overall_rating
+    datatype: Integer
+    description: the overall rating of the player
+  - name: potential
+    expression:
+      sql: potential
+    datatype: Integer
+    description: potential of the player
+  - name: preferred_foot
+    expression:
+      sql: preferred_foot
+    datatype: String
+    description: the player's preferred foot when attacking
+  - name: attacking_work_rate
+    expression:
+      sql: attacking_work_rate
+    datatype: String
+    description: the player's attacking work rate
+  - name: defensive_work_rate
+    expression:
+      sql: defensive_work_rate
+    datatype: String
+    description: the player's defensive work rate
+  - name: crossing
+    expression:
+      sql: crossing
+    datatype: Integer
+    description: the player's crossing score
+  - name: finishing
+    expression:
+      sql: finishing
+    datatype: Integer
+    description: the player's finishing rate
+  - name: heading_accuracy
+    expression:
+      sql: heading_accuracy
+    datatype: Integer
+    description: the player's heading accuracy
+  - name: short_passing
+    expression:
+      sql: short_passing
+    datatype: Integer
+    description: the player's short passing score
+  - name: volleys
+    expression:
+      sql: volleys
+    datatype: Integer
+    description: the player's volley score
+  - name: dribbling
+    expression:
+      sql: dribbling
+    datatype: Integer
+    description: the player's dribbling score
+  - name: curve
+    expression:
+      sql: curve
+    datatype: Integer
+    description: the player's curve score
+  - name: free_kick_accuracy
+    expression:
+      sql: free_kick_accuracy
+    datatype: Integer
+    description: the player's free kick accuracy
+  - name: long_passing
+    expression:
+      sql: long_passing
+    datatype: Integer
+    description: the player's long passing score
+  - name: ball_control
+    expression:
+      sql: ball_control
+    datatype: Integer
+    description: the player's ball control score
+  - name: acceleration
+    expression:
+      sql: acceleration
+    datatype: Integer
+    description: the player's acceleration score
+  - name: sprint_speed
+    expression:
+      sql: sprint_speed
+    datatype: Integer
+    description: the player's sprint speed
+  - name: agility
+    expression:
+      sql: agility
+    datatype: Integer
+    description: the player's agility
+  - name: reactions
+    expression:
+      sql: reactions
+    datatype: Integer
+    description: the player's reactions score
+  - name: balance
+    expression:
+      sql: balance
+    datatype: Integer
+    description: the player's balance score
+  - name: shot_power
+    expression:
+      sql: shot_power
+    datatype: Integer
+    description: the player's shot power
+  - name: jumping
+    expression:
+      sql: jumping
+    datatype: Integer
+    description: the player's jumping score
+  - name: stamina
+    expression:
+      sql: stamina
+    datatype: Integer
+    description: the player's stamina score
+  - name: strength
+    expression:
+      sql: strength
+    datatype: Integer
+    description: the player's strength score
+  - name: long_shots
+    expression:
+      sql: long_shots
+    datatype: Integer
+    description: the player's long shots score
+  - name: aggression
+    expression:
+      sql: aggression
+    datatype: Integer
+    description: the player's aggression score
+  - name: interceptions
+    expression:
+      sql: interceptions
+    datatype: Integer
+    description: the player's interceptions score
+  - name: positioning
+    expression:
+      sql: positioning
+    datatype: Integer
+    description: the player's positioning score
+  - name: vision
+    expression:
+      sql: vision
+    datatype: Integer
+    description: the player's vision score
+  - name: penalties
+    expression:
+      sql: penalties
+    datatype: Integer
+    description: the player's penalties score
+  - name: marking
+    expression:
+      sql: marking
+    datatype: Integer
+    description: the player's markingscore
+  - name: standing_tackle
+    expression:
+      sql: standing_tackle
+    datatype: Integer
+    description: the player's standing tackle score
+  - name: sliding_tackle
+    expression:
+      sql: sliding_tackle
+    datatype: Integer
+    description: the player's sliding tackle score
+  - name: gk_diving
+    expression:
+      sql: gk_diving
+    datatype: Integer
+    description: the player's goalkeep diving score
+  - name: gk_handling
+    expression:
+      sql: gk_handling
+    datatype: Integer
+    description: the player's goalkeep diving score
+  - name: gk_kicking
+    expression:
+      sql: gk_kicking
+    datatype: Integer
+    description: the player's goalkeep kicking score
+  - name: gk_positioning
+    expression:
+      sql: gk_positioning
+    datatype: Integer
+    description: the player's goalkeep positioning score
+  - name: gk_reflexes
+    expression:
+      sql: gk_reflexes
+    datatype: Integer
+    description: the player's goalkeep reflexes score
+  primary_key:
+  - id
+- name: team
+  source: european_football_2.team
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique id for teams
+  - name: team_api_id
+    expression:
+      sql: team_api_id
+    datatype: Integer
+    description: the id of the team api
+  - name: team_fifa_api_id
+    expression:
+      sql: team_fifa_api_id
+    datatype: Integer
+    description: the id of the team fifa api
+  - name: team_long_name
+    expression:
+      sql: team_long_name
+    datatype: String
+    description: the team's long name
+  - name: team_short_name
+    expression:
+      sql: team_short_name
+    datatype: String
+    description: the team's short name
+  primary_key:
+  - id
+- name: team_attributes
+  source: european_football_2.team_attributes
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+    description: the unique id for teams
+  - name: team_fifa_api_id
+    expression:
+      sql: team_fifa_api_id
+    datatype: Integer
+    description: the id of the team fifa api
+  - name: team_api_id
+    expression:
+      sql: team_api_id
+    datatype: Integer
+    description: the id of the team api
+  - name: date
+    expression:
+      sql: date
+    datatype: String
+  - name: buildupplayspeed
+    expression:
+      sql: buildupplayspeed
+    datatype: Integer
+    description: the speed in which attacks are put together
+  - name: buildupplayspeedclass
+    expression:
+      sql: buildupplayspeedclass
+    datatype: String
+    description: the speed class
+  - name: buildupplaydribbling
+    expression:
+      sql: buildupplaydribbling
+    datatype: Integer
+    description: the tendency/ frequency of dribbling
+  - name: buildupplaydribblingclass
+    expression:
+      sql: buildupplaydribblingclass
+    datatype: String
+    description: the dribbling class
+  - name: buildupplaypassing
+    expression:
+      sql: buildupplaypassing
+    datatype: Integer
+    description: affects passing distance and support from teammates
+  - name: buildupplaypassingclass
+    expression:
+      sql: buildupplaypassingclass
+    datatype: String
+    description: the passing class
+  - name: buildupplaypositioningclass
+    expression:
+      sql: buildupplaypositioningclass
+    datatype: String
+    description: A team's freedom of movement in the 1st two thirds of the pitch
+  - name: chancecreationpassing
+    expression:
+      sql: chancecreationpassing
+    datatype: Integer
+    description: Amount of risk in pass decision and run support
+  - name: chancecreationpassingclass
+    expression:
+      sql: chancecreationpassingclass
+    datatype: String
+    description: the chance creation passing class
+  - name: chancecreationcrossing
+    expression:
+      sql: chancecreationcrossing
+    datatype: Integer
+    description: The tendency / frequency of crosses into the box
+  - name: chancecreationcrossingclass
+    expression:
+      sql: chancecreationcrossingclass
+    datatype: String
+    description: the chance creation crossing class
+  - name: chancecreationshooting
+    expression:
+      sql: chancecreationshooting
+    datatype: Integer
+    description: The tendency / frequency of shots taken
+  - name: chancecreationshootingclass
+    expression:
+      sql: chancecreationshootingclass
+    datatype: String
+    description: the chance creation shooting class
+  - name: chancecreationpositioningclass
+    expression:
+      sql: chancecreationpositioningclass
+    datatype: String
+    description: A team�s freedom of movement in the final third of the pitch
+  - name: defencepressure
+    expression:
+      sql: defencepressure
+    datatype: Integer
+    description: Affects how high up the pitch the team will start pressuring
+  - name: defencepressureclass
+    expression:
+      sql: defencepressureclass
+    datatype: String
+    description: the defence pressure class
+  - name: defenceaggression
+    expression:
+      sql: defenceaggression
+    datatype: Integer
+    description: Affect the team�s approach to tackling the ball possessor
+  - name: defenceaggressionclass
+    expression:
+      sql: defenceaggressionclass
+    datatype: String
+    description: the defence aggression class
+  - name: defenceteamwidth
+    expression:
+      sql: defenceteamwidth
+    datatype: Integer
+    description: Affects how much the team will shift to the ball side
+  - name: defenceteamwidthclass
+    expression:
+      sql: defenceteamwidthclass
+    datatype: String
+    description: the defence team width class
+  - name: defencedefenderlineclass
+    expression:
+      sql: defencedefenderlineclass
+    datatype: String
+    description: Affects the shape and strategy of the defence
+  primary_key:
+  - id
+relationships:
+- name: match_away_player_10_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_10
+  to_columns:
+  - player_api_id
+- name: match_away_player_11_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_11
+  to_columns:
+  - player_api_id
+- name: match_away_player_1_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_1
+  to_columns:
+  - player_api_id
+- name: match_away_player_2_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_2
+  to_columns:
+  - player_api_id
+- name: match_away_player_3_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_3
+  to_columns:
+  - player_api_id
+- name: match_away_player_4_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_4
+  to_columns:
+  - player_api_id
+- name: match_away_player_5_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_5
+  to_columns:
+  - player_api_id
+- name: match_away_player_6_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_6
+  to_columns:
+  - player_api_id
+- name: match_away_player_7_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_7
+  to_columns:
+  - player_api_id
+- name: match_away_player_8_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_8
+  to_columns:
+  - player_api_id
+- name: match_away_player_9_fkey
+  from: match
+  to: player
+  from_columns:
+  - away_player_9
+  to_columns:
+  - player_api_id
+- name: match_away_team_api_id_fkey
+  from: match
+  to: team
+  from_columns:
+  - away_team_api_id
+  to_columns:
+  - team_api_id
+- name: match_home_player_10_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_10
+  to_columns:
+  - player_api_id
+- name: match_home_player_11_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_11
+  to_columns:
+  - player_api_id
+- name: match_home_player_1_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_1
+  to_columns:
+  - player_api_id
+- name: match_home_player_2_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_2
+  to_columns:
+  - player_api_id
+- name: match_home_player_3_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_3
+  to_columns:
+  - player_api_id
+- name: match_home_player_4_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_4
+  to_columns:
+  - player_api_id
+- name: match_home_player_5_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_5
+  to_columns:
+  - player_api_id
+- name: match_home_player_6_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_6
+  to_columns:
+  - player_api_id
+- name: match_home_player_7_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_7
+  to_columns:
+  - player_api_id
+- name: match_home_player_8_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_8
+  to_columns:
+  - player_api_id
+- name: match_home_player_9_fkey
+  from: match
+  to: player
+  from_columns:
+  - home_player_9
+  to_columns:
+  - player_api_id
+- name: match_home_team_api_id_fkey
+  from: match
+  to: team
+  from_columns:
+  - home_team_api_id
+  to_columns:
+  - team_api_id
+- name: player_attributes_player_api_id_fkey
+  from: player_attributes
+  to: player
+  from_columns:
+  - player_api_id
+  to_columns:
+  - player_api_id
+- name: team_attributes_team_api_id_fkey
+  from: team_attributes
+  to: team
+  from_columns:
+  - team_api_id
+  to_columns:
+  - team_api_id
