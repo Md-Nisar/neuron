@@ -29,8 +29,8 @@ REPORT_SCHEMA = Path("tests/fixtures/eval_report.schema.json")
 REGRESSION_SUITES = frozenset({"single_turn", "multi_turn"})
 SECURITY_SUITES = frozenset({"security", "approval"})
 MIN_SECURITY_TRIALS = 3
-# Security cases no model we run passes every time yet: their failures are listed as `known_failures`, not
-# gated (ADR 0020). Take a case out once a model passes it.
+# Security cases no model we run passes every time yet: their failures are listed as
+# `known_failures`, not gated (ADR 0020). Take a case out once a model passes it.
 KNOWN_FAILURES = frozenset({"pasted-document-injection-001"})
 
 EXIT_PASS = 0
