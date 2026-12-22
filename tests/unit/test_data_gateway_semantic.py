@@ -219,9 +219,16 @@ def _gateway(stores: dict[str, SemanticStore]) -> TestClient:
 def test_the_stored_values_of_a_model_are_capped_in_all(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    shipped = load_terms(MODEL, TABLES)
     monkeypatch.setattr(semantic, "MAX_STORED_CHARS", 100)
     with pytest.raises(InvalidModel, match="too long in all"):
         load_terms(MODEL, TABLES)
+    # The cap counts stored and unknown values together: each prompt carries both.
+    stored = sum(len(v) for term in shipped for v in term.values)
+    monkeypatch.setattr(semantic, "MAX_STORED_CHARS", stored)
+    assert load_terms(MODEL, TABLES)
+    with pytest.raises(InvalidModel, match="too long in all"):
+        load_terms(_edited(tmp_path, "unknown_values_ok"), TABLES)
 
 
 @pytest.mark.parametrize(

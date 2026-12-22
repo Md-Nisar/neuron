@@ -39,7 +39,7 @@ the data holds.
 
 `unknown_values`, in the same extension, lists what a field stores when the value is not known,
 where the data uses something other than NULL: `superhero.weight_kg: [0]`, `full_name: ["-"]`.
-The engine is told to read each as NULL in that column. The loader accepts certified text or
+The baseline engine is told to read each as NULL in that column. The loader accepts certified text or
 number fields, with values of the field's type. Every role's engine prompt shows them. It does not
 change `query_metric`: a certified metric's own SQL must leave them out. Acme lists none.
 
