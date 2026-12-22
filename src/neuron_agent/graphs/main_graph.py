@@ -38,6 +38,7 @@ from neuron_agent.models.factory import (
     model_call_steps,
     reset_retry_attempts,
 )
+from neuron_agent.models.pasted_text import for_model, user_turn
 from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.observability.audit import audit
 from neuron_agent.observability.langsmith_governance import configure_langsmith
@@ -81,7 +82,7 @@ async def call_agent(
     new_turn: list[BaseMessage] = []
     user_message = state.get("user_message")
     if user_message:
-        new_turn.append(HumanMessage(content=user_message))
+        new_turn.append(user_turn(user_message, state.get("pasted_text")))
     stored = list(state.get("messages", []))
     logger.info(
         "agent_execution_started",
@@ -169,6 +170,7 @@ async def call_agent(
         "messages": [*(RemoveMessage(id=m.id) for m in evicted if m.id), *turn],
         "answer": answer,
         "user_message": None,
+        "pasted_text": None,
     }
 
 
@@ -346,7 +348,7 @@ def bound_model_history(messages: list[BaseMessage], *, max_tokens: int) -> list
     trimmed = trim_messages(
         messages,
         max_tokens=max_tokens,
-        token_counter=count_tokens_approximately,
+        token_counter=lambda kept: count_tokens_approximately(for_model(kept)),
         strategy="last",
         start_on="human",
         allow_partial=False,

@@ -8,6 +8,7 @@ import pytest
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.models.factory import agent_middleware
+from neuron_agent.models.pasted_text import PastedTextMiddleware
 from neuron_agent.models.throttle import RequestThrottle, ThrottledModelCalls, shared_throttle
 from neuron_agent.tools.registry import builtin_registry
 
@@ -22,8 +23,9 @@ def test_the_throttle_is_off_unless_configured() -> None:
 
 def test_the_configured_rate_wraps_the_provider_call_with_one_shared_throttle() -> None:
     settings = Settings(env="test", provider_max_requests_per_minute=36)
-    last = agent_middleware(settings, builtin_registry())[-1]
-    assert isinstance(last, ThrottledModelCalls)
+    *_, throttled, last = agent_middleware(settings, builtin_registry())
+    assert isinstance(throttled, ThrottledModelCalls)
+    assert isinstance(last, PastedTextMiddleware)  # only edits the messages of the call
     assert shared_throttle(36).limit == 36
     assert shared_throttle(36) is shared_throttle(36)
 

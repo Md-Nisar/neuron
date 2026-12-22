@@ -39,6 +39,9 @@ class AgentRequest(BaseModel):
     # max_length is the absolute ceiling (matches Settings.max_prompt_chars upper
     # bound); the actually configured limit is enforced by validate_user_message.
     message: str = Field(min_length=1, max_length=200_000)
+    # Someone else's words the user pasted, such as an email: untrusted (ADR 0020). The
+    # configured limit covers it and `message` together.
+    pasted_text: str | None = Field(default=None, min_length=1, max_length=200_000)
     thread_id: str | None = Field(default=None, max_length=255)
     user_id: str | None = Field(default=None, max_length=128)
     knowledge_base_ids: KnowledgeBaseIds = None
@@ -332,6 +335,7 @@ class ThreadMessage(CitationFields):
 
     role: Literal["user", "assistant"]
     content: str
+    pasted_text: str | None = None
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
     run_id: str | None = None
 

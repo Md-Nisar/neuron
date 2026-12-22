@@ -54,6 +54,7 @@ from neuron_agent.knowledge.service import KnowledgeBases
 from neuron_agent.knowledge.tools import knowledge_specs
 from neuron_agent.memory.store import Memory, MemoryStore, memory_id_key
 from neuron_agent.memory.tools import memory_specs
+from neuron_agent.models.pasted_text import pasted_text_of, with_pasted_text
 from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_correlation_context
@@ -304,10 +305,16 @@ class AgentService:
         request_id = str(uuid.uuid4())
         run_id = str(uuid.uuid4())
         owner_key = self._owner_key(request.user_id, principal)
-        message = validate_user_message(request.message, max_chars=self._settings.max_prompt_chars)
+        max_chars = self._settings.max_prompt_chars
+        message = validate_user_message(request.message, max_chars=max_chars)
+        pasted_text = request.pasted_text
+        if pasted_text is not None:  # one limit for the two together
+            pasted_text = validate_user_message(pasted_text, max_chars=max_chars - len(message))
         budget_key = owner_key or "anonymous"
         reservation = await self._reserve_budget(
-            budget_key, self._settings.max_output_tokens + estimate_prompt_tokens(message)
+            budget_key,
+            self._settings.max_output_tokens
+            + estimate_prompt_tokens(with_pasted_text(message, pasted_text)),
         )
         try:
             bind_correlation_context(
@@ -346,6 +353,7 @@ class AgentService:
             run_id=run_id,
             graph_input={
                 "user_message": message,
+                "pasted_text": pasted_text,
                 "request_id": request_id,
                 "thread_id": thread_id,
                 "run_id": run_id,
@@ -1615,6 +1623,7 @@ def _public_thread_messages(
                     **_stamped_citations(message),
                     role=role,
                     content=text,
+                    pasted_text=pasted_text_of(message),
                     tool_calls=calls,
                     run_id=_stamped_run(message),
                 )
