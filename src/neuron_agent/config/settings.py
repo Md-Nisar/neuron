@@ -420,6 +420,12 @@ class Settings(BaseSettings):
     # triage call), and within the run's: a call cut short is "unavailable" to the user while the
     # gateway still answers and audits it.
     data_gateway_timeout_seconds: float = Field(default=60.0, gt=0, le=900)
+    # Charts the model chooses with Flint (ADR 0019): `self` is Neuron's own sidecar at
+    # APP_FLINT_URL; `hosted` is Microsoft's endpoint, which receives each cited result's rows,
+    # so it is refused in staging/production; `off` (the default) keeps ADR 0018's rule chart.
+    flint_endpoint: Literal["self", "hosted", "off"] = "off"
+    flint_url: str | None = None
+    flint_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     cors_allowed_origins: list[str] = Field(default_factory=list)
     # None resolves to exposed in development/test and hidden in staging/production.
     expose_api_docs: bool | None = None
@@ -985,6 +991,36 @@ class Settings(BaseSettings):
             raise ValueError("APP_DATA_GATEWAY_SERVICE_TOKEN (32+ characters) is required")
         if self.identity_assertion_key is None:
             raise ValueError("the Data Gateway needs APP_IDENTITY_ASSERTION_KEY and _ISSUER")
+        return self
+
+    @model_validator(mode="after")
+    def validate_flint(self) -> Settings:
+        """Microsoft's Flint endpoint only in development and test; the sidecar by its URL."""
+        if self.flint_endpoint == "hosted" and self.env in {"staging", "production"}:
+            raise ValueError(
+                "APP_FLINT_ENDPOINT=hosted sends cited rows to a third party; "
+                "use self or off in staging/production"
+            )
+        if self.flint_endpoint != "self":
+            return self
+        # A trusted operator value: the sidecar's own network (`charts`, internal) is the control,
+        # so private addresses are allowed; the hostname check only refuses metadata services.
+        if self.flint_url is None:
+            raise ValueError("APP_FLINT_ENDPOINT=self needs APP_FLINT_URL, the sidecar's MCP URL")
+        parts = urlsplit(self.flint_url)
+        if (
+            parts.scheme not in {"http", "https"}
+            or not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+            or parts.query
+            or parts.fragment
+            or _is_metadata_host(parts.hostname)
+        ):
+            raise ValueError("APP_FLINT_URL must be an http(s) URL with no credentials")
+        # As for the parser (L-10): every cited result's rows go to it.
+        if self.env == "production" and parts.scheme != "https":
+            raise ValueError("APP_FLINT_URL must use https in production")
         return self
 
     @model_validator(mode="after")

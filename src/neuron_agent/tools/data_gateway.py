@@ -331,9 +331,28 @@ def _citable(parsed: BaseModel) -> Citable:
             "masked_columns": list(governance.masked_columns),
             "row_count": parsed.result.row_count if parsed.result else 0,
             "truncated": parsed.result.truncated if parsed.result else False,
-            # what the numeric check reads (DG-02.04); never sent to the client
+            # what the numeric check reads (DG-02.04); this list itself is never sent
             "values": _values(parsed),
+            # the rows themselves, for the client's table and chart (ADR 0018)
+            "result": _result(parsed),
         }
+    }
+
+
+def _result(parsed: Envelope) -> dict[str, object] | None:
+    """The envelope's result as a data citation carries it: columns, rows and whether cut."""
+    if parsed.result is None:
+        return None
+    # A masked column's values never reach the rows (only counts of it may); a result column
+    # named after one is still marked, so a client never charts it.
+    masked = set(parsed.governance.masked_columns) if parsed.governance else set()
+    return {
+        "columns": [
+            {"name": c.name, "type": c.type, "masked": c.masked or c.name in masked}
+            for c in parsed.result.columns
+        ],
+        "rows": [list(row) for row in parsed.result.rows],
+        "truncated": parsed.result.truncated,
     }
 
 

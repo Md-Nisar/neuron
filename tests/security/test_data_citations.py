@@ -175,3 +175,96 @@ async def test_each_number_in_the_answer_is_checked_against_the_cited_result(
     _scripted(monkeypatch, lambda real: [real], text=text)
     stamp = (await _answer(gateway_url)).additional_kwargs
     assert (stamp["numbers_checked"], stamp["numbers_unmatched"]) == (1, unmatched)
+
+
+async def test_a_cited_result_carries_the_envelopes_rows_and_is_stored_with_the_answer(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR 0018: the rows a client charts are the gateway's, copied in code, and a reopened
+    thread shows the same rows without re-running the query."""
+    seen: list[dict[str, Any]] = []
+
+    def text(envelope: dict[str, Any]) -> str:
+        seen.append(envelope["result"])
+        return "There were some complaints."
+
+    _scripted(monkeypatch, lambda real: [real], text=text)
+    thread = str(uuid.uuid4())
+    (cited,) = (await _answer(gateway_url, thread)).additional_kwargs["data_citations"]
+    (sent,) = seen
+    assert cited["result"] == {
+        "columns": [
+            {"name": c["name"], "type": c["type"], "masked": c.get("masked", False)}
+            for c in sent["columns"]
+        ],
+        "rows": sent["rows"],
+        "truncated": sent["truncated"],
+    }
+    stored = (await _SAVER.aget_tuple({"configurable": {"thread_id": thread}})).checkpoint
+    answer = stored["channel_values"]["messages"][-1]
+    assert answer.additional_kwargs["data_citations"][0]["result"] == cited["result"]
+
+
+def _artifact(result: Any) -> dict[str, Any]:
+    return {
+        "source_id": "acme",
+        "sql": "SELECT 1",
+        "dialect": "postgres",
+        "tables": [],
+        "terms": [],
+        "trust": "exploratory",
+        "verified_query": False,
+        "executed_as": ROLE,
+        "masked_columns": ["email"],
+        "row_count": 1,
+        "truncated": False,
+        "values": [1, 1],
+        "result": result,
+    }
+
+
+def test_a_result_outside_the_gateways_bounds_drops_its_citation() -> None:
+    """The agent process re-checks the gateway's bounds: a gateway sending more is not trusted."""
+    column = {"name": "n", "type": "number", "masked": False}
+    ok = {"columns": [column], "rows": [[1]], "truncated": False}
+    masked = {
+        "columns": [{"name": "email", "type": "string", "masked": True}],
+        "rows": [["***"]],
+        "truncated": False,
+    }
+    results = {
+        "a" * 32: ok,
+        "b" * 32: None,  # an envelope with no result still cites, with no rows
+        "c" * 32: masked,
+        "d" * 32: {**ok, "rows": [[1]] * 51},
+        "e" * 32: {**ok, "rows": [["x" * 257]]},
+        "f" * 32: {**ok, "columns": [{**column, "type": "html"}]},
+    }
+    messages = [_tool_message("data_ask", {k: _artifact(v)}) for k, v in results.items()]
+    kept, rejected = data_citations.validate(list(results), messages)
+    assert [c.query_id[0] for c in kept] == ["a", "b", "c"]
+    assert rejected == 3
+    assert kept[0].result is not None and kept[0].result.rows == [[1]]
+    assert kept[1].result is None
+    assert kept[2].result is not None and kept[2].result.columns[0].masked is True
+
+
+def test_the_schemas_bounds_restate_the_gateways() -> None:
+    from neuron_agent.data_gateway import envelope
+    from neuron_agent.schemas import agent
+
+    assert agent.MAX_RESULT_ROWS == envelope.MAX_ROWS
+    assert agent.MAX_RESULT_CELL_CHARS == envelope.MAX_CELL_CHARS
+
+
+def test_a_result_whose_rows_do_not_match_its_columns_drops_its_citation() -> None:
+    result = {
+        "columns": [{"name": "n", "type": "number", "masked": False}],
+        "rows": [[1, 2]],
+        "truncated": False,
+    }
+    kept, rejected = data_citations.validate(
+        ["a" * 32], [_tool_message("data_ask", {"a" * 32: _artifact(result)})]
+    )
+    assert (kept, rejected) == ([], 1)

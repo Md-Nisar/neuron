@@ -1,0 +1,8 @@
+{
+  "name": "neuron-flint-sidecar",
+  "private": true,
+  "description": "flint-chart-mcp, pinned, for ADR 0019's chart validator",
+  "dependencies": {
+    "flint-chart-mcp": "1.2.2"
+  }
+}

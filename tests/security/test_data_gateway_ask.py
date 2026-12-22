@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import structlog
 
 from neuron_agent.data_gateway import ask as ask_module
 from neuron_agent.data_gateway.ask import ask
@@ -308,6 +309,32 @@ def test_a_long_thought_does_not_hide_the_decision_after_it() -> None:
     )
     # An unclosed thought is kept, as before: its text is not a decision.
     assert parse("<think>" * 100_000) == Refusal(ReasonCode.INTERNAL)
+
+
+@pytest.mark.parametrize(
+    ("reply", "why", "unclosed"),
+    [
+        ("Sorry, salaries in Engineering are private.", "no_decision", False),
+        ('<think>salaries in Engineering are {"action"', "no_decision", True),
+        ("<think>a</think><think>salaries in Engineering", "no_decision", True),
+        ('{"action": "drop", "sql": "salaries in Engineering"}', "unknown_action", False),
+    ],
+)
+def test_an_unreadable_reply_is_logged_without_its_text(
+    reply: str, why: str, unclosed: bool
+) -> None:
+    with structlog.testing.capture_logs() as logs:
+        assert parse(reply) == Refusal(ReasonCode.INTERNAL)
+    assert logs == [
+        {
+            "event": "data_gateway_engine_unreadable",
+            "why": why,
+            "chars": len(reply),
+            "unclosed_thinking": unclosed,
+            "log_level": "warning",
+        }
+    ]
+    assert "salaries" not in str(logs)
 
 
 def test_the_engine_sees_no_personal_or_free_text_column_unless_it_may_be_counted() -> None:

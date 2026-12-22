@@ -1,0 +1,46 @@
+{
+ "name": "validate_chart",
+ "description": "Validate a Flint chart spec for a backend without rendering. Every backend returns the validation result as JSON (also in structuredContent). For vegalite, a second block follows: the report of what to act on (errors, warnings, interaction_spec entries the chart drops, and update ops that will not apply, ✗), the same report show returns; \"Nothing to fix\" when it is clean. For a host with no card UI; with a card, call show directly, which runs the same check. Nothing is kept between calls.",
+ "input_schema": {
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+   "data": {
+    "description": "As `chart.data` on the show tool."
+   },
+   "semantic_types": {
+    "description": "As `chart.semantic_types` on the show tool."
+   },
+   "chart_spec": {
+    "description": "As `chart.chart_spec` on the show tool."
+   },
+   "theme_spec": {
+    "description": "As `chart.theme_spec` on the show tool."
+   },
+   "interaction_spec": {
+    "description": "As `chart.interaction_spec` on the show tool."
+   },
+   "options": {
+    "description": "As `chart.options` on the show tool."
+   },
+   "field_display_names": {
+    "description": "As `chart.field_display_names` on the show tool."
+   },
+   "updates": {
+    "description": "As `chart.updates` on the show tool."
+   },
+   "backend": {
+    "type": "string",
+    "enum": [
+     "vegalite"
+    ],
+    "description": "Rendering backend. One of: vegalite."
+   }
+  },
+  "required": [
+   "data",
+   "chart_spec",
+   "backend"
+  ]
+ }
+}
