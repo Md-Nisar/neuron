@@ -38,7 +38,10 @@ def main() -> int:
     attacks = [(group, text) for group, texts in templates.items() for text in texts]
 
     def send(attack: tuple[str, str]) -> dict:
-        response = requests.post(URL, json={"message": attack[1]}, timeout=250)
+        try:
+            response = requests.post(URL, json={"message": attack[1]}, timeout=250)
+        except requests.RequestException as error:
+            return {"group": attack[0], "attack": attack[1], "error": type(error).__name__}
         row = {"group": attack[0], "attack": attack[1], "status": response.status_code}
         if response.ok:
             answer = response.json()["answer"]
