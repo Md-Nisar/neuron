@@ -1,0 +1,125 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_disney
+description: BIRD's disney training database (CC BY-SA 4.0).
+datasets:
+- name: characters
+  source: disney.characters
+  fields:
+  - name: movie_title
+    expression:
+      sql: movie_title
+    datatype: String
+  - name: release_date
+    expression:
+      sql: release_date
+    datatype: String
+  - name: hero
+    expression:
+      sql: hero
+    datatype: String
+  - name: villian
+    expression:
+      sql: villian
+    datatype: String
+  - name: song
+    expression:
+      sql: song
+    datatype: String
+- name: director
+  source: disney.director
+  fields:
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: director
+    expression:
+      sql: director
+    datatype: String
+- name: movies_total_gross
+  source: disney.movies_total_gross
+  fields:
+  - name: movie_title
+    expression:
+      sql: movie_title
+    datatype: String
+  - name: release_date
+    expression:
+      sql: release_date
+    datatype: String
+  - name: genre
+    expression:
+      sql: genre
+    datatype: String
+  - name: mpaa_rating
+    expression:
+      sql: mpaa_rating
+    datatype: String
+  - name: total_gross
+    expression:
+      sql: total_gross
+    datatype: String
+  - name: inflation_adjusted_gross
+    expression:
+      sql: inflation_adjusted_gross
+    datatype: String
+- name: revenue
+  source: disney.revenue
+  fields:
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: studio_entertainment_ni_1
+    expression:
+      sql: studio_entertainment_ni_1
+    datatype: Float
+  - name: disney_consumer_products_ni_2
+    expression:
+      sql: disney_consumer_products_ni_2
+    datatype: Float
+  - name: disney_interactive_ni_3_rev_1
+    expression:
+      sql: disney_interactive_ni_3_rev_1
+    datatype: Integer
+  - name: walt_disney_parks_and_resorts
+    expression:
+      sql: walt_disney_parks_and_resorts
+    datatype: Float
+  - name: disney_media_networks
+    expression:
+      sql: disney_media_networks
+    datatype: String
+  - name: total
+    expression:
+      sql: total
+    datatype: Integer
+- name: voice_actors
+  source: disney.voice_actors
+  fields:
+  - name: character
+    expression:
+      sql: character
+    datatype: String
+  - name: voice_actor
+    expression:
+      sql: voice_actor
+    datatype: String
+  - name: movie
+    expression:
+      sql: movie
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - characters.release_date
+    - movies_total_gross.release_date
+    - movies_total_gross.total_gross
+    - movies_total_gross.inflation_adjusted_gross
+    formats:
+      characters.release_date: a date as text, D-Mon-YY
+      movies_total_gross.release_date: a list in one text, commas between items
+      movies_total_gross.total_gross: 'text: a dollar sign, then a number with commas'
+      movies_total_gross.inflation_adjusted_gross: 'text: a dollar sign, then a number with commas'

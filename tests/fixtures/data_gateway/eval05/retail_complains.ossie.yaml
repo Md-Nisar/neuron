@@ -1,0 +1,298 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_retail_complains
+description: BIRD's retail_complains training database (CC BY-SA 4.0).
+datasets:
+- name: callcenterlogs
+  source: retail_complains.callcenterlogs
+  fields:
+  - name: date_received
+    expression:
+      sql: date_received
+    datatype: Date
+  - name: complaint_id
+    expression:
+      sql: complaint_id
+    datatype: String
+  - name: rand_client
+    expression:
+      sql: rand_client
+    datatype: String
+  - name: phonefinal
+    expression:
+      sql: phonefinal
+    datatype: String
+  - name: vru_line
+    expression:
+      sql: vru_line
+    datatype: String
+  - name: call_id
+    expression:
+      sql: call_id
+    datatype: Integer
+  - name: priority
+    expression:
+      sql: priority
+    datatype: Integer
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: outcome
+    expression:
+      sql: outcome
+    datatype: String
+  - name: server
+    expression:
+      sql: server
+    datatype: String
+  - name: ser_start
+    expression:
+      sql: ser_start
+    datatype: String
+  - name: ser_exit
+    expression:
+      sql: ser_exit
+    datatype: String
+  - name: ser_time
+    expression:
+      sql: ser_time
+    datatype: String
+- name: client
+  source: retail_complains.client
+  fields:
+  - name: client_id
+    expression:
+      sql: client_id
+    datatype: String
+  - name: sex
+    expression:
+      sql: sex
+    datatype: String
+  - name: day
+    expression:
+      sql: day
+    datatype: Integer
+  - name: month
+    expression:
+      sql: month
+    datatype: Integer
+  - name: year
+    expression:
+      sql: year
+    datatype: Integer
+  - name: age
+    expression:
+      sql: age
+    datatype: Integer
+  - name: social
+    expression:
+      sql: social
+    datatype: String
+  - name: first
+    expression:
+      sql: first
+    datatype: String
+  - name: middle
+    expression:
+      sql: middle
+    datatype: String
+  - name: last
+    expression:
+      sql: last
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: address_1
+    expression:
+      sql: address_1
+    datatype: String
+  - name: address_2
+    expression:
+      sql: address_2
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zipcode
+    expression:
+      sql: zipcode
+    datatype: Integer
+  - name: district_id
+    expression:
+      sql: district_id
+    datatype: Integer
+- name: district
+  source: retail_complains.district
+  fields:
+  - name: district_id
+    expression:
+      sql: district_id
+    datatype: Integer
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state_abbrev
+    expression:
+      sql: state_abbrev
+    datatype: String
+  - name: division
+    expression:
+      sql: division
+    datatype: String
+- name: events
+  source: retail_complains.events
+  fields:
+  - name: date_received
+    expression:
+      sql: date_received
+    datatype: Date
+  - name: product
+    expression:
+      sql: product
+    datatype: String
+  - name: sub_product
+    expression:
+      sql: sub_product
+    datatype: String
+  - name: issue
+    expression:
+      sql: issue
+    datatype: String
+  - name: sub_issue
+    expression:
+      sql: sub_issue
+    datatype: String
+  - name: consumer_complaint_narrative
+    expression:
+      sql: consumer_complaint_narrative
+    datatype: String
+  - name: tags
+    expression:
+      sql: tags
+    datatype: String
+  - name: consumer_consent_provided
+    expression:
+      sql: consumer_consent_provided
+    datatype: String
+  - name: submitted_via
+    expression:
+      sql: submitted_via
+    datatype: String
+  - name: date_sent_to_company
+    expression:
+      sql: date_sent_to_company
+    datatype: String
+  - name: company_response_to_consumer
+    expression:
+      sql: company_response_to_consumer
+    datatype: String
+  - name: timely_response
+    expression:
+      sql: timely_response
+    datatype: String
+  - name: consumer_disputed
+    expression:
+      sql: consumer_disputed
+    datatype: String
+  - name: complaint_id
+    expression:
+      sql: complaint_id
+    datatype: String
+  - name: client_id
+    expression:
+      sql: client_id
+    datatype: String
+- name: reviews
+  source: retail_complains.reviews
+  fields:
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: stars
+    expression:
+      sql: stars
+    datatype: Integer
+  - name: reviews
+    expression:
+      sql: reviews
+    datatype: String
+  - name: product
+    expression:
+      sql: product
+    datatype: String
+  - name: district_id
+    expression:
+      sql: district_id
+    datatype: Integer
+- name: state
+  source: retail_complains.state
+  fields:
+  - name: statecode
+    expression:
+      sql: statecode
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - callcenterlogs.complaint_id
+    - callcenterlogs.rand_client
+    - callcenterlogs.phonefinal
+    - callcenterlogs.vru_line
+    - callcenterlogs.type
+    - callcenterlogs.outcome
+    - callcenterlogs.server
+    - callcenterlogs.ser_start
+    - callcenterlogs.ser_exit
+    - callcenterlogs.ser_time
+    - client.client_id
+    - client.social
+    - client.phone
+    - client.state
+    - district.state_abbrev
+    - events.date_sent_to_company
+    - events.complaint_id
+    - events.client_id
+    - state.statecode
+    formats:
+      callcenterlogs.complaint_id: 'a code: capitals then digits'
+      callcenterlogs.rand_client: 'a code: capitals then digits'
+      callcenterlogs.phonefinal: 'a code: digits then - then digits then - then digits'
+      callcenterlogs.vru_line: 'a code: capitals then digits'
+      callcenterlogs.type: 2 capital letters
+      callcenterlogs.outcome: capital letters
+      callcenterlogs.server: capital letters, underscores between words
+      callcenterlogs.ser_start: a time, H:MM, 24 hours or with minutes and seconds
+      callcenterlogs.ser_exit: a time, H:MM, 24 hours or with minutes and seconds
+      callcenterlogs.ser_time: a time, H:MM, 24 hours or with minutes and seconds
+      client.client_id: 'a code: capitals then digits'
+      client.social: 'a code: digits then - then digits then - then digits'
+      client.phone: 'a code: digits then - then digits then - then digits'
+      client.state: 2 capital letters
+      district.state_abbrev: 2 capital letters
+      events.date_sent_to_company: a date, YYYY-MM-DD
+      events.complaint_id: 'a code: capitals then digits'
+      events.client_id: 'a code: capitals then digits'
+      state.statecode: 2 capital letters

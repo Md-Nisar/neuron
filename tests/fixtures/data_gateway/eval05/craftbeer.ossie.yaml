@@ -1,0 +1,62 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_craftbeer
+description: BIRD's craftbeer training database (CC BY-SA 4.0).
+datasets:
+- name: beers
+  source: craftbeer.beers
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: brewery_id
+    expression:
+      sql: brewery_id
+    datatype: Integer
+  - name: abv
+    expression:
+      sql: abv
+    datatype: Float
+  - name: ibu
+    expression:
+      sql: ibu
+    datatype: Float
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: style
+    expression:
+      sql: style
+    datatype: String
+  - name: ounces
+    expression:
+      sql: ounces
+    datatype: Float
+- name: breweries
+  source: craftbeer.breweries
+  fields:
+  - name: id
+    expression:
+      sql: id
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - breweries.state
+    formats:
+      breweries.state: 2 capital letters

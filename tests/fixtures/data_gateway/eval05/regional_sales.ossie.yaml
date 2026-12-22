@@ -1,0 +1,212 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_regional_sales
+description: BIRD's regional_sales training database (CC BY-SA 4.0).
+datasets:
+- name: customers
+  source: regional_sales.customers
+  fields:
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+  - name: customer_names
+    expression:
+      sql: customer_names
+    datatype: String
+- name: products
+  source: regional_sales.products
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: product_name
+    expression:
+      sql: product_name
+    datatype: String
+- name: regions
+  source: regional_sales.regions
+  fields:
+  - name: statecode
+    expression:
+      sql: statecode
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+- name: sales_orders
+  source: regional_sales.sales_orders
+  fields:
+  - name: ordernumber
+    expression:
+      sql: ordernumber
+    datatype: String
+  - name: sales_channel
+    expression:
+      sql: sales_channel
+    datatype: String
+  - name: warehousecode
+    expression:
+      sql: warehousecode
+    datatype: String
+  - name: procureddate
+    expression:
+      sql: procureddate
+    datatype: String
+  - name: orderdate
+    expression:
+      sql: orderdate
+    datatype: String
+  - name: shipdate
+    expression:
+      sql: shipdate
+    datatype: String
+  - name: deliverydate
+    expression:
+      sql: deliverydate
+    datatype: String
+  - name: currencycode
+    expression:
+      sql: currencycode
+    datatype: String
+  - name: salesteamid
+    expression:
+      sql: salesteamid
+    datatype: Integer
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+  - name: storeid
+    expression:
+      sql: storeid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: order_quantity
+    expression:
+      sql: order_quantity
+    datatype: Integer
+  - name: discount_applied
+    expression:
+      sql: discount_applied
+    datatype: Float
+  - name: unit_price
+    expression:
+      sql: unit_price
+    datatype: String
+  - name: unit_cost
+    expression:
+      sql: unit_cost
+    datatype: String
+- name: sales_team
+  source: regional_sales.sales_team
+  fields:
+  - name: salesteamid
+    expression:
+      sql: salesteamid
+    datatype: Integer
+  - name: sales_team
+    expression:
+      sql: sales_team
+    datatype: String
+  - name: region
+    expression:
+      sql: region
+    datatype: String
+- name: store_locations
+  source: regional_sales.store_locations
+  fields:
+  - name: storeid
+    expression:
+      sql: storeid
+    datatype: Integer
+  - name: city_name
+    expression:
+      sql: city_name
+    datatype: String
+  - name: county
+    expression:
+      sql: county
+    datatype: String
+  - name: statecode
+    expression:
+      sql: statecode
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+  - name: areacode
+    expression:
+      sql: areacode
+    datatype: Integer
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+  - name: household_income
+    expression:
+      sql: household_income
+    datatype: Integer
+  - name: median_income
+    expression:
+      sql: median_income
+    datatype: Integer
+  - name: land_area
+    expression:
+      sql: land_area
+    datatype: Integer
+  - name: water_area
+    expression:
+      sql: water_area
+    datatype: Integer
+  - name: time_zone
+    expression:
+      sql: time_zone
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - regions.statecode
+    - sales_orders.ordernumber
+    - sales_orders.warehousecode
+    - sales_orders.procureddate
+    - sales_orders.orderdate
+    - sales_orders.shipdate
+    - sales_orders.deliverydate
+    - sales_orders.unit_price
+    - sales_orders.unit_cost
+    - store_locations.statecode
+    formats:
+      regions.statecode: 2 capital letters
+      sales_orders.ordernumber: 'a code: capitals then a space then - then a space then digits'
+      sales_orders.warehousecode: 'a code: capitals then - then capitals then digits'
+      sales_orders.procureddate: a date as text, M/D/YY, no leading zeros
+      sales_orders.orderdate: a date as text, M/D/YY, no leading zeros
+      sales_orders.shipdate: a date as text, M/D/YY, no leading zeros
+      sales_orders.deliverydate: a date as text, M/D/YY, no leading zeros
+      sales_orders.unit_price: 'text: a number with commas in thousands'
+      sales_orders.unit_cost: 'text: a number with commas in thousands'
+      store_locations.statecode: 2 capital letters

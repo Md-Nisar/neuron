@@ -1,0 +1,419 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_soccer_2016
+description: BIRD's soccer_2016 training database (CC BY-SA 4.0).
+datasets:
+- name: ball_by_ball
+  source: soccer_2016.ball_by_ball
+  fields:
+  - name: match_id
+    expression:
+      sql: match_id
+    datatype: Integer
+  - name: over_id
+    expression:
+      sql: over_id
+    datatype: Integer
+  - name: ball_id
+    expression:
+      sql: ball_id
+    datatype: Integer
+  - name: innings_no
+    expression:
+      sql: innings_no
+    datatype: Integer
+  - name: team_batting
+    expression:
+      sql: team_batting
+    datatype: Integer
+  - name: team_bowling
+    expression:
+      sql: team_bowling
+    datatype: Integer
+  - name: striker_batting_position
+    expression:
+      sql: striker_batting_position
+    datatype: Integer
+  - name: striker
+    expression:
+      sql: striker
+    datatype: Integer
+  - name: non_striker
+    expression:
+      sql: non_striker
+    datatype: Integer
+  - name: bowler
+    expression:
+      sql: bowler
+    datatype: Integer
+- name: batsman_scored
+  source: soccer_2016.batsman_scored
+  fields:
+  - name: match_id
+    expression:
+      sql: match_id
+    datatype: Integer
+  - name: over_id
+    expression:
+      sql: over_id
+    datatype: Integer
+  - name: ball_id
+    expression:
+      sql: ball_id
+    datatype: Integer
+  - name: runs_scored
+    expression:
+      sql: runs_scored
+    datatype: Integer
+  - name: innings_no
+    expression:
+      sql: innings_no
+    datatype: Integer
+- name: batting_style
+  source: soccer_2016.batting_style
+  fields:
+  - name: batting_id
+    expression:
+      sql: batting_id
+    datatype: Integer
+  - name: batting_hand
+    expression:
+      sql: batting_hand
+    datatype: String
+- name: bowling_style
+  source: soccer_2016.bowling_style
+  fields:
+  - name: bowling_id
+    expression:
+      sql: bowling_id
+    datatype: Integer
+  - name: bowling_skill
+    expression:
+      sql: bowling_skill
+    datatype: String
+- name: city
+  source: soccer_2016.city
+  fields:
+  - name: city_id
+    expression:
+      sql: city_id
+    datatype: Integer
+  - name: city_name
+    expression:
+      sql: city_name
+    datatype: String
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+- name: country
+  source: soccer_2016.country
+  fields:
+  - name: country_id
+    expression:
+      sql: country_id
+    datatype: Integer
+  - name: country_name
+    expression:
+      sql: country_name
+    datatype: String
+- name: extra_runs
+  source: soccer_2016.extra_runs
+  fields:
+  - name: match_id
+    expression:
+      sql: match_id
+    datatype: Integer
+  - name: over_id
+    expression:
+      sql: over_id
+    datatype: Integer
+  - name: ball_id
+    expression:
+      sql: ball_id
+    datatype: Integer
+  - name: extra_type_id
+    expression:
+      sql: extra_type_id
+    datatype: Integer
+  - name: extra_runs
+    expression:
+      sql: extra_runs
+    datatype: Integer
+  - name: innings_no
+    expression:
+      sql: innings_no
+    datatype: Integer
+- name: extra_type
+  source: soccer_2016.extra_type
+  fields:
+  - name: extra_id
+    expression:
+      sql: extra_id
+    datatype: Integer
+  - name: extra_name
+    expression:
+      sql: extra_name
+    datatype: String
+- name: match
+  source: soccer_2016.match
+  fields:
+  - name: match_id
+    expression:
+      sql: match_id
+    datatype: Integer
+  - name: team_1
+    expression:
+      sql: team_1
+    datatype: Integer
+  - name: team_2
+    expression:
+      sql: team_2
+    datatype: Integer
+  - name: match_date
+    expression:
+      sql: match_date
+    datatype: Date
+  - name: season_id
+    expression:
+      sql: season_id
+    datatype: Integer
+  - name: venue_id
+    expression:
+      sql: venue_id
+    datatype: Integer
+  - name: toss_winner
+    expression:
+      sql: toss_winner
+    datatype: Integer
+  - name: toss_decide
+    expression:
+      sql: toss_decide
+    datatype: Integer
+  - name: win_type
+    expression:
+      sql: win_type
+    datatype: Integer
+  - name: win_margin
+    expression:
+      sql: win_margin
+    datatype: Integer
+  - name: outcome_type
+    expression:
+      sql: outcome_type
+    datatype: Integer
+  - name: match_winner
+    expression:
+      sql: match_winner
+    datatype: Integer
+  - name: man_of_the_match
+    expression:
+      sql: man_of_the_match
+    datatype: Integer
+- name: out_type
+  source: soccer_2016.out_type
+  fields:
+  - name: out_id
+    expression:
+      sql: out_id
+    datatype: Integer
+  - name: out_name
+    expression:
+      sql: out_name
+    datatype: String
+- name: outcome
+  source: soccer_2016.outcome
+  fields:
+  - name: outcome_id
+    expression:
+      sql: outcome_id
+    datatype: Integer
+  - name: outcome_type
+    expression:
+      sql: outcome_type
+    datatype: String
+- name: player
+  source: soccer_2016.player
+  fields:
+  - name: player_id
+    expression:
+      sql: player_id
+    datatype: Integer
+  - name: player_name
+    expression:
+      sql: player_name
+    datatype: String
+  - name: dob
+    expression:
+      sql: dob
+    datatype: Date
+  - name: batting_hand
+    expression:
+      sql: batting_hand
+    datatype: Integer
+  - name: bowling_skill
+    expression:
+      sql: bowling_skill
+    datatype: Integer
+  - name: country_name
+    expression:
+      sql: country_name
+    datatype: Integer
+- name: player_match
+  source: soccer_2016.player_match
+  fields:
+  - name: match_id
+    expression:
+      sql: match_id
+    datatype: Integer
+  - name: player_id
+    expression:
+      sql: player_id
+    datatype: Integer
+  - name: role_id
+    expression:
+      sql: role_id
+    datatype: Integer
+  - name: team_id
+    expression:
+      sql: team_id
+    datatype: Integer
+- name: rolee
+  source: soccer_2016.rolee
+  fields:
+  - name: role_id
+    expression:
+      sql: role_id
+    datatype: Integer
+  - name: role_desc
+    expression:
+      sql: role_desc
+    datatype: String
+- name: season
+  source: soccer_2016.season
+  fields:
+  - name: season_id
+    expression:
+      sql: season_id
+    datatype: Integer
+  - name: man_of_the_series
+    expression:
+      sql: man_of_the_series
+    datatype: Integer
+  - name: orange_cap
+    expression:
+      sql: orange_cap
+    datatype: Integer
+  - name: purple_cap
+    expression:
+      sql: purple_cap
+    datatype: Integer
+  - name: season_year
+    expression:
+      sql: season_year
+    datatype: Integer
+- name: team
+  source: soccer_2016.team
+  fields:
+  - name: team_id
+    expression:
+      sql: team_id
+    datatype: Integer
+  - name: team_name
+    expression:
+      sql: team_name
+    datatype: String
+- name: toss_decision
+  source: soccer_2016.toss_decision
+  fields:
+  - name: toss_id
+    expression:
+      sql: toss_id
+    datatype: Integer
+  - name: toss_name
+    expression:
+      sql: toss_name
+    datatype: String
+- name: umpire
+  source: soccer_2016.umpire
+  fields:
+  - name: umpire_id
+    expression:
+      sql: umpire_id
+    datatype: Integer
+  - name: umpire_name
+    expression:
+      sql: umpire_name
+    datatype: String
+  - name: umpire_country
+    expression:
+      sql: umpire_country
+    datatype: Integer
+- name: venue
+  source: soccer_2016.venue
+  fields:
+  - name: venue_id
+    expression:
+      sql: venue_id
+    datatype: Integer
+  - name: venue_name
+    expression:
+      sql: venue_name
+    datatype: String
+  - name: city_id
+    expression:
+      sql: city_id
+    datatype: Integer
+- name: wicket_taken
+  source: soccer_2016.wicket_taken
+  fields:
+  - name: match_id
+    expression:
+      sql: match_id
+    datatype: Integer
+  - name: over_id
+    expression:
+      sql: over_id
+    datatype: Integer
+  - name: ball_id
+    expression:
+      sql: ball_id
+    datatype: Integer
+  - name: player_out
+    expression:
+      sql: player_out
+    datatype: Integer
+  - name: kind_out
+    expression:
+      sql: kind_out
+    datatype: Integer
+  - name: fielders
+    expression:
+      sql: fielders
+    datatype: Integer
+  - name: innings_no
+    expression:
+      sql: innings_no
+    datatype: Integer
+- name: win_by
+  source: soccer_2016.win_by
+  fields:
+  - name: win_id
+    expression:
+      sql: win_id
+    datatype: Integer
+  - name: win_type
+    expression:
+      sql: win_type
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - extra_type.extra_name
+    - out_type.out_name
+    - toss_decision.toss_name
+    formats:
+      extra_type.extra_name: small letters
+      out_type.out_name: small letters
+      toss_decision.toss_name: small letters

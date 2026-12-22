@@ -1,0 +1,8962 @@
+{
+ "sources": [
+  {
+   "source_id": "bird_address",
+   "title": "BIRD address",
+   "description": "BIRD's address training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_address_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_address_reader": "bird_address_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "address.alias": {
+     "zip_code": {
+      "type": "bigint"
+     },
+     "alias": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "address.area_code": {
+     "zip_code": {
+      "type": "bigint"
+     },
+     "area_code": {
+      "type": "bigint"
+     }
+    },
+    "address.avoid": {
+     "zip_code": {
+      "type": "bigint"
+     },
+     "bad_alias": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "address.cbsa": {
+     "cbsa": {
+      "type": "bigint"
+     },
+     "cbsa_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cbsa_type": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "address.congress": {
+     "cognress_rep_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "party": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "abbreviation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "house": {
+      "type": "text",
+      "tag": "category"
+     },
+     "district": {
+      "type": "bigint"
+     },
+     "land_area": {
+      "type": "double precision"
+     }
+    },
+    "address.country": {
+     "zip_code": {
+      "type": "bigint"
+     },
+     "county": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "address.state": {
+     "abbreviation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "address.zip_congress": {
+     "zip_code": {
+      "type": "bigint"
+     },
+     "district": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "address.zip_data": {
+     "zip_code": {
+      "type": "bigint"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "multi_county": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "organization": {
+      "type": "text",
+      "tag": "category"
+     },
+     "time_zone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "daylight_savings": {
+      "type": "text",
+      "tag": "category"
+     },
+     "latitude": {
+      "type": "double precision"
+     },
+     "longitude": {
+      "type": "double precision"
+     },
+     "elevation": {
+      "type": "bigint"
+     },
+     "state_fips": {
+      "type": "bigint"
+     },
+     "county_fips": {
+      "type": "bigint"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "division": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population_2020": {
+      "type": "bigint"
+     },
+     "population_2010": {
+      "type": "bigint"
+     },
+     "households": {
+      "type": "bigint"
+     },
+     "avg_house_value": {
+      "type": "bigint"
+     },
+     "avg_income_per_household": {
+      "type": "bigint"
+     },
+     "persons_per_household": {
+      "type": "double precision"
+     },
+     "white_population": {
+      "type": "bigint"
+     },
+     "black_population": {
+      "type": "bigint"
+     },
+     "hispanic_population": {
+      "type": "bigint"
+     },
+     "asian_population": {
+      "type": "bigint"
+     },
+     "american_indian_population": {
+      "type": "bigint"
+     },
+     "hawaiian_population": {
+      "type": "bigint"
+     },
+     "other_population": {
+      "type": "bigint"
+     },
+     "male_population": {
+      "type": "bigint"
+     },
+     "female_population": {
+      "type": "bigint"
+     },
+     "median_age": {
+      "type": "double precision"
+     },
+     "male_median_age": {
+      "type": "double precision"
+     },
+     "female_median_age": {
+      "type": "double precision"
+     },
+     "residential_mailboxes": {
+      "type": "bigint"
+     },
+     "business_mailboxes": {
+      "type": "bigint"
+     },
+     "total_delivery_receptacles": {
+      "type": "bigint"
+     },
+     "businesses": {
+      "type": "bigint"
+     },
+     "n_1st_quarter_payroll": {
+      "type": "bigint"
+     },
+     "annual_payroll": {
+      "type": "bigint"
+     },
+     "employees": {
+      "type": "bigint"
+     },
+     "water_area": {
+      "type": "double precision"
+     },
+     "land_area": {
+      "type": "double precision"
+     },
+     "single_family_delivery_units": {
+      "type": "bigint"
+     },
+     "multi_family_delivery_units": {
+      "type": "bigint"
+     },
+     "total_beneficiaries": {
+      "type": "bigint"
+     },
+     "retired_workers": {
+      "type": "bigint"
+     },
+     "disabled_workers": {
+      "type": "bigint"
+     },
+     "parents_and_widowed": {
+      "type": "bigint"
+     },
+     "spouses": {
+      "type": "bigint"
+     },
+     "children": {
+      "type": "bigint"
+     },
+     "over_65": {
+      "type": "bigint"
+     },
+     "monthly_benefits_all": {
+      "type": "bigint"
+     },
+     "monthly_benefits_retired_workers": {
+      "type": "bigint"
+     },
+     "monthly_benefits_widowed": {
+      "type": "bigint"
+     },
+     "cbsa": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "address.ossie.yaml"
+  },
+  {
+   "source_id": "bird_app_store",
+   "title": "BIRD app_store",
+   "description": "BIRD's app_store training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_app_store_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_app_store_reader": "bird_app_store_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "app_store.playstore": {
+     "app": {
+      "type": "text",
+      "tag": "category"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rating": {
+      "type": "double precision"
+     },
+     "reviews": {
+      "type": "bigint"
+     },
+     "size": {
+      "type": "text",
+      "tag": "category"
+     },
+     "installs": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "price": {
+      "type": "text",
+      "tag": "category"
+     },
+     "content_rating": {
+      "type": "text",
+      "tag": "category"
+     },
+     "genres": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "app_store.user_reviews": {
+     "app": {
+      "type": "text",
+      "tag": "category"
+     },
+     "translated_review": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sentiment": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sentiment_polarity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sentiment_subjectivity": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "app_store.ossie.yaml"
+  },
+  {
+   "source_id": "bird_beer_factory",
+   "title": "BIRD beer_factory",
+   "description": "BIRD's beer_factory training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_beer_factory_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_beer_factory_reader": "bird_beer_factory_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "beer_factory.customers": {
+     "customerid": {
+      "type": "bigint"
+     },
+     "first": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last": {
+      "type": "text",
+      "tag": "category"
+     },
+     "streetaddress": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zipcode": {
+      "type": "bigint"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phonenumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstpurchasedate": {
+      "type": "date"
+     },
+     "subscribedtoemaillist": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "beer_factory.geolocation": {
+     "locationid": {
+      "type": "bigint"
+     },
+     "latitude": {
+      "type": "double precision"
+     },
+     "longitude": {
+      "type": "double precision"
+     }
+    },
+    "beer_factory.location": {
+     "locationid": {
+      "type": "bigint"
+     },
+     "locationname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "streetaddress": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zipcode": {
+      "type": "bigint"
+     }
+    },
+    "beer_factory.rootbeer": {
+     "rootbeerid": {
+      "type": "bigint"
+     },
+     "brandid": {
+      "type": "bigint"
+     },
+     "containertype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "locationid": {
+      "type": "bigint"
+     },
+     "purchasedate": {
+      "type": "date"
+     }
+    },
+    "beer_factory.rootbeerbrand": {
+     "brandid": {
+      "type": "bigint"
+     },
+     "brandname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstbrewedyear": {
+      "type": "bigint"
+     },
+     "breweryname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "canesugar": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cornsyrup": {
+      "type": "text",
+      "tag": "category"
+     },
+     "honey": {
+      "type": "text",
+      "tag": "category"
+     },
+     "artificialsweetener": {
+      "type": "text",
+      "tag": "category"
+     },
+     "caffeinated": {
+      "type": "text",
+      "tag": "category"
+     },
+     "alcoholic": {
+      "type": "text",
+      "tag": "category"
+     },
+     "availableincans": {
+      "type": "text",
+      "tag": "category"
+     },
+     "availableinbottles": {
+      "type": "text",
+      "tag": "category"
+     },
+     "availableinkegs": {
+      "type": "text",
+      "tag": "category"
+     },
+     "website": {
+      "type": "text",
+      "tag": "category"
+     },
+     "facebookpage": {
+      "type": "text",
+      "tag": "category"
+     },
+     "twitter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "wholesalecost": {
+      "type": "double precision"
+     },
+     "currentretailprice": {
+      "type": "double precision"
+     }
+    },
+    "beer_factory.rootbeerreview": {
+     "customerid": {
+      "type": "bigint"
+     },
+     "brandid": {
+      "type": "bigint"
+     },
+     "starrating": {
+      "type": "bigint"
+     },
+     "reviewdate": {
+      "type": "date"
+     },
+     "review": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "beer_factory.transaction": {
+     "transactionid": {
+      "type": "bigint"
+     },
+     "creditcardnumber": {
+      "type": "bigint"
+     },
+     "customerid": {
+      "type": "bigint"
+     },
+     "transactiondate": {
+      "type": "date"
+     },
+     "creditcardtype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "locationid": {
+      "type": "bigint"
+     },
+     "rootbeerid": {
+      "type": "bigint"
+     },
+     "purchaseprice": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "beer_factory.ossie.yaml"
+  },
+  {
+   "source_id": "bird_book_publishing_company",
+   "title": "BIRD book_publishing_company",
+   "description": "BIRD's book_publishing_company training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_book_publishing_company_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_book_publishing_company_reader": "bird_book_publishing_company_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "book_publishing_company.authors": {
+     "au_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "au_lname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "au_fname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zip": {
+      "type": "text",
+      "tag": "category"
+     },
+     "contract": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "book_publishing_company.discounts": {
+     "discounttype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stor_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lowqty": {
+      "type": "bigint"
+     },
+     "highqty": {
+      "type": "bigint"
+     },
+     "discount": {
+      "type": "double precision"
+     }
+    },
+    "book_publishing_company.employee": {
+     "emp_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "minit": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "job_id": {
+      "type": "bigint"
+     },
+     "job_lvl": {
+      "type": "bigint"
+     },
+     "pub_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hire_date": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "book_publishing_company.jobs": {
+     "job_id": {
+      "type": "bigint"
+     },
+     "job_desc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "min_lvl": {
+      "type": "bigint"
+     },
+     "max_lvl": {
+      "type": "bigint"
+     }
+    },
+    "book_publishing_company.pub_info": {
+     "pub_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "logo": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pr_info": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "book_publishing_company.publishers": {
+     "pub_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pub_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "book_publishing_company.roysched": {
+     "title_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lorange": {
+      "type": "bigint"
+     },
+     "hirange": {
+      "type": "bigint"
+     },
+     "royalty": {
+      "type": "bigint"
+     }
+    },
+    "book_publishing_company.sales": {
+     "stor_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ord_num": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ord_date": {
+      "type": "timestamp without time zone"
+     },
+     "qty": {
+      "type": "bigint"
+     },
+     "payterms": {
+      "type": "text",
+      "tag": "category"
+     },
+     "title_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "book_publishing_company.stores": {
+     "stor_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stor_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stor_address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zip": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "book_publishing_company.titleauthor": {
+     "au_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "title_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "au_ord": {
+      "type": "bigint"
+     },
+     "royaltyper": {
+      "type": "bigint"
+     }
+    },
+    "book_publishing_company.titles": {
+     "title_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pub_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "price": {
+      "type": "double precision"
+     },
+     "advance": {
+      "type": "double precision"
+     },
+     "royalty": {
+      "type": "bigint"
+     },
+     "ytd_sales": {
+      "type": "bigint"
+     },
+     "notes": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pubdate": {
+      "type": "timestamp without time zone"
+     }
+    }
+   },
+   "semantic_model": "book_publishing_company.ossie.yaml"
+  },
+  {
+   "source_id": "bird_books",
+   "title": "BIRD books",
+   "description": "BIRD's books training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_books_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_books_reader": "bird_books_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "books.address": {
+     "address_id": {
+      "type": "bigint"
+     },
+     "street_number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "street_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country_id": {
+      "type": "bigint"
+     }
+    },
+    "books.address_status": {
+     "status_id": {
+      "type": "bigint"
+     },
+     "address_status": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "books.author": {
+     "author_id": {
+      "type": "bigint"
+     },
+     "author_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "books.book": {
+     "book_id": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "isbn13": {
+      "type": "text",
+      "tag": "category"
+     },
+     "language_id": {
+      "type": "bigint"
+     },
+     "num_pages": {
+      "type": "bigint"
+     },
+     "publication_date": {
+      "type": "date"
+     },
+     "publisher_id": {
+      "type": "bigint"
+     }
+    },
+    "books.book_author": {
+     "book_id": {
+      "type": "bigint"
+     },
+     "author_id": {
+      "type": "bigint"
+     }
+    },
+    "books.book_language": {
+     "language_id": {
+      "type": "bigint"
+     },
+     "language_code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "language_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "books.country": {
+     "country_id": {
+      "type": "bigint"
+     },
+     "country_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "books.cust_order": {
+     "order_id": {
+      "type": "bigint"
+     },
+     "order_date": {
+      "type": "timestamp without time zone"
+     },
+     "customer_id": {
+      "type": "bigint"
+     },
+     "shipping_method_id": {
+      "type": "bigint"
+     },
+     "dest_address_id": {
+      "type": "bigint"
+     }
+    },
+    "books.customer": {
+     "customer_id": {
+      "type": "bigint"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "books.customer_address": {
+     "customer_id": {
+      "type": "bigint"
+     },
+     "address_id": {
+      "type": "bigint"
+     },
+     "status_id": {
+      "type": "bigint"
+     }
+    },
+    "books.order_history": {
+     "history_id": {
+      "type": "bigint"
+     },
+     "order_id": {
+      "type": "bigint"
+     },
+     "status_id": {
+      "type": "bigint"
+     },
+     "status_date": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "books.order_line": {
+     "line_id": {
+      "type": "bigint"
+     },
+     "order_id": {
+      "type": "bigint"
+     },
+     "book_id": {
+      "type": "bigint"
+     },
+     "price": {
+      "type": "double precision"
+     }
+    },
+    "books.order_status": {
+     "status_id": {
+      "type": "bigint"
+     },
+     "status_value": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "books.publisher": {
+     "publisher_id": {
+      "type": "bigint"
+     },
+     "publisher_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "books.shipping_method": {
+     "method_id": {
+      "type": "bigint"
+     },
+     "method_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cost": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "books.ossie.yaml"
+  },
+  {
+   "source_id": "bird_car_retails",
+   "title": "BIRD car_retails",
+   "description": "BIRD's car_retails training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_car_retails_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_car_retails_reader": "bird_car_retails_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "car_retails.customers": {
+     "customernumber": {
+      "type": "bigint"
+     },
+     "customername": {
+      "type": "text",
+      "tag": "category"
+     },
+     "contactlastname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "contactfirstname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "addressline1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "addressline2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postalcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "salesrepemployeenumber": {
+      "type": "bigint"
+     },
+     "creditlimit": {
+      "type": "double precision"
+     }
+    },
+    "car_retails.employees": {
+     "employeenumber": {
+      "type": "bigint"
+     },
+     "lastname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "extension": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "officecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "reportsto": {
+      "type": "bigint"
+     },
+     "jobtitle": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "car_retails.offices": {
+     "officecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "addressline1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "addressline2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postalcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "territory": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "car_retails.orderdetails": {
+     "ordernumber": {
+      "type": "bigint"
+     },
+     "productcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "quantityordered": {
+      "type": "bigint"
+     },
+     "priceeach": {
+      "type": "double precision"
+     },
+     "orderlinenumber": {
+      "type": "bigint"
+     }
+    },
+    "car_retails.orders": {
+     "ordernumber": {
+      "type": "bigint"
+     },
+     "orderdate": {
+      "type": "date"
+     },
+     "requireddate": {
+      "type": "date"
+     },
+     "shippeddate": {
+      "type": "date"
+     },
+     "status": {
+      "type": "text",
+      "tag": "category"
+     },
+     "comments": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customernumber": {
+      "type": "bigint"
+     }
+    },
+    "car_retails.payments": {
+     "customernumber": {
+      "type": "bigint"
+     },
+     "checknumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "paymentdate": {
+      "type": "date"
+     },
+     "amount": {
+      "type": "double precision"
+     }
+    },
+    "car_retails.productlines": {
+     "productline": {
+      "type": "text",
+      "tag": "category"
+     },
+     "textdescription": {
+      "type": "text",
+      "tag": "category"
+     },
+     "htmldescription": {
+      "type": "text",
+      "tag": "category"
+     },
+     "image": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "car_retails.products": {
+     "productcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "productname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "productline": {
+      "type": "text",
+      "tag": "category"
+     },
+     "productscale": {
+      "type": "text",
+      "tag": "category"
+     },
+     "productvendor": {
+      "type": "text",
+      "tag": "category"
+     },
+     "productdescription": {
+      "type": "text",
+      "tag": "category"
+     },
+     "quantityinstock": {
+      "type": "bigint"
+     },
+     "buyprice": {
+      "type": "double precision"
+     },
+     "msrp": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "car_retails.ossie.yaml"
+  },
+  {
+   "source_id": "bird_cars",
+   "title": "BIRD cars",
+   "description": "BIRD's cars training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_cars_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_cars_reader": "bird_cars_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "cars.country": {
+     "origin": {
+      "type": "bigint"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "cars.data": {
+     "id": {
+      "type": "bigint"
+     },
+     "mpg": {
+      "type": "double precision"
+     },
+     "cylinders": {
+      "type": "bigint"
+     },
+     "displacement": {
+      "type": "double precision"
+     },
+     "horsepower": {
+      "type": "bigint"
+     },
+     "weight": {
+      "type": "bigint"
+     },
+     "acceleration": {
+      "type": "double precision"
+     },
+     "model": {
+      "type": "bigint"
+     },
+     "car_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "cars.price": {
+     "id": {
+      "type": "bigint"
+     },
+     "price": {
+      "type": "double precision"
+     }
+    },
+    "cars.production": {
+     "id": {
+      "type": "bigint"
+     },
+     "model_year": {
+      "type": "bigint"
+     },
+     "country": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "cars.ossie.yaml"
+  },
+  {
+   "source_id": "bird_citeseer",
+   "title": "BIRD citeseer",
+   "description": "BIRD's citeseer training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_citeseer_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_citeseer_reader": "bird_citeseer_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "citeseer.cites": {
+     "cited_paper_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "citing_paper_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "citeseer.content": {
+     "paper_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "word_cited_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "citeseer.paper": {
+     "paper_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "class_label": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "citeseer.ossie.yaml"
+  },
+  {
+   "source_id": "bird_computer_student",
+   "title": "BIRD computer_student",
+   "description": "BIRD's computer_student training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_computer_student_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_computer_student_reader": "bird_computer_student_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "computer_student.advisedby": {
+     "p_id": {
+      "type": "bigint"
+     },
+     "p_id_dummy": {
+      "type": "bigint"
+     }
+    },
+    "computer_student.course": {
+     "course_id": {
+      "type": "bigint"
+     },
+     "courselevel": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "computer_student.person": {
+     "p_id": {
+      "type": "bigint"
+     },
+     "professor": {
+      "type": "bigint"
+     },
+     "student": {
+      "type": "bigint"
+     },
+     "hasposition": {
+      "type": "text",
+      "tag": "category"
+     },
+     "inphase": {
+      "type": "text",
+      "tag": "category"
+     },
+     "yearsinprogram": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "computer_student.taughtby": {
+     "course_id": {
+      "type": "bigint"
+     },
+     "p_id": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "computer_student.ossie.yaml"
+  },
+  {
+   "source_id": "bird_cookbook",
+   "title": "BIRD cookbook",
+   "description": "BIRD's cookbook training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_cookbook_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_cookbook_reader": "bird_cookbook_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "cookbook.ingredient": {
+     "ingredient_id": {
+      "type": "bigint"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "plural": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "cookbook.nutrition": {
+     "recipe_id": {
+      "type": "bigint"
+     },
+     "protein": {
+      "type": "double precision"
+     },
+     "carbo": {
+      "type": "double precision"
+     },
+     "alcohol": {
+      "type": "double precision"
+     },
+     "total_fat": {
+      "type": "double precision"
+     },
+     "sat_fat": {
+      "type": "double precision"
+     },
+     "cholestrl": {
+      "type": "double precision"
+     },
+     "sodium": {
+      "type": "double precision"
+     },
+     "iron": {
+      "type": "double precision"
+     },
+     "vitamin_c": {
+      "type": "double precision"
+     },
+     "vitamin_a": {
+      "type": "double precision"
+     },
+     "fiber": {
+      "type": "double precision"
+     },
+     "pcnt_cal_carb": {
+      "type": "double precision"
+     },
+     "pcnt_cal_fat": {
+      "type": "double precision"
+     },
+     "pcnt_cal_prot": {
+      "type": "double precision"
+     },
+     "calories": {
+      "type": "double precision"
+     }
+    },
+    "cookbook.quantity": {
+     "quantity_id": {
+      "type": "bigint"
+     },
+     "recipe_id": {
+      "type": "bigint"
+     },
+     "ingredient_id": {
+      "type": "bigint"
+     },
+     "max_qty": {
+      "type": "double precision"
+     },
+     "min_qty": {
+      "type": "double precision"
+     },
+     "unit": {
+      "type": "text",
+      "tag": "category"
+     },
+     "preparation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "optional": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "cookbook.recipe": {
+     "recipe_id": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "subtitle": {
+      "type": "text",
+      "tag": "category"
+     },
+     "servings": {
+      "type": "bigint"
+     },
+     "yield_unit": {
+      "type": "text",
+      "tag": "category"
+     },
+     "prep_min": {
+      "type": "bigint"
+     },
+     "cook_min": {
+      "type": "bigint"
+     },
+     "stnd_min": {
+      "type": "bigint"
+     },
+     "source": {
+      "type": "text",
+      "tag": "category"
+     },
+     "intro": {
+      "type": "text",
+      "tag": "category"
+     },
+     "directions": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "cookbook.ossie.yaml"
+  },
+  {
+   "source_id": "bird_craftbeer",
+   "title": "BIRD craftbeer",
+   "description": "BIRD's craftbeer training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_craftbeer_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_craftbeer_reader": "bird_craftbeer_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "craftbeer.beers": {
+     "id": {
+      "type": "bigint"
+     },
+     "brewery_id": {
+      "type": "bigint"
+     },
+     "abv": {
+      "type": "double precision"
+     },
+     "ibu": {
+      "type": "double precision"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "style": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ounces": {
+      "type": "double precision"
+     }
+    },
+    "craftbeer.breweries": {
+     "id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "craftbeer.ossie.yaml"
+  },
+  {
+   "source_id": "bird_cs_semester",
+   "title": "BIRD cs_semester",
+   "description": "BIRD's cs_semester training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_cs_semester_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_cs_semester_reader": "bird_cs_semester_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "cs_semester.course": {
+     "course_id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "credit": {
+      "type": "bigint"
+     },
+     "diff": {
+      "type": "bigint"
+     }
+    },
+    "cs_semester.prof": {
+     "prof_id": {
+      "type": "bigint"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "popularity": {
+      "type": "bigint"
+     },
+     "teachingability": {
+      "type": "bigint"
+     },
+     "graduate_from": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "cs_semester.ra": {
+     "student_id": {
+      "type": "bigint"
+     },
+     "capability": {
+      "type": "bigint"
+     },
+     "prof_id": {
+      "type": "bigint"
+     },
+     "salary": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "cs_semester.registration": {
+     "course_id": {
+      "type": "bigint"
+     },
+     "student_id": {
+      "type": "bigint"
+     },
+     "grade": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sat": {
+      "type": "bigint"
+     }
+    },
+    "cs_semester.student": {
+     "student_id": {
+      "type": "bigint"
+     },
+     "f_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "l_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone_number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "intelligence": {
+      "type": "bigint"
+     },
+     "gpa": {
+      "type": "double precision"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "cs_semester.ossie.yaml"
+  },
+  {
+   "source_id": "bird_disney",
+   "title": "BIRD disney",
+   "description": "BIRD's disney training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_disney_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_disney_reader": "bird_disney_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "disney.characters": {
+     "movie_title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "release_date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hero": {
+      "type": "text",
+      "tag": "category"
+     },
+     "villian": {
+      "type": "text",
+      "tag": "category"
+     },
+     "song": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "disney.director": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "director": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "disney.movies_total_gross": {
+     "movie_title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "release_date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "genre": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mpaa_rating": {
+      "type": "text",
+      "tag": "category"
+     },
+     "total_gross": {
+      "type": "text",
+      "tag": "category"
+     },
+     "inflation_adjusted_gross": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "disney.revenue": {
+     "year": {
+      "type": "bigint"
+     },
+     "studio_entertainment_ni_1": {
+      "type": "double precision"
+     },
+     "disney_consumer_products_ni_2": {
+      "type": "double precision"
+     },
+     "disney_interactive_ni_3_rev_1": {
+      "type": "bigint"
+     },
+     "walt_disney_parks_and_resorts": {
+      "type": "double precision"
+     },
+     "disney_media_networks": {
+      "type": "text",
+      "tag": "category"
+     },
+     "total": {
+      "type": "bigint"
+     }
+    },
+    "disney.voice_actors": {
+     "character": {
+      "type": "text",
+      "tag": "category"
+     },
+     "voice_actor": {
+      "type": "text",
+      "tag": "category"
+     },
+     "movie": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "disney.ossie.yaml"
+  },
+  {
+   "source_id": "bird_european_football_1",
+   "title": "BIRD european_football_1",
+   "description": "BIRD's european_football_1 training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_european_football_1_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_european_football_1_reader": "bird_european_football_1_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "european_football_1.divisions": {
+     "division": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "european_football_1.matchs": {
+     "div": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "date"
+     },
+     "hometeam": {
+      "type": "text",
+      "tag": "category"
+     },
+     "awayteam": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fthg": {
+      "type": "bigint"
+     },
+     "ftag": {
+      "type": "bigint"
+     },
+     "ftr": {
+      "type": "text",
+      "tag": "category"
+     },
+     "season": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "european_football_1.ossie.yaml"
+  },
+  {
+   "source_id": "bird_food_inspection",
+   "title": "BIRD food_inspection",
+   "description": "BIRD's food_inspection training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_food_inspection_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_food_inspection_reader": "bird_food_inspection_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "food_inspection.businesses": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postal_code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "latitude": {
+      "type": "double precision"
+     },
+     "longitude": {
+      "type": "double precision"
+     },
+     "phone_number": {
+      "type": "bigint"
+     },
+     "tax_code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "business_certificate": {
+      "type": "bigint"
+     },
+     "application_date": {
+      "type": "date"
+     },
+     "owner_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "owner_address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "owner_city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "owner_state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "owner_zip": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "food_inspection.inspections": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "score": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "date"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "food_inspection.violations": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "date"
+     },
+     "violation_type_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "risk_category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "food_inspection.ossie.yaml"
+  },
+  {
+   "source_id": "bird_hockey",
+   "title": "BIRD hockey",
+   "description": "BIRD's hockey training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_hockey_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_hockey_reader": "bird_hockey_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "hockey.abbrev": {
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fullname": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.awardscoaches": {
+     "coachid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "award": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "note": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.awardsmisc": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "award": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "note": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.awardsplayers": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "award": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "note": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pos": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.coaches": {
+     "coachid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stint": {
+      "type": "bigint"
+     },
+     "notes": {
+      "type": "text",
+      "tag": "category"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "postg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postt": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.combinedshutouts": {
+     "year": {
+      "type": "bigint"
+     },
+     "month": {
+      "type": "bigint"
+     },
+     "date": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "oppid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "r_p": {
+      "type": "text",
+      "tag": "category"
+     },
+     "idgoalie1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "idgoalie2": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.goalies": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "stint": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gp": {
+      "type": "text",
+      "tag": "category"
+     },
+     "min": {
+      "type": "text",
+      "tag": "category"
+     },
+     "w": {
+      "type": "text",
+      "tag": "category"
+     },
+     "l": {
+      "type": "text",
+      "tag": "category"
+     },
+     "t_ol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "eng": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sho": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ga": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sa": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postgp": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postmin": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postt": {
+      "type": "text",
+      "tag": "category"
+     },
+     "posteng": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postsho": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postga": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postsa": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.goaliessc": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gp": {
+      "type": "bigint"
+     },
+     "min": {
+      "type": "bigint"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "sho": {
+      "type": "bigint"
+     },
+     "ga": {
+      "type": "bigint"
+     }
+    },
+    "hockey.goaliesshootout": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "stint": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "sa": {
+      "type": "bigint"
+     },
+     "ga": {
+      "type": "bigint"
+     }
+    },
+    "hockey.hof": {
+     "year": {
+      "type": "bigint"
+     },
+     "hofid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.master": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "coachid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hofid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "namenote": {
+      "type": "text",
+      "tag": "category"
+     },
+     "namegiven": {
+      "type": "text",
+      "tag": "category"
+     },
+     "namenick": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height": {
+      "type": "text",
+      "tag": "category"
+     },
+     "weight": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shootcatch": {
+      "type": "text",
+      "tag": "category"
+     },
+     "legendsid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ihdbid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hrefid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstnhl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastnhl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstwha": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastwha": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pos": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthyear": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthmon": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthday": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthcountry": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthstate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthcity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deathyear": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deathmon": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deathday": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deathcountry": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deathstate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deathcity": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.scoring": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "stint": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pos": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gp": {
+      "type": "bigint"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "a": {
+      "type": "bigint"
+     },
+     "pts": {
+      "type": "bigint"
+     },
+     "pim": {
+      "type": "bigint"
+     },
+     "x": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ppg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ppa": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sha": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gwg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gtg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sog": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postgp": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "posta": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postpts": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postpim": {
+      "type": "text",
+      "tag": "category"
+     },
+     "post": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postppg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postppa": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postshg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postsha": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postgwg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postsog": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.scoringsc": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pos": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gp": {
+      "type": "bigint"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "a": {
+      "type": "bigint"
+     },
+     "pts": {
+      "type": "bigint"
+     },
+     "pim": {
+      "type": "bigint"
+     }
+    },
+    "hockey.scoringshootout": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "stint": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "s": {
+      "type": "bigint"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "gdg": {
+      "type": "bigint"
+     }
+    },
+    "hockey.scoringsup": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "ppa": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sha": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.seriespost": {
+     "year": {
+      "type": "bigint"
+     },
+     "round": {
+      "type": "text",
+      "tag": "category"
+     },
+     "series": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmidwinner": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgidwinner": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmidloser": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgidloser": {
+      "type": "text",
+      "tag": "category"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "goalswinner": {
+      "type": "bigint"
+     },
+     "goalsloser": {
+      "type": "bigint"
+     },
+     "note": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.teams": {
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "franchid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "confid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "divid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rank": {
+      "type": "bigint"
+     },
+     "playoff": {
+      "type": "text",
+      "tag": "category"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "otl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pts": {
+      "type": "bigint"
+     },
+     "sow": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gf": {
+      "type": "bigint"
+     },
+     "ga": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pim": {
+      "type": "text",
+      "tag": "category"
+     },
+     "benchminor": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ppg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ppc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sha": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pkg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pkc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shf": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.teamshalf": {
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "half": {
+      "type": "bigint"
+     },
+     "rank": {
+      "type": "bigint"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "gf": {
+      "type": "bigint"
+     },
+     "ga": {
+      "type": "bigint"
+     }
+    },
+    "hockey.teamsplits": {
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hw": {
+      "type": "bigint"
+     },
+     "hl": {
+      "type": "bigint"
+     },
+     "ht": {
+      "type": "bigint"
+     },
+     "hotl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rw": {
+      "type": "bigint"
+     },
+     "rl": {
+      "type": "bigint"
+     },
+     "rt": {
+      "type": "bigint"
+     },
+     "rotl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sepw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sepl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sept": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sepol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "octw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "octl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "octt": {
+      "type": "text",
+      "tag": "category"
+     },
+     "octol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "novw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "novl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "novt": {
+      "type": "text",
+      "tag": "category"
+     },
+     "novol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "decw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "decl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "dect": {
+      "type": "text",
+      "tag": "category"
+     },
+     "decol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "janw": {
+      "type": "bigint"
+     },
+     "janl": {
+      "type": "bigint"
+     },
+     "jant": {
+      "type": "bigint"
+     },
+     "janol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "febw": {
+      "type": "bigint"
+     },
+     "febl": {
+      "type": "bigint"
+     },
+     "febt": {
+      "type": "bigint"
+     },
+     "febol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "marw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "marl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mart": {
+      "type": "text",
+      "tag": "category"
+     },
+     "marol": {
+      "type": "text",
+      "tag": "category"
+     },
+     "aprw": {
+      "type": "text",
+      "tag": "category"
+     },
+     "aprl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "aprt": {
+      "type": "text",
+      "tag": "category"
+     },
+     "aprol": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.teamspost": {
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "gf": {
+      "type": "bigint"
+     },
+     "ga": {
+      "type": "bigint"
+     },
+     "pim": {
+      "type": "text",
+      "tag": "category"
+     },
+     "benchminor": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ppg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ppc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sha": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pkg": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pkc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shf": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.teamssc": {
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "gf": {
+      "type": "bigint"
+     },
+     "ga": {
+      "type": "bigint"
+     },
+     "pim": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "hockey.teamvsteam": {
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "oppid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     },
+     "t": {
+      "type": "bigint"
+     },
+     "otl": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "hockey.ossie.yaml"
+  },
+  {
+   "source_id": "bird_human_resources",
+   "title": "BIRD human_resources",
+   "description": "BIRD's human_resources training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_human_resources_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_human_resources_reader": "bird_human_resources_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "human_resources.employee": {
+     "ssn": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hiredate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "salary": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "performance": {
+      "type": "text",
+      "tag": "category"
+     },
+     "positionid": {
+      "type": "bigint"
+     },
+     "locationid": {
+      "type": "bigint"
+     }
+    },
+    "human_resources.location": {
+     "locationid": {
+      "type": "bigint"
+     },
+     "locationcity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zipcode": {
+      "type": "bigint"
+     },
+     "officephone": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "human_resources.position": {
+     "positionid": {
+      "type": "bigint"
+     },
+     "positiontitle": {
+      "type": "text",
+      "tag": "category"
+     },
+     "educationrequired": {
+      "type": "text",
+      "tag": "category"
+     },
+     "minsalary": {
+      "type": "text",
+      "tag": "category"
+     },
+     "maxsalary": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "human_resources.ossie.yaml"
+  },
+  {
+   "source_id": "bird_ice_hockey_draft",
+   "title": "BIRD ice_hockey_draft",
+   "description": "BIRD's ice_hockey_draft training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_ice_hockey_draft_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_ice_hockey_draft_reader": "bird_ice_hockey_draft_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "ice_hockey_draft.height_info": {
+     "height_id": {
+      "type": "bigint"
+     },
+     "height_in_cm": {
+      "type": "bigint"
+     },
+     "height_in_inch": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "ice_hockey_draft.playerinfo": {
+     "eliteid": {
+      "type": "bigint"
+     },
+     "playername": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthdate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthyear": {
+      "type": "bigint"
+     },
+     "birthmonth": {
+      "type": "bigint"
+     },
+     "birthday": {
+      "type": "bigint"
+     },
+     "birthplace": {
+      "type": "text",
+      "tag": "category"
+     },
+     "nation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height": {
+      "type": "bigint"
+     },
+     "weight": {
+      "type": "bigint"
+     },
+     "position_info": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shoots": {
+      "type": "text",
+      "tag": "category"
+     },
+     "draftyear": {
+      "type": "bigint"
+     },
+     "draftround": {
+      "type": "bigint"
+     },
+     "overall": {
+      "type": "bigint"
+     },
+     "overallby": {
+      "type": "text",
+      "tag": "category"
+     },
+     "css_rank": {
+      "type": "bigint"
+     },
+     "sum_7yr_gp": {
+      "type": "bigint"
+     },
+     "sum_7yr_toi": {
+      "type": "bigint"
+     },
+     "gp_greater_than_0": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "ice_hockey_draft.seasonstatus": {
+     "eliteid": {
+      "type": "bigint"
+     },
+     "season": {
+      "type": "text",
+      "tag": "category"
+     },
+     "team": {
+      "type": "text",
+      "tag": "category"
+     },
+     "league": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gametype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gp": {
+      "type": "bigint"
+     },
+     "g": {
+      "type": "bigint"
+     },
+     "a": {
+      "type": "bigint"
+     },
+     "p": {
+      "type": "bigint"
+     },
+     "pim": {
+      "type": "bigint"
+     },
+     "plusminus": {
+      "type": "bigint"
+     }
+    },
+    "ice_hockey_draft.weight_info": {
+     "weight_id": {
+      "type": "bigint"
+     },
+     "weight_in_kg": {
+      "type": "bigint"
+     },
+     "weight_in_lbs": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "ice_hockey_draft.ossie.yaml"
+  },
+  {
+   "source_id": "bird_law_episode",
+   "title": "BIRD law_episode",
+   "description": "BIRD's law_episode training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_law_episode_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_law_episode_reader": "bird_law_episode_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "law_episode.award": {
+     "award_id": {
+      "type": "bigint"
+     },
+     "organization": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "award_category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "award": {
+      "type": "text",
+      "tag": "category"
+     },
+     "series": {
+      "type": "text",
+      "tag": "category"
+     },
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "person_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "role": {
+      "type": "text",
+      "tag": "category"
+     },
+     "result": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "law_episode.credit": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "person_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "role": {
+      "type": "text",
+      "tag": "category"
+     },
+     "credited": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "law_episode.episode": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "series": {
+      "type": "text",
+      "tag": "category"
+     },
+     "season": {
+      "type": "bigint"
+     },
+     "episode": {
+      "type": "bigint"
+     },
+     "number_in_series": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "summary": {
+      "type": "text",
+      "tag": "category"
+     },
+     "air_date": {
+      "type": "date"
+     },
+     "episode_image": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rating": {
+      "type": "double precision"
+     },
+     "votes": {
+      "type": "bigint"
+     }
+    },
+    "law_episode.keyword": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "keyword": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "law_episode.person": {
+     "person_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthdate": {
+      "type": "date"
+     },
+     "birth_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_place": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height_meters": {
+      "type": "double precision"
+     },
+     "nickname": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "law_episode.vote": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stars": {
+      "type": "bigint"
+     },
+     "votes": {
+      "type": "bigint"
+     },
+     "percent": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "law_episode.ossie.yaml"
+  },
+  {
+   "source_id": "bird_legislator",
+   "title": "BIRD legislator",
+   "description": "BIRD's legislator training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_legislator_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_legislator_reader": "bird_legislator_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "legislator.current": {
+     "ballotpedia_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bioguide_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthday_bio": {
+      "type": "date"
+     },
+     "cspan_id": {
+      "type": "double precision"
+     },
+     "fec_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender_bio": {
+      "type": "text",
+      "tag": "category"
+     },
+     "google_entity_id_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "govtrack_id": {
+      "type": "bigint"
+     },
+     "house_history_id": {
+      "type": "double precision"
+     },
+     "icpsr_id": {
+      "type": "double precision"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lis_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "maplight_id": {
+      "type": "double precision"
+     },
+     "middle_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "nickname_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "official_full_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "opensecrets_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "religion_bio": {
+      "type": "text",
+      "tag": "category"
+     },
+     "suffix_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "thomas_id": {
+      "type": "bigint"
+     },
+     "votesmart_id": {
+      "type": "double precision"
+     },
+     "wikidata_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "wikipedia_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "legislator.current_terms": {
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bioguide": {
+      "type": "text",
+      "tag": "category"
+     },
+     "caucus": {
+      "type": "text",
+      "tag": "category"
+     },
+     "chamber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "class": {
+      "type": "double precision"
+     },
+     "contact_form": {
+      "type": "text",
+      "tag": "category"
+     },
+     "district": {
+      "type": "double precision"
+     },
+     "end": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fax": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "office": {
+      "type": "text",
+      "tag": "category"
+     },
+     "party": {
+      "type": "text",
+      "tag": "category"
+     },
+     "party_affiliations": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "relation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rss_url": {
+      "type": "text",
+      "tag": "category"
+     },
+     "start": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state_rank": {
+      "type": "text",
+      "tag": "category"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "url": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "legislator.historical": {
+     "ballotpedia_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bioguide_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bioguide_previous_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthday_bio": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cspan_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fec_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender_bio": {
+      "type": "text",
+      "tag": "category"
+     },
+     "google_entity_id_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "govtrack_id": {
+      "type": "bigint"
+     },
+     "house_history_alternate_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "house_history_id": {
+      "type": "double precision"
+     },
+     "icpsr_id": {
+      "type": "double precision"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lis_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "maplight_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "middle_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "nickname_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "official_full_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "opensecrets_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "religion_bio": {
+      "type": "text",
+      "tag": "category"
+     },
+     "suffix_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "thomas_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "votesmart_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "wikidata_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "wikipedia_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "legislator.historical_terms": {
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bioguide": {
+      "type": "text",
+      "tag": "category"
+     },
+     "chamber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "class": {
+      "type": "double precision"
+     },
+     "contact_form": {
+      "type": "text",
+      "tag": "category"
+     },
+     "district": {
+      "type": "double precision"
+     },
+     "end": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fax": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last": {
+      "type": "text",
+      "tag": "category"
+     },
+     "middle": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "office": {
+      "type": "text",
+      "tag": "category"
+     },
+     "party": {
+      "type": "text",
+      "tag": "category"
+     },
+     "party_affiliations": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "relation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rss_url": {
+      "type": "text",
+      "tag": "category"
+     },
+     "start": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state_rank": {
+      "type": "text",
+      "tag": "category"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "url": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "legislator.social_media": {
+     "bioguide": {
+      "type": "text",
+      "tag": "category"
+     },
+     "facebook": {
+      "type": "text",
+      "tag": "category"
+     },
+     "facebook_id": {
+      "type": "double precision"
+     },
+     "govtrack": {
+      "type": "double precision"
+     },
+     "instagram": {
+      "type": "text",
+      "tag": "category"
+     },
+     "instagram_id": {
+      "type": "double precision"
+     },
+     "thomas": {
+      "type": "bigint"
+     },
+     "twitter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "twitter_id": {
+      "type": "double precision"
+     },
+     "youtube": {
+      "type": "text",
+      "tag": "category"
+     },
+     "youtube_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "legislator.ossie.yaml"
+  },
+  {
+   "source_id": "bird_mental_health_survey",
+   "title": "BIRD mental_health_survey",
+   "description": "BIRD's mental_health_survey training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_mental_health_survey_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_mental_health_survey_reader": "bird_mental_health_survey_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "mental_health_survey.answer": {
+     "answertext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "surveyid": {
+      "type": "bigint"
+     },
+     "userid": {
+      "type": "bigint"
+     },
+     "questionid": {
+      "type": "bigint"
+     }
+    },
+    "mental_health_survey.question": {
+     "questiontext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "questionid": {
+      "type": "bigint"
+     }
+    },
+    "mental_health_survey.survey": {
+     "surveyid": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "mental_health_survey.ossie.yaml"
+  },
+  {
+   "source_id": "bird_mondial_geo",
+   "title": "BIRD mondial_geo",
+   "description": "BIRD's mondial_geo training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_mondial_geo_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_mondial_geo_reader": "bird_mondial_geo_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "mondial_geo.borders": {
+     "country1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "length": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.city": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population": {
+      "type": "bigint"
+     },
+     "longitude": {
+      "type": "double precision"
+     },
+     "latitude": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.continent": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "area": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.country": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "capital": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     },
+     "area": {
+      "type": "double precision"
+     },
+     "population": {
+      "type": "bigint"
+     }
+    },
+    "mondial_geo.desert": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "area": {
+      "type": "double precision"
+     },
+     "longitude": {
+      "type": "double precision"
+     },
+     "latitude": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.economy": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gdp": {
+      "type": "double precision"
+     },
+     "agriculture": {
+      "type": "double precision"
+     },
+     "service": {
+      "type": "double precision"
+     },
+     "industry": {
+      "type": "double precision"
+     },
+     "inflation": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.encompasses": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "continent": {
+      "type": "text",
+      "tag": "category"
+     },
+     "percentage": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.ethnicgroup": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "percentage": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.geo_desert": {
+     "desert": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.geo_estuary": {
+     "river": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.geo_island": {
+     "island": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.geo_lake": {
+     "lake": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.geo_mountain": {
+     "mountain": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.geo_river": {
+     "river": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.geo_sea": {
+     "sea": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.geo_source": {
+     "river": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.island": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "islands": {
+      "type": "text",
+      "tag": "category"
+     },
+     "area": {
+      "type": "double precision"
+     },
+     "height": {
+      "type": "double precision"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "longitude": {
+      "type": "double precision"
+     },
+     "latitude": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.islandin": {
+     "island": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sea": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lake": {
+      "type": "text",
+      "tag": "category"
+     },
+     "river": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.ismember": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "organization": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.lake": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "area": {
+      "type": "double precision"
+     },
+     "depth": {
+      "type": "double precision"
+     },
+     "altitude": {
+      "type": "double precision"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "river": {
+      "type": "text",
+      "tag": "category"
+     },
+     "longitude": {
+      "type": "double precision"
+     },
+     "latitude": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.language": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "percentage": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.located": {
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "river": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lake": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sea": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.locatedon": {
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "island": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.mergeswith": {
+     "sea1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sea2": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.mountain": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mountains": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "longitude": {
+      "type": "text",
+      "tag": "category"
+     },
+     "latitude": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.mountainonisland": {
+     "mountain": {
+      "type": "text",
+      "tag": "category"
+     },
+     "island": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.organization": {
+     "abbreviation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "province": {
+      "type": "text",
+      "tag": "category"
+     },
+     "established": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.politics": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "independence": {
+      "type": "text",
+      "tag": "category"
+     },
+     "dependent": {
+      "type": "text",
+      "tag": "category"
+     },
+     "government": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.population": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population_growth": {
+      "type": "double precision"
+     },
+     "infant_mortality": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.province": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population": {
+      "type": "bigint"
+     },
+     "area": {
+      "type": "double precision"
+     },
+     "capital": {
+      "type": "text",
+      "tag": "category"
+     },
+     "capprov": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "mondial_geo.religion": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "percentage": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.river": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "river": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lake": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sea": {
+      "type": "text",
+      "tag": "category"
+     },
+     "length": {
+      "type": "double precision"
+     },
+     "sourcelongitude": {
+      "type": "double precision"
+     },
+     "sourcelatitude": {
+      "type": "double precision"
+     },
+     "mountains": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sourcealtitude": {
+      "type": "double precision"
+     },
+     "estuarylongitude": {
+      "type": "double precision"
+     },
+     "estuarylatitude": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.sea": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "depth": {
+      "type": "double precision"
+     }
+    },
+    "mondial_geo.target": {
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "target": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "mondial_geo.ossie.yaml"
+  },
+  {
+   "source_id": "bird_movie",
+   "title": "BIRD movie",
+   "description": "BIRD's movie training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_movie_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_movie_reader": "bird_movie_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "movie.actor": {
+     "actorid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date_of_birth": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height_inches": {
+      "type": "bigint"
+     },
+     "biography": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ethnicity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "networth": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movie.characters": {
+     "movieid": {
+      "type": "bigint"
+     },
+     "actorid": {
+      "type": "bigint"
+     },
+     "character_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "creditorder": {
+      "type": "bigint"
+     },
+     "pay": {
+      "type": "text",
+      "tag": "category"
+     },
+     "screentime": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movie.movie": {
+     "movieid": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "mpaa_rating": {
+      "type": "text",
+      "tag": "category"
+     },
+     "budget": {
+      "type": "bigint"
+     },
+     "gross": {
+      "type": "bigint"
+     },
+     "release_date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "genre": {
+      "type": "text",
+      "tag": "category"
+     },
+     "runtime": {
+      "type": "bigint"
+     },
+     "rating": {
+      "type": "double precision"
+     },
+     "rating_count": {
+      "type": "bigint"
+     },
+     "summary": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "movie.ossie.yaml"
+  },
+  {
+   "source_id": "bird_movie_3",
+   "title": "BIRD movie_3",
+   "description": "BIRD's movie_3 training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_movie_3_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_movie_3_reader": "bird_movie_3_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "movie_3.actor": {
+     "actor_id": {
+      "type": "bigint"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.address": {
+     "address_id": {
+      "type": "bigint"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "district": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city_id": {
+      "type": "bigint"
+     },
+     "postal_code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.category": {
+     "category_id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.city": {
+     "city_id": {
+      "type": "bigint"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country_id": {
+      "type": "bigint"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.country": {
+     "country_id": {
+      "type": "bigint"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.customer": {
+     "customer_id": {
+      "type": "bigint"
+     },
+     "store_id": {
+      "type": "bigint"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address_id": {
+      "type": "bigint"
+     },
+     "active": {
+      "type": "bigint"
+     },
+     "create_date": {
+      "type": "timestamp without time zone"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.film": {
+     "film_id": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "release_year": {
+      "type": "text",
+      "tag": "category"
+     },
+     "language_id": {
+      "type": "bigint"
+     },
+     "original_language_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rental_duration": {
+      "type": "bigint"
+     },
+     "rental_rate": {
+      "type": "double precision"
+     },
+     "length": {
+      "type": "bigint"
+     },
+     "replacement_cost": {
+      "type": "double precision"
+     },
+     "rating": {
+      "type": "text",
+      "tag": "category"
+     },
+     "special_features": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.film_actor": {
+     "actor_id": {
+      "type": "bigint"
+     },
+     "film_id": {
+      "type": "bigint"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.film_category": {
+     "film_id": {
+      "type": "bigint"
+     },
+     "category_id": {
+      "type": "bigint"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.film_text": {
+     "film_id": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movie_3.inventory": {
+     "inventory_id": {
+      "type": "bigint"
+     },
+     "film_id": {
+      "type": "bigint"
+     },
+     "store_id": {
+      "type": "bigint"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.language": {
+     "language_id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.payment": {
+     "payment_id": {
+      "type": "bigint"
+     },
+     "customer_id": {
+      "type": "bigint"
+     },
+     "staff_id": {
+      "type": "bigint"
+     },
+     "rental_id": {
+      "type": "bigint"
+     },
+     "amount": {
+      "type": "double precision"
+     },
+     "payment_date": {
+      "type": "timestamp without time zone"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.rental": {
+     "rental_id": {
+      "type": "bigint"
+     },
+     "rental_date": {
+      "type": "timestamp without time zone"
+     },
+     "inventory_id": {
+      "type": "bigint"
+     },
+     "customer_id": {
+      "type": "bigint"
+     },
+     "return_date": {
+      "type": "timestamp without time zone"
+     },
+     "staff_id": {
+      "type": "bigint"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.staff": {
+     "staff_id": {
+      "type": "bigint"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address_id": {
+      "type": "bigint"
+     },
+     "picture": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "store_id": {
+      "type": "bigint"
+     },
+     "active": {
+      "type": "bigint"
+     },
+     "username": {
+      "type": "text",
+      "tag": "category"
+     },
+     "password": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "movie_3.store": {
+     "store_id": {
+      "type": "bigint"
+     },
+     "manager_staff_id": {
+      "type": "bigint"
+     },
+     "address_id": {
+      "type": "bigint"
+     },
+     "last_update": {
+      "type": "timestamp without time zone"
+     }
+    }
+   },
+   "semantic_model": "movie_3.ossie.yaml"
+  },
+  {
+   "source_id": "bird_movies_4",
+   "title": "BIRD movies_4",
+   "description": "BIRD's movies_4 training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_movies_4_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_movies_4_reader": "bird_movies_4_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "movies_4.country": {
+     "country_id": {
+      "type": "bigint"
+     },
+     "country_iso_code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.department": {
+     "department_id": {
+      "type": "bigint"
+     },
+     "department_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.gender": {
+     "gender_id": {
+      "type": "bigint"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.genre": {
+     "genre_id": {
+      "type": "bigint"
+     },
+     "genre_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.keyword": {
+     "keyword_id": {
+      "type": "bigint"
+     },
+     "keyword_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.language": {
+     "language_id": {
+      "type": "bigint"
+     },
+     "language_code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "language_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.language_role": {
+     "role_id": {
+      "type": "bigint"
+     },
+     "language_role": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.movie": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "budget": {
+      "type": "bigint"
+     },
+     "homepage": {
+      "type": "text",
+      "tag": "category"
+     },
+     "overview": {
+      "type": "text",
+      "tag": "category"
+     },
+     "popularity": {
+      "type": "double precision"
+     },
+     "release_date": {
+      "type": "date"
+     },
+     "revenue": {
+      "type": "bigint"
+     },
+     "runtime": {
+      "type": "bigint"
+     },
+     "movie_status": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tagline": {
+      "type": "text",
+      "tag": "category"
+     },
+     "vote_average": {
+      "type": "double precision"
+     },
+     "vote_count": {
+      "type": "bigint"
+     }
+    },
+    "movies_4.movie_cast": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "person_id": {
+      "type": "bigint"
+     },
+     "character_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender_id": {
+      "type": "bigint"
+     },
+     "cast_order": {
+      "type": "bigint"
+     }
+    },
+    "movies_4.movie_company": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "company_id": {
+      "type": "bigint"
+     }
+    },
+    "movies_4.movie_crew": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "person_id": {
+      "type": "bigint"
+     },
+     "department_id": {
+      "type": "bigint"
+     },
+     "job": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.movie_genres": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "genre_id": {
+      "type": "bigint"
+     }
+    },
+    "movies_4.movie_keywords": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "keyword_id": {
+      "type": "bigint"
+     }
+    },
+    "movies_4.movie_languages": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "language_id": {
+      "type": "bigint"
+     },
+     "language_role_id": {
+      "type": "bigint"
+     }
+    },
+    "movies_4.person": {
+     "person_id": {
+      "type": "bigint"
+     },
+     "person_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.production_company": {
+     "company_id": {
+      "type": "bigint"
+     },
+     "company_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "movies_4.production_country": {
+     "movie_id": {
+      "type": "bigint"
+     },
+     "country_id": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "movies_4.ossie.yaml"
+  },
+  {
+   "source_id": "bird_music_tracker",
+   "title": "BIRD music_tracker",
+   "description": "BIRD's music_tracker training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_music_tracker_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_music_tracker_reader": "bird_music_tracker_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "music_tracker.tags": {
+     "index": {
+      "type": "bigint"
+     },
+     "id": {
+      "type": "bigint"
+     },
+     "tag": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "music_tracker.torrents": {
+     "groupname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "totalsnatched": {
+      "type": "bigint"
+     },
+     "artist": {
+      "type": "text",
+      "tag": "category"
+     },
+     "groupyear": {
+      "type": "bigint"
+     },
+     "releasetype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "groupid": {
+      "type": "bigint"
+     },
+     "id": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "music_tracker.ossie.yaml"
+  },
+  {
+   "source_id": "bird_olympics",
+   "title": "BIRD olympics",
+   "description": "BIRD's olympics training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_olympics_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_olympics_reader": "bird_olympics_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "olympics.city": {
+     "id": {
+      "type": "bigint"
+     },
+     "city_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "olympics.competitor_event": {
+     "event_id": {
+      "type": "bigint"
+     },
+     "competitor_id": {
+      "type": "bigint"
+     },
+     "medal_id": {
+      "type": "bigint"
+     }
+    },
+    "olympics.event": {
+     "id": {
+      "type": "bigint"
+     },
+     "sport_id": {
+      "type": "bigint"
+     },
+     "event_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "olympics.games": {
+     "id": {
+      "type": "bigint"
+     },
+     "games_year": {
+      "type": "bigint"
+     },
+     "games_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "season": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "olympics.games_city": {
+     "games_id": {
+      "type": "bigint"
+     },
+     "city_id": {
+      "type": "bigint"
+     }
+    },
+    "olympics.games_competitor": {
+     "id": {
+      "type": "bigint"
+     },
+     "games_id": {
+      "type": "bigint"
+     },
+     "person_id": {
+      "type": "bigint"
+     },
+     "age": {
+      "type": "bigint"
+     }
+    },
+    "olympics.medal": {
+     "id": {
+      "type": "bigint"
+     },
+     "medal_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "olympics.noc_region": {
+     "id": {
+      "type": "bigint"
+     },
+     "noc": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "olympics.person": {
+     "id": {
+      "type": "bigint"
+     },
+     "full_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height": {
+      "type": "bigint"
+     },
+     "weight": {
+      "type": "bigint"
+     }
+    },
+    "olympics.person_region": {
+     "person_id": {
+      "type": "bigint"
+     },
+     "region_id": {
+      "type": "bigint"
+     }
+    },
+    "olympics.sport": {
+     "id": {
+      "type": "bigint"
+     },
+     "sport_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "olympics.ossie.yaml"
+  },
+  {
+   "source_id": "bird_professional_basketball",
+   "title": "BIRD professional_basketball",
+   "description": "BIRD's professional_basketball training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_professional_basketball_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_professional_basketball_reader": "bird_professional_basketball_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "professional_basketball.awards_coaches": {
+     "id": {
+      "type": "bigint"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "coachid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "award": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "note": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "professional_basketball.awards_players": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "award": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "note": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pos": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "professional_basketball.coaches": {
+     "coachid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stint": {
+      "type": "bigint"
+     },
+     "won": {
+      "type": "bigint"
+     },
+     "lost": {
+      "type": "bigint"
+     },
+     "post_wins": {
+      "type": "bigint"
+     },
+     "post_losses": {
+      "type": "bigint"
+     }
+    },
+    "professional_basketball.draft": {
+     "id": {
+      "type": "bigint"
+     },
+     "draftyear": {
+      "type": "bigint"
+     },
+     "draftround": {
+      "type": "bigint"
+     },
+     "draftselection": {
+      "type": "bigint"
+     },
+     "draftoverall": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "suffixname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "draftfrom": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "professional_basketball.player_allstar": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "season_id": {
+      "type": "bigint"
+     },
+     "conference": {
+      "type": "text",
+      "tag": "category"
+     },
+     "league_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "games_played": {
+      "type": "bigint"
+     },
+     "minutes": {
+      "type": "bigint"
+     },
+     "points": {
+      "type": "bigint"
+     },
+     "o_rebounds": {
+      "type": "bigint"
+     },
+     "d_rebounds": {
+      "type": "bigint"
+     },
+     "rebounds": {
+      "type": "bigint"
+     },
+     "assists": {
+      "type": "bigint"
+     },
+     "steals": {
+      "type": "bigint"
+     },
+     "blocks": {
+      "type": "bigint"
+     },
+     "turnovers": {
+      "type": "bigint"
+     },
+     "personal_fouls": {
+      "type": "bigint"
+     },
+     "fg_attempted": {
+      "type": "bigint"
+     },
+     "fg_made": {
+      "type": "bigint"
+     },
+     "ft_attempted": {
+      "type": "bigint"
+     },
+     "ft_made": {
+      "type": "bigint"
+     },
+     "three_attempted": {
+      "type": "bigint"
+     },
+     "three_made": {
+      "type": "bigint"
+     }
+    },
+    "professional_basketball.players": {
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "usefirst": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "middlename": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "namegiven": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fullgivenname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "namesuffix": {
+      "type": "text",
+      "tag": "category"
+     },
+     "namenick": {
+      "type": "text",
+      "tag": "category"
+     },
+     "pos": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstseason": {
+      "type": "bigint"
+     },
+     "lastseason": {
+      "type": "bigint"
+     },
+     "height": {
+      "type": "double precision"
+     },
+     "weight": {
+      "type": "bigint"
+     },
+     "college": {
+      "type": "text",
+      "tag": "category"
+     },
+     "collegeother": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthdate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthcity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthstate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthcountry": {
+      "type": "text",
+      "tag": "category"
+     },
+     "highschool": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hscity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hsstate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hscountry": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deathdate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "race": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "professional_basketball.players_teams": {
+     "id": {
+      "type": "bigint"
+     },
+     "playerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "stint": {
+      "type": "bigint"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gp": {
+      "type": "bigint"
+     },
+     "gs": {
+      "type": "bigint"
+     },
+     "minutes": {
+      "type": "bigint"
+     },
+     "points": {
+      "type": "bigint"
+     },
+     "orebounds": {
+      "type": "bigint"
+     },
+     "drebounds": {
+      "type": "bigint"
+     },
+     "rebounds": {
+      "type": "bigint"
+     },
+     "assists": {
+      "type": "bigint"
+     },
+     "steals": {
+      "type": "bigint"
+     },
+     "blocks": {
+      "type": "bigint"
+     },
+     "turnovers": {
+      "type": "bigint"
+     },
+     "pf": {
+      "type": "bigint"
+     },
+     "fgattempted": {
+      "type": "bigint"
+     },
+     "fgmade": {
+      "type": "bigint"
+     },
+     "ftattempted": {
+      "type": "bigint"
+     },
+     "ftmade": {
+      "type": "bigint"
+     },
+     "threeattempted": {
+      "type": "bigint"
+     },
+     "threemade": {
+      "type": "bigint"
+     },
+     "postgp": {
+      "type": "bigint"
+     },
+     "postgs": {
+      "type": "bigint"
+     },
+     "postminutes": {
+      "type": "bigint"
+     },
+     "postpoints": {
+      "type": "bigint"
+     },
+     "postorebounds": {
+      "type": "bigint"
+     },
+     "postdrebounds": {
+      "type": "bigint"
+     },
+     "postrebounds": {
+      "type": "bigint"
+     },
+     "postassists": {
+      "type": "bigint"
+     },
+     "poststeals": {
+      "type": "bigint"
+     },
+     "postblocks": {
+      "type": "bigint"
+     },
+     "postturnovers": {
+      "type": "bigint"
+     },
+     "postpf": {
+      "type": "bigint"
+     },
+     "postfgattempted": {
+      "type": "bigint"
+     },
+     "postfgmade": {
+      "type": "bigint"
+     },
+     "postftattempted": {
+      "type": "bigint"
+     },
+     "postftmade": {
+      "type": "bigint"
+     },
+     "postthreeattempted": {
+      "type": "bigint"
+     },
+     "postthreemade": {
+      "type": "bigint"
+     },
+     "note": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "professional_basketball.series_post": {
+     "id": {
+      "type": "bigint"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "round": {
+      "type": "text",
+      "tag": "category"
+     },
+     "series": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmidwinner": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgidwinner": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmidloser": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lgidloser": {
+      "type": "text",
+      "tag": "category"
+     },
+     "w": {
+      "type": "bigint"
+     },
+     "l": {
+      "type": "bigint"
+     }
+    },
+    "professional_basketball.teams": {
+     "year": {
+      "type": "bigint"
+     },
+     "lgid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tmid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "franchid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "confid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "divid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rank": {
+      "type": "bigint"
+     },
+     "confrank": {
+      "type": "bigint"
+     },
+     "playoff": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "o_fgm": {
+      "type": "bigint"
+     },
+     "o_ftm": {
+      "type": "bigint"
+     },
+     "o_pts": {
+      "type": "bigint"
+     },
+     "d_pts": {
+      "type": "bigint"
+     },
+     "homewon": {
+      "type": "bigint"
+     },
+     "homelost": {
+      "type": "bigint"
+     },
+     "awaywon": {
+      "type": "bigint"
+     },
+     "awaylost": {
+      "type": "bigint"
+     },
+     "won": {
+      "type": "bigint"
+     },
+     "lost": {
+      "type": "bigint"
+     },
+     "games": {
+      "type": "bigint"
+     },
+     "arena": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "professional_basketball.ossie.yaml"
+  },
+  {
+   "source_id": "bird_regional_sales",
+   "title": "BIRD regional_sales",
+   "description": "BIRD's regional_sales training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_regional_sales_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_regional_sales_reader": "bird_regional_sales_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "regional_sales.customers": {
+     "customerid": {
+      "type": "bigint"
+     },
+     "customer_names": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "regional_sales.products": {
+     "productid": {
+      "type": "bigint"
+     },
+     "product_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "regional_sales.regions": {
+     "statecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "regional_sales.sales_orders": {
+     "ordernumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sales_channel": {
+      "type": "text",
+      "tag": "category"
+     },
+     "warehousecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "procureddate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "orderdate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shipdate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "deliverydate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "currencycode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "salesteamid": {
+      "type": "bigint"
+     },
+     "customerid": {
+      "type": "bigint"
+     },
+     "storeid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "order_quantity": {
+      "type": "bigint"
+     },
+     "discount_applied": {
+      "type": "double precision"
+     },
+     "unit_price": {
+      "type": "text",
+      "tag": "category"
+     },
+     "unit_cost": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "regional_sales.sales_team": {
+     "salesteamid": {
+      "type": "bigint"
+     },
+     "sales_team": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "regional_sales.store_locations": {
+     "storeid": {
+      "type": "bigint"
+     },
+     "city_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "county": {
+      "type": "text",
+      "tag": "category"
+     },
+     "statecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "latitude": {
+      "type": "double precision"
+     },
+     "longitude": {
+      "type": "double precision"
+     },
+     "areacode": {
+      "type": "bigint"
+     },
+     "population": {
+      "type": "bigint"
+     },
+     "household_income": {
+      "type": "bigint"
+     },
+     "median_income": {
+      "type": "bigint"
+     },
+     "land_area": {
+      "type": "bigint"
+     },
+     "water_area": {
+      "type": "bigint"
+     },
+     "time_zone": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "regional_sales.ossie.yaml"
+  },
+  {
+   "source_id": "bird_restaurant",
+   "title": "BIRD restaurant",
+   "description": "BIRD's restaurant training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_restaurant_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_restaurant_reader": "bird_restaurant_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "restaurant.generalinfo": {
+     "id_restaurant": {
+      "type": "bigint"
+     },
+     "label": {
+      "type": "text",
+      "tag": "category"
+     },
+     "food_type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "review": {
+      "type": "double precision"
+     }
+    },
+    "restaurant.geographic": {
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "county": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "restaurant.location": {
+     "id_restaurant": {
+      "type": "bigint"
+     },
+     "street_num": {
+      "type": "bigint"
+     },
+     "street_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "restaurant.ossie.yaml"
+  },
+  {
+   "source_id": "bird_retail_complains",
+   "title": "BIRD retail_complains",
+   "description": "BIRD's retail_complains training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_retail_complains_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_retail_complains_reader": "bird_retail_complains_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "retail_complains.callcenterlogs": {
+     "date_received": {
+      "type": "date"
+     },
+     "complaint_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rand_client": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phonefinal": {
+      "type": "text",
+      "tag": "category"
+     },
+     "vru_line": {
+      "type": "text",
+      "tag": "category"
+     },
+     "call_id": {
+      "type": "bigint"
+     },
+     "priority": {
+      "type": "bigint"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "outcome": {
+      "type": "text",
+      "tag": "category"
+     },
+     "server": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ser_start": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ser_exit": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ser_time": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retail_complains.client": {
+     "client_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sex": {
+      "type": "text",
+      "tag": "category"
+     },
+     "day": {
+      "type": "bigint"
+     },
+     "month": {
+      "type": "bigint"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "age": {
+      "type": "bigint"
+     },
+     "social": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first": {
+      "type": "text",
+      "tag": "category"
+     },
+     "middle": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address_1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address_2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zipcode": {
+      "type": "bigint"
+     },
+     "district_id": {
+      "type": "bigint"
+     }
+    },
+    "retail_complains.district": {
+     "district_id": {
+      "type": "bigint"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state_abbrev": {
+      "type": "text",
+      "tag": "category"
+     },
+     "division": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retail_complains.events": {
+     "date_received": {
+      "type": "date"
+     },
+     "product": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sub_product": {
+      "type": "text",
+      "tag": "category"
+     },
+     "issue": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sub_issue": {
+      "type": "text",
+      "tag": "category"
+     },
+     "consumer_complaint_narrative": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tags": {
+      "type": "text",
+      "tag": "category"
+     },
+     "consumer_consent_provided": {
+      "type": "text",
+      "tag": "category"
+     },
+     "submitted_via": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date_sent_to_company": {
+      "type": "text",
+      "tag": "category"
+     },
+     "company_response_to_consumer": {
+      "type": "text",
+      "tag": "category"
+     },
+     "timely_response": {
+      "type": "text",
+      "tag": "category"
+     },
+     "consumer_disputed": {
+      "type": "text",
+      "tag": "category"
+     },
+     "complaint_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "client_id": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retail_complains.reviews": {
+     "date": {
+      "type": "date"
+     },
+     "stars": {
+      "type": "bigint"
+     },
+     "reviews": {
+      "type": "text",
+      "tag": "category"
+     },
+     "product": {
+      "type": "text",
+      "tag": "category"
+     },
+     "district_id": {
+      "type": "bigint"
+     }
+    },
+    "retail_complains.state": {
+     "statecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "retail_complains.ossie.yaml"
+  },
+  {
+   "source_id": "bird_shakespeare",
+   "title": "BIRD shakespeare",
+   "description": "BIRD's shakespeare training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_shakespeare_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_shakespeare_reader": "bird_shakespeare_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "shakespeare.chapters": {
+     "id": {
+      "type": "bigint"
+     },
+     "act": {
+      "type": "bigint"
+     },
+     "scene": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "work_id": {
+      "type": "bigint"
+     }
+    },
+    "shakespeare.characters": {
+     "id": {
+      "type": "bigint"
+     },
+     "charname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "abbrev": {
+      "type": "text",
+      "tag": "category"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "shakespeare.paragraphs": {
+     "id": {
+      "type": "bigint"
+     },
+     "paragraphnum": {
+      "type": "bigint"
+     },
+     "plaintext": {
+      "type": "text",
+      "tag": "category"
+     },
+     "character_id": {
+      "type": "bigint"
+     },
+     "chapter_id": {
+      "type": "bigint"
+     }
+    },
+    "shakespeare.works": {
+     "id": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "longtitle": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "bigint"
+     },
+     "genretype": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "shakespeare.ossie.yaml"
+  },
+  {
+   "source_id": "bird_shipping",
+   "title": "BIRD shipping",
+   "description": "BIRD's shipping training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_shipping_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_shipping_reader": "bird_shipping_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "shipping.city": {
+     "city_id": {
+      "type": "bigint"
+     },
+     "city_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population": {
+      "type": "bigint"
+     },
+     "area": {
+      "type": "double precision"
+     }
+    },
+    "shipping.customer": {
+     "cust_id": {
+      "type": "bigint"
+     },
+     "cust_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "annual_revenue": {
+      "type": "bigint"
+     },
+     "cust_type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zip": {
+      "type": "double precision"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "shipping.driver": {
+     "driver_id": {
+      "type": "bigint"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zip_code": {
+      "type": "bigint"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "shipping.shipment": {
+     "ship_id": {
+      "type": "bigint"
+     },
+     "cust_id": {
+      "type": "bigint"
+     },
+     "weight": {
+      "type": "double precision"
+     },
+     "truck_id": {
+      "type": "bigint"
+     },
+     "driver_id": {
+      "type": "bigint"
+     },
+     "city_id": {
+      "type": "bigint"
+     },
+     "ship_date": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "shipping.truck": {
+     "truck_id": {
+      "type": "bigint"
+     },
+     "make": {
+      "type": "text",
+      "tag": "category"
+     },
+     "model_year": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "shipping.ossie.yaml"
+  },
+  {
+   "source_id": "bird_shooting",
+   "title": "BIRD shooting",
+   "description": "BIRD's shooting training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_shooting_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_shooting_reader": "bird_shooting_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "shooting.incidents": {
+     "case_number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "location": {
+      "type": "text",
+      "tag": "category"
+     },
+     "subject_statuses": {
+      "type": "text",
+      "tag": "category"
+     },
+     "subject_weapon": {
+      "type": "text",
+      "tag": "category"
+     },
+     "subjects": {
+      "type": "text",
+      "tag": "category"
+     },
+     "subject_count": {
+      "type": "bigint"
+     },
+     "officers": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "shooting.officers": {
+     "case_number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "race": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "full_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "shooting.subjects": {
+     "case_number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "race": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "full_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "shooting.ossie.yaml"
+  },
+  {
+   "source_id": "bird_simpson_episodes",
+   "title": "BIRD simpson_episodes",
+   "description": "BIRD's simpson_episodes training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_simpson_episodes_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_simpson_episodes_reader": "bird_simpson_episodes_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "simpson_episodes.award": {
+     "award_id": {
+      "type": "bigint"
+     },
+     "organization": {
+      "type": "text",
+      "tag": "category"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "award_category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "award": {
+      "type": "text",
+      "tag": "category"
+     },
+     "person": {
+      "type": "text",
+      "tag": "category"
+     },
+     "role": {
+      "type": "text",
+      "tag": "category"
+     },
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "season": {
+      "type": "text",
+      "tag": "category"
+     },
+     "song": {
+      "type": "text",
+      "tag": "category"
+     },
+     "result": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "simpson_episodes.character_award": {
+     "award_id": {
+      "type": "bigint"
+     },
+     "character": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "simpson_episodes.credit": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "person": {
+      "type": "text",
+      "tag": "category"
+     },
+     "role": {
+      "type": "text",
+      "tag": "category"
+     },
+     "credited": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "simpson_episodes.episode": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "season": {
+      "type": "bigint"
+     },
+     "episode": {
+      "type": "bigint"
+     },
+     "number_in_series": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "summary": {
+      "type": "text",
+      "tag": "category"
+     },
+     "air_date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "episode_image": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rating": {
+      "type": "double precision"
+     },
+     "votes": {
+      "type": "bigint"
+     }
+    },
+    "simpson_episodes.keyword": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "keyword": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "simpson_episodes.person": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthdate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_place": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birth_country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "height_meters": {
+      "type": "double precision"
+     },
+     "nickname": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "simpson_episodes.vote": {
+     "episode_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stars": {
+      "type": "bigint"
+     },
+     "votes": {
+      "type": "bigint"
+     },
+     "percent": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "simpson_episodes.ossie.yaml"
+  },
+  {
+   "source_id": "bird_soccer_2016",
+   "title": "BIRD soccer_2016",
+   "description": "BIRD's soccer_2016 training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_soccer_2016_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_soccer_2016_reader": "bird_soccer_2016_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "soccer_2016.ball_by_ball": {
+     "match_id": {
+      "type": "bigint"
+     },
+     "over_id": {
+      "type": "bigint"
+     },
+     "ball_id": {
+      "type": "bigint"
+     },
+     "innings_no": {
+      "type": "bigint"
+     },
+     "team_batting": {
+      "type": "bigint"
+     },
+     "team_bowling": {
+      "type": "bigint"
+     },
+     "striker_batting_position": {
+      "type": "bigint"
+     },
+     "striker": {
+      "type": "bigint"
+     },
+     "non_striker": {
+      "type": "bigint"
+     },
+     "bowler": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.batsman_scored": {
+     "match_id": {
+      "type": "bigint"
+     },
+     "over_id": {
+      "type": "bigint"
+     },
+     "ball_id": {
+      "type": "bigint"
+     },
+     "runs_scored": {
+      "type": "bigint"
+     },
+     "innings_no": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.batting_style": {
+     "batting_id": {
+      "type": "bigint"
+     },
+     "batting_hand": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.bowling_style": {
+     "bowling_id": {
+      "type": "bigint"
+     },
+     "bowling_skill": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.city": {
+     "city_id": {
+      "type": "bigint"
+     },
+     "city_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country_id": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.country": {
+     "country_id": {
+      "type": "bigint"
+     },
+     "country_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.extra_runs": {
+     "match_id": {
+      "type": "bigint"
+     },
+     "over_id": {
+      "type": "bigint"
+     },
+     "ball_id": {
+      "type": "bigint"
+     },
+     "extra_type_id": {
+      "type": "bigint"
+     },
+     "extra_runs": {
+      "type": "bigint"
+     },
+     "innings_no": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.extra_type": {
+     "extra_id": {
+      "type": "bigint"
+     },
+     "extra_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.match": {
+     "match_id": {
+      "type": "bigint"
+     },
+     "team_1": {
+      "type": "bigint"
+     },
+     "team_2": {
+      "type": "bigint"
+     },
+     "match_date": {
+      "type": "date"
+     },
+     "season_id": {
+      "type": "bigint"
+     },
+     "venue_id": {
+      "type": "bigint"
+     },
+     "toss_winner": {
+      "type": "bigint"
+     },
+     "toss_decide": {
+      "type": "bigint"
+     },
+     "win_type": {
+      "type": "bigint"
+     },
+     "win_margin": {
+      "type": "bigint"
+     },
+     "outcome_type": {
+      "type": "bigint"
+     },
+     "match_winner": {
+      "type": "bigint"
+     },
+     "man_of_the_match": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.out_type": {
+     "out_id": {
+      "type": "bigint"
+     },
+     "out_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.outcome": {
+     "outcome_id": {
+      "type": "bigint"
+     },
+     "outcome_type": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.player": {
+     "player_id": {
+      "type": "bigint"
+     },
+     "player_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "dob": {
+      "type": "date"
+     },
+     "batting_hand": {
+      "type": "bigint"
+     },
+     "bowling_skill": {
+      "type": "bigint"
+     },
+     "country_name": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.player_match": {
+     "match_id": {
+      "type": "bigint"
+     },
+     "player_id": {
+      "type": "bigint"
+     },
+     "role_id": {
+      "type": "bigint"
+     },
+     "team_id": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.rolee": {
+     "role_id": {
+      "type": "bigint"
+     },
+     "role_desc": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.season": {
+     "season_id": {
+      "type": "bigint"
+     },
+     "man_of_the_series": {
+      "type": "bigint"
+     },
+     "orange_cap": {
+      "type": "bigint"
+     },
+     "purple_cap": {
+      "type": "bigint"
+     },
+     "season_year": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.team": {
+     "team_id": {
+      "type": "bigint"
+     },
+     "team_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.toss_decision": {
+     "toss_id": {
+      "type": "bigint"
+     },
+     "toss_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "soccer_2016.umpire": {
+     "umpire_id": {
+      "type": "bigint"
+     },
+     "umpire_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "umpire_country": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.venue": {
+     "venue_id": {
+      "type": "bigint"
+     },
+     "venue_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city_id": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.wicket_taken": {
+     "match_id": {
+      "type": "bigint"
+     },
+     "over_id": {
+      "type": "bigint"
+     },
+     "ball_id": {
+      "type": "bigint"
+     },
+     "player_out": {
+      "type": "bigint"
+     },
+     "kind_out": {
+      "type": "bigint"
+     },
+     "fielders": {
+      "type": "bigint"
+     },
+     "innings_no": {
+      "type": "bigint"
+     }
+    },
+    "soccer_2016.win_by": {
+     "win_id": {
+      "type": "bigint"
+     },
+     "win_type": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "soccer_2016.ossie.yaml"
+  },
+  {
+   "source_id": "bird_student_loan",
+   "title": "BIRD student_loan",
+   "description": "BIRD's student_loan training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_student_loan_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_student_loan_reader": "bird_student_loan_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "student_loan.bool": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_loan.disabled": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_loan.enlist": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "organ": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_loan.enrolled": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "school": {
+      "type": "text",
+      "tag": "category"
+     },
+     "month": {
+      "type": "bigint"
+     }
+    },
+    "student_loan.filed_for_bankrupcy": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_loan.longest_absense_from_school": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "month": {
+      "type": "bigint"
+     }
+    },
+    "student_loan.male": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_loan.no_payment_due": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bool": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_loan.person": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "student_loan.unemployed": {
+     "name": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "student_loan.ossie.yaml"
+  },
+  {
+   "source_id": "bird_superstore",
+   "title": "BIRD superstore",
+   "description": "BIRD's superstore training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_superstore_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_superstore_reader": "bird_superstore_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "superstore.central_superstore": {
+     "row_id": {
+      "type": "bigint"
+     },
+     "order_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "order_date": {
+      "type": "date"
+     },
+     "ship_date": {
+      "type": "date"
+     },
+     "ship_mode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customer_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "product_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sales": {
+      "type": "double precision"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "discount": {
+      "type": "double precision"
+     },
+     "profit": {
+      "type": "double precision"
+     }
+    },
+    "superstore.east_superstore": {
+     "row_id": {
+      "type": "bigint"
+     },
+     "order_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "order_date": {
+      "type": "date"
+     },
+     "ship_date": {
+      "type": "date"
+     },
+     "ship_mode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customer_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "product_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sales": {
+      "type": "double precision"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "discount": {
+      "type": "double precision"
+     },
+     "profit": {
+      "type": "double precision"
+     }
+    },
+    "superstore.people": {
+     "customer_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customer_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "segment": {
+      "type": "text",
+      "tag": "category"
+     },
+     "country": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "postal_code": {
+      "type": "bigint"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superstore.product": {
+     "product_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "product_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sub_category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "superstore.south_superstore": {
+     "row_id": {
+      "type": "bigint"
+     },
+     "order_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "order_date": {
+      "type": "date"
+     },
+     "ship_date": {
+      "type": "date"
+     },
+     "ship_mode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customer_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "product_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sales": {
+      "type": "double precision"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "discount": {
+      "type": "double precision"
+     },
+     "profit": {
+      "type": "double precision"
+     }
+    },
+    "superstore.west_superstore": {
+     "row_id": {
+      "type": "bigint"
+     },
+     "order_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "order_date": {
+      "type": "date"
+     },
+     "ship_date": {
+      "type": "date"
+     },
+     "ship_mode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customer_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "product_id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sales": {
+      "type": "double precision"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "discount": {
+      "type": "double precision"
+     },
+     "profit": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "superstore.ossie.yaml"
+  },
+  {
+   "source_id": "bird_synthea",
+   "title": "BIRD synthea",
+   "description": "BIRD's synthea training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_synthea_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_synthea_reader": "bird_synthea_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "synthea.all_prevalences": {
+     "item": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population_type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "occurrences": {
+      "type": "bigint"
+     },
+     "population_count": {
+      "type": "bigint"
+     },
+     "prevalence_rate": {
+      "type": "double precision"
+     },
+     "prevalence_percentage": {
+      "type": "double precision"
+     }
+    },
+    "synthea.allergies": {
+     "start": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stop": {
+      "type": "text",
+      "tag": "category"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.careplans": {
+     "id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "start": {
+      "type": "date"
+     },
+     "stop": {
+      "type": "date"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "double precision"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "reasoncode": {
+      "type": "bigint"
+     },
+     "reasondescription": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.claims": {
+     "id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "billableperiod": {
+      "type": "date"
+     },
+     "organization": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "diagnosis": {
+      "type": "text",
+      "tag": "category"
+     },
+     "total": {
+      "type": "bigint"
+     }
+    },
+    "synthea.conditions": {
+     "start": {
+      "type": "date"
+     },
+     "stop": {
+      "type": "date"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.encounters": {
+     "id": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "date"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "reasoncode": {
+      "type": "bigint"
+     },
+     "reasondescription": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.immunizations": {
+     "date": {
+      "type": "date"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.medications": {
+     "start": {
+      "type": "date"
+     },
+     "stop": {
+      "type": "date"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "reasoncode": {
+      "type": "bigint"
+     },
+     "reasondescription": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.observations": {
+     "date": {
+      "type": "date"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "value": {
+      "type": "double precision"
+     },
+     "units": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.patients": {
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthdate": {
+      "type": "date"
+     },
+     "deathdate": {
+      "type": "date"
+     },
+     "ssn": {
+      "type": "text",
+      "tag": "category"
+     },
+     "drivers": {
+      "type": "text",
+      "tag": "category"
+     },
+     "passport": {
+      "type": "text",
+      "tag": "category"
+     },
+     "prefix": {
+      "type": "text",
+      "tag": "category"
+     },
+     "first": {
+      "type": "text",
+      "tag": "category"
+     },
+     "last": {
+      "type": "text",
+      "tag": "category"
+     },
+     "suffix": {
+      "type": "text",
+      "tag": "category"
+     },
+     "maiden": {
+      "type": "text",
+      "tag": "category"
+     },
+     "marital": {
+      "type": "text",
+      "tag": "category"
+     },
+     "race": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ethnicity": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthplace": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "synthea.procedures": {
+     "date": {
+      "type": "date"
+     },
+     "patient": {
+      "type": "text",
+      "tag": "category"
+     },
+     "encounter": {
+      "type": "text",
+      "tag": "category"
+     },
+     "code": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "reasoncode": {
+      "type": "bigint"
+     },
+     "reasondescription": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "synthea.ossie.yaml"
+  },
+  {
+   "source_id": "bird_trains",
+   "title": "BIRD trains",
+   "description": "BIRD's trains training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_trains_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_trains_reader": "bird_trains_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "trains.cars": {
+     "id": {
+      "type": "bigint"
+     },
+     "train_id": {
+      "type": "bigint"
+     },
+     "position": {
+      "type": "bigint"
+     },
+     "shape": {
+      "type": "text",
+      "tag": "category"
+     },
+     "len": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sides": {
+      "type": "text",
+      "tag": "category"
+     },
+     "roof": {
+      "type": "text",
+      "tag": "category"
+     },
+     "wheels": {
+      "type": "bigint"
+     },
+     "load_shape": {
+      "type": "text",
+      "tag": "category"
+     },
+     "load_num": {
+      "type": "bigint"
+     }
+    },
+    "trains.trains": {
+     "id": {
+      "type": "bigint"
+     },
+     "direction": {
+      "type": "text",
+      "tag": "category"
+     }
+    }
+   },
+   "semantic_model": "trains.ossie.yaml"
+  },
+  {
+   "source_id": "bird_university",
+   "title": "BIRD university",
+   "description": "BIRD's university training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_university_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_university_reader": "bird_university_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "university.country": {
+     "id": {
+      "type": "bigint"
+     },
+     "country_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "university.ranking_criteria": {
+     "id": {
+      "type": "bigint"
+     },
+     "ranking_system_id": {
+      "type": "bigint"
+     },
+     "criteria_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "university.ranking_system": {
+     "id": {
+      "type": "bigint"
+     },
+     "system_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "university.university": {
+     "id": {
+      "type": "bigint"
+     },
+     "country_id": {
+      "type": "bigint"
+     },
+     "university_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "university.university_ranking_year": {
+     "university_id": {
+      "type": "bigint"
+     },
+     "ranking_criteria_id": {
+      "type": "bigint"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "score": {
+      "type": "bigint"
+     }
+    },
+    "university.university_year": {
+     "university_id": {
+      "type": "bigint"
+     },
+     "year": {
+      "type": "bigint"
+     },
+     "num_students": {
+      "type": "bigint"
+     },
+     "student_staff_ratio": {
+      "type": "double precision"
+     },
+     "pct_international_students": {
+      "type": "bigint"
+     },
+     "pct_female_students": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "university.ossie.yaml"
+  },
+  {
+   "source_id": "bird_video_games",
+   "title": "BIRD video_games",
+   "description": "BIRD's video_games training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_video_games_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_video_games_reader": "bird_video_games_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "video_games.game": {
+     "id": {
+      "type": "bigint"
+     },
+     "genre_id": {
+      "type": "bigint"
+     },
+     "game_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "video_games.game_platform": {
+     "id": {
+      "type": "bigint"
+     },
+     "game_publisher_id": {
+      "type": "bigint"
+     },
+     "platform_id": {
+      "type": "bigint"
+     },
+     "release_year": {
+      "type": "bigint"
+     }
+    },
+    "video_games.game_publisher": {
+     "id": {
+      "type": "bigint"
+     },
+     "game_id": {
+      "type": "bigint"
+     },
+     "publisher_id": {
+      "type": "bigint"
+     }
+    },
+    "video_games.genre": {
+     "id": {
+      "type": "bigint"
+     },
+     "genre_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "video_games.platform": {
+     "id": {
+      "type": "bigint"
+     },
+     "platform_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "video_games.publisher": {
+     "id": {
+      "type": "bigint"
+     },
+     "publisher_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "video_games.region": {
+     "id": {
+      "type": "bigint"
+     },
+     "region_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "video_games.region_sales": {
+     "region_id": {
+      "type": "bigint"
+     },
+     "game_platform_id": {
+      "type": "bigint"
+     },
+     "num_sales": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "video_games.ossie.yaml"
+  },
+  {
+   "source_id": "bird_world",
+   "title": "BIRD world",
+   "description": "BIRD's world training database, for EVAL-05.",
+   "roles": {
+    "reader": "bird_world_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_world_reader": "bird_world_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "world.city": {
+     "id": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "countrycode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "district": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population": {
+      "type": "bigint"
+     }
+    },
+    "world.country": {
+     "code": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "continent": {
+      "type": "text",
+      "tag": "category"
+     },
+     "region": {
+      "type": "text",
+      "tag": "category"
+     },
+     "surfacearea": {
+      "type": "double precision"
+     },
+     "indepyear": {
+      "type": "bigint"
+     },
+     "population": {
+      "type": "bigint"
+     },
+     "lifeexpectancy": {
+      "type": "double precision"
+     },
+     "gnp": {
+      "type": "double precision"
+     },
+     "gnpold": {
+      "type": "double precision"
+     },
+     "localname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "governmentform": {
+      "type": "text",
+      "tag": "category"
+     },
+     "headofstate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "capital": {
+      "type": "bigint"
+     },
+     "code2": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "world.countrylanguage": {
+     "countrycode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "language": {
+      "type": "text",
+      "tag": "category"
+     },
+     "isofficial": {
+      "type": "text",
+      "tag": "category"
+     },
+     "percentage": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "world.ossie.yaml"
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_mental_health_survey
+description: BIRD's mental_health_survey training database (CC BY-SA 4.0).
+datasets:
+- name: answer
+  source: mental_health_survey.answer
+  fields:
+  - name: answertext
+    expression:
+      sql: answertext
+    datatype: String
+  - name: surveyid
+    expression:
+      sql: surveyid
+    datatype: Integer
+  - name: userid
+    expression:
+      sql: userid
+    datatype: Integer
+  - name: questionid
+    expression:
+      sql: questionid
+    datatype: Integer
+- name: question
+  source: mental_health_survey.question
+  fields:
+  - name: questiontext
+    expression:
+      sql: questiontext
+    datatype: String
+  - name: questionid
+    expression:
+      sql: questionid
+    datatype: Integer
+- name: survey
+  source: mental_health_survey.survey
+  fields:
+  - name: surveyid
+    expression:
+      sql: surveyid
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms: []
+    formats: {}

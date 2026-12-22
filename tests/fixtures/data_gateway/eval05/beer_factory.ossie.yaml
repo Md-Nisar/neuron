@@ -1,0 +1,297 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_beer_factory
+description: BIRD's beer_factory training database (CC BY-SA 4.0).
+datasets:
+- name: customers
+  source: beer_factory.customers
+  fields:
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+  - name: first
+    expression:
+      sql: first
+    datatype: String
+  - name: last
+    expression:
+      sql: last
+    datatype: String
+  - name: streetaddress
+    expression:
+      sql: streetaddress
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zipcode
+    expression:
+      sql: zipcode
+    datatype: Integer
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: phonenumber
+    expression:
+      sql: phonenumber
+    datatype: String
+  - name: firstpurchasedate
+    expression:
+      sql: firstpurchasedate
+    datatype: Date
+  - name: subscribedtoemaillist
+    expression:
+      sql: subscribedtoemaillist
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+- name: geolocation
+  source: beer_factory.geolocation
+  fields:
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: Float
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: Float
+- name: location
+  source: beer_factory.location
+  fields:
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: locationname
+    expression:
+      sql: locationname
+    datatype: String
+  - name: streetaddress
+    expression:
+      sql: streetaddress
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zipcode
+    expression:
+      sql: zipcode
+    datatype: Integer
+- name: rootbeer
+  source: beer_factory.rootbeer
+  fields:
+  - name: rootbeerid
+    expression:
+      sql: rootbeerid
+    datatype: Integer
+  - name: brandid
+    expression:
+      sql: brandid
+    datatype: Integer
+  - name: containertype
+    expression:
+      sql: containertype
+    datatype: String
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: purchasedate
+    expression:
+      sql: purchasedate
+    datatype: Date
+- name: rootbeerbrand
+  source: beer_factory.rootbeerbrand
+  fields:
+  - name: brandid
+    expression:
+      sql: brandid
+    datatype: Integer
+  - name: brandname
+    expression:
+      sql: brandname
+    datatype: String
+  - name: firstbrewedyear
+    expression:
+      sql: firstbrewedyear
+    datatype: Integer
+  - name: breweryname
+    expression:
+      sql: breweryname
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: canesugar
+    expression:
+      sql: canesugar
+    datatype: String
+  - name: cornsyrup
+    expression:
+      sql: cornsyrup
+    datatype: String
+  - name: honey
+    expression:
+      sql: honey
+    datatype: String
+  - name: artificialsweetener
+    expression:
+      sql: artificialsweetener
+    datatype: String
+  - name: caffeinated
+    expression:
+      sql: caffeinated
+    datatype: String
+  - name: alcoholic
+    expression:
+      sql: alcoholic
+    datatype: String
+  - name: availableincans
+    expression:
+      sql: availableincans
+    datatype: String
+  - name: availableinbottles
+    expression:
+      sql: availableinbottles
+    datatype: String
+  - name: availableinkegs
+    expression:
+      sql: availableinkegs
+    datatype: String
+  - name: website
+    expression:
+      sql: website
+    datatype: String
+  - name: facebookpage
+    expression:
+      sql: facebookpage
+    datatype: String
+  - name: twitter
+    expression:
+      sql: twitter
+    datatype: String
+  - name: wholesalecost
+    expression:
+      sql: wholesalecost
+    datatype: Float
+  - name: currentretailprice
+    expression:
+      sql: currentretailprice
+    datatype: Float
+- name: rootbeerreview
+  source: beer_factory.rootbeerreview
+  fields:
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+  - name: brandid
+    expression:
+      sql: brandid
+    datatype: Integer
+  - name: starrating
+    expression:
+      sql: starrating
+    datatype: Integer
+  - name: reviewdate
+    expression:
+      sql: reviewdate
+    datatype: Date
+  - name: review
+    expression:
+      sql: review
+    datatype: String
+- name: transaction
+  source: beer_factory.transaction
+  fields:
+  - name: transactionid
+    expression:
+      sql: transactionid
+    datatype: Integer
+  - name: creditcardnumber
+    expression:
+      sql: creditcardnumber
+    datatype: Integer
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+  - name: transactiondate
+    expression:
+      sql: transactiondate
+    datatype: Date
+  - name: creditcardtype
+    expression:
+      sql: creditcardtype
+    datatype: String
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: rootbeerid
+    expression:
+      sql: rootbeerid
+    datatype: Integer
+  - name: purchaseprice
+    expression:
+      sql: purchaseprice
+    datatype: Float
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - customers.subscribedtoemaillist
+    - customers.gender
+    - rootbeerbrand.state
+    - rootbeerbrand.canesugar
+    - rootbeerbrand.cornsyrup
+    - rootbeerbrand.honey
+    - rootbeerbrand.artificialsweetener
+    - rootbeerbrand.caffeinated
+    - rootbeerbrand.availableincans
+    - rootbeerbrand.availableinbottles
+    - rootbeerbrand.availableinkegs
+    formats:
+      customers.subscribedtoemaillist: capital letters
+      customers.gender: 1 capital letter
+      rootbeerbrand.state: capital letters
+      rootbeerbrand.canesugar: capital letters
+      rootbeerbrand.cornsyrup: capital letters
+      rootbeerbrand.honey: capital letters
+      rootbeerbrand.artificialsweetener: capital letters
+      rootbeerbrand.caffeinated: capital letters
+      rootbeerbrand.availableincans: capital letters
+      rootbeerbrand.availableinbottles: capital letters
+      rootbeerbrand.availableinkegs: capital letters

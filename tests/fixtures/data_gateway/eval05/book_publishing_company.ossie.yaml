@@ -1,0 +1,339 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_book_publishing_company
+description: BIRD's book_publishing_company training database (CC BY-SA 4.0).
+datasets:
+- name: authors
+  source: book_publishing_company.authors
+  fields:
+  - name: au_id
+    expression:
+      sql: au_id
+    datatype: String
+  - name: au_lname
+    expression:
+      sql: au_lname
+    datatype: String
+  - name: au_fname
+    expression:
+      sql: au_fname
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zip
+    expression:
+      sql: zip
+    datatype: String
+  - name: contract
+    expression:
+      sql: contract
+    datatype: String
+- name: discounts
+  source: book_publishing_company.discounts
+  fields:
+  - name: discounttype
+    expression:
+      sql: discounttype
+    datatype: String
+  - name: stor_id
+    expression:
+      sql: stor_id
+    datatype: String
+  - name: lowqty
+    expression:
+      sql: lowqty
+    datatype: Integer
+  - name: highqty
+    expression:
+      sql: highqty
+    datatype: Integer
+  - name: discount
+    expression:
+      sql: discount
+    datatype: Float
+- name: employee
+  source: book_publishing_company.employee
+  fields:
+  - name: emp_id
+    expression:
+      sql: emp_id
+    datatype: String
+  - name: fname
+    expression:
+      sql: fname
+    datatype: String
+  - name: minit
+    expression:
+      sql: minit
+    datatype: String
+  - name: lname
+    expression:
+      sql: lname
+    datatype: String
+  - name: job_id
+    expression:
+      sql: job_id
+    datatype: Integer
+  - name: job_lvl
+    expression:
+      sql: job_lvl
+    datatype: Integer
+  - name: pub_id
+    expression:
+      sql: pub_id
+    datatype: String
+  - name: hire_date
+    expression:
+      sql: hire_date
+    datatype: DateTime
+- name: jobs
+  source: book_publishing_company.jobs
+  fields:
+  - name: job_id
+    expression:
+      sql: job_id
+    datatype: Integer
+  - name: job_desc
+    expression:
+      sql: job_desc
+    datatype: String
+  - name: min_lvl
+    expression:
+      sql: min_lvl
+    datatype: Integer
+  - name: max_lvl
+    expression:
+      sql: max_lvl
+    datatype: Integer
+- name: pub_info
+  source: book_publishing_company.pub_info
+  fields:
+  - name: pub_id
+    expression:
+      sql: pub_id
+    datatype: String
+  - name: logo
+    expression:
+      sql: logo
+    datatype: String
+  - name: pr_info
+    expression:
+      sql: pr_info
+    datatype: String
+- name: publishers
+  source: book_publishing_company.publishers
+  fields:
+  - name: pub_id
+    expression:
+      sql: pub_id
+    datatype: String
+  - name: pub_name
+    expression:
+      sql: pub_name
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+- name: roysched
+  source: book_publishing_company.roysched
+  fields:
+  - name: title_id
+    expression:
+      sql: title_id
+    datatype: String
+  - name: lorange
+    expression:
+      sql: lorange
+    datatype: Integer
+  - name: hirange
+    expression:
+      sql: hirange
+    datatype: Integer
+  - name: royalty
+    expression:
+      sql: royalty
+    datatype: Integer
+- name: sales
+  source: book_publishing_company.sales
+  fields:
+  - name: stor_id
+    expression:
+      sql: stor_id
+    datatype: String
+  - name: ord_num
+    expression:
+      sql: ord_num
+    datatype: String
+  - name: ord_date
+    expression:
+      sql: ord_date
+    datatype: DateTime
+  - name: qty
+    expression:
+      sql: qty
+    datatype: Integer
+  - name: payterms
+    expression:
+      sql: payterms
+    datatype: String
+  - name: title_id
+    expression:
+      sql: title_id
+    datatype: String
+- name: stores
+  source: book_publishing_company.stores
+  fields:
+  - name: stor_id
+    expression:
+      sql: stor_id
+    datatype: String
+  - name: stor_name
+    expression:
+      sql: stor_name
+    datatype: String
+  - name: stor_address
+    expression:
+      sql: stor_address
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: zip
+    expression:
+      sql: zip
+    datatype: String
+- name: titleauthor
+  source: book_publishing_company.titleauthor
+  fields:
+  - name: au_id
+    expression:
+      sql: au_id
+    datatype: String
+  - name: title_id
+    expression:
+      sql: title_id
+    datatype: String
+  - name: au_ord
+    expression:
+      sql: au_ord
+    datatype: Integer
+  - name: royaltyper
+    expression:
+      sql: royaltyper
+    datatype: Integer
+- name: titles
+  source: book_publishing_company.titles
+  fields:
+  - name: title_id
+    expression:
+      sql: title_id
+    datatype: String
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: pub_id
+    expression:
+      sql: pub_id
+    datatype: String
+  - name: price
+    expression:
+      sql: price
+    datatype: Float
+  - name: advance
+    expression:
+      sql: advance
+    datatype: Float
+  - name: royalty
+    expression:
+      sql: royalty
+    datatype: Integer
+  - name: ytd_sales
+    expression:
+      sql: ytd_sales
+    datatype: Integer
+  - name: notes
+    expression:
+      sql: notes
+    datatype: String
+  - name: pubdate
+    expression:
+      sql: pubdate
+    datatype: DateTime
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - authors.au_id
+    - authors.phone
+    - authors.state
+    - authors.zip
+    - employee.minit
+    - employee.pub_id
+    - pub_info.pub_id
+    - pub_info.pr_info
+    - publishers.pub_id
+    - publishers.state
+    - roysched.title_id
+    - sales.stor_id
+    - sales.title_id
+    - stores.stor_id
+    - stores.state
+    - stores.zip
+    - titleauthor.au_id
+    - titleauthor.title_id
+    - titles.title_id
+    - titles.pub_id
+    formats:
+      authors.au_id: 'a code: digits then - then digits then - then digits'
+      authors.phone: 'a code: digits then a space then digits then - then digits'
+      authors.state: 2 capital letters
+      authors.zip: 5 digits
+      employee.minit: 1 capital letter
+      employee.pub_id: 4 digits
+      pub_info.pub_id: 4 digits
+      pub_info.pr_info: a list in one text, commas between items
+      publishers.pub_id: 4 digits
+      publishers.state: 2 capital letters
+      roysched.title_id: 'a code: capitals then digits'
+      sales.stor_id: 4 digits
+      sales.title_id: 'a code: capitals then digits'
+      stores.stor_id: 4 digits
+      stores.state: 2 capital letters
+      stores.zip: 5 digits
+      titleauthor.au_id: 'a code: digits then - then digits then - then digits'
+      titleauthor.title_id: 'a code: capitals then digits'
+      titles.title_id: 'a code: capitals then digits'
+      titles.pub_id: 4 digits

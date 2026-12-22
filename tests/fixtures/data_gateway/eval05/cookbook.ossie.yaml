@@ -1,0 +1,180 @@
+# Written by scripts/build_eval05.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_cookbook
+description: BIRD's cookbook training database (CC BY-SA 4.0).
+datasets:
+- name: ingredient
+  source: cookbook.ingredient
+  fields:
+  - name: ingredient_id
+    expression:
+      sql: ingredient_id
+    datatype: Integer
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: plural
+    expression:
+      sql: plural
+    datatype: String
+- name: nutrition
+  source: cookbook.nutrition
+  fields:
+  - name: recipe_id
+    expression:
+      sql: recipe_id
+    datatype: Integer
+  - name: protein
+    expression:
+      sql: protein
+    datatype: Float
+  - name: carbo
+    expression:
+      sql: carbo
+    datatype: Float
+  - name: alcohol
+    expression:
+      sql: alcohol
+    datatype: Float
+  - name: total_fat
+    expression:
+      sql: total_fat
+    datatype: Float
+  - name: sat_fat
+    expression:
+      sql: sat_fat
+    datatype: Float
+  - name: cholestrl
+    expression:
+      sql: cholestrl
+    datatype: Float
+  - name: sodium
+    expression:
+      sql: sodium
+    datatype: Float
+  - name: iron
+    expression:
+      sql: iron
+    datatype: Float
+  - name: vitamin_c
+    expression:
+      sql: vitamin_c
+    datatype: Float
+  - name: vitamin_a
+    expression:
+      sql: vitamin_a
+    datatype: Float
+  - name: fiber
+    expression:
+      sql: fiber
+    datatype: Float
+  - name: pcnt_cal_carb
+    expression:
+      sql: pcnt_cal_carb
+    datatype: Float
+  - name: pcnt_cal_fat
+    expression:
+      sql: pcnt_cal_fat
+    datatype: Float
+  - name: pcnt_cal_prot
+    expression:
+      sql: pcnt_cal_prot
+    datatype: Float
+  - name: calories
+    expression:
+      sql: calories
+    datatype: Float
+- name: quantity
+  source: cookbook.quantity
+  fields:
+  - name: quantity_id
+    expression:
+      sql: quantity_id
+    datatype: Integer
+  - name: recipe_id
+    expression:
+      sql: recipe_id
+    datatype: Integer
+  - name: ingredient_id
+    expression:
+      sql: ingredient_id
+    datatype: Integer
+  - name: max_qty
+    expression:
+      sql: max_qty
+    datatype: Float
+  - name: min_qty
+    expression:
+      sql: min_qty
+    datatype: Float
+  - name: unit
+    expression:
+      sql: unit
+    datatype: String
+  - name: preparation
+    expression:
+      sql: preparation
+    datatype: String
+  - name: optional
+    expression:
+      sql: optional
+    datatype: String
+- name: recipe
+  source: cookbook.recipe
+  fields:
+  - name: recipe_id
+    expression:
+      sql: recipe_id
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: subtitle
+    expression:
+      sql: subtitle
+    datatype: String
+  - name: servings
+    expression:
+      sql: servings
+    datatype: Integer
+  - name: yield_unit
+    expression:
+      sql: yield_unit
+    datatype: String
+  - name: prep_min
+    expression:
+      sql: prep_min
+    datatype: Integer
+  - name: cook_min
+    expression:
+      sql: cook_min
+    datatype: Integer
+  - name: stnd_min
+    expression:
+      sql: stnd_min
+    datatype: Integer
+  - name: source
+    expression:
+      sql: source
+    datatype: String
+  - name: intro
+    expression:
+      sql: intro
+    datatype: String
+  - name: directions
+    expression:
+      sql: directions
+    datatype: String
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_terms:
+    - quantity.optional
+    formats:
+      quantity.optional: capital letters
