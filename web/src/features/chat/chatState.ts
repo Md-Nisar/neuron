@@ -35,6 +35,8 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  /** What the user pasted with this message: not their words (ADR 0020). */
+  pastedText: string | null;
   toolCalls: string[];
   skipped: SkippedTool[];
   /** The server's id for the run that wrote this reply (what a rating is filed under). */
@@ -67,7 +69,13 @@ export const initialChatState: ChatState = {
 };
 
 export type ChatAction =
-  | { type: "send"; userId: string; assistantId: string; text: string }
+  | {
+      type: "send";
+      userId: string;
+      assistantId: string;
+      text: string;
+      pastedText: string | null;
+    }
   | { type: "progress"; assistantId: string; run: RunState }
   | { type: "start_failed"; assistantId: string; failure: Failure }
   | { type: "stopped"; assistantId: string }
@@ -100,6 +108,7 @@ function newMessage(
     id,
     role,
     text,
+    pastedText: null,
     toolCalls: [],
     skipped: [],
     runId: null,
@@ -146,7 +155,10 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         running: true,
         messages: [
           ...state.messages,
-          newMessage(action.userId, "user", action.text, "done"),
+          {
+            ...newMessage(action.userId, "user", action.text, "done"),
+            pastedText: action.pastedText,
+          },
           newMessage(action.assistantId, "assistant", "", "streaming"),
         ],
       };
@@ -271,10 +283,10 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
 }
 
 /** The last user message, if the run after it failed or was stopped: what Retry would resend. */
-export function retryableText(state: ChatState): string | null {
+export function retryableTurn(state: ChatState): ChatMessage | null {
   if (state.running) return null;
   const last = state.messages.at(-1);
   const previous = state.messages.at(-2);
   if (last?.role !== "assistant" || previous?.role !== "user") return null;
-  return last.status === "failed" || last.status === "stopped" ? previous.text : null;
+  return last.status === "failed" || last.status === "stopped" ? previous : null;
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -142,8 +142,20 @@ describe("the chat has no accessibility violations", () => {
 
   it("with a draft over the limit", async () => {
     chat(vi.fn<typeof fetch>());
-    await say("x".repeat(12_001));
+    // Set, not pasted: a long paste becomes an item instead.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "x".repeat(12_001) } });
+    fireEvent.submit(screen.getByRole("textbox"));
     await screen.findByRole("alert");
+
+    expect(await accessibilityViolations()).toEqual([]);
+  });
+
+  it("with pasted text in the composer, opened", async () => {
+    chat(vi.fn<typeof fetch>());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("textbox"));
+    await user.paste("x".repeat(501));
+    await user.click(screen.getByRole("button", { name: /^Pasted text/ }));
 
     expect(await accessibilityViolations()).toEqual([]);
   });

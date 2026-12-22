@@ -12,6 +12,7 @@ type ToolStatus = (typeof STATUSES)[number];
 export interface HistoryMessage extends Grounding {
   role: "user" | "assistant";
   content: string;
+  pastedText: string | null;
   tools: { name: string; status: ToolStatus }[];
   runId: string | null;
 }
@@ -30,9 +31,12 @@ function parseMessage(value: unknown): HistoryMessage {
   const run = item["run_id"];
   if (run !== undefined && run !== null && (typeof run !== "string" || !SAFE_ID.test(run)))
     throw new TypeError("shape");
+  const pasted = item["pasted_text"] ?? null;
+  if (pasted !== null && typeof pasted !== "string") throw new TypeError("shape");
   return {
     role,
     content: str(item, "content"),
+    pastedText: pasted,
     ...parseGrounding(item),
     runId: run ?? null,
     tools: calls.map((call) => {
@@ -60,6 +64,7 @@ export function toChatMessages(history: HistoryMessage[], newId: () => string): 
       id: newId(),
       role: message.role,
       text: message.content,
+      pastedText: message.pastedText,
       toolCalls: message.tools.filter((tool) => tool.status === "completed").map((t) => t.name),
       skipped,
       runId: message.runId,
