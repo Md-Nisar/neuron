@@ -1,0 +1,125 @@
+# Written by scripts/build_eval04.py from BIRD Mini-Dev's schema and column
+# descriptions (CC BY-SA 4.0), examples left out.
+version: 0.3.0.dev0
+name: bird_debit_card_specializing
+description: BIRD Mini-Dev's debit_card_specializing database (CC BY-SA 4.0).
+datasets:
+- name: customers
+  source: debit_card_specializing.customers
+  fields:
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+    description: identification of the customer
+  - name: segment
+    expression:
+      sql: segment
+    datatype: String
+    description: client segment
+  - name: currency
+    expression:
+      sql: currency
+    datatype: String
+  primary_key:
+  - customerid
+- name: gasstations
+  source: debit_card_specializing.gasstations
+  fields:
+  - name: gasstationid
+    expression:
+      sql: gasstationid
+    datatype: Integer
+    description: Gas Station ID
+  - name: chainid
+    expression:
+      sql: chainid
+    datatype: Integer
+    description: Chain ID
+  - name: country
+    expression:
+      sql: country
+    datatype: String
+  - name: segment
+    expression:
+      sql: segment
+    datatype: String
+    description: chain segment
+  primary_key:
+  - gasstationid
+- name: products
+  source: debit_card_specializing.products
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+    description: Product ID
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  primary_key:
+  - productid
+- name: transactions_1k
+  source: debit_card_specializing.transactions_1k
+  fields:
+  - name: transactionid
+    expression:
+      sql: transactionid
+    datatype: Integer
+    description: Transaction ID
+  - name: date
+    expression:
+      sql: date
+    datatype: Date
+  - name: time
+    expression:
+      sql: time
+    datatype: String
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+    description: Customer ID
+  - name: cardid
+    expression:
+      sql: cardid
+    datatype: Integer
+    description: Card ID
+  - name: gasstationid
+    expression:
+      sql: gasstationid
+    datatype: Integer
+    description: Gas Station ID
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+    description: Product ID
+  - name: amount
+    expression:
+      sql: amount
+    datatype: Integer
+  - name: price
+    expression:
+      sql: price
+    datatype: Float
+  primary_key:
+  - transactionid
+- name: yearmonth
+  source: debit_card_specializing.yearmonth
+  fields:
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+    description: Customer ID
+  - name: date
+    expression:
+      sql: date
+    datatype: String
+  - name: consumption
+    expression:
+      sql: consumption
+    datatype: Float

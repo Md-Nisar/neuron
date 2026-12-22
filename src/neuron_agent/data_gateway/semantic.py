@@ -261,7 +261,7 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
     unknown = certified - set(terms)
     if unknown:
         raise InvalidModel(f"certified term not in the model: {_name(min(unknown))}")
-    for term_id, values in _listed(model, "stored_values", _is_stored).items():
+    for term_id, values in _listed(model, "stored_values", is_stored).items():
         field = fields_by_id.get(term_id)
         tag = catalog.tables[parts[field.dataset].table][field.column].tag if field else None
         if term_id not in certified or field is None or field.datatype != "String":
@@ -270,7 +270,7 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
             raise InvalidModel(f"stored values for {_name(term_id)}: not a category")
         terms[term_id] = replace(terms[term_id], values=values)
     for term_id, values in _listed(
-        model, "unknown_values", lambda v: v == "" or _is_stored(v) or _is_number(v)
+        model, "unknown_values", lambda v: v == "" or is_stored(v) or _is_number(v)
     ).items():
         field = fields_by_id.get(term_id)
         kind = _UNKNOWN_KINDS.get(field.datatype or "") if field else None
@@ -379,7 +379,8 @@ def _listed(model: dict[str, Any], key: str, valid: Callable[[object], bool]) ->
     return found
 
 
-def _is_stored(value: object) -> bool:
+def is_stored(value: object) -> bool:
+    """Short plain text, which an engine's prompt may quote."""
     return isinstance(value, str) and _STORED.fullmatch(value) is not None
 
 

@@ -71,6 +71,9 @@ class Context:
     terms: tuple[Term, ...]
     role: str
     today: date
+    # Every value the caller can see in each short category column, as (table, column, values):
+    # only for a source with `"egress": "sample_values"` (`valuecheck.short_columns`).
+    values: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
 
 class Engine(Protocol):
@@ -121,9 +124,10 @@ Reply with JSON only, one of:
 Question: {question}"""  # noqa: E501 - the reply shapes stay on one line each, as P0 tested them
 
 
-def schema_text(catalog: Catalog) -> str:
+def schema_text(catalog: Catalog, values: tuple[tuple[str, str, tuple[str, ...]], ...] = ()) -> str:
     """The tables and the columns an engine may use: only those the validator lets be read, and
     `pii` only when the source lets it be counted, marked so."""
+    stored = {(table, column): held for table, column, held in values}
     lines = []
     for table, columns in sorted(catalog.tables.items()):
         lines.append(f"TABLE {table}")
@@ -134,6 +138,9 @@ def schema_text(catalog: Catalog) -> str:
                 if catalog.pii is not PiiPolicy.MASK:
                     continue
                 lines.append(f"  {name} {column.type}  -- personal data: may only be counted")
+            elif held := stored.get((table, name)):
+                listed = json.dumps(list(held), ensure_ascii=False)
+                lines.append(f"  {name} {column.type}  -- every value stored: {listed}")
             else:
                 lines.append(f"  {name} {column.type}")
     return "\n".join(lines)
@@ -163,8 +170,9 @@ class Baseline:
 
     name = "baseline"
     # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21); 4: a term's unknown
-    # values (DG-02.24), so the prompt is as in 3 for a model that lists none.
-    version = "4"
+    # values (DG-02.24), so the prompt is as in 3 for a model that lists none;
+    # 5: short category columns' values, for a source that lets them out (DG-02.25).
+    version = "5"
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete
@@ -173,7 +181,7 @@ class Baseline:
         return PROMPT.format(
             today=context.today.isoformat(),
             role=context.role,
-            schema=schema_text(context.catalog),
+            schema=schema_text(context.catalog, context.values),
             terms=terms_text(context.terms),
             question=question,
         )

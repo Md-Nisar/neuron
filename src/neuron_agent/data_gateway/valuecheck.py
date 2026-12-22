@@ -28,11 +28,14 @@ from sqlglot import exp
 
 from neuron_agent.data_gateway.engine import NamedValue
 from neuron_agent.data_gateway.executor import Rows
+from neuron_agent.data_gateway.semantic import is_stored
 from neuron_agent.data_gateway.sources import ValueScope
 from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
 
 SCOPE_ROWS = 200
 LOOKUP_ROWS = 10  # an unscoped lookup only asks whether any visible row holds the value
+MAX_SHORT_VALUES = 30  # a column with more is not a short category, and none of it is shown
+MAX_SHORT_CHARS = 20_000  # every value shown, in every engine prompt
 MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
 _WORD = re.compile(r"[\w+#.-]+")
 
@@ -294,6 +297,36 @@ def _exact(run: Run, table: str, column: str, value: str) -> bool | None:
     )
     rows = run(query.sql(dialect=DIALECT), 1)
     return None if rows is None else bool(rows.rows)
+
+
+def short_columns(catalog: Catalog, run: Run) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+    """Each short category column's values, read through `run` (so under the caller's role), for
+    the engine's prompt (DG-02.25). A column is left out whole when it has too many values, or one
+    that is not short plain text: the prompt says it lists every value. Only `category` columns
+    are read, never `pii`, `free_text` or an untagged one."""
+    found: list[tuple[str, str, tuple[str, ...]]] = []
+    left = MAX_SHORT_CHARS
+    for table, columns in sorted(catalog.tables.items()):
+        schema, name = table.split(".", 1)
+        for column, spec in columns.items():
+            if spec.tag is not Tag.CATEGORY:
+                continue
+            query = (
+                exp.select(exp.column(column, quoted=True))
+                .distinct()
+                .from_(exp.table_(name, db=schema, quoted=True))
+                .where(exp.column(column, quoted=True).is_(exp.null()).not_())
+                .limit(MAX_SHORT_VALUES + 1)
+            )
+            rows = run(query.sql(dialect=DIALECT), MAX_SHORT_VALUES + 1)
+            values = [row[0] for row in rows.rows] if rows is not None else []
+            if not 0 < len(values) <= MAX_SHORT_VALUES or not all(is_stored(v) for v in values):
+                continue
+            left -= sum(len(v) for v in values)
+            if left < 0:
+                return tuple(found)
+            found.append((table, column, tuple(sorted(values))))
+    return tuple(found)
 
 
 # --- Every literal, for engines that see rows (C7; DG-03.03, #704) ------------------------------
