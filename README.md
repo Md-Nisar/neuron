@@ -441,7 +441,7 @@ uv run pytest tests/integration/test_live_openai_smoke.py -m integration -q
 - [ARCHITECTURE.md](ARCHITECTURE.md)
 - [DEVELOPMENT.md](DEVELOPMENT.md)
 - [OPERATIONS.md](OPERATIONS.md)
-- [SECURITY.md](SECURITY.md)
+- [SECURITY.md](SECURITY.md), and [security testing](docs/security/README.md): what runs, when, and the results
 - [EVALUATION.md](EVALUATION.md)
 - [AGENTS.md](AGENTS.md)
 - [Architecture decisions](docs/decisions/), including [ADR 0005: conversation state and streaming](docs/decisions/0005-conversation-state-and-streaming.md)

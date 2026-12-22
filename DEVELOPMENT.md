@@ -85,7 +85,7 @@ Throwaway experiments (proofs, prototypes, measurements) live on branches named 
 
 ## Changing Prompts
 
-Prompts live under `src/neuron_agent/prompts/`. Prompt changes should include eval cases for the intended behavior and security regression cases for injection resistance.
+Prompts live under `src/neuron_agent/prompts/`. Prompt changes should include eval cases for the intended behavior and security regression cases for injection resistance. A system prompt or chat model change also needs a garak scan, as does a release ([docs/security](docs/security/README.md)).
 
 ## Debugging
 

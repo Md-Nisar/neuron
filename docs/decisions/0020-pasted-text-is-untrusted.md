@@ -3,7 +3,7 @@
 ## Status
 
 Accepted (2026-12-22, owner approval). The owner asked for a design after a garak scan
-(`qa/garak/`) found that an instruction inside pasted text takes over the answer, accepted the
+(`docs/security/garak/`) found that an instruction inside pasted text takes over the answer, accepted the
 three answers at the end, and asked for the API part first. All five decisions are built.
 
 This ADR amends ADR 0009's amendment "approval after untrusted data".
