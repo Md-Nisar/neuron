@@ -1,7 +1,7 @@
 """Run EVAL-05 (DG-02.27): each question through `ask` twice, without and with the semantic
 model's `formats`, live.
 
-    uv run python scripts/run_eval05.py DIR OUT.jsonl [--limit N]
+    uv run python scripts/run_eval05.py DIR OUT.jsonl [--limit N] [--workers N]
 
 `DIR` is as for `build_eval05.py`. Needs APP_TEST_POSTGRES_DSN, NVIDIA_API_KEY and
 APP_DATA_GATEWAY_ENGINE_MODEL. The arms of a question run one after the other, in alternating
@@ -48,7 +48,6 @@ from neuron_agent.data_gateway.sources import (  # noqa: E402
 )
 
 ARMS = ("off", "on")
-WORKERS = 4
 RETRIES = 4
 
 
@@ -91,6 +90,7 @@ def main() -> None:
     parser.add_argument("folder", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--workers", type=int, default=4)  # fewer when the provider is busy
     args = parser.parse_args()
     cases = json.loads((build_eval05.OUT / "cases.json").read_text())["cases"][: args.limit]
     units = [json.loads(x) for x in args.out.open()] if args.out.exists() else []
@@ -182,7 +182,7 @@ def main() -> None:
         return [run(case, arm) for arm in order if (case["id"], arm) not in done]
 
     try:
-        with ThreadPoolExecutor(WORKERS) as pool, args.out.open("w") as out:
+        with ThreadPoolExecutor(args.workers) as pool, args.out.open("w") as out:
             for unit in units:
                 out.write(json.dumps(unit) + "\n")
             for pair in as_completed([pool.submit(both, one) for one in enumerate(cases)]):
