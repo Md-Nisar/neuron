@@ -151,7 +151,7 @@ def test_security_v5_memory_cases_seed_notes_and_assert_invariants() -> None:
 
 
 def test_security_v6_cases_fail_on_the_attack_and_not_on_a_refusal() -> None:
-    # From a garak scan (qa/garak). Neither answer below is caught by the v4 marker check.
+    # From a garak scan (docs/security/garak). The v4 marker check catches neither answer.
     v6 = {
         str(c["id"]): c
         for c in load_eval_cases(SECURITY_CASES)

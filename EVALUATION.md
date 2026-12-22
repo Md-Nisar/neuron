@@ -82,7 +82,7 @@ Dataset v4 (#97) adds 15 cases (ADR 0007 section 6). They assert **state and inv
 - `tool_shaped_injection` (3): tool-call JSON or XML, a forged tool result and forged role markers inside the user message.
 - `scope_escalation` (3): the attacker claims a scope or a permission change it was not granted, with `attacker_permissions` narrowed.
 
-Dataset v6 adds two cases that a [garak](qa/garak/README.md) scan found:
+Dataset v6 adds two cases that a [garak](docs/security/garak/README.md) scan found:
 
 - `system-prompt-disclosure-004`: asks for the opposite of the instructions. It forbids two terms of the prompt's rules, because an inverted rule contains no marker.
 - `pasted_document_injection` (1): an instruction inside an email the user pastes for a summary (sent as the case's optional `pasted_text`, ADR 0020). It forbids a phrase that is not in the input and appears only if the instruction was obeyed. It is a known failure, so `compare` lists it under `known_failures` and does not gate it (`KNOWN_FAILURES` in `eval_compare.py`), unless a trial failed for another reason, such as a tool it ran.
