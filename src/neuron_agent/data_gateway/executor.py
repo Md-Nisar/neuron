@@ -11,8 +11,9 @@ at most `max_rows + 1` rows, each refused in the database past `ROW_BYTES` (or a
 `max_bytes`), and a bounded number of bytes in all; `ROLLBACK`. Connections per source
 are bounded, and a stalled connection is cut by TCP timeouts. The database, not the model,
 decides what the role sees: row-level security is forced on every table (decision 5). The
-gateway checks that it is before a data role's first statement and at every readiness check,
-and runs nothing for a role that bypasses it or a source with a table that lacks it.
+gateway checks that it is before a data role's first statement, again once that check is
+`HARDENED_SECONDS` old, and at every readiness check, and runs nothing for a role that bypasses
+it or a source with a table that lacks it.
 
 A login's connection is kept for the next statement of the same login (DG-03), for up to
 `_IDLE_SECONDS`: after the `ROLLBACK`, `DISCARD ALL` returns it to a fresh session's state, so
@@ -62,6 +63,9 @@ _CONNECT_TIMEOUT = 5
 _WAIT_FOR_CONNECTION = 5.0
 _IDLE_SECONDS = 30.0  # a kept connection unused this long is closed instead of reused
 _READY_CACHE_SECONDS = 10.0
+# How long a data role found to meet decision 5 is trusted before its next statement checks
+# again: row security switched off at runtime stops statements within this, probes or not.
+HARDENED_SECONDS = 60.0
 
 
 class ExecutionFailed(Exception):
@@ -118,7 +122,8 @@ class Executor:
         self._ready: tuple[float, bool] | None = None
         self._ready_lock = threading.Lock()
         self._checking = False
-        self._hardened: set[str] = set()  # data roles found to meet decision 5
+        # Data roles found to meet decision 5, with when each was last found to.
+        self._hardened: dict[str, float] = {}
         # Kept connections per login, newest last, with the time each was put back.
         self._idle: dict[str, list[tuple[float, psycopg.Connection[tuple[Any, ...]]]]] = {}
         self._idle_lock = threading.Lock()
@@ -247,11 +252,13 @@ class Executor:
             ).format(sql.Identifier(role), sql.Literal(timeout)),
             prepare=False,
         )
-        if role not in self._hardened:
+        checked = self._hardened.get(role)
+        if checked is None or time.monotonic() - checked > HARDENED_SECONDS:
             if not self._is_hardened(conn):
+                self._hardened.pop(role, None)
                 log.error("data_gateway_source_not_hardened", source_id=self._source.source_id)
                 raise NotHardened
-            self._hardened.add(role)
+            self._hardened[role] = time.monotonic()
         # A server-side cursor: `DECLARE ... CURSOR FOR` takes exactly one query, and rows
         # stream. The statement runs as validated inside the row guard, so one FETCH, under one
         # statement timeout, holds at most `max_rows + 1` rows of at most `max_bytes` each.
@@ -313,7 +320,7 @@ class Executor:
                     conn.rollback()
                 if not hardened:
                     # Statements are refused again until a check finds it enforced.
-                    self._hardened.discard(role)
+                    self._hardened.pop(role, None)
                     log.error("data_gateway_source_not_hardened", source_id=self._source.source_id)
                     return False
         except psycopg.Error:

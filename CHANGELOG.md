@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: the data gateway now checks again, once its check is 60 s old (`HARDENED_SECONDS`), that a data role cannot bypass row security and that every table forces it. Before, a role found hardened was trusted until a readiness probe found a problem, so row security switched off at runtime went unnoticed while nothing probed.
+
 A message sent in the web app while another conversation was still opening went to the previous conversation and then disappeared from the screen. Sending, Retry and approval decisions now wait until the conversation is open, and the text stays in the message box.
 
 Security: `POST /v1/agent/invoke` and `/stream` take `pasted_text`, for text the user pasted that someone else wrote (ADR 0020). It is untrusted: a tool that sends data out then needs approval, as after a tool result, and `remember` does not take it as the user's own words. Before, an instruction inside a pasted email could have a connected MCP tool send data out unasked. Text pasted into `message` is still taken as the user's. In the web app, a paste over 500 characters or 5 lines becomes a "Pasted text" item above the message box and is sent in the new field; it can be opened, removed or moved into the message.
