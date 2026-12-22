@@ -250,8 +250,8 @@ export function ChatView({
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<DraftProblem | null>(null);
   // Each long paste is an item of its own, so moving one into the message moves only that one.
-  const [pastes, setPastes] = useState<string[]>([]);
-  const pasted = pastes.length === 0 ? null : pastes.join("\n\n");
+  const [pastes, setPastes] = useState<{ id: string; text: string }[]>([]);
+  const pasted = pastes.length === 0 ? null : pastes.map((paste) => paste.text).join("\n\n");
   const count = characterCount(draft.trim() + (pasted ?? ""));
   const blocked = chat.running || draft.trim() === "";
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -326,7 +326,7 @@ export function ChatView({
     event.preventDefault();
     const { selectionStart, selectionEnd } = event.currentTarget;
     setDraft(draft.slice(0, selectionStart) + draft.slice(selectionEnd)); // a paste replaces it
-    setPastes([...pastes, text.trim()]);
+    setPastes([...pastes, { id: crypto.randomUUID(), text: text.trim() }]);
     setProblem(null);
   }
 
@@ -418,15 +418,15 @@ export function ChatView({
           >
             {pastes.length > 0 && (
               <div className="space-y-2 px-3 pt-3">
-                {pastes.map((text, index) => {
+                {pastes.map(({ id, text }) => {
                   const drop = () => {
-                    setPastes(pastes.filter((_, other) => other !== index));
+                    setPastes(pastes.filter((other) => other.id !== id));
                     setProblem(null);
                     composer.current?.focus();
                   };
                   return (
                     <PastedText
-                      key={index}
+                      key={id}
                       text={text}
                       onRemove={drop}
                       onMoveToMessage={() => {

@@ -452,7 +452,7 @@ describe("hostile content", () => {
 describe("pasted text", () => {
   const EMAIL = `Dear team,\n${"The office moves in March. ".repeat(30)}`.trim();
   const item = () => screen.getByRole("button", { name: /^Pasted text/ });
-  const nth = (name: string, index: number) => {
+  const nth = (name: string | RegExp, index: number) => {
     const button = screen.getAllByRole("button", { name })[index];
     if (button === undefined) throw new Error("no such button");
     return button;
@@ -522,6 +522,15 @@ describe("pasted text", () => {
       message: `Compare\n\n${"b".repeat(600)}`,
       pasted_text: "a".repeat(600),
     });
+  });
+
+  it("does not open the next paste when an opened one is removed", async () => {
+    const { paste, user } = setup();
+    await paste("a".repeat(600));
+    await paste("b".repeat(600));
+    await user.click(nth(/^Pasted text/, 0));
+    await user.click(nth("Remove pasted text", 0));
+    expect(item()).toHaveAttribute("aria-expanded", "false");
   });
 
   it("replaces the selected text, like any paste", async () => {
