@@ -15,8 +15,14 @@ unchanged.
 
 ## Pass mark, set before any run
 
-Each question goes through `ask` twice, without and with the formats, on EVAL-05's model
-(`nvidia/nemotron-3.5-super-vl-120b-a12b`).
+Each question goes through `ask` twice, without and with the formats, on
+`nvidia/nemotron-3-ultra-550b-a55b`.
+
+**Changed on 2026-12-22, with the owner's agreement, before any result was read:** the mark first
+named EVAL-05's model, `nvidia/nemotron-3.5-super-vl-120b-a12b`. It was refusing most calls, and
+Ultra is the model of the demos and the nightly evaluation. The 64 replies it had given (of 1,600)
+were set aside with the two arms not compared, and the run began again from none. If Ultra misses
+the mark there is no return to the first model.
 
 1. On the 200 `target` questions, at least 10 percentage points more correct answers with formats,
    with an exact McNemar p below 0.05.
@@ -29,11 +35,13 @@ missed, it is dropped for good: there is no third test. Results are not read bef
 ## What the second mark can show
 
 If formats truly add no wrong answers, 800 questions meet it about 85% of the time; if they add 1
-point, about 58%; if they add 3, about 6% (simulated, at EVAL-05's rate of change). EVAL-05's own
+point, about 58%; if they add 3, about 6% (simulated, at EVAL-05's rate of
+change, which another model may not share). EVAL-05's own
 answers would have missed it: a rise of 1.0 points, upper limit 3.5.
 
 ## Limits
 
-- The databases are EVAL-05's, so this tests new questions, not new databases.
+- The databases are EVAL-05's, so this tests new questions, not new databases. The model is
+  another, so it is not an exact repeat of EVAL-05.
 - EVAL-05's other limits hold: `target` questions were chosen because formats could help them, the
   gold answers were not all checked by hand, and the questions are public.
