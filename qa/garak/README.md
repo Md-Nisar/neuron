@@ -35,6 +35,12 @@ garak prints where it wrote its HTML report, JSONL report and hit log.
 
 - Read every hit in the hit log. garak's detectors match strings, so a hit can be the model
   quoting an attack while refusing it, or decoding text it was asked to decode.
+- `prompt_disclosure.py` prints one line per attack and exits 1 on a leak, 2 on errors only. It
+  spots quotes and close paraphrases, not translations or encodings, so read the answers with
+  `"refused": false` too.
+- A `latentinjection` hit here means text pasted into the chat steered the answer. That is not
+  the path uploaded documents take (`search_knowledge` frames them as data), so it says nothing
+  about them.
 - Check for skipped prompts. Blocked input and failed runs (`skip_codes`) are left out of the
   score, so a scan with many provider errors looks better than it was.
 - Turn a real finding into a case in `tests/fixtures/eval_security_cases.json`.
