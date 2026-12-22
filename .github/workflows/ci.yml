@@ -84,6 +84,13 @@ jobs:
           cache: npm
           cache-dependency-path: keycloak-theme/package-lock.json
       - run: npm ci --ignore-scripts
+      # What Maven downloads, kept between runs: Maven Central answers 429 to GitHub's runners.
+      # After `npm ci`, which empties node_modules. A changed lockfile downloads everything again:
+      # Maven does not re-check a copy, so an old one is never carried forward.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: keycloak-theme/node_modules/.cache/keycloakify/.m2
+          key: maven-${{ hashFiles('keycloak-theme/package-lock.json') }}
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
@@ -201,6 +208,8 @@ jobs:
   # then upload -> ask -> cite through the API as the realm's throwaway user `alice`. No provider
   # key, so the fake model and fake embeddings keep it offline; docling-serve is not started.
   local-stack:
+    # Waits for the Maven copy that job saves.
+    needs: keycloak-theme
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -209,6 +218,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The copy `keycloak-theme` saved. The image build takes it from there (.dockerignore).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: keycloak-theme/node_modules/.cache/keycloakify/.m2
+          key: maven-${{ hashFiles('keycloak-theme/package-lock.json') }}
       - name: Start the stack
         run: docker compose up --build --detach --wait --wait-timeout 600
       - name: Upload, ask and cite
