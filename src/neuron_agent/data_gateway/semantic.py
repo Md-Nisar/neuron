@@ -285,6 +285,9 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
         tag = catalog.tables[parts[field.dataset].table][field.column].tag
         if field.datatype == "String" and tag is not Tag.CATEGORY:
             raise InvalidModel(f"certified text field {_name(term_id)} is not a category")
+    listed = (v for term in terms.values() for v in (*term.values, *term.unknown))
+    if sum(len(str(v)) for v in listed) > MAX_STORED_CHARS:
+        raise InvalidModel("stored and unknown values: too long in all")
     relationships = tuple(
         Relationship(
             r["from"], r["to"], tuple(zip(r["from_columns"], r["to_columns"], strict=True))
@@ -373,8 +376,6 @@ def _listed(model: dict[str, Any], key: str, valid: Callable[[object], bool]) ->
         ):
             raise InvalidModel(f"{key} for {_name(str(term_id))}: not short plain values")
         found[term_id] = tuple(values)
-    if sum(len(str(v)) for values in found.values() for v in values) > MAX_STORED_CHARS:
-        raise InvalidModel(f"{key}: too long in all")
     return found
 
 

@@ -11,9 +11,9 @@ survive. Its SQL goes through the validator like any model-written SQL.
 
 The baseline engine is P0's arm B, with its values named in the same call (T4, D26): one prompt,
 temperature 0. By default it sends the model only the schema and certified terms (decision 8):
-no rows, and no `pii` or `free_text` column. A certified category term's stored values, where
-the data owner lists them in the semantic model (DG-02.16), go to every caller's prompt; read
-from the model file, never from the database.
+no rows, and no `pii` or `free_text` column. A certified term's stored values and the values that
+mean "not known", where the data owner lists them in the semantic model (DG-02.16, DG-02.24), go
+to every caller's prompt; read from the model file, never from the database.
 """
 
 from __future__ import annotations

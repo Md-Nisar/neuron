@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-A semantic model can say which stored values mean "not known" (`unknown_values`: 0, `'-'`, `'No Colour'`), and the data gateway's engine then reads them as NULL (DG-02.24). No measured rate yet.
+A semantic model can say which stored values mean "not known" (`unknown_values`: 0, `'-'`, `'No Colour'`), and the data gateway's baseline engine then reads them as NULL (DG-02.24). No measured rate yet.
 
 The data gateway's `query_metric` takes a threshold on the metric (`measure_filter`, DG-02.23), so "which companies had more than 20 late responses?" returns every such company with a certified answer. Before, the agent had to read a ranked list of at most 50 groups. Upgrade the gateway before the agent: an older gateway refuses the new field.
 
