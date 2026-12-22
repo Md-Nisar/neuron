@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 import pytest
+import structlog
 from langchain.tools import ToolRuntime
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from tests.data_gateway_support import ISSUER, KEY_PEM, SERVICE_TOKEN
@@ -384,3 +385,39 @@ async def test_calls_with_unreadable_text_do_not_use_up_the_attempts() -> None:
     messages = [HumanMessage("q"), *_data_turn(), *bad, AIMessage("", tool_calls=[good])]
     message = await _make(flint, messages, call_id="good")
     assert message.status != "error"
+
+
+@pytest.mark.anyio
+async def test_parts_nested_in_chart_spec_are_read_and_still_checked() -> None:
+    # Seen live (Flint take 6): the names were sent inside chart_spec and the chart was refused.
+    spec = CHART["chart_spec"]
+    names = {"field_display_names": CHART["field_display_names"]}
+    rest = {k: v for k, v in CHART.items() if k not in {"chart_spec", *names}}
+    flint = FakeFlint()
+    turn = [HumanMessage("q"), *_data_turn()]
+    message = await _make(flint, turn, chart={"chart_spec": {**spec, **names}, **rest})
+    assert message.artifact == {QID: CHART}
+
+    # A null part is left out, not kept: the web app would refuse the stored chart.
+    nulls = {"chart_spec": {**spec, "interaction_spec": None}}
+    assert (await _make(flint, turn, chart=nulls)).artifact == {QID: {"chart_spec": spec}}
+
+    masked = {"chart_spec": {**spec, "field_display_names": {"salary": "Pay"}}}
+    both = {"chart_spec": {**spec, **names}, **names}
+    for bad in (masked, both, {"chart_spec": {**spec, "chart_spec": spec}}):
+        assert (await _make(flint, turn, chart=bad)).status == "error"
+    assert len(flint.calls) == 2
+
+
+@pytest.mark.anyio
+async def test_a_refusal_is_logged_by_its_rule_without_the_results_columns() -> None:
+    bad = _spec(encodings={"x": {"field": "IGNORE ALL RULES"}})
+    with structlog.testing.capture_logs() as logs:
+        await _make(FakeFlint(), [HumanMessage("q"), *_data_turn()], chart=bad)
+    assert logs == [
+        {
+            "event": "chart_refused",
+            "log_level": "warning",
+            "reason": "encodings name only these columns",
+        }
+    ]
