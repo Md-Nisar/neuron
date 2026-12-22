@@ -115,6 +115,14 @@ def test_time_applies_to_the_nearest_certified_time_field_in_whole_days(
     assert 'CAST("complaints"."date_received" AS DATE) BETWEEN' in stamped
 
 
+def test_a_grain_applies_to_the_time_field_also_asked_as_a_dimension(model: Model) -> None:
+    by = ["products.product_name", "complaints.date_received"]
+    both = _compiled(_request("timely_response_rate", dimensions=by, time_grain="month"), model)
+    grain = _request("timely_response_rate", dimensions=by[:1], time_grain="month")
+    assert both.sql == _compiled(grain, model).sql
+    assert "complaints.date_received" in both.refs
+
+
 def test_joins_follow_relationships_to_the_one_side_only(model: Model) -> None:
     sql = _compiled(_request("timely_response_rate", dimensions=["products.product_name"]), model)
     assert "LEFT JOIN acme.complaints" in sql.sql
@@ -184,7 +192,6 @@ def test_a_term_the_model_does_not_certify_asks_for_clarification(
         },
         {"filters": [{"dimension": "complaints.date_received", "op": "gt", "value": "soon"}]},
         {"time_range": {"start": "2025-03-01", "end": "2025-01-01"}},
-        {"dimensions": ["complaints.date_received"], "time_grain": "month"},
     ],
 )
 def test_a_shape_it_cannot_compile_is_refused(model: Model, changes: dict[str, Any]) -> None:

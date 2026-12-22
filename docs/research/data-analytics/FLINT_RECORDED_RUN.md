@@ -95,6 +95,43 @@ reply; one `ask` call asked to clarify a term and the agent went on. Both charts
 term names (`department_name`, `voluntary_leaver_count`, `average_engagement`), so the new
 column names were not needed in this take.
 
+## Takes 5 to 8: trends and comparisons
+
+Run on 2026-12-21 and 22 with new questions, frozen (SHA-256) before take 5, same model and
+headers. The expected figures came from the database. Fixes were made between takes, so these show
+what was found and that each fix works; they are not a measured rate.
+
+| # | Question | Take 5 | Take 6 | Take 7 |
+| --- | --- | --- | --- | --- |
+| Q4 | How did the number of leavers change month by month in 2026? Show it as a chart. | Not answered | Flint bar chart | Flint line chart |
+| Q5 | Compare voluntary and involuntary leavers in each department in one chart. | Flint grouped bar | Flint grouped bar | No chart, table only |
+| Q6 | Chart the lowest and highest engagement score in each department. | Not valid (note 1) | No chart, table only | Range area chart, a poor fit |
+| Q7 | Show current headcount by office, split by work pattern, as a chart. | Flint grouped bar | Flint grouped bar | Flint grouped bar |
+| Q8 | Show the monthly trend of leavers in 2026 as a line chart. | Not asked | Not asked | Rule chart (line) |
+
+Every figure answered matched the database. No CSP report in any take.
+
+1. **Take 5's Q6 is not a result.** Source files were edited during the take, and the development
+   API restarts when they change.
+2. **"By month" was refused.** The model asked `query_metric` for the date field and a monthly
+   grain together, and the compiler refused the pair. The grain now applies to that field.
+3. **Months had no name.** `date_trunc('month', exit_date)` came back as `column_0`. A date's
+   part is now named from a closed list of units: `month_exit_date`.
+4. **Column names from the fix after take 3 were used by the model** for the first time in take 6
+   (`name`, for `d.name AS department`). An axis titled "name" is readable but vague.
+5. **Charts were refused for their shape, with no reason logged.** The model put
+   `field_display_names` inside `chart_spec`. Such parts are now read from there and checked as
+   before, and a refusal logs `chart_refused` with the rule.
+6. **Two figures in two columns.** Flint draws one number column, so Q6 (and Q5, when the engine
+   returned two columns) cannot be charted from that result. While this was diagnosed, one chart
+   titled "Lowest and Highest" showed only the lowest. The tool's description now says to query
+   such figures as rows, and never to chart only part of what was asked.
+
+**Take 8** ran Q5 and Q6 twice each on the final wording. Q5 drew a Flint grouped bar chart both
+times, from rows. Q6 gave the right figures with a table and no chart both times: the engine
+returns the lowest and the highest as two columns. Charting such a result needs Neuron to turn
+columns into rows for the chart, which is not built.
+
 ## Is `chart_guide` needed?
 
 No, on this evidence. Once the arguments were flat the model wrote correct charts from the
@@ -108,8 +145,5 @@ sample: revisit if a broader run shows wrong chart types or fields.
   `NaN` and `Infinity` are refused, calls whose JSON text cannot be read no longer use up an
   attempt, and invalid arguments get fixed error text instead of pydantic's. Unit tests cover
   each.
-
-- Other models, other sources, and chart types beyond bar charts.
+- Other models, other sources, and chart types beyond bar, grouped bar and line charts.
 - Click-highlight was not exercised in the recorded run; the Playwright test in step 4 covers it.
-- The column name fix (point 3) was checked on the recorded statements and in tests, not in a
-  new run with the model.

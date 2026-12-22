@@ -112,8 +112,9 @@ def _compile(request: QueryMetricRequest, model: Model) -> Compiled:
     if request.time_grain is not None or request.time_range is not None:
         time = field(_time_field(model, paths))
     if time is not None and request.time_grain is not None:
-        if time in dimensions:  # by itself and truncated, it would be named twice
-            raise _invalid()
+        # "By month" is often asked as the date field and a grain: the grain says how to group it.
+        if time in dimensions:
+            del grouped[dimensions.index(time)]
         truncated = exp.func("DATE_TRUNC", exp.Literal.string(request.time_grain), _day(time))
         grouped.append(exp.alias_(_as_date(truncated), time.name, quoted=True))
     names = [g.alias for g in grouped] + [metric.name]

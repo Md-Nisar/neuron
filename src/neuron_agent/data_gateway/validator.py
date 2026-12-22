@@ -323,6 +323,8 @@ _AGGREGATES: dict[type[exp.Expr], str] = {
     exp.Min: "min",
     exp.Max: "max",
 }
+# A closed set: the unit is the engine's text, so no other one becomes part of a name.
+_DATE_UNITS = frozenset({"year", "quarter", "month", "week", "day", "hour"})
 _LABEL = re.compile(r"[a-z][a-z0-9_]{0,62}")
 _MAX_DEPTH = 8
 
@@ -330,7 +332,8 @@ _MAX_DEPTH = 8
 def labels(tree: exp.Query) -> tuple[str | None, ...]:
     """A name for each output column of a qualified statement, from what it reads, never from
     an alias: `d.name AS department` is `name`, `COUNT(x.employee_id) AS resignations` is
-    `count_employee_id`, `COUNT(*)` is `count`. A column read through a CTE or subquery is
+    `count_employee_id`, `COUNT(*)` is `count`, and a date truncated to a month, or its month
+    extracted, is `month_exit_date`. A column read through a CTE or subquery is
     followed to its base column. Anything else, or a name that is not a plain lower-case
     identifier, is None. Empty when the statement is not one `SELECT`."""
     try:
@@ -363,6 +366,12 @@ def _label(node: exp.Expr, scope: Scope, depth: int) -> str | None:
         elif argument is not None:
             inner_name = _label(argument, scope, depth + 1)
             name = f"{_AGGREGATES[type(node)]}_{inner_name}" if inner_name else None
+    elif isinstance(node, (exp.DateTrunc, exp.TimestampTrunc, exp.Extract)):
+        extract = isinstance(node, exp.Extract)
+        unit_node = node.this if extract else node.args.get("unit")
+        unit = unit_node.name.lower() if isinstance(unit_node, exp.Expr) else ""
+        inner_name = _label(node.expression if extract else node.this, scope, depth + 1)
+        name = f"{unit}_{inner_name}" if inner_name and unit in _DATE_UNITS else None
     return name if name is not None and _LABEL.fullmatch(name) else None
 
 

@@ -198,6 +198,17 @@ def _named(sql: str, columns: list[str]) -> list[str]:
             "GROUP BY region_id) SELECT area AS where_, n AS how_many FROM t",
             ["region_id", "count"],
         ),
+        # A date's month, truncated or extracted; a unit outside the closed set names nothing.
+        (
+            "SELECT date_trunc('month', date_received)::date AS m, COUNT(*) AS n "
+            "FROM acme.complaints GROUP BY 1",
+            ["month_date_received", "count"],
+        ),
+        (
+            "SELECT EXTRACT(YEAR FROM date_received) AS y, date_part('epoch', date_received) AS e "
+            "FROM acme.complaints",
+            ["year_date_received", "column_1"],
+        ),
         # An expression that is not one column or one aggregate of one keeps `column_<n>`.
         (
             "SELECT region_id AS r, COUNT(*) + 1 AS total_plus_one "

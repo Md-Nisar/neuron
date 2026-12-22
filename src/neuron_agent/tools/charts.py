@@ -266,6 +266,16 @@ def _object(value: object) -> object:
         raise ValueError("send an object, not text") from exc
 
 
+def _lifted(chart: dict[str, Any]) -> dict[str, Any]:
+    """`chart` with its other parts moved out of `chart_spec`, where some models nest them. A
+    part sent in both places stays in both, and `refusal` then names the rule. A nested null is
+    dropped, as an argument left out is."""
+    nested = {k: v for k, v in chart["chart_spec"].items() if k in _CHART_KEYS and k not in chart}
+    spec = {k: v for k, v in chart["chart_spec"].items() if k not in nested}
+    given = {k: v for k, v in nested.items() if v is not None}
+    return {**chart, **given, "chart_spec": spec}
+
+
 def _reached(chart_spec: object) -> bool:
     """Whether a call's `chart_spec` passed argument validation, so the call reached the tool."""
     try:
@@ -299,6 +309,9 @@ def chart_specs(client: FlintClient) -> list[ToolSpec]:
         Common types: Bar Chart, Line Chart, Area Chart, Scatter Plot, Pie Chart, Heatmap,
         Histogram, Grouped Bar Chart, Stacked Bar Chart. Encode only the result's columns, by
         the names the data tool returned; field_display_names maps them to readable names.
+        A chart shows one number column. To compare two figures side by side, query them as rows
+        (one row per department and kind, with one number) and set `color` and `group` to the
+        kind. Never chart only part of what the user asked to see: answer without one instead.
         Optional: semantic_types, theme_spec (a preset id)."""
         parts = {
             "chart_spec": chart_spec,
@@ -307,7 +320,7 @@ def chart_specs(client: FlintClient) -> list[ToolSpec]:
             "semantic_types": semantic_types,
             "theme_spec": theme_spec,
         }
-        chart = {key: value for key, value in parts.items() if value is not None}
+        chart = _lifted({key: value for key, value in parts.items() if value is not None})
         messages = _run_messages(runtime)
         result = returned(messages).get(query_id, {}).get("result")
         if not isinstance(result, dict) or not result.get("rows"):
@@ -319,6 +332,8 @@ def chart_specs(client: FlintClient) -> list[ToolSpec]:
         if len(columns) != len(names):
             raise ToolException("Error: that result repeats a column name, so it cannot chart.")
         if reason := refusal(chart, columns):
+            # The fixed part only: what may follow a colon lists the result's columns.
+            logger.warning("chart_refused", reason=reason.partition(":")[0])
             raise ToolException(f"Error: {reason}.")
         # Masked columns cannot be encoded, so they are not sent.
         rows = [
