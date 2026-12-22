@@ -253,7 +253,9 @@ export function ChatView({
   const [pastes, setPastes] = useState<{ id: string; text: string }[]>([]);
   const pasted = pastes.length === 0 ? null : pastes.map((paste) => paste.text).join("\n\n");
   const count = characterCount(draft.trim() + (pasted ?? ""));
-  const blocked = chat.running || draft.trim() === "";
+  // An opening conversation replaces what is shown when it arrives, a new turn included.
+  const busy = chat.running || chat.opening;
+  const blocked = busy || draft.trim() === "";
   const composer = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -304,7 +306,7 @@ export function ChatView({
   async function submit(): Promise<void> {
     const found = checkDraft(draft, maxChars, pasted).problem;
     setProblem(found);
-    if (found !== null || chat.running) return;
+    if (found !== null || busy) return;
     setDraft("");
     setPastes([]);
     following.current = true;

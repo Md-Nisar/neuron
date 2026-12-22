@@ -109,7 +109,7 @@ export function useChat(deps: ChatDeps) {
    */
   async function decide(messageId: string, decision: Decision): Promise<void> {
     const approval = state.messages.find((message) => message.id === messageId)?.approval;
-    if (approval?.state !== "pending" || state.running) return;
+    if (approval?.state !== "pending" || state.running || openingNow.current) return;
     const { approval_id: approvalId, allowed_decisions: allowed } = approval.payload.approval;
     // The ref is checked synchronously, so a double-click cannot start two decisions.
     if (!allowed.includes(decision) || deciding.current.has(approvalId)) return;
@@ -226,7 +226,7 @@ export function useChat(deps: ChatDeps) {
 
   /** Validate and send. Returns what is wrong with the draft, or null if it was sent. */
   async function send(raw: string, pastedText: string | null = null): Promise<DraftProblem | null> {
-    if (state.running) return null;
+    if (state.running || openingNow.current) return null;
     const { text, problem } = checkDraft(raw, deps.maxChars, pastedText);
     if (problem !== null) return problem;
     await run(text, pastedText);
@@ -247,14 +247,14 @@ export function useChat(deps: ChatDeps) {
     running: state.running,
     knowledgeBaseIds,
     setKnowledgeBaseIds,
-    canRetry: retryTurn !== null,
+    canRetry: retryTurn !== null && !opening,
     send,
     decide,
     stop: () => {
       abort.current?.abort();
     },
     retry: async () => {
-      if (retryTurn === null) return;
+      if (retryTurn === null || openingNow.current) return;
       dispatch({ type: "drop_last_turn" });
       await run(retryTurn.text, retryTurn.pastedText);
     },
