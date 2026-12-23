@@ -81,4 +81,8 @@ def test_the_summary_pairs_the_arms_and_leaves_out_a_failed_call_from_both() -> 
         "gained": 6,
         "lost": 1,
         "mcnemar_exact_p": 0.125,
+        "became_wrong": 1,
+        "stopped_being_wrong": 6,
+        "wrong_rise_points": -62.5,
+        "wrong_rise_upper_95_points": -22.02,
     }
