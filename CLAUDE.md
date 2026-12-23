@@ -73,6 +73,8 @@ The model is never trusted as a security boundary — enforcement lives in code 
 
 Use the project skills instead of re-deriving the checklist: `add-tool` for a new tool under `src/neuron_agent/tools/`, `add-graph-node` for changes to the `StateGraph`/`MainGraphState`. Both sequence the requirements already defined in `DEVELOPMENT.md`, `AGENTS.md`, and `SECURITY.md` (input contract, authorization wiring, timeout/failure tests, doc/ADR updates) so steps don't get skipped.
 
+To run a garak scan, use the `nvidia-garak-scan` skill (`docs/security/garak/README.md`).
+
 Framework upgrades (LangChain/LangGraph major/minor bumps): re-check upstream docs, update `uv.lock`, run all quality gates, and add regression tests for graph state and structured-output behavior before merging (`AGENTS.md`).
 
 ## Project stage

@@ -34,6 +34,8 @@ garak cannot test what Neuron's tools do, who can see whose data, or uploaded do
 Needs `NVIDIA_API_KEY` or another real model: the fake local model's answers mean nothing. The first
 scan took 23 minutes, and one with 16 more probes about an hour.
 
+In Claude Code, `/nvidia-garak-scan` follows these steps for you.
+
 ```bash
 # 1. garak, outside the repository
 uv venv --python 3.13 ~/garak-venv
