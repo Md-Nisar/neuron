@@ -73,7 +73,9 @@ may be more common with the field; 40 runs cannot tell. Measure both on the nigh
 ## What this does not fix
 
 - The answer itself can still be steered, for example to show a phishing link. No layout tested
-  prevents it.
+  prevents it. The web app therefore puts a warning under the answer to a paste (added
+  2026-12-23). Later answers in the conversation carry none, though the paste is still in the
+  model's history.
 - Text sent in `message` is still taken as the user's: an API client that does not use the field,
   a paste under the web app's size limit, text dropped into the box, text a phone keyboard
   inserts from its clipboard without a paste event, or a user who turns the item back into text,

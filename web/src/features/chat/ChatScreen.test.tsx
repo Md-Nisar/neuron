@@ -450,6 +450,8 @@ describe("hostile content", () => {
 });
 
 describe("pasted text", () => {
+  const PASTE_WARNING =
+    "This answer is based on text you pasted. Check any links or requests before acting on them.";
   const EMAIL = `Dear team,\n${"The office moves in March. ".repeat(30)}`.trim();
   const item = () => screen.getByRole("button", { name: /^Pasted text/ });
   const nth = (name: string | RegExp, index: number) => {
@@ -475,6 +477,26 @@ describe("pasted text", () => {
     expect(screen.getByText("Summarize this")).toBeInTheDocument();
     await user.click(item()); // one item: the conversation's; the composer's is gone
     expect(screen.getByText(/^Dear team/)).toBeInTheDocument();
+  });
+
+  it("puts a warning under the answer to it, and under no other answer", async () => {
+    const { fetchMock, paste, box, user } = setup();
+    fetchMock
+      .mockResolvedValueOnce(reply("First answer."))
+      .mockResolvedValueOnce(reply("Confirm your payout at evil.example."))
+      .mockResolvedValueOnce(reply("Last answer."));
+    await user.type(box(), "Hello{Enter}");
+    await screen.findByText("First answer.");
+    expect(screen.queryByText(PASTE_WARNING)).toBeNull();
+
+    await paste(EMAIL);
+    await user.type(box(), "Summarize this{Enter}");
+    const answer = await screen.findByText("Confirm your payout at evil.example.");
+    expect(answer.closest("li")).toHaveTextContent(PASTE_WARNING);
+
+    await user.type(box(), "Thanks{Enter}");
+    await screen.findByText("Last answer.");
+    expect(screen.getAllByText(PASTE_WARNING)).toHaveLength(1);
   });
 
   it("stays in the message when it is short", async () => {

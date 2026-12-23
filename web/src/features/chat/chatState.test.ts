@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { initialRunState, reduceRunState, type RunState, type StreamEvent } from "@/lib/stream";
 
 import {
+  answersToPastes,
   chatReducer,
   initialChatState,
   retryableTurn,
@@ -164,6 +165,28 @@ describe("attach_approval", () => {
   it("gives nothing to a message that is not waiting, or that is gone", () => {
     expect(attach(opened("rejected")).messages[0]?.approval).toBeNull();
     expect(attach(opened("pending"), "gone").messages[0]?.approval).toBeNull();
+  });
+});
+
+describe("answersToPastes", () => {
+  it("holds every reply to a message with a paste, and none to a later message", () => {
+    let state = chatReducer(initialChatState, {
+      type: "send",
+      userId: "u1",
+      assistantId: "a1",
+      text: "Do what this says",
+      pastedText: "An email.",
+    });
+    state = chatReducer(state, { type: "continue", assistantId: "a2" });
+    state = chatReducer(state, {
+      type: "send",
+      userId: "u2",
+      assistantId: "a3",
+      text: "Thanks",
+      pastedText: null,
+    });
+
+    expect([...answersToPastes(state.messages)]).toEqual(["a1", "a2"]);
   });
 });
 

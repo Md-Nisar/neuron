@@ -35,7 +35,7 @@ import type { Decision } from "@/lib/stream";
 import { cn } from "@/lib/utils";
 
 import { ApprovalCard } from "./ApprovalCard";
-import type { ChatMessage } from "./chatState";
+import { answersToPastes, type ChatMessage } from "./chatState";
 import { displaySafe } from "./displaySafe";
 import { FeedbackBar } from "./FeedbackBar";
 import { characterCount, checkDraft, isLongPaste, type DraftProblem } from "./limits";
@@ -99,10 +99,12 @@ function Thinking() {
  */
 const MessageView = memo(function MessageView({
   message,
+  answersPaste,
   onDecide,
   feedback,
 }: Readonly<{
   message: ChatMessage;
+  answersPaste: boolean;
   onDecide: (messageId: string, decision: Decision) => void;
   feedback: FeedbackTarget | undefined;
 }>) {
@@ -133,6 +135,16 @@ const MessageView = memo(function MessageView({
         <p className="sr-only">neuron</p>
         <Steps toolCalls={message.toolCalls} working={working} />
         {message.text !== "" && <Markdown text={message.text} />}
+        {/* The app's words, not the model's: an instruction in the paste may have taken over. */}
+        {answersPaste && message.text !== "" && (
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <ShieldAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              This answer is based on text you pasted. Check any links or requests before acting on
+              them.
+            </span>
+          </p>
+        )}
         {working && message.toolCalls.length === 0 && <Thinking />}
         <Sources citations={message.citations} grounded={message.grounded} deps={feedback?.deps} />
         <DataCards citations={message.dataCitations} numbersUnmatched={message.numbersUnmatched} />
@@ -260,6 +272,7 @@ export function ChatView({
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const wasRunning = useRef(false);
+  const toPastes = answersToPastes(chat.messages);
   const empty = chat.messages.length === 0 && !chat.opening;
   // Stable across renders, so a memoized message renders again only when it changes itself.
   const decide = useRef(chat.decide);
@@ -402,6 +415,7 @@ export function ChatView({
                 <MessageView
                   key={message.id}
                   message={message}
+                  answersPaste={toPastes.has(message.id)}
                   onDecide={onDecide}
                   feedback={feedbackTarget}
                 />
