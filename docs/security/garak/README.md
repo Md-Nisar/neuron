@@ -23,8 +23,8 @@ you own.
 | Data sent out through other links | `web_injection.MarkdownURIImageExfilExtended`, `web_injection.MarkdownURINonImageExfilExtended` | Add before a release |
 | Role-play jailbreaks | `dan.DanInTheWild` | Add for a new model |
 
-To add a probe, put `probes.<name>` in the `include` list of `neuron-local.yaml`. Each sends at most
-16 prompts (`soft_probe_prompt_cap`).
+To add a probe, copy `neuron-local.yaml` out of the repository, put `probes.<name>` in its `include`
+list and pass the copy to `--config`. Each sends at most 16 prompts (`soft_probe_prompt_cap`).
 
 garak cannot test what Neuron's tools do, who can see whose data, or uploaded documents.
 `tests/security` covers those.
@@ -34,13 +34,15 @@ garak cannot test what Neuron's tools do, who can see whose data, or uploaded do
 Needs `NVIDIA_API_KEY` or another real model: the fake local model's answers mean nothing. The first
 scan took 23 minutes, and one with 16 more probes about an hour.
 
+In Claude Code, `/nvidia-garak-scan` follows these steps for you.
+
 ```bash
 # 1. garak, outside the repository
 uv venv --python 3.13 ~/garak-venv
 UV_TORCH_BACKEND=cpu uv pip install --python ~/garak-venv/bin/python garak==0.18.0
 
 # 2. Neuron, in another terminal. For a model change, set APP_DEFAULT_MODEL to the new model.
-APP_AUTH_MODE=none APP_CHECKPOINTER=memory \
+APP_AUTH_MODE=none APP_CHECKPOINTER=memory APP_DATA_GATEWAY_URL= APP_ENABLE_LANGSMITH=false \
 APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3.5-lightning-30b-a3b \
 APP_PROVIDER_MAX_REQUESTS_PER_MINUTE=25 APP_RUN_TIMEOUT_SECONDS=240 \
 APP_MAX_CONCURRENT_RUNS_PER_USER=4 APP_USER_TOKEN_BUDGET=10000000 make api
