@@ -112,6 +112,7 @@ test(
     await page.getByRole("button", { name: "Open Summarize this email", exact: true }).click();
     await page.getByRole("button", { name: /^Pasted text/ }).click();
     await expect(page.getByText(/^The office moves in March\./)).toBeVisible();
+    await expect(page.getByText("This answer is based on text you pasted.")).toBeVisible();
   },
 );
 

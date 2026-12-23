@@ -282,6 +282,17 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   }
 }
 
+/** The ids of the answers to a message with pasted text, a reply continued after approval included. */
+export function answersToPastes(messages: ChatMessage[]): Set<string> {
+  const ids = new Set<string>();
+  let pasted = false;
+  for (const message of messages) {
+    if (message.role === "user") pasted = message.pastedText !== null;
+    else if (pasted) ids.add(message.id);
+  }
+  return ids;
+}
+
 /** The last user message, if the run after it failed or was stopped: what Retry would resend. */
 export function retryableTurn(state: ChatState): ChatMessage | null {
   if (state.running) return null;
