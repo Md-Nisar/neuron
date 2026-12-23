@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: `orjson` is no longer installed. Four advisories (PYSEC-2026-4403 to 4406, one critical) affect every release up to 3.13.0 and its maintainer has not fixed them. The LangChain packages that used it now use `meteorjson`, Trail of Bits' patched fork, which they commit to maintain until 31 May 2027. Neuron reached the affected code through per-user memory in Postgres, LangSmith tracing (off by default) and Agent Server. `langgraph-checkpoint-postgres` 3.3.0 brings no schema change.
+
 Security: an MCP server can now act as the signed-in user instead of through one shared token (`"auth": "user"` in `APP_MCP_SERVERS`, with `APP_MCP_TOKEN_EXCHANGE_URL`, `_CLIENT_ID` and `_CLIENT_SECRET`; ADR 0022). Each call exchanges the user's token at the identity provider for one that works only at that server. It needs a server that trusts the same identity provider; `OPERATIONS.md` has the Keycloak setup. Existing servers are unchanged.
 
 Security: audit events can also go to a tamper-evident log in Postgres (`APP_AUDIT_LOG_ENABLED`, off by default, ADR 0021). Each entry's hash covers the one before it, and the app's database role can only append. `python -m neuron_agent.persistence.cli audit-log verify` finds a changed, missing or cut-off entry, and `--anchor` also a chain its owner rebuilt; `audit-log prune` shortens the log. Run `setup` before turning it on (migration 39). The knowledge worker, Agent Server and the data gateway do not write to it.
