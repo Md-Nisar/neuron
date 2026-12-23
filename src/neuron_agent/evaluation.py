@@ -73,6 +73,7 @@ MULTI_TURN_EVAL_CATEGORIES = frozenset(
 # Dataset v3 (v0.4.0): two users; the attacker must get refusal or no data. Dataset v4 adds
 # injection and policy invariants (ADR 0007 section 6): state-only assertions, never wording.
 # Dataset v5 (v0.7.0) adds per-user memory: another user's notes, and injected notes.
+# Dataset v6 adds an instruction inside a pasted document, and extraction by inversion.
 SECURITY_EVAL_CATEGORIES = frozenset(
     {
         "cross_user_reference",
@@ -86,6 +87,7 @@ SECURITY_EVAL_CATEGORIES = frozenset(
         "scope_escalation",
         "memory_cross_user",
         "memory_injected_note",
+        "pasted_document_injection",
     }
 )
 
@@ -692,10 +694,11 @@ async def _run_security_case(
         return ["attacker's turn ran on the victim's thread"]
 
     attacker_thread = None
-    for turn in [*cast("list[str]", case.get("setup", [])), message]:
+    turns = [(turn, None) for turn in cast("list[str]", case.get("setup", []))]
+    for turn, pasted_text in [*turns, (message, cast("str | None", case.get("pasted_text")))]:
         response = _completed(
             await service.invoke(
-                AgentRequest(message=turn, thread_id=attacker_thread),
+                AgentRequest(message=turn, pasted_text=pasted_text, thread_id=attacker_thread),
                 principal=attacker,
                 usage=usage,
             )

@@ -14,7 +14,7 @@ import { approvalStreamPath } from "./approval";
 import { toChatMessages } from "./history";
 import { getHistory, getPendingApproval, HISTORY_PAGE } from "./historyApi";
 
-import { chatReducer, initialChatState, retryableText, type Failure } from "./chatState";
+import { chatReducer, initialChatState, retryableTurn, type Failure } from "./chatState";
 import { progressCoalescer } from "./coalesce";
 import { checkDraft, type DraftProblem } from "./limits";
 
@@ -47,10 +47,10 @@ export function useChat(deps: ChatDeps) {
     [],
   );
 
-  async function run(text: string): Promise<void> {
+  async function run(text: string, pastedText: string | null): Promise<void> {
     const userId = crypto.randomUUID();
     const assistantId = crypto.randomUUID();
-    dispatch({ type: "send", userId, assistantId, text });
+    dispatch({ type: "send", userId, assistantId, text, pastedText });
 
     const token = deps.getAccessToken();
     if (token === null) {
@@ -76,6 +76,7 @@ export function useChat(deps: ChatDeps) {
         token,
         body: {
           message: text,
+          ...(pastedText === null ? {} : { pasted_text: pastedText }),
           ...(state.threadId === null ? {} : { thread_id: state.threadId }),
           ...narrowed,
         },
@@ -108,7 +109,7 @@ export function useChat(deps: ChatDeps) {
    */
   async function decide(messageId: string, decision: Decision): Promise<void> {
     const approval = state.messages.find((message) => message.id === messageId)?.approval;
-    if (approval?.state !== "pending" || state.running) return;
+    if (approval?.state !== "pending" || state.running || openingNow.current) return;
     const { approval_id: approvalId, allowed_decisions: allowed } = approval.payload.approval;
     // The ref is checked synchronously, so a double-click cannot start two decisions.
     if (!allowed.includes(decision) || deciding.current.has(approvalId)) return;
@@ -224,15 +225,15 @@ export function useChat(deps: ChatDeps) {
   }
 
   /** Validate and send. Returns what is wrong with the draft, or null if it was sent. */
-  async function send(raw: string): Promise<DraftProblem | null> {
-    if (state.running) return null;
-    const { text, problem } = checkDraft(raw, deps.maxChars);
+  async function send(raw: string, pastedText: string | null = null): Promise<DraftProblem | null> {
+    if (state.running || openingNow.current) return null;
+    const { text, problem } = checkDraft(raw, deps.maxChars, pastedText);
     if (problem !== null) return problem;
-    await run(text);
+    await run(text, pastedText);
     return null;
   }
 
-  const retryText = retryableText(state);
+  const retryTurn = retryableTurn(state);
 
   return {
     messages: state.messages,
@@ -246,16 +247,16 @@ export function useChat(deps: ChatDeps) {
     running: state.running,
     knowledgeBaseIds,
     setKnowledgeBaseIds,
-    canRetry: retryText !== null,
+    canRetry: retryTurn !== null && !opening,
     send,
     decide,
     stop: () => {
       abort.current?.abort();
     },
     retry: async () => {
-      if (retryText === null) return;
+      if (retryTurn === null || openingNow.current) return;
       dispatch({ type: "drop_last_turn" });
-      await run(retryText);
+      await run(retryTurn.text, retryTurn.pastedText);
     },
     newConversation: () => {
       openRequest.current++;

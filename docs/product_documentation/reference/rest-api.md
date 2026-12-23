@@ -91,12 +91,14 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 - **Request Body (`AgentRequest`):**
   ```json
   {
-    "message": "What is 19 * 3?",
+    "message": "Summarize this email.",
+    "pasted_text": "Hi team, the Lisbon office moves on 3 March...",
     "thread_id": "019318b2-5f6e-7b3c-8a12-abcdef123456",
     "knowledge_base_ids": ["8f3b2e1a-4c5d-6e7f-8a9b-0c1d2e3f4a5b"]
   }
   ```
   - `message` (string, required): 1 to 12,000 characters.
+  - `pasted_text` (string, optional): Text the user pasted that someone else may have written, such as an email or a log. Send it here, not in `message`: the model gets it as data, and a tool that sends data out then needs approval. The character limit covers `message` and `pasted_text` together. A user turn in the thread's messages returns it as `pasted_text`.
   - `thread_id` (string UUID, optional): Omit to start a new conversation.
   - `knowledge_base_ids` (array of UUIDs, optional): 1 to 10 IDs to restrict knowledge search.
 - **Successful Response (`200 OK`, `AgentResponse`):**

@@ -185,7 +185,7 @@ A token with a role scope but no source scope lists no sources at all.
 - Each data role has its own login. That login is a member of that role only, so neither `SET ROLE` nor `RESET ROLE` can widen what a session sees.
 - The gateway connects as the role's login and runs `SET LOCAL ROLE` inside a read-only transaction, with a `SET LOCAL statement_timeout` and a row cap.
 - Give each login a connection limit above the gateway's 8 connections per source.
-- Before a role's first statement, the gateway checks the database itself: the role is not a superuser and cannot bypass row security, and every table in the sources file forces it. A source that fails runs nothing for that role, logs `data_gateway_source_not_hardened` and reports not ready.
+- Before a role's first statement, and again once that check is a minute old, the gateway checks the database itself: the role is not a superuser and cannot bypass row security, and every table in the sources file forces it. A source that fails runs nothing for that role, logs `data_gateway_source_not_hardened` and reports not ready.
 
 ### Database hardening
 

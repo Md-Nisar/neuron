@@ -433,6 +433,18 @@ def test_ci_runs_once_per_pull_request_commit_and_cancels_superseded_runs() -> N
     assert workflow["concurrency"]["cancel-in-progress"] == "${{ github.ref != 'refs/heads/main' }}"
 
 
+def test_local_stack_reads_the_maven_copy_the_theme_job_saves() -> None:
+    jobs = _load("ci.yml")["jobs"]
+    saved = _step_with(jobs["keycloak-theme"], "actions/cache@")
+    # Side by side, a changed lockfile would look for the copy before it is saved.
+    assert jobs["local-stack"]["needs"] == "keycloak-theme"
+    # Another path or key would miss without an error, and no older copy may stand in.
+    assert _step_with(jobs["local-stack"], "actions/cache/restore@") == saved
+    assert set(saved) == {"path", "key"}
+    context = Path("keycloak-theme/.dockerignore").read_text("utf-8").splitlines()
+    assert f"!{saved['path'].removeprefix('keycloak-theme/')}/" in context
+
+
 # --- ci.yml observability-config (issue #155) -------------------------------------------------
 
 

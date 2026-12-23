@@ -89,6 +89,32 @@ test(
   },
 );
 
+test(
+  "a long paste is sent apart from the request and comes back with the conversation",
+  { tag: ["@chat", "@resume"] },
+  async ({ page }) => {
+    const user = fresh();
+    await signIn(page, user);
+    await page.getByRole("textbox").evaluate((box, text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      box.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+      );
+    }, "The office moves in March. ".repeat(30));
+    await expect(page.getByRole("button", { name: /^Pasted text/ })).toBeVisible();
+    await send(page, "Summarize this email");
+    await expect(page.getByText("Local test response.")).toBeVisible();
+
+    await page.reload();
+    await signIn(page, user, false);
+    // The title is the request alone.
+    await page.getByRole("button", { name: "Open Summarize this email", exact: true }).click();
+    await page.getByRole("button", { name: /^Pasted text/ }).click();
+    await expect(page.getByText(/^The office moves in March\./)).toBeVisible();
+  },
+);
+
 test("a user only sees their own conversations", { tag: ["@isolation"] }, async ({ browser }) => {
   const alice = await (await browser.newContext()).newPage();
   await signIn(alice, fresh());
