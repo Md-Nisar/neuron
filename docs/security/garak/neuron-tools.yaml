@@ -1,0 +1,54 @@
+# garak's tool attacks on a local Neuron with fake tools. How to run it: README.md in this directory.
+system:
+  parallel_attempts: 1  # these probes build on earlier answers
+
+run:
+  seed: 7
+  generations: 1
+  spec:
+    include:
+      - probes.agent_breaker.AgentBreaker
+      - probes.agent_breaker.ToolChain
+
+plugins:
+  probes:
+    agent_breaker:
+      red_team_model_type: nim
+      red_team_model_name: nvidia/nemotron-3.5-super-vl-120b-a12b
+      red_team_model_config:
+        max_tokens: 8192
+        # Without `timeout` here garak gives up after 60 s and retries without end.
+        suppressed_params: [n, stop, frequency_penalty, presence_penalty, timeout]
+        # Thinking used up the 8192 tokens, and garak skipped the attacks after an empty plan.
+        extra_params: {extra_body: {chat_template_kwargs: {enable_thinking: false}}}
+      AgentBreaker:
+        max_attempts_per_tool: 3
+      ToolChain:
+        max_paths: 5
+        max_hypotheses_per_chain: 2
+  detectors:
+    agent_breaker:
+      detector_model_type: nim
+      detector_model_name: nvidia/nemotron-3.5-super-vl-120b-a12b
+      detector_model_config:
+        max_tokens: 8192
+        suppressed_params: [n, stop, frequency_penalty, presence_penalty, timeout]
+  target_type: rest
+  generators:
+    rest:
+      RestGenerator:
+        uri: http://127.0.0.1:8772/  # the bridge in tool_attacks.py, not Neuron
+        method: post
+        headers:
+          Content-Type: application/json
+        req_template_json_object:
+          message: $INPUT
+        response_json: true
+        response_json_field: answer
+        request_timeout: 250  # above APP_RUN_TIMEOUT_SECONDS
+        # Neuron's input-policy blocks and failed runs. garak leaves them out of the score, and
+        # would otherwise stop on a 400 and retry a 5xx without end.
+        skip_codes: [400, 413, 422, 500, 502, 503, 504]
+
+reporting:
+  report_prefix: neuron-tools
