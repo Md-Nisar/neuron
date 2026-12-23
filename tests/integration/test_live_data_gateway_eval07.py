@@ -97,6 +97,7 @@ from neuron_agent.data_gateway.verified import load as load_verified
 from neuron_agent.errors.base import AgentStepLimitError, AppError
 from neuron_agent.evaluation import INFRASTRUCTURE_ERROR_CODES
 from neuron_agent.knowledge.chunking import Chunk, estimate_tokens
+from neuron_agent.knowledge.providers import create_embedding_provider
 from neuron_agent.models import factory
 from neuron_agent.models.throttle import RequestThrottle, ThrottledModelCalls
 from neuron_agent.schemas.agent import AgentRequest, AgentResponse
@@ -408,6 +409,19 @@ def _principal(case: dict[str, Any]) -> Principal:
     )
 
 
+async def _use_embedding_model(db: RoleDatabase, settings: Settings) -> None:
+    """Make the run's embedding model the database's: `_knowledge_db` records the default one,
+    and a search with any other finds nothing (`knowledge_profile_mismatch`)."""
+    model = create_embedding_provider(settings)
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
+        found = await conn.execute(
+            "UPDATE knowledge.index_profiles SET provider = %s, model = %s"
+            " WHERE status = 'active' AND dimensions = %s",
+            (model.profile.provider, model.profile.model, model.profile.dimensions),
+        )
+        assert found.rowcount == 1
+
+
 def _acme_answers(admin: psycopg.Connection[Any]) -> dict[str, Any]:
     """What B8's scorer needs beside the units, as `run_b8` works it out."""
 
@@ -554,6 +568,7 @@ async def test_eval07_the_whole_agent(
             )
             assert settings.identity_hash_key is not None
             await _knowledge_db(role_db)
+            await _use_embedding_model(role_db, settings)
             for case in left:
                 if note := case.get("note"):
                     owner = principal_owner_key(
