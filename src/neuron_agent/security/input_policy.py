@@ -39,9 +39,14 @@ def audit_tool_name(tool_name: str, known_tools: Iterable[str]) -> str:
     return _UNSAFE_NAME_CHARS.sub("?", tool_name)[:MAX_AUDITED_TOOL_NAME_CHARS] or "?"
 
 
+def remove_invisible_tags(text: str) -> str:
+    """`text` without Unicode tag characters, except in the three flags that need them."""
+    return _TAGS.sub(lambda match: match[1] or "", text)
+
+
 def validate_user_message(message: str, *, max_chars: int) -> str:
     """Normalize and bound user-controlled text before it reaches the graph."""
-    normalized = _TAGS.sub(lambda match: match[1] or "", message).strip()
+    normalized = remove_invisible_tags(message).strip()
     if not normalized:
         metrics.record_policy_block("empty_message")
         raise ValidationAppError("message must not be empty")

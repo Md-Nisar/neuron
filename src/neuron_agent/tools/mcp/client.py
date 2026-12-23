@@ -9,7 +9,8 @@ once; a tool that is unlisted or no longer matches its pin is not registered, an
 connection, sends the configured bearer token for that server (never the caller's), reads the
 reply and closes. The client declares no sampling, roots or elicitation handler, so a server
 cannot ask for any of them. Arguments must match the pinned input schema before a call is sent.
-A reply is text only and capped; anything else is an error.
+A reply is text only and capped; anything else is an error. Invisible tag characters in it are
+removed: they can carry an instruction no one sees.
 """
 
 from __future__ import annotations
@@ -33,7 +34,11 @@ from referencing import Registry
 
 from neuron_agent.errors.base import ValidationAppError
 from neuron_agent.security.egress import CookielessClient, LimitedTransport
-from neuron_agent.security.input_policy import audit_tool_name, validate_safe_url
+from neuron_agent.security.input_policy import (
+    audit_tool_name,
+    remove_invisible_tags,
+    validate_safe_url,
+)
 from neuron_agent.tools.mcp.config import McpConfig, McpServerConfig, McpToolConfig
 from neuron_agent.tools.mcp.pins import FetchedTool, check_pins
 from neuron_agent.tools.mcp.urls import is_local_test_server
@@ -145,7 +150,7 @@ def _text_of(result: CallToolResult, max_bytes: int) -> str:
     text = "\n".join(texts)
     if len(text.encode("utf-8")) > max_bytes:
         raise McpResultError("the MCP tool result is larger than allowed")
-    return text
+    return remove_invisible_tags(text)
 
 
 _REF_KEYWORDS = frozenset({"$ref", "$dynamicRef"})

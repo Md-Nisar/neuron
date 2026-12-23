@@ -61,7 +61,7 @@ is the real count for `nemotron-3.5-lightning-30b-a3b`, scanned with a 2000-toke
 ### Still open
 
 - Text pasted into `message` can still take over the answer.
-- An MCP tool's reply can still carry invisible text (`SECURITY.md`).
+- An MCP tool's reply can still carry invisible text. (Fixed the same day.)
 
 ## 2026-12-23: wider scan
 
