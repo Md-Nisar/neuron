@@ -291,7 +291,8 @@ class TokenVerifier:
 
         Raises `PyJWTError`. Not for a caller's token: it gives no principal and audits nothing.
         """
-        header = jwt.get_unverified_header(token)
+        # Read only to pick one of the issuer's published keys; `jwt.decode` verifies with it.
+        header = jwt.get_unverified_header(token)  # NOSONAR
         kid = header.get("kid")
         if header.get("alg") not in self._settings.auth_algorithms or not kid:
             raise DecodeError("the token's header is not usable")
