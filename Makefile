@@ -110,8 +110,7 @@ eval:
 # Dependency audit ignores: each needs an entry, with a review date, in SECURITY.md
 # (Dependency Vulnerabilities).
 # Format: --ignore-vuln <ID> per entry.
-AUDIT_IGNORES := --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
-	--ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+AUDIT_IGNORES :=
 
 security:
 	uv run python -m bandit -q -r src loadtest scripts/dev_token.py scripts/smoke_test.py scripts/deploy_tools.py scripts/token_report.py scripts/validate_observability.py
