@@ -19,7 +19,7 @@ code was written; that is DG-E03.
 
 | Item | Value |
 | --- | --- |
-| Pinned commit | `NVIDIA/auto-ontology` `7dac5ff7bce3daf42e2115ef392146a542fa15d2` (labelled 1.3.0, 2026-11-17), as in P0 (D17). Since 2026-12-18 the pin is `v1.4.0`: see "Re-read at 1.4.0" |
+| Pinned commit | `NVIDIA/auto-ontology` `7dac5ff7bce3daf42e2115ef392146a542fa15d2` (labelled 1.3.0, 2026-11-17), as in P0 (D17). The pin moved to `v1.4.0` on 2026-12-18 and to `v1.5.0` on 2026-12-23: see the last two sections |
 | Upstream then | As of 2026-12-03: `main` at `d1bc33e`, version 1.4.0, no release tags yet. The files behind F6, F8, F9 and F14 were compared with the pin: none of the findings is fixed or changed in substance |
 | Method | Source read at the pin, against F6, F8, F9 and F14 from P0's spike log (`data-gateway-p0/design-spike-log.md`, sections 7 and 8), Neuron's `SECURITY.md` and ADR 0016 decisions 2, 5, 7 and 8. P0's runtime evidence (egress log, write attempts, connection shortage) is reused, not re-run |
 | Stack | Four services: the FastAPI backend (port 3001), the ingestion service (3002), the Next.js gateway (3000) and the pgvector metadata store; the reference Compose also runs pgAdmin (5050) |
@@ -133,12 +133,15 @@ admin routes hold. The worker fix itself was not reproduced.
   token is a viewer's.
 - **MCP server (F7).** Not run. Its port, 3003, is added to the ports check (C2).
 
-## Read at 1.5.0 (2026-12-23): the pin stays at 1.4.0
+## Read at 1.5.0 (2026-12-23)
 
 Upstream released `v1.5.0`, commit `d1ca25881a31547e65b5d5828053acd36cd3b2ce`, on 2026-12-22. The
 source was compared between the two tags for the parts Neuron depends on, not for all 775 changed
-files. **1.5.0 was not run.** Nothing read blocks adopting it, and nothing makes it urgent: its
-release notes list no security fix.
+files. Nothing read blocks adopting it, and its release notes list no security fix. The pin first
+stayed at 1.4.0, then moved to 1.5.0 the same day by the owner's decision. The runbook was run
+end to end (`deploy/auto_ontology/README.md`, "Verified at 1.5.0"): C1 and C5 (the login tests), C2
+(the ports check) and the viewer token's refusal on admin routes hold. Embeddings came from a
+local model, as NVIDIA's was down.
 
 - **F6, F8, F9, F14, F16: unchanged in substance.** `server/identity.py` still takes the caller
   from `x-auto-ontology-user-id` unchecked, and both Python services still bind `0.0.0.0`. The
@@ -161,7 +164,5 @@ release notes list no security fix.
   validator emits SQL without comments, so none is run.
 - **Ossie import.** The importer is pinned to the same commit (`ba8c7b8`). A repeated import now
   also writes embeddings that are missing.
-
-**When to move:** if T4 is taken up again, mainly for the timeout fix. The move needs 15 Alembic
-migrations and the web app's schema change, then the runbook's steps 1 to 7, the login tests (C1,
-C5) and the ports check (C2) again.
+- **C3 with a local embedding model.** The sample values and questions sent for embedding then stay
+  on the host. The chat model's calls still go to NVIDIA.
