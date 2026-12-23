@@ -19,7 +19,7 @@ it, and the server could then act as the user at Neuron.
 1. **Exchange, never forward.** For a server with `"auth": "user"`, each call first exchanges the
    caller's verified token at the identity provider (RFC 8693) for one that only this server accepts.
    Neuron authenticates as its own confidential client (`APP_MCP_TOKEN_EXCHANGE_*`).
-2. **The result is checked.** Its only audience must be the server's configured one, and its subject
+2. **The result is checked.** Neuron verifies its signature, issuer and expiry. Its only audience must be the server's configured one, and its subject
    the caller. A wider token is refused, because a server could use it at Neuron or elsewhere. Neuron's
    own audience, and one shared by two servers, are refused at start-up.
 3. **Nothing is kept.** No refresh token, no store, no cache. A user disabled at the identity

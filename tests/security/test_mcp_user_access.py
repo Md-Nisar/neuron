@@ -37,14 +37,40 @@ from neuron_agent.tools.registry import ToolRegistry
 pytestmark = pytest.mark.anyio
 
 _KEY = ec.generate_private_key(ec.SECP256R1())
+_OTHER_KEY = ec.generate_private_key(ec.SECP256R1())
 _SECRET = "client-secret-value"  # noqa: S105
 _TOOL = "mcp_notes_whoami"
 _SCOPE = "tools:mcp.notes.whoami"
 
 
-def _token(subject: str, audience: Any) -> str:
-    claims = {"sub": subject, "aud": audience, "exp": int(time.time()) + 300}
-    return jwt.encode({**claims, "jti": uuid.uuid4().hex}, _KEY, algorithm="ES256")
+_ISSUER = "https://idp.example.com"
+
+
+def _token(subject: str, audience: Any, *, key: Any = _KEY, **claims: Any) -> str:
+    claims = {
+        "iss": _ISSUER,
+        "sub": subject,
+        "aud": audience,
+        "exp": int(time.time()) + 300,
+        "jti": uuid.uuid4().hex,
+        **claims,
+    }
+    return jwt.encode(claims, key, algorithm="ES256", headers={"kid": "k"})
+
+
+@pytest.fixture(autouse=True)
+def _signing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The identity provider's published key, without fetching it."""
+
+    async def key(*_: object) -> object:
+        jwk = jwt.algorithms.ECAlgorithm.to_jwk(_KEY.public_key(), as_dict=True)
+        return jwt.PyJWK(jwk, algorithm="ES256")
+
+    monkeypatch.setattr(TokenVerifier, "_get_signing_key", key)
+
+
+def _reply(token: str) -> dict[str, Any]:
+    return {"reply": {"access_token": token, "token_type": "Bearer"}}
 
 
 class IdentityProvider:
@@ -165,6 +191,7 @@ def _settings(path: Path, idp_url: str, **overrides: Any) -> Settings:
         "auth_mode": "jwt",
         "auth_issuer": "https://idp.example.com",
         "auth_audience": "neuron-api",
+        "auth_algorithms": ["ES256"],
         "auth_jwks_url": "https://idp.example.com/jwks",
         "identity_hash_key": "k" * 40,
         "mcp_token_exchange_url": idp_url.replace("/mcp", "/token"),
@@ -235,7 +262,8 @@ async def test_the_callers_own_token_never_reaches_the_server(
     await stack.discover()
     context = _context("alice")
     await _ask(stack, context, monkeypatch)
-    assert context.principal is not None and context.principal.credential is not None
+    assert context.principal is not None
+    assert context.principal.credential is not None
     own = context.principal.credential.get_secret_value()
     assert stack.idp.requests[-1]["subject_token"] == own
     assert stack.idp.requests[-1]["audience"] == "mcp-notes"
@@ -268,7 +296,10 @@ async def test_the_model_cannot_name_another_user(
         ({"status": 500}, "token_exchange_unavailable"),
         ({"status": 429}, "token_exchange_unavailable"),
         ({"status": 307, "headers": [(b"location", b"/elsewhere")]}, "token_exchange_unavailable"),
-        ({"reply": {"access_token": "opaque", "token_type": "Bearer"}}, "token_unusable"),
+        (_reply("opaque"), "token_unusable"),
+        (_reply(_token("alice", "mcp-notes", key=_OTHER_KEY)), "token_unusable"),
+        (_reply(_token("alice", "mcp-notes", iss="https://other.example.com")), "token_unusable"),
+        (_reply(_token("alice", "mcp-notes", exp=1)), "token_unusable"),
         ({"reply": {"error": "x" * 100_000}}, "token_exchange_unavailable"),
         ({"reply": {"access_token": _token("alice", "mcp-notes")}}, "token_unusable"),
     ],
@@ -286,7 +317,8 @@ async def test_without_a_token_for_this_user_and_server_the_server_is_not_called
     assert stack.notes.tokens == []
     [event] = [log for log in logs if log["event"] == "mcp_user_access_denied"]
     assert (event["reason"], event["actor"], event["action"]) == (reason, "ali", _SCOPE)
-    assert _SECRET not in str(logs) and "eyJ" not in str(logs)
+    assert _SECRET not in str(logs)
+    assert "eyJ" not in str(logs)
 
 
 async def test_a_stalled_identity_provider_is_refused_before_the_tool_times_out(
@@ -355,16 +387,18 @@ async def test_two_servers_cannot_share_an_audience(tmp_path: Path) -> None:
     path = tmp_path / "mcp.json"
     server = _entry("http://127.0.0.1:9/mcp", "sha256:" + "a" * 64)
     path.write_text(json.dumps({"servers": [server, {**server, "name": "other"}]}))
+    settings = _settings(path, "http://127.0.0.1:9/mcp")
     with pytest.raises(ConfigurationError, match="share an audience"):
-        await build_registry(_settings(path, "http://127.0.0.1:9/mcp"))
+        await build_registry(settings)
 
 
 async def test_user_access_needs_the_token_exchange_settings(tmp_path: Path) -> None:
     path = tmp_path / "mcp.json"
     server = _entry("http://127.0.0.1:9/mcp", "sha256:" + "a" * 64)
     path.write_text(json.dumps({"servers": [server]}))
+    settings = Settings(env="test", mcp_servers=path)
     with pytest.raises(ConfigurationError, match="APP_MCP_TOKEN_EXCHANGE_URL"):
-        await build_registry(Settings(env="test", mcp_servers=path))
+        await build_registry(settings)
 
 
 @pytest.mark.parametrize(
@@ -387,11 +421,10 @@ def test_incomplete_or_unsafe_settings_are_refused(
 
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_the_token_is_kept_only_when_needed_and_never_shown(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, enabled: bool
+    tmp_path: Path, enabled: bool
 ) -> None:
     off = {f"mcp_token_exchange_{n}": None for n in ("url", "client_id", "client_secret")}
     settings = _settings(tmp_path / "x", "https://idp.example.com/mcp", **({} if enabled else off))
-    settings = settings.model_copy(update={"auth_algorithms": ["ES256"]})
     now = int(time.time())
     claims = {"iss": settings.auth_issuer, "aud": "neuron-api", "sub": "alice"}
     times = {"iat": now, "nbf": now, "exp": now + 60}
@@ -399,12 +432,6 @@ async def test_the_token_is_kept_only_when_needed_and_never_shown(
         {**claims, **times}, _KEY, algorithm="ES256", headers={"kid": "k", "typ": "at+jwt"}
     )
     verifier = TokenVerifier(settings)
-
-    async def key(*_: object) -> object:
-        jwk = jwt.algorithms.ECAlgorithm.to_jwk(_KEY.public_key(), as_dict=True)
-        return jwt.PyJWK(jwk, algorithm="ES256")
-
-    monkeypatch.setattr(verifier, "_get_signing_key", key)
     principal = await verifier.verify(f"Bearer {token}")
     assert (principal.credential is not None) is enabled
     if principal.credential is not None:

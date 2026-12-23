@@ -286,6 +286,26 @@ class TokenVerifier:
             self._last_unavailable_at = None
             self._last_fetch_failure_at = None
 
+    async def issued_claims(self, token: str, audience: str) -> dict[str, Any]:
+        """The verified claims of a token the same issuer made for `audience` (ADR 0022).
+
+        Raises `PyJWTError`. Not for a caller's token: it gives no principal and audits nothing.
+        """
+        header = jwt.get_unverified_header(token)
+        kid = header.get("kid")
+        if header.get("alg") not in self._settings.auth_algorithms or not kid:
+            raise DecodeError("the token's header is not usable")
+        claims: dict[str, Any] = jwt.decode(
+            token,
+            await self._get_signing_key(token, kid),
+            algorithms=self._settings.auth_algorithms,
+            issuer=self._settings.auth_issuer,
+            audience=audience,
+            leeway=self._settings.auth_leeway_seconds,
+            options=cast(Any, {"require": ["iss", "aud", "exp", "sub"]}),
+        )
+        return claims
+
     async def _get_signing_key(self, token: str, kid: str) -> Any:
         if self._client is None:
             raise RuntimeError("JWT client is not configured")

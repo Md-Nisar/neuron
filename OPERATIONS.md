@@ -192,7 +192,7 @@ the scope `mcp-notes`. A refused call is audited as `mcp_user_access_denied`:
 | `token_exchange_refused` | The identity provider said no: the user is disabled or signed out, their token expired, or the client setup is wrong. |
 | `token_exchange_unavailable` | It did not answer, or answered with an error of its own. |
 | `token_not_restricted` | The token works elsewhere too, or is for someone else. Check the audience mappers. |
-| `token_unusable` | The answer held no JWT bearer token. |
+| `token_unusable` | The answer held no JWT bearer token, or one whose signature, issuer or expiry is wrong. |
 | `no_user_token` | The run has no caller token (Agent Server). |
 
 ### Rotating `APP_IDENTITY_HASH_KEY`

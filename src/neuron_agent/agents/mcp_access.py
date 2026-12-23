@@ -10,6 +10,7 @@ from pydantic import SecretStr
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.observability.audit import audit
+from neuron_agent.security.auth import TokenVerifier
 from neuron_agent.security.authorization import AuthorizationContext
 from neuron_agent.security.token_exchange import Target, TokenExchange, TokenExchangeError
 from neuron_agent.tools.mcp.client import McpAccessError
@@ -60,4 +61,12 @@ def user_tokens(settings: Settings) -> ExchangedTokens | None:
     # Half the tool's time: a stalled identity provider is then refused and audited here,
     # before the tool's own timeout would end the whole run.
     timeout = settings.tool_timeout_seconds / 2
-    return ExchangedTokens(TokenExchange(url, client_id=client_id, secret=secret, timeout=timeout))
+    return ExchangedTokens(
+        TokenExchange(
+            url,
+            client_id=client_id,
+            secret=secret,
+            verifier=TokenVerifier(settings),
+            timeout=timeout,
+        )
+    )
