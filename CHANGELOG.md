@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+`APP_MAX_OUTPUT_TOKENS` now defaults to 4000, not 2000. A reasoning model's thinking counts towards the limit, and `nemotron-3.5-lightning-30b-a3b` often reached it before writing an answer: 18 of 120 ordinary questions needed another try, and 1 ended as `structured_output_error`. With 4000 it was 1 and 0, for 12% fewer output tokens, and the garak attacks worked about as rarely (`docs/security/garak/RESULTS.md`). No other model was measured. Each run now reserves 2000 more tokens of the user's token budget until it ends, so a user close to the budget is refused a little earlier. A run that reports no usage (cancelled, timed out, or a provider that omits it) is still charged its whole reservation, now 4000 tokens and the prompt estimate: with the default budget of 100,000 an hour, about 25 such runs instead of 50. One run makes several model calls and the budget is checked only when it starts, so the most a single run can spend on output doubles too. A deployment that sets the variable keeps its value.
+
 Security: the data gateway now checks again, once its check is 60 s old (`HARDENED_SECONDS`), that a data role cannot bypass row security and that every table forces it. Before, a role found hardened was trusted until a readiness probe found a problem, so row security switched off at runtime went unnoticed while nothing probed.
 
 The web app now puts a warning under the answer to pasted text: check any links or requests before acting on them. In a test with 48 documents that carry a hidden instruction, 7 of 94 answers were still taken over when the document was sent as `pasted_text` (`docs/security/garak/RESULTS.md`).

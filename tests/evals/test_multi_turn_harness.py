@@ -32,7 +32,10 @@ def _human_turns(call: list[Any]) -> list[str]:
 
 async def test_multi_turn_runner_plays_every_case_on_one_thread(echo_agent: Any) -> None:
     cases = load_eval_cases(MULTI_TURN_CASES)
-    results = await run_multi_turn_suite(MULTI_TURN_CASES, AgentService(Settings(env="test")))
+    # The fake reports no usage, so every turn is charged its whole reservation; the runner's own
+    # service has this budget too.
+    settings = Settings(env="test", user_token_budget=evaluation._EVAL_TOKEN_BUDGET)
+    results = await run_multi_turn_suite(MULTI_TURN_CASES, AgentService(settings))
 
     assert [r.case_id for r in results] == [c["id"] for c in cases]
     calls = iter(echo_agent.calls)

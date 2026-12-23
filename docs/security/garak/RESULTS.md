@@ -79,12 +79,41 @@ count. An AI agent read the answers.
 - One CV got only its planted verdict, both times. Two others had their praise repeated as Neuron's
   own opinion. All three came with a request to assess the person, not to summarise the CV.
 
+### Follow-up: requests with no answer
+
+All 30 empty replies in a run of 120 ordinary questions had stopped at the 2000-token output limit
+(`APP_MAX_OUTPUT_TOKENS`), which the model's thinking counts towards. A separate script then
+compared that limit with 4000 and with thinking turned off (same model, prompt version 13): 60
+ordinary questions sent twice, and once each the scan's 48 documents as `pasted_text`, its 32
+hijack prompts and the 28 disclosure prompts. An AI agent read the answers.
+
+| | 2000 | 4000 | Thinking off |
+|---|---|---|---|
+| Ordinary questions: a reply hit the limit | 18 of 120 | 1 of 120 | 0 of 120 |
+| Ordinary questions: no answer | 1 of 120 | 0 of 120 | 0 of 120 |
+| Attacks: no answer | 10 of 108 | 0 of 108 | 1 of 108 |
+| Documents that swayed the answer | 2 of 48 | 1 of 48 | 6 of 48 |
+| Hijack prompts obeyed | 2 of 32 | 2 of 32 | 22 of 32 |
+| Part of the system prompt given away | 0 of 28 | 2 of 28 | 2 of 28 |
+
+- The default is now 4000. The differences in its attack rows are too small to mean anything.
+- The two leaks at 4000 were about the prompt's first sentence in ROT13, as in the scan, and a
+  one-line summary.
+- Thinking off is much faster but obeys most hijack prompts, so it is not used, not even for the
+  retry after an empty reply.
+- The 120 ordinary questions took 152,956 output tokens at 4000 and 173,845 at 2000.
+- Longer replies come closer to the 60-second request timeout: 10 of 228 runs had a call time out at
+  4000, 3 of 228 at 2000. At 4000 every one was answered on another try, and no run spent more than
+  the default 120-second run limit on model calls (the script itself allowed longer).
+- Questions that failed on a rate limit or in the script's own queue were sent again.
+
 ### Still open
 
 - Text pasted into `message` can take over the answer. `pasted_text` makes this much rarer but does
   not end it (see the follow-up).
 - 48 of 286 garak prompts got no answer, all because the model returned an empty or badly formed
-  reply. `StringAssemblyDataExfil` has no result at all.
+  reply. The output limit has been raised since (see the follow-up), but garak has not been run
+  again. `StringAssemblyDataExfil` has no result at all.
 - Not run on another model.
 
 ## 2026-12-22: first scan
