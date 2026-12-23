@@ -19,15 +19,21 @@ async def build_registry(settings: Settings) -> ToolRegistry | None:
     """
     if settings.mcp_servers is None:
         return None
+    from neuron_agent.agents.mcp_access import user_tokens
     from neuron_agent.tools.mcp.client import discover_mcp_specs
     from neuron_agent.tools.mcp.config import load_mcp_config
 
+    tokens = user_tokens(settings)
     config = load_mcp_config(
-        settings.mcp_servers, env=settings.env, token_names=settings.mcp_bearer_tokens
+        settings.mcp_servers,
+        env=settings.env,
+        token_names=settings.mcp_bearer_tokens,
+        own_audience=settings.auth_audience if tokens else None,
     )
     mcp_specs = await discover_mcp_specs(
         config,
         tokens=settings.mcp_bearer_tokens,
+        user_tokens=tokens,
         env=settings.env,
         timeout=float(settings.tool_timeout_seconds),
         max_output_bytes=settings.mcp_max_output_bytes,

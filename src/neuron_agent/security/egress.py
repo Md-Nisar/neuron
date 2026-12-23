@@ -248,7 +248,7 @@ class SingleOriginTransport(LimitedTransport):
 
     async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
         if _origin(request.url) != self._origin:
-            raise ForbiddenOriginError("only the Data Gateway may be called", request=request)
+            raise ForbiddenOriginError("only the configured origin may be called", request=request)
         return await super().handle_async_request(request)
 
 
@@ -294,10 +294,24 @@ class OriginClient:
     ) -> tuple[int, bytes]:
         """At most `timeout` in all: httpx times each read, so a server sending a byte now and
         then could otherwise hold the call far longer (asyncio.TimeoutError when it runs out)."""
+        request = self._current().build_request("POST", self._url(path), json=body, headers=headers)
+        return await self._send(request)
+
+    async def post_form(
+        self, path: str, form: dict[str, str], *, auth: httpx2.Auth
+    ) -> tuple[int, bytes]:
+        """`post` with a form body, for the identity provider's token endpoint (ADR 0022)."""
+        request = self._current().build_request("POST", self._url(path), data=form)
+        return await self._send(request, auth=auth)
+
+    def _url(self, path: str) -> str:
+        return f"{self._origin.rstrip('/')}{path}"
+
+    async def _send(
+        self, request: httpx2.Request, *, auth: httpx2.Auth | None = None
+    ) -> tuple[int, bytes]:
         async with asyncio.timeout(self._timeout):
-            response = await self._current().post(
-                f"{self._origin.rstrip('/')}{path}", json=body, headers=headers
-            )
+            response = await self._current().send(request, auth=auth)
             try:
                 return response.status_code, await response.aread()
             finally:
