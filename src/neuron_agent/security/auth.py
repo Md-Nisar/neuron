@@ -10,7 +10,7 @@ import hashlib
 import hmac
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -34,6 +34,7 @@ from jwt.exceptions import (
     PyJWKClientError,
     PyJWTError,
 )
+from pydantic import SecretStr
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import (
@@ -83,6 +84,9 @@ class Principal:
     # The verified values of APP_AUTH_ROLES_CLAIM, for sharing by role (ADR 0006 amendment,
     # RAG-09.02). They grant no permission by themselves and are never logged.
     roles: frozenset[str] = field(default=frozenset(), repr=False)
+    # The verified token itself, kept for the request only when MCP servers use the caller's own
+    # access (ADR 0022). Only `security/token_exchange.py` reads it.
+    credential: SecretStr | None = field(default=None, repr=False, compare=False)
 
 
 def principal_owner_key(principal: Principal, identity_hash_key: str) -> str:
@@ -213,7 +217,10 @@ class TokenVerifier:
             )
             if self._settings.auth_require_typ and header.get("typ") != "at+jwt":
                 raise self._reject("invalid_type")
-            return self._principal_from_claims(claims)
+            principal = self._principal_from_claims(claims)
+            if self._settings.mcp_token_exchange_url is not None:
+                principal = replace(principal, credential=SecretStr(token))
+            return principal
         except AuthenticationUnavailableError:
             raise
         except AuthenticationError:

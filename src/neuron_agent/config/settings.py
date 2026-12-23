@@ -152,6 +152,11 @@ class Settings(BaseSettings):
     # Bearer token per server name, a JSON object. Never the caller's token.
     mcp_bearer_tokens: dict[str, SecretStr] = Field(default_factory=dict)
     mcp_max_output_bytes: int = Field(default=16_384, ge=1024, le=262_144)
+    # The identity provider's token endpoint and Neuron's confidential client there, for servers
+    # with `"auth": "user"`: each call acts as the signed-in user (ADR 0022).
+    mcp_token_exchange_url: str | None = None
+    mcp_token_exchange_client_id: str | None = None
+    mcp_token_exchange_client_secret: SecretStr | None = None
     # Per-user memory (ADR 0009): off unless enabled. The limits are per user.
     memory_enabled: bool = False
     memory_max_items: int = Field(default=50, ge=1, le=1000)
@@ -939,6 +944,9 @@ class Settings(BaseSettings):
         "identity_assertion_issuer",
         "data_gateway_url",
         "data_gateway_service_token",
+        "mcp_token_exchange_url",
+        "mcp_token_exchange_client_id",
+        "mcp_token_exchange_client_secret",
         mode="before",
     )
     @classmethod
@@ -996,6 +1004,33 @@ class Settings(BaseSettings):
             raise ValueError("APP_DATA_GATEWAY_SERVICE_TOKEN (32+ characters) is required")
         if self.identity_assertion_key is None:
             raise ValueError("the Data Gateway needs APP_IDENTITY_ASSERTION_KEY and _ISSUER")
+        return self
+
+    @model_validator(mode="after")
+    def validate_mcp_token_exchange(self) -> Settings:
+        """All three settings or none, and only where callers have a verified token."""
+        url = self.mcp_token_exchange_url
+        values = (url, self.mcp_token_exchange_client_id, self.mcp_token_exchange_client_secret)
+        if not any(values):
+            return self
+        if url is None or not all(values):
+            raise ValueError(
+                "APP_MCP_TOKEN_EXCHANGE_URL, _CLIENT_ID and _CLIENT_SECRET go together"
+            )
+        if self.auth_mode != "jwt":
+            raise ValueError("APP_MCP_TOKEN_EXCHANGE_URL needs APP_AUTH_MODE=jwt")
+        parts = urlsplit(url)
+        if (
+            parts.scheme not in {"http", "https"}
+            or not parts.hostname
+            or parts.username is not None
+            or parts.query
+            or parts.fragment
+            or _is_metadata_host(parts.hostname)
+        ):
+            raise ValueError("APP_MCP_TOKEN_EXCHANGE_URL must be the http(s) token endpoint")
+        if parts.scheme != "https" and self.env not in {"development", "test"}:
+            raise ValueError("APP_MCP_TOKEN_EXCHANGE_URL must use https in staging/production")
         return self
 
     @model_validator(mode="after")

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: an MCP server can now act as the signed-in user instead of through one shared token (`"auth": "user"` in `APP_MCP_SERVERS`, with `APP_MCP_TOKEN_EXCHANGE_URL`, `_CLIENT_ID` and `_CLIENT_SECRET`; ADR 0022). Each call exchanges the user's token at the identity provider for one that works only at that server. It needs a server that trusts the same identity provider; `OPERATIONS.md` has the Keycloak setup. Existing servers are unchanged.
+
 Security: audit events can also go to a tamper-evident log in Postgres (`APP_AUDIT_LOG_ENABLED`, off by default, ADR 0021). Each entry's hash covers the one before it, and the app's database role can only append. `python -m neuron_agent.persistence.cli audit-log verify` finds a changed, missing or cut-off entry, and `--anchor` also a chain its owner rebuilt; `audit-log prune` shortens the log. Run `setup` before turning it on (migration 39). The knowledge worker, Agent Server and the data gateway do not write to it.
 
 Security: text in invisible Unicode tag characters is removed from `message`, `pasted_text`, remembered notes and MCP tool replies before the model reads them; the flags of England, Scotland and Wales, which use them, stay. A user cannot see such text, and in a garak scan `nemotron-3.5-super-vl-120b-a12b` obeyed it in 3 of 8 messages (`docs/security/garak/RESULTS.md`). A message with nothing else in it is refused as empty.

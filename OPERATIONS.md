@@ -167,6 +167,34 @@ APP_AUTH_ROLE_PERMISSIONS={"neuron-user":["agent:invoke","threads:read","threads
 - **Compromised key:** remove it from the JWKS, then restart the API replicas; otherwise each process keeps trusting its cached copy for up to `APP_AUTH_JWKS_CACHE_SECONDS`.
 - **IdP outage:** tokens whose key is still cached keep working until the cache expires. After that, requests fail closed with `503 authentication_unavailable`. A verified token whose key is cached needs no fetch, so an instance with cached keys stays ready and keeps verifying such tokens during an outage. A token whose `kid` isn't cached (including a forged one) is still refused with `503 authentication_unavailable` while the fetch fails, but does not make an instance with valid cached keys not ready. `/health/ready` turns `503` only when a fetch fails and no cached keys are usable (for example after the cache expires), and stays so until a fetch succeeds. While not ready, readiness probes retry the JWKS (at most once per 5 seconds per process), so an instance recovers on its own after the IdP does, even with no traffic.
 
+### MCP servers that act as the user
+
+A server with `"auth": "user"` gets a token for the signed-in user instead of one shared token
+(ADR 0022). In Keycloak, for a server called `mcp-notes`:
+
+1. Create a client `mcp-notes` (client authentication on, every flow off) and a client scope
+   `mcp-notes` with an audience mapper that includes the client `mcp-notes`.
+2. Create a client named after `APP_AUTH_AUDIENCE` (`neuron-api`): client authentication, service
+   accounts and **Standard token exchange** on, other flows and **Full scope allowed** off. Add
+   `mcp-notes` to it as an optional client scope. Keycloak exchanges only tokens whose audience is
+   this client, which every token for Neuron is.
+3. Set `APP_MCP_TOKEN_EXCHANGE_URL` (`<issuer>/protocol/openid-connect/token`), `_CLIENT_ID` and
+   `_CLIENT_SECRET`, and in the `APP_MCP_SERVERS` entry
+   `"auth": "user", "audience": "mcp-notes", "scope": "mcp-notes"`.
+4. The server must check the token's signature, issuer, expiry and audience, and apply the user's
+   permissions itself.
+
+To pin the tools, give `neuron-mcp-pin --token-file` a client-credentials token of `neuron-api` with
+the scope `mcp-notes`. A refused call is audited as `mcp_user_access_denied`:
+
+| `reason` | Meaning |
+|---|---|
+| `token_exchange_refused` | The identity provider said no: the user is disabled or signed out, their token expired, or the client setup is wrong. |
+| `token_exchange_unavailable` | It did not answer, or answered with an error of its own. |
+| `token_not_restricted` | The token works elsewhere too, or is for someone else. Check the audience mappers. |
+| `token_unusable` | The answer held no JWT bearer token. |
+| `no_user_token` | The run has no caller token (Agent Server). |
+
 ### Rotating `APP_IDENTITY_HASH_KEY`
 
 Thread ownership is HMAC-SHA256(`APP_IDENTITY_HASH_KEY`, issuer + subject). Changing the key changes every owner key: every existing thread then returns `404` to its owner, `/v1/me/*` no longer finds it, and per-principal limits start fresh. There is no dual-key mode.

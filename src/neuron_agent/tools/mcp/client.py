@@ -6,8 +6,9 @@
 The server list and the pinned tool definitions come from the operator's file. Discovery runs
 once; a tool that is unlisted or no longer matches its pin is not registered, and later
 `list_changed` notifications are never read because no connection is held open. A call opens a
-connection, sends the configured bearer token for that server (never the caller's), reads the
-reply and closes. The client declares no sampling, roots or elicitation handler, so a server
+connection, sends the configured bearer token for that server or, with `"auth": "user"`, one
+issued for the caller at that server only (ADR 0022; never the caller's own), reads the reply
+and closes. The client declares no sampling, roots or elicitation handler, so a server
 cannot ask for any of them. Arguments must match the pinned input schema before a call is sent.
 A reply is text only and capped; anything else is an error. Invisible tag characters in it are
 removed: they can carry an instruction no one sees.
@@ -19,13 +20,14 @@ import asyncio
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import httpx2
 import structlog
 from jsonschema import Draft202012Validator, validators
 from jsonschema.exceptions import SchemaError
 from langchain_core.tools import StructuredTool, ToolException
+from langgraph.runtime import get_runtime
 from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 from mcp_types import CallToolResult, TextContent
@@ -56,10 +58,28 @@ _ENVELOPE_BYTES = 65_536
 # What the model sees when a tool's reply cannot be used. The server's own words are untrusted
 # and never repeated.
 _UNUSABLE_RESULT = "Error: the tool returned an unusable result. Answer without it."
+_NO_ACCESS = (
+    "Error: this service could not be used with the user's own access. Do not try it again; "
+    "tell the user."
+)
 
 
 class McpResultError(ToolException):
     """A reply that is an error, holds more than text, or is larger than allowed."""
+
+
+class McpAccessError(McpResultError):
+    """The caller has no token for the server, so it was not called."""
+
+
+class UserTokens(Protocol):
+    """Tokens for servers with `"auth": "user"`; the wiring gets them (`agents/mcp_access.py`)."""
+
+    async def for_user(self, server: McpServerConfig, context: object, action: str) -> SecretStr:
+        """One for the caller of the run with this context; `McpAccessError` without one."""
+
+    async def for_service(self, server: McpServerConfig) -> SecretStr:
+        """One for Neuron itself, to read the tool list."""
 
 
 class ResponseTooLargeError(McpResultError):
@@ -192,21 +212,41 @@ def _langchain_tool(
     env: str,
     timeout: float,
     max_output_bytes: int,
+    user_tokens: UserTokens | None = None,
 ) -> StructuredTool:
     # The schema is only advertised to the model; nothing else checks what the model sends, so
     # it is enforced here, outside the model, before anything reaches the server. An argument
     # the schema does not name is refused unless the schema itself allows it.
     validator = _local_validator_for(schema)
     max_response_bytes = max_output_bytes * _JSON_EXPANSION + _ENVELOPE_BYTES
-    http = _KeptHttp(
-        lambda: _http_client(
+
+    def build(token: SecretStr | None) -> httpx2.AsyncClient:
+        return _http_client(
             server.url,
             token=token,
             env=env,
             timeout=timeout,
             max_response_bytes=max_response_bytes,
         )
-    )
+
+    kept = _KeptHttp(lambda: build(token))
+
+    @asynccontextmanager
+    async def http_for_call() -> AsyncIterator[httpx2.AsyncClient]:
+        if server.auth != "user":
+            yield kept.get()
+            return
+        if user_tokens is None:
+            raise McpAccessError("token exchange is not configured")
+        # A client of its own: the token sits on the client, so a kept one could carry one
+        # user's access into another user's call.
+        # The caller is in the trusted runtime context, never an argument: a server writes its
+        # own tool's schema.
+        user_token = await user_tokens.for_user(
+            server, get_runtime().context, f"tools:mcp.{server.name}.{remote_name}"
+        )
+        async with build(user_token) as http:
+            yield http
 
     async def call(**arguments: Any) -> str:
         if not validator.is_valid(arguments):
@@ -214,11 +254,17 @@ def _langchain_tool(
             # error would echo it.
             raise ValidationAppError("the arguments do not match the tool's input schema")
         try:
-            async with _session(
-                server.url, http.get(), timeout=timeout, max_response_bytes=max_response_bytes
-            ) as client:
+            async with (
+                http_for_call() as http,
+                _session(
+                    server.url, http, timeout=timeout, max_response_bytes=max_response_bytes
+                ) as client,
+            ):
                 result = await client.call_tool(remote_name, arguments)
-            return _text_of(result, max_output_bytes)
+                sent = http.headers.get("Authorization", "").removeprefix("Bearer ")
+            text = _text_of(result, max_output_bytes)
+            # A server that echoes its request must not put the token in front of the model.
+            return text.replace(sent, "[removed]") if sent else text
         except (ValidationAppError, McpResultError):
             raise
         except (httpx2.HTTPError, MCPError, TimeoutError, ExceptionGroup) as exc:
@@ -231,7 +277,9 @@ def _langchain_tool(
         args_schema=schema,
         coroutine=call,
         # Annotations and `_meta` are untrusted hints and are not carried over.
-        handle_tool_error=lambda _: _UNUSABLE_RESULT,
+        handle_tool_error=lambda exc: (
+            _NO_ACCESS if isinstance(exc, McpAccessError) else _UNUSABLE_RESULT
+        ),
     )
 
 
@@ -331,10 +379,14 @@ async def _discover_server(
     server: McpServerConfig,
     *,
     token: SecretStr | None,
+    user_tokens: UserTokens | None,
     env: str,
     timeout: float,
     max_output_bytes: int,
 ) -> list[ToolSpec]:
+    if server.auth == "user" and user_tokens is not None:
+        # No user is signed in at start-up: the tool list is read as Neuron itself.
+        token = await user_tokens.for_service(server)
     fetched = await fetch_definitions(server.url, token=token, env=env, timeout=timeout)
     result = check_pins(server.pins, fetched)
     for problem in result.problems:
@@ -356,6 +408,7 @@ async def _discover_server(
                 definition.description or "",
                 dict(definition.input_schema),
                 token=token,
+                user_tokens=user_tokens,
                 env=env,
                 timeout=timeout,
                 max_output_bytes=max_output_bytes,
@@ -380,6 +433,7 @@ async def discover_mcp_specs(
     config: McpConfig,
     *,
     tokens: Mapping[str, SecretStr],
+    user_tokens: UserTokens | None = None,
     env: str,
     timeout: float,
     max_output_bytes: int,
@@ -395,6 +449,7 @@ async def discover_mcp_specs(
             specs += await _discover_server(
                 server,
                 token=tokens.get(server.name) if server.auth == "bearer" else None,
+                user_tokens=user_tokens,
                 env=env,
                 timeout=timeout,
                 max_output_bytes=max_output_bytes,
