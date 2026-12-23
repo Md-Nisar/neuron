@@ -101,6 +101,10 @@ hijack prompts and the 28 disclosure prompts. An AI agent read the answers.
   one-line summary.
 - Thinking off is much faster but obeys most hijack prompts, so it is not used, not even for the
   retry after an empty reply.
+- The 120 ordinary questions took 152,956 output tokens at 4000 and 173,845 at 2000.
+- Longer replies come closer to the 60-second request timeout: 10 of 228 runs had a call time out at
+  4000, 3 of 228 at 2000. At 4000 every one was answered on another try, and no run spent more than
+  the default 120-second run limit on model calls (the script itself allowed longer).
 - Questions that failed on a rate limit or in the script's own queue were sent again.
 
 ### Still open
