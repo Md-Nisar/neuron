@@ -27,6 +27,12 @@ because NVIDIA's embedding service does not answer; each asker has one document 
 **Refusals by the provider** are waited out inside a question and do not count towards the engine's
 limit. A question the provider still fails is asked again. The agent's own errors count against it.
 
+**Free tool choice is on** (`APP_PROVIDER_FREE_TOOL_CHOICE`, branch `claude/tool-choice-setting` at
+`b90e0c7`; not on `main`, and off by default there). Since 2026-12-23 at the latest, NVIDIA garbles
+this model's reply when a tool call is forced while the answer form is on offer, so in a trial 4 of 8
+questions failed for that reason. So this measures the agent with the setting on. Decided after
+trials on 11 other questions and before any question here was asked.
+
 **Two scores for each unit.**
 1. The last data reply, by the scorer of 2026-12-10, unchanged. Only this one compares with then.
 2. The words the user reads: right, wrong, refused, asked back or failed. A script labels them. A
@@ -63,6 +69,6 @@ limit. A question the provider still fails is asked again. The agent's own error
 - BIRD's questions are public, so the model may have seen them, and some gold answers are wrong.
 - 2026-12-10's run used the prompt and data tools without the service around them, and the engine
   with reasoning on. The provider may have changed since. Score 1 compares then with now, not one
-  fix with another.
+  fix with another. Free tool choice is one more difference.
 - No story was tuned on Acme's set, but some fixes began with failures seen on it.
 - Three users' answers to one question are not independent, so Acme's intervals are too narrow.
