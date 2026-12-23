@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+New setting `APP_PROVIDER_FREE_TOOL_CHOICE`, off by default, for a model provider that breaks when a tool call is forced. The model may then reply in plain text, and is asked once more for the structured answer. On 2026-12-23 NVIDIA's `nemotron-3-ultra-550b-a55b` repeated its answer up to 20 times in such replies, and runs ended as `structured_output_error`.
+
 Security: the data gateway now checks again, once its check is 60 s old (`HARDENED_SECONDS`), that a data role cannot bypass row security and that every table forces it. Before, a role found hardened was trusted until a readiness probe found a problem, so row security switched off at runtime went unnoticed while nothing probed.
 
 The web app now puts a warning under the answer to pasted text: check any links or requests before acting on them. In a test with 48 documents that carry a hidden instruction, 7 of 94 answers were still taken over when the document was sent as `pasted_text` (`docs/security/garak/RESULTS.md`).

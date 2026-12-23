@@ -584,6 +584,55 @@ class _AnswerAfterToolsMiddleware(AgentMiddleware[Any, Any]):
         return ModelResponse(result=[message.model_copy(update={"tool_calls": calls})])
 
 
+def answer_as_tool_middleware() -> AgentMiddleware:
+    """Ask once more, for the `AgentAnswer` alone, when the model replies in plain text.
+
+    Only with `APP_PROVIDER_FREE_TOOL_CHOICE`, where the model may do so. Such a reply would end
+    the run without its citations or its `refused` and `clarification_needed` flags. The second
+    call offers no other tool; if it fails or gives no structured answer either, the text is made
+    the answer here, as `graphs/main_graph.py` would later. The reply set aside is charged, and
+    neither it nor the note is kept in the thread. This sits inside the steps that require a
+    table or data query, because they act only on an answer.
+    """
+    return _AnswerAsToolMiddleware()
+
+
+class _AnswerAsToolMiddleware(AgentMiddleware[Any, Any]):
+    async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        response = await handler(request)
+        replies = getattr(response, "result", [])
+        if (
+            request.response_format is None
+            or getattr(response, "structured_response", None) is not None
+            or len(replies) != 1
+            or not isinstance(replies[0], AIMessage)
+            or replies[0].tool_calls
+            or not replies[0].text.strip()  # the empty-reply retry's
+        ):
+            return response
+        logger.warning("plain_text_answer_asked_again")
+        # The text alone: a provider refuses a call, valid or not, that no tool message answers.
+        messages = [*request.messages, AIMessage(replies[0].text), HumanMessage(_ANSWER_AS_TOOL)]
+        try:
+            again = await handler(request.override(messages=messages, tools=[]))
+        except Exception as exc:  # noqa: BLE001 - the first reply can still answer
+            logger.warning("structured_answer_request_failed", error=type(exc).__name__)
+            again = None
+        if getattr(again, "structured_response", None) is not None:
+            return _keep(request, again, response)
+        plain = ModelResponse(
+            result=replies,
+            structured_response=AgentAnswer(answer=replies[0].text, confidence=0.5),
+        )
+        return _keep(request, plain, *([again] if again is not None else []))
+
+
+_ANSWER_AS_TOOL = (
+    f"Give that reply again by calling {_STRUCTURED_OUTPUT_TOOL}, with the citations it relies "
+    "on. If it does not answer the question, say plainly that it was not answered and why."
+)
+
+
 def final_answer_middleware(max_model_calls: int) -> AgentMiddleware:
     """Offer the model no tools on the run's last allowed model call, so that call answers.
 
@@ -1053,6 +1102,7 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         spent_tools_middleware(),
         query_after_find_middleware(),
         data_after_search_middleware(settings.max_agent_iterations),
+        *([answer_as_tool_middleware()] if settings.provider_free_tool_choice else []),
         *([approval] if approval else []),
         tool_failure_isolation_middleware(),
         tool_timeout_middleware(settings.tool_timeout_seconds, _data_tool_bounds(settings)),
@@ -1246,6 +1296,19 @@ class _FakeChatModel(FakeListChatModel):
 _NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 
+class _FreeToolChoiceChatOpenAI(ChatOpenAI):
+    """`ChatOpenAI` that never forces a tool call when the structured answer is one of the tools
+    (`APP_PROVIDER_FREE_TOOL_CHOICE`). `create_agent` always forces one then, with no option not
+    to. The steps that require a search or a query offer no answer, and still force the call."""
+
+    def bind_tools(
+        self, tools: Sequence[Any], *, tool_choice: Any = None, **kwargs: Any
+    ) -> Runnable[LanguageModelInput, AIMessage]:
+        if any(_tool_name(tool) == _STRUCTURED_OUTPUT_TOOL for tool in tools):
+            tool_choice = None
+        return super().bind_tools(tools, tool_choice=tool_choice, **kwargs)
+
+
 def create_chat_model(
     settings: Settings, identifier: str | None = None
 ) -> ChatOpenAI | ChatAnthropic | _FakeChatModel:
@@ -1255,11 +1318,12 @@ def create_chat_model(
         raise ConfigurationError(f"unsupported model provider: {provider}")
 
     api_key = settings.provider_api_key(provider)
+    chat_openai = _FreeToolChoiceChatOpenAI if settings.provider_free_tool_choice else ChatOpenAI
     if provider == "openai_compatible":
         # A self-hosted server (RAG-10.05): never the fake model, since it needs no key. The
         # key is always passed, so `ChatOpenAI` never sends OPENAI_API_KEY from the environment
         # to this server.
-        return ChatOpenAI(
+        return chat_openai(
             model=model_name,
             api_key=api_key.get_secret_value() if api_key else "unused",
             base_url=settings.openai_compatible_base_url,
@@ -1293,7 +1357,7 @@ def create_chat_model(
         # ChatOpenAI only reports streamed token usage by default for OpenAI's own endpoint;
         # per-user token budgets need it here too.
         provider_options = {"base_url": _NVIDIA_BASE_URL, "stream_usage": True}
-    return ChatOpenAI(
+    return chat_openai(
         model=model_name,
         api_key=api_key.get_secret_value() if api_key else None,
         timeout=settings.request_timeout_seconds,
