@@ -12,6 +12,8 @@ unchanged.
   random from the 2,976 left; then 200 `target` ones, whose gold query compares a value with a
   column that has a format, at most 20 a database.
 - **Run by:** `scripts/run_eval05.py DIR OUT.jsonl --set eval06`.
+- **Used once,** on 2026-12-22 and 23 (`docs/releases/eval-06/dg-02.27-retest-record.md`): it must
+  not be used to tune the gateway and then measure it.
 
 ## Pass mark, set before any run
 

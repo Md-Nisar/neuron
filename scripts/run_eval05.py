@@ -7,6 +7,8 @@ without and with the semantic model's `formats`, live.
 APP_DATA_GATEWAY_ENGINE_MODEL. The arms of a question run one after the other, in alternating
 order, so the provider's state is shared. Both certify the same fields; only the formats differ.
 A model call that raised is retried; a question with an arm that still fails is left out of both.
+Only the code of commit 43c3974 reads `formats`: it was not adopted, so on any later one both
+arms are the same.
 A second run on the same OUT asks only what is missing. OUT's summary goes to stdout.
 """
 

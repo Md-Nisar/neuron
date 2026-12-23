@@ -1474,8 +1474,13 @@ agreed and committed before the run. On EVAL-05's 250 questions chosen because f
 it gave 111 correct against 77 (+13.6 points, exact McNemar p = 1.4e-7), which met the first mark.
 Over all 400 it gave 82 wrong against 78, which missed the second: no more wrong answers. The 150
 ordinary questions did not gain (`docs/releases/eval-05/dg-02.27-record.md`). The code was removed;
-it is in commit 43c3974. The four extra may be chance, since the mark had no margin; settling it
-needs new questions and a mark set beforehand.
+it is in commit 43c3974. The four extra may be chance, since the mark had no margin.
+
+**Tested again on 2026-12-23, and not adopted.** On 800 new questions (EVAL-06), with a margin for
+wrong answers agreed beforehand, wrong answers did not rise (150 against 151), but the 200 target
+questions gained 7.5 points (90 correct against 75, p = 0.008), short of the 10 required
+(`docs/releases/eval-06/dg-02.27-retest-record.md`). The mark allowed no third test, so this is
+closed.
 
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined

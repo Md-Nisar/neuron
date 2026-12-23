@@ -82,9 +82,6 @@ class Term:
     # DG-02.24: the values this field stores for "not known" (0, "-"), as the data owner lists them:
     # the engine otherwise reads a weight of 0 as a weight.
     unknown: tuple[str | int | float, ...] = ()
-    # DG-02.27: how the field's values are written ("8 digits, YYYYMMDD"), as the data owner
-    # describes it, so the engine can write a value it cannot see; "" when not described.
-    format: str = ""
     # DG-02.21: a metric's SQL expression, as the data owner wrote it, so the engine sees how a
     # certified metric is computed (a rate was refused as `not_in_data`); "" unless it is one
     # plain expression over readable, non-personal columns of the model (`_shown`), since it goes
@@ -282,19 +279,15 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
         if not all(isinstance(v, kind) for v in values):
             raise InvalidModel(f"unknown values for {_name(term_id)}: not of the field's type")
         terms[term_id] = replace(terms[term_id], unknown=values)
-    for term_id, written in _extension_map(model, "formats").items():
-        if term_id not in certified or term_id not in fields_by_id or not _is_stored(written):
-            raise InvalidModel(f"format for {_name(term_id)}: not short plain text on a field")
-        terms[term_id] = replace(terms[term_id], format=written)
     for term_id in sorted(certified & set(fields_by_id)):
         # A text value is checked against the caller's rows only in a category column.
         field = fields_by_id[term_id]
         tag = catalog.tables[parts[field.dataset].table][field.column].tag
         if field.datatype == "String" and tag is not Tag.CATEGORY:
             raise InvalidModel(f"certified text field {_name(term_id)} is not a category")
-    listed = (v for t in terms.values() for v in (*t.values, *t.unknown, t.format))
+    listed = (v for term in terms.values() for v in (*term.values, *term.unknown))
     if sum(len(str(v)) for v in listed) > MAX_STORED_CHARS:
-        raise InvalidModel("stored values, unknown values and formats: too long in all")
+        raise InvalidModel("stored and unknown values: too long in all")
     relationships = tuple(
         Relationship(
             r["from"], r["to"], tuple(zip(r["from_columns"], r["to_columns"], strict=True))
@@ -364,21 +357,16 @@ def _check_field(dataset: str, field: dict[str, Any], columns: Mapping[str, Colu
         raise InvalidModel(f"field {_name(dataset)}.{_name(field['name'])} is {column.tag}")
 
 
-def _extension_map(model: dict[str, Any], key: str) -> dict[Any, Any]:
-    """A neuron extension map, by field id; its keys and values are unchecked."""
+def _listed(model: dict[str, Any], key: str, valid: Callable[[object], bool]) -> dict[str, Any]:
+    """A neuron extension map, certified field id -> a short list of `valid` values."""
     entries = [
         e for e in model.get("nonportable_extensions", []) if e.get("vendor_name") == "neuron"
     ]
-    found = entries[0].get("data", {}).get(key, {}) if entries else {}
-    if not isinstance(found, dict):
-        raise InvalidModel(f"{key} must be a map by field id")
-    return found
-
-
-def _listed(model: dict[str, Any], key: str, valid: Callable[[object], bool]) -> dict[str, Any]:
-    """A neuron extension map, certified field id -> a short list of `valid` values."""
+    listed = entries[0].get("data", {}).get(key, {}) if entries else {}
+    if not isinstance(listed, dict):
+        raise InvalidModel(f"{key} must map field ids to lists of values")
     found: dict[str, Any] = {}
-    for term_id, values in _extension_map(model, key).items():
+    for term_id, values in listed.items():
         if not (
             isinstance(term_id, str)
             and isinstance(values, list)
