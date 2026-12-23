@@ -198,3 +198,47 @@ def test_a_failed_second_request_keeps_the_first_reply_and_charges_it(
     assert (response.status_code, response.json()["answer"]) == (200, "Paris.")
     assert any(log["event"] == "structured_answer_request_failed" for log in logs)
     assert _tokens(logs) == _USAGE["total_tokens"]
+
+
+def _call(text: str = "") -> AIMessage:
+    call: Any = {"name": "x", "args": {}, "id": "c1"}
+    return AIMessage(text, tool_calls=[call])
+
+
+@pytest.mark.anyio
+async def test_a_call_on_the_last_step_is_asked_again_and_never_run() -> None:
+    # The last step offers no tools; unforced, a live model called one anyway and the run had
+    # no answer.
+    last = _request().override(tools=[])
+    structured = ModelResponse(
+        result=[_answer("Unknown.")],
+        structured_response=AgentAnswer(answer="Unknown.", confidence=0.9),
+    )
+    for replies, expected in (
+        ([ModelResponse(result=[_call()]), structured], "Unknown."),
+        ([ModelResponse(result=[_call()]), ModelResponse(result=[_text("No.")])], "No."),
+        ([ModelResponse(result=[_call("So far.")]), ModelResponse(result=[_call()])], "So far."),
+    ):
+        left = iter(replies)
+
+        async def handler(_: Any, left: Any = left) -> Any:
+            return next(left)
+
+        response: Any = await factory.answer_as_tool_middleware().awrap_model_call(last, handler)
+
+        assert response.structured_response.answer == expected
+        assert not any(c["name"] == "x" for c in response.result[0].tool_calls)
+
+
+@pytest.mark.anyio
+async def test_a_call_to_an_offered_tool_is_left_alone() -> None:
+    calls = 0
+
+    async def handler(_: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        return ModelResponse(result=[_call("Let me check.")])
+
+    response: Any = await factory.answer_as_tool_middleware().awrap_model_call(_request(), handler)
+
+    assert (calls, len(response.result[0].tool_calls)) == (1, 1)

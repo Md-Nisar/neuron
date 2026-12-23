@@ -585,14 +585,16 @@ class _AnswerAfterToolsMiddleware(AgentMiddleware[Any, Any]):
 
 
 def answer_as_tool_middleware() -> AgentMiddleware:
-    """Ask once more, for the `AgentAnswer` alone, when the model replies in plain text.
+    """Ask once more, for the `AgentAnswer` alone, when the model replies in plain text, or calls
+    a tool on the last call, which offers none.
 
-    Only with `APP_PROVIDER_FREE_TOOL_CHOICE`, where the model may do so. Such a reply would end
-    the run without its citations or its `refused` and `clarification_needed` flags. The second
-    call offers no other tool; if it fails or gives no structured answer either, the text is made
-    the answer here, as `graphs/main_graph.py` would later. The reply set aside is charged, and
-    neither it nor the note is kept in the thread. This sits inside the steps that require a
-    table or data query, because they act only on an answer.
+    Only with `APP_PROVIDER_FREE_TOOL_CHOICE`, where the model may do so. Plain text would end the
+    run without its citations or its `refused` and `clarification_needed` flags; a stray last call
+    would end it as `agent_step_limit_exceeded`. The second call offers no other tool; if it fails
+    or gives no structured answer either, the text is made the answer here, as
+    `graphs/main_graph.py` would later. The reply set aside is charged, and neither it nor the
+    note is kept in the thread. This sits inside the steps that require a table or data query,
+    because they act only on an answer.
     """
     return _AnswerAsToolMiddleware()
 
@@ -604,15 +606,16 @@ class _AnswerAsToolMiddleware(AgentMiddleware[Any, Any]):
         if (
             request.response_format is None
             or getattr(response, "structured_response", None) is not None
-            or len(replies) != 1
+            or len(replies) != 1  # with a tool message: an invalid answer, retried elsewhere
             or not isinstance(replies[0], AIMessage)
-            or replies[0].tool_calls
-            or not replies[0].text.strip()  # the empty-reply retry's
+            or (replies[0].tool_calls and request.tools)
+            or _is_empty_message(replies[0])  # the empty-reply retry's
         ):
             return response
-        logger.warning("plain_text_answer_asked_again")
+        logger.warning("plain_text_answer_asked_again", stray_call=bool(replies[0].tool_calls))
         # The text alone: a provider refuses a call, valid or not, that no tool message answers.
-        messages = [*request.messages, AIMessage(replies[0].text), HumanMessage(_ANSWER_AS_TOOL)]
+        said = [AIMessage(replies[0].text)] if replies[0].text.strip() else []
+        messages = [*request.messages, *said, HumanMessage(_ANSWER_AS_TOOL)]
         try:
             again = await handler(request.override(messages=messages, tools=[]))
         except Exception as exc:  # noqa: BLE001 - the first reply can still answer
@@ -620,16 +623,21 @@ class _AnswerAsToolMiddleware(AgentMiddleware[Any, Any]):
             again = None
         if getattr(again, "structured_response", None) is not None:
             return _keep(request, again, response)
-        plain = ModelResponse(
-            result=replies,
-            structured_response=AgentAnswer(answer=replies[0].text, confidence=0.5),
-        )
-        return _keep(request, plain, *([again] if again is not None else []))
+        second = getattr(again, "result", [])
+        for kept, other in ((replies, second), (second, replies)):
+            if kept and isinstance(kept[0], AIMessage) and kept[0].text.strip():
+                text = kept[0].text
+                plain = ModelResponse(
+                    result=[kept[0].model_copy(update={"tool_calls": []})],
+                    structured_response=AgentAnswer(answer=text, confidence=0.5),
+                )
+                return _keep(request, plain, ModelResponse(result=other))
+        return _keep(request, response, ModelResponse(result=second))
 
 
 _ANSWER_AS_TOOL = (
-    f"Give that reply again by calling {_STRUCTURED_OUTPUT_TOOL}, with the citations it relies "
-    "on. If it does not answer the question, say plainly that it was not answered and why."
+    f"Answer now by calling {_STRUCTURED_OUTPUT_TOOL}, from what you have, with the citations it "
+    "relies on. If that does not answer the question, say plainly that it was not answered and why."
 )
 
 
