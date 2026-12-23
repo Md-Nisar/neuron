@@ -170,10 +170,12 @@ embedding model below:
 
 **Embeddings.** Auto Ontology cannot answer without an embedding model: every catalog search uses
 it. On 2026-12-23 both NVIDIA models this account can call (`nemotron-3.5-embed-1b` and `-8b`)
-answered `DEGRADED function cannot be invoked`. Any OpenAI-compatible `/v1/embeddings` endpoint can
-stand in; the run above used Qwen3-Embedding-0.6B (Apache-2.0) on 127.0.0.1. Set `EMBED_ENDPOINT`,
-`EMBED_MODEL`, `EMBED_API_KEY` and `EMBED_DIMENSIONS` as at the end of [`env.example`](env.example),
-before the first import: the vector tables keep the width they were created with, and changing the
+answered `DEGRADED function cannot be invoked`. An OpenAI-compatible `/v1/embeddings` server on
+loopback or inside the stack's own network can stand in; the run above used Qwen3-Embedding-0.6B
+(Apache-2.0) on 127.0.0.1. Not one on any other host: it receives column sample values and users'
+questions, so C3 does not allow it without a new decision. Set `EMBED_ENDPOINT`, `EMBED_MODEL`,
+`EMBED_API_KEY` and `EMBED_DIMENSIONS` together, as at the end of [`env.example`](env.example)
+(with the endpoint alone, NVIDIA's key would be sent to it), before the first import: the vector tables keep the width they were created with, and changing the
 model later means dropping them and importing again.
 
 **Free tier.** On NVIDIA's free tier Auto Ontology's agent did not finish a question within the
