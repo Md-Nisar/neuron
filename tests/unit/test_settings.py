@@ -75,7 +75,7 @@ def test_settings_defaults_are_openai_production_safe() -> None:
     assert settings.request_timeout_seconds == 60
     assert settings.tool_timeout_seconds == 20
     assert settings.max_agent_iterations == 8
-    assert settings.max_output_tokens == 2000
+    assert settings.max_output_tokens == 4000
     assert settings.provider_max_retries == 2
     assert settings.max_request_body_bytes == 65_536
     assert settings.rate_limit_enabled is True
