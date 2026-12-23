@@ -122,7 +122,15 @@ def test_every_part_of_an_entry_changes_its_hash() -> None:
 def test_an_anchor_reads_what_it_prints() -> None:
     anchor = Anchor(12, _HASH)
     assert Anchor.parse(str(anchor)) == anchor
-    for text in ("", "12", f"-1:{_HASH}", "12:ab", f"x:{_HASH}", f"12:{'g' * 64}"):
+    for text in (
+        "",
+        "12",
+        f"-1:{_HASH}",
+        "12:ab",
+        f"x:{_HASH}",
+        f"12:{'g' * 64}",
+        f"12:{'ab ' * 21}a",
+    ):
         with pytest.raises(ValueError):
             Anchor.parse(text)
 

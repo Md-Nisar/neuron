@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 import threading
 import time
 import uuid
@@ -47,6 +48,7 @@ _COUNTED = frozenset({"auth_failed", "limit_exceeded"})
 _PRUNED = "audit_log_pruned"
 # What differs between two refusals of the same kind.
 _PER_REQUEST = frozenset({"request_id", "run_id", "timestamp"})
+_ANCHOR = re.compile(r"[0-9]{1,18}:[0-9a-f]{64}")
 
 logger = structlog.get_logger(__name__)
 _anchor_logger = structlog.get_logger("neuron_agent.audit")
@@ -62,11 +64,10 @@ class Anchor:
     @classmethod
     def parse(cls, text: str) -> Anchor:
         """Read `SEQ:HASH`, as `verify` prints it; `ValueError` otherwise."""
-        seq, _, digest = text.partition(":")
-        if not (seq.isascii() and seq.isdigit() and len(digest) == 64):
+        if not _ANCHOR.fullmatch(text):
             raise ValueError("an anchor is SEQ:HASH, as verify prints it")
-        bytes.fromhex(digest)
-        return cls(int(seq), digest.lower())
+        seq, _, digest = text.partition(":")
+        return cls(int(seq), digest)
 
     def __str__(self) -> str:
         return f"{self.seq}:{self.hash}"
@@ -255,6 +256,32 @@ async def _ends(conn: psycopg.AsyncConnection[Any]) -> tuple[Anchor, Anchor]:
     return Anchor(row["base_seq"], row["base_hash"]), Anchor(row["seq"], row["hash"])
 
 
+def _entry_problem(row: dict[str, Any], last: Anchor, anchor: Anchor | None) -> str | None:
+    """What is wrong with the entry after `last`, if anything."""
+    seq = row["seq"]
+    if seq != last.seq + 1:
+        return f"entry {last.seq + 1} is missing"
+    digest = entry_hash(last.hash, seq, row["recorded_at"], row["payload"])
+    if row["prev_hash"] != last.hash or row["hash"] != digest:
+        return f"entry {seq} was changed"
+    if anchor is not None and anchor.seq == seq and anchor.hash != digest:
+        return f"entry {seq} differs from the anchor"
+    return None
+
+
+def _records_prune(payload: str, base: Anchor) -> bool:
+    return f'"event": "{_PRUNED}"' in payload and f'"resource_id": "{base}"' in payload
+
+
+def _anchor_problem(anchor: Anchor | None, base: Anchor) -> str | None:
+    """Whether what was pruned already rules the anchor out."""
+    if anchor is None or anchor.seq > base.seq:
+        return None
+    if anchor.seq < base.seq:
+        return f"entry {anchor.seq} of the anchor was pruned"
+    return None if anchor == base else f"entry {base.seq} differs from the anchor"
+
+
 async def verify(conn: psycopg.AsyncConnection[Any], anchor: Anchor | None = None) -> Verdict:
     """Recompute every hash, as the table's owner, on one snapshot, so writers may go on."""
     async with conn.transaction():
@@ -267,43 +294,25 @@ async def verify(conn: psycopg.AsyncConnection[Any], anchor: Anchor | None = Non
 
         if head.seq < 0:
             return verdict("the head row is missing")
-        if anchor is not None and anchor.seq < base.seq:
-            return verdict(f"entry {anchor.seq} of the anchor was pruned")
-        if anchor is not None and anchor.seq == base.seq and anchor != base:
-            return verdict(f"entry {base.seq} differs from the anchor")
+        if problem := _anchor_problem(anchor, base):
+            return verdict(problem)
         # Cutting off the oldest entries needs no hash rebuilt, so a prune must be on record.
         # Any matching entry will do: the app can append false ones, and must not cause an alarm.
         prune_recorded = base.seq == 0
-        unmatched = anchor if anchor != base else None
         async with conn.cursor(name="neuron_audit_verify") as cursor:
             await cursor.execute(
                 "SELECT seq, recorded_at, payload, prev_hash, hash FROM neuron_audit_log"
                 " ORDER BY seq"
             )
             async for row in cursor:
-                seq = row["seq"]
-                problem = None
-                if seq != last.seq + 1:
-                    problem = f"entry {last.seq + 1} is missing"
-                elif row["prev_hash"] != last.hash or row["hash"] != entry_hash(
-                    last.hash, seq, row["recorded_at"], row["payload"]
-                ):
-                    problem = f"entry {seq} was changed"
-                elif unmatched is not None and unmatched.seq == seq:
-                    if unmatched.hash != row["hash"]:
-                        problem = f"entry {seq} differs from the anchor"
-                    unmatched = None
-                if problem is not None:
+                if problem := _entry_problem(row, last, anchor):
                     return verdict(problem)
-                last = Anchor(seq, row["hash"])
-                prune_recorded = prune_recorded or (
-                    f'"event": "{_PRUNED}"' in row["payload"]
-                    and f'"resource_id": "{base}"' in row["payload"]
-                )
+                last = Anchor(row["seq"], row["hash"])
+                prune_recorded = prune_recorded or _records_prune(row["payload"], base)
         if last != head:
             return verdict(f"the log ends at entry {last.seq}, not {head.seq}")
-        if unmatched is not None:
-            return verdict(f"the log ends before entry {unmatched.seq}, the anchor")
+        if anchor is not None and anchor.seq > last.seq:
+            return verdict(f"the log ends before entry {anchor.seq}, the anchor")
         if not prune_recorded:
             return verdict(f"entries up to {base.seq} are gone and no prune is recorded")
         return verdict()

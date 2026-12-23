@@ -51,23 +51,23 @@ def audit(
 ) -> None:
     """Emit exactly the audit schema; callers must pass only allowlisted identifiers/codes."""
     context = correlation_context()
-    fields: dict[str, object] = dict(
-        outcome=outcome,
-        actor=actor,
-        issuer_id=issuer_id,
-        action=action,
-        resource_type=resource_type,
-        resource_id=resource_id,
-        request_id=request_id or context.get("request_id"),
-        run_id=run_id or context.get("run_id"),
-        reason=reason,
-        count=count,
+    fields: dict[str, object] = {
+        "outcome": outcome,
+        "actor": actor,
+        "issuer_id": issuer_id,
+        "action": action,
+        "resource_type": resource_type,
+        "resource_id": resource_id,
+        "request_id": request_id or context.get("request_id"),
+        "run_id": run_id or context.get("run_id"),
+        "reason": reason,
+        "count": count,
         # A knowledge grant's role and access level (RAG-09.03): set by the base's admin, not
         # a user's token roles, which are never logged.
-        role=role,
-        access=access,
-        timestamp=datetime.now(UTC).isoformat(),
-    )
+        "role": role,
+        "access": access,
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
     _logger.info(event, audit=True, **fields)
     if _recorders:
         _recorders[-1]({"event": event, **fields})

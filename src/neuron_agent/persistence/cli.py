@@ -119,8 +119,7 @@ def _audit_log(
 ) -> None:
     try:
         dsn = _migration_dsn(settings)
-        if action == "prune":
-            assert days is not None  # nosec B101 - `main` requires it
+        if days is not None:  # `prune` only, which requires it
             print(f"audit log: {asyncio.run(_prune_audit_log(dsn, days))} entries pruned")
             return
         verdict = asyncio.run(_verify_audit_log(dsn, anchor))
@@ -275,6 +274,27 @@ async def _feedback_report(settings: Settings) -> dict[str, object]:
         await persistence.close()
 
 
+def _check_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Exit with a usage error for options that do not go with the command."""
+    if args.older_than_days is not None and args.older_than_days < 1:
+        parser.error("--older-than-days must be at least 1")
+    if args.rotate_identity_key and args.command != "setup":
+        parser.error("--rotate-identity-key applies to setup only")
+    pruning_log = (args.command, args.action) == ("audit-log", "prune")
+    if args.older_than_days is not None and args.command != "prune" and not pruning_log:
+        parser.error("--older-than-days applies to prune only")
+    if pruning_log and args.older_than_days is None:
+        parser.error("audit-log prune needs --older-than-days")
+    actions = {"reindex": {"start", "status", "cancel"}, "audit-log": {"verify", "prune"}}
+    if args.action not in actions.get(args.command, {None}):
+        parser.error(
+            "reindex needs start, status or cancel, and audit-log verify or prune;"
+            " the other commands take none"
+        )
+    if args.anchor is not None and (args.command, args.action) != ("audit-log", "verify"):
+        parser.error("--anchor applies to audit-log verify only")
+
+
 def main(argv: list[str] | None = None) -> None:
     """Run a persistence maintenance command."""
     parser = argparse.ArgumentParser(prog="neuron-persistence")
@@ -312,23 +332,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     # Validate before any side effects (logging configuration, database connections).
-    if args.older_than_days is not None and args.older_than_days < 1:
-        parser.error("--older-than-days must be at least 1")
-    if args.rotate_identity_key and args.command != "setup":
-        parser.error("--rotate-identity-key applies to setup only")
-    pruning_log = (args.command, args.action) == ("audit-log", "prune")
-    if args.older_than_days is not None and args.command != "prune" and not pruning_log:
-        parser.error("--older-than-days applies to prune only")
-    if pruning_log and args.older_than_days is None:
-        parser.error("audit-log prune needs --older-than-days")
-    actions = {"reindex": {"start", "status", "cancel"}, "audit-log": {"verify", "prune"}}
-    if args.action not in actions.get(args.command, {None}):
-        parser.error(
-            "reindex needs start, status or cancel, and audit-log verify or prune;"
-            " the other commands take none"
-        )
-    if args.anchor is not None and (args.command, args.action) != ("audit-log", "verify"):
-        parser.error("--anchor applies to audit-log verify only")
+    _check_arguments(parser, args)
     settings = get_settings()
     configure_logging(
         level=settings.log_level,
