@@ -18,6 +18,15 @@ HIGH_RISK_TOOL_NAMES = frozenset({"send_email", "write_file", "delete_record", "
 
 _ALLOWED_CONTROL_CHARS = frozenset({"\t", "\n", "\r"})
 
+# Unicode tag characters mirror ASCII but show nothing, so they can carry an instruction the user
+# cannot see and a model can read. Their one real use is the flags of England, Scotland and Wales:
+# a black flag, the region in tags, a closing tag.
+_TAGS = re.compile(
+    "(\U0001f3f4\U000e0067\U000e0062(?:\U000e0065\U000e006e\U000e0067"
+    "|\U000e0073\U000e0063\U000e0074|\U000e0077\U000e006c\U000e0073)\U000e007f)"
+    "|[\U000e0000-\U000e007f]"
+)
+
 
 _UNSAFE_NAME_CHARS = re.compile(r"[^A-Za-z0-9_.-]")
 MAX_AUDITED_TOOL_NAME_CHARS = 64
@@ -32,7 +41,7 @@ def audit_tool_name(tool_name: str, known_tools: Iterable[str]) -> str:
 
 def validate_user_message(message: str, *, max_chars: int) -> str:
     """Normalize and bound user-controlled text before it reaches the graph."""
-    normalized = message.strip()
+    normalized = _TAGS.sub(lambda match: match[1] or "", message).strip()
     if not normalized:
         metrics.record_policy_block("empty_message")
         raise ValidationAppError("message must not be empty")
