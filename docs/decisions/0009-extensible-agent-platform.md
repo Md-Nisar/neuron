@@ -201,6 +201,12 @@ of our own, which is where every rule above is enforced: no client callbacks, te
 size cap, no metadata, pin check before a tool exists, a fresh connection per call. `langchain.mcp`
 is beta; the SDK's client API is what it wraps. The rules in decision 5 are unchanged.
 
+## Amendment: per-user access (ADR 0022)
+
+Decision 5 sends the operator's token for every user. A server can now be set to `"auth": "user"`:
+each call carries a token the identity provider issued for the caller at that server only. The
+caller's own token is still never sent.
+
 ## Amendment: approval after untrusted data (security review 2026-10-30, R2)
 
 Decision 6 asked for approval before `mutating` tools only. A `read` MCP tool still sends its

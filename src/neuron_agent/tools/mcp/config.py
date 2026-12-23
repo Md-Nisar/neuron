@@ -71,7 +71,11 @@ class McpServerConfig(BaseModel):
 
     name: _Name
     url: str
-    auth: Literal["bearer", "none"] = "bearer"
+    # `user`: each call carries a token for the signed-in user, for this server only (ADR 0022).
+    auth: Literal["bearer", "user", "none"] = "bearer"
+    # For `user`: what the identity provider calls this server, and the scope that asks for it.
+    audience: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    scope: Annotated[str, Field(min_length=1, max_length=256)] | None = None
     tools: Annotated[list[McpToolConfig], Field(min_length=1, max_length=MAX_TOOLS_PER_SERVER)]
 
     @model_validator(mode="before")
@@ -90,6 +94,14 @@ class McpServerConfig(BaseModel):
             raise ValueError(f"server {self.name} lists a tool twice")
         return self
 
+    @model_validator(mode="after")
+    def _user_access(self) -> McpServerConfig:
+        if (self.auth == "user") != (self.audience is not None):
+            raise ValueError(f'server {self.name}: \'audience\' goes with "auth": "user"')
+        if self.scope is not None and self.auth != "user":
+            raise ValueError(f'server {self.name}: \'scope\' goes with "auth": "user"')
+        return self
+
     @property
     def pins(self) -> dict[str, str]:
         return {tool.name: tool.pin for tool in self.tools}
@@ -105,11 +117,18 @@ class McpConfig(BaseModel):
         names = [server.name for server in self.servers]
         if len(set(names)) != len(names):
             raise ValueError("a server name is used twice")
+        audiences = [server.audience for server in self.servers if server.audience is not None]
+        if len(set(audiences)) != len(audiences):
+            raise ValueError("two servers share an audience, so each could use the other's tokens")
         return self
 
 
-def parse_mcp_config(text: str, *, env: str, token_names: Collection[str]) -> McpConfig:
+def parse_mcp_config(
+    text: str, *, env: str, token_names: Collection[str], own_audience: str | None = None
+) -> McpConfig:
     """Validate the file's content for `env`, given the server names that have a bearer token.
+
+    `own_audience` is Neuron's audience when token exchange is set up, which `user` needs.
 
     The error names the problem, never a secret.
     """
@@ -128,10 +147,22 @@ def parse_mcp_config(text: str, *, env: str, token_names: Collection[str]) -> Mc
             raise ConfigurationError(
                 f"MCP server {server.name} needs a token in APP_MCP_BEARER_TOKENS"
             )
+        if server.auth == "user" and own_audience is None:
+            raise ConfigurationError(f"MCP server {server.name} needs APP_MCP_TOKEN_EXCHANGE_URL")
+        if server.audience is not None and server.audience == own_audience:
+            raise ConfigurationError(
+                f"MCP server {server.name} has Neuron's own audience: it could act as the user here"
+            )
     return config
 
 
-def load_mcp_config(path: Path | None, *, env: str, token_names: Collection[str]) -> McpConfig:
+def load_mcp_config(
+    path: Path | None,
+    *,
+    env: str,
+    token_names: Collection[str],
+    own_audience: str | None = None,
+) -> McpConfig:
     """The configured servers, or none when `APP_MCP_SERVERS` (`path`) is unset."""
     if path is None:
         return McpConfig(servers=[])
@@ -139,4 +170,4 @@ def load_mcp_config(path: Path | None, *, env: str, token_names: Collection[str]
         text = path.read_text(encoding="utf-8")
     except OSError:
         raise ConfigurationError("APP_MCP_SERVERS cannot be read") from None
-    return parse_mcp_config(text, env=env, token_names=token_names)
+    return parse_mcp_config(text, env=env, token_names=token_names, own_audience=own_audience)

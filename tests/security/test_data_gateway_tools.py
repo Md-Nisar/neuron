@@ -532,7 +532,12 @@ def test_only_the_wiring_reaches_the_gateway_and_no_tool_module_imports_it() -> 
         for p in root.rglob("*.py")
         if "OriginClient(" in p.read_text() or "post_to_origin(" in p.read_text()
     }
-    assert callers == {"agents/data_tools.py", "security/egress.py"}
+    # The token exchange (ADR 0022) calls only the operator's identity provider.
+    assert callers == {
+        "agents/data_tools.py",
+        "security/egress.py",
+        "security/token_exchange.py",
+    }
     for module in (root / "tools").rglob("*.py"):
         text = module.read_text()
         gateway_only = (

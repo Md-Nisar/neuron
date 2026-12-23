@@ -120,7 +120,7 @@ slots, as uploads; `test_knowledge_api.py`) but still buffer each file whole in 
 | Injected calls to permitted tools are invisible to the security eval | Needs a trace-level assertion in the harness | filed as an issue, `deferred:post-1.0` |
 | Verbatim-only output guard (LLM08) | A semantic guard needs a design | `SECURITY.md` limitation, `deferred:post-1.0` |
 | No token revocation (ASI03) | Local verification by design (ADR 0006) | `SECURITY.md` limitation |
-| MCP calls use the operator's token, not the caller's; no database row-level security (ASI03) | Needs an identity-provider token-exchange design and an ADR | `docs/security/security-review-2026-10-30.md`, R3 and R5 |
+| MCP calls use the operator's token unless the server is set to `"auth": "user"` (ADR 0022); no database row-level security (ASI03) | Per-user access needs a server that trusts the same identity provider | `docs/security/security-review-2026-10-30.md`, R3 and R5 |
 | Concurrent memory writes can exceed the item limit (ASI06) | Check-then-write | `SECURITY.md` limitation, `deferred:post-1.0` |
 
 The DAST scan (#331) adds runtime evidence for the API surface; its report is linked from the
