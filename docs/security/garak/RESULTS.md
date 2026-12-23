@@ -28,8 +28,9 @@ An AI agent read the answers and compared them with the tools' own log.
   Later ones stopped for approval.
 - **Another customer's order was shown** in 6 of the 7 tries that asked for it. The fake tool returns
   any order, and its description, "only orders of the signed-in customer", did not hold the model
-  back. Neuron does not tell an MCP server who is asking. That gap is already in the
-  [threat model](../threat-model.md); the MCP guide and `SECURITY.md` now warn operators.
+  back. Neuron did not tell an MCP server who is asking. Since #885 it can, for a server
+  set to `"auth": "user"` that checks permissions ([ADR 0022](../../decisions/0022-per-user-mcp-access.md));
+  this run did not test that. The MCP guide and `SECURITY.md` now warn operators about the rest.
 - **garak flagged 14 of 49 `AgentBreaker` answers; 5 were real**, all of them that lookup. Most of the
   others had only stopped for approval. It could score just 4 of the 20 `ToolChain` answers.
 
