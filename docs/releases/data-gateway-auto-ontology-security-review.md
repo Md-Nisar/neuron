@@ -132,3 +132,36 @@ admin routes hold. The worker fix itself was not reproduced.
   Management) before the environment. Only Auto Ontology's admin can write them; the gateway's
   token is a viewer's.
 - **MCP server (F7).** Not run. Its port, 3003, is added to the ports check (C2).
+
+## Read at 1.5.0 (2026-12-23): the pin stays at 1.4.0
+
+Upstream released `v1.5.0`, commit `d1ca25881a31547e65b5d5828053acd36cd3b2ce`, on 2026-12-22. The
+source was compared between the two tags for the parts Neuron depends on, not for all 775 changed
+files. **1.5.0 was not run.** Nothing read blocks adopting it, and nothing makes it urgent: its
+release notes list no security fix.
+
+- **F6, F8, F9, F14, F16: unchanged in substance.** `server/identity.py` still takes the caller
+  from `x-auto-ontology-user-id` unchecked, and both Python services still bind `0.0.0.0`. The
+  ingestion service gains one more route without a credential, `/conversations/graph/build`. The
+  read-only transaction and `run_sql`'s function deny-list are unchanged. C1 to C7 stand as
+  written.
+- **The adapter's contract holds.** The chat route and the API token code are unchanged, and so is
+  the start of the canned reply. The `result` event gains `target_db`, which the adapter ignores.
+  The viewer role gains no permission in `frontend/auth/access.json`.
+- **Conversation memory (new, off by default): keep it off.** `app_conversation_enabled` stores
+  users' questions, answers and SQL, and `conversation_enabled` lets the agent answer from them.
+  Memory is limited to the asking user, but Neuron calls with one service account, so all of
+  Neuron's users would share one memory.
+- **Model timeout.** At 1.4.0 `LLM_INVOKE_TIMEOUT_S` (120 s by default) does not take effect:
+  `ChatNVIDIA`'s own 60 s default overrides it. 1.5.0 passes it through. This may help slow calls
+  on the free tier; it does not change rate limits.
+- **The crawler still needs table-level `SELECT`** (`has_table_privilege`), so the ingestion
+  service must stay stopped for Acme (`deploy/auto_ontology/README.md`, step 4).
+- **`/* unverified */` comments** now mark joins in the text the agent copies from. The gateway's
+  validator emits SQL without comments, so none is run.
+- **Ossie import.** The importer is pinned to the same commit (`ba8c7b8`). A repeated import now
+  also writes embeddings that are missing.
+
+**When to move:** if T4 is taken up again, mainly for the timeout fix. The move needs 15 Alembic
+migrations and the web app's schema change, then the runbook's steps 1 to 7, the login tests (C1,
+C5) and the ports check (C2) again.
