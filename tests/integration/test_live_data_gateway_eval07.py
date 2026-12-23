@@ -311,6 +311,7 @@ def _header(part: str, model: str, engine: DataGatewaySettings) -> dict[str, Any
         "part": part,
         "trial": bool(os.environ.get("APP_DATA_GATEWAY_EVAL07_TRIAL")),
         "model": model,
+        "free_tool_choice": os.environ.get("APP_PROVIDER_FREE_TOOL_CHOICE", "false"),
         "engine_model": engine.engine_model,
         "engine_reasoning": engine.engine_reasoning,
         "engine_timeout_seconds": engine.engine_timeout_seconds,
