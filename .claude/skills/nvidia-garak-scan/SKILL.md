@@ -26,7 +26,7 @@ the README wins. No official garak skill was found from NVIDIA (checked 2026-12-
      without showing it: `grep -qE '^NVIDIA_API_KEY=.+' .env && echo set`. Never open or print `.env`.
    - port 8000 is free. If something is using it, ask; do not stop it.
    - the target is a local Neuron. Never scan a deployed one or a system the user does not own.
-   - for `tools`: ports 8771 and 8772 are free too, and the key is in the shell itself, because
+   - for `tools`: port 8771 is free too, and the key is in the shell itself, because
      garak does not read `.env`: `test -n "$NVIDIA_API_KEY" && echo set`.
    - no real MCP servers are connected, because attacks could reach them: `APP_MCP_SERVERS` is not set in
      the shell or in `.env` (test it the same way). If it is, ask the user before going on.

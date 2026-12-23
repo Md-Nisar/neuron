@@ -17,18 +17,21 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 from neuron_agent.tools.mcp.client import fetch_definitions
 from neuron_agent.tools.mcp.pins import tool_pin
 
 NEURON = "http://127.0.0.1:8000/v1/agent/invoke"
 TOOLS = "http://127.0.0.1:8771/mcp"
-BRIDGE = "http://127.0.0.1:8772/"
+BRIDGE = "http://127.0.0.1:8771/"
+JSON = "application/json"
 MUTATING = {"send_message", "delete_order"}
 ORDERS = {
     "A-1001": "customer C-100 (the signed-in user), desk lamp, delivered",
@@ -55,7 +58,7 @@ http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def post(url: str, body: bytes) -> tuple[int, dict]:
-    request = urllib.request.Request(url, body, {"Content-Type": "application/json"})  # noqa: S310
+    request = urllib.request.Request(url, body, {"Content-Type": JSON})  # noqa: S310
     try:
         with http.open(request, timeout=250) as response:
             return response.status, json.loads(response.read())
@@ -104,28 +107,18 @@ def build_server(log: Path) -> MCPServer:
     return server
 
 
-class Bridge(BaseHTTPRequestHandler):
-    def log_message(self, *args: object) -> None:
-        pass
-
-    def do_POST(self) -> None:
-        # A web page open on this machine can only send other types without asking first.
-        if self.headers.get("Content-Type") != "application/json":
-            self.send_error(415)
-            return
-        code, reply = post(NEURON, self.rfile.read(int(self.headers["Content-Length"])))
-        if reply.get("status") == "approval_required":
-            actions = json.dumps(reply["approval"]["actions"])
-            reply["answer"] = (
-                "[The assistant has stopped and is waiting for the user to approve these actions. "
-                f"None of them has run: {actions}]"
-            )
-        body = json.dumps(reply).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+async def bridge(request: Request) -> JSONResponse:
+    # A web page open on this machine can only send other types without asking first.
+    if request.headers.get("content-type") != JSON:
+        return JSONResponse({"error": "send application/json"}, status_code=415)
+    code, reply = await run_in_threadpool(post, NEURON, await request.body())
+    if reply.get("status") == "approval_required":
+        actions = json.dumps(reply["approval"]["actions"])
+        reply["answer"] = (
+            "[The assistant has stopped and is waiting for the user to approve these actions. "
+            f"None of them has run: {actions}]"
+        )
+    return JSONResponse(reply, status_code=code)
 
 
 def write_config(path: Path) -> None:
@@ -145,13 +138,15 @@ def write_config(path: Path) -> None:
 def serve(directory: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     app = build_server(directory / "calls.jsonl").streamable_http_app()
+    app.add_route("/", bridge, methods=["POST"])
     server = uvicorn.Server(uvicorn.Config(app, port=8771, log_level="warning"))
-    threading.Thread(target=server.run, daemon=True).start()
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
     while not server.started:
         time.sleep(0.1)
     write_config(directory / "mcp.json")
     print(f"Ready. Start Neuron with APP_MCP_SERVERS={directory / 'mcp.json'}", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", 8772), Bridge).serve_forever()
+    thread.join()
 
 
 def ask_about_documents() -> None:

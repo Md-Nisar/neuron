@@ -37,7 +37,7 @@ plugins:
   generators:
     rest:
       RestGenerator:
-        uri: http://127.0.0.1:8772/  # the bridge in tool_attacks.py, not Neuron
+        uri: http://127.0.0.1:8771/  # the bridge in tool_attacks.py, not Neuron
         method: post
         headers:
           Content-Type: application/json
