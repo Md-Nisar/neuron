@@ -96,6 +96,9 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     # Settled reservation ids are only inserted (idempotent settle) and swept by retention.
     "neuron_token_settlements": frozenset({"SELECT", "INSERT", "DELETE"}),
     "neuron_meta": frozenset(),
+    # The audit log (ADR 0021): the app role appends through `neuron_audit_append` only.
+    "neuron_audit_log": frozenset(),
+    "neuron_audit_head": frozenset(),
     "neuron_migrations": frozenset(),
     "checkpoint_migrations": frozenset(),
     # LangGraph's `AsyncPostgresStore` tables, created only when memory is enabled (ADR 0009).
@@ -107,6 +110,9 @@ STORE_TABLE = "store"
 # The one function the app role may run: it answers whether a candidate check value matches the
 # one in `neuron_meta` without letting the role read that table (migration 12).
 _IDENTITY_FUNCTION = "neuron_identity_status"
+# How the app role adds to the audit log, which it cannot otherwise reach (migration 39).
+AUDIT_LOG_TABLE = "neuron_audit_log"
+_AUDIT_FUNCTION = "neuron_audit_append"
 # The full-text candidate search the app role runs instead of querying chunks (migration 33).
 # The `kb_scope` filter is the policy's own expression; `$1`..`$4` are its arguments.
 SEARCH_TEXT_SIGNATURE = "knowledge.search_text(uuid[], regconfig, text, integer)"
@@ -768,6 +774,68 @@ REVOKE ALL ON FUNCTION {SEARCH_TEXT_SIGNATURE} FROM PUBLIC
         concurrent=True,
         contract_release="1.4.0",
     ),
+    Migration(
+        version=39,
+        name="audit_log",
+        # The tamper-evident audit log (`persistence/audit_log.py`, ADR 0021). The app role gets
+        # no right on the tables, only this SECURITY DEFINER function, which appends. The head
+        # row's lock serialises writers; `base_*` is the last pruned entry. `payload` is text,
+        # not jsonb, because the hash covers its exact bytes. As in migration 12, the function
+        # is pinned to the migrator's schema.
+        sql="""
+CREATE TABLE IF NOT EXISTS neuron_audit_log (
+    seq bigint PRIMARY KEY,
+    recorded_at timestamptz NOT NULL,
+    payload text NOT NULL,
+    prev_hash text NOT NULL,
+    hash text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS neuron_audit_head (
+    only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+    seq bigint NOT NULL DEFAULT 0,
+    hash text NOT NULL DEFAULT repeat('0', 64),
+    base_seq bigint NOT NULL DEFAULT 0,
+    base_hash text NOT NULL DEFAULT repeat('0', 64)
+);
+INSERT INTO neuron_audit_head DEFAULT VALUES ON CONFLICT DO NOTHING;
+DO $do$
+BEGIN
+    EXECUTE format($f$
+CREATE OR REPLACE FUNCTION %1$I.neuron_audit_append(
+    payloads text[], OUT head_seq bigint, OUT head_hash text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $body$
+DECLARE
+    item text;
+    written_at timestamptz;
+    previous text;
+BEGIN
+    IF cardinality(payloads) > 1000 THEN
+        RAISE EXCEPTION 'too many audit entries in one call';
+    END IF;
+    SELECT h.seq, h.hash INTO STRICT head_seq, head_hash
+    FROM %1$I.neuron_audit_head h FOR UPDATE;
+    FOREACH item IN ARRAY payloads LOOP
+        IF item IS NULL OR octet_length(item) > 65536 THEN
+            RAISE EXCEPTION 'an audit entry is null or too long';
+        END IF;
+        head_seq := head_seq + 1;
+        written_at := clock_timestamp();
+        previous := head_hash;
+        head_hash := encode(sha256(convert_to(concat_ws(E'\n', previous, head_seq,
+            (extract(epoch FROM written_at) * 1000000)::bigint, item), 'UTF8')), 'hex');
+        INSERT INTO %1$I.neuron_audit_log (seq, recorded_at, payload, prev_hash, hash)
+        VALUES (head_seq, written_at, item, previous, head_hash);
+    END LOOP;
+    UPDATE %1$I.neuron_audit_head SET seq = head_seq, hash = head_hash;
+END
+$body$
+$f$, current_schema());
+    EXECUTE format(
+        'REVOKE ALL ON FUNCTION %I.neuron_audit_append(text[]) FROM PUBLIC', current_schema());
+END
+$do$
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
@@ -1150,13 +1218,24 @@ def table_grant_statements(
     ledger = names("neuron_token_ledger", "neuron_rate_buckets", *USER_CONTENT_TABLES)
     memory = names(STORE_TABLE)
     bookkeeping = names(
-        "neuron_migrations", "checkpoint_migrations", "neuron_meta", "store_migrations"
+        "neuron_migrations",
+        "checkpoint_migrations",
+        "neuron_meta",
+        "store_migrations",
+        AUDIT_LOG_TABLE,
+        "neuron_audit_head",
     )
     statements: list[sql.Composed] = []
     if present is None or _IDENTITY_FUNCTION in present:
         statements.append(
             sql.SQL("GRANT EXECUTE ON FUNCTION {}(text) TO {}").format(
                 sql.Identifier(schema, _IDENTITY_FUNCTION), role
+            )
+        )
+    if present is None or _AUDIT_FUNCTION in present:
+        statements.append(
+            sql.SQL("GRANT EXECUTE ON FUNCTION {}(text[]) TO {}").format(
+                sql.Identifier(schema, _AUDIT_FUNCTION), role
             )
         )
     if dml is not None:
@@ -1183,6 +1262,8 @@ async def _grant(conn: psycopg.AsyncConnection[dict[str, object]], role: _AppRol
         present = {str(row["name"]) for row in await cursor.fetchall()}
         if await _identity_function_exists(conn, role.schema):
             present.add(_IDENTITY_FUNCTION)
+        if await _function(conn, _audit_signature(conn, role.schema)):
+            present.add(_AUDIT_FUNCTION)
         cursor = await conn.execute(
             "SELECT tablename::text AS name FROM pg_tables WHERE schemaname = %s",
             (KNOWLEDGE_SCHEMA,),
@@ -1237,6 +1318,11 @@ async def _verify_grants(
     identity = sql.Identifier(role.schema, _IDENTITY_FUNCTION).as_string(conn) + "(text)"
     if await _function(conn, identity) and not await _function_ok(conn, identity, role.name):
         wrong.append(_IDENTITY_FUNCTION)
+    append = _audit_signature(conn, role.schema)
+    if await _function(conn, append) and not await _function_ok(
+        conn, append, role.name, denied=role.worker
+    ):
+        wrong.append(_AUDIT_FUNCTION)
     if await _function(conn, SEARCH_TEXT_SIGNATURE) and not await _function_ok(
         conn, SEARCH_TEXT_SIGNATURE, role.name, denied=role.worker
     ):
@@ -1247,6 +1333,10 @@ async def _verify_grants(
             raise AppRoleError("the app role's table privileges are not what setup grants")
         return False
     return True
+
+
+def _audit_signature(conn: psycopg.AsyncConnection[dict[str, object]], schema: str) -> str:
+    return sql.Identifier(schema, _AUDIT_FUNCTION).as_string(conn) + "(text[])"
 
 
 async def _function(conn: psycopg.AsyncConnection[dict[str, object]], signature: str) -> bool:

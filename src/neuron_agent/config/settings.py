@@ -157,6 +157,9 @@ class Settings(BaseSettings):
     memory_max_items: int = Field(default=50, ge=1, le=1000)
     memory_max_chars: int = Field(default=500, ge=20, le=2000)
     memory_ttl_days: int | None = Field(default=None, ge=1, le=3650)
+    # Audit events also go to a hash-chained Postgres table (ADR 0021); needs the Postgres
+    # checkpointer.
+    audit_log_enabled: bool = False
     tool_timeout_seconds: int = Field(default=20, ge=1, le=60)
     max_agent_iterations: int = Field(default=8, ge=1, le=25)
     provider_max_retries: int = Field(default=2, ge=0, le=5)
@@ -597,6 +600,8 @@ class Settings(BaseSettings):
             self.postgres_dsn is None or not self.postgres_dsn.get_secret_value()
         ):
             raise ValueError("APP_POSTGRES_DSN is required when APP_CHECKPOINTER=postgres")
+        if self.audit_log_enabled and self.checkpointer != "postgres":
+            raise ValueError("APP_AUDIT_LOG_ENABLED needs APP_CHECKPOINTER=postgres")
         if self.checkpointer_setup_on_startup and self.env in {"staging", "production"}:
             raise ValueError(
                 "APP_CHECKPOINTER_SETUP_ON_STARTUP is refused in staging/production; "

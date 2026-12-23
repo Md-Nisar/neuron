@@ -118,7 +118,22 @@ Answer ratings submitted by users via `POST /v1/threads/{id}/runs/{run_id}/feedb
 
 ---
 
-### 2.7 LangGraph Core Tables (`public`)
+### 2.7 Audit Log (`public.neuron_audit_log`, `public.neuron_audit_head`)
+The hash-chained audit log (ADR 0021, migration 39). The app role has no right on either table; it appends through `neuron_audit_append(text[])`.
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `seq` | `bigint` | PRIMARY KEY | Entry number, without gaps. |
+| `recorded_at` | `timestamptz` | NOT NULL | The database's clock at the append. |
+| `payload` | `text` | NOT NULL | The audit event as JSON; the hash covers its exact text. |
+| `prev_hash` | `text` | NOT NULL | The previous entry's hash. |
+| `hash` | `text` | NOT NULL | SHA-256 of the previous hash, number, time and payload. |
+
+`neuron_audit_head` has one row: the newest entry (`seq`, `hash`) and the last pruned one (`base_seq`, `base_hash`).
+
+---
+
+### 2.8 LangGraph Core Tables (`public`)
 Managed by LangGraph's `AsyncPostgresSaver.setup()`:
 - `checkpoints`: Thread checkpoint state metadata (thread_id, checkpoint_id, parent_id, checkpoint, metadata).
 - `checkpoint_blobs`: Serialized state payloads.
