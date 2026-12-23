@@ -1718,6 +1718,9 @@ controls in place, so that enabling `t4` does not widen what anything can reach.
   runbook was run again at 1.4.0 on 2026-12-18: the same import counts, the viewer refused on
   admin routes, the login tests passing, the ports check passing, and the same SQL for the same
   question in 6.3 s.
+- 2026-12-23: the pin moved to Auto Ontology 1.5.0 (`d1ca258`), whose model timeout setting takes
+  effect. The runbook was run again: the same import counts, limits and SQL (10.3 s). NVIDIA's
+  embedding models were down, so it used a local one (Qwen3-Embedding-0.6B).
 
 ### DG-03.05 B8 with engine T4 on Acme (#706)
 

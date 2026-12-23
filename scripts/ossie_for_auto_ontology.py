@@ -1,7 +1,7 @@
-"""Write Acme's Ossie model in the form Auto Ontology 1.4.0 imports (DG-03.04, #705; #835).
+"""Write Acme's Ossie model in the form Auto Ontology 1.5.0 imports (DG-03.04, #705; #835).
 
 Neuron's model follows Ossie 0.3.0.dev0 (DG-00.02), as does the importer pinned by Auto Ontology
-1.4.0 (`apache/ossie-converters` at `ba8c7b8`). That importer is called with no database name, so
+1.5.0 (`apache/ossie-converters` at `ba8c7b8`). That importer is called with no database name, so
 each source must be `database.schema.table`; Neuron's are `schema.table`. This writes a copy with
 the database added and leaves Neuron's own model untouched. The copy drops
 `nonportable_extensions` wherever they appear (Neuron's certified terms, which are Neuron's

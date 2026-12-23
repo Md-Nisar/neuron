@@ -1,4 +1,4 @@
-"""Acme's model in the form Auto Ontology 1.4.0 imports (DG-03.04, #705; #835)."""
+"""Acme's model in the form Auto Ontology 1.5.0 imports (DG-03.04, #705; #835)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _model() -> dict[str, object]:
 def test_it_keeps_ossie_0_3_without_neurons_extension() -> None:
     model = _model()
     out = convert(model, "acme")
-    assert str(out["version"]).startswith("0.3.")  # the 1.4.0 importer reads only 0.3.x
+    assert str(out["version"]).startswith("0.3.")  # the 1.5.0 importer reads only 0.3.x
     assert "nonportable_extensions" not in out
     assert model["nonportable_extensions"]  # Neuron's own model is untouched
 
