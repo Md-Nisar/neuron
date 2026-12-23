@@ -620,19 +620,28 @@ class _AnswerAsToolMiddleware(AgentMiddleware[Any, Any]):
             again = await handler(request.override(messages=messages, tools=[]))
         except Exception as exc:  # noqa: BLE001 - the first reply can still answer
             logger.warning("structured_answer_request_failed", error=type(exc).__name__)
+            if isinstance(exc, LangChainStructuredOutputError):
+                _charge_discarded_attempt(request, exc.ai_message)
             again = None
-        if getattr(again, "structured_response", None) is not None:
-            return _keep(request, again, response)
         second = getattr(again, "result", [])
-        for kept, other in ((replies, second), (second, replies)):
-            if kept and isinstance(kept[0], AIMessage) and kept[0].text.strip():
-                text = kept[0].text
+        if getattr(again, "structured_response", None) is not None:
+            # No other tool was offered: a call to one beside the answer is not run.
+            calls = [c for c in second[0].tool_calls if c["name"] == _STRUCTURED_OUTPUT_TOOL]
+            answer = [second[0].model_copy(update={"tool_calls": calls}), *second[1:]]
+            kept = ModelResponse(result=answer, structured_response=again.structured_response)
+            return _keep(request, kept, response)
+        # Text beside a stray call is often a plan ("Let me check"), so the second reply's is first.
+        pairs = [(replies, second), (second, replies)]
+        for chosen, other in reversed(pairs) if replies[0].tool_calls else pairs:
+            if chosen and isinstance(chosen[0], AIMessage) and chosen[0].text.strip():
                 plain = ModelResponse(
-                    result=[kept[0].model_copy(update={"tool_calls": []})],
-                    structured_response=AgentAnswer(answer=text, confidence=0.5),
+                    result=[chosen[0].model_copy(update={"tool_calls": []})],
+                    structured_response=AgentAnswer(answer=chosen[0].text, confidence=0.5),
                 )
                 return _keep(request, plain, ModelResponse(result=other))
-        return _keep(request, response, ModelResponse(result=second))
+        # Neither says anything: the empty-reply retry's, without the call that was not offered.
+        empty = ModelResponse(result=[replies[0].model_copy(update={"tool_calls": []})])
+        return _keep(request, empty, ModelResponse(result=second))
 
 
 _ANSWER_AS_TOOL = (

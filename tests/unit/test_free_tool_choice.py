@@ -218,6 +218,11 @@ async def test_a_call_on_the_last_step_is_asked_again_and_never_run() -> None:
         ([ModelResponse(result=[_call()]), structured], "Unknown."),
         ([ModelResponse(result=[_call()]), ModelResponse(result=[_text("No.")])], "No."),
         ([ModelResponse(result=[_call("So far.")]), ModelResponse(result=[_call()])], "So far."),
+        # Text beside the stray call is often only a plan.
+        (
+            [ModelResponse(result=[_call("Let me see.")]), ModelResponse(result=[_text("No.")])],
+            "No.",
+        ),
     ):
         left = iter(replies)
 
@@ -242,3 +247,54 @@ async def test_a_call_to_an_offered_tool_is_left_alone() -> None:
     response: Any = await factory.answer_as_tool_middleware().awrap_model_call(_request(), handler)
 
     assert (calls, len(response.result[0].tool_calls)) == (1, 1)
+
+
+@pytest.mark.anyio
+async def test_no_unoffered_call_is_run_beside_the_answer_or_without_one() -> None:
+    last = _request().override(tools=[])
+    both = _answer("Unknown.")
+    both.tool_calls.append(_call().tool_calls[0])
+    structured = AgentAnswer(answer="Unknown.", confidence=0.9)
+
+    async def run(*replies: Any) -> Any:
+        left = iter(replies)
+
+        async def handler(_: Any) -> Any:
+            return next(left)
+
+        return await factory.answer_as_tool_middleware().awrap_model_call(last, handler)
+
+    stray = ModelResponse(result=[_call()])
+    answered = await run(stray, ModelResponse(result=[both], structured_response=structured))
+    assert [c["name"] for c in answered.result[0].tool_calls] == ["AgentAnswer"]
+    assert answered.structured_response == structured
+    # Two replies with no text: an empty reply, which the empty-reply retry asks for again.
+    neither = await run(stray, stray)
+    assert (neither.result[0].tool_calls, neither.structured_response) == ([], None)
+
+
+@pytest.mark.anyio
+async def test_a_second_reply_that_does_not_parse_is_charged() -> None:
+    from types import SimpleNamespace
+
+    from langchain.agents.structured_output import StructuredOutputValidationError
+
+    from neuron_agent.security.authorization import AuthorizationContext, TokenUsageAccumulator
+
+    usage = TokenUsageAccumulator()
+    context = AuthorizationContext(frozenset(), usage=usage)
+    request = _request().override(runtime=SimpleNamespace(context=context))
+    calls = 0
+
+    async def handler(_: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise StructuredOutputValidationError("AgentAnswer", ValueError("bad"), _text("{"))
+        return ModelResponse(result=[_text("Paris.")])
+
+    response: Any = await factory.answer_as_tool_middleware().awrap_model_call(request, handler)
+
+    assert response.structured_response.answer == "Paris."
+    # The reply that is kept is charged by the layer outside, once.
+    assert usage.total_tokens == _USAGE["total_tokens"]
