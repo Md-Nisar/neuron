@@ -29,6 +29,9 @@ uv run python scripts/mcp_reference_server.py
 ```
 *(Listening on `http://127.0.0.1:8765/mcp`)*
 
+> [!WARNING]
+> Neuron calls every MCP tool with the operator's token, or with none, and does not tell the server which user is asking. A tool that can return one user's data can therefore return it to any user with that tool's scope, and a rule written only in the tool's description ("own orders only") is not enforced: in a garak test the model usually ignored it. Connect only tools whose data every user with the scope may see. Marking such a tool `mutating` makes Neuron ask first, but the person asked is the same user, so it does not protect other people's data.
+
 ---
 
 ### Step 2: Pin Tools Using `neuron-mcp-pin`
