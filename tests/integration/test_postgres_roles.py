@@ -62,6 +62,8 @@ _EXPECTED_TABLES = {
     "neuron_rate_buckets",
     "neuron_thread_meta",
     "neuron_feedback",
+    "neuron_audit_log",
+    "neuron_audit_head",
 }
 
 
@@ -333,6 +335,8 @@ async def test_grants_are_exactly_the_documented_dml(role_db: RoleDatabase) -> N
         "neuron_thread_meta": dml,
         "neuron_feedback": dml,
         "neuron_meta": set(),
+        "neuron_audit_log": set(),
+        "neuron_audit_head": set(),
         "neuron_migrations": set(),
         "checkpoint_migrations": set(),
     }

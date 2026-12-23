@@ -28,6 +28,8 @@ VECTOR_EXTENSION_MISSING = "vector_extension_missing"
 KNOWLEDGE_SCHEMA_MISSING = "knowledge_schema_missing"
 KNOWLEDGE_SCHEMA_UNTRUSTED = "knowledge_schema_untrusted"
 KNOWLEDGE_PROFILE_MISMATCH = "knowledge_profile_mismatch"
+AUDIT_LOG_MISSING = "audit_log_missing"
+AUDIT_LOG_WRITABLE = "audit_log_writable"
 
 
 class StartupCheckError(Exception):
@@ -116,6 +118,32 @@ async def verify_store(conn: psycopg.AsyncConnection[Any]) -> None:
         raise StartupCheckError(
             "the database role cannot read and write the memory store; run setup to grant it",
             STORE_NO_ACCESS,
+        )
+
+
+async def verify_audit_log(conn: psycopg.AsyncConnection[Any], *, append_only: bool) -> None:
+    """Refuse start-up with the audit log on when this role cannot append to it.
+
+    With `append_only` (production, where the roles are split), also refuse a role that can
+    read or change the log: whoever takes over the app could then rewrite what it recorded.
+    """
+    cursor = await conn.execute(
+        "SELECT coalesce(has_function_privilege(current_user,"
+        " to_regprocedure('neuron_audit_append(text[])')::oid, 'EXECUTE'), false) AS can_append,"
+        " coalesce(bool_or(has_table_privilege(current_user, to_regclass(t)::oid,"
+        " 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')), false) AS writable"
+        " FROM unnest(ARRAY['neuron_audit_log', 'neuron_audit_head']) AS t"
+    )
+    row = await cursor.fetchone()
+    if row is None or not row["can_append"]:
+        raise StartupCheckError(
+            "the audit log is enabled but this role cannot append to it; run setup",
+            AUDIT_LOG_MISSING,
+        )
+    if append_only and row["writable"]:
+        raise StartupCheckError(
+            "the runtime database role can read or change the audit log; run setup to revoke it",
+            AUDIT_LOG_WRITABLE,
         )
 
 

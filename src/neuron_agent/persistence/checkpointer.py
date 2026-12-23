@@ -28,6 +28,7 @@ from psycopg_pool import AsyncConnectionPool
 from neuron_agent.config.settings import Settings
 from neuron_agent.observability import metrics
 from neuron_agent.persistence import migrations
+from neuron_agent.persistence.audit_log import AuditLogWriter
 from neuron_agent.persistence.dsn_redaction import install_dsn_redaction
 from neuron_agent.persistence.feedback import FeedbackStore, InMemoryFeedback, PostgresFeedback
 from neuron_agent.persistence.migrations import KnowledgeProfile, identity_check_value
@@ -36,6 +37,7 @@ from neuron_agent.persistence.startup_checks import (
     DATABASE_CHECK_FAILED,
     StartupCheckError,
     knowledge_problem,
+    verify_audit_log,
     verify_identity_key,
     verify_knowledge,
     verify_store,
@@ -158,6 +160,11 @@ class Persistence:
     # pool (made in `open()`) with one. None while memory is off.
     memory_enabled: bool = False
     store: BaseStore | None = field(default=None, repr=False)
+    # Tamper-evident audit log (ADR 0021): audit events also go to Postgres while this is open.
+    # With `check_audit_log` (staging and production) `open()` refuses a database without it.
+    audit_log_enabled: bool = False
+    check_audit_log: bool = False
+    _audit_log: AuditLogWriter | None = field(default=None, init=False, repr=False)
     _opened: bool = field(default=False, init=False, repr=False)
     _thread_titles: ThreadTitles | None = field(default=None, init=False, repr=False)
     _feedback: FeedbackStore | None = field(default=None, init=False, repr=False)
@@ -200,6 +207,7 @@ class Persistence:
             or self.identity_check is not None
             or self.check_store
             or self.check_knowledge
+            or self.check_audit_log
         ):
             await self._run_startup_checks()
         if self.backend == "postgres":
@@ -210,6 +218,9 @@ class Persistence:
                 await setup_schema(self)
         if self.memory_enabled:
             self.store = AsyncPostgresStore(self.pool)
+        if self.audit_log_enabled:
+            self._audit_log = AuditLogWriter(self.pool)
+            self._audit_log.start()
         self._opened = True
         metrics.observe_pool_waiting(self._pool_waiting)
         logger.info("checkpointer_opened", backend=self.backend)
@@ -230,6 +241,8 @@ class Persistence:
                     await verify_store(conn)
                 if self.check_knowledge:
                     await verify_knowledge(conn, least_privilege=self.app_role is not None)
+                if self.check_audit_log:
+                    await verify_audit_log(conn, append_only=self.app_role is not None)
         except StartupCheckError as exc:
             failure = exc
         except psycopg.Error as exc:
@@ -250,6 +263,9 @@ class Persistence:
         """Close the connection pool, if any."""
         if self.pool is None:
             return
+        if self._audit_log is not None:
+            await self._audit_log.close()
+            self._audit_log = None
         await self.pool.close()
         self._opened = False
         metrics.observe_pool_waiting(None)
@@ -275,6 +291,7 @@ class Persistence:
             *(migrations.GUARD_TABLES if self.check_guard_tables else ()),
             *((migrations.STORE_TABLE,) if self.memory_enabled else ()),
             *(migrations.USER_CONTENT_TABLES if self.backend == "postgres" else ()),
+            *((migrations.AUDIT_LOG_TABLE,) if self.audit_log_enabled else ()),
         ]
         try:
             async with asyncio.timeout(self.ping_timeout_seconds), self.pool.connection() as conn:
@@ -386,6 +403,8 @@ def build_persistence(settings: Settings) -> Persistence:
         check_knowledge=hardened and settings.knowledge_enabled,
         knowledge_profile=knowledge_profile(settings),
         knowledge_reindex_profile=knowledge_reindex_profile(settings),
+        audit_log_enabled=settings.audit_log_enabled,
+        check_audit_log=hardened and settings.audit_log_enabled,
         serde=serde,
         app_role=settings.postgres_app_role if settings.env == "production" else None,
         require_tls=hardened,

@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -15,6 +17,20 @@ from neuron_agent.observability.logging import correlation_context
 Outcome = Literal["allowed", "denied", "error"]
 
 _logger = structlog.get_logger("neuron_agent.audit")
+
+Recorder = Callable[[Mapping[str, object]], None]
+_recorders: list[Recorder] = []
+
+
+@contextmanager
+def recording(recorder: Recorder) -> Iterator[None]:
+    """Also hand every audit event to `recorder` (the audit log, ADR 0021), which must not
+    block or raise. The newest recorder gets the events."""
+    _recorders.append(recorder)
+    try:
+        yield
+    finally:
+        _recorders.remove(recorder)
 
 
 def audit(
@@ -35,8 +51,7 @@ def audit(
 ) -> None:
     """Emit exactly the audit schema; callers must pass only allowlisted identifiers/codes."""
     context = correlation_context()
-    _logger.bind(
-        audit=True,
+    fields: dict[str, object] = dict(
         outcome=outcome,
         actor=actor,
         issuer_id=issuer_id,
@@ -52,4 +67,7 @@ def audit(
         role=role,
         access=access,
         timestamp=datetime.now(UTC).isoformat(),
-    ).info(event)
+    )
+    _logger.info(event, audit=True, **fields)
+    if _recorders:
+        _recorders[-1]({"event": event, **fields})

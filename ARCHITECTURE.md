@@ -254,7 +254,9 @@ enabled with `APP_AUTH_AUDIT_SUCCESS_ENABLED=true`.
 The `output_blocked` event (reason `system_prompt_disclosure`, ADR 0003) records an answer replaced by the output policy; it carries no answer text, and the matching policy-block metric uses the same rule name.
 
 Audit events never contain bearer tokens, raw claims/subjects, email addresses, client IPs,
-prompts, answers or tool arguments. `observability/audit.py::audit` is the only emitter;
+prompts, answers or tool arguments. With `APP_AUDIT_LOG_ENABLED` the same events also go to a
+hash-chained Postgres table (`persistence/audit_log.py`, ADR 0021).
+`observability/audit.py::audit` is the only emitter;
 it accepts only explicit schema fields and emits through the dedicated logger.
 
 Logs are JSON-formatted through `structlog` and include service, version, environment, request ID, and thread ID where available. LangSmith tracing can be enabled through `APP_ENABLE_LANGSMITH`.

@@ -399,6 +399,30 @@ your security/compliance policy; keep it separate from `APP_THREAD_RETENTION_DAY
 audit records contain metadata and are not deleted with conversation data. Protect audit
 sink access and retention against unauthorized modification/deletion.
 
+#### Tamper-evident audit log
+
+Off by default (ADR 0021). With `APP_AUDIT_LOG_ENABLED=true` (needs `APP_CHECKPOINTER=postgres`;
+run `setup` first) the API also appends each audit event to a hash-chained table that its role can
+add to but not read or change. Run these as the migration role (`APP_POSTGRES_MIGRATION_DSN`):
+
+```bash
+python -m neuron_agent.persistence.cli audit-log verify                    # prints an anchor
+python -m neuron_agent.persistence.cli audit-log verify --anchor SEQ:HASH  # and compares with one
+python -m neuron_agent.persistence.cli audit-log prune --older-than-days 365
+```
+
+- `verify` exits 0 when the chain is whole, 2 when it is not (it names the entry) and 1 when it could
+  not check. Run it on a schedule.
+- **Keep anchors where the database's administrators cannot edit them.** Without one, the tables'
+  owner can rebuild the whole chain unnoticed. Use the output of `verify`, or the `seq` and `hash` of
+  an `audit_log_anchor` line in the SIEM. After a prune, use an anchor newer than the pruned entries.
+- **When `verify` fails:** treat it as a security incident. Keep a copy of both tables
+  (`neuron_audit_log`, `neuron_audit_head`), compare them with the SIEM's audit lines, and find who
+  used the migration role. A restore from backup also ends before later anchors; that is expected.
+- **Alert on** `audit_log_write_failed` (events wait in memory), `audit_log_events_lost` (lost at
+  shutdown) and `audit_events_dropped` in the log (the queue was full).
+- The worker, Agent Server and the data gateway do not write to it.
+
 ### Telemetry on the reference deployment
 
 ADR 0008 decision 12; `render.yaml` defines it (Render facts are assumed, and nothing here has run on a real deployment).
@@ -667,6 +691,8 @@ With `APP_LIMITS_BACKEND=postgres` both guards are shared (ADR 0008 decision 8).
    | `knowledge_schema_missing` | Knowledge is on and the `knowledge` schema does not exist; `setup` reports the same code when the migrator cannot create it | Run `CREATE SCHEMA knowledge AUTHORIZATION neuron_migrator` as a superuser, then `setup` with `APP_KNOWLEDGE_ENABLED=true`. |
    | `knowledge_schema_untrusted` | `setup`: the `knowledge` schema is not owned by the migrator, or `PUBLIC` or the app role can `CREATE` in it. Production start-up: the runtime role can `CREATE` in it | As a superuser: `ALTER SCHEMA knowledge OWNER TO neuron_migrator` and `REVOKE CREATE ON SCHEMA knowledge FROM PUBLIC, neuron_app`; re-run `setup`. |
    | `knowledge_profile_mismatch` | `setup`: the embedding provider, model or dimensions in settings differ from index profile 1, which this database was set up with | Restore the earlier `APP_KNOWLEDGE_EMBEDDING_*` settings; changing the model needs a re-index. |
+   | `audit_log_missing` | The audit log is on (`APP_AUDIT_LOG_ENABLED=true`) and this role cannot run `neuron_audit_append` | Run `setup` as the migrator. |
+   | `audit_log_writable` | Production: the runtime role can read or change the audit log | Run `setup` as the migrator, which revokes it; investigate who granted it. |
    | `store_no_access` | The `store` table exists but this role cannot read and write it | Run `setup` as the migrator; it grants the app role DML on `store` only. |
    | `database_check_failed` | The check query itself failed (privileges, connection loss); the log has the exception class only | Check the app role's grants (`setup` re-applies them) and database availability. |
 

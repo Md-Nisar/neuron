@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: audit events can also go to a tamper-evident log in Postgres (`APP_AUDIT_LOG_ENABLED`, off by default, ADR 0021). Each entry's hash covers the one before it, and the app's database role can only append. `python -m neuron_agent.persistence.cli audit-log verify` finds a changed, missing or cut-off entry, and `--anchor` also a chain its owner rebuilt; `audit-log prune` shortens the log. Run `setup` before turning it on (migration 39). The knowledge worker, Agent Server and the data gateway do not write to it.
+
 Security: text in invisible Unicode tag characters is removed from `message`, `pasted_text`, remembered notes and MCP tool replies before the model reads them; the flags of England, Scotland and Wales, which use them, stay. A user cannot see such text, and in a garak scan `nemotron-3.5-super-vl-120b-a12b` obeyed it in 3 of 8 messages (`docs/security/garak/RESULTS.md`). A message with nothing else in it is refused as empty.
 
 The runbook for the data gateway's experimental Auto Ontology engine (T4, off by default) now pins Auto Ontology 1.5.0 (`d1ca258`), where the model timeout setting takes effect (at 1.4.0 calls stopped at 60 s). The gateway's client is unchanged. The runbook was run end to end with a local embedding model, because NVIDIA's were down; `deploy/auto_ontology/env.example` shows the settings for one. Auto Ontology's new conversation memory stays off: Neuron calls with one service account, so its users would share it.

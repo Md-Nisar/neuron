@@ -7,12 +7,16 @@ python -m neuron_agent.persistence.cli setup [--rotate-identity-key]
 python -m neuron_agent.persistence.cli prune [--older-than-days N]
 python -m neuron_agent.persistence.cli reindex start|status|cancel
 python -m neuron_agent.persistence.cli feedback-report
+python -m neuron_agent.persistence.cli audit-log verify [--anchor SEQ:HASH]
+python -m neuron_agent.persistence.cli audit-log prune --older-than-days N
 
 All are operator-only: there is no HTTP route for any (SECURITY.md). `setup` and `reindex`
 connect as the migrator role (`APP_POSTGRES_MIGRATION_DSN`) and `prune` as the app role
 (`APP_POSTGRES_DSN`), ADR 0008 decision 15. `reindex` moves the knowledge index to the
 `APP_KNOWLEDGE_REINDEX_EMBEDDING_*` model (RAG-09.04, ADR 0014). `feedback-report` connects as
 the app role and prints, as JSON, the chunk IDs cited by thumbs-down answers (RAG-09.07).
+`audit-log` connects as the migrator role, the log's owner (ADR 0021). With
+`APP_AUDIT_LOG_ENABLED`, `setup`, `reindex` and `prune` write their own audit events to it.
 """
 
 from __future__ import annotations
@@ -21,13 +25,16 @@ import argparse
 import asyncio
 import json
 import sys
+from collections.abc import Coroutine
 from datetime import timedelta
+from typing import Any
 
 import psycopg
+from psycopg.rows import dict_row
 
 from neuron_agent.config.settings import Settings, get_settings
 from neuron_agent.observability.logging import configure_logging
-from neuron_agent.persistence import migrations, reindex
+from neuron_agent.persistence import audit_log, migrations, reindex
 from neuron_agent.persistence.checkpointer import (
     build_persistence,
     knowledge_profile,
@@ -73,24 +80,85 @@ def _describe(exc: Exception) -> str:
     return type(exc).__name__ + (f" (SQLSTATE {sqlstate})" if sqlstate else "")
 
 
+async def _recorded[T](settings: Settings, dsn: str, work: Coroutine[Any, Any, T]) -> T:
+    """Run `work`, then write the audit events it emitted to the audit log, when that is on.
+
+    `work` is done by then, so a failure to write is reported, not raised.
+    """
+    if not settings.audit_log_enabled:
+        return await work
+    with audit_log.queued() as events:
+        try:
+            return await work
+        finally:
+            try:
+                async with await _connect(dsn) as conn:
+                    await audit_log.write_all(conn, events)
+            except psycopg.Error as exc:
+                print(f"audit log not written: {_describe(exc)}", file=sys.stderr)
+
+
+async def _connect(dsn: str) -> psycopg.AsyncConnection[dict[str, Any]]:
+    return await psycopg.AsyncConnection.connect(dsn, autocommit=True, row_factory=dict_row)
+
+
+async def _verify_audit_log(dsn: str, anchor: audit_log.Anchor | None) -> audit_log.Verdict:
+    async with await _connect(dsn) as conn:
+        return await audit_log.verify(conn, anchor)
+
+
+async def _prune_audit_log(dsn: str, older_than_days: int) -> int:
+    async with await _connect(dsn) as conn:
+        if (await audit_log.verify(conn)).problem is not None:
+            raise SetupError("the log does not verify, and pruning it could delete the evidence")
+        return await audit_log.prune(conn, older_than=timedelta(days=older_than_days))
+
+
+def _audit_log(
+    settings: Settings, action: str, *, anchor: audit_log.Anchor | None, days: int | None
+) -> None:
+    try:
+        dsn = _migration_dsn(settings)
+        if action == "prune":
+            assert days is not None  # nosec B101 - `main` requires it
+            print(f"audit log: {asyncio.run(_prune_audit_log(dsn, days))} entries pruned")
+            return
+        verdict = asyncio.run(_verify_audit_log(dsn, anchor))
+    except Exception as exc:
+        print(f"audit-log {action} failed: {_describe(exc)}", file=sys.stderr)
+        raise SystemExit(1) from None
+    if verdict.problem is not None:
+        print(f"audit log NOT intact: {verdict.problem}", file=sys.stderr)
+        raise SystemExit(2)
+    print(
+        f"audit log intact: {verdict.entries} entries after {verdict.base.seq} pruned,"
+        f" anchor {verdict.head}"
+    )
+
+
 def _setup(settings: Settings, *, rotate_identity_key: bool) -> None:
     key = settings.identity_hash_key
     try:
         if rotate_identity_key and (key is None or not key.get_secret_value()):
             raise SetupError("--rotate-identity-key needs APP_IDENTITY_HASH_KEY")
+        dsn = _migration_dsn(settings)
         applied = asyncio.run(
-            migrations.run_setup(
-                _migration_dsn(settings),
-                app_role=settings.postgres_app_role,
-                # Production must have the split; staging may run one role (decision 17).
-                require_app_role=settings.env == "production",
-                identity_hash_key=key.get_secret_value() if key else None,
-                rotate_identity_key=rotate_identity_key,
-                memory_store=settings.memory_enabled,
-                knowledge=settings.knowledge_enabled,
-                knowledge_profile=knowledge_profile(settings),
-                worker_role=settings.postgres_worker_role,
-                knowledge_reindex_profile=knowledge_reindex_profile(settings),
+            _recorded(
+                settings,
+                dsn,
+                migrations.run_setup(
+                    dsn,
+                    app_role=settings.postgres_app_role,
+                    # Production must have the split; staging may run one role (decision 17).
+                    require_app_role=settings.env == "production",
+                    identity_hash_key=key.get_secret_value() if key else None,
+                    rotate_identity_key=rotate_identity_key,
+                    memory_store=settings.memory_enabled,
+                    knowledge=settings.knowledge_enabled,
+                    knowledge_profile=knowledge_profile(settings),
+                    worker_role=settings.postgres_worker_role,
+                    knowledge_reindex_profile=knowledge_reindex_profile(settings),
+                ),
             )
         )
     except Exception as exc:
@@ -110,11 +178,15 @@ def _reindex(settings: Settings, action: str) -> None:
             if target is None:
                 raise SetupError("set APP_KNOWLEDGE_REINDEX_EMBEDDING_* to the target model")
             new = asyncio.run(
-                reindex.start(
+                _recorded(
+                    settings,
                     dsn,
-                    target,
-                    settings.knowledge_reindex_embedding_locality,
-                    settings.knowledge_processing_policy,
+                    reindex.start(
+                        dsn,
+                        target,
+                        settings.knowledge_reindex_embedding_locality,
+                        settings.knowledge_processing_policy,
+                    ),
                 )
             )
             print(f"re-index started: profile {new} is building")
@@ -129,7 +201,7 @@ def _reindex(settings: Settings, action: str) -> None:
                     f" {progress.bases} bases, {progress.jobs} jobs queued or running"
                 )
         else:
-            cancelled = asyncio.run(reindex.cancel(dsn))
+            cancelled = asyncio.run(_recorded(settings, dsn, reindex.cancel(dsn)))
             print("no re-index running" if cancelled is None else f"profile {cancelled} retired")
     except Exception as exc:
         print(f"reindex {action} failed: {_describe(exc)}", file=sys.stderr)
@@ -208,27 +280,35 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="neuron-persistence")
     parser.add_argument(
         "command",
-        choices=["setup", "prune", "reindex", "feedback-report"],
+        choices=["setup", "prune", "reindex", "feedback-report", "audit-log"],
         help="setup: create/migrate the schema; prune: delete threads past retention;"
         " reindex: move the knowledge index to a new embedding model;"
-        " feedback-report: chunk IDs cited by thumbs-down answers",
+        " feedback-report: chunk IDs cited by thumbs-down answers;"
+        " audit-log: check or shorten the tamper-evident audit log",
     )
     parser.add_argument(
         "action",
         nargs="?",
-        choices=["start", "status", "cancel"],
-        help="reindex: start, report on or cancel a re-index",
+        choices=["start", "status", "cancel", "verify", "prune"],
+        help="reindex: start, status or cancel; audit-log: verify or prune",
     )
     parser.add_argument(
         "--older-than-days",
         type=int,
         default=None,
-        help="prune threads inactive for longer than this (default: APP_THREAD_RETENTION_DAYS)",
+        help="prune threads inactive for longer than this (default: APP_THREAD_RETENTION_DAYS);"
+        " audit-log prune: delete entries older than this (required)",
     )
     parser.add_argument(
         "--rotate-identity-key",
         action="store_true",
         help="setup: replace the stored APP_IDENTITY_HASH_KEY check value (orphans threads)",
+    )
+    parser.add_argument(
+        "--anchor",
+        type=audit_log.Anchor.parse,
+        default=None,
+        help="audit-log verify: SEQ:HASH from an earlier verify or an audit_log_anchor log line",
     )
     args = parser.parse_args(argv)
     # Validate before any side effects (logging configuration, database connections).
@@ -236,10 +316,19 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--older-than-days must be at least 1")
     if args.rotate_identity_key and args.command != "setup":
         parser.error("--rotate-identity-key applies to setup only")
-    if args.older_than_days is not None and args.command != "prune":
+    pruning_log = (args.command, args.action) == ("audit-log", "prune")
+    if args.older_than_days is not None and args.command != "prune" and not pruning_log:
         parser.error("--older-than-days applies to prune only")
-    if (args.action is None) == (args.command == "reindex"):
-        parser.error("reindex needs start, status or cancel; the other commands take none")
+    if pruning_log and args.older_than_days is None:
+        parser.error("audit-log prune needs --older-than-days")
+    actions = {"reindex": {"start", "status", "cancel"}, "audit-log": {"verify", "prune"}}
+    if args.action not in actions.get(args.command, {None}):
+        parser.error(
+            "reindex needs start, status or cancel, and audit-log verify or prune;"
+            " the other commands take none"
+        )
+    if args.anchor is not None and (args.command, args.action) != ("audit-log", "verify"):
+        parser.error("--anchor applies to audit-log verify only")
     settings = get_settings()
     configure_logging(
         level=settings.log_level,
@@ -251,6 +340,8 @@ def main(argv: list[str] | None = None) -> None:
         _setup(settings, rotate_identity_key=args.rotate_identity_key)
     elif args.command == "reindex":
         _reindex(settings, args.action)
+    elif args.command == "audit-log":
+        _audit_log(settings, args.action, anchor=args.anchor, days=args.older_than_days)
     elif args.command == "prune":
         try:
             asyncio.run(_prune(args.older_than_days or settings.thread_retention_days))
