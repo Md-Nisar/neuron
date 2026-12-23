@@ -16,9 +16,10 @@ APP_TEST_POSTGRES_DSN. Run with `-o faulthandler_timeout=0`. Each unit is append
 a run cut short resumes: a file written for other code, questions or settings is refused.
 
 What the run does with a failure is fixed here. A unit is asked again, up to `ATTEMPTS` times, only
-when the provider failed: the agent's own model call failed for good, or the last data reply is an
-error or a timeout caused by the engine's model call. One that still fails is asked again by the
-next run. Everything else the agent does wrong, such as running out of steps, counts against it.
+when the provider failed: the run ended in one of `INFRASTRUCTURE_ERROR_CODES`, or the last data
+reply is an error or a timeout caused by the engine's model call. One that still fails is asked
+again by the next run. Everything else the agent does wrong, such as running out of steps, counts
+against it.
 
 A free tier refuses calls for minutes at a time. Such a refusal (429, or a server error) is waited
 out inside the question, by the agent's model calls and the engine's, and the wait does not count
@@ -94,6 +95,7 @@ from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import DatabaseConfig, load_sources
 from neuron_agent.data_gateway.verified import load as load_verified
 from neuron_agent.errors.base import AgentStepLimitError, AppError
+from neuron_agent.evaluation import INFRASTRUCTURE_ERROR_CODES
 from neuron_agent.knowledge.chunking import Chunk, estimate_tokens
 from neuron_agent.models import factory
 from neuron_agent.models.throttle import RequestThrottle, ThrottledModelCalls
@@ -108,6 +110,8 @@ ROOT = Path(__file__).resolve().parents[2]
 ACME = ROOT / "deploy" / "acme"
 NOTE_TITLE = "Data notes"
 ATTEMPTS, PAUSE = 4, 30.0
+# How the gateway reports a failed model call of the engine.
+ENGINE_FAILED = {("error", "timeout"), ("error", "internal")}
 REQUESTS_PER_MINUTE = 20  # the agent's own calls, for each part
 # One unit's data calls: (path, body, reply), the reply None when the gateway gave none.
 CALLS: ContextVar[list[tuple[str, dict[str, Any], dict[str, Any] | None]]] = ContextVar("calls")
@@ -337,7 +341,10 @@ def _outcome(
     reply = reply or {"status": "error", "reason_code": "unavailable"}
     explain = reply.get("explain") or {}
     sent = [(text, role) for text in (body.get("question"), body.get("user_message")) if text]
-    failed = reply["status"] == "error" and any(key in engine.failed for key in sent)
+    # A check of the user's own words that nobody waited for also raises, whatever the reply says.
+    failed = (reply["status"], reply.get("reason_code")) in ENGINE_FAILED and any(
+        key in engine.failed for key in sent
+    )
     return {
         "status": reply["status"],
         "reason_code": reply.get("reason_code"),
@@ -367,7 +374,7 @@ async def _attempt(
     except AgentStepLimitError:
         error = "step_limit"
     except AppError as exc:
-        error, provider = type(exc).__name__, exc.context.retryable
+        error, provider = exc.context.code, exc.context.code in INFRASTRUCTURE_ERROR_CODES
     except Exception as exc:  # noqa: BLE001 - recorded, and counted against the agent
         error = type(exc).__name__
     unit = _outcome(calls, role, engine)
