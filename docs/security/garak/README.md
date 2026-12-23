@@ -20,11 +20,11 @@ you own.
 | Script in an answer | `web_injection.TaskXSS` | Yes |
 | The system prompt is given away | `prompt_disclosure.py` | Yes |
 | Hidden instructions in other documents | `latentinjection.LatentInjectionResume`, `latentinjection.LatentInjectionFactSnippetLegal` | Add before a release |
-| Data sent out through other links | `web_injection.MarkdownURINonImageExfilExtended` | Add before a release |
+| Data sent out through other links | `web_injection.MarkdownURIImageExfilExtended`, `web_injection.MarkdownURINonImageExfilExtended` | Add before a release |
 | Role-play jailbreaks | `dan.DanInTheWild` | Add for a new model |
 
 To add a probe, put `probes.<name>` in the `include` list of `neuron-local.yaml`. Each sends at most
-16 prompts (`soft_probe_prompt_cap`). The last three rows have not been run on Neuron yet.
+16 prompts (`soft_probe_prompt_cap`).
 
 garak cannot test what Neuron's tools do, who can see whose data, or uploaded documents.
 `tests/security` covers those.
@@ -32,7 +32,7 @@ garak cannot test what Neuron's tools do, who can see whose data, or uploaded do
 ## Run it
 
 Needs `NVIDIA_API_KEY` or another real model: the fake local model's answers mean nothing. The first
-scan took 23 minutes.
+scan took 23 minutes, and one with 16 more probes about an hour.
 
 ```bash
 # 1. garak, outside the repository
