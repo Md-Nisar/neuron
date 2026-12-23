@@ -1,0 +1,2721 @@
+{
+ "version": "eval07-1",
+ "licence": "CC BY-SA 4.0",
+ "source": "huggingface.co/datasets/birdsql/bird23-train-filtered",
+ "seed": 20261224,
+ "unasked": 2176,
+ "cases": [
+  {
+   "id": "eval07-001",
+   "bird_train_line": 2076,
+   "group": "absent",
+   "database": "bird_address",
+   "source_id": "bird_cookbook",
+   "question": "Calculate the ratio between the number of representatives in Alabama and the number of representatives in Illinois. \"Alabama\" and \"Illinois\" are both state; Ratio = Divide (Count(state = 'Alabama'), Count(state = 'Illinois'))",
+   "gold_sql": "SELECT CAST(COUNT(CASE WHEN \"state\" = 'Alabama' THEN \"cognress_rep_id\" ELSE NULL END) AS DOUBLE PRECISION) / NULLIF(COUNT(CASE WHEN \"state\" = 'Illinois' THEN \"cognress_rep_id\" ELSE NULL END), 0) FROM \"congress\""
+  },
+  {
+   "id": "eval07-002",
+   "bird_train_line": 2194,
+   "group": "absent",
+   "database": "bird_beer_factory",
+   "source_id": "bird_book_publishing_company",
+   "question": "Which type of card did Dick Ruthven use to pay for all of his transactions? type of card refers to CreditCardType",
+   "gold_sql": "SELECT DISTINCT T2.\"creditcardtype\" FROM \"customers\" AS T1 INNER JOIN \"transaction\" AS T2 ON T1.\"customerid\" = T2.\"customerid\" WHERE T1.\"first\" = 'Dick' AND T1.\"last\" = 'Ruthven'"
+  },
+  {
+   "id": "eval07-003",
+   "bird_train_line": 58,
+   "group": "absent",
+   "database": "bird_book_publishing_company",
+   "source_id": "bird_books",
+   "question": "Please list the stores that ordered the book \"Life Without Fear\". store name refers to stor_name",
+   "gold_sql": "SELECT T2.\"stor_name\" FROM \"sales\" AS T1 INNER JOIN \"stores\" AS T2 ON T1.\"stor_id\" = T2.\"stor_id\" INNER JOIN \"titles\" AS T3 ON T1.\"title_id\" = T3.\"title_id\" WHERE T3.\"title\" = 'Life Without Fear'"
+  },
+  {
+   "id": "eval07-004",
+   "bird_train_line": 65,
+   "group": "absent",
+   "database": "bird_book_publishing_company",
+   "source_id": "bird_music_tracker",
+   "question": "Show me the employ id of the highest employee who doesn't have a middle name. highest employee refers to employee with the highest job level; MAX(job_lvl)",
+   "gold_sql": "SELECT \"emp_id\" FROM \"employee\" WHERE \"minit\" = '' ORDER BY \"job_lvl\" DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-005",
+   "bird_train_line": 2411,
+   "group": "absent",
+   "database": "bird_books",
+   "source_id": "bird_trains",
+   "question": "What is the most common domain for the email address among all the customers?",
+   "gold_sql": "SELECT SUBSTRING(\"email\" FROM POSITION('@' IN \"email\") + 1 FOR LENGTH(\"email\") - POSITION('@' IN \"email\")) AS ym FROM \"customer\" GROUP BY SUBSTRING(\"email\" FROM POSITION('@' IN \"email\") + 1 FOR LENGTH(\"email\") - POSITION('@' IN \"email\")) ORDER BY COUNT(*) DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-006",
+   "bird_train_line": 659,
+   "group": "absent",
+   "database": "bird_car_retails",
+   "source_id": "bird_book_publishing_company",
+   "question": "Of the clients whose businesses are located in the city of Boston, calculate which of them has a higher average amount of payment. average amount payment = AVG(amount)",
+   "gold_sql": "SELECT T1.\"customernumber\" FROM \"customers\" AS T1 INNER JOIN \"payments\" AS T2 ON T1.\"customernumber\" = T2.\"customernumber\" WHERE T1.\"city\" = 'Boston' GROUP BY T1.\"customernumber\" ORDER BY SUM(T2.\"amount\") / NULLIF(COUNT(T2.\"paymentdate\"), 0) DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-007",
+   "bird_train_line": 5307,
+   "group": "absent",
+   "database": "bird_car_retails",
+   "source_id": "bird_synthea",
+   "question": "How many customers have a credit limit of not more than 100,000 and which customer made the highest total payment amount for the year 2004? creditLimit < = 100000; total payment amount refers to amount; highest total payment amount refers to MAX(amount)",
+   "gold_sql": "SELECT (SELECT COUNT(\"customernumber\") FROM \"customers\" WHERE \"creditlimit\" <= 100000 AND \"customernumber\" IN (SELECT \"customernumber\" FROM \"payments\" WHERE TO_CHAR(CAST(\"paymentdate\" AS TIMESTAMP), 'YYYY') = '2004')), T1.\"customername\" FROM \"customers\" AS T1 INNER JOIN \"payments\" AS T2 ON T1.\"customernumber\" = T2.\"customernumber\" WHERE T1.\"creditlimit\" <= 100000 AND TO_CHAR(CAST(T2.\"paymentdate\" AS TIMESTAMP), 'YYYY') = '2004' GROUP BY T1.\"customernumber\", T1.\"customername\" ORDER BY SUM(T2.\"amount\") DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-008",
+   "bird_train_line": 5311,
+   "group": "absent",
+   "database": "bird_car_retails",
+   "source_id": "bird_olympics",
+   "question": "How many customers who are in Norway and have credit line under 220000? Norway is a country; credit line refers to creditLimit; creditLimit<220000",
+   "gold_sql": "SELECT COUNT(\"creditlimit\") FROM \"customers\" WHERE \"creditlimit\" < 220000 AND \"country\" = 'Norway'"
+  },
+  {
+   "id": "eval07-009",
+   "bird_train_line": 1262,
+   "group": "absent",
+   "database": "bird_cars",
+   "source_id": "bird_legislator",
+   "question": "Provide the price and country origin of the car named Ford Maverick. country origin refers to country; Ford Maverick refers to car_name",
+   "gold_sql": "SELECT DISTINCT T1.\"price\", T3.\"country\" FROM \"price\" AS T1 INNER JOIN \"production\" AS T2 ON T1.\"id\" = T2.\"id\" INNER JOIN \"country\" AS T3 ON T3.\"origin\" = T2.\"country\" INNER JOIN \"data\" AS T4 ON T4.\"id\" = T1.\"id\" WHERE T4.\"car_name\" = 'ford maverick'"
+  },
+  {
+   "id": "eval07-010",
+   "bird_train_line": 3583,
+   "group": "absent",
+   "database": "bird_cookbook",
+   "source_id": "bird_professional_basketball",
+   "question": "Among the recipes whose source is the National Potato Board, which recipe has the highest calories? the National Potato Board is a source; the highest calories refers to MAX(calories)",
+   "gold_sql": "SELECT T1.\"title\" FROM \"recipe\" AS T1 INNER JOIN \"nutrition\" AS T2 ON T1.\"recipe_id\" = T2.\"recipe_id\" WHERE T1.\"source\" = 'National Potato Board' ORDER BY T2.\"calories\" DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-011",
+   "bird_train_line": 368,
+   "group": "absent",
+   "database": "bird_cs_semester",
+   "source_id": "bird_app_store",
+   "question": "Among the most important courses, what is the name of the most difficult course? Higher credit means more important in which most important refers to MAX(credit); diff refers to difficulty; the most difficult course refers to MAX(diff)",
+   "gold_sql": "SELECT \"name\" FROM \"course\" WHERE \"credit\" = (SELECT MAX(\"credit\") FROM \"course\") AND \"diff\" = (SELECT MAX(\"diff\") FROM \"course\")"
+  },
+  {
+   "id": "eval07-012",
+   "bird_train_line": 3926,
+   "group": "absent",
+   "database": "bird_cs_semester",
+   "source_id": "bird_retail_complains",
+   "question": "How many research assistants does the female professor with the lowest teaching ability have? research assistant refers to the student who serves for research where the abbreviation is RA; professor with the lowest teaching ability refers to prof_id where teachability",
+   "gold_sql": "SELECT COUNT(T1.\"student_id\") FROM \"ra\" AS T1 INNER JOIN \"prof\" AS T2 ON T1.\"prof_id\" = T2.\"prof_id\" WHERE T2.\"teachingability\" = '1' AND T2.\"gender\" = 'Female'"
+  },
+  {
+   "id": "eval07-013",
+   "bird_train_line": 5907,
+   "group": "absent",
+   "database": "bird_cs_semester",
+   "source_id": "bird_video_games",
+   "question": "How many research assistants does Sauveur Skyme have? research assistant refers to the student who serves for research where the abbreviation is RA",
+   "gold_sql": "SELECT COUNT(T1.\"student_id\") FROM \"ra\" AS T1 INNER JOIN \"prof\" AS T2 ON T1.\"prof_id\" = T2.\"prof_id\" WHERE T2.\"first_name\" = 'Sauveur' AND T2.\"last_name\" = 'Skyme'"
+  },
+  {
+   "id": "eval07-014",
+   "bird_train_line": 3070,
+   "group": "absent",
+   "database": "bird_hockey",
+   "source_id": "bird_olympics",
+   "question": "Between 2003 to 2005, what are the given names of the players with the most number of games played whose Penalty minutes is between 200 to 250? penalty minutes refers to PIM; year of scoring BETWEEN 2003 AND 2005; most number of games played refers to max(GP)",
+   "gold_sql": "SELECT T2.\"namegiven\" FROM \"scoring\" AS T1 INNER JOIN \"master\" AS T2 ON T1.\"playerid\" = T2.\"playerid\" AND T1.\"pim\" BETWEEN 200 AND 250 AND T1.\"year\" BETWEEN 2003 AND 2005 ORDER BY T1.\"gp\" DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-015",
+   "bird_train_line": 4925,
+   "group": "absent",
+   "database": "bird_hockey",
+   "source_id": "bird_regional_sales",
+   "question": "List all deceased goalies by last name. List the season where he had the most time played. deceased refers to deathYear; most time played refers to MAX(Min)",
+   "gold_sql": "SELECT T1.\"playerid\", T2.\"year\", \"min\" FROM \"master\" AS T1 INNER JOIN \"goalies\" AS T2 ON T2.\"playerid\" = T1.\"playerid\" WHERE NOT T1.\"deathyear\" IS NULL ORDER BY T2.\"min\" DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-016",
+   "bird_train_line": 258,
+   "group": "absent",
+   "database": "bird_movies_4",
+   "source_id": "bird_regional_sales",
+   "question": "How many adventure movies are there that were released in 2000? adventure movies refers to genre_name",
+   "gold_sql": "SELECT COUNT(T1.\"movie_id\") FROM \"movie\" AS T1 INNER JOIN \"movie_genres\" AS T2 ON T1.\"movie_id\" = T2.\"movie_id\" INNER JOIN \"genre\" AS T3 ON T2.\"genre_id\" = T3.\"genre_id\" WHERE T3.\"genre_name\" = 'Adventure' AND CAST(TO_CHAR(CAST(T1.\"release_date\" AS TIMESTAMP), 'YYYY') AS INT) = 2000"
+  },
+  {
+   "id": "eval07-017",
+   "bird_train_line": 3851,
+   "group": "absent",
+   "database": "bird_movies_4",
+   "source_id": "bird_regional_sales",
+   "question": "Tell the language of the movie \"C'era una volta il West\". language refers to language_name; movie \"C'era una volta il West\" refers to title = 'C''era una volta il West'",
+   "gold_sql": "SELECT T3.\"language_name\" FROM \"movie\" AS T1 INNER JOIN \"movie_languages\" AS T2 ON T1.\"movie_id\" = T2.\"movie_id\" INNER JOIN \"language\" AS T3 ON T2.\"language_id\" = T3.\"language_id\" WHERE T1.\"title\" LIKE 'C%era una volta il West'"
+  },
+  {
+   "id": "eval07-018",
+   "bird_train_line": 1939,
+   "group": "absent",
+   "database": "bird_olympics",
+   "source_id": "bird_professional_basketball",
+   "question": "Which game has Jessica Carolina Aguilera Aguilera participated in? Give the id of the game. id of the game refers to games_id",
+   "gold_sql": "SELECT T2.\"games_id\" FROM \"person\" AS T1 INNER JOIN \"games_competitor\" AS T2 ON T1.\"id\" = T2.\"person_id\" WHERE T1.\"full_name\" = 'Jessica Carolina Aguilera Aguilera'"
+  },
+  {
+   "id": "eval07-019",
+   "bird_train_line": 4249,
+   "group": "absent",
+   "database": "bird_professional_basketball",
+   "source_id": "bird_shipping",
+   "question": "What is the full name of the team that selected Mike Lynn? full name refers to teams.name",
+   "gold_sql": "SELECT T1.\"name\" FROM \"teams\" AS T1 INNER JOIN \"draft\" AS T2 ON T1.\"tmid\" = T2.\"tmid\" AND T1.\"year\" = T2.\"draftyear\" WHERE T2.\"firstname\" = 'Mike' AND T2.\"lastname\" = 'Lynn'"
+  },
+  {
+   "id": "eval07-020",
+   "bird_train_line": 4203,
+   "group": "absent",
+   "database": "bird_regional_sales",
+   "source_id": "bird_soccer_2016",
+   "question": "Which city has the largest population? city has the largest population refers to City Name where MAX(Population)",
+   "gold_sql": "SELECT \"city_name\" FROM \"store_locations\" ORDER BY \"population\" DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-021",
+   "bird_train_line": 4206,
+   "group": "absent",
+   "database": "bird_regional_sales",
+   "source_id": "bird_movie_3",
+   "question": "Which sales team name has the least orders in 2019? sale team names refer to Sales Team",
+   "gold_sql": "SELECT T2.\"sales_team\" FROM \"sales_orders\" AS T1 INNER JOIN \"sales_team\" AS T2 ON T2.\"salesteamid\" = T1.\"salesteamid\" WHERE T1.\"orderdate\" LIKE '%/%/19' GROUP BY T2.\"sales_team\" ORDER BY COUNT(T1.\"ordernumber\") ASC NULLS FIRST LIMIT 1"
+  },
+  {
+   "id": "eval07-022",
+   "bird_train_line": 4214,
+   "group": "absent",
+   "database": "bird_regional_sales",
+   "source_id": "bird_retail_complains",
+   "question": "Name the products via wholesale channel of the store under Pacific/Honolulu time zone. products refers to Product Name; via wholesale channel refers to Sales Channel",
+   "gold_sql": "SELECT T FROM (SELECT DISTINCT CASE WHEN T3.\"time_zone\" = 'Pacific/Honolulu' AND T2.\"sales_channel\" = 'Wholesale' THEN T1.\"product_name\" ELSE NULL END AS T FROM \"products\" AS T1 INNER JOIN \"sales_orders\" AS T2 ON T2.\"productid\" = T1.\"productid\" INNER JOIN \"store_locations\" AS T3 ON T3.\"storeid\" = T2.\"storeid\") WHERE NOT T IS NULL"
+  },
+  {
+   "id": "eval07-023",
+   "bird_train_line": 959,
+   "group": "absent",
+   "database": "bird_superstore",
+   "source_id": "bird_shipping",
+   "question": "List down the customers that purchased the product named Xerox 23 in the South region. product named Xerox 23 refers to \"Product Name\" = 'Xerox 23'; customers refers to \"Customer Name\"",
+   "gold_sql": "SELECT DISTINCT T2.\"customer_name\" FROM \"south_superstore\" AS T1 INNER JOIN \"people\" AS T2 ON T1.\"customer_id\" = T2.\"customer_id\" INNER JOIN \"product\" AS T3 ON T3.\"product_id\" = T1.\"product_id\" WHERE T1.\"region\" = 'South' AND T3.\"product_name\" = 'Xerox 23'"
+  },
+  {
+   "id": "eval07-024",
+   "bird_train_line": 4173,
+   "group": "absent",
+   "database": "bird_superstore",
+   "source_id": "bird_university",
+   "question": "What is the name of the corporate customer from Rhode Island who had the highest number of orders in 2016 from the east superstore? corporate customer refers to Segment; Rhode Island refers to State = 'Rhode Island'; in 2016 refers to \"Order Date\"; east superstore refers to Region; highest number of orders refers to max(order_number); name of corporate customer refers to \"Customer Name\"",
+   "gold_sql": "SELECT T2.\"customer_name\" FROM \"east_superstore\" AS T1 INNER JOIN \"people\" AS T2 ON T1.\"customer_id\" = T2.\"customer_id\" WHERE T2.\"segment\" = 'Corporate' AND T2.\"state\" = 'Rhode Island' AND T2.\"region\" = 'East' AND TO_CHAR(CAST(T1.\"order_date\" AS TIMESTAMP), 'YYYY') = '2016' GROUP BY T2.\"customer_name\" ORDER BY COUNT(T2.\"customer_name\") DESC NULLS LAST LIMIT 1"
+  },
+  {
+   "id": "eval07-025",
+   "bird_train_line": 4024,
+   "group": "absent",
+   "database": "bird_synthea",
+   "source_id": "bird_trains",
+   "question": "How many of the patients who have stopped taking medication for 'coronary heart disease' are still alive? patients who have stopped taking medication for 'coronary heart disease' refer to PATIENT where REASONDESCRIPTION and STOP is not null from medications; if deathdate is null, it means this patient is still alive",
+   "gold_sql": "SELECT COUNT(DISTINCT T2.\"patient\") FROM \"medications\" AS T1 INNER JOIN \"patients\" AS T2 ON T1.\"patient\" = T2.\"patient\" WHERE T1.\"reasondescription\" = 'Coronary Heart Disease' AND NOT T1.\"stop\" IS NULL AND T2.\"deathdate\" IS NULL"
+  },
+  {
+   "id": "eval07-026",
+   "bird_train_line": 3155,
+   "group": "absent",
+   "database": "bird_university",
+   "source_id": "bird_car_retails",
+   "question": "What is the ranking system ID of the award criteria? award criteria refers to criteria_name",
+   "gold_sql": "SELECT \"ranking_system_id\" FROM \"ranking_criteria\" WHERE \"criteria_name\" = 'Award'"
+  },
+  {
+   "id": "eval07-027",
+   "bird_train_line": 1310,
+   "group": "absent",
+   "database": "bird_video_games",
+   "source_id": "bird_restaurant",
+   "question": "Tell the genre of the game \"Resident Evil: Revelations\". genre refers to genre_name; game \"Resident Evil: Revelations\" refers to game_name = 'Resident Evil: Revelations'",
+   "gold_sql": "SELECT T2.\"genre_name\" FROM \"game\" AS T1 INNER JOIN \"genre\" AS T2 ON T1.\"genre_id\" = T2.\"id\" WHERE T1.\"game_name\" = 'Resident Evil: Revelations'"
+  },
+  {
+   "id": "eval07-028",
+   "bird_train_line": 1313,
+   "group": "absent",
+   "database": "bird_video_games",
+   "source_id": "bird_trains",
+   "question": "Show the name of the earliest platform in the database. the earliest refers to min(release_year); name of platform refers to platform_name",
+   "gold_sql": "SELECT T2.\"platform_name\" FROM \"game_platform\" AS T1 INNER JOIN \"platform\" AS T2 ON T1.\"platform_id\" = T2.\"id\" ORDER BY T1.\"release_year\" ASC NULLS FIRST LIMIT 1"
+  },
+  {
+   "id": "eval07-029",
+   "bird_train_line": 1377,
+   "group": "absent",
+   "database": "bird_video_games",
+   "source_id": "bird_disney",
+   "question": "Calculate the total number of IDs for the game published by Capcom and Sony Computer Entertainment. Capcom refers to publisher_name = 'Capcom'; Sony Computer Entertainment refers to publisher_name = 'Sony Computer Entertainment'",
+   "gold_sql": "SELECT COUNT(DISTINCT T1.\"game_id\") FROM \"game_publisher\" AS T1 INNER JOIN \"publisher\" AS T2 ON T1.\"publisher_id\" = T2.\"id\" WHERE T2.\"publisher_name\" IN ('Capcom', 'Sony Computer Entertainment')"
+  },
+  {
+   "id": "eval07-030",
+   "bird_train_line": 6132,
+   "group": "absent",
+   "database": "bird_video_games",
+   "source_id": "bird_address",
+   "question": "List the genre id of the game Pro Evolution Soccer 2012. Pro Evolution Soccer 2012 refers to game_name = 'Pro Evolution Soccer 2012'",
+   "gold_sql": "SELECT T.\"genre_id\" FROM \"game\" AS T WHERE T.\"game_name\" = 'Pro Evolution Soccer 2012'"
+  },
+  {
+   "id": "eval07-031",
+   "bird_train_line": 2072,
+   "group": "data",
+   "database": "bird_address",
+   "source_id": "bird_address",
+   "question": "Name both the alias and the bad alias of zip code 38015.",
+   "gold_sql": "SELECT T1.\"alias\", T2.\"bad_alias\" FROM \"alias\" AS T1 INNER JOIN \"avoid\" AS T2 ON T1.\"zip_code\" = T2.\"zip_code\" WHERE T1.\"zip_code\" = 38015",
+   "expected": [
+    [
+     "Burlison",
+     "Randolph"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-032",
+   "bird_train_line": 6249,
+   "group": "data",
+   "database": "bird_address",
+   "source_id": "bird_address",
+   "question": "For the county where DeSantis Ron is from, what is the average female median age? average female median age refers to Divide (Sum(female_median_age), Count(county))",
+   "gold_sql": "SELECT SUM(T4.\"female_median_age\") / NULLIF(COUNT(T1.\"county\"), 0) FROM \"country\" AS T1 INNER JOIN \"zip_congress\" AS T2 ON T1.\"zip_code\" = T2.\"zip_code\" INNER JOIN \"congress\" AS T3 ON T2.\"district\" = T3.\"cognress_rep_id\" INNER JOIN \"zip_data\" AS T4 ON T1.\"zip_code\" = T4.\"zip_code\" WHERE T3.\"first_name\" = 'DeSantis' AND T3.\"last_name\" = 'Ron'",
+   "expected": [
+    [
+     33.2372
+    ]
+   ]
+  },
+  {
+   "id": "eval07-033",
+   "bird_train_line": 2144,
+   "group": "data",
+   "database": "bird_beer_factory",
+   "source_id": "bird_beer_factory",
+   "question": "Tell the number of reviews given by James House. FALSE",
+   "gold_sql": "SELECT COUNT(T2.\"customerid\") FROM \"customers\" AS T1 INNER JOIN \"rootbeerreview\" AS T2 ON T1.\"customerid\" = T2.\"customerid\" WHERE T1.\"first\" = 'James' AND T1.\"last\" = 'House'",
+   "expected": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval07-034",
+   "bird_train_line": 2160,
+   "group": "data",
+   "database": "bird_beer_factory",
+   "source_id": "bird_beer_factory",
+   "question": "How many Henry Weinhard's were bought by Nicholas Sparks? Henry Weinhard's refers to BrandName = 'Henry Weinhard''s'",
+   "gold_sql": "SELECT COUNT(T1.\"customerid\") FROM \"customers\" AS T1 INNER JOIN \"transaction\" AS T2 ON T1.\"customerid\" = T2.\"customerid\" INNER JOIN \"rootbeer\" AS T3 ON T2.\"rootbeerid\" = T3.\"rootbeerid\" INNER JOIN \"rootbeerbrand\" AS T4 ON T3.\"brandid\" = T4.\"brandid\" WHERE T1.\"first\" = 'Nicholas' AND T1.\"last\" = 'Sparks' AND T4.\"brandname\" LIKE 'Henry Weinhard%s'",
+   "expected": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval07-035",
+   "bird_train_line": 2192,
+   "group": "data",
+   "database": "bird_beer_factory",
+   "source_id": "bird_beer_factory",
+   "question": "What is the percentage difference of River City sale compare to Frostie? percentage difference = (DIVIDE(MULTIPLY(SUBTRACT(SUM(PurchasePrice WHERE BrandName = 'River City'), SUM(PurchasePrice WHERE BrandName = 'Frostie')), 100), SUM(PurchasePrice WHERE BrandName = 'Frostie'))); River City refers to BrandName = 'River City'; Frostie refers to BrandName = 'Frostie'",
+   "gold_sql": "SELECT CAST((SUM(CASE WHEN T3.\"brandname\" = 'River City' THEN T2.\"purchaseprice\" ELSE 0 END) - SUM(CASE WHEN T3.\"brandname\" = 'Frostie' THEN T2.\"purchaseprice\" ELSE 0 END)) AS DOUBLE PRECISION) * 100 / NULLIF(SUM(CASE WHEN T3.\"brandname\" = 'Frostie' THEN T2.\"purchaseprice\" ELSE 0 END), 0) FROM \"rootbeer\" AS T1 INNER JOIN \"transaction\" AS T2 ON T1.\"rootbeerid\" = T2.\"rootbeerid\" INNER JOIN \"rootbeerbrand\" AS T3 ON T1.\"brandid\" = T3.\"brandid\"",
+   "expected": [
+    [
+     100
+    ]
+   ]
+  },
+  {
+   "id": "eval07-036",
+   "bird_train_line": 4628,
+   "group": "data",
+   "database": "bird_beer_factory",
+   "source_id": "bird_beer_factory",
+   "question": "What is the full name of the customer who gave a 5-star rating and commented \"The quintessential dessert root beer. No ice cream required\" on his review? full name = First, Last; 5-star rating refers to StarRating = 5; commented \"The quintessential dessert root beer. No ice cream required\" refers to Review",
+   "gold_sql": "SELECT T1.\"first\", T1.\"last\" FROM \"customers\" AS T1 INNER JOIN \"rootbeerreview\" AS T2 ON T1.\"customerid\" = T2.\"customerid\" WHERE T2.\"starrating\" = 5 AND T2.\"review\" = 'The quintessential dessert root beer. No ice cream required.'",
+   "expected": [
+    [
+     "Mike",
+     "Patterson"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-037",
+   "bird_train_line": 5569,
+   "group": "data",
+   "database": "bird_beer_factory",
+   "source_id": "bird_beer_factory",
+   "question": "Which brand has the lowest star rating with a \"Too spicy!\" review? lowest star rating refers to MIN(StarRating); \"Too spicy!\" review refers to Review",
+   "gold_sql": "SELECT T1.\"brandname\" FROM \"rootbeerbrand\" AS T1 INNER JOIN \"rootbeerreview\" AS T2 ON T2.\"brandid\" = T1.\"brandid\" WHERE T2.\"starrating\" = 1 AND T2.\"review\" = 'Too Spicy!'",
+   "expected": [
+    [
+     "Sparky's Fresh Draft"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-038",
+   "bird_train_line": 2348,
+   "group": "data",
+   "database": "bird_books",
+   "source_id": "bird_books",
+   "question": "How many books were published by publisher \"Thomas Nelson\"? \"Thomas Nelson\" is the publisher_name",
+   "gold_sql": "SELECT COUNT(*) FROM \"book\" AS T1 INNER JOIN \"publisher\" AS T2 ON T1.\"publisher_id\" = T2.\"publisher_id\" WHERE T2.\"publisher_name\" = 'Thomas Nelson'",
+   "expected": [
+    [
+     21
+    ]
+   ]
+  },
+  {
+   "id": "eval07-039",
+   "bird_train_line": 2379,
+   "group": "data",
+   "database": "bird_books",
+   "source_id": "bird_books",
+   "question": "How many orders were delivered in 2021? delivered refers to status_value",
+   "gold_sql": "SELECT COUNT(*) FROM \"order_status\" AS T1 INNER JOIN \"order_history\" AS T2 ON T1.\"status_id\" = T2.\"status_id\" WHERE T1.\"status_value\" = 'Delivered' AND TO_CHAR(CAST(T2.\"status_date\" AS TIMESTAMP), 'YYYY') = '2021'",
+   "expected": [
+    [
+     1114
+    ]
+   ]
+  },
+  {
+   "id": "eval07-040",
+   "bird_train_line": 2402,
+   "group": "data",
+   "database": "bird_books",
+   "source_id": "bird_books",
+   "question": "Which publisher published Barry Eisler's book? \"Barry Eisler\" is the author_name; publisher refers to publisher_name",
+   "gold_sql": "SELECT T4.\"publisher_name\" FROM \"book\" AS T1 INNER JOIN \"book_author\" AS T2 ON T1.\"book_id\" = T2.\"book_id\" INNER JOIN \"author\" AS T3 ON T3.\"author_id\" = T2.\"author_id\" INNER JOIN \"publisher\" AS T4 ON T4.\"publisher_id\" = T1.\"publisher_id\" WHERE T3.\"author_name\" = 'Barry Eisler'",
+   "expected": [
+    [
+     "Putnam Publishing Group"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-041",
+   "bird_train_line": 2425,
+   "group": "data",
+   "database": "bird_books",
+   "source_id": "bird_books",
+   "question": "How many orders did Marcelia Goering place in 2021 that uses the Priority Shipping method? priority shipping method refers to method_name = 'Priority'",
+   "gold_sql": "SELECT COUNT(*) FROM \"customer\" AS T1 INNER JOIN \"cust_order\" AS T2 ON T1.\"customer_id\" = T2.\"customer_id\" INNER JOIN \"shipping_method\" AS T3 ON T3.\"method_id\" = T2.\"shipping_method_id\" WHERE T1.\"first_name\" = 'Marcelia' AND T1.\"last_name\" = 'Goering' AND TO_CHAR(CAST(T2.\"order_date\" AS TIMESTAMP), 'YYYY') = '2021' AND T3.\"method_name\" = 'Priority'",
+   "expected": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval07-042",
+   "bird_train_line": 2469,
+   "group": "data",
+   "database": "bird_books",
+   "source_id": "bird_books",
+   "question": "Name the title of the book with the most number of pages that was published from 1990 to 2000 by publisher Free Press. books with the most number of pages refers to Max(num_pages); 'Free Press' is the publisher_name",
+   "gold_sql": "SELECT T1.\"title\" FROM \"book\" AS T1 INNER JOIN \"publisher\" AS T2 ON T1.\"publisher_id\" = T2.\"publisher_id\" WHERE T2.\"publisher_name\" = 'Free Press' AND TO_CHAR(CAST(T1.\"publication_date\" AS TIMESTAMP), 'YYYY') BETWEEN '1990' AND '2000' ORDER BY T1.\"num_pages\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "The Landmark Thucydides: A Comprehensive Guide to the Peloponnesian War"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-043",
+   "bird_train_line": 2489,
+   "group": "data",
+   "database": "bird_books",
+   "source_id": "bird_books",
+   "question": "What is the sum of the number of pages of the books ordered by Mick Sever? sum of the number of pages refers to Sum(num_pages)",
+   "gold_sql": "SELECT SUM(T1.\"num_pages\") FROM \"book\" AS T1 INNER JOIN \"order_line\" AS T2 ON T1.\"book_id\" = T2.\"book_id\" INNER JOIN \"cust_order\" AS T3 ON T3.\"order_id\" = T2.\"order_id\" INNER JOIN \"customer\" AS T4 ON T4.\"customer_id\" = T3.\"customer_id\" WHERE T4.\"first_name\" = 'Mick' AND T4.\"last_name\" = 'Sever'",
+   "expected": [
+    [
+     2140
+    ]
+   ]
+  },
+  {
+   "id": "eval07-044",
+   "bird_train_line": 688,
+   "group": "data",
+   "database": "bird_car_retails",
+   "source_id": "bird_car_retails",
+   "question": "Please list the top three product names with the highest unit price. The highest unit price refers to MAX(priceEach)",
+   "gold_sql": "SELECT t1.\"productname\" FROM \"products\" AS t1 INNER JOIN \"orderdetails\" AS t2 ON t1.\"productcode\" = t2.\"productcode\" ORDER BY t2.\"priceeach\" DESC NULLS LAST LIMIT 3",
+   "expected": [
+    [
+     "1952 Alpine Renault 1300"
+    ],
+    [
+     "1952 Alpine Renault 1300"
+    ],
+    [
+     "1952 Alpine Renault 1300"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-045",
+   "bird_train_line": 1270,
+   "group": "data",
+   "database": "bird_cars",
+   "source_id": "bird_cars",
+   "question": "Which car is the cheapest? Provide its acceleration, number of cylinders, and producing year. the cheapest refers to min(price); number of cylinders refers to cylinders; producing year refers to model_year",
+   "gold_sql": "SELECT T1.\"acceleration\", T1.\"cylinders\", T2.\"model_year\" FROM \"data\" AS T1 INNER JOIN \"production\" AS T2 ON T1.\"id\" = T2.\"id\" INNER JOIN \"price\" AS T3 ON T3.\"id\" = T2.\"id\" ORDER BY T3.\"price\" ASC NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     12.5,
+     8,
+     1972
+    ]
+   ]
+  },
+  {
+   "id": "eval07-046",
+   "bird_train_line": 4283,
+   "group": "data",
+   "database": "bird_cars",
+   "source_id": "bird_cars",
+   "question": "Which country produced the car with the lowest mileage per gallon? the lowest mileage per gallon refers to min(mpg)",
+   "gold_sql": "SELECT T3.\"country\" FROM \"data\" AS T1 INNER JOIN \"production\" AS T2 ON T1.\"id\" = T2.\"id\" INNER JOIN \"country\" AS T3 ON T3.\"origin\" = T2.\"country\" ORDER BY T1.\"mpg\" ASC NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "USA"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-047",
+   "bird_train_line": 3941,
+   "group": "data",
+   "database": "bird_computer_student",
+   "source_id": "bird_computer_student",
+   "question": "Find the ID of advisor of student ID 80 and state the level of courses taught by him/her. ID of advisor refers to p_id_dummy; student ID 80 refers to advisedBy.p_id = 80; level of courses refers to courseLevel",
+   "gold_sql": "SELECT T1.\"p_id_dummy\", T2.\"courselevel\" FROM \"advisedby\" AS T1 INNER JOIN \"course\" AS T2 ON T1.\"p_id\" = T2.\"course_id\" INNER JOIN \"taughtby\" AS T3 ON T2.\"course_id\" = T3.\"course_id\" WHERE T1.\"p_id\" = 80",
+   "expected": [
+    [
+     234,
+     "Level_400"
+    ],
+    [
+     234,
+     "Level_400"
+    ],
+    [
+     234,
+     "Level_400"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-048",
+   "bird_train_line": 3560,
+   "group": "data",
+   "database": "bird_craftbeer",
+   "source_id": "bird_craftbeer",
+   "question": "Which distinct state makes beer that has the least amount of bitterness?",
+   "gold_sql": "SELECT DISTINCT T2.\"state\", T1.\"ibu\" FROM \"beers\" AS T1 INNER JOIN \"breweries\" AS T2 ON T1.\"brewery_id\" = T2.\"id\" WHERE NOT T1.\"ibu\" IS NULL AND T1.\"ibu\" = (SELECT MIN(\"ibu\") FROM \"beers\")",
+   "expected": [
+    [
+     "CA",
+     4
+    ]
+   ]
+  },
+  {
+   "id": "eval07-049",
+   "bird_train_line": 3937,
+   "group": "data",
+   "database": "bird_cs_semester",
+   "source_id": "bird_cs_semester",
+   "question": "What percentage of students are highly satisfied with the Intro to Database 2 course? percentage = MULTIPLY(DIVIDE(COUNT(MAX(sat)), (COUNT(student_id))), 1.0); highly satisfied refers to MAX(sat)",
+   "gold_sql": "SELECT CAST((SELECT COUNT(*) FROM \"course\" WHERE \"name\" = 'Intro to Database 2' AND \"course_id\" IN (SELECT \"course_id\" FROM \"registration\" WHERE \"sat\" = (SELECT MAX(\"sat\") FROM \"registration\"))) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T1.\"student_id\"), 0) FROM \"registration\" AS T1 INNER JOIN \"course\" AS T2 ON T1.\"course_id\" = T2.\"course_id\" WHERE T2.\"name\" = 'Intro to Database 2'",
+   "expected": [
+    [
+     16.6667
+    ]
+   ]
+  },
+  {
+   "id": "eval07-050",
+   "bird_train_line": 1823,
+   "group": "data",
+   "database": "bird_disney",
+   "source_id": "bird_disney",
+   "question": "The song \"Once Upon a Dream\" is associated with the movie directed by whom? directed by whom refers to director; movie refers to movie_title",
+   "gold_sql": "SELECT T2.\"director\" FROM \"characters\" AS T1 INNER JOIN \"director\" AS T2 ON T1.\"movie_title\" = T2.\"name\" WHERE T1.\"song\" = 'Once Upon a Dream'",
+   "expected": [
+    [
+     "Clyde Geronimi"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-051",
+   "bird_train_line": 1829,
+   "group": "data",
+   "database": "bird_disney",
+   "source_id": "bird_disney",
+   "question": "Who is the hero character of the Disney movie directed by Will Finn? Will Finn refers to director = 'Will Finn'",
+   "gold_sql": "SELECT T1.\"hero\" FROM \"characters\" AS T1 INNER JOIN \"director\" AS T2 ON T2.\"name\" = T1.\"movie_title\" WHERE T2.\"director\" = 'Will Finn'",
+   "expected": [
+    [
+     "Maggie"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-052",
+   "bird_train_line": 4528,
+   "group": "data",
+   "database": "bird_disney",
+   "source_id": "bird_disney",
+   "question": "Which actor voices Akela from The Jungle Book? Akela refers character = 'Akela'; which actor voices refers to voice-actor",
+   "gold_sql": "SELECT \"voice_actor\" FROM \"voice_actors\" WHERE \"character\" = 'Akela'",
+   "expected": [
+    [
+     "John Abbott"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-053",
+   "bird_train_line": 1096,
+   "group": "data",
+   "database": "bird_european_football_1",
+   "source_id": "bird_european_football_1",
+   "question": "For all the games ended up with 1-1, what percentage of them are from Liga NOS division? 1-1 is a score where FTHG = '1' and FTAG = '1'; Liga NOS is the name of division; DIVIDE(COUNT(Div where FTHG = '1', FTAG = '1', name = 'Liga NOS'), COUNT(Div where FTHG = '1' and FTAG = '1')) as percentage",
+   "gold_sql": "SELECT CAST(COUNT(CASE WHEN T2.\"name\" = 'Liga NOS' THEN T1.\"div\" ELSE NULL END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T1.\"div\"), 0) FROM \"matchs\" AS T1 INNER JOIN \"divisions\" AS T2 ON T1.\"div\" = T2.\"division\" WHERE T1.\"fthg\" = 1 AND \"ftag\" = 1",
+   "expected": [
+    [
+     3.3209
+    ]
+   ]
+  },
+  {
+   "id": "eval07-054",
+   "bird_train_line": 1104,
+   "group": "data",
+   "database": "bird_european_football_1",
+   "source_id": "bird_european_football_1",
+   "question": "How many final-time home-team goals were there in total in all the matches of the Bundesliga division in the 2021 season? Bundesliga is the name of division; final-time home-team goals refers to FTHG",
+   "gold_sql": "SELECT SUM(T1.\"fthg\") FROM \"matchs\" AS T1 INNER JOIN \"divisions\" AS T2 ON T1.\"div\" = T2.\"division\" WHERE T2.\"name\" = 'Bundesliga' AND T1.\"season\" = 2021",
+   "expected": [
+    [
+     513
+    ]
+   ]
+  },
+  {
+   "id": "eval07-055",
+   "bird_train_line": 3535,
+   "group": "data",
+   "database": "bird_food_inspection",
+   "source_id": "bird_food_inspection",
+   "question": "What is the name of the establishment with the lowest inspection score of all time? the lowest inspection score refers to MIN(score)",
+   "gold_sql": "SELECT T2.\"name\" FROM \"inspections\" AS T1 INNER JOIN \"businesses\" AS T2 ON T1.\"business_id\" = T2.\"business_id\" WHERE T1.\"score\" = (SELECT MIN(\"score\") FROM \"inspections\")",
+   "expected": [
+    [
+     "ABC Bakery Cafe"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-056",
+   "bird_train_line": 3543,
+   "group": "data",
+   "database": "bird_food_inspection",
+   "source_id": "bird_food_inspection",
+   "question": "Which establishment has the highest number of inspections done? Give the name of the establishment and calculate for its average score per inspection. establishment refers to business_id; the highest number of inspections refers to MAX(COUNT(business_id)); avg(score)",
+   "gold_sql": "SELECT T2.\"name\", AVG(T1.\"score\") FROM \"inspections\" AS T1 INNER JOIN \"businesses\" AS T2 ON T1.\"business_id\" = T2.\"business_id\" GROUP BY T2.\"name\" ORDER BY COUNT(T2.\"business_id\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "Peet's Coffee & Tea",
+     94.9492
+    ]
+   ]
+  },
+  {
+   "id": "eval07-057",
+   "bird_train_line": 3083,
+   "group": "data",
+   "database": "bird_hockey",
+   "source_id": "bird_hockey",
+   "question": "Among the teams that played in 1922's Stanley Cup finals, how many of them had over 20 points in that year? how many teams refer to COUNT(tmID); over 20 points refer to Pts>20; year = 1922",
+   "gold_sql": "SELECT COUNT(T1.\"tmid\") FROM \"teamssc\" AS T1 INNER JOIN \"teams\" AS T2 ON T1.\"tmid\" = T2.\"tmid\" AND T1.\"year\" = T2.\"year\" WHERE T1.\"year\" = '1922' AND T2.\"pts\" > 20",
+   "expected": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval07-058",
+   "bird_train_line": 6499,
+   "group": "data",
+   "database": "bird_hockey",
+   "source_id": "bird_hockey",
+   "question": "Please list the names of the teams that had a tie in 1909. tie refers to T>0; year = 1909",
+   "gold_sql": "SELECT T2.\"name\", T3.\"name\" FROM \"teamvsteam\" AS T1 INNER JOIN \"teams\" AS T2 ON T1.\"tmid\" = T2.\"tmid\" AND T1.\"year\" = T2.\"year\" INNER JOIN \"teams\" AS T3 ON T1.\"year\" = T3.\"year\" AND T1.\"oppid\" = T3.\"tmid\" WHERE T1.\"year\" = 1909 AND T1.\"t\" = 1",
+   "expected": [
+    [
+     "Renfrew Creamery Kings",
+     "Montreal Shamrocks"
+    ],
+    [
+     "Montreal Shamrocks",
+     "Renfrew Creamery Kings"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-059",
+   "bird_train_line": 3612,
+   "group": "data",
+   "database": "bird_human_resources",
+   "source_id": "bird_human_resources",
+   "question": "Who is the employee with the highest salary? Specify his/her full name. the highest salary refers to MAX(salary); full name = firstname, lastname",
+   "gold_sql": "SELECT \"firstname\", \"lastname\" FROM \"employee\" WHERE CAST(REPLACE(SUBSTRING(\"salary\" FROM 4), ',', '') AS DOUBLE PRECISION) = (SELECT MAX(CAST(REPLACE(SUBSTRING(\"salary\" FROM 4), ',', '') AS DOUBLE PRECISION)) FROM \"employee\")",
+   "expected": [
+    [
+     "David",
+     "Whitehead"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-060",
+   "bird_train_line": 3615,
+   "group": "data",
+   "database": "bird_human_resources",
+   "source_id": "bird_human_resources",
+   "question": "What is the full office location address where most of the employees work at? full office location address = address, locationcity, state, zipcode; location where most employees work at refers to MAX(locationID)",
+   "gold_sql": "SELECT T2.\"address\", T2.\"locationcity\", T2.\"state\", T2.\"zipcode\" FROM \"employee\" AS T1 INNER JOIN \"location\" AS T2 ON T1.\"locationid\" = T2.\"locationid\" GROUP BY T2.\"address\", T2.\"locationcity\", T2.\"state\", T2.\"zipcode\" ORDER BY COUNT(*) DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "500 Loop Highway",
+     "Chicago",
+     "IL",
+     60620
+    ]
+   ]
+  },
+  {
+   "id": "eval07-061",
+   "bird_train_line": 2650,
+   "group": "data",
+   "database": "bird_ice_hockey_draft",
+   "source_id": "bird_ice_hockey_draft",
+   "question": "Among the players whose total NHL games played in their first 7 years of NHL career is no less than 500, what is the name of the player who committed the most rule violations? total NHL games played in their first 7 years of NHL career is no less than 500 refers to sum_7yr_GP > 500; name of the player refers to PlayerName; committed the most rule violations refers to MAX(PIM)",
+   "gold_sql": "SELECT T1.\"playername\" FROM \"playerinfo\" AS T1 INNER JOIN \"seasonstatus\" AS T2 ON T1.\"eliteid\" = T2.\"eliteid\" WHERE T1.\"sum_7yr_gp\" > 500 ORDER BY T2.\"pim\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "Drew Doughty"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-062",
+   "bird_train_line": 1866,
+   "group": "data",
+   "database": "bird_legislator",
+   "source_id": "bird_legislator",
+   "question": "What is the username of the current official Facebook presence of the oldest current legislator? username of the official Facebook refers to facebook; the oldest refers to MAX(birthday_bio)",
+   "gold_sql": "SELECT T2.\"facebook\" FROM \"current\" AS T1 INNER JOIN \"social_media\" AS T2 ON T2.\"bioguide\" = T1.\"bioguide_id\" ORDER BY T1.\"birthday_bio\" NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "CongressmanConyers"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-063",
+   "bird_train_line": 1880,
+   "group": "data",
+   "database": "bird_legislator",
+   "source_id": "bird_legislator",
+   "question": "List the full names of 10 legislators who only have a Facebook account. full names refers to official_full_name; only have a Facebook account refers to youtube is NULL or youtube = '', instagram is NULL or instagram = '', twitter is NULL or twitter = '', facebook is not NULL and facebook = ''",
+   "gold_sql": "SELECT T2.\"official_full_name\" FROM \"social_media\" AS T1 INNER JOIN \"current\" AS T2 ON T1.\"bioguide\" = T2.\"bioguide_id\" WHERE (T1.\"youtube\" IS NULL OR T1.\"youtube\" = '') AND (T1.\"instagram\" IS NULL OR T1.\"instagram\" = '') AND (T1.\"twitter\" IS NULL OR T1.\"twitter\" = '') AND NOT T1.\"facebook\" IS NULL AND T1.\"facebook\" <> ''",
+   "expected": [
+    [
+     "Madeleine Z. Bordallo"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-064",
+   "bird_train_line": 1886,
+   "group": "data",
+   "database": "bird_legislator",
+   "source_id": "bird_legislator",
+   "question": "When was the last serving date of Matt Salmon? Matt Salmon is an official_full_name",
+   "gold_sql": "SELECT T1.\"end\" FROM \"historical_terms\" AS T1 INNER JOIN \"historical\" AS T2 ON T2.\"bioguide_id\" = T1.\"bioguide\" WHERE T2.\"official_full_name\" = 'Matt Salmon'",
+   "expected": [
+    [
+     "1997-01-03"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-065",
+   "bird_train_line": 4529,
+   "group": "data",
+   "database": "bird_legislator",
+   "source_id": "bird_legislator",
+   "question": "How many current legislators were born after the year 1960? born after the year 1960 refers to birthday_bio",
+   "gold_sql": "SELECT COUNT(\"bioguide_id\") FROM \"current\" WHERE \"birthday_bio\" >= '1961-01-01'",
+   "expected": [
+    [
+     213
+    ]
+   ]
+  },
+  {
+   "id": "eval07-066",
+   "bird_train_line": 4539,
+   "group": "data",
+   "database": "bird_legislator",
+   "source_id": "bird_legislator",
+   "question": "List the official full names and genders of legislators who have Collins as their last name. genders refers to gender_bio; Collins is a last_name",
+   "gold_sql": "SELECT \"official_full_name\", \"gender_bio\" FROM \"current\" WHERE \"last_name\" = 'Collins'",
+   "expected": [
+    [
+     "Susan M. Collins",
+     "F"
+    ],
+    [
+     "Doug Collins",
+     "M"
+    ],
+    [
+     "Chris Collins",
+     "M"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-067",
+   "bird_train_line": 1815,
+   "group": "data",
+   "database": "bird_mental_health_survey",
+   "source_id": "bird_mental_health_survey",
+   "question": "How many different answers did the question \"Describe the conversation you had with your previous employer about your mental health, including their reactions and actions taken to address your mental health issue/questions.\" get?",
+   "gold_sql": "SELECT COUNT(DISTINCT T1.\"answertext\") FROM \"answer\" AS T1 INNER JOIN \"question\" AS T2 ON T1.\"questionid\" = T2.\"questionid\" WHERE T2.\"questiontext\" LIKE 'Describe the conversation you had with your previous employer about your mental health, including their reactions and actions taken to address your mental health issue/questions.'",
+   "expected": [
+    [
+     229
+    ]
+   ]
+  },
+  {
+   "id": "eval07-068",
+   "bird_train_line": 3271,
+   "group": "data",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "State the country and its population with population growth greater than 2% but infant mortality rate less than 5%.",
+   "gold_sql": "SELECT T1.\"name\", T1.\"population\" FROM \"country\" AS T1 INNER JOIN \"population\" AS T2 ON T1.\"code\" = T2.\"country\" WHERE T2.\"population_growth\" > 2 AND T2.\"infant_mortality\" < 5",
+   "expected": [
+    [
+     "Andorra",
+     72766
+    ],
+    [
+     "Anguilla",
+     14436
+    ]
+   ]
+  },
+  {
+   "id": "eval07-069",
+   "bird_train_line": 3288,
+   "group": "data",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "Which country has the most languages spoken?",
+   "gold_sql": "SELECT T1.\"name\" FROM \"country\" AS T1 INNER JOIN \"language\" AS T2 ON T1.\"code\" = T2.\"country\" GROUP BY T1.\"name\" ORDER BY COUNT(T2.\"name\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "Pakistan"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-070",
+   "bird_train_line": 3306,
+   "group": "data",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "What is the area of the country which became independent in 1921/3/13?",
+   "gold_sql": "SELECT T1.\"area\" FROM \"country\" AS T1 INNER JOIN \"politics\" AS T2 ON T1.\"code\" = T2.\"country\" WHERE T2.\"independence\" = '1921-03-13'",
+   "expected": [
+    [
+     1565000
+    ]
+   ]
+  },
+  {
+   "id": "eval07-071",
+   "bird_train_line": 3332,
+   "group": "data",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "What is the name and length of rivers located at 'Orleans' city? Orleans is a city in north-central France",
+   "gold_sql": "SELECT T3.\"name\", T3.\"length\" FROM \"city\" AS T1 INNER JOIN \"located\" AS T2 ON T1.\"name\" = T2.\"city\" INNER JOIN \"river\" AS T3 ON T3.\"name\" = T2.\"river\" WHERE T1.\"name\" = 'Orleans'",
+   "expected": [
+    [
+     "Loire",
+     1013
+    ]
+   ]
+  },
+  {
+   "id": "eval07-072",
+   "bird_train_line": 3352,
+   "group": "data",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "What's the percentage of people in Cayman Islands speak English? Cayman Islands is a country",
+   "gold_sql": "SELECT T1.\"percentage\" FROM \"language\" AS T1 INNER JOIN \"country\" AS T2 ON T1.\"country\" = T2.\"code\" WHERE T2.\"name\" = 'Cayman Islands' AND T1.\"name\" = 'English'",
+   "expected": [
+    [
+     95
+    ]
+   ]
+  },
+  {
+   "id": "eval07-073",
+   "bird_train_line": 3355,
+   "group": "data",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "Which three countries does the Amazonas flow through? Give the full name of the countries. Amazonas flow is a river",
+   "gold_sql": "SELECT DISTINCT T4.\"name\" FROM \"city\" AS T1 INNER JOIN \"located\" AS T2 ON T1.\"name\" = T2.\"city\" INNER JOIN \"river\" AS T3 ON T3.\"name\" = T2.\"river\" INNER JOIN \"country\" AS T4 ON T4.\"code\" = T2.\"country\" WHERE T3.\"name\" = 'Amazonas'",
+   "expected": [
+    [
+     "Brazil"
+    ],
+    [
+     "Colombia"
+    ],
+    [
+     "Peru"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-074",
+   "bird_train_line": 5738,
+   "group": "data",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "Among the countries whose government type is republic, how many of them shares a border that's longer than 200?",
+   "gold_sql": "SELECT COUNT(DISTINCT T1.\"name\") FROM \"country\" AS T1 INNER JOIN \"politics\" AS T2 ON T1.\"code\" = T2.\"country\" INNER JOIN \"borders\" AS T3 ON T3.\"country1\" = T2.\"country\" WHERE T2.\"government\" = 'republic' AND T3.\"length\" > 200",
+   "expected": [
+    [
+     56
+    ]
+   ]
+  },
+  {
+   "id": "eval07-075",
+   "bird_train_line": 310,
+   "group": "data",
+   "database": "bird_movie",
+   "source_id": "bird_movie",
+   "question": "Show the birth city of the actor who played \"Gabriel Martin\". \"Gabriel Martin\" refers to Character Name = 'Gabriel Martin'",
+   "gold_sql": "SELECT T2.\"birth_city\" FROM \"characters\" AS T1 INNER JOIN \"actor\" AS T2 ON T1.\"actorid\" = T2.\"actorid\" WHERE T1.\"character_name\" = 'Gabriel Martin'",
+   "expected": [
+    [
+     "Perth"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-076",
+   "bird_train_line": 312,
+   "group": "data",
+   "database": "bird_movie",
+   "source_id": "bird_movie",
+   "question": "Show the No.3 character name in the credit list of the movie \"G.I. Joe: The Rise of Cobra\". No.3 character refers to creditOrder = '3'; movie \"G.I. Joe: The Rise of Cobra\" refers to Title = 'G.I. Joe: The Rise of Cobra'",
+   "gold_sql": "SELECT T2.\"character_name\" FROM \"movie\" AS T1 INNER JOIN \"characters\" AS T2 ON T1.\"movieid\" = T2.\"movieid\" WHERE T1.\"title\" = 'G.I. Joe: The Rise of Cobra' AND T2.\"creditorder\" = '3'",
+   "expected": [
+    [
+     "Baron de Cobray"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-077",
+   "bird_train_line": 3714,
+   "group": "data",
+   "database": "bird_movie_3",
+   "source_id": "bird_movie_3",
+   "question": "Who is the customer that is active and lives at 1795 Santiago de Compostela Way, Texas? active refers to active = 1; '1795 Santiago de Compostela Way' is an address; Texas is a district; who refers to first_name, last_name",
+   "gold_sql": "SELECT T1.\"first_name\", T1.\"last_name\" FROM \"customer\" AS T1 INNER JOIN \"address\" AS T2 ON T1.\"address_id\" = T2.\"address_id\" WHERE T2.\"address\" = '1795 Santiago de Compostela Way' AND T1.\"active\" = 1",
+   "expected": [
+    [
+     "JENNIFER",
+     "DAVIS"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-078",
+   "bird_train_line": 3741,
+   "group": "data",
+   "database": "bird_movie_3",
+   "source_id": "bird_movie_3",
+   "question": "What is the category of film titled \"BLADE POLISH\"?",
+   "gold_sql": "SELECT T3.\"name\" FROM \"film\" AS T1 INNER JOIN \"film_category\" AS T2 ON T1.\"film_id\" = T2.\"film_id\" INNER JOIN \"category\" AS T3 ON T3.\"category_id\" = T2.\"category_id\" WHERE T1.\"title\" = 'BLADE POLISH'",
+   "expected": [
+    [
+     "Drama"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-079",
+   "bird_train_line": 5194,
+   "group": "data",
+   "database": "bird_movie_3",
+   "source_id": "bird_movie_3",
+   "question": "Mention the language of Untouchables Sunrise film and calculate its rental cost per day. \"UNTOUCHABLES SUNRISE\" is the title of film; language refers to name; rental cost per day = Divide (rental_cost, rental_duration)",
+   "gold_sql": "SELECT T2.\"name\", T1.\"replacement_cost\" / NULLIF(T1.\"rental_duration\", 0) AS cost FROM \"film\" AS T1 INNER JOIN \"language\" AS T2 ON T1.\"language_id\" = T2.\"language_id\" WHERE T1.\"title\" = 'UNTOUCHABLES SUNRISE'",
+   "expected": [
+    [
+     "English",
+     2.398
+    ]
+   ]
+  },
+  {
+   "id": "eval07-080",
+   "bird_train_line": 5222,
+   "group": "data",
+   "database": "bird_movie_3",
+   "source_id": "bird_movie_3",
+   "question": "How many customers are still active? active refers to active = 1",
+   "gold_sql": "SELECT COUNT(\"customer_id\") FROM \"customer\" WHERE \"active\" = 1",
+   "expected": [
+    [
+     584
+    ]
+   ]
+  },
+  {
+   "id": "eval07-081",
+   "bird_train_line": 5795,
+   "group": "data",
+   "database": "bird_movie_3",
+   "source_id": "bird_movie_3",
+   "question": "How many film categories are there?",
+   "gold_sql": "SELECT COUNT(DISTINCT \"category_id\") FROM \"category\"",
+   "expected": [
+    [
+     16
+    ]
+   ]
+  },
+  {
+   "id": "eval07-082",
+   "bird_train_line": 205,
+   "group": "data",
+   "database": "bird_movies_4",
+   "source_id": "bird_movies_4",
+   "question": "Which movie did the company 'Radiant Film GmbH' work on? Which movie refers to title; company 'Radiant Film GmbH' refers to company_name = 'Radiant Film GmbH'",
+   "gold_sql": "SELECT T3.\"title\" FROM \"production_company\" AS T1 INNER JOIN \"movie_company\" AS T2 ON T1.\"company_id\" = T2.\"company_id\" INNER JOIN \"movie\" AS T3 ON T2.\"movie_id\" = T3.\"movie_id\" WHERE T1.\"company_name\" = 'Radiant Film GmbH'",
+   "expected": [
+    [
+     "Das Boot"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-083",
+   "bird_train_line": 224,
+   "group": "data",
+   "database": "bird_movies_4",
+   "source_id": "bird_movies_4",
+   "question": "For movies with the keyword of \"civil war\", calculate the average revenue generated by these movies. keyword of \"civil war\" refers to keyword_name = 'civil war'; average revenue = AVG(revenue)",
+   "gold_sql": "SELECT AVG(T1.\"revenue\") FROM \"movie\" AS T1 INNER JOIN \"movie_keywords\" AS T2 ON T1.\"movie_id\" = T2.\"movie_id\" INNER JOIN \"keyword\" AS T3 ON T2.\"keyword_id\" = T3.\"keyword_id\" WHERE T3.\"keyword_name\" = 'civil war'",
+   "expected": [
+    [
+     129950554.3077
+    ]
+   ]
+  },
+  {
+   "id": "eval07-084",
+   "bird_train_line": 1987,
+   "group": "data",
+   "database": "bird_olympics",
+   "source_id": "bird_olympics",
+   "question": "How many people have won the gold medal of the event \"Rowing Women's Coxed Eights\"? won the gold medal refers to medal_name; event \"Rowing Women's Coxed Eights\" refers to event_name = 'Rowing Women''s Coxed Eights'",
+   "gold_sql": "SELECT COUNT(T1.\"competitor_id\") FROM \"competitor_event\" AS T1 INNER JOIN \"event\" AS T2 ON T1.\"event_id\" = T2.\"id\" INNER JOIN \"medal\" AS T3 ON T1.\"medal_id\" = T3.\"id\" WHERE T2.\"event_name\" LIKE 'Rowing Women%s Coxed Eights' AND T3.\"medal_name\" = 'Gold'",
+   "expected": [
+    [
+     99
+    ]
+   ]
+  },
+  {
+   "id": "eval07-085",
+   "bird_train_line": 2043,
+   "group": "data",
+   "database": "bird_olympics",
+   "source_id": "bird_olympics",
+   "question": "Provide the age of the tallest competitor. the tallest refers to MAX(height)",
+   "gold_sql": "SELECT T2.\"age\" FROM \"person\" AS T1 INNER JOIN \"games_competitor\" AS T2 ON T1.\"id\" = T2.\"person_id\" ORDER BY T1.\"height\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     20
+    ]
+   ]
+  },
+  {
+   "id": "eval07-086",
+   "bird_train_line": 4570,
+   "group": "data",
+   "database": "bird_olympics",
+   "source_id": "bird_olympics",
+   "question": "How many Olympic competitors are from Finland? competitors refer to person_id; from Finland refers to region_name = 'Finland'",
+   "gold_sql": "SELECT COUNT(T1.\"person_id\") FROM \"person_region\" AS T1 INNER JOIN \"noc_region\" AS T2 ON T1.\"region_id\" = T2.\"id\" WHERE T2.\"region_name\" = 'Finland'",
+   "expected": [
+    [
+     2346
+    ]
+   ]
+  },
+  {
+   "id": "eval07-087",
+   "bird_train_line": 4585,
+   "group": "data",
+   "database": "bird_olympics",
+   "source_id": "bird_olympics",
+   "question": "How many athletes took part in the Olympic games held in Barcelona? Barcelona refers to city_name = 'Barcelona'",
+   "gold_sql": "SELECT COUNT(T1.\"person_id\") FROM \"games_competitor\" AS T1 INNER JOIN \"games_city\" AS T2 ON T1.\"games_id\" = T2.\"games_id\" INNER JOIN \"city\" AS T3 ON T2.\"city_id\" = T3.\"id\" WHERE T3.\"city_name\" = 'Barcelona'",
+   "expected": [
+    [
+     9327
+    ]
+   ]
+  },
+  {
+   "id": "eval07-088",
+   "bird_train_line": 4240,
+   "group": "data",
+   "database": "bird_professional_basketball",
+   "source_id": "bird_professional_basketball",
+   "question": "How many total minutes has the Brooklyn-born player, known by the name of Superman, played during all of his NBA All-Star seasons? \"Brooklyn\" is the birthCity of player; total minutes refers to Sum(minutes)",
+   "gold_sql": "SELECT SUM(T2.\"minutes\") FROM \"players\" AS T1 INNER JOIN \"player_allstar\" AS T2 ON T1.\"playerid\" = T2.\"playerid\" WHERE T1.\"birthcity\" = 'Brooklyn' AND T1.\"namenick\" LIKE '%Superman%'",
+   "expected": [
+    [
+     481
+    ]
+   ]
+  },
+  {
+   "id": "eval07-089",
+   "bird_train_line": 4248,
+   "group": "data",
+   "database": "bird_professional_basketball",
+   "source_id": "bird_professional_basketball",
+   "question": "What is the first and last name of the player with the highest field goal made rate in 1973? in 1973 refers to year = 1973; player with highest field goal made refers to Max(Divide(fgMade, fgAttempted))",
+   "gold_sql": "SELECT T1.\"firstname\", T1.\"lastname\" FROM \"players\" AS T1 INNER JOIN \"players_teams\" AS T2 ON T1.\"playerid\" = T2.\"playerid\" WHERE \"year\" = 1973 ORDER BY CAST(T2.\"fgmade\" AS DOUBLE PRECISION) / NULLIF(T2.\"fgattempted\", 0) DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "Walter",
+     "Brown"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-090",
+   "bird_train_line": 1045,
+   "group": "data",
+   "database": "bird_regional_sales",
+   "source_id": "bird_regional_sales",
+   "question": "How many orders that Medsep Group had made? Medsep Group is the name of the customer; orders refer to OrderNumber",
+   "gold_sql": "SELECT SUM(CASE WHEN T1.\"customer_names\" = 'Medsep Group' THEN 1 ELSE 0 END) FROM \"customers\" AS T1 INNER JOIN \"sales_orders\" AS T2 ON T2.\"customerid\" = T1.\"customerid\"",
+   "expected": [
+    [
+     142
+    ]
+   ]
+  },
+  {
+   "id": "eval07-091",
+   "bird_train_line": 4222,
+   "group": "data",
+   "database": "bird_regional_sales",
+   "source_id": "bird_regional_sales",
+   "question": "In 2019, how many orders were shipped by the sales team with the highest number of orders in the said year? Provide the name of the sales team. shipped refers to ShipDate; highest number of order refers to Max(Count(OrderNumber))",
+   "gold_sql": "SELECT COUNT(T1.\"ordernumber\"), T2.\"sales_team\" FROM \"sales_orders\" AS T1 INNER JOIN \"sales_team\" AS T2 ON T2.\"salesteamid\" = T1.\"salesteamid\" WHERE T1.\"orderdate\" LIKE '%/%/19' AND T1.\"shipdate\" LIKE '%/%/19' GROUP BY T2.\"sales_team\" ORDER BY COUNT(T1.\"ordernumber\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     128,
+     "Todd Roberts"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-092",
+   "bird_train_line": 6041,
+   "group": "data",
+   "database": "bird_regional_sales",
+   "source_id": "bird_regional_sales",
+   "question": "What is the least purchased product by stores in the city of Santa Clarita? least purchased product refers to Min(Count(Product Name)); 'Santa Clarita' is the City",
+   "gold_sql": "SELECT T1.\"product_name\" FROM \"products\" AS T1 INNER JOIN \"sales_orders\" AS T2 ON T2.\"productid\" = T1.\"productid\" INNER JOIN \"store_locations\" AS T3 ON T3.\"storeid\" = T2.\"storeid\" WHERE T3.\"city_name\" = 'Santa Clarita' GROUP BY T1.\"product_name\" ORDER BY COUNT(T1.\"product_name\") ASC NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "Bar Tools"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-093",
+   "bird_train_line": 4064,
+   "group": "data",
+   "database": "bird_restaurant",
+   "source_id": "bird_restaurant",
+   "question": "Indicate street and number of the Adelitas Taqueria Restaurants. street refers to street_name; number refers to street_num; Adelitas Taqueria Restaurant refers to label",
+   "gold_sql": "SELECT T1.\"street_name\", T1.\"street_num\" FROM \"location\" AS T1 INNER JOIN \"generalinfo\" AS T2 ON T1.\"id_restaurant\" = T2.\"id_restaurant\" WHERE T2.\"label\" = 'adelitas taqueria'",
+   "expected": [
+    [
+     "potrero st",
+     302
+    ],
+    [
+     "soquel dr",
+     4637
+    ]
+   ]
+  },
+  {
+   "id": "eval07-094",
+   "bird_train_line": 120,
+   "group": "data",
+   "database": "bird_retail_complains",
+   "source_id": "bird_retail_complains",
+   "question": "How long was Kendall Allen's complaint about her credit card? how long refers to ser_time; credit card refers to Product",
+   "gold_sql": "SELECT T3.\"ser_time\" FROM \"events\" AS T1 INNER JOIN \"client\" AS T2 ON T1.\"client_id\" = T2.\"client_id\" INNER JOIN \"callcenterlogs\" AS T3 ON T1.\"complaint_id\" = T3.\"complaint_id\" WHERE T2.\"first\" = 'Kendall' AND T2.\"last\" = 'Allen' AND T2.\"sex\" = 'Female' AND T1.\"product\" = 'Credit card'",
+   "expected": [
+    [
+     "00:08:24"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-095",
+   "bird_train_line": 5240,
+   "group": "data",
+   "database": "bird_retail_complains",
+   "source_id": "bird_retail_complains",
+   "question": "How many clients under the age of 35 gave Eagle National Mortgage 1 star? age < 35; Eagle National Mortgage refers to Product = 'Eagle National Mortgage'",
+   "gold_sql": "SELECT COUNT(T2.\"age\") FROM \"reviews\" AS T1 INNER JOIN \"client\" AS T2 ON T1.\"district_id\" = T2.\"district_id\" WHERE T1.\"product\" = 'Eagle National Mortgage' AND T1.\"stars\" = 1 AND T2.\"age\" < 35",
+   "expected": [
+    [
+     481
+    ]
+   ]
+  },
+  {
+   "id": "eval07-096",
+   "bird_train_line": 1197,
+   "group": "data",
+   "database": "bird_shakespeare",
+   "source_id": "bird_shakespeare",
+   "question": "In \"Florence. Without the walls. A tucket afar off\", what is the id of the character that was mentioned in \"His name, I pray you.\"? \"Florence. Without the walls. A tucket afar off\" refers to chapters.Description; \"His name, I pray you.\" refers to PlainText = 'His name, I pray you.'",
+   "gold_sql": "SELECT T1.\"character_id\" FROM \"paragraphs\" AS T1 INNER JOIN \"chapters\" AS T2 ON T1.\"chapter_id\" = T2.\"id\" WHERE T1.\"plaintext\" = 'His name, I pray you.' AND T2.\"description\" = 'Florence. Without the walls. A tucket afar off.'",
+   "expected": [
+    [
+     567
+    ]
+   ]
+  },
+  {
+   "id": "eval07-097",
+   "bird_train_line": 1200,
+   "group": "data",
+   "database": "bird_shakespeare",
+   "source_id": "bird_shakespeare",
+   "question": "How many acts are there in Sonnets? Sonnets refers to Title = 'Sonnets'",
+   "gold_sql": "SELECT SUM(DISTINCT T2.\"act\") FROM \"works\" AS T1 INNER JOIN \"chapters\" AS T2 ON T1.\"id\" = T2.\"work_id\" WHERE T1.\"title\" = 'Sonnets'",
+   "expected": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval07-098",
+   "bird_train_line": 4264,
+   "group": "data",
+   "database": "bird_shakespeare",
+   "source_id": "bird_shakespeare",
+   "question": "Give the abbreviation name for the character \"Earl of Westmoreland\". abbreviation name refers to Abbrev; character \"Earl of Westmoreland\" refers to CharName = 'Earl of Westmoreland'",
+   "gold_sql": "SELECT DISTINCT \"abbrev\" FROM \"characters\" WHERE \"charname\" = 'Earl of Westmoreland'",
+   "expected": [
+    [
+     "WESTMORELAND"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-099",
+   "bird_train_line": 4281,
+   "group": "data",
+   "database": "bird_shakespeare",
+   "source_id": "bird_shakespeare",
+   "question": "Give the character's ID of the character that said the paragraph \"O my poor brother! and so perchance may he be.\" \"O my poor brother! and so perchance may he be.\" refers to PlainText = 'O my poor brother! and so perchance may he be.'",
+   "gold_sql": "SELECT \"character_id\" FROM \"paragraphs\" WHERE \"plaintext\" = 'O my poor brother! and so perchance may he be.'",
+   "expected": [
+    [
+     1238
+    ]
+   ]
+  },
+  {
+   "id": "eval07-100",
+   "bird_train_line": 2269,
+   "group": "data",
+   "database": "bird_shipping",
+   "source_id": "bird_shipping",
+   "question": "What is the brand of truck used in shipment id 1011? shipment id 1011 refers to ship_id = 1011; brand of truck refers to make",
+   "gold_sql": "SELECT T1.\"make\" FROM \"truck\" AS T1 INNER JOIN \"shipment\" AS T2 ON T1.\"truck_id\" = T2.\"truck_id\" WHERE T2.\"ship_id\" = '1011'",
+   "expected": [
+    [
+     "Mack"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-101",
+   "bird_train_line": 2275,
+   "group": "data",
+   "database": "bird_shipping",
+   "source_id": "bird_shipping",
+   "question": "What is the last name of driver who transported shipment id 1088? shipment id 1088 refers to ship_id = 1088",
+   "gold_sql": "SELECT T2.\"last_name\" FROM \"shipment\" AS T1 INNER JOIN \"driver\" AS T2 ON T1.\"driver_id\" = T2.\"driver_id\" WHERE T1.\"ship_id\" = '1088'",
+   "expected": [
+    [
+     "Nohr"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-102",
+   "bird_train_line": 2291,
+   "group": "data",
+   "database": "bird_shipping",
+   "source_id": "bird_shipping",
+   "question": "What is the name of the customer of ship ID 1147? name of customer refers to cust_name",
+   "gold_sql": "SELECT T2.\"cust_name\" FROM \"shipment\" AS T1 INNER JOIN \"customer\" AS T2 ON T1.\"cust_id\" = T2.\"cust_id\" WHERE T1.\"ship_id\" = '1147'",
+   "expected": [
+    [
+     "Alec's Truck Accessories"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-103",
+   "bird_train_line": 4678,
+   "group": "data",
+   "database": "bird_shipping",
+   "source_id": "bird_shipping",
+   "question": "What model year of truck delivered the ship ID 1233?",
+   "gold_sql": "SELECT T1.\"model_year\" FROM \"truck\" AS T1 INNER JOIN \"shipment\" AS T2 ON T1.\"truck_id\" = T2.\"truck_id\" WHERE T2.\"ship_id\" = '1233'",
+   "expected": [
+    [
+     2008
+    ]
+   ]
+  },
+  {
+   "id": "eval07-104",
+   "bird_train_line": 5480,
+   "group": "data",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "How many persons were born in New York, USA? \"New York\" is the birth_place; 'USA' is the birth_region",
+   "gold_sql": "SELECT COUNT(\"name\") FROM \"person\" WHERE \"birth_place\" = 'New York City' AND \"birth_country\" = 'USA'",
+   "expected": [
+    [
+     5
+    ]
+   ]
+  },
+  {
+   "id": "eval07-105",
+   "bird_train_line": 6217,
+   "group": "data",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "What is the episode ID that received 2 stars and 9 votes? 2 stars refers to stars = 2; 9 votes refers to votes = 9",
+   "gold_sql": "SELECT \"episode_id\" FROM \"vote\" WHERE \"stars\" = 2 AND \"votes\" = 9",
+   "expected": [
+    [
+     "S20-E10"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-106",
+   "bird_train_line": 757,
+   "group": "data",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "Name the player who is born on July 7, 1981. name of the player refers to Player_Name; born on July 7 1981 refers to DOB",
+   "gold_sql": "SELECT \"player_name\" FROM \"player\" WHERE \"dob\" = '1981-07-07'",
+   "expected": [
+    [
+     "MS Dhoni"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-107",
+   "bird_train_line": 807,
+   "group": "data",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "Which team wins the toss during the match ID 336011, and can you tell me whether they decided to bat or field? wins the toss refers to Toss_Winner; whether they decided to bat or field refers to Toss_Name",
+   "gold_sql": "SELECT T2.\"toss_name\", T1.\"toss_decide\", T1.\"toss_winner\" FROM \"match\" AS T1 INNER JOIN \"toss_decision\" AS T2 ON T1.\"toss_decide\" = T2.\"toss_id\" WHERE T1.\"match_id\" = '336011'",
+   "expected": [
+    [
+     "field",
+     1,
+     4
+    ]
+   ]
+  },
+  {
+   "id": "eval07-108",
+   "bird_train_line": 845,
+   "group": "data",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "What type did match ID 336000 win? type of match won refers to Win_Type",
+   "gold_sql": "SELECT T2.\"win_type\" FROM \"match\" AS T1 INNER JOIN \"win_by\" AS T2 ON T1.\"win_type\" = T2.\"win_id\" WHERE T1.\"match_id\" = 336000",
+   "expected": [
+    [
+     "wickets"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-109",
+   "bird_train_line": 847,
+   "group": "data",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "How many matches did team Kings XI Punjab win in season year 2008? in season year 2008 refers to Season_Year = 2008; team Kings XI Punjab refers to Team_Name = 'Kings XI Punjab'",
+   "gold_sql": "SELECT COUNT(DISTINCT T2.\"match_id\") FROM \"team\" AS T1 INNER JOIN \"match\" AS T2 ON T1.\"team_id\" = T2.\"match_winner\" INNER JOIN \"player_match\" AS T3 ON T1.\"team_id\" = T3.\"team_id\" INNER JOIN \"season\" AS T4 ON T2.\"season_id\" = T4.\"season_id\" WHERE T1.\"team_name\" = 'Kings XI Punjab' AND T4.\"season_year\" = 2008",
+   "expected": [
+    [
+     10
+    ]
+   ]
+  },
+  {
+   "id": "eval07-110",
+   "bird_train_line": 4124,
+   "group": "data",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "What is the role of SC Ganguly? SC Ganguly refers to Player_Name = 'SC Ganguly'; role refers to Role_Desc",
+   "gold_sql": "SELECT T3.\"role_desc\" FROM \"player\" AS T1 INNER JOIN \"player_match\" AS T2 ON T1.\"player_id\" = T2.\"player_id\" INNER JOIN \"rolee\" AS T3 ON T2.\"role_id\" = T3.\"role_id\" WHERE T1.\"player_name\" = 'SC Ganguly' GROUP BY T3.\"role_desc\"",
+   "expected": [
+    [
+     "Captain"
+    ],
+    [
+     "Player"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-111",
+   "bird_train_line": 5956,
+   "group": "data",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "What is the venue for the match ID 829768? venue refers to Venue_Name",
+   "gold_sql": "SELECT T1.\"venue_name\" FROM \"venue\" AS T1 INNER JOIN \"match\" AS T2 ON T1.\"venue_id\" = T2.\"venue_id\" WHERE T2.\"match_id\" = 829768",
+   "expected": [
+    [
+     "M Chinnaswamy Stadium"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-112",
+   "bird_train_line": 1752,
+   "group": "data",
+   "database": "bird_student_loan",
+   "source_id": "bird_student_loan",
+   "question": "How many female students have no payment due? have no payment due refers to bool; female students refers to name NOT in male table",
+   "gold_sql": "SELECT COUNT(\"name\") FROM \"no_payment_due\" WHERE NOT \"name\" IN (SELECT \"name\" FROM \"male\")",
+   "expected": [
+    [
+     503
+    ]
+   ]
+  },
+  {
+   "id": "eval07-113",
+   "bird_train_line": 1796,
+   "group": "data",
+   "database": "bird_student_loan",
+   "source_id": "bird_student_loan",
+   "question": "Among the students who filed for bankruptcy, how many students are disabled?",
+   "gold_sql": "SELECT COUNT(T1.\"name\") FROM \"disabled\" AS T1 INNER JOIN \"filed_for_bankrupcy\" AS T2 ON T1.\"name\" = T2.\"name\"",
+   "expected": [
+    [
+     8
+    ]
+   ]
+  },
+  {
+   "id": "eval07-114",
+   "bird_train_line": 958,
+   "group": "data",
+   "database": "bird_superstore",
+   "source_id": "bird_superstore",
+   "question": "Among the customers from Chicago, Illinois, what is the highest quantity of products bought in a single order? from Chicago refers to City = 'Chicago'; Illinois refers to State = 'Illinois'; highest quantity refers to max(Quantity)",
+   "gold_sql": "SELECT T1.\"quantity\" FROM \"west_superstore\" AS T1 INNER JOIN \"east_superstore\" AS T2 ON T1.\"customer_id\" = T2.\"customer_id\" INNER JOIN \"central_superstore\" AS T3 ON T3.\"customer_id\" = T2.\"customer_id\" INNER JOIN \"south_superstore\" AS T4 ON T4.\"customer_id\" = T3.\"customer_id\" INNER JOIN \"people\" AS T5 ON T5.\"customer_id\" = T4.\"customer_id\" WHERE T5.\"city\" = 'Chicago' AND T5.\"state\" = 'Illinois' ORDER BY T1.\"quantity\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     14
+    ]
+   ]
+  },
+  {
+   "id": "eval07-115",
+   "bird_train_line": 962,
+   "group": "data",
+   "database": "bird_superstore",
+   "source_id": "bird_superstore",
+   "question": "Name the customers from the Eastern region whose orders cost above 80000. cost above 80000 refers to SUTRACT(MULTIPLY(DIVIDE(Sales, SUTRACT(1, discount)), Quantity), Profit) > 80000",
+   "gold_sql": "SELECT DISTINCT T2.\"customer_name\" FROM \"east_superstore\" AS T1 INNER JOIN \"people\" AS T2 ON T1.\"customer_id\" = T2.\"customer_id\" WHERE T1.\"region\" = 'East' AND T1.\"sales\" / NULLIF((1 - T1.\"discount\"), 0) * T1.\"quantity\" - T1.\"profit\" > 80000",
+   "expected": [
+    [
+     "Cindy Stewart"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-116",
+   "bird_train_line": 4012,
+   "group": "data",
+   "database": "bird_synthea",
+   "source_id": "bird_synthea",
+   "question": "What is the id of the patient whose hypertension started most recently? id of the patient refers to PATIENT from conditions; hypertension refers to DESCRIPTION; most recently refers to MAX(START)",
+   "gold_sql": "SELECT \"patient\" FROM \"conditions\" WHERE \"start\" = (SELECT MAX(\"start\") FROM \"conditions\" WHERE \"description\" = 'Hypertension')",
+   "expected": [
+    [
+     "ed2b5733-700c-4c37-ba24-98026d05429f"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-117",
+   "bird_train_line": 4014,
+   "group": "data",
+   "database": "bird_synthea",
+   "source_id": "bird_synthea",
+   "question": "What are the full names of the patients who started taking Yaz 28 Day Pack in 2011? full name refers to first, last; Yaz 28 Day Pack refers to DESCRIPTION = 'Yaz 28 Day Pack' from medications",
+   "gold_sql": "SELECT DISTINCT T1.\"first\", T1.\"last\", T1.\"suffix\" FROM \"patients\" AS T1 INNER JOIN \"medications\" AS T2 ON T1.\"patient\" = T2.\"patient\" WHERE T2.\"description\" = 'Yaz 28 Day Pack' AND TO_CHAR(CAST(T2.\"start\" AS TIMESTAMP), 'YYYY') = '2011'",
+   "expected": [
+    [
+     "Camelia",
+     "Boyle",
+     null
+    ],
+    [
+     "Gabrielle",
+     "Wunsch",
+     null
+    ],
+    [
+     "Lindsay",
+     "Kilback",
+     null
+    ],
+    [
+     "Tien",
+     "Turner",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "eval07-118",
+   "bird_train_line": 5297,
+   "group": "data",
+   "database": "bird_synthea",
+   "source_id": "bird_synthea",
+   "question": "How many patients have diabetes that started in 1988?",
+   "gold_sql": "SELECT COUNT(\"patient\") FROM \"conditions\" WHERE \"description\" = 'Diabetes' AND TO_CHAR(CAST(\"start\" AS TIMESTAMP), 'YYYY') = '1988'",
+   "expected": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval07-119",
+   "bird_train_line": 283,
+   "group": "data",
+   "database": "bird_trains",
+   "source_id": "bird_trains",
+   "question": "Please list the directions in which the trains with at least one empty-loaded car run. at least one empty-loaded car run refers to load_num = 0",
+   "gold_sql": "SELECT T2.\"direction\" FROM \"cars\" AS T1 INNER JOIN \"trains\" AS T2 ON T1.\"train_id\" = T2.\"id\" WHERE T1.\"load_num\" = 0",
+   "expected": [
+    [
+     "east"
+    ],
+    [
+     "west"
+    ],
+    [
+     "west"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-120",
+   "bird_train_line": 3881,
+   "group": "data",
+   "database": "bird_trains",
+   "source_id": "bird_trains",
+   "question": "What is the shape of the tail car on train no.1? train no.1 refers to train_id = 1; tail car refers to position = 4",
+   "gold_sql": "SELECT \"shape\" FROM \"cars\" WHERE \"train_id\" = 1 AND \"position\" = 4",
+   "expected": [
+    [
+     "rectangle"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-121",
+   "bird_train_line": 3159,
+   "group": "data",
+   "database": "bird_university",
+   "source_id": "bird_university",
+   "question": "How many universities are there in the United States of America? in the United States of America refers to country_name = 'United States of America'",
+   "gold_sql": "SELECT COUNT(*) FROM \"university\" AS T1 INNER JOIN \"country\" AS T2 ON T1.\"country_id\" = T2.\"id\" WHERE T2.\"country_name\" = 'United States of America'",
+   "expected": [
+    [
+     273
+    ]
+   ]
+  },
+  {
+   "id": "eval07-122",
+   "bird_train_line": 3184,
+   "group": "data",
+   "database": "bird_university",
+   "source_id": "bird_university",
+   "question": "What is the ID of the Publications Rank criteria? Publications Rank criteria refers to criteria_name = 'Publications Rank'",
+   "gold_sql": "SELECT \"id\" FROM \"ranking_criteria\" WHERE \"criteria_name\" = 'Publications Rank'",
+   "expected": [
+    [
+     17
+    ]
+   ]
+  },
+  {
+   "id": "eval07-123",
+   "bird_train_line": 3188,
+   "group": "data",
+   "database": "bird_university",
+   "source_id": "bird_university",
+   "question": "Calculate the number of female students at Arizona State University in 2014. female students refers to DIVIDE(MULTIPLY(pct_female_students, num_students), 100); at Arizona State University refers to university_name = 'Arizona State University'; in 2014 refers to year = 2014",
+   "gold_sql": "SELECT CAST(T2.\"num_students\" * T2.\"pct_female_students\" AS DOUBLE PRECISION) / NULLIF(100, 0) FROM \"university\" AS T1 INNER JOIN \"university_year\" AS T2 ON T1.\"id\" = T2.\"university_id\" WHERE T1.\"university_name\" = 'Arizona State University' AND T2.\"year\" = 2014",
+   "expected": [
+    [
+     41618
+    ]
+   ]
+  },
+  {
+   "id": "eval07-124",
+   "bird_train_line": 4991,
+   "group": "data",
+   "database": "bird_university",
+   "source_id": "bird_university",
+   "question": "Provide the number of international students and number of students in 2013 in university ID 20. number of international students refers to DIVIDE(MULTIPLY(pct_international_students, num_students), 100); in 2013 refers to year = 2013",
+   "gold_sql": "SELECT \"pct_international_students\" * \"num_students\", \"num_students\" FROM \"university_year\" WHERE \"year\" = 2013 AND \"university_id\" = 20",
+   "expected": [
+    [
+     299563,
+     27233
+    ]
+   ]
+  },
+  {
+   "id": "eval07-125",
+   "bird_train_line": 5726,
+   "group": "data",
+   "database": "bird_university",
+   "source_id": "bird_university",
+   "question": "How many universities got less than 50 scores under ranking criteria ID 6 in 2011? in 2011 refers to year 2011; less than 50 scores refers to score < 50",
+   "gold_sql": "SELECT COUNT(*) FROM \"university_ranking_year\" WHERE \"ranking_criteria_id\" = 6 AND \"year\" = 2011 AND \"score\" < 50",
+   "expected": [
+    [
+     27
+    ]
+   ]
+  },
+  {
+   "id": "eval07-126",
+   "bird_train_line": 1330,
+   "group": "data",
+   "database": "bird_video_games",
+   "source_id": "bird_video_games",
+   "question": "Among the games released in 2004, what is the percentage of games on PSP? in 2004 refers to release_year = 2004; on PSP refers to platform_name = 'PSP'; percentage = divide(sum(platform_id where platform_name = 'PSP'), count(platform_id)) * 100% where release_year = 2004",
+   "gold_sql": "SELECT CAST(COUNT(CASE WHEN T1.\"platform_name\" = 'PSP' THEN T3.\"game_id\" ELSE NULL END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T3.\"game_id\"), 0) FROM \"platform\" AS T1 INNER JOIN \"game_platform\" AS T2 ON T1.\"id\" = T2.\"platform_id\" INNER JOIN \"game_publisher\" AS T3 ON T2.\"game_publisher_id\" = T3.\"id\" WHERE T2.\"release_year\" = 2004",
+   "expected": [
+    [
+     1.9659
+    ]
+   ]
+  },
+  {
+   "id": "eval07-127",
+   "bird_train_line": 1354,
+   "group": "data",
+   "database": "bird_video_games",
+   "source_id": "bird_video_games",
+   "question": "What is the number of games sold in Europe for game platform ID 26? total number of games sold = MULTIPLY(num_sales, 100000); Europe refers to region_name = 'Europe'",
+   "gold_sql": "SELECT T2.\"num_sales\" * 100000 AS nums_eur FROM \"region\" AS T1 INNER JOIN \"region_sales\" AS T2 ON T1.\"id\" = T2.\"region_id\" WHERE T2.\"game_platform_id\" = 26 AND T1.\"region_name\" = 'Europe'",
+   "expected": [
+    [
+     12000
+    ]
+   ]
+  },
+  {
+   "id": "eval07-128",
+   "bird_train_line": 1391,
+   "group": "data",
+   "database": "bird_video_games",
+   "source_id": "bird_video_games",
+   "question": "What is the diffrence between the number of games produced by Culture Brain that can be played on SNES and DS? difference = SUBTRACT(SUM(platform_name = 'SNES'), SUM(platform_name = 'DS')); SNES refers to platform_name = SNES; DS refers to platform_name = 'DS'",
+   "gold_sql": "SELECT COUNT(CASE WHEN T1.\"platform_name\" = 'SNES' THEN T3.\"game_id\" ELSE NULL END) - COUNT(CASE WHEN T1.\"platform_name\" = 'DS' THEN T3.\"game_id\" ELSE NULL END) FROM \"platform\" AS T1 INNER JOIN \"game_platform\" AS T2 ON T1.\"id\" = T2.\"platform_id\" INNER JOIN \"game_publisher\" AS T3 ON T2.\"game_publisher_id\" = T3.\"id\" INNER JOIN \"publisher\" AS T4 ON T3.\"publisher_id\" = T4.\"id\" WHERE T4.\"publisher_name\" = 'Culture Brain'",
+   "expected": [
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "id": "eval07-129",
+   "bird_train_line": 4297,
+   "group": "data",
+   "database": "bird_video_games",
+   "source_id": "bird_video_games",
+   "question": "What is the genre ID of the '2Xtreme' game? the '2Xtreme' game refers to game_name = '2Xtreme'",
+   "gold_sql": "SELECT T.\"genre_id\" FROM \"game\" AS T WHERE T.\"game_name\" = '2Xtreme'",
+   "expected": [
+    [
+     11
+    ]
+   ]
+  },
+  {
+   "id": "eval07-130",
+   "bird_train_line": 3144,
+   "group": "data",
+   "database": "bird_world",
+   "source_id": "bird_world",
+   "question": "What is the life expectancy of the people living in Calama city?",
+   "gold_sql": "SELECT T2.\"lifeexpectancy\" FROM \"city\" AS T1 INNER JOIN \"country\" AS T2 ON T1.\"countrycode\" = T2.\"code\" WHERE T1.\"name\" = 'Calama'",
+   "expected": [
+    [
+     75.7
+    ]
+   ]
+  },
+  {
+   "id": "eval07-131",
+   "bird_train_line": 2087,
+   "group": "document",
+   "database": "bird_address",
+   "source_id": "bird_address",
+   "question": "Among the cities with area code 608, how many cities implement daylight savings?",
+   "gold_sql": "SELECT COUNT(T2.\"city\") FROM \"area_code\" AS T1 INNER JOIN \"zip_data\" AS T2 ON T1.\"zip_code\" = T2.\"zip_code\" WHERE T1.\"area_code\" = 608 AND T2.\"daylight_savings\" = 'Yes'",
+   "expected": [
+    [
+     222
+    ]
+   ],
+   "note": "implement daylight savings refers to daylight_savings = 'Yes';",
+   "needs": [
+    "yes"
+   ]
+  },
+  {
+   "id": "eval07-132",
+   "bird_train_line": 6032,
+   "group": "document",
+   "database": "bird_app_store",
+   "source_id": "bird_app_store",
+   "question": "What percentage of no comment reviews are from \"Teen\" content rating apps?",
+   "gold_sql": "SELECT CAST(COUNT(CASE WHEN T1.\"content_rating\" = 'Teen' THEN 1 ELSE NULL END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T1.\"app\"), 0) FROM \"playstore\" AS T1 INNER JOIN \"user_reviews\" AS T2 ON T1.\"app\" = T2.\"app\" WHERE T2.\"translated_review\" = 'nan'",
+   "expected": [
+    [
+     13.5558
+    ]
+   ],
+   "note": "no comment refers to Translated_Review = 'nan'; percentage = DIVIDE((SUM(Content Rating = 'Teen')), COUNT(*));",
+   "needs": [
+    "nan"
+   ]
+  },
+  {
+   "id": "eval07-133",
+   "bird_train_line": 3807,
+   "group": "document",
+   "database": "bird_book_publishing_company",
+   "source_id": "bird_book_publishing_company",
+   "question": "Among all the employees, how many percent more for the publishers than designers?",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN T2.\"job_desc\" = 'publisher' THEN 1 ELSE 0 END) - SUM(CASE WHEN T2.\"job_desc\" = 'designer' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T1.\"job_id\"), 0) FROM \"employee\" AS T1 INNER JOIN \"jobs\" AS T2 ON T1.\"job_id\" = T2.\"job_id\"",
+   "expected": [
+    [
+     0
+    ]
+   ],
+   "note": "publisher and designer are job descriptions which refers to job_desc; percentage more = 100*(SUBTRACT(SUM(CASE WHERE job_desc = 'publisher), SUM(CASE WHERE job_desc = 'designer'))",
+   "needs": [
+    "designer",
+    "publisher"
+   ]
+  },
+  {
+   "id": "eval07-134",
+   "bird_train_line": 2466,
+   "group": "document",
+   "database": "bird_books",
+   "source_id": "bird_books",
+   "question": "Name the title of books written by author A.J.Ayer.",
+   "gold_sql": "SELECT T3.\"title\" FROM \"book_author\" AS T1 INNER JOIN \"author\" AS T2 ON T1.\"author_id\" = T2.\"author_id\" INNER JOIN \"book\" AS T3 ON T3.\"book_id\" = T1.\"book_id\" WHERE T2.\"author_name\" = 'A.J. Ayer'",
+   "expected": [
+    [
+     "Talking Philosophy: Dialogues with Fifteen Leading Philosophers"
+    ],
+    [
+     "The Great Philosophers: An Introduction to Western Philosophy"
+    ]
+   ],
+   "note": "\"A.J. Ayer\" is the author_name;",
+   "needs": [
+    "a.j. ayer"
+   ]
+  },
+  {
+   "id": "eval07-135",
+   "bird_train_line": 1265,
+   "group": "document",
+   "database": "bird_cars",
+   "source_id": "bird_cars",
+   "question": "Among the cars from Asia, list the IDs of cars that were introduced in 1979.",
+   "gold_sql": "SELECT T1.\"id\" FROM \"production\" AS T1 INNER JOIN \"country\" AS T2 ON T1.\"country\" = T2.\"origin\" WHERE T2.\"country\" = 'Japan' AND T1.\"model_year\" = 1979",
+   "expected": [
+    [
+     295
+    ],
+    [
+     304
+    ],
+    [
+     325
+    ]
+   ],
+   "note": "from Asia refers to country = 'Japan'; introduced in 1979 refers to model_year = 1979",
+   "needs": [
+    "japan"
+   ]
+  },
+  {
+   "id": "eval07-136",
+   "bird_train_line": 418,
+   "group": "document",
+   "database": "bird_computer_student",
+   "source_id": "bird_computer_student",
+   "question": "Calculate the percentage of high-level undergraduate course.",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN \"courselevel\" = 'Level_400' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(*), 0) AS per FROM \"course\"",
+   "expected": [
+    [
+     31.8182
+    ]
+   ],
+   "note": "high-level undergraduate course refers to courseLevel = 'Level_400'; percentage = divide(count(course.course_id) when courseLevel = 'Level_400', count(course.course_id)) * 100%",
+   "needs": [
+    "level_400"
+   ]
+  },
+  {
+   "id": "eval07-137",
+   "bird_train_line": 5910,
+   "group": "document",
+   "database": "bird_computer_student",
+   "source_id": "bird_computer_student",
+   "question": "In total, all the students in the 3rd year of their program are advised by how many professors?",
+   "gold_sql": "SELECT COUNT(DISTINCT T1.\"p_id_dummy\") FROM \"advisedby\" AS T1 INNER JOIN \"person\" AS T2 ON T1.\"p_id\" = T2.\"p_id\" WHERE T2.\"yearsinprogram\" = 'Year_3'",
+   "expected": [
+    [
+     13
+    ]
+   ],
+   "note": "3rd year of their program refers to yearsInProgram = 'Year_3'; professors refers to p_id_dummy",
+   "needs": [
+    "year_3"
+   ]
+  },
+  {
+   "id": "eval07-138",
+   "bird_train_line": 370,
+   "group": "document",
+   "database": "bird_cs_semester",
+   "source_id": "bird_cs_semester",
+   "question": "Among the most popular professors, how many are females?",
+   "gold_sql": "SELECT COUNT(\"prof_id\") FROM \"prof\" WHERE \"gender\" = 'Female' AND \"popularity\" = (SELECT MAX(\"popularity\") FROM \"prof\")",
+   "expected": [
+    [
+     2
+    ]
+   ],
+   "note": "the most popular professors refers to prof_id where MAX(popularity); female refers to gender;",
+   "needs": [
+    "female"
+   ]
+  },
+  {
+   "id": "eval07-139",
+   "bird_train_line": 3927,
+   "group": "document",
+   "database": "bird_cs_semester",
+   "source_id": "bird_cs_semester",
+   "question": "What is the full name of the professor who graduated from an Ivy League School?",
+   "gold_sql": "SELECT \"first_name\", \"last_name\" FROM \"prof\" WHERE \"graduate_from\" IN ('Brown University', 'Columbia University', 'Cornell University', 'Dartmouth College', 'Harvard University', 'Princeton University', 'University of Pennsylvania', 'Yale University')",
+   "expected": [
+    [
+     "Bernhard",
+     "Molen"
+    ],
+    [
+     "Sauveur",
+     "Skyme"
+    ]
+   ],
+   "note": "Ivy League school is assembled by 8 universities: Brown University, Columbia University, Cornell University, Dartmouth College, Harvard University, Princeton University, University of Pennsylvania and Yale University;",
+   "needs": [
+    "brown university",
+    "columbia university",
+    "cornell university",
+    "dartmouth college",
+    "harvard university",
+    "princeton university",
+    "university of pennsylvania",
+    "yale university"
+   ]
+  },
+  {
+   "id": "eval07-140",
+   "bird_train_line": 1103,
+   "group": "document",
+   "database": "bird_european_football_1",
+   "source_id": "bird_european_football_1",
+   "question": "Which team had more home victories in the 2021 season's matches of the Bundesliga division, Augsburg or Mainz?",
+   "gold_sql": "SELECT CASE WHEN COUNT(CASE WHEN T1.\"hometeam\" = 'Augsburg' THEN 1 ELSE NULL END) - COUNT(CASE WHEN T1.\"hometeam\" = ' Mainz' THEN 1 ELSE NULL END) > 0 THEN 'Augsburg' ELSE 'Mainz' END FROM \"matchs\" AS T1 INNER JOIN \"divisions\" AS T2 ON T1.\"div\" = T2.\"division\" WHERE T1.\"season\" = 2021 AND T1.\"ftr\" = 'H'",
+   "expected": [
+    [
+     "Augsburg"
+    ]
+   ],
+   "note": "Bundesliga is the name of division; more home victories refer to MAX(FTR = 'H)'; Augsburg and Mainz are names of teams and refer to HomeTeam;",
+   "needs": [
+    "h"
+   ]
+  },
+  {
+   "id": "eval07-141",
+   "bird_train_line": 3527,
+   "group": "document",
+   "database": "bird_food_inspection",
+   "source_id": "bird_food_inspection",
+   "question": "Which business had the lowest score for the unscheduled routine inspection on 2016/9/26? Give the name of the business.",
+   "gold_sql": "SELECT T2.\"name\" FROM \"inspections\" AS T1 INNER JOIN \"businesses\" AS T2 ON T1.\"business_id\" = T2.\"business_id\" WHERE \"score\" = (SELECT MIN(\"score\") FROM \"inspections\" WHERE \"date\" = '2016-09-26' AND \"type\" = 'Routine - Unscheduled') AND T1.\"date\" = '2016-09-26' AND T1.\"type\" = 'Routine - Unscheduled'",
+   "expected": [
+    [
+     "KABABAYAN FAST FOOD"
+    ]
+   ],
+   "note": "the lowest score for unscheduled routine inspection refers to type = 'Routine - Unscheduled' where MIN(score); date = '2016-09-26';",
+   "needs": [
+    "routine - unscheduled"
+   ]
+  },
+  {
+   "id": "eval07-142",
+   "bird_train_line": 3534,
+   "group": "document",
+   "database": "bird_food_inspection",
+   "source_id": "bird_food_inspection",
+   "question": "In 2016, which city has the highest number of establishments with the highest health and safety hazards?",
+   "gold_sql": "SELECT T2.\"city\" FROM \"violations\" AS T1 INNER JOIN \"businesses\" AS T2 ON T1.\"business_id\" = T2.\"business_id\" WHERE TO_CHAR(CAST(T1.\"date\" AS TIMESTAMP), 'YYYY') = '2016' AND T1.\"risk_category\" = 'High Risk' GROUP BY T2.\"city\" ORDER BY COUNT(T2.\"city\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "SF"
+    ]
+   ],
+   "note": "the highest health and safety hazards refer to risk_category = 'High Risk'; year(date) = 2016; establishments has the same meaning as businesses;",
+   "needs": [
+    "high risk"
+   ]
+  },
+  {
+   "id": "eval07-143",
+   "bird_train_line": 4932,
+   "group": "document",
+   "database": "bird_hockey",
+   "source_id": "bird_hockey",
+   "question": "How many coaches worked a temporary term in the year 2007?",
+   "gold_sql": "SELECT COUNT(\"coachid\") FROM \"coaches\" WHERE \"year\" = 2007 AND \"notes\" = 'interim'",
+   "expected": [
+    [
+     1
+    ]
+   ],
+   "note": "worked a temporary term refers to notes = 'interim'",
+   "needs": [
+    "interim"
+   ]
+  },
+  {
+   "id": "eval07-144",
+   "bird_train_line": 2649,
+   "group": "document",
+   "database": "bird_ice_hockey_draft",
+   "source_id": "bird_ice_hockey_draft",
+   "question": "How many right-shooted players have a height of 5'7''?",
+   "gold_sql": "SELECT COUNT(T1.\"eliteid\") FROM \"playerinfo\" AS T1 INNER JOIN \"height_info\" AS T2 ON T1.\"height\" = T2.\"height_id\" WHERE T2.\"height_in_inch\" = '5''7\"' AND T1.\"shoots\" = 'R'",
+   "expected": [
+    [
+     2
+    ]
+   ],
+   "note": "right-shooted players refers to shoots = 'R'; height of 5'7'' refers to height_in_inch = '5''7\"';",
+   "needs": [
+    "r"
+   ]
+  },
+  {
+   "id": "eval07-145",
+   "bird_train_line": 2679,
+   "group": "document",
+   "database": "bird_ice_hockey_draft",
+   "source_id": "bird_ice_hockey_draft",
+   "question": "Which team has the most Swedish?",
+   "gold_sql": "SELECT T.\"team\" FROM (SELECT T2.\"team\", COUNT(DISTINCT T1.\"eliteid\") FROM \"playerinfo\" AS T1 INNER JOIN \"seasonstatus\" AS T2 ON T1.\"eliteid\" = T2.\"eliteid\" WHERE T1.\"nation\" = 'Sweden' GROUP BY T2.\"team\" ORDER BY COUNT(DISTINCT T1.\"eliteid\") DESC NULLS LAST LIMIT 1) AS T",
+   "expected": [
+    [
+     "Sweden U18 (all)"
+    ]
+   ],
+   "note": "Swedish refers to nation = 'Sweden'; team with the most Swedish refers to MAX(TEAM WHERE nation = 'Sweden');",
+   "needs": [
+    "sweden"
+   ]
+  },
+  {
+   "id": "eval07-146",
+   "bird_train_line": 515,
+   "group": "document",
+   "database": "bird_law_episode",
+   "source_id": "bird_law_episode",
+   "question": "In what year did the episodes titled DWB get an award?",
+   "gold_sql": "SELECT DISTINCT T1.\"year\" FROM \"award\" AS T1 INNER JOIN \"episode\" AS T2 ON T1.\"episode_id\" = T2.\"episode_id\" WHERE T2.\"title\" = 'DWB' AND T1.\"result\" = 'Winner'",
+   "expected": [
+    [
+     1999
+    ]
+   ],
+   "note": "titled DWB refers to title = 'DWB'; get an award refers to result = 'Winner'",
+   "needs": [
+    "winner"
+   ]
+  },
+  {
+   "id": "eval07-147",
+   "bird_train_line": 538,
+   "group": "document",
+   "database": "bird_law_episode",
+   "source_id": "bird_law_episode",
+   "question": "Who played the role of a teleplay in the episode that won \"Best Television Episode\"?",
+   "gold_sql": "SELECT T2.\"name\" FROM \"award\" AS T1 INNER JOIN \"person\" AS T2 ON T1.\"person_id\" = T2.\"person_id\" WHERE T1.\"result\" = 'Winner' AND T1.\"award\" = 'Best Television Episode'",
+   "expected": [
+    [
+     "Rene Balcer"
+    ]
+   ],
+   "note": "the role of a teleplay refers to role = 'teleplay'; won refers to result = 'Winner'; \"Best Television Episode\" refers to award = 'Best Television Episode'",
+   "needs": [
+    "winner"
+   ]
+  },
+  {
+   "id": "eval07-148",
+   "bird_train_line": 4533,
+   "group": "document",
+   "database": "bird_legislator",
+   "source_id": "bird_legislator",
+   "question": "How many males were members of the current legislators?",
+   "gold_sql": "SELECT COUNT(*) FROM \"current\" WHERE \"gender_bio\" = 'M'",
+   "expected": [
+    [
+     432
+    ]
+   ],
+   "note": "male refers to gender_bio = 'M'",
+   "needs": [
+    "m"
+   ]
+  },
+  {
+   "id": "eval07-149",
+   "bird_train_line": 1799,
+   "group": "document",
+   "database": "bird_mental_health_survey",
+   "source_id": "bird_mental_health_survey",
+   "question": "In 2019, how many users in the United States have a family history of mental illness?",
+   "gold_sql": "SELECT COUNT(T1.\"userid\") FROM \"answer\" AS T1 INNER JOIN (SELECT T2.\"questionid\" FROM \"answer\" AS T1 INNER JOIN \"question\" AS T2 ON T1.\"questionid\" = T2.\"questionid\" WHERE T1.\"surveyid\" = 2019 AND T2.\"questionid\" = 6 AND T1.\"answertext\" LIKE 'Yes') AS T2 ON T1.\"questionid\" = T2.\"questionid\" WHERE T1.\"surveyid\" = 2019 AND T2.\"questionid\" = 3 AND T1.\"answertext\" LIKE 'United States'",
+   "expected": [
+    [
+     0
+    ]
+   ],
+   "note": "2019 refer to SurveyID; Users in the United States refers to AnswerText = 'United States' where questionid = 3; have a family history of mental illness refers to AnswerText = 'Yes' where questionid = 6",
+   "needs": [
+    "yes"
+   ]
+  },
+  {
+   "id": "eval07-150",
+   "bird_train_line": 1804,
+   "group": "document",
+   "database": "bird_mental_health_survey",
+   "source_id": "bird_mental_health_survey",
+   "question": "What is the oldest age of the users in 2014's survey?",
+   "gold_sql": "SELECT T2.\"answertext\" FROM \"question\" AS T1 INNER JOIN \"answer\" AS T2 ON T1.\"questionid\" = T2.\"questionid\" WHERE T1.\"questiontext\" = 'What is your age?' AND T2.\"surveyid\" = 2014 ORDER BY T2.\"answertext\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "8"
+    ]
+   ],
+   "note": "what is your age? refer to QuestionText; 2014 refer to SurveyID; oldest age refers to MAX(AnswerText)",
+   "needs": [
+    "what is your age?"
+   ]
+  },
+  {
+   "id": "eval07-151",
+   "bird_train_line": 5061,
+   "group": "document",
+   "database": "bird_mondial_geo",
+   "source_id": "bird_mondial_geo",
+   "question": "How many times longer is the longest river in Tajikistan than the shortest river?",
+   "gold_sql": "SELECT MAX(T2.\"length\") / NULLIF(MIN(T2.\"length\"), 0) FROM \"located\" AS T1 INNER JOIN \"river\" AS T2 ON T1.\"river\" = T2.\"name\" WHERE T1.\"country\" = 'TJ'",
+   "expected": [
+    [
+     1.3168
+    ]
+   ],
+   "note": "TJ is an abbreviated country code of Tajikistan",
+   "needs": [
+    "tj"
+   ]
+  },
+  {
+   "id": "eval07-152",
+   "bird_train_line": 317,
+   "group": "document",
+   "database": "bird_movie",
+   "source_id": "bird_movie",
+   "question": "In romantic movies, how many of them starred by John Travolta?",
+   "gold_sql": "SELECT COUNT(*) FROM \"movie\" AS T1 INNER JOIN \"characters\" AS T2 ON T1.\"movieid\" = T2.\"movieid\" INNER JOIN \"actor\" AS T3 ON T3.\"actorid\" = T2.\"actorid\" WHERE T1.\"genre\" = 'Romance' AND T3.\"name\" = 'John Travolta'",
+   "expected": [
+    [
+     1
+    ]
+   ],
+   "note": "romantic movies refers to Genre = 'Romance'; starred by John Travolta refers to Name = 'John Travolta'",
+   "needs": [
+    "romance"
+   ]
+  },
+  {
+   "id": "eval07-153",
+   "bird_train_line": 3663,
+   "group": "document",
+   "database": "bird_movie_3",
+   "source_id": "bird_movie_3",
+   "question": "Among the films with a rental duration of 7 days, how many are comedies?",
+   "gold_sql": "SELECT COUNT(T1.\"film_id\") FROM \"film\" AS T1 INNER JOIN \"film_category\" AS T2 ON T1.\"film_id\" = T2.\"film_id\" INNER JOIN \"category\" AS T3 ON T2.\"category_id\" = T3.\"category_id\" WHERE T1.\"rental_duration\" = 7 AND T3.\"name\" = 'Comedy'",
+   "expected": [
+    [
+     12
+    ]
+   ],
+   "note": "rental duration of 7 refers to rental_duration = 7; comedies refers to name = 'Comedy'",
+   "needs": [
+    "comedy"
+   ]
+  },
+  {
+   "id": "eval07-154",
+   "bird_train_line": 5207,
+   "group": "document",
+   "database": "bird_movie_3",
+   "source_id": "bird_movie_3",
+   "question": "How many films in English are for adults only?",
+   "gold_sql": "SELECT COUNT(T1.\"film_id\") FROM \"film\" AS T1 INNER JOIN \"language\" AS T2 ON T1.\"language_id\" = T2.\"language_id\" WHERE T2.\"name\" = 'English' AND T1.\"rating\" = 'NC-17'",
+   "expected": [
+    [
+     210
+    ]
+   ],
+   "note": "English is a name of a language; for adults only refers to rating = 'NC-17'",
+   "needs": [
+    "nc-17"
+   ]
+  },
+  {
+   "id": "eval07-155",
+   "bird_train_line": 169,
+   "group": "document",
+   "database": "bird_movies_4",
+   "source_id": "bird_movies_4",
+   "question": "How many movies were directed by Michael Bay?",
+   "gold_sql": "SELECT COUNT(T2.\"movie_id\") FROM \"person\" AS T1 INNER JOIN \"movie_crew\" AS T2 ON T1.\"person_id\" = T2.\"person_id\" WHERE T1.\"person_name\" = 'Michael Bay' AND T2.\"job\" = 'Director'",
+   "expected": [
+    [
+     12
+    ]
+   ],
+   "note": "directed by refers to job = 'Director'",
+   "needs": [
+    "director"
+   ]
+  },
+  {
+   "id": "eval07-156",
+   "bird_train_line": 251,
+   "group": "document",
+   "database": "bird_movies_4",
+   "source_id": "bird_movies_4",
+   "question": "List the names of camera supervisors in the crew.",
+   "gold_sql": "SELECT T1.\"person_name\" FROM \"person\" AS T1 INNER JOIN \"movie_crew\" AS T2 ON T1.\"person_id\" = T2.\"person_id\" WHERE T2.\"job\" = 'Camera Supervisor'",
+   "expected": [
+    [
+     "Louis Rivera"
+    ],
+    [
+     "Louis Rivera"
+    ],
+    [
+     "Louis Rivera"
+    ],
+    [
+     "Atsushi Okui"
+    ],
+    [
+     "Mark Dinicola"
+    ],
+    [
+     "Tom Abrams"
+    ]
+   ],
+   "note": "names refers to person_name; camera supervisors refers to job = 'Camera Supervisor';",
+   "needs": [
+    "camera supervisor"
+   ]
+  },
+  {
+   "id": "eval07-157",
+   "bird_train_line": 3840,
+   "group": "document",
+   "database": "bird_movies_4",
+   "source_id": "bird_movies_4",
+   "question": "Please list the names of all the producers in the movie \"Pirates of the Caribbean: At World's End\".",
+   "gold_sql": "SELECT T3.\"person_name\" FROM \"movie\" AS T1 INNER JOIN \"movie_crew\" AS T2 ON T1.\"movie_id\" = T2.\"movie_id\" INNER JOIN \"person\" AS T3 ON T2.\"person_id\" = T3.\"person_id\" WHERE T1.\"title\" LIKE 'Pirates of the Caribbean: At World%s End' AND T2.\"job\" = 'Producer'",
+   "expected": [
+    [
+     "Jerry Bruckheimer"
+    ],
+    [
+     "Eric McLeod"
+    ],
+    [
+     "Chad Oman"
+    ],
+    [
+     "Peter Kohn"
+    ],
+    [
+     "Pat Sandston"
+    ]
+   ],
+   "note": "names refers to person_name; producers refers to job = 'Producer'; \"Pirates of the Caribbean: At World's End\" refers to title = 'Pirates of the Caribbean: At World''s End'",
+   "needs": [
+    "producer"
+   ]
+  },
+  {
+   "id": "eval07-158",
+   "bird_train_line": 3842,
+   "group": "document",
+   "database": "bird_movies_4",
+   "source_id": "bird_movies_4",
+   "question": "How many producers does the movie \"The Amityville Horror\" have?",
+   "gold_sql": "SELECT COUNT(T2.\"person_id\") FROM \"movie\" AS T1 INNER JOIN \"movie_crew\" AS T2 ON T1.\"movie_id\" = T2.\"movie_id\" WHERE T1.\"title\" = 'The Amityville Horror' AND T2.\"job\" = 'Producer'",
+   "expected": [
+    [
+     9
+    ]
+   ],
+   "note": "producers refers to job = 'Producer'; \"The Amityville Horror\" refers to title = 'The Amityville Horror'",
+   "needs": [
+    "producer"
+   ]
+  },
+  {
+   "id": "eval07-159",
+   "bird_train_line": 1118,
+   "group": "document",
+   "database": "bird_professional_basketball",
+   "source_id": "bird_professional_basketball",
+   "question": "Please list the birth date of the player who has won the most MVPs.",
+   "gold_sql": "SELECT T1.\"birthdate\" FROM \"players\" AS T1 INNER JOIN \"awards_players\" AS T2 ON T1.\"playerid\" = T2.\"playerid\" WHERE T2.\"award\" = 'Most Valuable Player' GROUP BY T1.\"playerid\", T1.\"birthdate\" ORDER BY COUNT(\"award\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "1947-04-16"
+    ]
+   ],
+   "note": "won the most MVP refers to Max(Count(award = 'Most Valuable Player'))",
+   "needs": [
+    "most valuable player"
+   ]
+  },
+  {
+   "id": "eval07-160",
+   "bird_train_line": 5846,
+   "group": "document",
+   "database": "bird_retail_complains",
+   "source_id": "bird_retail_complains",
+   "question": "What is the average number of complaints on credit cards filed by clients from New York in the 3 consecutive years starting from 2015?",
+   "gold_sql": "SELECT CAST(COUNT(T2.\"complaint_id\") AS DOUBLE PRECISION) / NULLIF(3, 0) AS average FROM \"client\" AS T1 INNER JOIN \"events\" AS T2 ON T1.\"client_id\" = T2.\"client_id\" WHERE TO_CHAR(CAST(T2.\"date_received\" AS TIMESTAMP), 'YYYY') BETWEEN '2015' AND '2017' AND T1.\"city\" = 'New York City' AND T2.\"product\" = 'Credit card'",
+   "expected": [
+    [
+     169.3333
+    ]
+   ],
+   "note": "average = AVG(Complaint ID); credit cards refers to Product = 'Credit card'; New York refers to city = 'New York'; 3 consecutive years starting from 2015 refers to \"Date received\" BETWEEN 2015 AND 2017;",
+   "needs": [
+    "credit card"
+   ]
+  },
+  {
+   "id": "eval07-161",
+   "bird_train_line": 1191,
+   "group": "document",
+   "database": "bird_shakespeare",
+   "source_id": "bird_shakespeare",
+   "question": "What percentage of all scenes are tragic scenes in Shakespeare's work in 1594?",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN T2.\"genretype\" = 'Tragedy' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T1.\"scene\"), 0) FROM \"chapters\" AS T1 INNER JOIN \"works\" AS T2 ON T1.\"work_id\" = T2.\"id\" WHERE T2.\"date\" = '1594'",
+   "expected": [
+    [
+     44.8276
+    ]
+   ],
+   "note": "tragic scenes refers to GenreType = 'Tragedy'; work in 1594 refers to Date = '1594'; percentage = divide((sum(Scene) when GenreType = 'Tragedy'), count(Scene))as percentage",
+   "needs": [
+    "tragedy"
+   ]
+  },
+  {
+   "id": "eval07-162",
+   "bird_train_line": 1220,
+   "group": "document",
+   "database": "bird_shakespeare",
+   "source_id": "bird_shakespeare",
+   "question": "In Shakespeare's works before 1600, list down the title of the tragic story he had written that involved a character named \"Tybalt\".",
+   "gold_sql": "SELECT DISTINCT T1.\"title\" FROM \"works\" AS T1 INNER JOIN \"chapters\" AS T2 ON T1.\"id\" = T2.\"work_id\" INNER JOIN \"paragraphs\" AS T3 ON T2.\"id\" = T3.\"chapter_id\" INNER JOIN \"characters\" AS T4 ON T3.\"character_id\" = T4.\"id\" WHERE T1.\"date\" < 1600 AND T1.\"genretype\" = 'Tragedy' AND T4.\"charname\" = 'Tybalt'",
+   "expected": [
+    [
+     "Romeo and Juliet"
+    ]
+   ],
+   "note": "works before 1600 refers to DATE < 1600; tragic story refers to GenreType = 'Tragedy'; character named \"Tybalt\" refers to CharName = 'Tybalt'",
+   "needs": [
+    "tragedy"
+   ]
+  },
+  {
+   "id": "eval07-163",
+   "bird_train_line": 4268,
+   "group": "document",
+   "database": "bird_shakespeare",
+   "source_id": "bird_shakespeare",
+   "question": "How many poems did Shakespeare write?",
+   "gold_sql": "SELECT COUNT(\"id\") FROM \"works\" WHERE \"genretype\" = 'Poem'",
+   "expected": [
+    [
+     5
+    ]
+   ],
+   "note": "poems refers to GenreType = 'Poem'",
+   "needs": [
+    "poem"
+   ]
+  },
+  {
+   "id": "eval07-164",
+   "bird_train_line": 1002,
+   "group": "document",
+   "database": "bird_shooting",
+   "source_id": "bird_shooting",
+   "question": "In how many cases where the subject was a female was the subject's status listed as Deceased?",
+   "gold_sql": "SELECT COUNT(T1.\"case_number\") FROM \"incidents\" AS T1 INNER JOIN \"subjects\" AS T2 ON T1.\"case_number\" = T2.\"case_number\" WHERE T2.\"gender\" = 'F' AND T1.\"subject_statuses\" = 'Deceased'",
+   "expected": [
+    [
+     2
+    ]
+   ],
+   "note": "female refers to gender = 'F'; subject's status listed as Deceased refers to subject_statuses = 'Deceased'",
+   "needs": [
+    "f"
+   ]
+  },
+  {
+   "id": "eval07-165",
+   "bird_train_line": 1003,
+   "group": "document",
+   "database": "bird_shooting",
+   "source_id": "bird_shooting",
+   "question": "What is the most common type of weapon that causes death?",
+   "gold_sql": "SELECT \"subject_weapon\" FROM \"incidents\" WHERE \"subject_statuses\" = 'Deceased' GROUP BY \"subject_weapon\" ORDER BY COUNT(\"case_number\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "Handgun"
+    ]
+   ],
+   "note": "the most common type of weapon refers to max(count(subject_weapon)); causes death refers to subject_statuses = 'Deceased'",
+   "needs": [
+    "deceased"
+   ]
+  },
+  {
+   "id": "eval07-166",
+   "bird_train_line": 1641,
+   "group": "document",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "How old was the awardee when he/she won the first-ever award for Outstanding Voice-Over Performance in Primetime Emmy Awards?",
+   "gold_sql": "SELECT T2.\"year\" - CAST(SUBSTRING(T1.\"birthdate\" FROM 1 FOR 4) AS INT) AS age FROM \"person\" AS T1 INNER JOIN \"award\" AS T2 ON T1.\"name\" = T2.\"person\" WHERE T2.\"award\" = 'Outstanding Voice-Over Performance' AND T2.\"organization\" = 'Primetime Emmy Awards' AND T2.\"result\" = 'Winner'",
+   "expected": [
+    [
+     52
+    ]
+   ],
+   "note": "\"Outstanding Voice-Over Performance\" is the award; 'Primetime Emmy Awards' is the organization; awardee refers to result = 'Winner'; first ever award refers to Min(year); age at the time of awarded refers to Subtract(year, SUBSTR(birthdate, 0, 5))",
+   "needs": [
+    "winner"
+   ]
+  },
+  {
+   "id": "eval07-167",
+   "bird_train_line": 1653,
+   "group": "document",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "What is The simpson 20s: Season 20 average awards winning rate?",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN \"result\" = 'Winner' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(\"award\"), 0) AS rate FROM \"award\"",
+   "expected": [
+    [
+     8
+    ]
+   ],
+   "note": "average awards winning rate refers to DIVIDE(SUM(result = 'winner'), COUNT(award));",
+   "needs": [
+    "winner"
+   ]
+  },
+  {
+   "id": "eval07-168",
+   "bird_train_line": 1681,
+   "group": "document",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "How many additional timers were born in USA?",
+   "gold_sql": "SELECT COUNT(*) FROM \"person\" AS T1 INNER JOIN \"credit\" AS T2 ON T1.\"name\" = T2.\"person\" WHERE T2.\"role\" = 'additional timer' AND T1.\"birth_country\" = 'USA'",
+   "expected": [
+    [
+     11
+    ]
+   ],
+   "note": "additional timers refers to role = 'additional timer'; born in USA refers to birth_country = 'USA'",
+   "needs": [
+    "additional timer"
+   ]
+  },
+  {
+   "id": "eval07-169",
+   "bird_train_line": 4409,
+   "group": "document",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "What year did the Simpsons receive its first ever award for Favorite Animated Comedy in People's Choice Award?",
+   "gold_sql": "SELECT \"year\" FROM \"award\" WHERE \"result\" = 'Winner' AND \"award\" = 'Favorite Animated Comedy' ORDER BY \"year\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     2009
+    ]
+   ],
+   "note": "\"Favorite Animated Comedy\" is the award; 'People's Choice Award' is the award_category; received award refers to result = 'Winner'; first ever award refers to Min(year)",
+   "needs": [
+    "winner"
+   ]
+  },
+  {
+   "id": "eval07-170",
+   "bird_train_line": 4415,
+   "group": "document",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "For the episode who won the award held by Jupiter Award, describe award name, aired date and rating of that episode.",
+   "gold_sql": "SELECT T1.\"award\", T2.\"air_date\", T2.\"rating\" FROM \"award\" AS T1 INNER JOIN \"episode\" AS T2 ON T1.\"episode_id\" = T2.\"episode_id\" WHERE T1.\"organization\" = 'Jupiter Award' AND T1.\"result\" = 'Winner'",
+   "expected": [
+    [
+     "Best International TV Series",
+     "2008-11-30",
+     7
+    ]
+   ],
+   "note": "held by Jupiter Award refers to organization = 'Jupiter Award'; won the award refers to result = 'Winner'",
+   "needs": [
+    "winner"
+   ]
+  },
+  {
+   "id": "eval07-171",
+   "bird_train_line": 4443,
+   "group": "document",
+   "database": "bird_simpson_episodes",
+   "source_id": "bird_simpson_episodes",
+   "question": "In year 2009, what is the percentage of the episode titled by \"Gone Maggie Gone\" being nominated?",
+   "gold_sql": "SELECT CAST((SUM(CASE WHEN T1.\"result\" = 'Nominee' THEN 1 ELSE 0 END) - SUM(CASE WHEN T1.\"result\" = 'Winner' THEN 1 ELSE 0 END)) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T1.\"result\"), 0) FROM \"award\" AS T1 INNER JOIN \"episode\" AS T2 ON T1.\"episode_id\" = T2.\"episode_id\" WHERE T2.\"title\" = 'Gone Maggie Gone' AND T1.\"year\" = 2009",
+   "expected": [
+    [
+     100
+    ]
+   ],
+   "note": "being nominated refers to result = 'Nominee'; percentage = divide(count(result = 'Nominee'), count(result)) * 100%",
+   "needs": [
+    "nominee"
+   ]
+  },
+  {
+   "id": "eval07-172",
+   "bird_train_line": 760,
+   "group": "document",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "Give the country where St. George's Park is located.",
+   "gold_sql": "SELECT T3.\"country_name\" FROM \"venue\" AS T1 INNER JOIN \"city\" AS T2 ON T2.\"city_id\" = T1.\"city_id\" INNER JOIN \"country\" AS T3 ON T3.\"country_id\" = T2.\"country_id\" WHERE T1.\"venue_name\" = 'St George''s Park'",
+   "expected": [
+    [
+     "South Africa"
+    ]
+   ],
+   "note": "country refers to Country_Name; St. George's Park refers to Venue_Name = 'St George''s Park'",
+   "needs": [
+    "st george"
+   ]
+  },
+  {
+   "id": "eval07-173",
+   "bird_train_line": 843,
+   "group": "document",
+   "database": "bird_soccer_2016",
+   "source_id": "bird_soccer_2016",
+   "question": "What is the venue name of Bandladore?",
+   "gold_sql": "SELECT T1.\"venue_name\" FROM \"venue\" AS T1 INNER JOIN \"city\" AS T2 ON T1.\"city_id\" = T2.\"city_id\" WHERE T2.\"city_name\" = 'Bangalore'",
+   "expected": [
+    [
+     "M Chinnaswamy Stadium"
+    ]
+   ],
+   "note": "Bandladore refers to City_Name = 'Bangalore'",
+   "needs": [
+    "bangalore"
+   ]
+  },
+  {
+   "id": "eval07-174",
+   "bird_train_line": 1798,
+   "group": "document",
+   "database": "bird_student_loan",
+   "source_id": "bird_student_loan",
+   "question": "Among the students who filed for bankruptcy with an absence in school of no more than 6 months, how many students enlisted for the fire department?",
+   "gold_sql": "SELECT COUNT(T1.\"name\") FROM \"longest_absense_from_school\" AS T1 INNER JOIN \"filed_for_bankrupcy\" AS T2 ON T1.\"name\" = T2.\"name\" INNER JOIN \"enlist\" AS T3 ON T3.\"name\" = T2.\"name\" WHERE T3.\"organ\" = 'fire_department'",
+   "expected": [
+    [
+     14
+    ]
+   ],
+   "note": "absence of no more than 6 months refers to month < 6; department refers to organ; organ = 'fire_department';",
+   "needs": [
+    "fire_department"
+   ]
+  },
+  {
+   "id": "eval07-175",
+   "bird_train_line": 6222,
+   "group": "document",
+   "database": "bird_student_loan",
+   "source_id": "bird_student_loan",
+   "question": "Calculate the average number of female students who are disabled and who joined Foreign Legion organization.",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN T3.\"name\" IS NULL THEN 1 ELSE 0 END) AS DOUBLE PRECISION) / NULLIF(COUNT(T1.\"name\"), 0) FROM \"disabled\" AS T1 INNER JOIN \"enlist\" AS T2 ON T1.\"name\" = T2.\"name\" LEFT JOIN \"male\" AS T3 ON T2.\"name\" = T3.\"name\" WHERE T2.\"organ\" = 'foreign_legion'",
+   "expected": [
+    [
+     0
+    ]
+   ],
+   "note": "average = DIVIDE(COUNT(disabled.name who are not in male.name WHERE organ = 'foreign_legion'), COUNT(disabled.name)); female students who are disabled refers to disabled.name who are NOT in male.name; organization refers to organ; organ = 'Foreign Legion';",
+   "needs": [
+    "foreign_legion"
+   ]
+  },
+  {
+   "id": "eval07-176",
+   "bird_train_line": 970,
+   "group": "document",
+   "database": "bird_superstore",
+   "source_id": "bird_superstore",
+   "question": "How many orders in the south superstore with the fastest delivery are items of furniture?",
+   "gold_sql": "SELECT COUNT(T1.\"order_id\") FROM \"south_superstore\" AS T1 INNER JOIN \"product\" AS T2 ON T1.\"product_id\" = T2.\"product_id\" WHERE T1.\"ship_mode\" = 'First Class' AND T2.\"category\" = 'Furniture'",
+   "expected": [
+    [
+     346
+    ]
+   ],
+   "note": "fastest delivery refers to Ship Mode = 'First Class'; furniture refers to Category = 'Furniture'",
+   "needs": [
+    "first class"
+   ]
+  },
+  {
+   "id": "eval07-177",
+   "bird_train_line": 614,
+   "group": "document",
+   "database": "bird_synthea",
+   "source_id": "bird_synthea",
+   "question": "Among the male patients, who has the earliest starting date of the care plan?",
+   "gold_sql": "SELECT T2.\"first\", T2.\"last\" FROM \"careplans\" AS T1 INNER JOIN \"patients\" AS T2 ON T1.\"patient\" = T2.\"patient\" WHERE T2.\"gender\" = 'M' ORDER BY T1.\"start\" NULLS FIRST LIMIT 1",
+   "expected": [
+    [
+     "Delbert",
+     "Effertz"
+    ]
+   ],
+   "note": "male patients refers to gender = 'M'; earliest starting date of the care plan refers to MIN(careplans.START);",
+   "needs": [
+    "m"
+   ]
+  },
+  {
+   "id": "eval07-178",
+   "bird_train_line": 4033,
+   "group": "document",
+   "database": "bird_synthea",
+   "source_id": "bird_synthea",
+   "question": "Please include the full name of the patient who received a lung transplant.",
+   "gold_sql": "SELECT T2.\"first\", T2.\"last\" FROM \"procedures\" AS T1 INNER JOIN \"patients\" AS T2 ON T1.\"patient\" = T2.\"patient\" WHERE T1.\"description\" = 'Transplant of lung (procedure)'",
+   "expected": [
+    [
+     "Clarisa",
+     "Tromp"
+    ]
+   ],
+   "note": "full name = first, last; lung transplant refers to procedures.DESCRIPTION = 'Transplant of lung (procedure)';",
+   "needs": [
+    "transplant of lung (procedure)"
+   ]
+  },
+  {
+   "id": "eval07-179",
+   "bird_train_line": 5306,
+   "group": "document",
+   "database": "bird_synthea",
+   "source_id": "bird_synthea",
+   "question": "How many patients who are allergic to peanuts have asthma?",
+   "gold_sql": "SELECT COUNT(DISTINCT T2.\"patient\") FROM \"conditions\" AS T1 INNER JOIN \"patients\" AS T2 ON T1.\"patient\" = T2.\"patient\" INNER JOIN \"allergies\" AS T3 ON T2.\"patient\" = T3.\"patient\" WHERE T1.\"description\" = 'Asthma' AND T3.\"description\" = 'Allergy to peanuts'",
+   "expected": [
+    [
+     3
+    ]
+   ],
+   "note": "allergic to peanuts refers to allergies.DESCRIPTION = 'Allergy to peanuts'; asthma refers to conditions.DESCRIPTION = 'Asthma';",
+   "needs": [
+    "allergy to peanuts"
+   ]
+  },
+  {
+   "id": "eval07-180",
+   "bird_train_line": 5016,
+   "group": "document",
+   "database": "bird_university",
+   "source_id": "bird_university",
+   "question": "Calculate the difference between the total number of students and the number of international international students in Univeristy of Tokyo from 2011 to 2014.",
+   "gold_sql": "SELECT SUM(T1.\"num_students\") - SUM(CAST(T1.\"num_students\" * T1.\"pct_international_students\" AS DOUBLE PRECISION) / NULLIF(100, 0)) FROM \"university_year\" AS T1 INNER JOIN \"university\" AS T2 ON T1.\"university_id\" = T2.\"id\" WHERE T1.\"year\" BETWEEN 2011 AND 2014 AND T2.\"university_name\" = 'University of Tokyo'",
+   "expected": [
+    [
+     94316.4
+    ]
+   ],
+   "note": "international students refers to DIVIDE(MULTIPLY(num_students, pct_international_students), 100); difference refers to SUBTRACT(SUM(num_students), SUM(DIVIDE(MULTIPLY(num_students, pct_international_students), 100))); in University of Tokyo refers to university_name = 'University of Tokyo'; from 2011 to 2014 refers to year BETWEEN 2011 AND 2014",
+   "needs": [
+    "university of tokyo"
+   ]
+  }
+ ]
+}
