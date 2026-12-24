@@ -403,6 +403,7 @@ def test_startup_logs_the_effective_limits_once_without_secrets(
         "user_token_budget_window_seconds": 3600,
         "workspaces_enabled": False,
         "workspace_token_budget": 1_000_000,
+        "workspace_max_concurrent_runs": 20,
         "request_timeout_seconds": 33,
         "tool_timeout_seconds": 9,
         "run_timeout_seconds": 77,

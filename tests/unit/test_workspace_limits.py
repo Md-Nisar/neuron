@@ -1,10 +1,11 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
 
-"""A company's own token budget, beside each member's (ADR 0023; WS-04.01)."""
+"""A company's own token and run limits, beside each member's (ADR 0023; WS-04.01)."""
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Callable
 from dataclasses import replace
@@ -15,9 +16,12 @@ import structlog.testing
 from tests.conftest import ACME, GLOBEX, jwt_settings, workspace_person
 
 from neuron_agent.errors.base import (
+    ConcurrentRunsExceededError,
     PersistenceError,
     QuotaExceededError,
+    ThreadBusyError,
     WorkspaceQuotaExceededError,
+    WorkspaceRunsExceededError,
 )
 from neuron_agent.graphs import main_graph
 from neuron_agent.schemas.agent import AgentAnswer, AgentRequest
@@ -37,14 +41,22 @@ def person(name: str, workspace: uuid.UUID | None = ACME) -> Principal:
 
 
 class Agent:
-    """Uses `tokens` in every run (none reported if 0)."""
+    """Uses `tokens` in every run (none reported if 0), and waits for `gate`."""
 
     def __init__(self) -> None:
         self.tokens = 0
         self.calls = 0
+        self.gate = asyncio.Event()
+        self.gate.set()
+
+    async def reached(self, calls: int) -> None:
+        async with asyncio.timeout(5):
+            while self.calls < calls:
+                await asyncio.sleep(0)
 
     async def ainvoke(self, *_: Any, context: Any, **__: Any) -> dict[str, Any]:
         self.calls += 1
+        await self.gate.wait()
         if self.tokens:
             context.usage.record({"total_tokens": self.tokens})
         return {
@@ -123,16 +135,73 @@ async def test_the_company_is_charged_what_the_run_really_used(make: Make) -> No
         await ask(service, person("alice"))
 
 
-async def test_a_company_budget_that_cannot_be_read_refuses_and_holds_nothing(
-    make: Make, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    service, agent = make(user_token_budget=41)
+async def test_members_share_the_companys_runs_and_free_them(make: Make) -> None:
+    service, agent = make(workspace_max_concurrent_runs=2, max_concurrent_runs_per_user=1)
+    agent.gate.clear()
+    first = asyncio.create_task(ask(service, person("alice")))
+    second = asyncio.create_task(ask(service, person("bob")))
+    await agent.reached(2)
+    with pytest.raises(WorkspaceRunsExceededError) as refused:
+        await ask(service, person("carol"))
+    assert refused.value.context.code == "workspace_too_many_concurrent_runs"
+    elsewhere = asyncio.create_task(ask(service, person("carol", GLOBEX)))
+    await agent.reached(3)
+    agent.gate.set()
+    await asyncio.gather(first, second, elsewhere)
+    # Everything is free again: carol's refused run holds nothing either.
+    agent.gate.clear()
+    again = asyncio.create_task(ask(service, person("carol")))
+    await agent.reached(4)
+    with pytest.raises(ConcurrentRunsExceededError) as own:
+        await ask(service, person("carol"))
+    assert own.value.context.code == "too_many_concurrent_runs"
+    agent.gate.set()
+    await again
 
-    async def down(*_: object) -> None:
+
+async def test_a_cancelled_run_frees_the_companys_run_and_stays_charged(make: Make) -> None:
+    service, agent = make(workspace_max_concurrent_runs=1, workspace_token_budget=81)
+    agent.gate.clear()
+    run = asyncio.create_task(ask(service, person("alice")))
+    await agent.reached(1)
+    run.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await run
+    company = f"workspace:{ACME}"
+    lease = await service._workspace_runs.claim(
+        thread_id="t", owner_key=company, streaming=False, guard_thread=False
+    )
+    await lease.release()
+    # It may have spent tokens nobody reported, so its 41 stay: 40 more fit, 41 do not.
+    assert not (await service._workspace_budget.reserve(company, 41)).allowed
+    assert (await service._workspace_budget.reserve(company, 40)).allowed
+
+
+async def test_a_busy_thread_takes_none_of_the_companys_runs(make: Make) -> None:
+    service, agent = make(
+        checkpointer="memory", workspace_max_concurrent_runs=1, max_concurrent_runs_per_user=5
+    )
+    alice = person("alice")
+    thread = (await service.invoke(AgentRequest(message="x"), principal=alice)).thread_id
+    held = await service._run_guard.hold_thread(thread_id=thread, owner_key="other")
+    with pytest.raises(ThreadBusyError):
+        await service.invoke(AgentRequest(message="x", thread_id=thread), principal=alice)
+    await held.release()
+    await ask(service, alice)
+    assert agent.calls == 2
+
+
+@pytest.mark.parametrize("part", ["_workspace_budget", "_workspace_runs"])
+async def test_a_company_limit_that_cannot_be_read_refuses_and_holds_nothing(
+    make: Make, monkeypatch: pytest.MonkeyPatch, part: str
+) -> None:
+    service, agent = make(max_concurrent_runs_per_user=1, user_token_budget=41)
+
+    async def down(*_: object, **__: object) -> None:
         raise PersistenceError("down")
 
     with monkeypatch.context() as patch:
-        patch.setattr(service._workspace_budget, "reserve", down)
+        patch.setattr(getattr(service, part), "reserve" if "budget" in part else "claim", down)
         with pytest.raises(PersistenceError):
             await ask(service, person("alice"))
     assert agent.calls == 0

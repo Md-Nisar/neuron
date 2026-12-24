@@ -229,6 +229,14 @@ class QuotaExceededError(AppError):
         self.retry_after_seconds = max(1, retry_after_seconds)
 
 
+class WorkspaceRunsExceededError(ConcurrentRunsExceededError):
+    """The company has as many runs in flight as it may have (ADR 0023; WS-04.01)."""
+
+    context = ErrorContext(
+        code="workspace_too_many_concurrent_runs", http_status=429, retryable=True
+    )
+
+
 class WorkspaceQuotaExceededError(QuotaExceededError):
     """The company's members together spent its rolling token budget."""
 

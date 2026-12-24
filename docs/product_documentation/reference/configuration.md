@@ -79,6 +79,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_USER_TOKEN_BUDGET` | integer ($\ge 1$) | `100000` | Rolling provider token allowance per user within budget window. |
 | `APP_USER_TOKEN_BUDGET_WINDOW_SECONDS`| integer ($\ge 1$) | `3600` | Duration of the token budget windows, a user's and a company's (default 1 hour). |
 | `APP_WORKSPACE_TOKEN_BUDGET` | integer ($\ge 1$) | `1000000` | Rolling token allowance of each company (ADR 0023), beside each member's own; the stricter refuses. |
+| `APP_WORKSPACE_MAX_CONCURRENT_RUNS` | integer ($\ge 1$) | `20` | Active runs of each company before returning `429 workspace_too_many_concurrent_runs`. |
 
 ---
 
