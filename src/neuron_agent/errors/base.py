@@ -125,6 +125,18 @@ class KnowledgeDocumentNotFoundError(AppError):
     context = ErrorContext(code="knowledge_document_not_found", http_status=404)
 
 
+class WorkspaceRequiredError(AppError):
+    """A company route was called without `X-Workspace-Id`: a personal workspace has no members."""
+
+    context = ErrorContext(code="workspace_required", http_status=400)
+
+
+class WorkspaceRoleError(AppError):
+    """The caller's role in the company does not allow this (ADR 0023 decision 6)."""
+
+    context = ErrorContext(code="workspace_role_insufficient", http_status=403)
+
+
 class IdempotencyKeyReusedError(AppError):
     """The caller already used this `Idempotency-Key` for another base or a deleted document."""
 

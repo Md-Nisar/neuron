@@ -494,3 +494,16 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
     "complete": true
   }
   ```
+
+---
+
+## 9. Company Workspaces
+
+Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
+
+### 9.1 List Members
+`GET /v1/workspace/members`  
+- **Scope Required:** `workspaces:read`  
+- **Access Required:** Company `owner` or `admin`.  
+- **Response (`200 OK`):** `members`, each with `member_id`, `display_name`, `role` (`owner`, `admin` or `member`), `joined_at` and `you`.  
+- **Errors:** `400 workspace_required` without the header; `403 workspace_role_insufficient`; `404 workspace_not_found`.

@@ -56,6 +56,7 @@ from neuron_agent.errors.base import (
     ShuttingDownError,
     UploadBusyError,
     UploadRefusedError,
+    WorkspaceRequiredError,
 )
 from neuron_agent.knowledge.blobs import build_blob_store
 from neuron_agent.knowledge.parsing import DOCX, MARKDOWN, PDF, PPTX, TEXT, XLSX
@@ -116,6 +117,7 @@ from neuron_agent.schemas.knowledge import (
     WebPageAdd,
     document_title,
 )
+from neuron_agent.schemas.workspaces import WorkspaceMembersResponse
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
     Principal,
@@ -127,7 +129,7 @@ from neuron_agent.security.auth import (
     require_permission,
 )
 from neuron_agent.security.input_policy import validate_safe_url
-from neuron_agent.security.workspaces import WORKSPACE_HEADER
+from neuron_agent.security.workspaces import WORKSPACE_HEADER, WorkspaceMembership
 from neuron_agent.services.agent_service import AgentService, PreparedRun
 
 settings = get_settings()
@@ -220,7 +222,13 @@ workspaces: PostgresWorkspaces = PostgresWorkspaces(lambda: persistence.pool)
 ip_pre_limiter = build_ip_pre_limiter(settings)
 
 
-_RATE_LIMITED_PREFIXES = ("/v1/agent/", "/v1/threads/", "/v1/me/", "/v1/knowledge/")
+_RATE_LIMITED_PREFIXES = (
+    "/v1/agent/",
+    "/v1/threads/",
+    "/v1/me/",
+    "/v1/knowledge/",
+    "/v1/workspace/",
+)
 _DOCS_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
 # The API only returns JSON and SSE; nothing may load, run or frame its responses.
 _CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'"
@@ -1292,6 +1300,24 @@ async def put_knowledge_grants(
     except AppError as exc:
         raise _http_error("knowledge_grants_put_failed", exc) from exc
     return KnowledgeGrants(grants=grants)
+
+
+def _workspace(principal: Principal | None) -> WorkspaceMembership:
+    """The company this request works in; a personal workspace has no members to manage."""
+    if principal is None or principal.workspace is None:
+        raise WorkspaceRequiredError("X-Workspace-Id is required")
+    return principal.workspace
+
+
+@app.get("/v1/workspace/members", response_model=WorkspaceMembersResponse)
+async def list_workspace_members(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceMembersResponse:
+    """The company's members, for its owners and admins (ADR 0023; WS-03.02)."""
+    try:
+        return WorkspaceMembersResponse(members=await workspaces.members(_workspace(principal)))
+    except AppError as exc:
+        raise _http_error("workspace_members_list_failed", exc) from exc
 
 
 _IdempotencyKey = Header(

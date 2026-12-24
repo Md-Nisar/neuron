@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Owners and admins of a company can list its members: `GET /v1/workspace/members`, with the new scope `workspaces:read` (ADR 0023, #914). Company workspaces stay off by default. Migration 44 gives each member a random public ID.
+
 Operators can create a company workspace: `python -m neuron_agent.persistence.cli workspace create` names it and its first owner (ADR 0023, #913). It needs `APP_WORKSPACES_ENABLED`, which stays off until the feature is released. Migration 43 stops the last owner of a company from leaving, being demoted or being deleted.
 
 Knowledge search works better outside English, faster on larger bases, and still finds something when the embedding provider is down (`docs/releases/rag-performance-review.md`):
