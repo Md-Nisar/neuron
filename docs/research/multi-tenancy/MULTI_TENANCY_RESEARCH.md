@@ -132,6 +132,10 @@ special for B2C, and removes a member on the next request rather than when a tok
 company's own login system (SSO) can add members later through the
 [`organization` claim](https://www.keycloak.org/2026/04/org-groups).
 
+**Changed again by the security review.** [ADR 0023](../../decisions/0023-workspaces.md) keeps this product
+design but stores less: a personal workspace has no row (as in Clerk), and a person has a separate key in each
+company, so only knowledge bases need a workspace column. Where the table above differs, the ADR wins.
+
 ## Limits of this research
 
 - Several sources could not be read: Keycloak's chapter on organization claims, AWS's RLS article and
