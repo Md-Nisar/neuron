@@ -113,6 +113,16 @@ Staging and production refuse to start without:
 - `sslmode=verify-full` for every source and the audit database (`verify-ca` does not check the host name);
 - every verified query loading: one that fails stops the start (in development it is logged and dropped).
 
+**One bad source does not stop the others.** The sources file is checked as a whole, so a mistake in it stops the start. What only one source's environment gets wrong affects that source alone:
+
+| What is wrong | That source | Log event |
+| --- | --- | --- |
+| A login has no readable secret file | Listed with no capabilities; a call answers `disabled` until a restart | `data_gateway_source_without_password` |
+| The database cannot be reached | A call answers `error`; it works again when the database does | `data_gateway_source_unreachable` |
+| Row security or privileges fail the check (below) | Runs nothing for that role | `data_gateway_source_not_hardened` |
+
+`/health/ready` answers 200 while at least one connected source works, and 503 when none does. Alert on the log events: a source that is down no longer turns readiness red on its own. The two database events are logged by a readiness probe, so keep one running.
+
 **Secrets.** Each secret is one file in the secrets directory, never an environment variable:
 
 | File | Holds |
@@ -185,7 +195,39 @@ A token with a role scope but no source scope lists no sources at all.
 - Each data role has its own login. That login is a member of that role only, so neither `SET ROLE` nor `RESET ROLE` can widen what a session sees.
 - The gateway connects as the role's login and runs `SET LOCAL ROLE` inside a read-only transaction, with a `SET LOCAL statement_timeout` and a row cap.
 - Give each login a connection limit above the gateway's 8 connections per source.
-- Before a role's first statement, and again once that check is a minute old, the gateway checks the database itself: the role is not a superuser and cannot bypass row security, and every table in the sources file forces it. A source that fails runs nothing for that role, logs `data_gateway_source_not_hardened` and reports not ready.
+- Before a role's first statement, and again once that check is a minute old, the gateway checks the database itself: neither the role nor its login is a superuser, can bypass row security or may write to a table in the sources file, and every such table forces row security. A source that fails runs nothing for that role and logs `data_gateway_source_not_hardened`.
+
+### Connect a PostgreSQL database
+
+PostgreSQL is the only supported kind of database.
+
+> **Warning: forcing row-level security can break the application that owns the tables.** `FORCE ROW LEVEL SECURITY` also binds the tables' owner. An application that connects as the owner and has no policy then reads **no rows, with no error**, and its writes fail. Connect a restored or logically replicated copy. If you must use the live database, first give the owner a policy on every table, for example `CREATE POLICY app ON public.orders TO shop_owner USING (true) WITH CHECK (true);`. A superuser is not affected.
+
+1. In the database, create a data role and its own login for each data scope, grant the role `SELECT` only, and add the policies ("Database hardening", below; `deploy/acme/sql/04_hardening.sql` is an example).
+2. Add the source's `database`, `roles` and `logins` to a copy of the sources file, and put each login's password in the secrets directory. If a private CA signed the database's certificate, name its PEM file in `ca_file`, relative to the sources file:
+
+   ```json
+   "database": {"host": "db.example.com", "dbname": "shop", "ca_file": "certs/shop-ca.crt"}
+   ```
+
+   Each source has its own. Without `ca_file`, libpq's default applies (`PGSSLROOTCERT`, or `~/.postgresql/root.crt`).
+3. Draft the tables. The command prints the `tables` its data roles may read, with column names and types, and notes on stderr:
+
+   ```bash
+   neuron-data-gateway draft-source --source shop --schema public
+   ```
+
+   It guesses no tag. Remove what questions do not need, and tag each text column `category`, `pii` or `free_text`; until then it cannot be read. Look at the numbers and dates too: a birth date or an account number needs `pii`.
+4. Check the source:
+
+   ```bash
+   neuron-data-gateway check-source --source shop
+   ```
+
+   `FAIL` is something the gateway refuses, a query would fail on, or a rule on this page forbids; the exit code is then 1. `WARN` is something only you can judge: a policy that depends on no column (such as `USING (true)`), a table where the role sees nothing, an owner with no policy, or a certificate that is not fully verified. Exit code 2 means the command could not start.
+5. Restart the gateway with the new sources file. Run `check-source` again after any change to the database's roles or policies.
+
+Both commands read only the database's catalog, never a row, and need only `APP_DATA_GATEWAY_SOURCES_FILE` and `APP_DATA_GATEWAY_SECRETS_DIR`. The check covers the tables in the sources file, their columns, policies and privileges, and the logins. It does not look at the mapping tables your policies read, nor at rules 3 to 6 below. It also cannot prove a policy is right: one such as `id = id` also shows every row, and a function can hide a session setting. Sign in as each data role and look at what it sees.
 
 ### Database hardening
 

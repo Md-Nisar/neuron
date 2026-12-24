@@ -1,8 +1,9 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
 
-"""`neuron-data-gateway`: run the gateway, `health` to probe a running one, or `draft-verified`
-to draft a verified query from an `ask` answer (DG-04.04)."""
+"""`neuron-data-gateway`: run the gateway, `health` to probe a running one, `check-source` and
+`draft-source` to prepare a source (DG-01.19), or `draft-verified` to draft a verified query from
+an `ask` answer (DG-04.04)."""
 
 from __future__ import annotations
 
@@ -18,11 +19,15 @@ import psycopg
 import uvicorn
 from pydantic import ValidationError
 
-from neuron_agent.config.data_gateway import DraftVerifiedSettings, get_data_gateway_settings
-from neuron_agent.data_gateway import promote
+from neuron_agent.config.data_gateway import (
+    DraftVerifiedSettings,
+    SourceCommandSettings,
+    get_data_gateway_settings,
+)
+from neuron_agent.data_gateway import onboard, promote
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.audit import AnswerCheck
-from neuron_agent.data_gateway.sources import load_sources
+from neuron_agent.data_gateway.sources import load_sources, load_undrafted
 from neuron_agent.observability.logging import configure_logging
 
 
@@ -112,6 +117,52 @@ def draft_verified(args: argparse.Namespace, settings: DraftVerifiedSettings) ->
     return 0
 
 
+def check_source(args: argparse.Namespace, settings: SourceCommandSettings) -> int:
+    """Print what is wrong with a source's database; 1 when something is, 2 when refused. As in
+    `draft_verified`, an error shows only its type."""
+    try:
+        source = load_sources(settings.sources_file).get(args.source)
+    except Exception as exc:  # noqa: BLE001
+        return _refused(f"cannot load the sources file ({type(exc).__name__})")
+    if source is None:
+        return _refused("no such source in the sources file")
+    report = onboard.check(source, settings.login_password)
+    for problem in report.problems:
+        print(f"FAIL {_plain(problem)}")
+    for warning in report.warnings:
+        print(f"WARN {_plain(warning)}")
+    print(f"{len(report.problems)} problems, {len(report.warnings)} warnings")
+    return 1 if report.problems else 0
+
+
+def draft_source(args: argparse.Namespace, settings: SourceCommandSettings) -> int:
+    """Print a draft of a source's `tables` on stdout and notes on stderr; 2 when refused."""
+    if settings.sources_file is None:
+        return _refused("set APP_DATA_GATEWAY_SOURCES_FILE")
+    try:
+        source = load_undrafted(settings.sources_file, args.source)
+    except Exception as exc:  # noqa: BLE001
+        return _refused(f"cannot load the source ({type(exc).__name__})")
+    if source.database is None or not source.logins:
+        return _refused("the source needs a database and its logins")
+    try:
+        tables, notes = onboard.draft_tables(source, settings.login_password, args.schema)
+    except ValueError as exc:  # our own message, which names no host
+        return _refused(str(exc))
+    if not tables:
+        return _refused("the source's data roles may read no table in that schema")
+    print(json.dumps({"tables": tables}, indent=2))
+    for note in notes:
+        print(f"note: {_plain(note)}", file=sys.stderr)
+    return 0
+
+
+def _plain(text: str) -> str:
+    """`text` with control characters escaped: names come from a database others may write to,
+    and must not redraw the operator's terminal or forge a line."""
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in text)
+
+
 def _refused(reason: str) -> int:
     print(f"refused: {reason}", file=sys.stderr)
     return 2
@@ -120,10 +171,14 @@ def _refused(reason: str) -> int:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="neuron-data-gateway")
     parser.add_argument(
-        "command", nargs="?", choices=("run", "health", "draft-verified"), default="run"
+        "command",
+        nargs="?",
+        choices=("run", "health", "check-source", "draft-source", "draft-verified"),
+        default="run",
     )
+    parser.add_argument("--source", help="the source's id, for every command on a source")
+    parser.add_argument("--schema", help="draft-source: the database schema to draft tables from")
     draft = parser.add_argument_group("draft-verified (DG-04.04)")
-    draft.add_argument("--source", help="the source's id")
     draft.add_argument("--question", help="the question the answer was given for")
     draft.add_argument("--answer", help="the envelope JSON ask returned, or - for stdin")
     draft.add_argument("--id", help="the draft's id (default: made from the question)")
@@ -138,6 +193,14 @@ def main(argv: list[str] | None = None) -> None:
         if not (args.source and args.question and args.answer):
             parser.error("draft-verified needs --source, --question and --answer")
         raise SystemExit(draft_verified(args, DraftVerifiedSettings()))
+    if command == "check-source":
+        if not args.source:
+            parser.error("check-source needs --source")
+        raise SystemExit(check_source(args, SourceCommandSettings()))
+    if command == "draft-source":
+        if not (args.source and args.schema):
+            parser.error("draft-source needs --source and --schema")
+        raise SystemExit(draft_source(args, SourceCommandSettings()))
     settings = get_data_gateway_settings()
     if command == "health":
         tls = settings.tls_cert_file is not None

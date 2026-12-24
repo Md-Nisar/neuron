@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -9,12 +11,14 @@ from typing import Any
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.conninfo import conninfo_to_dict
 from pydantic import SecretStr, ValidationError
+from structlog.testing import capture_logs
 from tests.data_gateway_support import ACME, audit_ready, gateway
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
-from neuron_agent.data_gateway import validator
-from neuron_agent.data_gateway.app import create_app
+from neuron_agent.data_gateway import onboard, validator
+from neuron_agent.data_gateway.app import _executors, create_app
 from neuron_agent.data_gateway.executor import (
     HARDENED_SECONDS,
     ExecutionTimeout,
@@ -58,6 +62,7 @@ def test_the_shipped_acme_registry_loads_with_safe_defaults() -> None:
     "changes",
     [
         {"logins": {}},  # a data role with no login of its own
+        {"roles": {}, "logins": {}},  # nothing could connect, so nothing would be checked
         {"tables": {}},
         {"tables": {"complaints": {"x": {"type": "int"}}}},  # unqualified table
         {"roles": {"analyst": "Acme Analyst"}},
@@ -89,13 +94,40 @@ def test_passwords_come_only_from_secret_files(tmp_path: Path) -> None:
     assert settings.login_password("acme", "acme_login_empty") is None
     assert settings.login_password("acme", "acme_login_other") is None
     assert _settings().login_password("acme", "acme_login_analyst") is None
+    (tmp_path / "acme__acme_login_binary").write_bytes(
+        b"\xff"
+    )  # one source's fault: no start stops
+    assert settings.login_password("acme", "acme_login_binary") is None
 
 
-def test_a_connected_source_without_a_password_stops_the_start() -> None:
-    source = SourceConfig.model_validate(_connected())
-    settings = _settings()
-    with pytest.raises(ValueError, match="no password"):
-        create_app(settings, sources={"acme": source})
+def test_a_source_without_a_password_leaves_the_others_working(tmp_path: Path) -> None:
+    (tmp_path / "acme__acme_login_analyst").write_text("x")
+    good = SourceConfig.model_validate(_connected())
+    bad = SourceConfig.model_validate(_connected(source_id="shop"))
+    settings = _settings(secrets_dir=tmp_path)
+    with capture_logs() as logs:
+        executors = _executors(settings, {"shop": bad, "acme": good})
+    assert set(executors) == {"acme"}
+    assert [entry["source_id"] for entry in logs] == ["shop"]
+    # A gateway left with no source that works is not ready.
+    app = create_app(settings, sources={"shop": bad})
+    assert TestClient(app).get("/health/ready").status_code == 503
+
+
+def test_each_source_checks_the_server_against_its_own_ca(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own = _connected(database={**DATABASE, "ca_file": "certs/shop.crt"}, source_id="shop")
+    registry = tmp_path / "sources.json"
+    registry.write_text(json.dumps({"sources": [own, _connected()]}))
+    sent: list[str] = []
+    monkeypatch.setattr(psycopg, "connect", sent.append)
+    for source in load_sources(registry).values():
+        Executor(source, {"acme_login_analyst": SecretStr("x")})._connect("acme_login_analyst")
+    shop, acme = (conninfo_to_dict(conninfo) for conninfo in sent)
+    assert shop["sslrootcert"] == str(tmp_path / "certs" / "shop.crt")
+    assert shop["sslmode"] == "verify-full"
+    assert "sslrootcert" not in acme
 
 
 @pytest.mark.parametrize("sslmode", ["disable", "require", "verify-ca"])
@@ -280,11 +312,63 @@ class _Reachable:
         return self.ok
 
 
-@pytest.mark.parametrize(("ok", "status"), [(True, 200), (False, 503)])
-def test_ready_checks_every_source(ok: bool, status: int) -> None:
-    app = create_app(_settings(), sources={}, executors={"acme": _Reachable(ok)})  # type: ignore[dict-item]
+@pytest.mark.parametrize(
+    ("sources", "status"),
+    [((True,), 200), ((False,), 503), ((False, True), 200), ((False, False), 503)],
+)
+def test_ready_while_any_source_answers(sources: tuple[bool, ...], status: int) -> None:
+    executors = {f"s{n}": _Reachable(ok) for n, ok in enumerate(sources)}
+    app = create_app(_settings(), sources={}, executors=executors)  # type: ignore[arg-type]
     assert TestClient(app).get("/health/ready").status_code == status
     assert gateway().get("/health/ready").status_code == 200  # no connected sources
+
+
+def test_a_slow_source_does_not_hold_up_readiness() -> None:
+    release = threading.Event()
+
+    class _Slow(_Reachable):
+        def reachable(self) -> bool:
+            return not release.wait(10)
+
+    app = create_app(
+        _settings(),
+        sources={},
+        executors={"slow": _Slow(False), "good": _Reachable(True)},  # type: ignore[dict-item]
+    )
+    started = time.monotonic()
+    try:
+        assert TestClient(app).get("/health/ready").status_code == 200
+        assert time.monotonic() - started < 5
+    finally:
+        release.set()
+
+
+def test_probes_of_a_hung_source_do_not_wait_behind_each_other() -> None:
+    release, started = threading.Event(), threading.Event()
+
+    class _Hung(_Reachable):
+        def reachable(self) -> bool:
+            started.set()
+            return release.wait(10)
+
+    app = create_app(_settings(), sources={}, executors={"hung": _Hung(False)})  # type: ignore[dict-item]
+    client = TestClient(app)
+    first = threading.Thread(target=client.get, args=("/health/ready",))
+    first.start()
+    try:
+        assert started.wait(5)
+        began = time.monotonic()
+        assert client.get("/health/ready").status_code == 503
+        assert time.monotonic() - began < 5
+    finally:
+        release.set()
+        first.join()
+
+
+def test_a_malformed_host_is_unreachable_not_an_error() -> None:
+    source = SourceConfig.model_validate(_connected(database={**DATABASE, "host": "a..b"}))
+    assert not Executor(source, {"acme_login_analyst": SecretStr("x")}).reachable()
+    assert onboard.check(source, lambda *_: SecretStr("x")).problems
 
 
 def test_only_the_auto_ontology_variant_of_acme_lets_samples_reach_the_model() -> None:
