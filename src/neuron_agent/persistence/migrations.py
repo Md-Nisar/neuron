@@ -99,6 +99,9 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     # The audit log (ADR 0021): the app role appends through `neuron_audit_append` only.
     "neuron_audit_log": frozenset(),
     "neuron_audit_head": frozenset(),
+    # Companies and their members (ADR 0023): read on every request, changed by nothing yet.
+    "neuron_workspaces": frozenset({"SELECT"}),
+    "neuron_workspace_members": frozenset({"SELECT"}),
     "neuron_migrations": frozenset(),
     "checkpoint_migrations": frozenset(),
     # LangGraph's `AsyncPostgresStore` tables, created only when memory is enabled (ADR 0009).
@@ -136,11 +139,13 @@ THREAD_META_TABLE = "neuron_thread_meta"
 FEEDBACK_TABLE = "neuron_feedback"
 # Tables of per-user content the API reads and writes; readiness needs them on Postgres.
 USER_CONTENT_TABLES = (THREAD_META_TABLE, FEEDBACK_TABLE)
+# Companies and their members (ADR 0023).
+WORKSPACE_TABLES = ("neuron_workspaces", "neuron_workspace_members")
 GUARD_TABLES = tuple(
     sorted(
         t
         for t, grants in _APP_PRIVILEGES.items()
-        if grants and t.startswith("neuron_") and t not in USER_CONTENT_TABLES
+        if grants and t.startswith("neuron_") and t not in USER_CONTENT_TABLES + WORKSPACE_TABLES
     )
 )
 _CHECKED_PRIVILEGES = (*sorted(_DML), "TRUNCATE", "REFERENCES", "TRIGGER")
@@ -836,6 +841,37 @@ END
 $do$
 """,
     ),
+    Migration(
+        version=40,
+        name="workspaces",
+        # Companies and their members (ADR 0023; WS-01.01). A personal workspace has no row. The
+        # member key files a person's private data in one company; it cannot be computed again
+        # without their login, so a removed member keeps the row (`removed_at`) until that data
+        # is deleted, and the foreign key refuses to delete a company that still has members.
+        sql="""
+CREATE TABLE IF NOT EXISTS neuron_workspaces (
+    workspace_id uuid PRIMARY KEY,
+    name text NOT NULL CHECK (char_length(name) <= 100 AND name ~ '[^[:space:]]'),
+    status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleting')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS neuron_workspace_members (
+    workspace_id uuid NOT NULL REFERENCES neuron_workspaces (workspace_id),
+    owner_key text NOT NULL CHECK (owner_key ~ '^[0-9a-f]{64}$'),
+    member_key text NOT NULL UNIQUE CHECK (member_key ~ '^[0-9a-f]{64}$'),
+    role text NOT NULL CHECK (role IN ('owner', 'admin', 'member')),
+    display_name text NOT NULL
+        CHECK (char_length(display_name) <= 100 AND display_name ~ '[^[:space:]]'),
+    joined_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    removed_at timestamptz,
+    PRIMARY KEY (workspace_id, owner_key),
+    UNIQUE (owner_key, workspace_id),
+    CHECK (member_key <> owner_key)
+)
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
@@ -1217,6 +1253,7 @@ def table_grant_statements(
     leases = names("neuron_run_leases", "neuron_token_settlements")
     ledger = names("neuron_token_ledger", "neuron_rate_buckets", *USER_CONTENT_TABLES)
     memory = names(STORE_TABLE)
+    workspaces = names(*WORKSPACE_TABLES)
     bookkeeping = names(
         "neuron_migrations",
         "checkpoint_migrations",
@@ -1247,6 +1284,11 @@ def table_grant_statements(
         statements.append(sql.SQL("REVOKE UPDATE ON {} FROM {}").format(leases, role))
     if ledger is not None:
         statements.append(sql.SQL(_GRANT_DML).format(ledger, role))
+    if workspaces is not None:
+        statements.append(sql.SQL("GRANT SELECT ON {} TO {}").format(workspaces, role))
+        statements.append(
+            sql.SQL("REVOKE INSERT, UPDATE, DELETE ON {} FROM {}").format(workspaces, role)
+        )
     if bookkeeping is not None:
         statements.append(sql.SQL("REVOKE ALL ON {} FROM {}").format(bookkeeping, role))
     return statements

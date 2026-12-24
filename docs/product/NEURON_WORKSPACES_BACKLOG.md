@@ -18,11 +18,11 @@ one small PR, M one full PR (under 400 lines), L several PRs.
 
 | Epic | Outcome | Starts when |
 | --- | --- | --- |
-| **WS-E00** Decide | Rules agreed and Keycloak tested | Now |
-| **WS-E01** Foundation | Companies, members and a verified workspace per request | ADR accepted |
-| **WS-E02** Isolation | All data belongs to a workspace, proven by attack tests | E01 |
-| **WS-E03** Companies | Create a company, invite people, share knowledge | **E02 complete** |
-| **WS-E04** Limits and lifecycle | Company limits, export, deletion | E03 |
+| **WS-E00** ([#901](https://github.com/Md-Nisar/neuron/issues/901)) Decide | Rules agreed and Keycloak tested | Now |
+| **WS-E01** ([#905](https://github.com/Md-Nisar/neuron/issues/905)) Foundation | Companies, members and a verified workspace per request | ADR accepted |
+| **WS-E02** ([#912](https://github.com/Md-Nisar/neuron/issues/912)) Isolation | All data belongs to a workspace, proven by attack tests | E01 |
+| **WS-E03** ([#919](https://github.com/Md-Nisar/neuron/issues/919)) Companies | Create a company, invite people, share knowledge | **E02 complete** |
+| **WS-E04** ([#925](https://github.com/Md-Nisar/neuron/issues/925)) Limits and lifecycle | Company limits, export, deletion | E03 |
 | **WS-E05** Company login (SSO) | Members join through their company's login | A customer asks |
 | **WS-E06** Billing | Plans and payments | A customer will pay |
 

@@ -25,11 +25,11 @@ their controls are in the [threat model](../security/threat-model-workspaces.md)
 A user is always in one workspace: their personal one, or a company they belong to. The personal
 workspace is simply "no company selected": it has no row and no ID, like Clerk's
 personal accounts, which exist beside organizations. **Data written before this ADR is personal as it
-stands, and single users need no migration.** Companies are rows in `workspaces` with a random ID.
+stands, and single users need no migration.** Companies are rows in `neuron_workspaces` with a random ID.
 
 ### 2. The token says who; Neuron's database says where
 
-`workspace_members` holds one row per company and user: the user's owner key, their member key
+`neuron_workspace_members` holds one row per company and user: the user's owner key, their member key
 (decision 4), a role, a display name they enter, and when they were removed. As in Langfuse and Dify, membership is in the app's
 database, not the token. It works with any OIDC provider, and removal does not wait for a token to
 expire. No email address or password is stored.
