@@ -53,6 +53,7 @@ from neuron_agent.security.authorization import (
     require_permission as check_permission,
 )
 from neuron_agent.security.rate_limiter import RateLimitDecision, RateLimiter
+from neuron_agent.security.workspaces import WORKSPACE_HEADER, WorkspaceMembership, Workspaces
 
 logger = structlog.get_logger(__name__)
 # Readiness refreshes a failed JWKS at most this often per process, whoever probes.
@@ -88,10 +89,17 @@ class Principal:
     # The verified token itself, kept for the request only when MCP servers use the caller's own
     # access (ADR 0022). Only `security/token_exchange.py` reads it.
     credential: SecretStr | None = field(default=None, repr=False, compare=False)
+    # The company this request works in, set only by `require_permission` after checking the
+    # membership; None is the personal workspace (ADR 0023).
+    workspace: WorkspaceMembership | None = None
 
 
 def principal_owner_key(principal: Principal, identity_hash_key: str) -> str:
-    """Derive the non-reversible thread owner key for a verified principal."""
+    """Derive the non-reversible key of a verified person, whichever workspace they work in.
+
+    Private data is filed under `principal_data_key`; this one is for personal data, membership
+    and limits per person.
+    """
     identity = f"{principal.issuer}\x1f{principal.subject}".encode()
     return hmac.new(identity_hash_key.encode("utf-8"), identity, hashlib.sha256).hexdigest()
 
@@ -130,6 +138,14 @@ def member_key(principal: Principal, workspace_id: UUID, identity_hash_key: str)
     return hmac.new(_member_hmac_key(identity_hash_key), message, hashlib.sha256).hexdigest()
 
 
+def principal_data_key(principal: Principal, identity_hash_key: str) -> str:
+    """What the caller's private data is filed under: their member key in the company this
+    request works in, else their owner key."""
+    if principal.workspace is not None:
+        return principal.workspace.member_key
+    return principal_owner_key(principal, identity_hash_key)
+
+
 def ip_rate_key(client_ip: str, identity_hash_key: str | None) -> str:
     """The `ip:` rate-limit key: an HMAC of the client address, so no raw IP is ever stored.
 
@@ -160,6 +176,8 @@ class RequestSecurity:
     is_rate_limited: Callable[[Request], bool]
     client_ip: Callable[[Request], str]
     log_prefix: Callable[[str], str]
+    # None while company workspaces are off (ADR 0023).
+    workspaces: Workspaces | None = None
 
 
 async def check_ip_limits(security: RequestSecurity, ip_key: str) -> RateLimitDecision:
@@ -171,10 +189,12 @@ async def check_ip_limits(security: RequestSecurity, ip_key: str) -> RateLimitDe
     return await security.ip_limiter.check(ip_key)
 
 
-def persistence_unavailable(exc: PersistenceError) -> HTTPException:
+def persistence_unavailable(
+    exc: PersistenceError, event: str = "rate_limiter_unavailable"
+) -> HTTPException:
     """A guard store failure fails the request closed: 503, with no detail to the caller."""
     metrics.record_error(exc.context.code)
-    logger.warning("rate_limiter_unavailable", error_code=exc.context.code)
+    logger.warning(event, error_code=exc.context.code)
     return HTTPException(status_code=exc.context.http_status, detail="internal_server_error")
 
 
@@ -579,6 +599,57 @@ async def require_principal(
     return principal
 
 
+async def _enter_workspace(
+    request: Request, security: RequestSecurity, principal: Principal | None
+) -> Principal | None:
+    """The principal in the company `X-Workspace-Id` names, or unchanged without the header.
+
+    The header only selects: membership is read from the database each time. Every ID the caller
+    may not use gets the same 404, also while the feature is off, so a client that still names a
+    company never has its data saved as personal.
+    """
+    named = request.headers.getlist(WORKSPACE_HEADER)
+    if not named:
+        return principal
+    settings = security.settings
+    identity_key = settings.identity_hash_key
+    owner_key = None
+    workspace_id = _workspace_id(named)
+    if principal is not None and identity_key is not None:
+        owner_key = principal_owner_key(principal, identity_key.get_secret_value())
+        if security.workspaces is not None and workspace_id is not None:
+            try:
+                membership = await security.workspaces.membership(workspace_id, owner_key)
+            except PersistenceError as failure:
+                raise persistence_unavailable(failure, "workspace_check_unavailable") from failure
+            if membership is not None and hmac.compare_digest(
+                membership.member_key,
+                member_key(principal, workspace_id, identity_key.get_secret_value()),
+            ):
+                return replace(principal, workspace=membership)
+    audit(
+        "authorization_denied",
+        outcome="denied",
+        actor=owner_key[:12] if owner_key else None,
+        issuer_id=settings.auth_issuer_id,
+        action="workspaces:enter",
+        resource_type="workspace",
+        # Parsed, so the log never holds what the caller typed.
+        resource_id=str(workspace_id) if workspace_id else None,
+        reason="workspace_not_found",
+    )
+    raise HTTPException(status_code=404, detail="workspace_not_found")
+
+
+def _workspace_id(named: list[str]) -> UUID | None:
+    """The one canonical UUID the header holds; None for anything else."""
+    try:
+        workspace_id = UUID(named[0])
+    except ValueError:
+        return None
+    return workspace_id if named == [str(workspace_id)] else None
+
+
 def require_permission(permission: str) -> Any:
     """Create the single route dependency that authenticates and authorizes a `/v1` route."""
 
@@ -628,13 +699,14 @@ def require_permission(permission: str) -> Any:
                     detail="rate_limited",
                     headers={"Retry-After": str(retry_after)},
                 )
+        principal = await _enter_workspace(request, security, principal)
         try:
             check_permission(permission, permissions)
         except AuthorizationError as exc:
             thread_id = request.path_params.get("thread_id")
             identity_key = settings.identity_hash_key
             actor = (
-                principal_owner_key(principal, identity_key.get_secret_value())[:12]
+                principal_data_key(principal, identity_key.get_secret_value())[:12]
                 if principal is not None and identity_key is not None
                 else None
             )

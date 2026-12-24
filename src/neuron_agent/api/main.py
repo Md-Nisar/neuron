@@ -22,6 +22,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager, suppress
+from dataclasses import replace
 from types import FrameType
 from typing import Annotated, Any
 from urllib.parse import quote, urlsplit
@@ -80,6 +81,7 @@ from neuron_agent.observability.telemetry import (
 )
 from neuron_agent.persistence.checkpointer import build_persistence
 from neuron_agent.persistence.guards import build_ip_pre_limiter, build_rate_limiter
+from neuron_agent.persistence.workspaces import PostgresWorkspaces
 from neuron_agent.schemas.agent import (
     AgentRequest,
     AgentResponse,
@@ -125,6 +127,7 @@ from neuron_agent.security.auth import (
     require_permission,
 )
 from neuron_agent.security.input_policy import validate_safe_url
+from neuron_agent.security.workspaces import WORKSPACE_HEADER
 from neuron_agent.services.agent_service import AgentService, PreparedRun
 
 settings = get_settings()
@@ -209,6 +212,7 @@ instrument_app(app)
 # Separate instances, so a flood of junk `ip:` keys cannot evict a principal's bucket.
 ip_rate_limiter = build_rate_limiter(settings, persistence)
 principal_rate_limiter = build_rate_limiter(settings, persistence)
+workspaces = PostgresWorkspaces(lambda: persistence.pool)
 # In front of a shared `ip_rate_limiter`, so an unauthenticated flood is shed without a
 # database write per request (None when the limiter is itself in memory).
 ip_pre_limiter = build_ip_pre_limiter(settings)
@@ -510,7 +514,13 @@ def _host_and_cors_stack(app: ASGIApp, config: Settings) -> ASGIApp:
             stack,
             allow_origins=config.cors_allowed_origins,
             allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-ID"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "Idempotency-Key",
+                "X-Correlation-ID",
+                WORKSPACE_HEADER,
+            ],
             expose_headers=["Retry-After", "X-Correlation-ID"],
             max_age=600,
         )
@@ -723,6 +733,7 @@ def _request_security() -> RequestSecurity:
         ),
         client_ip=_client_ip,
         log_prefix=_opaque_identity_prefix,
+        workspaces=workspaces if settings.workspaces_enabled else None,
     )
 
 
@@ -1178,6 +1189,11 @@ def _knowledge_owner(principal: Principal | None, user_id: str | None) -> str:
     return owner_key
 
 
+def _slot_key(principal: Principal | None, user_id: str | None) -> str:
+    """Transfer slots count per person: joining companies must not give anyone more of them."""
+    return _knowledge_owner(principal and replace(principal, workspace=None), user_id)
+
+
 def _roles(principal: Principal | None) -> frozenset[str]:
     """The verified token's roles, for bases shared by role (RAG-09.03); none without a token."""
     return principal.roles if principal is not None else frozenset()
@@ -1322,7 +1338,7 @@ async def upload_knowledge_document(
         replay = await knowledge.check_upload(owner_key, kb_id, idempotency_key, roles)
         if replay is not None:
             return replay
-        with _upload_slots.take(owner_key):
+        with _upload_slots.take(_slot_key(principal, user_id)):
             # A slow body would hold the slot: the whole body must arrive within the deadline.
             with anyio.move_on_after(_UPLOAD_READ_SECONDS) as deadline:
                 upload = await read_upload(
@@ -1503,8 +1519,9 @@ async def download_knowledge_document(
     as a page (RAG-03.04)."""
     try:
         owner_key = _knowledge_owner(principal, user_id)
+        slot = _slot_key(principal, user_id)
         # Held until the body is sent: the whole file is in memory until then.
-        _download_slots.acquire(owner_key)
+        _download_slots.acquire(slot)
         try:
             title, mime_type, data = await knowledge.file(owner_key, doc_id, _roles(principal))
             disposition = _attachment(title)
@@ -1513,10 +1530,10 @@ async def download_knowledge_document(
                 content=data,
                 media_type=_DOWNLOAD_TYPES.get(mime_type, "application/octet-stream"),
                 headers=headers,
-                on_close=functools.partial(_download_slots.release, owner_key),
+                on_close=functools.partial(_download_slots.release, slot),
             )
         except BaseException:
-            _download_slots.release(owner_key)
+            _download_slots.release(slot)
             raise
     except AppError as exc:
         raise _http_error("knowledge_document_download_failed", exc) from exc

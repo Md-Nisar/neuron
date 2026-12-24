@@ -86,7 +86,7 @@ from neuron_agent.schemas.agent import (
     UserThreadSummary,
 )
 from neuron_agent.schemas.knowledge import KnowledgeErasureResponse
-from neuron_agent.security.auth import Principal, principal_owner_key
+from neuron_agent.security.auth import Principal, principal_data_key
 from neuron_agent.security.authorization import (
     DEV_PERMISSIONS,
     AuthorizationContext,
@@ -1506,7 +1506,7 @@ class AgentService:
         if self._settings.auth_mode == "jwt":
             if principal is None or self._settings.identity_hash_key is None:
                 raise AuthenticationError("authenticated principal is required")
-            return principal_owner_key(
+            return principal_data_key(
                 principal, self._settings.identity_hash_key.get_secret_value()
             )
         return _hash_identifier(user_id) if user_id else None

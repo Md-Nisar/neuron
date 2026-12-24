@@ -13,6 +13,7 @@ from neuron_agent.errors.base import AuthorizationError
 
 if TYPE_CHECKING:
     from neuron_agent.security.auth import Principal
+    from neuron_agent.security.workspaces import WorkspaceMembership
 
 DEV_PERMISSIONS = frozenset(
     {
@@ -56,6 +57,11 @@ class AuthorizationContext:
     def roles(self) -> frozenset[str]:
         """The verified principal's roles; none without one (ADR 0006 amendment, RAG-09.02)."""
         return self.principal.roles if self.principal is not None else frozenset()
+
+    @property
+    def workspace(self) -> WorkspaceMembership | None:
+        """The verified company this run works in; None is the personal workspace (ADR 0023)."""
+        return self.principal.workspace if self.principal is not None else None
 
 
 UNKNOWN_MODEL = "unknown"
