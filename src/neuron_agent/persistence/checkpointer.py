@@ -38,6 +38,7 @@ from neuron_agent.persistence.startup_checks import (
     StartupCheckError,
     knowledge_problem,
     verify_audit_log,
+    verify_bases_policy,
     verify_identity_key,
     verify_knowledge,
     verify_store,
@@ -245,6 +246,11 @@ class Persistence:
                     await verify_store(conn)
                 if self.check_knowledge:
                     await verify_knowledge(conn, least_privilege=self.app_role is not None)
+                    await verify_bases_policy(
+                        conn,
+                        least_privilege=self.app_role is not None,
+                        need_worker=self.workspaces_enabled,
+                    )
                 if self.check_audit_log:
                     await verify_audit_log(conn, append_only=self.app_role is not None)
         except StartupCheckError as exc:
@@ -405,7 +411,7 @@ def build_persistence(settings: Settings) -> Persistence:
         memory_enabled=settings.memory_enabled,
         check_store=hardened and settings.memory_enabled,
         knowledge_enabled=settings.knowledge_enabled,
-        check_knowledge=hardened and settings.knowledge_enabled,
+        check_knowledge=(hardened or settings.workspaces_enabled) and settings.knowledge_enabled,
         knowledge_profile=knowledge_profile(settings),
         knowledge_reindex_profile=knowledge_reindex_profile(settings),
         audit_log_enabled=settings.audit_log_enabled,

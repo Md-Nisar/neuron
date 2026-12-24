@@ -61,7 +61,12 @@ from neuron_agent.observability.logging import configure_logging
 from neuron_agent.observability.telemetry import configure_telemetry
 from neuron_agent.persistence.dsn_redaction import install_dsn_redaction
 from neuron_agent.persistence.roles import AppRoleError, role_problems
-from neuron_agent.persistence.startup_checks import ROLE_NOT_APP_USER, StartupCheckError
+from neuron_agent.persistence.startup_checks import (
+    KNOWLEDGE_SCHEMA_UNTRUSTED,
+    ROLE_NOT_APP_USER,
+    StartupCheckError,
+    bases_policy,
+)
 
 _INVALID_ARGUMENT = "knowledge.job.invalid_argument"
 
@@ -306,8 +311,17 @@ async def verify_worker_role(settings: Settings) -> None:
                 "the database user is not APP_POSTGRES_WORKER_ROLE", ROLE_NOT_APP_USER
             )
         problems = await role_problems(conn, user)
+        policy = await bases_policy(conn)
     if problems:
         raise AppRoleError("the worker database role is too privileged: " + "; ".join(problems))
+    # Without the worker's view of the bases (ADR 0023) the jobs here would take companies' bases
+    # for deleted ones. Before migration 41 there is no RLS on them.
+    if policy is not None and policy["rls"] and policy["worker"] != user:
+        raise AppRoleError(
+            "the worker database role cannot see every company's knowledge bases; run setup with "
+            "it as APP_POSTGRES_WORKER_ROLE",
+            KNOWLEDGE_SCHEMA_UNTRUSTED,
+        )
 
 
 async def sweep(dsn: str, stalled_seconds: float) -> int:

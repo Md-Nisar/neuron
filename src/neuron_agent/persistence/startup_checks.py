@@ -204,3 +204,76 @@ async def verify_knowledge(
             "run setup with APP_KNOWLEDGE_ENABLED=true",
             code,
         )
+
+
+# RLS on `knowledge.bases` (migration 41): whether `workspace_scope` is exactly as setup makes it,
+# which one role `worker_all_rows` names, and how many policies there are. Catalog reads, allowed
+# to any role.
+BASES_POLICY_SQL = """
+SELECT c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+    pg_has_role(current_user, c.relowner, 'MEMBER') AS owner_member,
+    pg_get_userbyid(c.relowner) = current_user AS owned,
+    (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) AS policies,
+    EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid
+        AND p.polname = 'workspace_scope' AND p.polcmd = '*' AND p.polpermissive
+        AND p.polroles = ARRAY[0::oid]
+        AND pg_get_expr(p.polqual, p.polrelid) = %(scope)s
+        AND pg_get_expr(p.polwithcheck, p.polrelid) = %(scope)s) AS scope_policy,
+    w.rolname::text AS worker,
+    coalesce(pg_has_role(current_user, w.oid, 'MEMBER'), false) AS worker_member
+FROM pg_class c
+LEFT JOIN pg_policy a ON a.polrelid = c.oid
+    AND a.polname = 'worker_all_rows' AND a.polcmd = '*' AND a.polpermissive
+    AND cardinality(a.polroles) = 1
+    AND pg_get_expr(a.polqual, a.polrelid) = 'true'
+    AND pg_get_expr(a.polwithcheck, a.polrelid) = 'true'
+LEFT JOIN pg_roles w ON w.oid = ANY (a.polroles)
+WHERE c.oid = to_regclass('knowledge.bases')
+"""
+# Migration 41's policy as PostgreSQL 16 deparses it (see `_KB_SCOPE_EXPR` in `migrations.py`).
+_WORKSPACE_SCOPE_EXPR = (
+    "((workspace_id IS NULL) OR (workspace_id ="
+    " (NULLIF(current_setting('neuron.workspace_id'::text, true), ''::text))::uuid))"
+)
+
+
+async def bases_policy(conn: psycopg.AsyncConnection[Any]) -> Any:
+    cursor = await conn.execute(BASES_POLICY_SQL, {"scope": _WORKSPACE_SCOPE_EXPR})
+    return await cursor.fetchone()
+
+
+async def verify_bases_policy(
+    conn: psycopg.AsyncConnection[Any],
+    *,
+    owner: bool = False,
+    worker_role: str | None = None,
+    least_privilege: bool = False,
+    need_worker: bool = False,
+) -> None:
+    """Refuse `knowledge.bases` whose row-level security is not as setup made it (ADR 0023
+    decision 5): on, not forced (that would hide companies' bases from the migrator's jobs), with
+    `workspace_scope` and at most `worker_all_rows`, for one role.
+
+    Setup checks as `owner`, and that the policy names `worker_role` when it has one. The API
+    checks with `least_privilege` that RLS binds it: it belongs to neither the owner nor the
+    worker role. `need_worker`: without the worker's policy, its jobs would take companies' bases
+    for deleted ones.
+    """
+    row = await bases_policy(conn)
+    if (
+        row is None
+        or not row["rls"]
+        or row["forced"]
+        or not row["scope_policy"]
+        or row["policies"] != 1 + int(row["worker"] is not None)
+        or (need_worker and row["worker"] is None)
+        or (worker_role is not None and row["worker"] != worker_role)
+        or (owner and not row["owned"])
+        or (least_privilege and (row["owner_member"] or row["worker_member"]))
+    ):
+        raise StartupCheckError(
+            "row-level security on knowledge.bases is not as setup made it (enabled, owned by the "
+            "migration role, its only policies workspace_scope and the worker's worker_all_rows), "
+            "or the app role belongs to the owner or the worker role",
+            KNOWLEDGE_SCHEMA_UNTRUSTED,
+        )
