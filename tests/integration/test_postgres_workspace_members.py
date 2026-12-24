@@ -276,7 +276,7 @@ async def test_without_the_table_both_routes_answer_503(
     place = await store.membership(ACME, _key("olga", None))
     assert place is not None
     async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
-        await conn.execute("DROP TABLE neuron_workspace_members")
+        await conn.execute("DROP TABLE neuron_workspace_members CASCADE")
     for response in (ask("olga"), ask("olga", "mia", "admin")):
         assert response.status_code == 503
     with pytest.raises(PersistenceError):
@@ -290,9 +290,9 @@ async def test_without_the_table_both_routes_answer_503(
     [
         *(
             f"UPDATE neuron_workspace_members SET {column} = {column}"  # noqa: S608
-            for column in ("member_key", "owner_key", "workspace_id", "member_id", "display_name")
+            for column in ("member_key", "owner_key", "workspace_id", "member_id")
         ),
-        "INSERT INTO neuron_workspace_members DEFAULT VALUES",
+        "INSERT INTO neuron_workspace_members (member_id) VALUES (gen_random_uuid())",
         "DELETE FROM neuron_workspace_members",
         "UPDATE neuron_workspaces SET status = 'active'",
     ],

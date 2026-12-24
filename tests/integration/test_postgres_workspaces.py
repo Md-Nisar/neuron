@@ -184,7 +184,7 @@ async def test_membership_is_read_afresh_and_only_for_active_members(
         await conn.execute("UPDATE neuron_workspace_members SET removed_at = now()")
         assert await store.membership(_WORKSPACE, owner) is None
 
-        await conn.execute("DROP TABLE neuron_workspace_members")
+        await conn.execute("DROP TABLE neuron_workspace_members CASCADE")
         with pytest.raises(PersistenceError):
             await store.membership(_WORKSPACE, owner)
     without_pool = PostgresWorkspaces(lambda: None)

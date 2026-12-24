@@ -102,9 +102,11 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "neuron_audit_log": frozenset(),
     "neuron_audit_head": frozenset(),
     # Companies and their members (ADR 0023): read on every request. The app role may also
-    # change a member's role or remove them (`table_grant_statements`), and nothing else.
+    # add, change and remove members (`table_grant_statements`), and nothing else.
     "neuron_workspaces": frozenset({"SELECT"}),
     "neuron_workspace_members": frozenset({"SELECT"}),
+    # Invitation links (WS-03.03): made by the app role, which may then only use or revoke them.
+    "neuron_workspace_invitations": frozenset({"SELECT"}),
     "neuron_migrations": frozenset(),
     "checkpoint_migrations": frozenset(),
     # LangGraph's `AsyncPostgresStore` tables, created only when memory is enabled (ADR 0009).
@@ -143,7 +145,11 @@ FEEDBACK_TABLE = "neuron_feedback"
 # Tables of per-user content the API reads and writes; readiness needs them on Postgres.
 USER_CONTENT_TABLES = (THREAD_META_TABLE, FEEDBACK_TABLE)
 # Companies and their members (ADR 0023).
-WORKSPACE_TABLES = ("neuron_workspaces", "neuron_workspace_members")
+WORKSPACE_TABLES = (
+    "neuron_workspaces",
+    "neuron_workspace_members",
+    "neuron_workspace_invitations",
+)
 GUARD_TABLES = tuple(
     sorted(
         t
@@ -955,6 +961,27 @@ ALTER TABLE neuron_workspace_members
     ADD COLUMN IF NOT EXISTS member_id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
 """,
     ),
+    Migration(
+        version=45,
+        name="workspace_invitations",
+        # Links that let someone join a company (ADR 0023 decision 9; WS-03.03). Only the SHA-256
+        # of a link's token is stored: the token is 256 random bits, so it needs no salt.
+        sql="""
+CREATE TABLE neuron_workspace_invitations (
+    invitation_id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES neuron_workspaces (workspace_id),
+    token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    role text NOT NULL CHECK (role IN ('admin', 'member')),
+    sent_by text NOT NULL REFERENCES neuron_workspace_members (member_key),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL DEFAULT now() + interval '24 hours',
+    used_at timestamptz,
+    revoked_at timestamptz
+);
+CREATE INDEX neuron_workspace_invitations_company_idx
+    ON neuron_workspace_invitations (workspace_id)
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
@@ -1339,7 +1366,8 @@ def table_grant_statements(
     leases = names("neuron_run_leases", "neuron_token_settlements")
     ledger = names("neuron_token_ledger", "neuron_rate_buckets", *USER_CONTENT_TABLES)
     memory = names(STORE_TABLE)
-    workspaces = names(*WORKSPACE_TABLES)
+    workspaces = names("neuron_workspaces", "neuron_workspace_members")
+    invitations = names("neuron_workspace_invitations")
     bookkeeping = names(
         "neuron_migrations",
         "checkpoint_migrations",
@@ -1377,9 +1405,22 @@ def table_grant_statements(
         )
         # After the REVOKE, which takes column rights back too.
         statements.append(
-            sql.SQL("GRANT UPDATE (role, updated_at, removed_at) ON {} TO {}").format(
-                sql.Identifier(schema, "neuron_workspace_members"), role
-            )
+            sql.SQL(
+                "GRANT INSERT (workspace_id, owner_key, member_key, role, display_name),"
+                " UPDATE (role, display_name, joined_at, updated_at, removed_at) ON {} TO {}"
+            ).format(sql.Identifier(schema, "neuron_workspace_members"), role)
+        )
+    if invitations is not None:
+        statements.append(sql.SQL("GRANT SELECT ON {} TO {}").format(invitations, role))
+        statements.append(
+            sql.SQL("REVOKE INSERT, UPDATE, DELETE ON {} FROM {}").format(invitations, role)
+        )
+        # Not `expires_at`: how long a link lasts is the table's default.
+        statements.append(
+            sql.SQL(
+                "GRANT INSERT (invitation_id, workspace_id, token_hash, role, sent_by),"
+                " UPDATE (used_at, revoked_at) ON {} TO {}"
+            ).format(invitations, role)
         )
     if bookkeeping is not None:
         statements.append(sql.SQL("REVOKE ALL ON {} FROM {}").format(bookkeeping, role))
