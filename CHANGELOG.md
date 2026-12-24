@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Operators can create a company workspace: `python -m neuron_agent.persistence.cli workspace create` names it and its first owner (ADR 0023, #913). It needs `APP_WORKSPACES_ENABLED`, which stays off until the feature is released. Migration 43 stops the last owner of a company from leaving, being demoted or being deleted.
+
 Knowledge search works better outside English, faster on larger bases, and still finds something when the embedding provider is down (`docs/releases/rag-performance-review.md`):
 
 - The model now reads passages, tables and rows in their own script, not as `\uXXXX` escapes. One Hindi passage took 8 times the tokens it needed, and only 2 of 5 passages fitted the tool's 6,000-character limit. Hidden characters (zero-width, direction marks, variation selectors) are still escaped.
