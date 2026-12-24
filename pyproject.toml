@@ -72,6 +72,7 @@ dev = [
     "langgraph-api>=0.18.9",
     "langgraph-cli[inmem]>=0.4.33",
     "locust>=2.47.0",
+    "markdown-it-py>=4.2.0",
     "mypy>=1.19.0",
     "pip-audit>=2.9.0",
     "pytest>=9.0.0",

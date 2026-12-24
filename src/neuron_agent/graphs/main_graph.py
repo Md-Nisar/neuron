@@ -49,6 +49,7 @@ from neuron_agent.security.authorization import AuthorizationContext, TokenUsage
 from neuron_agent.security.output_policy import (
     POLICY_RULE,
     SYSTEM_PROMPT_REFUSAL,
+    block_images,
     leaks_system_prompt,
 )
 from neuron_agent.state.main import MainGraphState
@@ -143,6 +144,11 @@ async def call_agent(
     if guarded is not answer:
         cited, data_cited = [], []  # the refusal cites nothing
     answer = guarded
+    if (text := block_images(answer.answer)) != answer.answer:
+        answer = answer.model_copy(update={"answer": text})
+        logger.warning(
+            "answer_images_blocked", request_id=request_id, thread_id=thread_id, run_id=run_id
+        )
     logger.info(
         "agent_execution_completed",
         request_id=request_id,
