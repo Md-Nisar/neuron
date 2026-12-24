@@ -677,7 +677,7 @@ class AgentService:
         response: AgentResponse | ApprovalRequiredResponse = (
             self._approval_required(run, interrupts[0])
             if (interrupts := result.get("__interrupt__"))
-            else _response(run, result["answer"], _answer_message(result["messages"]))
+            else await self._response(run, result["answer"], _answer_message(result["messages"]))
         )
         return response
 
@@ -838,7 +838,7 @@ class AgentService:
                     queue.put_nowait(StreamEvent("token", {"text": tail}))
                 self._audit_thread_created(run)
                 await self._name_new_thread(run)
-                final = _response(run, answer, answered)
+                final = await self._response(run, answer, answered)
                 queue.put_nowait(StreamEvent("final", final.model_dump(mode="json")))
         finally:
             # Unbounded queue: its size is bounded by the run's own output
@@ -1371,11 +1371,21 @@ class AgentService:
             owner_key, [thread.thread_id for thread in page.threads]
         )
 
-    async def _hide_unreadable_rows(
-        self, turns: list[ThreadMessage], owner_key: str | None, principal: Principal | None
-    ) -> list[ThreadMessage]:
-        """`turns` without the stored rows of uploaded tables the caller may not read now, as for
-        a passage: the document deleted, its base no longer shared, or `knowledge:read` gone
+    async def _response(
+        self, run: PreparedRun, answer: AgentAnswer, message: BaseMessage | None
+    ) -> AgentResponse:
+        """The run's answer. Its rows are checked as stored ones are: a run that waited for an
+        approval may have read them days ago."""
+        response = _response(run, answer, message)
+        caller = run.authorization
+        [shown] = await self._hide_unreadable_rows([response], caller.owner_key, caller.principal)
+        return shown
+
+    async def _hide_unreadable_rows[T: CitationFields](
+        self, turns: list[T], owner_key: str | None, principal: Principal | None
+    ) -> list[T]:
+        """`turns` without the rows of uploaded tables the caller may not read now, as for a
+        passage: the document deleted, its base no longer shared, or `knowledge:read` gone
         (ADR 0018 amendment "uploaded tables"). A check that fails hides them too."""
         docs = {c.doc_id for t in turns for c in t.citations or [] if c.result is not None}
         if not docs:

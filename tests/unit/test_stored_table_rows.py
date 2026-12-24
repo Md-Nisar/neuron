@@ -10,8 +10,12 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage
 from tests.conftest import JwtApi, bearer
+from tests.security.test_approval_api import _OWNER, _ask, _call, _decide, _final
+from tests.security.test_approval_api import api as approval_api  # noqa: F401
+from tests.security.test_multi_user_isolation import _parse_sse
 
 from neuron_agent.errors.base import PersistenceError
+from neuron_agent.services import agent_service
 from neuron_agent.services.agent_service import AgentService
 
 pytestmark = pytest.mark.anyio
@@ -118,3 +122,29 @@ async def test_a_thread_without_stored_rows_asks_nothing(jwt_api: JwtApi, make_t
 
     assert jwt_api.client.get(path, headers=bearer(token)).status_code == 200
     assert readable.calls == []
+
+
+@pytest.mark.parametrize("streamed", [False, True], ids=["invoke", "stream"])
+def test_a_run_resumed_after_access_ended_does_not_send_the_rows(
+    approval_api: Any,  # noqa: F811
+    make_token: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    streamed: bool,
+) -> None:
+    """The rows were read before the pause; the document was deleted before the approval."""
+    api = approval_api(_call(), _final("North leads."))
+    api.service._knowledge = _Readable(_KEPT)
+    token = make_token("alice", scopes=f"{_OWNER} knowledge:read")
+    paused = _ask(api, token).json()
+    answer = table_answer(_KEPT, _LOST)
+    monkeypatch.setattr(agent_service, "_answer_message", lambda _: answer)
+    thread, approval = paused["thread_id"], paused["approval"]["approval_id"]
+
+    if streamed:
+        path = f"/v1/threads/{thread}/approvals/{approval}/stream"
+        sent = api.client.post(path, json={"decision": "approve"}, headers=bearer(token))
+        [body] = [data for name, data in _parse_sse(sent.text) if name == "final"]
+    else:
+        body = _decide(api, token, thread, approval, "approve").json()
+
+    assert [c["result"] is not None for c in body["citations"]] == [True, False]

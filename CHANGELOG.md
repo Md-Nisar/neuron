@@ -4,7 +4,7 @@
 
 Line charts of up to 12 dates have their date labels again: the web app's CSP-safe evaluator read each tick's time as a year, so none was drawn. A chart's days are also no longer shown a day early west of UTC.
 
-An answer calculated from an uploaded spreadsheet or CSV now shows the rows it used, with a line or bar chart when they fit one (ADR 0018 amendment "uploaded tables", proposed). A `query_table` citation has a new optional `result`: at most 50 rows, copied from the tool's reply. The rows are stored with the answer. History and the data export leave them out once the caller can no longer read the document (deleted, no longer shared, or no `knowledge:read` scope).
+An answer calculated from an uploaded spreadsheet or CSV now shows the rows it used, with a line or bar chart when they fit one (ADR 0018 amendment "uploaded tables", proposed). A `query_table` citation has a new optional `result`: at most 50 rows, copied from the tool's reply. The rows are stored with the answer. They are left out, in the answer, history and the data export, once the caller can no longer read the document (deleted, no longer shared, or no `knowledge:read` scope).
 
 Security: a chart the model makes (`make_chart`, off by default) is dropped when its title or labels quote the system prompt.
 
