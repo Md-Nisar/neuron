@@ -352,8 +352,10 @@ class Executor:
         try:
             for role, login in sorted(self._source.logins.items()):
                 with self._connect(login) as conn:
+                    conn.read_only = True
                     conn.execute(
-                        f"SET LOCAL statement_timeout = {self._source.statement_timeout_ms}"
+                        "SET LOCAL search_path = pg_catalog, pg_temp; SET LOCAL"
+                        f" statement_timeout = {self._source.statement_timeout_ms}"
                     )
                     set_role(conn, role)
                     hardened = self._is_hardened(conn)

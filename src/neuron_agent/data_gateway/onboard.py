@@ -93,7 +93,9 @@ def _as_role(
     timeout = source.statement_timeout_ms
     with connect(source.database, login, password, timeout_ms=timeout) as conn:
         conn.read_only = True
-        conn.execute(f"SET LOCAL search_path = pg_catalog; SET LOCAL statement_timeout = {timeout}")
+        conn.execute(
+            f"SET LOCAL search_path = pg_catalog, pg_temp; SET LOCAL statement_timeout = {timeout}"
+        )
         set_role(conn, role)
         yield conn
         conn.rollback()
@@ -216,8 +218,8 @@ def _check_policies(conn: Connection, tables: list[str], role: str, report: Repo
         if lost:
             report.warn(
                 f"{table}: once row-level security is forced, an application that connects as its"
-                f" owner {owner} has no policy for {', '.join(lost)}: it reads no rows and its"
-                " writes fail"
+                f" owner {owner} has no policy for {', '.join(lost)}: a SELECT, UPDATE or DELETE"
+                " then finds no rows and an INSERT fails"
             )
 
 

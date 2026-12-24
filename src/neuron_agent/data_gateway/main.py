@@ -27,7 +27,7 @@ from neuron_agent.config.data_gateway import (
 from neuron_agent.data_gateway import onboard, promote
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.audit import AnswerCheck
-from neuron_agent.data_gateway.sources import load_sources, load_undrafted
+from neuron_agent.data_gateway.sources import SourceConfig, load_sources, load_undrafted
 from neuron_agent.observability.logging import configure_logging
 
 
@@ -117,6 +117,15 @@ def draft_verified(args: argparse.Namespace, settings: DraftVerifiedSettings) ->
     return 0
 
 
+_UNVERIFIED = "staging and production need sslmode verify-full: no password was sent"
+
+
+def _unverified(source: SourceConfig, settings: SourceCommandSettings) -> bool:
+    """The server's own rule (`app._executors`): no password goes to an unverified database."""
+    strict = settings.env in {"staging", "production"}
+    return strict and source.database is not None and source.database.sslmode != "verify-full"
+
+
 def check_source(args: argparse.Namespace, settings: SourceCommandSettings) -> int:
     """Print what is wrong with a source's database; 1 when something is, 2 when refused. As in
     `draft_verified`, an error shows only its type."""
@@ -126,6 +135,8 @@ def check_source(args: argparse.Namespace, settings: SourceCommandSettings) -> i
         return _refused(f"cannot load the sources file ({type(exc).__name__})")
     if source is None:
         return _refused("no such source in the sources file")
+    if _unverified(source, settings):
+        return _refused(_UNVERIFIED)
     report = onboard.check(source, settings.login_password)
     for problem in report.problems:
         print(f"FAIL {_plain(problem)}")
@@ -145,6 +156,8 @@ def draft_source(args: argparse.Namespace, settings: SourceCommandSettings) -> i
         return _refused(f"cannot load the source ({type(exc).__name__})")
     if source.database is None or not source.logins:
         return _refused("the source needs a database and its logins")
+    if _unverified(source, settings):
+        return _refused(_UNVERIFIED)
     try:
         tables, notes = onboard.draft_tables(source, settings.login_password, args.schema)
     except ValueError as exc:  # our own message, which names no host

@@ -227,7 +227,7 @@ PostgreSQL is the only supported kind of database.
    `FAIL` is something the gateway refuses, a query would fail on, or a rule on this page forbids; the exit code is then 1. `WARN` is something only you can judge: a policy that depends on no column (such as `USING (true)`), a table where the role sees nothing, an owner with no policy, or a certificate that is not fully verified. Exit code 2 means the command could not start.
 5. Restart the gateway with the new sources file. Run `check-source` again after any change to the database's roles or policies.
 
-Both commands read only the database's catalog, never a row, and need only `APP_DATA_GATEWAY_SOURCES_FILE` and `APP_DATA_GATEWAY_SECRETS_DIR`. The check covers the tables in the sources file, their columns, policies and privileges, and the logins. It does not look at the mapping tables your policies read, nor at rules 3 to 6 below. It also cannot prove a policy is right: one such as `id = id` also shows every row, and a function can hide a session setting. Sign in as each data role and look at what it sees.
+Both commands read only the database's catalog, never a row, and need only `APP_DATA_GATEWAY_SOURCES_FILE` and `APP_DATA_GATEWAY_SECRETS_DIR`. With `APP_DATA_GATEWAY_ENV` set to staging or production they refuse, as the gateway does, a source without `sslmode=verify-full`. The check covers the tables in the sources file, their columns, policies and privileges, and the logins. It does not look at the mapping tables your policies read, nor at rules 3 to 6 below. It also cannot prove a policy is right: one such as `id = id` also shows every row, and a function can hide a session setting. Sign in as each data role and look at what it sees.
 
 ### Database hardening
 

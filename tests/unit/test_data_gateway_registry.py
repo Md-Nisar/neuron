@@ -17,7 +17,7 @@ from structlog.testing import capture_logs
 from tests.data_gateway_support import ACME, audit_ready, gateway
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
-from neuron_agent.data_gateway import onboard, validator
+from neuron_agent.data_gateway import main, onboard, validator
 from neuron_agent.data_gateway.app import _executors, create_app
 from neuron_agent.data_gateway.executor import (
     HARDENED_SECONDS,
@@ -363,6 +363,24 @@ def test_probes_of_a_hung_source_do_not_wait_behind_each_other() -> None:
     finally:
         release.set()
         first.join()
+
+
+@pytest.mark.parametrize("command", [["check-source"], ["draft-source", "--schema", "public"]])
+def test_production_commands_send_no_password_to_an_unverified_database(
+    command: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = _connected(database={**DATABASE, "sslmode": "require"})
+    (tmp_path / "sources.json").write_text(json.dumps({"sources": [source]}))
+    (tmp_path / "acme__acme_login_analyst").write_text("x")
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.setenv("APP_DATA_GATEWAY_ENV", "production")
+    monkeypatch.setenv("APP_DATA_GATEWAY_SOURCES_FILE", str(tmp_path / "sources.json"))
+    monkeypatch.setenv("APP_DATA_GATEWAY_SECRETS_DIR", str(tmp_path))
+    sent: list[str] = []
+    monkeypatch.setattr(psycopg, "connect", sent.append)
+    with pytest.raises(SystemExit) as stopped:
+        main.main([*command, "--source", "acme"])
+    assert (stopped.value.code, sent) == (2, [])
 
 
 def test_a_malformed_host_is_unreachable_not_an_error() -> None:
