@@ -243,12 +243,13 @@ Security events use the separate `neuron_agent.audit` logger and the fixed JSON 
 below (`timestamp` is UTC ISO-8601). Route this logger/`logger` field to a SIEM sink
 independently of application logs. `actor` is only the first 12 hex characters of the
 principal owner HMAC; `issuer_id` is the configured `APP_AUTH_ISSUER_ID` alias, never the
-issuer URL. Fields with no applicable value are `null`. Reasons are stable codes, not
+issuer URL. `workspace_id` is the company the request works in, once its membership check has
+passed (ADR 0023), and ordinary log lines carry it too (`auth_succeeded` comes before that check, so it has none); a company's name is never logged. Fields with no applicable value are `null`. Reasons are stable codes, not
 exception or claim text. Authentication success auditing is off by default and can be
 enabled with `APP_AUTH_AUDIT_SUCCESS_ENABLED=true`.
 
 ```json
-{"audit":true,"event":"authorization_denied","outcome":"denied","actor":"4a3f...","issuer_id":"primary","action":"threads:read","resource_type":"thread","resource_id":"00000000-0000-0000-0000-000000000001","request_id":"...","run_id":null,"reason":"insufficient_scope","count":null,"timestamp":"2026-10-10T12:00:00+00:00"}
+{"audit":true,"event":"authorization_denied","outcome":"denied","actor":"4a3f...","issuer_id":"primary","action":"threads:read","resource_type":"thread","resource_id":"00000000-0000-0000-0000-000000000001","request_id":"...","run_id":null,"workspace_id":null,"reason":"insufficient_scope","count":null,"timestamp":"2026-10-10T12:00:00+00:00"}
 ```
 
 The `output_blocked` event (reason `system_prompt_disclosure`, ADR 0003) records an answer replaced by the output policy; it carries no answer text, and the matching policy-block metric uses the same rule name.

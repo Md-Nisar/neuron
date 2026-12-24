@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import logging
 import sys
-from collections.abc import MutableMapping
+import uuid
+from collections.abc import Iterator, MutableMapping
+from contextlib import contextmanager
 from typing import Any
 
 import structlog
@@ -55,6 +57,25 @@ def bind_correlation_context(
         structlog.contextvars.bind_contextvars(thread_id=thread_id)
     if run_id is not None:
         structlog.contextvars.bind_contextvars(run_id=run_id)
+
+
+def bind_workspace(workspace_id: uuid.UUID | None) -> None:
+    """Name the company the active scope works in, once verified, in its logs and audit events."""
+    structlog.contextvars.unbind_contextvars("workspace_id")
+    if workspace_id is not None:
+        structlog.contextvars.bind_contextvars(workspace_id=str(workspace_id))
+
+
+@contextmanager
+def across_workspaces() -> Iterator[None]:
+    """Name no company for work inside one company's job that covers every company."""
+    named = structlog.contextvars.get_contextvars().get("workspace_id")
+    structlog.contextvars.unbind_contextvars("workspace_id")
+    try:
+        yield
+    finally:
+        if named is not None:
+            structlog.contextvars.bind_contextvars(workspace_id=named)
 
 
 def correlation_context() -> dict[str, Any]:

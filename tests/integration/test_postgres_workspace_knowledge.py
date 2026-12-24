@@ -9,23 +9,31 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 import psycopg
 import pytest
+import structlog
+import structlog.testing
 import test_postgres_knowledge_purge as purge
 import test_postgres_knowledge_reconcile as reconcile
 import test_postgres_knowledge_reindex as reindex
+from pydantic import SecretStr
 from test_postgres_knowledge_api import _document, _requests, _send, api  # noqa: F401
+from test_postgres_knowledge_ingest import _document as _queued
 from test_postgres_knowledge_ingest import setup  # noqa: F401
+from test_postgres_knowledge_profiles import _new_profile, _Other
 from test_postgres_knowledge_search_api import _ids, _runtime, _seed
 from test_postgres_knowledge_tables import _superuser, worker  # noqa: F401
 from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
 from tests.conftest import ACME, GLOBEX, JwtApi, bearer, enable_workspaces, workspace_person
 
 from neuron_agent.api import main as api_main
+from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import KnowledgeBaseNotFoundError
 from neuron_agent.knowledge import tools as knowledge_tools
+from neuron_agent.knowledge import worker as neuron_worker
 from neuron_agent.knowledge.ingest import Ingestor
 from neuron_agent.schemas.knowledge import KnowledgeGrant
 from neuron_agent.security.auth import member_key, principal_owner_key
@@ -348,3 +356,55 @@ async def test_the_workers_jobs_do_the_same_for_a_companys_bases(
     await job(setup=company_setup, **values)
     places = "SELECT DISTINCT workspace_id FROM knowledge.bases"
     assert await _rows(company_setup[0].migrator_dsn, places) in ([(ACME,)], [])
+
+
+async def test_the_workers_job_logs_name_the_company(
+    company_setup: tuple[RoleDatabase, Ingestor],
+) -> None:
+    db, ingestor = company_setup
+    settings = Settings(env="test", postgres_worker_dsn=SecretStr("postgresql://w@h/d"))
+    tasks = neuron_worker.build_app(settings, ingestor).tasks
+    doc = await _queued(db, ingestor)
+    [(kb,)] = await _rows(db.migrator_dsn, "SELECT kb_id FROM knowledge.documents")
+    first_try = SimpleNamespace(job=SimpleNamespace(attempts=0))
+    merge = [structlog.contextvars.merge_contextvars]
+    with structlog.testing.capture_logs(processors=merge) as logs:
+        await tasks["ingest_document"].func(first_try, str(doc))
+        await tasks["reindex_kb"].func(first_try, str(kb))
+        await _superuser(db, "UPDATE knowledge.documents SET deleted_at = now()")
+        await tasks["purge_document"].func(str(doc))
+        await _superuser(db, "UPDATE knowledge.bases SET deleted_at = now()")
+        await tasks["purge_knowledge_base"].func(str(kb))
+        await tasks["purge_knowledge_base"].func(str(kb))  # gone: no company to name
+    assert [(line["event"], line.get("workspace_id")) for line in logs] == [
+        ("knowledge.ingest.ready", str(ACME)),
+        ("knowledge.reindex.base_done", str(ACME)),
+        ("knowledge.purge.done", str(ACME)),
+        ("knowledge.purge.done", str(ACME)),
+        ("knowledge.purge.done", None),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("locality", "platform_event"),
+    [("self_hosted", "knowledge_reindex_swapped"), ("hosted", "knowledge_reindex_failed")],
+)
+async def test_an_event_about_every_company_names_none(
+    company_setup: tuple[RoleDatabase, Ingestor], locality: str, platform_event: str
+) -> None:
+    # The last base's job also swaps, or fails, the re-index of the whole platform.
+    db, ingestor = company_setup
+    kb = await reindex._ready_base(db, ingestor)
+    await _new_profile(db)
+    settings = Settings(env="test", postgres_worker_dsn=SecretStr("postgresql://w@h/d"))
+    reindexer = reindex._reindexer(ingestor, _Other(1024), locality)
+    job = neuron_worker.build_app(settings, ingestor, reindexer).tasks["reindex_kb"].func
+    merge = [structlog.contextvars.merge_contextvars]
+    with structlog.testing.capture_logs(processors=merge) as logs:
+        await job(SimpleNamespace(job=SimpleNamespace(attempts=0)), str(kb))
+        structlog.get_logger().info("after")  # the job's own lines name its company again
+    named = {line["event"]: line.get("workspace_id") for line in logs}
+    assert named.pop("after") == str(ACME)
+    assert named.pop("knowledge.reindex.base_done", str(ACME)) == str(ACME)
+    assert platform_event in named
+    assert set(named.values()) == {None}

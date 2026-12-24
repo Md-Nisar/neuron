@@ -60,6 +60,8 @@ def audit(
         "resource_id": resource_id,
         "request_id": request_id or context.get("request_id"),
         "run_id": run_id or context.get("run_id"),
+        # The verified company (ADR 0023); None in the personal workspace.
+        "workspace_id": context.get("workspace_id"),
         "reason": reason,
         "count": count,
         # A knowledge grant's role and access level (RAG-09.03): set by the base's admin, not

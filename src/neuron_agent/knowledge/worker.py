@@ -37,7 +37,7 @@ from psycopg.rows import dict_row
 from neuron_agent.config.settings import Settings, get_settings
 from neuron_agent.knowledge.blobs import build_blob_store
 from neuron_agent.knowledge.docling_serve import DoclingServeParser
-from neuron_agent.knowledge.ingest import Ingestor, connector
+from neuron_agent.knowledge.ingest import Connect, Ingestor, connector
 from neuron_agent.knowledge.jobs import QUEUE, Task
 from neuron_agent.knowledge.parsing import (
     CsvParser,
@@ -57,7 +57,7 @@ from neuron_agent.knowledge.purge import Purger
 from neuron_agent.knowledge.reconcile import check_blobs, reconcile, sweep_blobs
 from neuron_agent.knowledge.reindex import Reindexer, ReindexRefusedError
 from neuron_agent.observability import metrics
-from neuron_agent.observability.logging import configure_logging
+from neuron_agent.observability.logging import bind_workspace, configure_logging
 from neuron_agent.observability.telemetry import configure_telemetry
 from neuron_agent.persistence.dsn_redaction import install_dsn_redaction
 from neuron_agent.persistence.roles import AppRoleError, role_problems
@@ -71,6 +71,10 @@ from neuron_agent.persistence.startup_checks import (
 _INVALID_ARGUMENT = "knowledge.job.invalid_argument"
 
 log = structlog.get_logger(__name__)
+_WORKSPACE_OF = (
+    "SELECT workspace_id FROM knowledge.bases WHERE kb_id = %(id)s"
+    " OR kb_id = (SELECT kb_id FROM knowledge.documents WHERE doc_id = %(id)s)"
+)
 
 # A job released by a drain or a failure runs again; jobs are idempotent (ADR 0014 K4).
 MAX_ATTEMPTS = 5
@@ -166,6 +170,7 @@ def build_app(
             return
         last_attempt = context.job.attempts + 1 >= MAX_ATTEMPTS
         try:
+            await _name_workspace(ingestor.connect, parsed)
             await ingestor.ingest(parsed, last_attempt=last_attempt)
         except Exception as exc:
             if last_attempt:  # an unexpected error: the document must not stay `parsing`
@@ -178,10 +183,10 @@ def build_app(
     purger = Purger(connect=ingestor.connect, blobs=ingestor.blobs)
 
     async def purge_document(doc_id: str) -> None:
-        await _purge(purger.purge_document, doc_id)
+        await _purge(ingestor.connect, purger.purge_document, doc_id)
 
     async def purge_knowledge_base(kb_id: str) -> None:
-        await _purge(purger.purge_base, kb_id)
+        await _purge(ingestor.connect, purger.purge_base, kb_id)
 
     app = procrastinate.App(
         connector=procrastinate.PsycopgConnector(
@@ -215,6 +220,7 @@ def build_app(
             log.warning(_INVALID_ARGUMENT)
             return
         try:
+            await _name_workspace(ingestor.connect, parsed)
             done = await reindexer.reindex_base(parsed)
         except ReindexRefusedError as exc:
             await reindexer.fail(exc.code)  # retrying cannot fix it
@@ -278,7 +284,23 @@ def build_app(
     return app
 
 
-async def _purge(purge: Callable[[uuid.UUID], Awaitable[int]], value: str) -> None:
+async def _name_workspace(connect: Connect, item: uuid.UUID) -> None:
+    """Name the company of a job's document or base in the job's log lines (ADR 0023).
+
+    Only for the logs, so a failure here never fails the job or uses up one of its attempts.
+    """
+    row = None
+    try:
+        async with await connect() as conn:
+            row = await (await conn.execute(_WORKSPACE_OF, {"id": item})).fetchone()
+    except Exception as exc:
+        log.warning("knowledge.job.workspace_unknown", id=str(item), error=type(exc).__name__)
+    bind_workspace(row["workspace_id"] if row is not None else None)
+
+
+async def _purge(
+    connect: Connect, purge: Callable[[uuid.UUID], Awaitable[int]], value: str
+) -> None:
     """Run a purge on the id a job carries; a failure is raised for the queue to retry."""
     try:
         parsed = uuid.UUID(value)
@@ -286,6 +308,7 @@ async def _purge(purge: Callable[[uuid.UUID], Awaitable[int]], value: str) -> No
         log.warning(_INVALID_ARGUMENT)  # retrying cannot fix it
         return
     try:
+        await _name_workspace(connect, parsed)
         removed = await purge(parsed)
     except Exception as exc:
         log.warning("knowledge.purge.failed", id=str(parsed), error=type(exc).__name__)
