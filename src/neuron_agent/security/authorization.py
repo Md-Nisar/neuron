@@ -31,6 +31,7 @@ DEV_PERMISSIONS = frozenset(
         "knowledge:write",
         "knowledge:admin",
         "workspaces:read",
+        "workspaces:manage",
         "tools:list_knowledge_bases",
         "tools:search_knowledge",
         "tools:get_document_excerpt",

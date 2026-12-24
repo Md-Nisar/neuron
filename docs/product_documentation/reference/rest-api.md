@@ -499,7 +499,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 
 ## 9. Company Workspaces
 
-Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
+Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). Both routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
 
 ### 9.1 List Members
 `GET /v1/workspace/members`  
@@ -507,3 +507,11 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 - **Access Required:** Company `owner` or `admin`.  
 - **Response (`200 OK`):** `members`, each with `member_id`, `display_name`, `role` (`owner`, `admin` or `member`), `joined_at` and `you`.  
 - **Errors:** `400 workspace_required` without the header; `403 workspace_role_insufficient`; `404 workspace_not_found`.
+
+### 9.2 Change a Member's Role
+`PATCH /v1/workspace/members/{member_id}`  
+- **Scope Required:** `workspaces:manage`  
+- **Access Required:** Company `owner`, or `admin` for people who are not owners. Nobody can give a role above their own.  
+- **Request Body:** `{"role": "admin"}`  
+- **Response:** `204 No Content`. It counts from the person's next request. Emits `workspace_member_role_changed`.  
+- **Errors:** as above, and `404 workspace_member_not_found`; `409 workspace_last_owner` when the company would have no owner.

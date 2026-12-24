@@ -71,6 +71,7 @@ def test_every_route_has_an_attack() -> None:
     # `test_postgres_workspace_members.py` attacks these with another company's member.
     attacked |= {
         ("GET", "/v1/workspace/members"),
+        ("PATCH", "/v1/workspace/members/{member_id}"),
     }
     assert attacked == declared
 

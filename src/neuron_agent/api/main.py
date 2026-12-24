@@ -117,7 +117,7 @@ from neuron_agent.schemas.knowledge import (
     WebPageAdd,
     document_title,
 )
-from neuron_agent.schemas.workspaces import WorkspaceMembersResponse
+from neuron_agent.schemas.workspaces import WorkspaceMembersResponse, WorkspaceMemberUpdate
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
     Principal,
@@ -1318,6 +1318,20 @@ async def list_workspace_members(
         return WorkspaceMembersResponse(members=await workspaces.members(_workspace(principal)))
     except AppError as exc:
         raise _http_error("workspace_members_list_failed", exc) from exc
+
+
+@app.patch("/v1/workspace/members/{member_id}", status_code=204)
+async def change_workspace_member_role(
+    member_id: uuid.UUID,
+    body: WorkspaceMemberUpdate,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    """Change a member's role; nobody grants a role above their own, and an owner always stays."""
+    try:
+        await workspaces.set_role(_workspace(principal), member_id, body.role)
+    except AppError as exc:
+        raise _http_error("workspace_member_role_failed", exc) from exc
+    return Response(status_code=204)
 
 
 _IdempotencyKey = Header(
