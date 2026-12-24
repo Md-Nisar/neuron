@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +23,8 @@ function setup(
     gone: false,
     wait: null as Promise<Response> | null,
     left: 0,
+    joins: [] as unknown[],
+    join: jsonResponse(200, { workspace_id: ACME, name: "Acme", role: "member" }),
     lastOwner: false,
   };
   const stream = controlledStream();
@@ -37,6 +39,10 @@ function setup(
           ? jsonResponse(403, { detail: "insufficient_scope" })
           : jsonResponse(200, { workspaces }),
       );
+    }
+    if (url.pathname === "/v1/workspace/invitations/accept") {
+      state.joins.push(JSON.parse(init?.body as string));
+      return Promise.resolve(state.join);
     }
     if (workspace !== null && state.wait !== null) return state.wait;
     if (workspace !== null && state.gone)
@@ -79,6 +85,7 @@ function deferred() {
 const switcher = () => screen.findByRole("combobox", { name: "Workspace" });
 
 afterEach(() => {
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
 
@@ -236,5 +243,59 @@ describe("switching workspace", () => {
     await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
     expect(await screen.findByText(/A company needs at least one owner/)).toBeInTheDocument();
     expect(await switcher()).toHaveValue(ACME);
+  });
+
+  it("joins with a link only after the person confirms, then goes there", async () => {
+    window.history.replaceState(null, "", "/#join=abc-DEF_123");
+    const { view, seen, state, user } = setup([]);
+    const dialog = await screen.findByRole("dialog", { name: "Join a company" });
+    expect(await accessibilityViolations(view.baseElement)).toEqual([]);
+    expect(state.joins).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Join" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Use 1 to 100");
+    expect(state.joins).toEqual([]);
+
+    await user.type(within(dialog).getByLabelText(/Your name/), " Mia ");
+    await user.click(within(dialog).getByRole("button", { name: "Join" }));
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    expect(state.joins).toEqual([{ token: "abc-DEF_123", display_name: "Mia" }]);
+    expect(await switcher()).toHaveValue(ACME);
+    expect(window.location.hash).toBe("");
+    // The token is in the body only.
+    expect(seen.some((call) => call.path.includes("abc-DEF_123"))).toBe(false);
+  });
+
+  it.each([
+    [404, "workspace_invitation_not_found", /no longer works/],
+    [409, "workspace_already_member", /already in this company/],
+    [422, "invalid", /Use 1 to 100/],
+  ])("says why a link was refused (%i), and stays put", async (status, detail, text) => {
+    window.history.replaceState(null, "", "/#join=abc");
+    const { state, user } = setup([]);
+    state.join = jsonResponse(status, { detail });
+    await user.type(await screen.findByLabelText(/Your name/), "Mia");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.location.hash).toBe("");
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+  });
+
+  it("notices a link opened while the app is on screen, and ignores other fragments", async () => {
+    setup([]);
+    await screen.findByText("holiday plans");
+    for (const hash of ["#other", "#join=", "#join=<b>"]) {
+      act(() => {
+        window.location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
+    act(() => {
+      window.location.hash = "#join=abc";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(screen.getByRole("dialog", { name: "Join a company" })).toBeInTheDocument();
   });
 });

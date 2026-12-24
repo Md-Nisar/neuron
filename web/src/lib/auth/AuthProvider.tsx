@@ -30,7 +30,9 @@ export function useAuth(): UseAuth {
   return {
     ...snapshot,
     signIn: () => {
-      void session.signIn(window.location.pathname + window.location.search);
+      // The fragment too: it may be an invitation link.
+      const { pathname, search, hash } = window.location;
+      void session.signIn(pathname + search + hash);
     },
     signOut: () => {
       void session.signOut();
