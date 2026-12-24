@@ -292,18 +292,23 @@ def _guard_chart(
         return citation
     spec = citation.chart.get("chart_spec", {})
     shown = [spec.get(key) for key in ("title", "subtitle", "label", "source")]
-    if not any(leaks_system_prompt(" ".join(_strings(v))) for v in (shown, citation.chart)):
+    # With and without the keys, some of which the model names freely: either could split a quote.
+    texts = (_strings(shown), _strings(citation.chart), _strings(citation.chart, keys=True))
+    if not any(leaks_system_prompt(" ".join(text)) for text in texts):
         return citation
     _record_block(state, authorization, charts=1)
     return citation.model_copy(update={"chart": None})
 
 
-def _strings(value: Any) -> list[str]:
-    """Every text value in a JSON value, in order."""
+def _strings(value: Any, *, keys: bool = False) -> list[str]:
+    """Every text value in a JSON value, in order; with `keys`, each object key before its value."""
     if isinstance(value, str):
         return [value]
-    items = value.values() if isinstance(value, dict) else value
-    return [s for v in items for s in _strings(v)] if isinstance(value, dict | list) else []
+    if isinstance(value, dict):
+        return [
+            s for k, v in value.items() for s in [*([k] if keys else []), *_strings(v, keys=keys)]
+        ]
+    return [s for v in value for s in _strings(v, keys=keys)] if isinstance(value, list) else []
 
 
 def _record_block(
