@@ -58,6 +58,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphBubbleUp, GraphRecursionError
 from langgraph.types import Command
 from opentelemetry.trace import Span, SpanKind
+from pydantic import ValidationError
 
 from neuron_agent.config.settings import SUPPORTED_PROVIDERS, Settings
 from neuron_agent.errors.base import (
@@ -584,6 +585,39 @@ class _AnswerAfterToolsMiddleware(AgentMiddleware[Any, Any]):
         return ModelResponse(result=[message.model_copy(update={"tool_calls": calls})])
 
 
+def several_answers_middleware() -> AgentMiddleware:
+    """Take the first `AgentAnswer` of a reply that holds several.
+
+    With `tool_choice` "any" a provider can repeat a call until the output limit: from
+    2026-12-22 `nemotron-3-ultra-550b-a55b` sent 31 answers in one reply (#850).
+    `create_agent` refuses them all, one error each, which used up every retry at once.
+    Repeated calls of other tools are left to those tools' own limits.
+    """
+    return _SeveralAnswersMiddleware()
+
+
+class _SeveralAnswersMiddleware(AgentMiddleware[Any, Any]):
+    async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        response = await handler(request)
+        message = response.result[0]
+        answers = [c for c in message.tool_calls if c["name"] == _STRUCTURED_OUTPUT_TOOL]
+        if len(answers) < 2:
+            return response
+        logger.warning("extra_answers_dropped", dropped=len(answers) - 1)
+        first = answers[0]
+        calls = [c for c in message.tool_calls if c is first or c not in answers]
+        try:
+            answer = AgentAnswer.model_validate(first["args"])
+        except ValidationError:
+            answer = None  # refused as usual: the model is asked again
+        # `create_agent` has already answered each `AgentAnswer`: keep the reply to the first.
+        replies = [m for m in response.result[1:] if m.tool_call_id == first["id"]]
+        return ModelResponse(
+            result=[message.model_copy(update={"tool_calls": calls}), *replies],
+            structured_response=answer,
+        )
+
+
 def final_answer_middleware(max_model_calls: int) -> AgentMiddleware:
     """Offer the model no tools on the run's last allowed model call, so that call answers.
 
@@ -1056,6 +1090,8 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         *([approval] if approval else []),
         tool_failure_isolation_middleware(),
         tool_timeout_middleware(settings.tool_timeout_seconds, _data_tool_bounds(settings)),
+        # Inside everything that reads the reply's answer.
+        several_answers_middleware(),
         # Directly outside the provider retries: a model is retried, then the next is tried.
         *([fallback] if fallback else []),
         _throttled(provider_retry_middleware(settings), settings),
