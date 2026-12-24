@@ -84,6 +84,7 @@ async def test_a_pinned_tool_is_registered_with_a_prefix_and_its_own_scope(units
     assert spec.name == "mcp_units_convert_units"
     assert spec.scope == "tools:mcp.units.convert_units"
     assert (spec.source, spec.risk) == ("mcp", "read")
+    assert not spec.in_workspaces  # company workspaces refuse it (ADR 0023)
     assert "Convert a number between units" in spec.tool.description
     assert spec.tool.metadata is None  # annotations and _meta are not carried over
 

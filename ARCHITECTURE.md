@@ -294,7 +294,7 @@ The Knowledge Engine's capacity model (unit costs, three reference sizes, how ea
 
 Designed in [ADR 0009](docs/decisions/0009-extensible-agent-platform.md). The request flow is unchanged; what changed is what the agent harness is built from:
 
-- **Tool registry** (`tools/registry.py`): one `ToolSpec` per tool (scope, risk `read` or `mutating`, source `builtin` or `mcp`, optional `approval_when`). Authorization, the model-visible tool list and approval gating all read it.
+- **Tool registry** (`tools/registry.py`): one `ToolSpec` per tool (scope, risk `read` or `mutating`, source `builtin` or `mcp`, optional `approval_when`, and `in_workspaces` for a tool that works in a company workspace; others are refused there, ADR 0023). Authorization, the model-visible tool list and approval gating all read it.
 - **MCP tools** (`tools/mcp/`): pinned, text-only tools from operator-configured servers over Streamable HTTP, read once at start-up. With `"auth": "user"` a call carries a token exchanged for the caller at that server only (`agents/mcp_access.py`, `security/token_exchange.py`, ADR 0022).
 - **Approvals**: `HumanInTheLoopMiddleware` pauses a run before a `mutating` tool; the service stores the LangGraph interrupt ID as the approval ID and `POST /v1/threads/{id}/approvals/{approval_id}` resumes it from the thread checkpoint (needs a persistent checkpointer); `GET /v1/threads/{id}/approval` re-reads the pending interrupt for a reloaded client.
 - **Memory** (`memory/`): per-user notes in a LangGraph `Store` (in-memory, or `AsyncPostgresStore` on the shared pool) behind `recall`, `remember` and `forget` tools and `/v1/me/memories` routes.

@@ -575,7 +575,13 @@ def knowledge_specs(
         return text, {cite_id: cited}
 
     return [
-        ToolSpec(_fixed_errors(t), KNOWLEDGE_TOOL_SCOPES[t.name], "read", taints_run=True)
+        ToolSpec(
+            _fixed_errors(t),
+            KNOWLEDGE_TOOL_SCOPES[t.name],
+            "read",
+            taints_run=True,
+            in_workspaces=True,
+        )
         for t in (
             list_knowledge_bases,
             search_knowledge,

@@ -84,7 +84,7 @@ from neuron_agent.schemas.agent import AgentAnswer
 from neuron_agent.security.authorization import AuthorizationContext, require_permission
 from neuron_agent.security.input_policy import audit_tool_name
 from neuron_agent.tools.data_gateway import DATA_TOOL_SCOPES
-from neuron_agent.tools.registry import ToolRegistry, builtin_registry
+from neuron_agent.tools.registry import ToolRegistry, ToolSpec, builtin_registry
 
 if TYPE_CHECKING:
     from langchain_anthropic import ChatAnthropic
@@ -257,7 +257,7 @@ class _ToolAuthorizationMiddleware(AgentMiddleware[Any, Any]):
         permissions = (
             context.permissions if isinstance(context, AuthorizationContext) else frozenset()
         )
-        allowed = set(self._registry.visible_to(permissions))
+        allowed = set(self._registry.visible_to(permissions, in_workspace=_in_workspace(context)))
         visible = [tool for tool in request.tools if tool.name in allowed]
         response = await handler(request.override(tools=visible))
         if isinstance(context, AuthorizationContext) and context.usage is not None:
@@ -312,6 +312,19 @@ class _ToolAuthorizationMiddleware(AgentMiddleware[Any, Any]):
                 reason="unknown_tool",
             )
             return _denied_tool_call(request, tool_name)
+        if spec is not None and not spec.in_workspaces and _in_workspace(context):
+            metrics.record_policy_block("workspace_unsupported")
+            audit(
+                "authorization_denied",
+                outcome="denied",
+                actor=context.actor,
+                issuer_id=context.issuer_id,
+                action=permission or "none",
+                resource_type="tool",
+                resource_id=audit_name,
+                reason="workspace_unsupported",
+            )
+            return _denied_tool_call(request, tool_name)
         if (
             spec is not None
             and not self._registry.can_pause
@@ -332,6 +345,11 @@ class _ToolAuthorizationMiddleware(AgentMiddleware[Any, Any]):
             )
             return _denied_tool_call(request, tool_name)
         return await handler(request)
+
+
+def _in_workspace(context: Any) -> bool:
+    """Whether the run works in a company rather than the personal workspace (ADR 0023)."""
+    return isinstance(context, AuthorizationContext) and context.workspace is not None
 
 
 def _denied_tool_call(request: Any, tool_name: str) -> ToolMessage:
@@ -1024,6 +1042,19 @@ def _run_is_tainted(state: Any, tainting: frozenset[str]) -> bool:
     return is_tainted(state.get("messages", []) if isinstance(state, dict) else [], tainting)
 
 
+def _unless_unsupported(
+    spec: ToolSpec, when: Callable[[Any], bool] | None
+) -> Callable[[Any], bool]:
+    """`when`, but never ask about a call that a company workspace refuses anyway."""
+
+    def ask(request: Any) -> bool:
+        if not spec.in_workspaces and _in_workspace(request.runtime.context):
+            return False
+        return when is None or when(request)
+
+    return ask
+
+
 def approval_middleware(registry: ToolRegistry) -> AgentMiddleware | None:
     """Pause the run for a human decision before any `mutating` tool runs (ADR 0009 decision 6).
 
@@ -1034,12 +1065,11 @@ def approval_middleware(registry: ToolRegistry) -> AgentMiddleware | None:
     """
     gated: dict[str, InterruptOnConfig] = {}
     for spec in registry.mutating():
-        config = InterruptOnConfig(
-            allowed_decisions=["approve", "reject"], description=_APPROVAL_PROMPT
+        gated[spec.name] = InterruptOnConfig(
+            allowed_decisions=["approve", "reject"],
+            description=_APPROVAL_PROMPT,
+            when=_unless_unsupported(spec, spec.approval_when),
         )
-        if spec.approval_when is not None:
-            config["when"] = spec.approval_when
-        gated[spec.name] = config
     if registry.can_pause:
         # The lethal trifecta: after untrusted or private data entered the run, a read tool's
         # arguments can carry it out. Injected text must not be able to do that unseen.
@@ -1048,7 +1078,9 @@ def approval_middleware(registry: ToolRegistry) -> AgentMiddleware | None:
             gated[spec.name] = InterruptOnConfig(
                 allowed_decisions=["approve", "reject"],
                 description=_TAINTED_APPROVAL_PROMPT,
-                when=lambda request: _run_is_tainted(request.state, tainting),
+                when=_unless_unsupported(
+                    spec, lambda request: _run_is_tainted(request.state, tainting)
+                ),
             )
     if not gated:
         return None

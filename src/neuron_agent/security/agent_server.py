@@ -17,8 +17,10 @@ from neuron_agent.security.auth import (
     principal_owner_key,
 )
 from neuron_agent.security.authorization import DEV_PERMISSIONS
+from neuron_agent.security.workspaces import WORKSPACE_HEADER
 
 _AGENT_INVOKE = "agent:invoke"
+_WORKSPACE_HEADER = WORKSPACE_HEADER.lower().encode()
 
 settings = get_settings()
 token_verifier = get_shared_token_verifier(settings)
@@ -60,8 +62,13 @@ def _owner_filter(ctx: Auth.types.AuthContext, permission: str) -> dict[str, str
 
 
 @auth.authenticate
-async def authenticate(authorization: str | None = None) -> Auth.types.MinimalUserDict:
+async def authenticate(
+    authorization: str | None = None, headers: dict[bytes, bytes] | None = None
+) -> Auth.types.MinimalUserDict:
     """Verify bearer credentials and expose only the opaque owner identity."""
+    if any(name.lower() == _WORKSPACE_HEADER for name in headers or ()):
+        # Agent Server has no company workspaces (ADR 0023): refuse, never work personally instead.
+        raise _http_error(403, "Company workspaces are not supported here")
     if settings.auth_mode == "none" and settings.env == "development":
         return {
             "identity": "studio:development",

@@ -113,14 +113,23 @@ def memory_specs(
         return "Forgotten."
 
     return [
-        ToolSpec(_report_errors(recall), MEMORY_TOOL_SCOPES["recall"], "read", taints_run=True),
+        ToolSpec(
+            _report_errors(recall),
+            MEMORY_TOOL_SCOPES["recall"],
+            "read",
+            taints_run=True,
+            in_workspaces=True,
+        ),
         ToolSpec(
             _report_errors(remember),
             MEMORY_TOOL_SCOPES["remember"],
             "mutating",
             approval_when=_is_users_own_words,
+            in_workspaces=True,
         ),
-        ToolSpec(_report_errors(forget), MEMORY_TOOL_SCOPES["forget"], "mutating"),
+        ToolSpec(
+            _report_errors(forget), MEMORY_TOOL_SCOPES["forget"], "mutating", in_workspaces=True
+        ),
     ]
 
 
