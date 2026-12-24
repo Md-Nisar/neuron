@@ -1482,6 +1482,13 @@ questions gained 7.5 points (90 correct against 75, p = 0.008), short of the 10 
 (`docs/releases/eval-06/dg-02.27-retest-record.md`). The mark allowed no third test, so this is
 closed.
 
+**DG-02.28, 2026-12-24: measured, pass mark not met; the owner's decision is open.** Acme's model
+lists its 54 sub-product and 78 issue names (`stored_values`, now at most 100 per field). On
+EVAL-07's 110 new questions, on Nemotron 3.5 Super, the 60 that need such a name went from 0 to 41
+right, but wrong answers went from 3 to 4 and the mark allowed no more
+(`docs/releases/eval-07/dg-02.28-record.md`). Two causes found: a near-identical issue name of
+another product, and SQL that uses a term's name where its column is named differently.
+
 **Epic #784 (DG-E02b, combined answers that work): Done (2026-12-13).** Every story is merged:
 #781, #782 and #783, and the follow-ups DG-02.10 to DG-02.18. On held-out sets the combined
 answers went from 1 of 12 (DG-02.06) to 11 of 12 (DG-02.18, p = 0.027 against `main`). Its
