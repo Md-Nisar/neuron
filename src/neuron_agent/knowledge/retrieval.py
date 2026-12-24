@@ -36,7 +36,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import AppError, KnowledgeDisabledError, PersistenceError
-from neuron_agent.knowledge.authorization import KnowledgeAuthorization
+from neuron_agent.knowledge.authorization import KnowledgeAuthorization, enter_workspace
 from neuron_agent.knowledge.providers import (
     EmbeddingError,
     EmbeddingProvider,
@@ -223,7 +223,7 @@ class Retriever:
             await close()
 
     @asynccontextmanager
-    async def _transaction(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
+    async def _transaction(self, owner_key: str) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
         if not self._settings.knowledge_enabled:
             raise KnowledgeDisabledError("knowledge is not enabled")
         pool = self._pool()
@@ -231,6 +231,8 @@ class Retriever:
             raise PersistenceError("knowledge needs the Postgres pool")
         try:
             async with pool.connection() as conn, conn.transaction():
+                if self._settings.workspaces_enabled:
+                    await enter_workspace(conn, owner_key)
                 yield conn
         except psycopg.Error as exc:
             log.warning("knowledge_search_failed", error_type=type(exc).__name__)
@@ -306,7 +308,7 @@ class Retriever:
             # The query is embedded before the search transaction, so no connection is held
             # during the provider call; the bases are read again inside it, and only those still
             # on the profile the query was embedded for are searched by meaning.
-            async with self._transaction() as conn:
+            async with self._transaction(owner_key) as conn:
                 bases = await self._bases(conn, owner_key, roles, kb_ids)
             profile_id, model = self._model(bases)
             if model is not None and self._dense_bases(bases, profile_id, model):
@@ -336,7 +338,7 @@ class Retriever:
                     metrics.record_knowledge_search_degraded("dense_skipped", exc.code)
                 else:
                     vector = "[" + ",".join(repr(float(value)) for value in values) + "]"
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             bases = await self._bases(conn, owner_key, roles, kb_ids)
             await conn.execute(_SCOPE, (",".join(str(row["kb_id"]) for row in bases),))
             rankings: list[list[uuid.UUID]] = []
