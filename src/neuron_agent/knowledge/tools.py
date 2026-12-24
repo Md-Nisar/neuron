@@ -18,6 +18,7 @@ one read-only SQLite query on it (`table_engine`), in a thread, a few at a time 
 from __future__ import annotations
 
 import functools
+import json
 import re
 import secrets
 import uuid
@@ -182,13 +183,31 @@ def _repeated(
     return False
 
 
+# Characters a reader does not see: controls, zero-width and bidi marks, line separators, lone
+# surrogates, blank fillers, variation selectors and tags. Text could hide instructions in them.
+_HIDDEN = re.compile(
+    r"[\x7f-\x9f\xad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u115f\u1160"
+    r"\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ud800-\udfff"
+    r"\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\U000110bd\U000110cd\U00013430-\U0001345f"
+    r"\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+)
+
+
+def _frame(payload: Any) -> str:
+    """The payload framed as the user's knowledge, other scripts as they are: escaped, a Hindi or
+    Japanese passage costs five to eleven times the tokens and fills the cap. Hidden characters
+    stay escaped, so the model sees them as text."""
+    text = frame(_PREAMBLE, "knowledge", payload, ensure_ascii=False)
+    return _HIDDEN.sub(lambda match: json.dumps(match[0])[1:-1], text)
+
+
 def _capped(items: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
     """The framed block, within `MAX_CHARS`: later items are dropped first, then the text of
-    the one left is shortened via binary search so multibyte or escaped characters keep the
-    longest valid prefix."""
+    the one left is shortened via binary search so escaped characters keep the longest valid
+    prefix."""
     items = [dict(item) for item in items]
     while True:
-        text = frame(_PREAMBLE, "knowledge", items)
+        text = _frame(items)
         if len(text) <= MAX_CHARS:
             return text, items
         if len(items) > 1 or not items[0].get("text"):
@@ -199,7 +218,7 @@ def _capped(items: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
             while lo < hi:
                 mid = (lo + hi + 1) // 2
                 items[0]["text"] = raw[:mid]
-                if len(frame(_PREAMBLE, "knowledge", items)) <= MAX_CHARS:
+                if len(_frame(items)) <= MAX_CHARS:
                     lo = mid
                 else:
                     hi = mid - 1
@@ -265,7 +284,7 @@ def _tables_text(items: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]
     """The framed tables within `MAX_TABLE_CHARS`: later tables go first, then the last one's
     sample rows, then its last columns, counted in `more_columns`."""
     items = [dict(item) for item in items]
-    while (text := frame(_PREAMBLE, "knowledge", items)) and len(text) > MAX_TABLE_CHARS:
+    while (text := _frame(items)) and len(text) > MAX_TABLE_CHARS:
         if len(items) > 1:
             items.pop()
         elif items[0].get("sample"):
@@ -285,7 +304,7 @@ def _rows_text(
     and whether any were cut."""
     while True:
         result = {"cite_id": cite_id, "columns": columns, "rows": rows, "truncated": truncated}
-        text = frame(_PREAMBLE, "knowledge", result)
+        text = _frame(result)
         if len(text) <= MAX_TABLE_CHARS or not rows:
             return text, rows, truncated
         rows, truncated = rows[:-1], True
@@ -415,7 +434,7 @@ def knowledge_specs(
         except AppError:  # an embedding failure too
             raise ToolException(_UNAVAILABLE) from None
         if result.status == "no_relevant_results":
-            return frame(_PREAMBLE, "knowledge", _NO_RESULTS), {}
+            return _frame(_NO_RESULTS), {}
         return _minted(
             [
                 (_ref(p.doc_id, p, p.title, _source(p)), _shown(p, title=p.title))

@@ -894,6 +894,16 @@ CREATE POLICY workspace_scope ON knowledge.bases
 """,
         feature="knowledge",
     ),
+    Migration(
+        version=42,
+        name="embeddings_storage_plain",
+        # pgvector stores a `halfvec` over about 2 kB out of line, so the exact scan read every
+        # 1,024-dimension vector through the TOAST index. In line, that scan takes about half the
+        # time at 10,000 chunks. The largest dimension the settings allow (4,000) still fits a
+        # page. Instant: rows already stored move when the table is next rewritten (OPERATIONS.md).
+        sql="ALTER TABLE knowledge.embeddings ALTER COLUMN embedding SET STORAGE PLAIN",
+        feature="knowledge",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"

@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import time
+import unicodedata
 import uuid
 from collections.abc import AsyncIterator, Callable, Collection, Iterator, Sequence
 from contextlib import asynccontextmanager, contextmanager
@@ -55,6 +56,8 @@ CANDIDATES = 80
 MAX_K = 50
 MAX_QUERY_CHARS = 2_000
 RRF_K = 60
+# The most words full text looks for when any of them is enough: each adds rows to rank.
+_ANY_WORDS_MAX = 32
 # A reranker reorders this many fused candidates, then the best `k` are kept (RAG-09.01).
 RERANK_CANDIDATES = 40
 # A reranker that keeps failing or timing out costs every search its full timeout for nothing.
@@ -176,6 +179,14 @@ def fuse(rankings: Sequence[Sequence[uuid.UUID]], k: int = RRF_K) -> list[tuple[
         for rank, item in enumerate(ranking, start=1):
             scores[item] = scores.get(item, 0.0) + 1.0 / (k + rank)
     return sorted(scores.items(), key=lambda pair: (-pair[1], str(pair[0])))
+
+
+def _any_word(query: str) -> str:
+    """The query as a web search for passages that hold any of its words, not all of them."""
+    # Letters, digits and marks: `\w` leaves out the vowel signs inside Hindi and Tamil words.
+    spaced = "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in query.lower())
+    words = dict.fromkeys(word for word in spaced.split() if word != "or")
+    return " or ".join(list(words)[:_ANY_WORDS_MAX])
 
 
 def _rerank_skipped(code: str) -> None:
@@ -345,8 +356,11 @@ class Retriever:
             path: Literal["exact", "hnsw", "none"] = "none"
             # Full text first: the HNSW path's planner settings would price out its GIN scan.
             if mode != "dense":
+                # Few passages hold every word of a question, so full text standing in for the
+                # dense path also takes those that hold some. Fused with it, they lower recall.
+                alone = mode == "hybrid" and vector is None
                 with _stage("fts"):
-                    rankings.extend(await self._fts(conn, bases, query))
+                    rankings.extend(await self._fts(conn, bases, query, any_word=alone))
             if (
                 vector is not None
                 and model is not None
@@ -518,19 +532,25 @@ class Retriever:
         conn: psycopg.AsyncConnection[Any],
         bases: Sequence[dict[str, Any]],
         query: str,
+        *,
+        any_word: bool = False,
     ) -> list[list[uuid.UUID]]:
         """One combined FTS ranking across all base text-search configs, weighted by rank
-        so multi-language bases do not multiply RRF weight."""
+        so multi-language bases do not multiply RRF weight. With `any_word`, passages that hold
+        only some of the query's words follow those that hold them all."""
+        queries = [query, _any_word(query)] if any_word else [query]
         by_config: dict[str, list[uuid.UUID]] = {}
         for row in bases:
             by_config.setdefault(row["ts_config"], []).append(row["kb_id"])
         scores: dict[uuid.UUID, float] = {}
         for config, kbs in sorted(by_config.items()):
-            cursor = await conn.execute(
-                _FTS, {"kbs": kbs, "cfg": config, "q": query, "n": CANDIDATES}
-            )
-            for rank, row in enumerate(await cursor.fetchall(), 1):
-                cid = row["chunk_id"]
+            found: dict[uuid.UUID, None] = {}  # in order, each once
+            for q in queries:
+                cursor = await conn.execute(
+                    _FTS, {"kbs": kbs, "cfg": config, "q": q, "n": CANDIDATES}
+                )
+                found |= dict.fromkeys(row["chunk_id"] for row in await cursor.fetchall())
+            for rank, cid in enumerate(found, 1):
                 scores[cid] = max(scores.get(cid, 0.0), 1.0 / (RRF_K + rank))
         if not scores:
             return []
