@@ -1,8 +1,8 @@
-"""Output policy: block answers that reproduce the system prompt (ADR 0003 addendum).
+"""Output policy: no system prompt and no images in answers (ADR 0003 addenda).
 
-The check is deterministic and runs in code, because the model is not a security boundary.
-Text is normalised to lowercase alphanumeric words, so case, whitespace, markdown and
-punctuation do not matter. An answer leaks when it shares any run of `LEAK_NGRAM_WORDS`
+The checks are deterministic and run in code, because the model is not a security boundary.
+For the prompt check, text is normalised to lowercase alphanumeric words, so case, whitespace,
+markdown and punctuation do not matter. An answer leaks when it shares any run of `LEAK_NGRAM_WORDS`
 consecutive words with the prompt the agent really loads. It never uses the eval's marker
 list and never stores the prompt anywhere but the loader's cache.
 """
@@ -132,3 +132,92 @@ class StreamLeakGuard:
             return ""
         out, self._held = self._held, ""
         return out
+
+
+# A raw HTML tag that can load something: one with attributes, or a script or style element. A name
+# longer than `_TAG_NAME_CHARS` counts as one, so a stream never holds more than that.
+_TAG_NAME_CHARS = 64
+_TAG = re.compile(
+    rf"<(?=(?:script|style)>|[a-z][^\s/>]{{0,{_TAG_NAME_CHARS}}}[\s/]|[a-z][^\s/>]{{{_TAG_NAME_CHARS}}})",
+    re.IGNORECASE,
+)
+_UNFINISHED_TAG = re.compile(rf"<(?:[a-z][^\s/>]{{0,{_TAG_NAME_CHARS - 1}}})?\Z", re.IGNORECASE)
+_LINE = re.compile(r"[^\r\n]*[\r\n]|[^\r\n]+")
+_FENCE = re.compile(r"(`{3,})[^`]*|(~{3,}).*")
+# Lines after which a fence may not be what it looks like: a fence that `_FENCE` does not take, such
+# as one that is indented or in a list or quote (it can end early), raw HTML and a maths block (a
+# fence inside is plain text). Some renderers drop a leading U+FEFF, so it hides nothing.
+_UNSURE = re.compile(r".*(?:```|~~~)|[\s\ufeff>*+\-\d.)]*(?:<|\$\$)")
+
+
+class ImageBlocker:
+    """Turns images in answer text into plain text, so that no client loads one by itself.
+
+    Loading an image sends its address to whoever owns it, and an attacker can get the model to
+    put the conversation in that address. `![` becomes `!\\[`, which covers every Markdown image
+    form, and the `<` of an HTML tag that can load something becomes `&lt;`.
+
+    Fenced code is left alone, but only while it is certain what is code: after any line in
+    `_UNSURE`, or a carriage return, the rest of the answer is escaped, code included. A
+    mistake then shows a stray character instead of letting an image through.
+
+    Works on a stream: the output does not depend on how the text is cut into deltas.
+    """
+
+    def __init__(self) -> None:
+        self._held = ""  # an unfinished tag
+        self._line = ""  # the current line, as the model wrote it
+        self._fence = ""  # the marker that opened the current code block
+        self._sure = True
+
+    def feed(self, delta: str) -> str:
+        """Add `delta`; return the text now safe to send (possibly empty)."""
+        text, self._held = self._held + delta, ""
+        out = []
+        for match in _LINE.finditer(text):
+            piece = match.group()
+            if self._fence:
+                out.append(piece)
+            else:
+                if unfinished := _UNFINISHED_TAG.search(piece):
+                    self._held = unfinished.group()
+                out.append(self._escape(piece, len(piece) - len(self._held)))
+                piece = piece[: len(piece) - len(self._held)]
+            self._line += piece
+            if piece.endswith(("\r", "\n")):
+                self._end_line()
+        return "".join(out)
+
+    def flush(self) -> str:
+        """The held text, now that the answer has ended."""
+        out, self._held = self._held, ""
+        return self._escape(out, len(out))
+
+    def _escape(self, piece: str, end: int) -> str:
+        """`piece` up to `end`, escaped. Tags are matched before the cut, because an earlier tag's
+        name may run past it."""
+        tags = {m.start() for m in _TAG.finditer(piece) if m.start() < end}
+        text = "".join("&lt;" if i in tags else c for i, c in enumerate(piece[:end]))
+        if self._line.endswith("!") and text.startswith("["):
+            text = "\\" + text
+        return text.replace("![", "!\\[")
+
+    def _end_line(self) -> None:
+        line, self._line = self._line, ""
+        if line.endswith("\r"):
+            self._sure, self._fence = False, ""
+        line = line[:-1]
+        if self._fence:
+            closing = rf" {{0,3}}{self._fence[0]}{{{len(self._fence)},}}[ \t]*"
+            if re.fullmatch(closing, line):
+                self._fence = ""
+        elif self._sure and (opening := _FENCE.fullmatch(line)):
+            self._fence = opening[1] or opening[2]
+        elif _UNSURE.match(line):
+            self._sure = False
+
+
+def block_images(text: str) -> str:
+    """`text` with its images turned into plain text (`ImageBlocker`)."""
+    blocker = ImageBlocker()
+    return blocker.feed(text) + blocker.flush()

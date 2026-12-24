@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: images in answers are now turned into plain text, in `invoke`, `/stream` and thread history (ADR 0003 addendum). An attacker can get the model to put the conversation in an image's address, and an app that loads the image sends it to them; Neuron's web app never did. **If your client shows images from `answer`, it no longer can.** `![` arrives as `!\[`, and `<` before an HTML tag that can load something as `&lt;`, except in fenced code.
+
 A reply that holds several answers no longer ends the run: the first one counts. Since 22 December NVIDIA's `nemotron-3-ultra-550b-a55b` often repeats a call until the output limit, and the nightly eval fell from 215 of 219 trials passed to 103 (#850). Neuron counted each copy of the answer as a failed attempt, so one such reply used up every retry and the run ended as `structured_output_error`. Not yet measured with that model.
 
 Security: `orjson` is no longer installed. Four advisories (PYSEC-2026-4403 to 4406, one critical) affect every release up to 3.13.0 and its maintainer has not fixed them. The LangChain packages that used it now use `meteorjson`, Trail of Bits' patched fork, which they commit to maintain until 31 May 2027. Neuron reached the affected code through per-user memory in Postgres, LangSmith tracing (off by default) and Agent Server. `langgraph-checkpoint-postgres` 3.3.0 brings no schema change.

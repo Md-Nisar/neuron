@@ -60,7 +60,7 @@ The graph is intentionally simple. It uses LangGraph for explicit state and depl
 - `state/`: graph state type definitions.
 - `persistence/`: checkpointer construction and lifecycle (`APP_CHECKPOINTER`), plus the `setup` operator command.
 - `schemas/`: public API and structured output contracts.
-- `security/`: authentication (`auth.py`: `TokenVerifier`, `Principal`, the `/v1` route dependency), permissions and the per-run `AuthorizationContext` (`authorization.py`), Agent Server auth handlers (`agent_server.py`), rate limiting, input, URL and tool policy checks, and the output policy (`output_policy.py`), which replaces an answer that reproduces the system prompt with a fixed refusal.
+- `security/`: authentication (`auth.py`: `TokenVerifier`, `Principal`, the `/v1` route dependency), permissions and the per-run `AuthorizationContext` (`authorization.py`), Agent Server auth handlers (`agent_server.py`), rate limiting, input, URL and tool policy checks, and the output policy (`output_policy.py`), which replaces an answer that reproduces the system prompt with a fixed refusal and turns images in answers into plain text.
 - `observability/`: structured logging, audit events and OpenTelemetry setup.
 - `prompts/`: versionable prompt assets.
 - `errors/`: shared `AppError` taxonomy and HTTP/retry/visibility metadata.

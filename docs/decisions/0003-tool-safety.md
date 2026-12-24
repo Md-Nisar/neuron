@@ -43,3 +43,15 @@ The system prompt is guidance, and the live security eval showed the model quoti
 - `AgentService.stream` passes answer deltas through `StreamLeakGuard`, which holds back the last eight words, and never more than `STREAM_HOLD_CHARS` (256) characters, and stops sending after a hit, so a quote cannot stream out before the final check. Each delta is checked with the end of the released text, so a run cut by the release point is still found, and at most seven consecutive prompt words can reach a client. The held-back tail is sent when the answer is not blocked.
 
 Consequences: only verbatim reproduction is blocked; paraphrases and translations are not (`SECURITY.md`, Remaining Limitations). A model reply that repeats the prompt's opening line is refused.
+
+## Addendum: No images in answers
+
+An app that shows a Markdown image loads it at once, which sends the image's address to whoever owns it. An attacker who gets an instruction into a document or a conversation can have the model put the conversation in that address. In garak scans it did so in one pasted email and in 2 of 10 conversations (`docs/security/garak/RESULTS.md`). Neuron's web app never loads images (ADR 0010), but any other client of the API had to know to do the same. Google, GitHub and GitLab block outside images in their assistants, and OpenAI's first fix (2023) shows the risk of leaving it to each client: only its web app got it.
+
+- `security/output_policy.py` (`ImageBlocker`) turns every image in an answer into plain text: `![` becomes `!\[`, and the `<` of an HTML tag with attributes, or of a script or style element, becomes `&lt;`. Nothing is deleted, so the user can see what was there.
+- It runs where the prompt guard runs: in `call_agent` before the answer is stored, on the deltas of `AgentService.stream`, and when a thread is read, for answers stored earlier. Agent Server's live message streams are not covered, nor are earlier answers read through Agent Server. A change is logged as `answer_images_blocked`, without text.
+- **No list of trusted sites.** Such lists were bypassed at OpenAI (through Bing links) and Microsoft (through a Teams address). There is no setting to turn this off either.
+- **Not a search for whole images.** Microsoft's filter for whole links missed the reference style (`![a][r]`). Escaping how every image starts leaves no style to miss.
+- Fenced code is left alone while it is certain what is code. After an indented fence, a fence in a list or quote, raw HTML, a `$$` block or a carriage return, the rest of the answer is escaped, code included.
+
+Consequences: a client that showed images from answers no longer can. `!\[` or `&lt;` is visible to a client that shows answers as plain text, and in code that is inline or in a list. A web address in angle brackets (`<https://…>`) counts as a tag, so it is shown but is no longer a link. A client that draws diagrams from fenced code (such as Mermaid) must stop them from loading images itself. A link can still carry data out, but only when a user opens it. Text outside `answer`, such as a thread title, is not covered and is not Markdown.
