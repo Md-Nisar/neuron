@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Z.ai is a model provider (`zai:<model-id>`, with `ZAI_API_KEY`), and the default model is now `zai:glm-4.7-flash` (ADR 0009 amendment). **If you rely on the default with `OPENAI_API_KEY`, set `APP_DEFAULT_MODEL=openai:gpt-5.4-mini`.** Without it, staging and production refuse to start until `ZAI_API_KEY` is set, and development answers with the fake model. `render.yaml` sets it.
+
 Owners and admins of a company can list its members: `GET /v1/workspace/members`, with the new scope `workspaces:read` (ADR 0023, #914). Company workspaces stay off by default. Migration 44 gives each member a random public ID.
 
 Operators can create a company workspace: `python -m neuron_agent.persistence.cli workspace create` names it and its first owner (ADR 0023, #913). It needs `APP_WORKSPACES_ENABLED`, which stays off until the feature is released. Migration 43 stops the last owner of a company from leaving, being demoted or being deleted.

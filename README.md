@@ -82,13 +82,13 @@ docker compose up --build    # or: make up (detached; make down stops it)
 
 Open http://localhost:5173 and sign in as `alice` / `dev-only-alice` (`bob` / `dev-only-bob` can only read threads). The API is on http://127.0.0.1:8000 and Keycloak on http://localhost:8180 (`admin` / `admin-local-only`). Every port binds to loopback and every credential is a throwaway one, so this is for development only.
 
-With no key the stack uses the fake development model and fake embeddings, and makes no external call. For a real model, put `NVIDIA_API_KEY` (or `OPENAI_API_KEY`) and `APP_DEFAULT_MODEL` in `.env`; add `APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia` to embed documents with NVIDIA too. PDF and Office files need docling-serve, a 7.6 GB image that takes about 2.5 minutes to start: add `COMPOSE_PROFILES=pdf` and `APP_KNOWLEDGE_PARSER_URL=http://docling:5001` to `.env`. The top of `docker-compose.yml` lists every option. `docker compose down -v` deletes the data.
+With no key the stack uses the fake development model and fake embeddings, and makes no external call. For a real model, put `ZAI_API_KEY` in `.env` (or `NVIDIA_API_KEY` or `OPENAI_API_KEY`, with `APP_DEFAULT_MODEL`); add `APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia` to embed documents with NVIDIA too. PDF and Office files need docling-serve, a 7.6 GB image that takes about 2.5 minutes to start: add `COMPOSE_PROFILES=pdf` and `APP_KNOWLEDGE_PARSER_URL=http://docling:5001` to `.env`. The top of `docker-compose.yml` lists every option. `docker compose down -v` deletes the data.
 
 ## Prerequisites
 
 - Python 3.13
 - `uv` 0.11 or newer
-- Optional: `OPENAI_API_KEY`, or `NVIDIA_API_KEY` for free-tier development models, for live model calls
+- Optional: `ZAI_API_KEY` for the default model, or another provider's key (`OPENAI_API_KEY`, `NVIDIA_API_KEY`), for live model calls
 
 ## Setup
 
@@ -106,7 +106,7 @@ uv sync
 Copy-Item .env.example .env
 ```
 
-Set `OPENAI_API_KEY` in `.env` before live model execution. Without a key, development and test environments use a fake local chat model so health checks and deterministic tests still run.
+The default model is Z.ai's `zai:glm-4.7-flash`: set `ZAI_API_KEY` in `.env` before live model execution. Prompts, history and tool results are then sent to Z.ai (`https://api.z.ai/api/paas/v4`). For OpenAI, set `OPENAI_API_KEY` and `APP_DEFAULT_MODEL=openai:<model-id>`. Without a key, development and test environments use a fake local chat model so health checks and deterministic tests still run.
 
 For development you can use a model from NVIDIA's API catalog instead (`build.nvidia.com`, which offers OpenAI-compatible models on a free tier): set `NVIDIA_API_KEY` and `APP_DEFAULT_MODEL=nvidia:<model-id>`, such as one of the checked models in `EVALUATION.md` ("Development models"). The app calls NVIDIA's OpenAI-compatible endpoint (`https://integrate.api.nvidia.com/v1`) through the same client, retries and error handling. The model must support tool calling. The free tier is for development and evaluation; keep real user data off it.
 
@@ -417,21 +417,21 @@ make security
 Live smoke test against the configured model (Unix). With the key and model in `.env`, the `export` lines aren't needed:
 
 ```bash
-export OPENAI_API_KEY=your-key  # or NVIDIA_API_KEY plus APP_DEFAULT_MODEL=nvidia:<model-id>
+export ZAI_API_KEY=your-key  # or NVIDIA_API_KEY plus APP_DEFAULT_MODEL=nvidia:<model-id>
 uv run pytest tests/integration/test_live_openai_smoke.py -m integration -q
 ```
 
 Live smoke test (PowerShell):
 
 ```powershell
-$env:OPENAI_API_KEY = "your-key"  # or NVIDIA_API_KEY plus APP_DEFAULT_MODEL
+$env:ZAI_API_KEY = "your-key"  # or NVIDIA_API_KEY plus APP_DEFAULT_MODEL
 uv run pytest tests/integration/test_live_openai_smoke.py -m integration -q
 ```
 
 ## Troubleshooting
 
-- **No `OPENAI_API_KEY` locally**: expected. `development`/`test` fall back to a fake local chat model (`create_chat_model` in `models/factory.py`); health checks and `make test` still pass. Only live calls (`make test-integration`, `make eval` with a key, or `make api` without a key against a real request) need one.
-- **Settings fail to construct with a provider-key error**: `APP_ENV=staging` or `production` require the selected provider's key (`OPENAI_API_KEY`/`APP_OPENAI_API_KEY`, `NVIDIA_API_KEY`/`APP_NVIDIA_API_KEY` for `nvidia:` models, or `ANTHROPIC_API_KEY`/`APP_ANTHROPIC_API_KEY` for `anthropic:` models) to be set — this is `Settings.require_provider_key_outside_tests` failing fast on purpose.
+- **No `ZAI_API_KEY` locally**: expected. `development`/`test` fall back to a fake local chat model (`create_chat_model` in `models/factory.py`); health checks and `make test` still pass. Only live calls (`make test-integration`, `make eval` with a key, or `make api` without a key against a real request) need one.
+- **Settings fail to construct with a provider-key error**: `APP_ENV=staging` or `production` require the selected provider's key (`OPENAI_API_KEY`/`APP_OPENAI_API_KEY`, `NVIDIA_API_KEY`/`APP_NVIDIA_API_KEY` for `nvidia:` models, `ANTHROPIC_API_KEY`/`APP_ANTHROPIC_API_KEY` for `anthropic:` models, or `ZAI_API_KEY`/`APP_ZAI_API_KEY` for `zai:` models, the default) to be set — this is `Settings.require_provider_key_outside_tests` failing fast on purpose.
 - **Unexpectedly hitting `429 rate_limited` while testing locally**: the default limiter allows a burst of 20 and 60/min thereafter per client IP; set `APP_RATE_LIMIT_ENABLED=false` or raise the limits in `.env` for local load testing.
 - **`mypy`/`ruff` failures on a fresh clone**: run `uv sync` first so the dev dependency group (ruff, mypy, bandit) is installed; `make format lint typecheck` assume `uv run` resolves against the synced `.venv`.
 - **A test hangs instead of failing**: check whether it's unintentionally exercising the real `ChatOpenAI` client (a credential is set in the shell/`.env` where a test expected the fake model) — `APP_REQUEST_TIMEOUT_SECONDS`/`APP_TOOL_TIMEOUT_SECONDS` only bound the agent's own calls, not an unrelated hang in test setup.

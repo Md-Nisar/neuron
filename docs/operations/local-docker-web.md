@@ -42,6 +42,7 @@ Compose reads `.env` next to `docker-compose.yml`. Every setting is optional.
 
 | Set | Effect |
 |---|---|
+| `ZAI_API_KEY` | The default model, `zai:glm-4.7-flash`, instead of the fake development model |
 | `NVIDIA_API_KEY` (or `OPENAI_API_KEY`) and `APP_DEFAULT_MODEL` | A real model instead of the fake development model, for example `APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b` |
 | `APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia` | Real embeddings (needs `NVIDIA_API_KEY`); document text is sent to NVIDIA's API. Changing the provider needs `down -v`, because vectors from different providers do not mix. |
 | `COMPOSE_PROFILES=pdf` and `APP_KNOWLEDGE_PARSER_URL=http://docling:5001` | PDF and Office parsing through docling-serve. The image is 7.6 GB and takes about 2.5 minutes to start. Without it, those files fail at once with "Document processing is not set up on this service". |

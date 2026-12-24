@@ -220,3 +220,12 @@ Where a run cannot pause (no checkpointer), the call is refused with reason
 answers, which may quote what was read, so the answer of a tainted run is stored with
 `tainted: true` in its `additional_kwargs`, and a run that sees such an answer in its history
 is tainted too. The mark leaves with the answer when old turns are evicted.
+
+## Amendment: Z.ai provider and default model (2026-12-24)
+
+Decision 3's providers gain `zai` (`ZAI_API_KEY`), and `APP_DEFAULT_MODEL` defaults to
+`zai:glm-4.7-flash` instead of `openai:gpt-5.4-mini` (owner's choice). Z.ai's API is
+OpenAI-compatible, so it uses `ChatOpenAI` and adds no dependency. Checked live on 2026-12-24: it
+honours a required tool call, ignores `json_schema` (so the answer uses the tool strategy) and
+ignores `max_completion_tokens`, so the output limit is also sent as `max_tokens`. It is a hosted
+API: prompts, history and tool results leave the deployment. `render.yaml` pins the OpenAI model.

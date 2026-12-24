@@ -371,7 +371,8 @@ _RETRYABLE_PROVIDER_ERRORS: tuple[type[Exception], ...] = (
 )
 
 # OpenAI reports an exhausted account as a 429, like a rate limit, but it never clears on retry.
-_QUOTA_ERROR_MARKERS = frozenset({"insufficient_quota", "credit_balance_exhausted"})
+# 1113 is Z.ai's code for the same.
+_QUOTA_ERROR_MARKERS = frozenset({"insufficient_quota", "credit_balance_exhausted", "1113"})
 
 
 def _is_quota_error(exc: Exception) -> bool:
@@ -1309,9 +1310,10 @@ class _FakeChatModel(FakeListChatModel):
         return self.model_copy(update={"bound_tool_names": names})
 
 
-# NVIDIA's API catalog is OpenAI-compatible, so both providers share `ChatOpenAI` and the
+# NVIDIA's API catalog and Z.ai are OpenAI-compatible, so they share `ChatOpenAI` and the
 # `openai` error taxonomy that retries and error classification rely on.
 _NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+_ZAI_BASE_URL = "https://api.z.ai/api/paas/v4"
 
 
 def create_chat_model(
@@ -1361,6 +1363,14 @@ def create_chat_model(
         # ChatOpenAI only reports streamed token usage by default for OpenAI's own endpoint;
         # per-user token budgets need it here too.
         provider_options = {"base_url": _NVIDIA_BASE_URL, "stream_usage": True}
+    elif provider == "zai":
+        # Z.ai ignores `max_completion_tokens`, the name `ChatOpenAI` sends the output limit
+        # under, so the limit is also sent as `max_tokens`.
+        provider_options = {
+            "base_url": _ZAI_BASE_URL,
+            "stream_usage": True,
+            "extra_body": {"max_tokens": settings.max_output_tokens},
+        }
     return ChatOpenAI(
         model=model_name,
         api_key=api_key.get_secret_value() if api_key else None,

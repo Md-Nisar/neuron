@@ -36,7 +36,7 @@ flowchart TD
         Service["AgentService Orchestrator"]
         RunGuard["RunLease & TokenBudget Guards"]
         LangGraph["LangGraph StateGraph (agent node)"]
-        ModelHarness["Model Provider Factory (OpenAI, NVIDIA, Anthropic, Fake)"]
+        ModelHarness["Model Provider Factory (OpenAI, NVIDIA, Anthropic, Z.ai, Fake)"]
     end
 
     subgraph Persistence["Storage & State (PostgreSQL)"]

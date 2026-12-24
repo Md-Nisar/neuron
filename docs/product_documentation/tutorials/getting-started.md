@@ -249,6 +249,15 @@ By default, Neuron uses an internal `FakeChatModel` that generates pre-canned an
    ```
 3. Restart `make api`.
 
+### Option C: Z.ai (the default model)
+1. Obtain an API key from [Z.ai](https://z.ai).
+2. Configure `.env`:
+   ```bash
+   ZAI_API_KEY=your-key-here
+   APP_DEFAULT_MODEL=zai:glm-4.7-flash
+   ```
+3. Restart `make api`. Neuron calls Z.ai's OpenAI-compatible endpoint at `https://api.z.ai/api/paas/v4`.
+
 ---
 
 ## 9. Step 8: Full-Stack Docker Compose Run

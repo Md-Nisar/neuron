@@ -47,6 +47,8 @@ _LIVE_VARS = (
     "NVIDIA_API_KEY",
     "APP_ANTHROPIC_API_KEY",
     "ANTHROPIC_API_KEY",
+    "APP_ZAI_API_KEY",
+    "ZAI_API_KEY",
 )
 _dotenv = dotenv_values(".env") if os.path.isfile(".env") else {}
 _LIVE_ENV = {n: v for n in _LIVE_VARS if (v := os.environ.get(n) or _dotenv.get(n))}
@@ -108,10 +110,10 @@ def live_nvidia_key() -> str:
 def live_provider(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     """Restore the developer's model and provider key for a live test; skip without a key.
 
-    The model comes from `APP_DEFAULT_MODEL` in the shell or `.env` (default OpenAI), and
+    The model comes from `APP_DEFAULT_MODEL` in the shell or `.env` (default Z.ai), and
     `Settings()` and `get_settings()` see it and its key for the rest of the test.
     """
-    model = _LIVE_ENV.get("APP_DEFAULT_MODEL", "openai:gpt-5.4-mini")
+    model = _LIVE_ENV.get("APP_DEFAULT_MODEL", "zai:glm-4.7-flash")
     key_name = f"{model.partition(':')[0].upper()}_API_KEY"
     if not (_LIVE_ENV.get(key_name) or _LIVE_ENV.get(f"APP_{key_name}")):
         pytest.skip(f"{key_name} is not configured for {model}")

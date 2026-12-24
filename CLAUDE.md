@@ -17,13 +17,13 @@ These are working if diffs have fewer unnecessary changes, fewer rewrites come f
 
 ```bash
 uv sync                     # install deps (add --no-dev for prod-only)
-cp .env.example .env        # local config; set OPENAI_API_KEY for live model calls
+cp .env.example .env        # local config; set ZAI_API_KEY for live model calls
 
 make format                 # ruff format src tests
 make lint                   # ruff check src tests
 make typecheck               # mypy --strict src
 make test                   # unit + graph + security + evals (no external calls)
-make test-integration        # requires OPENAI_API_KEY; live provider calls
+make test-integration        # requires ZAI_API_KEY (or the configured model's key); live provider calls
 make eval                   # agent quality regression checks (pytest -m eval)
 make security                # bandit -r src
 make build                  # uv build
@@ -35,7 +35,7 @@ make run                    # run via `langgraph dev` (LangGraph Studio-compatib
 ```
 
 Run a single test: `uv run pytest tests/unit/test_calculator.py::test_name -q`.
-Test suites are split by directory (`tests/unit`, `tests/graph`, `tests/security`, `tests/integration`, `tests/evals`); `tests/integration` and `tests/evals` are marker-gated (`integration`, `eval` in `pyproject.toml`) and excluded from `make test`. Without `OPENAI_API_KEY`, dev/test environments fall back to a fake local chat model, so `make test` never makes live calls — only `make test-integration` and `make eval` need real credentials.
+Test suites are split by directory (`tests/unit`, `tests/graph`, `tests/security`, `tests/integration`, `tests/evals`); `tests/integration` and `tests/evals` are marker-gated (`integration`, `eval` in `pyproject.toml`) and excluded from `make test`. Without the default model's key (`ZAI_API_KEY`), dev/test environments fall back to a fake local chat model, so `make test` never makes live calls — only `make test-integration` and `make eval` need real credentials.
 
 Run all gates before considering work done: `make format lint typecheck test security`.
 

@@ -10,7 +10,8 @@
 #
 # With no provider key the API answers with the fake development model, and documents are
 # embedded with the fake provider, so the stack makes no external call. To use a real model,
-# put a key and model in `.env` next to this file (compose reads it), for example:
+# put `ZAI_API_KEY` (the default model's key) in `.env` next to this file (compose reads it), or
+# another provider's key and model, for example:
 #   NVIDIA_API_KEY=nvapi-...
 #   APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b
 #   APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia   # documents are sent to NVIDIA's API
@@ -44,7 +45,8 @@ x-api-env: &api-env
   APP_KNOWLEDGE_ENABLED: "true"
   APP_KNOWLEDGE_BLOB_ROOT: /var/lib/neuron/knowledge-blobs
   APP_KNOWLEDGE_EMBEDDING_PROVIDER: ${APP_KNOWLEDGE_EMBEDDING_PROVIDER:-fake}
-  APP_DEFAULT_MODEL: ${APP_DEFAULT_MODEL:-openai:gpt-5.4-mini}
+  APP_DEFAULT_MODEL: ${APP_DEFAULT_MODEL:-zai:glm-4.7-flash}
+  ZAI_API_KEY: ${ZAI_API_KEY:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -109,6 +111,7 @@ services:
       OPENAI_API_KEY: ""
       NVIDIA_API_KEY: ""
       ANTHROPIC_API_KEY: ""
+      ZAI_API_KEY: ""
       APP_POSTGRES_MIGRATION_DSN: postgresql://neuron_migrator@postgres:5432/neuron?sslmode=disable
       # `setup` connects only as the migrator, so its password replaces the app's here.
       PGPASSWORD: migrator-local-only

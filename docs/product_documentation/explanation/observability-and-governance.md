@@ -45,7 +45,7 @@ graph TD
 
 ### 2.1 Span Attribute Policy
 Spans record execution telemetry using strictly bounded attributes defined in `src/neuron_agent/observability/semconv.py`:
-- `gen_ai.system`: Provider identifier (`openai`, `nvidia`, `anthropic`).
+- `gen_ai.system`: Provider identifier (`openai`, `nvidia`, `anthropic`, `zai`).
 - `gen_ai.request.model`: Configured model identifier.
 - `gen_ai.usage.input_tokens`: Consumed prompt tokens.
 - `gen_ai.usage.output_tokens`: Generated answer tokens.

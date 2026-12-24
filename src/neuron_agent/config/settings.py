@@ -38,7 +38,7 @@ ProcessingPolicy = Literal["allow_hosted", "self_hosted_only"]
 # Starlette compares hostnames without the port, so entries can't carry ports or schemes.
 # Model identifier prefixes `create_chat_model` can build.
 # `openai_compatible` is a self-hosted server (vLLM, SGLang) at APP_OPENAI_COMPATIBLE_BASE_URL.
-SUPPORTED_PROVIDERS = frozenset({"openai", "nvidia", "anthropic", "openai_compatible"})
+SUPPORTED_PROVIDERS = frozenset({"openai", "nvidia", "anthropic", "zai", "openai_compatible"})
 # Instance-metadata names; link-local addresses are refused by address.
 _METADATA_HOSTS = frozenset({"metadata.google.internal", "metadata.azure.internal"})
 # A host whose last label is numeric is an IPv4 address to URL parsers (WHATWG), in any form.
@@ -142,7 +142,7 @@ class Settings(BaseSettings):
         default=8000, ge=1, le=65_535, validation_alias=AliasChoices("PORT", "APP_PORT")
     )
     log_level: str = "INFO"
-    default_model: str = "openai:gpt-5.4-mini"
+    default_model: str = "zai:glm-4.7-flash"
     # Tried in order when the default model's call fails after its retries (ADR 0009). A JSON
     # list such as ["anthropic:<model>", "openai:<model>"]; empty means no fallback.
     fallback_models: list[str] = Field(default_factory=list, max_length=3)
@@ -468,6 +468,14 @@ class Settings(BaseSettings):
         ),
     )
 
+    zai_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "APP_ZAI_API_KEY",
+            "ZAI_API_KEY",
+        ),
+    )
+
     # `openai_compatible` chat models (RAG-10.05): the server's `/v1` base URL, set by the
     # operator like the embedding base URL. The key is optional (a keyless private server).
     openai_compatible_base_url: str | None = None
@@ -492,6 +500,7 @@ class Settings(BaseSettings):
         "openai_api_key",
         "nvidia_api_key",
         "anthropic_api_key",
+        "zai_api_key",
         "langsmith_api_key",
         "knowledge_embedding_api_key",
         "knowledge_embedding_base_url",
@@ -529,6 +538,7 @@ class Settings(BaseSettings):
             "openai": self.openai_api_key,
             "nvidia": self.nvidia_api_key,
             "anthropic": self.anthropic_api_key,
+            "zai": self.zai_api_key,
             "openai_compatible": self.openai_compatible_api_key,
         }.get(provider)
         return key if key is not None and key.get_secret_value() else None

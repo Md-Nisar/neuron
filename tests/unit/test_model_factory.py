@@ -105,6 +105,26 @@ def test_create_chat_model_targets_the_nvidia_openai_compatible_endpoint() -> No
     assert model.request_timeout == 60
 
 
+def test_create_chat_model_targets_zai_and_sends_the_output_limit_it_honours() -> None:
+    settings = _production_settings(
+        default_model="zai:glm-4.7-flash",
+        zai_api_key=SecretStr("zai-test"),
+        max_output_tokens=1234,
+    )
+    model = create_chat_model(settings)
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.model_name == "glm-4.7-flash"
+    assert model.openai_api_base == "https://api.z.ai/api/paas/v4"
+    assert model.openai_api_key is not None
+    assert model.openai_api_key.get_secret_value() == "zai-test"
+    assert model.stream_usage is True
+    assert model.max_retries == 0
+    assert model.request_timeout == 60
+    # Z.ai ignores `max_completion_tokens`; without `max_tokens` the output has no limit.
+    assert model._get_request_payload("hi")["extra_body"] == {"max_tokens": 1234}
+
+
 def test_create_chat_model_builds_anthropic_with_the_same_limits() -> None:
     settings = _production_settings(
         default_model="anthropic:example-model",
@@ -178,6 +198,7 @@ def _quota_error(**body: str) -> openai.RateLimitError:
     [
         {"type": "insufficient_quota", "code": "credit_balance_exhausted"},
         {"type": "insufficient_quota", "code": "insufficient_quota"},
+        {"code": "1113", "message": "Insufficient balance or no resource package."},
     ],
 )
 def test_quota_errors_are_not_retried_and_classified_distinctly(body: dict[str, str]) -> None:

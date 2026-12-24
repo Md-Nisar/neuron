@@ -141,6 +141,12 @@ def test_cron_service_shape(service: dict[str, Any]) -> None:
     assert "preDeployCommand" not in service
 
 
+@pytest.mark.parametrize("service", _WEB + _CRON, ids=lambda s: s["name"])
+def test_the_model_is_one_whose_key_the_service_prompts_for(service: dict[str, Any]) -> None:
+    provider = _env(service)["APP_DEFAULT_MODEL"].partition(":")[0]
+    assert f"{provider.upper()}_API_KEY" in _secret_keys(service)
+
+
 def test_databases_accept_no_outside_connections() -> None:
     for database in _BLUEPRINT["databases"]:
         assert database["ipAllowList"] == []

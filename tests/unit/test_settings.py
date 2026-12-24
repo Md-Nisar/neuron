@@ -69,9 +69,29 @@ def test_settings_allow_test_without_provider_key() -> None:
     assert settings.env == "test"
 
 
-def test_settings_defaults_are_openai_production_safe() -> None:
-    settings = Settings(env="test", openai_api_key=None)
-    assert settings.default_model == "openai:gpt-5.4-mini"
+def test_settings_require_zai_key_for_the_default_model_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("APP_DEFAULT_MODEL")  # conftest pins it
+    with pytest.raises(ValidationError, match="ZAI_API_KEY"):
+        Settings(env="production", openai_api_key="sk-test")
+
+
+def test_zai_key_is_read_from_its_conventional_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("APP_ZAI_API_KEY", raising=False)
+    monkeypatch.setenv("ZAI_API_KEY", "zai-test")
+    key = Settings(env="test").provider_api_key("zai")
+    assert key is not None
+    assert key.get_secret_value() == "zai-test"
+
+    monkeypatch.setenv("ZAI_API_KEY", "")
+    assert Settings(env="test").provider_api_key("zai") is None
+
+
+def test_settings_defaults_are_production_safe(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("APP_DEFAULT_MODEL")  # conftest pins it
+    settings = Settings(env="test")
+    assert settings.default_model == "zai:glm-4.7-flash"
     assert settings.request_timeout_seconds == 60
     assert settings.tool_timeout_seconds == 20
     assert settings.max_agent_iterations == 8
@@ -173,6 +193,7 @@ def test_env_example_documents_every_setting_and_nothing_else() -> None:
         "APP_OPENAI_API_KEY",
         "APP_NVIDIA_API_KEY",
         "APP_ANTHROPIC_API_KEY",
+        "APP_ZAI_API_KEY",
         "APP_LANGSMITH_API_KEY",
         "APP_PGPASSWORD",
         "APP_OTEL_EXPORTER_OTLP_ENDPOINT",
@@ -188,6 +209,7 @@ def test_env_example_documents_every_setting_and_nothing_else() -> None:
     assert re.search(r"^NVIDIA_API_KEY=", text, re.MULTILINE)
     assert re.search(r"^#?\s*PGPASSWORD=", text, re.MULTILINE)
     assert re.search(r"^ANTHROPIC_API_KEY=", text, re.MULTILINE)
+    assert re.search(r"^ZAI_API_KEY=", text, re.MULTILINE)
     assert re.search(r"^#?\s*OTEL_EXPORTER_OTLP_ENDPOINT=", text, re.MULTILINE)
     assert re.search(r"^#?\s*OTEL_EXPORTER_OTLP_HEADERS=", text, re.MULTILINE)
     assert re.search(r"^#?\s*OTEL_EXPORTER_OTLP_TRACES_HEADERS=", text, re.MULTILINE)

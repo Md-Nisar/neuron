@@ -30,11 +30,12 @@ All configuration parameters are read from environment variables (or `.env` in d
 
 | Environment Variable | Type | Default | Staging/Prod Requirement | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| `APP_DEFAULT_MODEL` | string | `openai:gpt-5.4-mini` | **Required** | Model identifier in `provider:model-name` format. Supported providers: `openai`, `nvidia`, `anthropic`. |
+| `APP_DEFAULT_MODEL` | string | `zai:glm-4.7-flash` | **Required** | Model identifier in `provider:model-name` format. Supported providers: `openai`, `nvidia`, `anthropic`, `zai`, `openai_compatible`. |
 | `APP_FALLBACK_MODELS` | JSON list of strings | `[]` | Optional (max 3) | Ordered list of backup models tried when the primary model fails retries. A failed primary is skipped for 60 s. Requires `APP_REQUEST_TIMEOUT_SECONDS` x (`APP_PROVIDER_MAX_RETRIES` + 1) under `APP_RUN_TIMEOUT_SECONDS`. |
 | `OPENAI_API_KEY` / `APP_OPENAI_API_KEY` | Secret string | `None` | Required for `openai` | API key for OpenAI model calls. |
 | `NVIDIA_API_KEY` / `APP_NVIDIA_API_KEY` | Secret string | `None` | Required for `nvidia` | API key for NVIDIA API Catalog model calls. |
 | `ANTHROPIC_API_KEY` / `APP_ANTHROPIC_API_KEY` | Secret string | `None` | Required for `anthropic` | API key for Anthropic model calls. |
+| `ZAI_API_KEY` / `APP_ZAI_API_KEY` | Secret string | `None` | Required for `zai` (the default model) | API key for Z.ai model calls. |
 | `APP_OPENAI_COMPATIBLE_BASE_URL` | URL | `None` | Required for `openai_compatible` | `/v1` base URL of a self-hosted OpenAI-compatible server (vLLM, SGLang). http(s), no credentials, query or fragment; https in production, and in staging when a key is set. A private address is allowed. |
 | `APP_OPENAI_COMPATIBLE_API_KEY` | Secret string | `None` | Optional | Key for that server. Without one, no key is sent (never `OPENAI_API_KEY`). |
 | `APP_REQUEST_TIMEOUT_SECONDS` | integer (1–300) | `60` | Optional | Timeout per individual HTTP request to model provider. |
