@@ -38,6 +38,8 @@ from neuron_agent.persistence.startup_checks import (
     KNOWLEDGE_SCHEMA_UNTRUSTED,
     VECTOR_EXTENSION_MISSING,
     StartupCheckError,
+    bases_policy,
+    verify_bases_policy,
 )
 
 _DROP_INDEX = "DROP INDEX CONCURRENTLY IF EXISTS {}"
@@ -872,6 +874,26 @@ CREATE TABLE IF NOT EXISTS neuron_workspace_members (
 )
 """,
     ),
+    Migration(
+        version=41,
+        name="bases_workspace",
+        # The company a base belongs to (ADR 0023 decision 5; WS-02.02); NULL is personal, as is
+        # every base made before. A transaction sees personal bases and those of the company in
+        # `neuron.workspace_id`; with nothing set, no company's. Between personal bases the owner
+        # and grant filters choose, not this. The worker's all-rows policy names a configurable
+        # role, so the grant step writes it (`_grant_worker_all_bases`).
+        sql="""
+ALTER TABLE knowledge.bases
+    ADD COLUMN IF NOT EXISTS workspace_id uuid REFERENCES neuron_workspaces (workspace_id);
+ALTER TABLE knowledge.bases ENABLE ROW LEVEL SECURITY;
+CREATE POLICY workspace_scope ON knowledge.bases
+    USING (workspace_id IS NULL
+        OR workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid)
+    WITH CHECK (workspace_id IS NULL
+        OR workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid)
+""",
+        feature="knowledge",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
@@ -1054,6 +1076,9 @@ async def run_setup(
         if knowledge and knowledge_profile is not None:
             await _verify_knowledge_schema(conn, _runtime_roles(target))
             await _verify_row_security(conn)
+            await verify_bases_policy(
+                conn, owner=True, worker_role=target.worker if target is not None else None
+            )
             await _seed_profile(
                 conn, knowledge_profile, knowledge_reindex_profile, timeout_ms, concurrent_ms
             )
@@ -1327,6 +1352,27 @@ async def _grant(conn: psycopg.AsyncConnection[dict[str, object]], role: _AppRol
         ]
         for statement in statements:
             await conn.execute(statement)
+        if role.worker is not None:
+            await _grant_worker_all_bases(conn, role.worker)
+
+
+async def _grant_worker_all_bases(
+    conn: psycopg.AsyncConnection[dict[str, object]], worker: str
+) -> None:
+    """Let the worker role, and only it, see every company's bases (ADR 0023 decision 5).
+
+    Its purge, reconcile and re-index jobs compare all bases, so a hidden one would look deleted.
+    Written only when it is not already right, because that locks the table.
+    """
+    row = await bases_policy(conn)
+    if row is None or not row["rls"] or row["worker"] == worker:
+        return  # before migration 41, or nothing to change
+    await conn.execute("DROP POLICY IF EXISTS worker_all_rows ON knowledge.bases")
+    await conn.execute(
+        sql.SQL(
+            "CREATE POLICY worker_all_rows ON knowledge.bases TO {} USING (true) WITH CHECK (true)"
+        ).format(sql.Identifier(worker))
+    )
 
 
 async def _identity_function_exists(

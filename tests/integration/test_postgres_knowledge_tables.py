@@ -184,7 +184,7 @@ async def test_runtime_roles_cannot_alter_drop_or_disable_rls(
         "SELECT relname::text, relrowsecurity, pg_get_userbyid(relowner)::text FROM pg_class"
         " WHERE relnamespace = 'knowledge'::regnamespace AND relkind = 'r' ORDER BY 1",
     ) == [
-        (t, t in _RLS, role_db.roles.migrator)
+        (t, t in (*_RLS, "bases"), role_db.roles.migrator)
         for t in sorted((*_TABLES, *queue, "procrastinate_workers"))
     ]
 
