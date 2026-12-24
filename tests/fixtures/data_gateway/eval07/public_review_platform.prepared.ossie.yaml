@@ -1,0 +1,820 @@
+# Prepared for EVAL-07 from the data and BIRD's column notes (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_public_review_platform
+description: BIRD's public_review_platform training database (CC BY-SA 4.0), prepared for EVAL-07.
+datasets:
+- name: attributes
+  source: public_review_platform.attributes
+  fields:
+  - name: attribute_id
+    expression:
+      sql: attribute_id
+    datatype: Integer
+  - name: attribute_name
+    expression:
+      sql: attribute_name
+    datatype: String
+    description: 'Exact names: Accepts Credit Cards, Accepts Insurance, Ages Allowed, Alcohol, Attire,
+      BYOB, BYOB/Corkage, By Appointment Only, Caters, Coat Check, Corkage, Delivery, Dogs Allowed, Drive-Thru,
+      Good For Dancing, Good For Groups, Good for Kids, Happy Hour, Has TV, Noise Level, Open 24 Hours,
+      Order at Counter, Outdoor Seating, Price Range, Smoking, Take-out, Takes Reservations, Waiter Service,
+      Wheelchair Accessible, Wi-Fi; or ambience_, good_for_, music_, parking_, payment_types_ and a word.'
+  description: Names of the features a business can have. A feature, service or facility a question names
+    is an attribute_name here; its value for a business is in business_attributes.
+- name: business
+  source: public_review_platform.business
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: active
+    expression:
+      sql: active
+    datatype: String
+    description: '''true'' the business is still running (active, open), ''false'' it has closed.'
+    ai_context:
+      synonyms:
+      - running
+      - open
+      - closed
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+    description: City of the business, in the case shown in the data, such as Phoenix.
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+    description: Two-letter state code.
+  - name: stars
+    expression:
+      sql: stars
+    datatype: Float
+    description: Average rating of the business, 1 (terrible) to 5 (great).
+    ai_context:
+      synonyms:
+      - rating
+  - name: review_count
+    expression:
+      sql: review_count
+    datatype: String
+    description: 'How many reviews the business has, as a band, not a number: Low, Medium, High, Uber
+      (highest). For the exact number, or the business with the most reviews, count its rows in reviews.'
+  description: Businesses being reviewed. They have an id but no name.
+- name: business_attributes
+  source: public_review_platform.business_attributes
+  fields:
+  - name: attribute_id
+    expression:
+      sql: attribute_id
+    datatype: Integer
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: attribute_value
+    expression:
+      sql: attribute_value
+    datatype: String
+    description: Value of the attribute. 'true' means the business has it; 'none', 'no' and 'false' mean
+      it does not; others say what kind, such as full_bar.
+  description: Value of each attribute of each business.
+- name: business_categories
+  source: public_review_platform.business_categories
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: category_id
+    expression:
+      sql: category_id
+    datatype: Integer
+  description: Categories of each business; a business can have several.
+- name: business_hours
+  source: public_review_platform.business_hours
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: day_id
+    expression:
+      sql: day_id
+    datatype: Integer
+    description: Day of the week; joins days.
+  - name: opening_time
+    expression:
+      sql: opening_time
+    datatype: String
+    description: 'Time the business opens, as text on a 12-hour clock: 8AM, 12PM. It sorts as text, not
+      as time.'
+  - name: closing_time
+    expression:
+      sql: closing_time
+    datatype: String
+    description: 'Time the business closes, as text on a 12-hour clock: 9PM, 12AM is midnight.'
+  description: Opening and closing time of each business for each day of the week; a business or day with
+    no row has no known hours.
+- name: categories
+  source: public_review_platform.categories
+  fields:
+  - name: category_id
+    expression:
+      sql: category_id
+    datatype: Integer
+  - name: category_name
+    expression:
+      sql: category_name
+    datatype: String
+  description: Kinds of business, such as Food or Hotels & Travel.
+- name: checkins
+  source: public_review_platform.checkins
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: day_id
+    expression:
+      sql: day_id
+    datatype: Integer
+  - name: label_time_0
+    expression:
+      sql: label_time_0
+    datatype: String
+    description: Label time 0 of the checkins.
+  - name: label_time_1
+    expression:
+      sql: label_time_1
+    datatype: String
+    description: Label time 1 of the checkins.
+  - name: label_time_2
+    expression:
+      sql: label_time_2
+    datatype: String
+    description: Label time 2 of the checkins.
+  - name: label_time_3
+    expression:
+      sql: label_time_3
+    datatype: String
+    description: Label time 3 of the checkins.
+  - name: label_time_4
+    expression:
+      sql: label_time_4
+    datatype: String
+    description: Label time 4 of the checkins.
+  - name: label_time_5
+    expression:
+      sql: label_time_5
+    datatype: String
+    description: Label time 5 of the checkins.
+  - name: label_time_6
+    expression:
+      sql: label_time_6
+    datatype: String
+    description: Label time 6 of the checkins.
+  - name: label_time_7
+    expression:
+      sql: label_time_7
+    datatype: String
+    description: Label time 7 of the checkins.
+  - name: label_time_8
+    expression:
+      sql: label_time_8
+    datatype: String
+    description: Label time 8 of the checkins.
+  - name: label_time_9
+    expression:
+      sql: label_time_9
+    datatype: String
+    description: Label time 9 of the checkins.
+  - name: label_time_10
+    expression:
+      sql: label_time_10
+    datatype: String
+    description: Label time 10 of the checkins.
+  - name: label_time_11
+    expression:
+      sql: label_time_11
+    datatype: String
+    description: Label time 11 of the checkins.
+  - name: label_time_12
+    expression:
+      sql: label_time_12
+    datatype: String
+    description: Label time 12 of the checkins.
+  - name: label_time_13
+    expression:
+      sql: label_time_13
+    datatype: String
+    description: Label time 13 of the checkins.
+  - name: label_time_14
+    expression:
+      sql: label_time_14
+    datatype: String
+    description: Label time 14 of the checkins.
+  - name: label_time_15
+    expression:
+      sql: label_time_15
+    datatype: String
+    description: Label time 15 of the checkins.
+  - name: label_time_16
+    expression:
+      sql: label_time_16
+    datatype: String
+    description: Label time 16 of the checkins.
+  - name: label_time_17
+    expression:
+      sql: label_time_17
+    datatype: String
+    description: Label time 17 of the checkins.
+  - name: label_time_18
+    expression:
+      sql: label_time_18
+    datatype: String
+    description: Label time 18 of the checkins.
+  - name: label_time_19
+    expression:
+      sql: label_time_19
+    datatype: String
+    description: Label time 19 of the checkins.
+  - name: label_time_20
+    expression:
+      sql: label_time_20
+    datatype: String
+    description: Label time 20 of the checkins.
+  - name: label_time_21
+    expression:
+      sql: label_time_21
+    datatype: String
+    description: Label time 21 of the checkins.
+  - name: label_time_22
+    expression:
+      sql: label_time_22
+    datatype: String
+    description: Label time 22 of the checkins.
+  - name: label_time_23
+    expression:
+      sql: label_time_23
+    datatype: String
+    description: Label time 23 of the checkins.
+  description: 'How busy check-ins at each business are, one row per business and day, one column per
+    hour: label_time_10 is 10:00, label_time_18 is 6 PM.'
+- name: compliments
+  source: public_review_platform.compliments
+  fields:
+  - name: compliment_id
+    expression:
+      sql: compliment_id
+    datatype: Integer
+  - name: compliment_type
+    expression:
+      sql: compliment_type
+    datatype: String
+    description: Compliment type of the compliments.
+  description: Kinds of compliment one user can give another.
+- name: days
+  source: public_review_platform.days
+  fields:
+  - name: day_id
+    expression:
+      sql: day_id
+    datatype: Integer
+  - name: day_of_week
+    expression:
+      sql: day_of_week
+    datatype: String
+    description: Day of week of the days.
+  description: Names of the days of the week by day_id. 1 is Sunday.
+- name: elite
+  source: public_review_platform.elite
+  fields:
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: year_id
+    expression:
+      sql: year_id
+    datatype: Integer
+    description: The calendar year itself, such as 2012.
+  description: Years in which each user was an elite user; one row per user and year.
+- name: reviews
+  source: public_review_platform.reviews
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: review_stars
+    expression:
+      sql: review_stars
+    datatype: Integer
+    description: Rating given, 1 to 5.
+  - name: review_votes_funny
+    expression:
+      sql: review_votes_funny
+    datatype: String
+    description: 'Votes for being funny, as a band: None, Low, Medium, High, Uber.'
+  - name: review_votes_useful
+    expression:
+      sql: review_votes_useful
+    datatype: String
+    description: 'Votes for being useful, as a band: None, Low, Medium, High, Uber.'
+  - name: review_votes_cool
+    expression:
+      sql: review_votes_cool
+    datatype: String
+    description: 'Votes for being cool, as a band: None, Low, Medium, High, Uber.'
+  - name: review_length
+    expression:
+      sql: review_length
+    datatype: String
+    description: 'Length of the review, as a band: Short, Medium, Long.'
+  description: Reviews users wrote of businesses.
+- name: tips
+  source: public_review_platform.tips
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: likes
+    expression:
+      sql: likes
+    datatype: Integer
+    description: Number of likes the tip got.
+  - name: tip_length
+    expression:
+      sql: tip_length
+    datatype: String
+    description: 'Length of the tip, as a band: Short, Medium, Long.'
+  description: Short tips users wrote about businesses.
+- name: users
+  source: public_review_platform.users
+  fields:
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: user_yelping_since_year
+    expression:
+      sql: user_yelping_since_year
+    datatype: Integer
+    description: Year the user joined Yelp.
+  - name: user_average_stars
+    expression:
+      sql: user_average_stars
+    datatype: String
+    description: 'Average of the stars the user has given, stored as text: compare as ''4.5'', or cast
+      to a number to order it.'
+  - name: user_votes_funny
+    expression:
+      sql: user_votes_funny
+    datatype: String
+    description: 'Funny votes, as a band: None, Low, Medium, High, Uber.'
+  - name: user_votes_useful
+    expression:
+      sql: user_votes_useful
+    datatype: String
+    description: 'Useful votes, as a band: None, Low, Medium, High, Uber.'
+  - name: user_votes_cool
+    expression:
+      sql: user_votes_cool
+    datatype: String
+    description: 'Cool votes, as a band: None, Low, Medium, High, Uber.'
+  - name: user_review_count
+    expression:
+      sql: user_review_count
+    datatype: String
+    description: 'How many reviews the user wrote, as a band: Low, Medium, High, Uber. The exact number
+      is a count of the user''s rows in reviews.'
+  - name: user_fans
+    expression:
+      sql: user_fans
+    datatype: String
+    description: 'How many fans (followers) the user has, as a band: None, Low, Medium, High, Uber.'
+    ai_context:
+      synonyms:
+      - followers
+  description: People who write reviews. They have an id but no name.
+- name: users_compliments
+  source: public_review_platform.users_compliments
+  fields:
+  - name: compliment_id
+    expression:
+      sql: compliment_id
+    datatype: Integer
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: number_of_compliments
+    expression:
+      sql: number_of_compliments
+    datatype: String
+    description: 'How many of that kind the user received, as a band: Low, Medium, High, Uber. The exact
+      number is not stored.'
+  description: Compliments each user received, by kind.
+- name: years
+  source: public_review_platform.years
+  fields:
+  - name: year_id
+    expression:
+      sql: year_id
+    datatype: Integer
+  - name: actual_year
+    expression:
+      sql: actual_year
+    datatype: Integer
+  description: Calendar years; year_id and actual_year are the same number.
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_by: 'Claude, EVAL-07: written from the data, BIRD''s column notes and the practice questions'
+    authored_at: '2026-12-24'
+    certified_terms:
+    - attributes
+    - business
+    - business.active
+    - business.city
+    - business.state
+    - business.stars
+    - business.review_count
+    - business_attributes
+    - business_attributes.attribute_value
+    - business_categories
+    - business_hours
+    - business_hours.opening_time
+    - business_hours.closing_time
+    - business_hours.day_id
+    - categories
+    - checkins
+    - compliments
+    - days
+    - elite
+    - elite.year_id
+    - reviews
+    - reviews.review_stars
+    - reviews.review_length
+    - reviews.review_votes_funny
+    - reviews.review_votes_useful
+    - reviews.review_votes_cool
+    - tips
+    - tips.likes
+    - tips.tip_length
+    - users
+    - users.user_yelping_since_year
+    - users.user_average_stars
+    - users.user_votes_funny
+    - users.user_votes_useful
+    - users.user_votes_cool
+    - users.user_review_count
+    - users.user_fans
+    - users_compliments
+    - users_compliments.number_of_compliments
+    - years
+    - attributes.attribute_name
+    - checkins.label_time_0
+    - checkins.label_time_1
+    - checkins.label_time_2
+    - checkins.label_time_3
+    - checkins.label_time_4
+    - checkins.label_time_5
+    - checkins.label_time_6
+    - checkins.label_time_7
+    - checkins.label_time_8
+    - checkins.label_time_9
+    - checkins.label_time_10
+    - checkins.label_time_11
+    - checkins.label_time_12
+    - checkins.label_time_13
+    - checkins.label_time_14
+    - checkins.label_time_15
+    - checkins.label_time_16
+    - checkins.label_time_17
+    - checkins.label_time_18
+    - checkins.label_time_19
+    - checkins.label_time_20
+    - checkins.label_time_21
+    - checkins.label_time_22
+    - checkins.label_time_23
+    - compliments.compliment_type
+    - days.day_of_week
+    stored_values:
+      business.active:
+      - 'false'
+      - 'true'
+      business.state:
+      - AZ
+      - CA
+      - SC
+      business.review_count:
+      - High
+      - Low
+      - Medium
+      - Uber
+      business_attributes.attribute_value:
+      - '1'
+      - 18plus
+      - '2'
+      - 21plus
+      - '3'
+      - '4'
+      - allages
+      - average
+      - beer_and_wine
+      - casual
+      - dressy
+      - 'false'
+      - formal
+      - free
+      - full_bar
+      - loud
+      - 'no'
+      - none
+      - outdoor
+      - paid
+      - quiet
+      - 'true'
+      - very_loud
+      - 'yes'
+      - yes_corkage
+      - yes_free
+      business_hours.opening_time:
+      - 10AM
+      - 10PM
+      - 11AM
+      - 11PM
+      - 12AM
+      - 12PM
+      - 1AM
+      - 1PM
+      - 2AM
+      - 2PM
+      - 3AM
+      - 3PM
+      - 4AM
+      - 4PM
+      - 5AM
+      - 5PM
+      - 6AM
+      - 6PM
+      - 7AM
+      - 7PM
+      - 8AM
+      - 8PM
+      - 9AM
+      - 9PM
+      business_hours.closing_time:
+      - 10AM
+      - 10PM
+      - 11AM
+      - 11PM
+      - 12AM
+      - 12PM
+      - 1AM
+      - 1PM
+      - 2AM
+      - 2PM
+      - 3AM
+      - 3PM
+      - 4AM
+      - 4PM
+      - 5AM
+      - 5PM
+      - 6AM
+      - 6PM
+      - 7AM
+      - 7PM
+      - 8AM
+      - 8PM
+      - 9AM
+      - 9PM
+      checkins.label_time_0:
+      - High
+      - Low
+      - Medium
+      - None
+      checkins.label_time_1:
+      - High
+      - Low
+      - Medium
+      - None
+      checkins.label_time_2:
+      - Low
+      - Medium
+      - None
+      checkins.label_time_3:
+      - Low
+      - Medium
+      - None
+      checkins.label_time_4:
+      - High
+      - Low
+      - Medium
+      - None
+      checkins.label_time_5:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_6:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_7:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_8:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_9:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_10:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_11:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_12:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_13:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_14:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_15:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_16:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_17:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_18:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_19:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_20:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_21:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_22:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      checkins.label_time_23:
+      - High
+      - Low
+      - Medium
+      - None
+      compliments.compliment_type:
+      - cool
+      - cute
+      - funny
+      - hot
+      - list
+      - more
+      - note
+      - photos
+      - plain
+      - profile
+      - writer
+      days.day_of_week:
+      - Friday
+      - Monday
+      - Saturday
+      - Sunday
+      - Thursday
+      - Tuesday
+      - Wednesday
+      reviews.review_votes_funny:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      reviews.review_votes_useful:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      reviews.review_votes_cool:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      reviews.review_length:
+      - Long
+      - Medium
+      - Short
+      tips.tip_length:
+      - Long
+      - Medium
+      - Short
+      users.user_votes_funny:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      users.user_votes_useful:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      users.user_votes_cool:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      users.user_review_count:
+      - High
+      - Low
+      - Medium
+      - Uber
+      users.user_fans:
+      - High
+      - Low
+      - Medium
+      - None
+      - Uber
+      users_compliments.number_of_compliments:
+      - High
+      - Low
+      - Medium
+      - Uber

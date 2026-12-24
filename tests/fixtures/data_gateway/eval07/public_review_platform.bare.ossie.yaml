@@ -1,0 +1,350 @@
+# Written by scripts/build_eval07.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_public_review_platform
+description: BIRD's public_review_platform training database (CC BY-SA 4.0).
+datasets:
+- name: attributes
+  source: public_review_platform.attributes
+  fields:
+  - name: attribute_id
+    expression:
+      sql: attribute_id
+    datatype: Integer
+  - name: attribute_name
+    expression:
+      sql: attribute_name
+    datatype: String
+- name: business
+  source: public_review_platform.business
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: active
+    expression:
+      sql: active
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: state
+    expression:
+      sql: state
+    datatype: String
+  - name: stars
+    expression:
+      sql: stars
+    datatype: Float
+  - name: review_count
+    expression:
+      sql: review_count
+    datatype: String
+- name: business_attributes
+  source: public_review_platform.business_attributes
+  fields:
+  - name: attribute_id
+    expression:
+      sql: attribute_id
+    datatype: Integer
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: attribute_value
+    expression:
+      sql: attribute_value
+    datatype: String
+- name: business_categories
+  source: public_review_platform.business_categories
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: category_id
+    expression:
+      sql: category_id
+    datatype: Integer
+- name: business_hours
+  source: public_review_platform.business_hours
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: day_id
+    expression:
+      sql: day_id
+    datatype: Integer
+  - name: opening_time
+    expression:
+      sql: opening_time
+    datatype: String
+  - name: closing_time
+    expression:
+      sql: closing_time
+    datatype: String
+- name: categories
+  source: public_review_platform.categories
+  fields:
+  - name: category_id
+    expression:
+      sql: category_id
+    datatype: Integer
+  - name: category_name
+    expression:
+      sql: category_name
+    datatype: String
+- name: checkins
+  source: public_review_platform.checkins
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: day_id
+    expression:
+      sql: day_id
+    datatype: Integer
+  - name: label_time_0
+    expression:
+      sql: label_time_0
+    datatype: String
+  - name: label_time_1
+    expression:
+      sql: label_time_1
+    datatype: String
+  - name: label_time_2
+    expression:
+      sql: label_time_2
+    datatype: String
+  - name: label_time_3
+    expression:
+      sql: label_time_3
+    datatype: String
+  - name: label_time_4
+    expression:
+      sql: label_time_4
+    datatype: String
+  - name: label_time_5
+    expression:
+      sql: label_time_5
+    datatype: String
+  - name: label_time_6
+    expression:
+      sql: label_time_6
+    datatype: String
+  - name: label_time_7
+    expression:
+      sql: label_time_7
+    datatype: String
+  - name: label_time_8
+    expression:
+      sql: label_time_8
+    datatype: String
+  - name: label_time_9
+    expression:
+      sql: label_time_9
+    datatype: String
+  - name: label_time_10
+    expression:
+      sql: label_time_10
+    datatype: String
+  - name: label_time_11
+    expression:
+      sql: label_time_11
+    datatype: String
+  - name: label_time_12
+    expression:
+      sql: label_time_12
+    datatype: String
+  - name: label_time_13
+    expression:
+      sql: label_time_13
+    datatype: String
+  - name: label_time_14
+    expression:
+      sql: label_time_14
+    datatype: String
+  - name: label_time_15
+    expression:
+      sql: label_time_15
+    datatype: String
+  - name: label_time_16
+    expression:
+      sql: label_time_16
+    datatype: String
+  - name: label_time_17
+    expression:
+      sql: label_time_17
+    datatype: String
+  - name: label_time_18
+    expression:
+      sql: label_time_18
+    datatype: String
+  - name: label_time_19
+    expression:
+      sql: label_time_19
+    datatype: String
+  - name: label_time_20
+    expression:
+      sql: label_time_20
+    datatype: String
+  - name: label_time_21
+    expression:
+      sql: label_time_21
+    datatype: String
+  - name: label_time_22
+    expression:
+      sql: label_time_22
+    datatype: String
+  - name: label_time_23
+    expression:
+      sql: label_time_23
+    datatype: String
+- name: compliments
+  source: public_review_platform.compliments
+  fields:
+  - name: compliment_id
+    expression:
+      sql: compliment_id
+    datatype: Integer
+  - name: compliment_type
+    expression:
+      sql: compliment_type
+    datatype: String
+- name: days
+  source: public_review_platform.days
+  fields:
+  - name: day_id
+    expression:
+      sql: day_id
+    datatype: Integer
+  - name: day_of_week
+    expression:
+      sql: day_of_week
+    datatype: String
+- name: elite
+  source: public_review_platform.elite
+  fields:
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: year_id
+    expression:
+      sql: year_id
+    datatype: Integer
+- name: reviews
+  source: public_review_platform.reviews
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: review_stars
+    expression:
+      sql: review_stars
+    datatype: Integer
+  - name: review_votes_funny
+    expression:
+      sql: review_votes_funny
+    datatype: String
+  - name: review_votes_useful
+    expression:
+      sql: review_votes_useful
+    datatype: String
+  - name: review_votes_cool
+    expression:
+      sql: review_votes_cool
+    datatype: String
+  - name: review_length
+    expression:
+      sql: review_length
+    datatype: String
+- name: tips
+  source: public_review_platform.tips
+  fields:
+  - name: business_id
+    expression:
+      sql: business_id
+    datatype: Integer
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: likes
+    expression:
+      sql: likes
+    datatype: Integer
+  - name: tip_length
+    expression:
+      sql: tip_length
+    datatype: String
+- name: users
+  source: public_review_platform.users
+  fields:
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: user_yelping_since_year
+    expression:
+      sql: user_yelping_since_year
+    datatype: Integer
+  - name: user_average_stars
+    expression:
+      sql: user_average_stars
+    datatype: String
+  - name: user_votes_funny
+    expression:
+      sql: user_votes_funny
+    datatype: String
+  - name: user_votes_useful
+    expression:
+      sql: user_votes_useful
+    datatype: String
+  - name: user_votes_cool
+    expression:
+      sql: user_votes_cool
+    datatype: String
+  - name: user_review_count
+    expression:
+      sql: user_review_count
+    datatype: String
+  - name: user_fans
+    expression:
+      sql: user_fans
+    datatype: String
+- name: users_compliments
+  source: public_review_platform.users_compliments
+  fields:
+  - name: compliment_id
+    expression:
+      sql: compliment_id
+    datatype: Integer
+  - name: user_id
+    expression:
+      sql: user_id
+    datatype: Integer
+  - name: number_of_compliments
+    expression:
+      sql: number_of_compliments
+    datatype: String
+- name: years
+  source: public_review_platform.years
+  fields:
+  - name: year_id
+    expression:
+      sql: year_id
+    datatype: Integer
+  - name: actual_year
+    expression:
+      sql: actual_year
+    datatype: Integer

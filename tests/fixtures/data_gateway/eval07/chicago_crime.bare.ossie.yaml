@@ -1,0 +1,234 @@
+# Written by scripts/build_eval07.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_chicago_crime
+description: BIRD's chicago_crime training database (CC BY-SA 4.0).
+datasets:
+- name: community_area
+  source: chicago_crime.community_area
+  fields:
+  - name: community_area_no
+    expression:
+      sql: community_area_no
+    datatype: Integer
+  - name: community_area_name
+    expression:
+      sql: community_area_name
+    datatype: String
+  - name: side
+    expression:
+      sql: side
+    datatype: String
+  - name: population
+    expression:
+      sql: population
+    datatype: String
+- name: crime
+  source: chicago_crime.crime
+  fields:
+  - name: report_no
+    expression:
+      sql: report_no
+    datatype: Integer
+  - name: case_number
+    expression:
+      sql: case_number
+    datatype: String
+  - name: date
+    expression:
+      sql: date
+    datatype: String
+  - name: block
+    expression:
+      sql: block
+    datatype: String
+  - name: iucr_no
+    expression:
+      sql: iucr_no
+    datatype: String
+  - name: location_description
+    expression:
+      sql: location_description
+    datatype: String
+  - name: arrest
+    expression:
+      sql: arrest
+    datatype: String
+  - name: domestic
+    expression:
+      sql: domestic
+    datatype: String
+  - name: beat
+    expression:
+      sql: beat
+    datatype: Integer
+  - name: district_no
+    expression:
+      sql: district_no
+    datatype: Integer
+  - name: ward_no
+    expression:
+      sql: ward_no
+    datatype: Integer
+  - name: community_area_no
+    expression:
+      sql: community_area_no
+    datatype: Integer
+  - name: fbi_code_no
+    expression:
+      sql: fbi_code_no
+    datatype: String
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: String
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: String
+- name: district
+  source: chicago_crime.district
+  fields:
+  - name: district_no
+    expression:
+      sql: district_no
+    datatype: Integer
+  - name: district_name
+    expression:
+      sql: district_name
+    datatype: String
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: commander
+    expression:
+      sql: commander
+    datatype: String
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: fax
+    expression:
+      sql: fax
+    datatype: String
+  - name: tty
+    expression:
+      sql: tty
+    datatype: String
+  - name: twitter
+    expression:
+      sql: twitter
+    datatype: String
+- name: fbi_code
+  source: chicago_crime.fbi_code
+  fields:
+  - name: fbi_code_no
+    expression:
+      sql: fbi_code_no
+    datatype: String
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: crime_against
+    expression:
+      sql: crime_against
+    datatype: String
+- name: iucr
+  source: chicago_crime.iucr
+  fields:
+  - name: iucr_no
+    expression:
+      sql: iucr_no
+    datatype: String
+  - name: primary_description
+    expression:
+      sql: primary_description
+    datatype: String
+  - name: secondary_description
+    expression:
+      sql: secondary_description
+    datatype: String
+  - name: index_code
+    expression:
+      sql: index_code
+    datatype: String
+- name: neighborhood
+  source: chicago_crime.neighborhood
+  fields:
+  - name: neighborhood_name
+    expression:
+      sql: neighborhood_name
+    datatype: String
+  - name: community_area_no
+    expression:
+      sql: community_area_no
+    datatype: Integer
+- name: ward
+  source: chicago_crime.ward
+  fields:
+  - name: ward_no
+    expression:
+      sql: ward_no
+    datatype: Integer
+  - name: alderman_first_name
+    expression:
+      sql: alderman_first_name
+    datatype: String
+  - name: alderman_last_name
+    expression:
+      sql: alderman_last_name
+    datatype: String
+  - name: alderman_name_suffix
+    expression:
+      sql: alderman_name_suffix
+    datatype: String
+  - name: ward_office_address
+    expression:
+      sql: ward_office_address
+    datatype: String
+  - name: ward_office_zip
+    expression:
+      sql: ward_office_zip
+    datatype: String
+  - name: ward_email
+    expression:
+      sql: ward_email
+    datatype: String
+  - name: ward_office_phone
+    expression:
+      sql: ward_office_phone
+    datatype: String
+  - name: ward_office_fax
+    expression:
+      sql: ward_office_fax
+    datatype: String
+  - name: city_hall_office_room
+    expression:
+      sql: city_hall_office_room
+    datatype: Integer
+  - name: city_hall_office_phone
+    expression:
+      sql: city_hall_office_phone
+    datatype: String
+  - name: city_hall_office_fax
+    expression:
+      sql: city_hall_office_fax
+    datatype: String
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer

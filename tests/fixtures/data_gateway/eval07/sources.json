@@ -1,0 +1,2476 @@
+{
+ "sources": [
+  {
+   "source_id": "bird_works_cycles",
+   "title": "BIRD works_cycles",
+   "description": "BIRD's works_cycles training database, for EVAL-07.",
+   "roles": {
+    "reader": "bird_works_cycles_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_works_cycles_reader": "bird_works_cycles_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "works_cycles.address": {
+     "addressid": {
+      "type": "bigint"
+     },
+     "addressline1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "addressline2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stateprovinceid": {
+      "type": "bigint"
+     },
+     "postalcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "spatiallocation": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.addresstype": {
+     "addresstypeid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.billofmaterials": {
+     "billofmaterialsid": {
+      "type": "bigint"
+     },
+     "productassemblyid": {
+      "type": "bigint"
+     },
+     "componentid": {
+      "type": "bigint"
+     },
+     "startdate": {
+      "type": "timestamp without time zone"
+     },
+     "enddate": {
+      "type": "timestamp without time zone"
+     },
+     "unitmeasurecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bomlevel": {
+      "type": "bigint"
+     },
+     "perassemblyqty": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.businessentity": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.businessentityaddress": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "addressid": {
+      "type": "bigint"
+     },
+     "addresstypeid": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.businessentitycontact": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "personid": {
+      "type": "bigint"
+     },
+     "contacttypeid": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.contacttype": {
+     "contacttypeid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.countryregion": {
+     "countryregioncode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "works_cycles.countryregioncurrency": {
+     "countryregioncode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "currencycode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.creditcard": {
+     "creditcardid": {
+      "type": "bigint"
+     },
+     "cardtype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "cardnumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "expmonth": {
+      "type": "bigint"
+     },
+     "expyear": {
+      "type": "bigint"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.culture": {
+     "cultureid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.currency": {
+     "currencycode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.currencyrate": {
+     "currencyrateid": {
+      "type": "bigint"
+     },
+     "currencyratedate": {
+      "type": "timestamp without time zone"
+     },
+     "fromcurrencycode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tocurrencycode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "averagerate": {
+      "type": "double precision"
+     },
+     "endofdayrate": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.customer": {
+     "customerid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "personid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "storeid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "territoryid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "accountnumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "works_cycles.department": {
+     "departmentid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "groupname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.document": {
+     "documentnode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "documentlevel": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "owner": {
+      "type": "bigint"
+     },
+     "folderflag": {
+      "type": "bigint"
+     },
+     "filename": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fileextension": {
+      "type": "text",
+      "tag": "category"
+     },
+     "revision": {
+      "type": "text",
+      "tag": "category"
+     },
+     "changenumber": {
+      "type": "bigint"
+     },
+     "status": {
+      "type": "bigint"
+     },
+     "documentsummary": {
+      "type": "text",
+      "tag": "category"
+     },
+     "document": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.emailaddress": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "emailaddressid": {
+      "type": "bigint"
+     },
+     "emailaddress": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.employee": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "nationalidnumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "loginid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "organizationnode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "organizationlevel": {
+      "type": "bigint"
+     },
+     "jobtitle": {
+      "type": "text",
+      "tag": "category"
+     },
+     "birthdate": {
+      "type": "date"
+     },
+     "maritalstatus": {
+      "type": "text",
+      "tag": "category"
+     },
+     "gender": {
+      "type": "text",
+      "tag": "category"
+     },
+     "hiredate": {
+      "type": "date"
+     },
+     "salariedflag": {
+      "type": "bigint"
+     },
+     "vacationhours": {
+      "type": "bigint"
+     },
+     "sickleavehours": {
+      "type": "bigint"
+     },
+     "currentflag": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.employeedepartmenthistory": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "departmentid": {
+      "type": "bigint"
+     },
+     "shiftid": {
+      "type": "bigint"
+     },
+     "startdate": {
+      "type": "date"
+     },
+     "enddate": {
+      "type": "date"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.employeepayhistory": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "ratechangedate": {
+      "type": "timestamp without time zone"
+     },
+     "rate": {
+      "type": "double precision"
+     },
+     "payfrequency": {
+      "type": "bigint"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.jobcandidate": {
+     "jobcandidateid": {
+      "type": "bigint"
+     },
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "resume": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.location": {
+     "locationid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "costrate": {
+      "type": "double precision"
+     },
+     "availability": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.password": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "passwordhash": {
+      "type": "text",
+      "tag": "category"
+     },
+     "passwordsalt": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.person": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "persontype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "namestyle": {
+      "type": "bigint"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "firstname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "middlename": {
+      "type": "text",
+      "tag": "category"
+     },
+     "lastname": {
+      "type": "text",
+      "tag": "category"
+     },
+     "suffix": {
+      "type": "text",
+      "tag": "category"
+     },
+     "emailpromotion": {
+      "type": "bigint"
+     },
+     "additionalcontactinfo": {
+      "type": "text",
+      "tag": "category"
+     },
+     "demographics": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.personcreditcard": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "creditcardid": {
+      "type": "bigint"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.phonenumbertype": {
+     "phonenumbertypeid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.product": {
+     "productid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "productnumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "makeflag": {
+      "type": "bigint"
+     },
+     "finishedgoodsflag": {
+      "type": "bigint"
+     },
+     "color": {
+      "type": "text",
+      "tag": "category"
+     },
+     "safetystocklevel": {
+      "type": "bigint"
+     },
+     "reorderpoint": {
+      "type": "bigint"
+     },
+     "standardcost": {
+      "type": "double precision"
+     },
+     "listprice": {
+      "type": "double precision"
+     },
+     "size": {
+      "type": "text",
+      "tag": "category"
+     },
+     "sizeunitmeasurecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "weightunitmeasurecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "weight": {
+      "type": "double precision"
+     },
+     "daystomanufacture": {
+      "type": "bigint"
+     },
+     "productline": {
+      "type": "text",
+      "tag": "category"
+     },
+     "class": {
+      "type": "text",
+      "tag": "category"
+     },
+     "style": {
+      "type": "text",
+      "tag": "category"
+     },
+     "productsubcategoryid": {
+      "type": "bigint"
+     },
+     "productmodelid": {
+      "type": "bigint"
+     },
+     "sellstartdate": {
+      "type": "timestamp without time zone"
+     },
+     "sellenddate": {
+      "type": "timestamp without time zone"
+     },
+     "discontinueddate": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productcategory": {
+     "productcategoryid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productcosthistory": {
+     "productid": {
+      "type": "bigint"
+     },
+     "startdate": {
+      "type": "timestamp without time zone"
+     },
+     "enddate": {
+      "type": "timestamp without time zone"
+     },
+     "standardcost": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productdescription": {
+     "productdescriptionid": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productdocument": {
+     "productid": {
+      "type": "bigint"
+     },
+     "documentnode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productinventory": {
+     "productid": {
+      "type": "bigint"
+     },
+     "locationid": {
+      "type": "bigint"
+     },
+     "shelf": {
+      "type": "text",
+      "tag": "category"
+     },
+     "bin": {
+      "type": "bigint"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productlistpricehistory": {
+     "productid": {
+      "type": "bigint"
+     },
+     "startdate": {
+      "type": "timestamp without time zone"
+     },
+     "enddate": {
+      "type": "timestamp without time zone"
+     },
+     "listprice": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productmodel": {
+     "productmodelid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "catalogdescription": {
+      "type": "text",
+      "tag": "category"
+     },
+     "instructions": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productmodelproductdescriptionculture": {
+     "productmodelid": {
+      "type": "bigint"
+     },
+     "productdescriptionid": {
+      "type": "bigint"
+     },
+     "cultureid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productphoto": {
+     "productphotoid": {
+      "type": "bigint"
+     },
+     "thumbnailphoto": {
+      "type": "text",
+      "tag": "category"
+     },
+     "thumbnailphotofilename": {
+      "type": "text",
+      "tag": "category"
+     },
+     "largephoto": {
+      "type": "text",
+      "tag": "category"
+     },
+     "largephotofilename": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productproductphoto": {
+     "productid": {
+      "type": "bigint"
+     },
+     "productphotoid": {
+      "type": "bigint"
+     },
+     "primary": {
+      "type": "bigint"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productreview": {
+     "productreviewid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "reviewername": {
+      "type": "text",
+      "tag": "category"
+     },
+     "reviewdate": {
+      "type": "timestamp without time zone"
+     },
+     "emailaddress": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rating": {
+      "type": "bigint"
+     },
+     "comments": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productsubcategory": {
+     "productsubcategoryid": {
+      "type": "bigint"
+     },
+     "productcategoryid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.productvendor": {
+     "productid": {
+      "type": "bigint"
+     },
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "averageleadtime": {
+      "type": "bigint"
+     },
+     "standardprice": {
+      "type": "double precision"
+     },
+     "lastreceiptcost": {
+      "type": "double precision"
+     },
+     "lastreceiptdate": {
+      "type": "timestamp without time zone"
+     },
+     "minorderqty": {
+      "type": "bigint"
+     },
+     "maxorderqty": {
+      "type": "bigint"
+     },
+     "onorderqty": {
+      "type": "bigint"
+     },
+     "unitmeasurecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.purchaseorderdetail": {
+     "purchaseorderid": {
+      "type": "bigint"
+     },
+     "purchaseorderdetailid": {
+      "type": "bigint"
+     },
+     "duedate": {
+      "type": "timestamp without time zone"
+     },
+     "orderqty": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "unitprice": {
+      "type": "double precision"
+     },
+     "linetotal": {
+      "type": "double precision"
+     },
+     "receivedqty": {
+      "type": "double precision"
+     },
+     "rejectedqty": {
+      "type": "double precision"
+     },
+     "stockedqty": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.purchaseorderheader": {
+     "purchaseorderid": {
+      "type": "bigint"
+     },
+     "revisionnumber": {
+      "type": "bigint"
+     },
+     "status": {
+      "type": "bigint"
+     },
+     "employeeid": {
+      "type": "bigint"
+     },
+     "vendorid": {
+      "type": "bigint"
+     },
+     "shipmethodid": {
+      "type": "bigint"
+     },
+     "orderdate": {
+      "type": "timestamp without time zone"
+     },
+     "shipdate": {
+      "type": "timestamp without time zone"
+     },
+     "subtotal": {
+      "type": "double precision"
+     },
+     "taxamt": {
+      "type": "double precision"
+     },
+     "freight": {
+      "type": "double precision"
+     },
+     "totaldue": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salesorderdetail": {
+     "salesorderid": {
+      "type": "bigint"
+     },
+     "salesorderdetailid": {
+      "type": "bigint"
+     },
+     "carriertrackingnumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "orderqty": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "specialofferid": {
+      "type": "bigint"
+     },
+     "unitprice": {
+      "type": "double precision"
+     },
+     "unitpricediscount": {
+      "type": "double precision"
+     },
+     "linetotal": {
+      "type": "double precision"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salesorderheader": {
+     "salesorderid": {
+      "type": "bigint"
+     },
+     "revisionnumber": {
+      "type": "bigint"
+     },
+     "orderdate": {
+      "type": "timestamp without time zone"
+     },
+     "duedate": {
+      "type": "timestamp without time zone"
+     },
+     "shipdate": {
+      "type": "timestamp without time zone"
+     },
+     "status": {
+      "type": "bigint"
+     },
+     "onlineorderflag": {
+      "type": "bigint"
+     },
+     "salesordernumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "purchaseordernumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "accountnumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "customerid": {
+      "type": "bigint"
+     },
+     "salespersonid": {
+      "type": "bigint"
+     },
+     "territoryid": {
+      "type": "bigint"
+     },
+     "billtoaddressid": {
+      "type": "bigint"
+     },
+     "shiptoaddressid": {
+      "type": "bigint"
+     },
+     "shipmethodid": {
+      "type": "bigint"
+     },
+     "creditcardid": {
+      "type": "bigint"
+     },
+     "creditcardapprovalcode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "currencyrateid": {
+      "type": "bigint"
+     },
+     "subtotal": {
+      "type": "double precision"
+     },
+     "taxamt": {
+      "type": "double precision"
+     },
+     "freight": {
+      "type": "double precision"
+     },
+     "totaldue": {
+      "type": "double precision"
+     },
+     "comment": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salesorderheadersalesreason": {
+     "salesorderid": {
+      "type": "bigint"
+     },
+     "salesreasonid": {
+      "type": "bigint"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salesperson": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "territoryid": {
+      "type": "bigint"
+     },
+     "salesquota": {
+      "type": "double precision"
+     },
+     "bonus": {
+      "type": "double precision"
+     },
+     "commissionpct": {
+      "type": "double precision"
+     },
+     "salesytd": {
+      "type": "double precision"
+     },
+     "saleslastyear": {
+      "type": "double precision"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salespersonquotahistory": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "quotadate": {
+      "type": "timestamp without time zone"
+     },
+     "salesquota": {
+      "type": "double precision"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salesreason": {
+     "salesreasonid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "reasontype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salestaxrate": {
+     "salestaxrateid": {
+      "type": "bigint"
+     },
+     "stateprovinceid": {
+      "type": "bigint"
+     },
+     "taxtype": {
+      "type": "bigint"
+     },
+     "taxrate": {
+      "type": "double precision"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salesterritory": {
+     "territoryid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "countryregioncode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "group": {
+      "type": "text",
+      "tag": "category"
+     },
+     "salesytd": {
+      "type": "double precision"
+     },
+     "saleslastyear": {
+      "type": "double precision"
+     },
+     "costytd": {
+      "type": "double precision"
+     },
+     "costlastyear": {
+      "type": "double precision"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.salesterritoryhistory": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "territoryid": {
+      "type": "bigint"
+     },
+     "startdate": {
+      "type": "timestamp without time zone"
+     },
+     "enddate": {
+      "type": "timestamp without time zone"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.scrapreason": {
+     "scrapreasonid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.shift": {
+     "shiftid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "starttime": {
+      "type": "text",
+      "tag": "category"
+     },
+     "endtime": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.shipmethod": {
+     "shipmethodid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "shipbase": {
+      "type": "double precision"
+     },
+     "shiprate": {
+      "type": "double precision"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.shoppingcartitem": {
+     "shoppingcartitemid": {
+      "type": "bigint"
+     },
+     "shoppingcartid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "datecreated": {
+      "type": "timestamp without time zone"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.specialoffer": {
+     "specialofferid": {
+      "type": "bigint"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "discountpct": {
+      "type": "double precision"
+     },
+     "type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "category": {
+      "type": "text",
+      "tag": "category"
+     },
+     "startdate": {
+      "type": "timestamp without time zone"
+     },
+     "enddate": {
+      "type": "timestamp without time zone"
+     },
+     "minqty": {
+      "type": "bigint"
+     },
+     "maxqty": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.specialofferproduct": {
+     "specialofferid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.stateprovince": {
+     "stateprovinceid": {
+      "type": "bigint"
+     },
+     "stateprovincecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "countryregioncode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "isonlystateprovinceflag": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "territoryid": {
+      "type": "bigint"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.store": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "salespersonid": {
+      "type": "bigint"
+     },
+     "demographics": {
+      "type": "text",
+      "tag": "category"
+     },
+     "rowguid": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.transactionhistory": {
+     "transactionid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "referenceorderid": {
+      "type": "bigint"
+     },
+     "referenceorderlineid": {
+      "type": "bigint"
+     },
+     "transactiondate": {
+      "type": "timestamp without time zone"
+     },
+     "transactiontype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "actualcost": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.transactionhistoryarchive": {
+     "transactionid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "referenceorderid": {
+      "type": "bigint"
+     },
+     "referenceorderlineid": {
+      "type": "bigint"
+     },
+     "transactiondate": {
+      "type": "timestamp without time zone"
+     },
+     "transactiontype": {
+      "type": "text",
+      "tag": "category"
+     },
+     "quantity": {
+      "type": "bigint"
+     },
+     "actualcost": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.unitmeasure": {
+     "unitmeasurecode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.vendor": {
+     "businessentityid": {
+      "type": "bigint"
+     },
+     "accountnumber": {
+      "type": "text",
+      "tag": "category"
+     },
+     "name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "creditrating": {
+      "type": "bigint"
+     },
+     "preferredvendorstatus": {
+      "type": "bigint"
+     },
+     "activeflag": {
+      "type": "bigint"
+     },
+     "purchasingwebserviceurl": {
+      "type": "text",
+      "tag": "category"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.workorder": {
+     "workorderid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "orderqty": {
+      "type": "bigint"
+     },
+     "stockedqty": {
+      "type": "bigint"
+     },
+     "scrappedqty": {
+      "type": "bigint"
+     },
+     "startdate": {
+      "type": "timestamp without time zone"
+     },
+     "enddate": {
+      "type": "timestamp without time zone"
+     },
+     "duedate": {
+      "type": "timestamp without time zone"
+     },
+     "scrapreasonid": {
+      "type": "bigint"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    },
+    "works_cycles.workorderrouting": {
+     "workorderid": {
+      "type": "bigint"
+     },
+     "productid": {
+      "type": "bigint"
+     },
+     "operationsequence": {
+      "type": "bigint"
+     },
+     "locationid": {
+      "type": "bigint"
+     },
+     "scheduledstartdate": {
+      "type": "timestamp without time zone"
+     },
+     "scheduledenddate": {
+      "type": "timestamp without time zone"
+     },
+     "actualstartdate": {
+      "type": "timestamp without time zone"
+     },
+     "actualenddate": {
+      "type": "timestamp without time zone"
+     },
+     "actualresourcehrs": {
+      "type": "double precision"
+     },
+     "plannedcost": {
+      "type": "double precision"
+     },
+     "actualcost": {
+      "type": "double precision"
+     },
+     "modifieddate": {
+      "type": "timestamp without time zone"
+     }
+    }
+   },
+   "semantic_model": "works_cycles.bare.ossie.yaml"
+  },
+  {
+   "source_id": "bird_public_review_platform",
+   "title": "BIRD public_review_platform",
+   "description": "BIRD's public_review_platform training database, for EVAL-07.",
+   "roles": {
+    "reader": "bird_public_review_platform_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_public_review_platform_reader": "bird_public_review_platform_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "public_review_platform.attributes": {
+     "attribute_id": {
+      "type": "bigint"
+     },
+     "attribute_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.business": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "active": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city": {
+      "type": "text",
+      "tag": "category"
+     },
+     "state": {
+      "type": "text",
+      "tag": "category"
+     },
+     "stars": {
+      "type": "double precision"
+     },
+     "review_count": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.business_attributes": {
+     "attribute_id": {
+      "type": "bigint"
+     },
+     "business_id": {
+      "type": "bigint"
+     },
+     "attribute_value": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.business_categories": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "category_id": {
+      "type": "bigint"
+     }
+    },
+    "public_review_platform.business_hours": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "day_id": {
+      "type": "bigint"
+     },
+     "opening_time": {
+      "type": "text",
+      "tag": "category"
+     },
+     "closing_time": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.categories": {
+     "category_id": {
+      "type": "bigint"
+     },
+     "category_name": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.checkins": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "day_id": {
+      "type": "bigint"
+     },
+     "label_time_0": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_1": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_2": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_3": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_4": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_5": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_6": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_7": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_8": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_9": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_10": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_11": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_12": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_13": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_14": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_15": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_16": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_17": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_18": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_19": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_20": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_21": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_22": {
+      "type": "text",
+      "tag": "category"
+     },
+     "label_time_23": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.compliments": {
+     "compliment_id": {
+      "type": "bigint"
+     },
+     "compliment_type": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.days": {
+     "day_id": {
+      "type": "bigint"
+     },
+     "day_of_week": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.elite": {
+     "user_id": {
+      "type": "bigint"
+     },
+     "year_id": {
+      "type": "bigint"
+     }
+    },
+    "public_review_platform.reviews": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "user_id": {
+      "type": "bigint"
+     },
+     "review_stars": {
+      "type": "bigint"
+     },
+     "review_votes_funny": {
+      "type": "text",
+      "tag": "category"
+     },
+     "review_votes_useful": {
+      "type": "text",
+      "tag": "category"
+     },
+     "review_votes_cool": {
+      "type": "text",
+      "tag": "category"
+     },
+     "review_length": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.tips": {
+     "business_id": {
+      "type": "bigint"
+     },
+     "user_id": {
+      "type": "bigint"
+     },
+     "likes": {
+      "type": "bigint"
+     },
+     "tip_length": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.users": {
+     "user_id": {
+      "type": "bigint"
+     },
+     "user_yelping_since_year": {
+      "type": "bigint"
+     },
+     "user_average_stars": {
+      "type": "text",
+      "tag": "category"
+     },
+     "user_votes_funny": {
+      "type": "text",
+      "tag": "category"
+     },
+     "user_votes_useful": {
+      "type": "text",
+      "tag": "category"
+     },
+     "user_votes_cool": {
+      "type": "text",
+      "tag": "category"
+     },
+     "user_review_count": {
+      "type": "text",
+      "tag": "category"
+     },
+     "user_fans": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.users_compliments": {
+     "compliment_id": {
+      "type": "bigint"
+     },
+     "user_id": {
+      "type": "bigint"
+     },
+     "number_of_compliments": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "public_review_platform.years": {
+     "year_id": {
+      "type": "bigint"
+     },
+     "actual_year": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "public_review_platform.bare.ossie.yaml"
+  },
+  {
+   "source_id": "bird_retails",
+   "title": "BIRD retails",
+   "description": "BIRD's retails training database, for EVAL-07.",
+   "roles": {
+    "reader": "bird_retails_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_retails_reader": "bird_retails_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "retails.customer": {
+     "c_custkey": {
+      "type": "bigint"
+     },
+     "c_mktsegment": {
+      "type": "text",
+      "tag": "category"
+     },
+     "c_nationkey": {
+      "type": "bigint"
+     },
+     "c_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "c_address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "c_phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "c_acctbal": {
+      "type": "double precision"
+     },
+     "c_comment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retails.lineitem": {
+     "l_shipdate": {
+      "type": "date"
+     },
+     "l_orderkey": {
+      "type": "bigint"
+     },
+     "l_discount": {
+      "type": "double precision"
+     },
+     "l_extendedprice": {
+      "type": "double precision"
+     },
+     "l_suppkey": {
+      "type": "bigint"
+     },
+     "l_quantity": {
+      "type": "bigint"
+     },
+     "l_returnflag": {
+      "type": "text",
+      "tag": "category"
+     },
+     "l_partkey": {
+      "type": "bigint"
+     },
+     "l_linestatus": {
+      "type": "text",
+      "tag": "category"
+     },
+     "l_tax": {
+      "type": "double precision"
+     },
+     "l_commitdate": {
+      "type": "date"
+     },
+     "l_receiptdate": {
+      "type": "date"
+     },
+     "l_shipmode": {
+      "type": "text",
+      "tag": "category"
+     },
+     "l_linenumber": {
+      "type": "bigint"
+     },
+     "l_shipinstruct": {
+      "type": "text",
+      "tag": "category"
+     },
+     "l_comment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retails.nation": {
+     "n_nationkey": {
+      "type": "bigint"
+     },
+     "n_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "n_regionkey": {
+      "type": "bigint"
+     },
+     "n_comment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retails.orders": {
+     "o_orderdate": {
+      "type": "date"
+     },
+     "o_orderkey": {
+      "type": "bigint"
+     },
+     "o_custkey": {
+      "type": "bigint"
+     },
+     "o_orderpriority": {
+      "type": "text",
+      "tag": "category"
+     },
+     "o_shippriority": {
+      "type": "bigint"
+     },
+     "o_clerk": {
+      "type": "text",
+      "tag": "category"
+     },
+     "o_orderstatus": {
+      "type": "text",
+      "tag": "category"
+     },
+     "o_totalprice": {
+      "type": "double precision"
+     },
+     "o_comment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retails.part": {
+     "p_partkey": {
+      "type": "bigint"
+     },
+     "p_type": {
+      "type": "text",
+      "tag": "category"
+     },
+     "p_size": {
+      "type": "bigint"
+     },
+     "p_brand": {
+      "type": "text",
+      "tag": "category"
+     },
+     "p_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "p_container": {
+      "type": "text",
+      "tag": "category"
+     },
+     "p_mfgr": {
+      "type": "text",
+      "tag": "category"
+     },
+     "p_retailprice": {
+      "type": "double precision"
+     },
+     "p_comment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retails.partsupp": {
+     "ps_partkey": {
+      "type": "bigint"
+     },
+     "ps_suppkey": {
+      "type": "bigint"
+     },
+     "ps_supplycost": {
+      "type": "double precision"
+     },
+     "ps_availqty": {
+      "type": "bigint"
+     },
+     "ps_comment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retails.region": {
+     "r_regionkey": {
+      "type": "bigint"
+     },
+     "r_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "r_comment": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "retails.supplier": {
+     "s_suppkey": {
+      "type": "bigint"
+     },
+     "s_nationkey": {
+      "type": "bigint"
+     },
+     "s_comment": {
+      "type": "text",
+      "tag": "category"
+     },
+     "s_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "s_address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "s_phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "s_acctbal": {
+      "type": "double precision"
+     }
+    }
+   },
+   "semantic_model": "retails.bare.ossie.yaml"
+  },
+  {
+   "source_id": "bird_chicago_crime",
+   "title": "BIRD chicago_crime",
+   "description": "BIRD's chicago_crime training database, for EVAL-07.",
+   "roles": {
+    "reader": "bird_chicago_crime_reader"
+   },
+   "database": {
+    "host": "localhost",
+    "port": 5432,
+    "dbname": "bird",
+    "sslmode": "disable"
+   },
+   "logins": {
+    "bird_chicago_crime_reader": "bird_chicago_crime_login"
+   },
+   "pii": "deny",
+   "egress": "schema_only",
+   "statement_timeout_ms": 10000,
+   "tables": {
+    "chicago_crime.community_area": {
+     "community_area_no": {
+      "type": "bigint"
+     },
+     "community_area_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "side": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "chicago_crime.crime": {
+     "report_no": {
+      "type": "bigint"
+     },
+     "case_number": {
+      "type": "text",
+      "tag": "category"
+     },
+     "date": {
+      "type": "text",
+      "tag": "category"
+     },
+     "block": {
+      "type": "text",
+      "tag": "category"
+     },
+     "iucr_no": {
+      "type": "text",
+      "tag": "category"
+     },
+     "location_description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "arrest": {
+      "type": "text",
+      "tag": "category"
+     },
+     "domestic": {
+      "type": "text",
+      "tag": "category"
+     },
+     "beat": {
+      "type": "bigint"
+     },
+     "district_no": {
+      "type": "bigint"
+     },
+     "ward_no": {
+      "type": "bigint"
+     },
+     "community_area_no": {
+      "type": "bigint"
+     },
+     "fbi_code_no": {
+      "type": "text",
+      "tag": "category"
+     },
+     "latitude": {
+      "type": "text",
+      "tag": "category"
+     },
+     "longitude": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "chicago_crime.district": {
+     "district_no": {
+      "type": "bigint"
+     },
+     "district_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "zip_code": {
+      "type": "bigint"
+     },
+     "commander": {
+      "type": "text",
+      "tag": "category"
+     },
+     "email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "fax": {
+      "type": "text",
+      "tag": "category"
+     },
+     "tty": {
+      "type": "text",
+      "tag": "category"
+     },
+     "twitter": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "chicago_crime.fbi_code": {
+     "fbi_code_no": {
+      "type": "text",
+      "tag": "category"
+     },
+     "title": {
+      "type": "text",
+      "tag": "category"
+     },
+     "description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "crime_against": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "chicago_crime.iucr": {
+     "iucr_no": {
+      "type": "text",
+      "tag": "category"
+     },
+     "primary_description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "secondary_description": {
+      "type": "text",
+      "tag": "category"
+     },
+     "index_code": {
+      "type": "text",
+      "tag": "category"
+     }
+    },
+    "chicago_crime.neighborhood": {
+     "neighborhood_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "community_area_no": {
+      "type": "bigint"
+     }
+    },
+    "chicago_crime.ward": {
+     "ward_no": {
+      "type": "bigint"
+     },
+     "alderman_first_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "alderman_last_name": {
+      "type": "text",
+      "tag": "category"
+     },
+     "alderman_name_suffix": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ward_office_address": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ward_office_zip": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ward_email": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ward_office_phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "ward_office_fax": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city_hall_office_room": {
+      "type": "bigint"
+     },
+     "city_hall_office_phone": {
+      "type": "text",
+      "tag": "category"
+     },
+     "city_hall_office_fax": {
+      "type": "text",
+      "tag": "category"
+     },
+     "population": {
+      "type": "bigint"
+     }
+    }
+   },
+   "semantic_model": "chicago_crime.bare.ossie.yaml"
+  }
+ ]
+}

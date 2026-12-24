@@ -1,0 +1,273 @@
+# Written by scripts/build_eval07.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_retails
+description: BIRD's retails training database (CC BY-SA 4.0).
+datasets:
+- name: customer
+  source: retails.customer
+  fields:
+  - name: c_custkey
+    expression:
+      sql: c_custkey
+    datatype: Integer
+  - name: c_mktsegment
+    expression:
+      sql: c_mktsegment
+    datatype: String
+  - name: c_nationkey
+    expression:
+      sql: c_nationkey
+    datatype: Integer
+  - name: c_name
+    expression:
+      sql: c_name
+    datatype: String
+  - name: c_address
+    expression:
+      sql: c_address
+    datatype: String
+  - name: c_phone
+    expression:
+      sql: c_phone
+    datatype: String
+  - name: c_acctbal
+    expression:
+      sql: c_acctbal
+    datatype: Float
+  - name: c_comment
+    expression:
+      sql: c_comment
+    datatype: String
+- name: lineitem
+  source: retails.lineitem
+  fields:
+  - name: l_shipdate
+    expression:
+      sql: l_shipdate
+    datatype: Date
+  - name: l_orderkey
+    expression:
+      sql: l_orderkey
+    datatype: Integer
+  - name: l_discount
+    expression:
+      sql: l_discount
+    datatype: Float
+  - name: l_extendedprice
+    expression:
+      sql: l_extendedprice
+    datatype: Float
+  - name: l_suppkey
+    expression:
+      sql: l_suppkey
+    datatype: Integer
+  - name: l_quantity
+    expression:
+      sql: l_quantity
+    datatype: Integer
+  - name: l_returnflag
+    expression:
+      sql: l_returnflag
+    datatype: String
+  - name: l_partkey
+    expression:
+      sql: l_partkey
+    datatype: Integer
+  - name: l_linestatus
+    expression:
+      sql: l_linestatus
+    datatype: String
+  - name: l_tax
+    expression:
+      sql: l_tax
+    datatype: Float
+  - name: l_commitdate
+    expression:
+      sql: l_commitdate
+    datatype: Date
+  - name: l_receiptdate
+    expression:
+      sql: l_receiptdate
+    datatype: Date
+  - name: l_shipmode
+    expression:
+      sql: l_shipmode
+    datatype: String
+  - name: l_linenumber
+    expression:
+      sql: l_linenumber
+    datatype: Integer
+  - name: l_shipinstruct
+    expression:
+      sql: l_shipinstruct
+    datatype: String
+  - name: l_comment
+    expression:
+      sql: l_comment
+    datatype: String
+- name: nation
+  source: retails.nation
+  fields:
+  - name: n_nationkey
+    expression:
+      sql: n_nationkey
+    datatype: Integer
+  - name: n_name
+    expression:
+      sql: n_name
+    datatype: String
+  - name: n_regionkey
+    expression:
+      sql: n_regionkey
+    datatype: Integer
+  - name: n_comment
+    expression:
+      sql: n_comment
+    datatype: String
+- name: orders
+  source: retails.orders
+  fields:
+  - name: o_orderdate
+    expression:
+      sql: o_orderdate
+    datatype: Date
+  - name: o_orderkey
+    expression:
+      sql: o_orderkey
+    datatype: Integer
+  - name: o_custkey
+    expression:
+      sql: o_custkey
+    datatype: Integer
+  - name: o_orderpriority
+    expression:
+      sql: o_orderpriority
+    datatype: String
+  - name: o_shippriority
+    expression:
+      sql: o_shippriority
+    datatype: Integer
+  - name: o_clerk
+    expression:
+      sql: o_clerk
+    datatype: String
+  - name: o_orderstatus
+    expression:
+      sql: o_orderstatus
+    datatype: String
+  - name: o_totalprice
+    expression:
+      sql: o_totalprice
+    datatype: Float
+  - name: o_comment
+    expression:
+      sql: o_comment
+    datatype: String
+- name: part
+  source: retails.part
+  fields:
+  - name: p_partkey
+    expression:
+      sql: p_partkey
+    datatype: Integer
+  - name: p_type
+    expression:
+      sql: p_type
+    datatype: String
+  - name: p_size
+    expression:
+      sql: p_size
+    datatype: Integer
+  - name: p_brand
+    expression:
+      sql: p_brand
+    datatype: String
+  - name: p_name
+    expression:
+      sql: p_name
+    datatype: String
+  - name: p_container
+    expression:
+      sql: p_container
+    datatype: String
+  - name: p_mfgr
+    expression:
+      sql: p_mfgr
+    datatype: String
+  - name: p_retailprice
+    expression:
+      sql: p_retailprice
+    datatype: Float
+  - name: p_comment
+    expression:
+      sql: p_comment
+    datatype: String
+- name: partsupp
+  source: retails.partsupp
+  fields:
+  - name: ps_partkey
+    expression:
+      sql: ps_partkey
+    datatype: Integer
+  - name: ps_suppkey
+    expression:
+      sql: ps_suppkey
+    datatype: Integer
+  - name: ps_supplycost
+    expression:
+      sql: ps_supplycost
+    datatype: Float
+  - name: ps_availqty
+    expression:
+      sql: ps_availqty
+    datatype: Integer
+  - name: ps_comment
+    expression:
+      sql: ps_comment
+    datatype: String
+- name: region
+  source: retails.region
+  fields:
+  - name: r_regionkey
+    expression:
+      sql: r_regionkey
+    datatype: Integer
+  - name: r_name
+    expression:
+      sql: r_name
+    datatype: String
+  - name: r_comment
+    expression:
+      sql: r_comment
+    datatype: String
+- name: supplier
+  source: retails.supplier
+  fields:
+  - name: s_suppkey
+    expression:
+      sql: s_suppkey
+    datatype: Integer
+  - name: s_nationkey
+    expression:
+      sql: s_nationkey
+    datatype: Integer
+  - name: s_comment
+    expression:
+      sql: s_comment
+    datatype: String
+  - name: s_name
+    expression:
+      sql: s_name
+    datatype: String
+  - name: s_address
+    expression:
+      sql: s_address
+    datatype: String
+  - name: s_phone
+    expression:
+      sql: s_phone
+    datatype: String
+  - name: s_acctbal
+    expression:
+      sql: s_acctbal
+    datatype: Float

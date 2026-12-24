@@ -1,0 +1,2981 @@
+# Prepared for EVAL-07 from the data and BIRD's column notes (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_works_cycles
+description: BIRD's works_cycles training database (CC BY-SA 4.0), prepared for EVAL-07.
+datasets:
+- name: address
+  source: works_cycles.address
+  fields:
+  - name: addressid
+    expression:
+      sql: addressid
+    datatype: Integer
+  - name: addressline1
+    expression:
+      sql: addressline1
+    datatype: String
+    description: First line of the street address.
+  - name: addressline2
+    expression:
+      sql: addressline2
+    datatype: String
+    description: Second line of the address; NULL when the address has only one line.
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: stateprovinceid
+    expression:
+      sql: stateprovinceid
+    datatype: Integer
+    description: State or province of the address; joins stateprovince.
+  - name: postalcode
+    expression:
+      sql: postalcode
+    datatype: String
+  - name: spatiallocation
+    expression:
+      sql: spatiallocation
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Street addresses. Which person, store or vendor uses one is in businessentityaddress; its
+    state is stateprovince.
+- name: addresstype
+  source: works_cycles.addresstype
+  fields:
+  - name: addresstypeid
+    expression:
+      sql: addresstypeid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the addresstype.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: 'Kinds of address: Billing, Home, Main Office, Primary, Shipping, Archive.'
+- name: billofmaterials
+  source: works_cycles.billofmaterials
+  fields:
+  - name: billofmaterialsid
+    expression:
+      sql: billofmaterialsid
+    datatype: Integer
+  - name: productassemblyid
+    expression:
+      sql: productassemblyid
+    datatype: Integer
+    description: The assembled (parent) product; joins product.productid. NULL for a finished top-level
+      product.
+  - name: componentid
+    expression:
+      sql: componentid
+    datatype: Integer
+    description: The component used; joins product.productid.
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+    description: When the component started being used in the assembly.
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+    description: When the component stopped being used; NULL while it is still in use.
+  - name: unitmeasurecode
+    expression:
+      sql: unitmeasurecode
+    datatype: String
+    description: Unitmeasurecode of the billofmaterials.
+  - name: bomlevel
+    expression:
+      sql: bomlevel
+    datatype: Integer
+    description: Depth of the component below the finished product.
+  - name: perassemblyqty
+    expression:
+      sql: perassemblyqty
+    datatype: Float
+    description: Number of the component needed to build one assembly.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Which components, and how many, go into each assembled product. One row per component of
+    an assembly and period.
+- name: businessentity
+  source: works_cycles.businessentity
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Every person, store, vendor and employee shares one id, businessentityid; the id alone
+    says nothing about which it is.
+- name: businessentityaddress
+  source: works_cycles.businessentityaddress
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: addressid
+    expression:
+      sql: addressid
+    datatype: Integer
+  - name: addresstypeid
+    expression:
+      sql: addresstypeid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Links a businessentityid (person, store, vendor or employee) to its address and address
+    type.
+- name: businessentitycontact
+  source: works_cycles.businessentitycontact
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: personid
+    expression:
+      sql: personid
+    datatype: Integer
+  - name: contacttypeid
+    expression:
+      sql: contacttypeid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Links a store or vendor (businessentityid) to its contact person (personid joins person.businessentityid)
+    and contact type.
+- name: contacttype
+  source: works_cycles.contacttype
+  fields:
+  - name: contacttypeid
+    expression:
+      sql: contacttypeid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the contacttype.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Roles a contact person can have, such as Owner or Sales Manager.
+- name: countryregion
+  source: works_cycles.countryregion
+  fields:
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: String
+  description: Country names by ISO code.
+- name: countryregioncurrency
+  source: works_cycles.countryregioncurrency
+  fields:
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+  - name: currencycode
+    expression:
+      sql: currencycode
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Currencies used in each country.
+- name: creditcard
+  source: works_cycles.creditcard
+  fields:
+  - name: creditcardid
+    expression:
+      sql: creditcardid
+    datatype: Integer
+  - name: cardtype
+    expression:
+      sql: cardtype
+    datatype: String
+    description: Cardtype of the creditcard.
+  - name: cardnumber
+    expression:
+      sql: cardnumber
+    datatype: String
+  - name: expmonth
+    expression:
+      sql: expmonth
+    datatype: Integer
+  - name: expyear
+    expression:
+      sql: expyear
+    datatype: Integer
+    description: Year the card expires. Expiry month is expmonth.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Credit cards; the holder is in personcreditcard.
+- name: culture
+  source: works_cycles.culture
+  fields:
+  - name: cultureid
+    expression:
+      sql: cultureid
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the culture.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: 'Languages of product descriptions: cultureid is a code (en, fr), name is the language.'
+- name: currency
+  source: works_cycles.currency
+  fields:
+  - name: currencycode
+    expression:
+      sql: currencycode
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Currency names by code.
+- name: currencyrate
+  source: works_cycles.currencyrate
+  fields:
+  - name: currencyrateid
+    expression:
+      sql: currencyrateid
+    datatype: Integer
+  - name: currencyratedate
+    expression:
+      sql: currencyratedate
+    datatype: DateTime
+  - name: fromcurrencycode
+    expression:
+      sql: fromcurrencycode
+    datatype: String
+    description: Fromcurrencycode of the currencyrate.
+  - name: tocurrencycode
+    expression:
+      sql: tocurrencycode
+    datatype: String
+    description: Tocurrencycode of the currencyrate.
+  - name: averagerate
+    expression:
+      sql: averagerate
+    datatype: Float
+    description: Average exchange rate for the day.
+  - name: endofdayrate
+    expression:
+      sql: endofdayrate
+    datatype: Float
+    description: Final exchange rate for the day.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Exchange rates from US dollars to another currency, one row per currency and day.
+- name: customer
+  source: works_cycles.customer
+  fields:
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: String
+  - name: personid
+    expression:
+      sql: personid
+    datatype: String
+  - name: storeid
+    expression:
+      sql: storeid
+    datatype: String
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: String
+  - name: accountnumber
+    expression:
+      sql: accountnumber
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: String
+  description: 'Empty: this table holds no rows. A customer id appears only on salesorderheader.'
+- name: department
+  source: works_cycles.department
+  fields:
+  - name: departmentid
+    expression:
+      sql: departmentid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the department.
+  - name: groupname
+    expression:
+      sql: groupname
+    datatype: String
+    description: Group the department belongs to.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Company departments; groupname is the group a department belongs to.
+- name: document
+  source: works_cycles.document
+  fields:
+  - name: documentnode
+    expression:
+      sql: documentnode
+    datatype: String
+  - name: documentlevel
+    expression:
+      sql: documentlevel
+    datatype: Integer
+    description: Depth of the document in the document tree.
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+    description: Title of the document.
+  - name: owner
+    expression:
+      sql: owner
+    datatype: Integer
+    description: Employee who controls the document; joins employee.businessentityid.
+  - name: folderflag
+    expression:
+      sql: folderflag
+    datatype: Integer
+    description: 1 for a folder, 0 for a document file.
+  - name: filename
+    expression:
+      sql: filename
+    datatype: String
+  - name: fileextension
+    expression:
+      sql: fileextension
+    datatype: String
+  - name: revision
+    expression:
+      sql: revision
+    datatype: String
+  - name: changenumber
+    expression:
+      sql: changenumber
+    datatype: Integer
+    description: Engineering change approval number.
+  - name: status
+    expression:
+      sql: status
+    datatype: Integer
+    description: 'Approval status: 1 pending approval, 2 approved, 3 obsolete.'
+  - name: documentsummary
+    expression:
+      sql: documentsummary
+    datatype: String
+    description: Abstract of the document; NULL when the document is private (has no summary).
+  - name: document
+    expression:
+      sql: document
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Product maintenance documents.
+- name: emailaddress
+  source: works_cycles.emailaddress
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: emailaddressid
+    expression:
+      sql: emailaddressid
+    datatype: Integer
+  - name: emailaddress
+    expression:
+      sql: emailaddress
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Email address of each person, by businessentityid.
+- name: employee
+  source: works_cycles.employee
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: nationalidnumber
+    expression:
+      sql: nationalidnumber
+    datatype: String
+  - name: loginid
+    expression:
+      sql: loginid
+    datatype: String
+  - name: organizationnode
+    expression:
+      sql: organizationnode
+    datatype: String
+  - name: organizationlevel
+    expression:
+      sql: organizationlevel
+    datatype: Integer
+    description: 'Depth in the company hierarchy: 1 reports to the chief executive, 4 is the lowest. NULL
+      for the chief executive.'
+  - name: jobtitle
+    expression:
+      sql: jobtitle
+    datatype: String
+    description: Job title, position or role, in title case, such as Facilities Manager or Vice President
+      of Production. The employee's name is in person.
+  - name: birthdate
+    expression:
+      sql: birthdate
+    datatype: Date
+    description: Date of birth. Age is computed from it.
+  - name: maritalstatus
+    expression:
+      sql: maritalstatus
+    datatype: String
+    description: M married, S single.
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+    description: M male, F female.
+  - name: hiredate
+    expression:
+      sql: hiredate
+    datatype: Date
+    description: Date the employee was hired.
+  - name: salariedflag
+    expression:
+      sql: salariedflag
+    datatype: Integer
+    description: 1 salaried (exempt from collective bargaining), 0 paid hourly.
+  - name: vacationhours
+    expression:
+      sql: vacationhours
+    datatype: Integer
+    description: Vacation hours available.
+  - name: sickleavehours
+    expression:
+      sql: sickleavehours
+    datatype: Integer
+    description: Sick leave hours available.
+  - name: currentflag
+    expression:
+      sql: currentflag
+    datatype: Integer
+    description: 1 active employee, 0 inactive.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Employees. Names are in person (same businessentityid); department and shift are in employeedepartmenthistory;
+    pay is in employeepayhistory.
+- name: employeedepartmenthistory
+  source: works_cycles.employeedepartmenthistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: departmentid
+    expression:
+      sql: departmentid
+    datatype: Integer
+  - name: shiftid
+    expression:
+      sql: shiftid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: Date
+    description: When the employee started in the department.
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: Date
+    description: When the employee left the department; NULL for the employee's current department.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Departments and shifts each employee has worked in, one row per period.
+- name: employeepayhistory
+  source: works_cycles.employeepayhistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: ratechangedate
+    expression:
+      sql: ratechangedate
+    datatype: DateTime
+    description: Date the pay rate took effect. The latest row is the current rate.
+  - name: rate
+    expression:
+      sql: rate
+    datatype: Float
+    description: Hourly pay rate. Salary, wage and pay rate all mean this column.
+    ai_context:
+      synonyms:
+      - salary
+      - pay
+      - wage
+  - name: payfrequency
+    expression:
+      sql: payfrequency
+    datatype: Integer
+    description: 1 paid monthly, 2 paid every two weeks.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Pay rate of each employee, one row per pay change.
+- name: jobcandidate
+  source: works_cycles.jobcandidate
+  fields:
+  - name: jobcandidateid
+    expression:
+      sql: jobcandidateid
+    datatype: Integer
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+    description: Employee id if the candidate was hired; NULL if not hired.
+  - name: resume
+    expression:
+      sql: resume
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Résumés of job candidates.
+- name: location
+  source: works_cycles.location
+  fields:
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the location.
+  - name: costrate
+    expression:
+      sql: costrate
+    datatype: Float
+    description: Standard hourly cost of the location.
+  - name: availability
+    expression:
+      sql: availability
+    datatype: Float
+    description: Work capacity of the location, in hours.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Manufacturing and storage locations.
+- name: password
+  source: works_cycles.password
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: passwordhash
+    expression:
+      sql: passwordhash
+    datatype: String
+  - name: passwordsalt
+    expression:
+      sql: passwordsalt
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Password hashes. Not business data.
+- name: person
+  source: works_cycles.person
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: persontype
+    expression:
+      sql: persontype
+    datatype: String
+    description: SC store contact, IN individual (retail) customer, SP sales person, EM employee who is
+      not in sales, VC vendor contact, GC general contact.
+  - name: namestyle
+    expression:
+      sql: namestyle
+    datatype: Integer
+    description: 0 Western order (first name then last name), 1 Eastern order (last name then first name).
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+    description: Courtesy title; NULL when none was given.
+  - name: firstname
+    expression:
+      sql: firstname
+    datatype: String
+  - name: middlename
+    expression:
+      sql: middlename
+    datatype: String
+    description: Middle name or initial; NULL when none.
+  - name: lastname
+    expression:
+      sql: lastname
+    datatype: String
+  - name: suffix
+    expression:
+      sql: suffix
+    datatype: String
+    description: Surname suffix such as Jr. or III; NULL when none.
+  - name: emailpromotion
+    expression:
+      sql: emailpromotion
+    datatype: Integer
+    description: 0 wants no promotional email, 1 from AdventureWorks only, 2 from AdventureWorks and selected
+      partners.
+  - name: additionalcontactinfo
+    expression:
+      sql: additionalcontactinfo
+    datatype: String
+    description: Extra contact details as XML; NULL when none.
+  - name: demographics
+    expression:
+      sql: demographics
+    datatype: String
+    description: Personal details of online shoppers, as XML.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: 'Everyone the company deals with: employees, customers and contacts. A full name is firstname,
+    middlename and lastname, returned as separate columns.'
+- name: personcreditcard
+  source: works_cycles.personcreditcard
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: creditcardid
+    expression:
+      sql: creditcardid
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Links a person to their credit cards.
+- name: phonenumbertype
+  source: works_cycles.phonenumbertype
+  fields:
+  - name: phonenumbertypeid
+    expression:
+      sql: phonenumbertypeid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the phonenumbertype.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Kinds of phone number. No table holds the phone numbers themselves.
+- name: product
+  source: works_cycles.product
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: productnumber
+    expression:
+      sql: productnumber
+    datatype: String
+  - name: makeflag
+    expression:
+      sql: makeflag
+    datatype: Integer
+    description: 1 made in-house, 0 purchased.
+  - name: finishedgoodsflag
+    expression:
+      sql: finishedgoodsflag
+    datatype: Integer
+    description: 1 can be sold (salable), 0 cannot be sold.
+  - name: color
+    expression:
+      sql: color
+    datatype: String
+    description: Color; NULL when the product has none.
+  - name: safetystocklevel
+    expression:
+      sql: safetystocklevel
+    datatype: Integer
+    description: Minimum quantity to keep in stock.
+  - name: reorderpoint
+    expression:
+      sql: reorderpoint
+    datatype: Integer
+    description: Stock level at which more is ordered.
+  - name: standardcost
+    expression:
+      sql: standardcost
+    datatype: Float
+    description: Standard cost of the product. Profit on a product is listprice - standardcost.
+  - name: listprice
+    expression:
+      sql: listprice
+    datatype: Float
+    description: Selling price of the product; 0 for a product that is not sold.
+  - name: size
+    expression:
+      sql: size
+    datatype: String
+    description: Size of the product.
+  - name: sizeunitmeasurecode
+    expression:
+      sql: sizeunitmeasurecode
+    datatype: String
+    description: Unit of size; NULL when the product has no size.
+  - name: weightunitmeasurecode
+    expression:
+      sql: weightunitmeasurecode
+    datatype: String
+    description: 'Unit of weight: LB pounds, G grams.'
+  - name: weight
+    expression:
+      sql: weight
+    datatype: Float
+  - name: daystomanufacture
+    expression:
+      sql: daystomanufacture
+    datatype: Integer
+    description: Days needed to manufacture the product.
+  - name: productline
+    expression:
+      sql: productline
+    datatype: String
+    description: R road, M mountain, T touring, S standard.
+  - name: class
+    expression:
+      sql: class
+    datatype: String
+    description: 'Quality class: H high, M medium, L low.'
+    ai_context:
+      synonyms:
+      - quality
+  - name: style
+    expression:
+      sql: style
+    datatype: String
+    description: W womens, M mens, U universal.
+  - name: productsubcategoryid
+    expression:
+      sql: productsubcategoryid
+    datatype: Integer
+  - name: productmodelid
+    expression:
+      sql: productmodelid
+    datatype: Integer
+  - name: sellstartdate
+    expression:
+      sql: sellstartdate
+    datatype: DateTime
+    description: When the product started being sold.
+  - name: sellenddate
+    expression:
+      sql: sellenddate
+    datatype: DateTime
+    description: When the product stopped being sold; NULL while it is still sold.
+  - name: discontinueddate
+    expression:
+      sql: discontinueddate
+    datatype: String
+    description: NULL for every product.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Products sold or used in manufacturing, by name such as Down Tube. Subcategory is by productsubcategoryid,
+    model by productmodelid.
+- name: productcategory
+  source: works_cycles.productcategory
+  fields:
+  - name: productcategoryid
+    expression:
+      sql: productcategoryid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the productcategory.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: 'Top-level product categories: Bikes, Components, Clothing, Accessories.'
+- name: productcosthistory
+  source: works_cycles.productcosthistory
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+    description: When the cost stopped applying; NULL for the current cost.
+  - name: standardcost
+    expression:
+      sql: standardcost
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Past and current standard cost of each product.
+- name: productdescription
+  source: works_cycles.productdescription
+  fields:
+  - name: productdescriptionid
+    expression:
+      sql: productdescriptionid
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Product descriptions in several languages; linked to a model through productmodelproductdescriptionculture.
+- name: productdocument
+  source: works_cycles.productdocument
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: documentnode
+    expression:
+      sql: documentnode
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Links products to their documents.
+- name: productinventory
+  source: works_cycles.productinventory
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: shelf
+    expression:
+      sql: shelf
+    datatype: String
+    description: Shelf the product is stored on at the location. N/A means it has no shelf.
+  - name: bin
+    expression:
+      sql: bin
+    datatype: Integer
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+    description: Quantity in stock at that location.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Quantity of each product at each location, shelf and bin. A product's total stock is the
+    sum of its rows.
+- name: productlistpricehistory
+  source: works_cycles.productlistpricehistory
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+    description: When the price stopped applying; NULL for the current price.
+  - name: listprice
+    expression:
+      sql: listprice
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Past and current list price of each product.
+- name: productmodel
+  source: works_cycles.productmodel
+  fields:
+  - name: productmodelid
+    expression:
+      sql: productmodelid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: catalogdescription
+    expression:
+      sql: catalogdescription
+    datatype: String
+    description: Catalog text as XML; NULL when the model has none.
+  - name: instructions
+    expression:
+      sql: instructions
+    datatype: String
+    description: Manufacturing instructions as XML; NULL when the model has none.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Product models; several products share a model.
+- name: productmodelproductdescriptionculture
+  source: works_cycles.productmodelproductdescriptionculture
+  fields:
+  - name: productmodelid
+    expression:
+      sql: productmodelid
+    datatype: Integer
+  - name: productdescriptionid
+    expression:
+      sql: productdescriptionid
+    datatype: Integer
+  - name: cultureid
+    expression:
+      sql: cultureid
+    datatype: String
+    description: Cultureid of the productmodelproductdescriptionculture.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Links a product model to its description in one language (cultureid).
+- name: productphoto
+  source: works_cycles.productphoto
+  fields:
+  - name: productphotoid
+    expression:
+      sql: productphotoid
+    datatype: Integer
+  - name: thumbnailphoto
+    expression:
+      sql: thumbnailphoto
+    datatype: String
+  - name: thumbnailphotofilename
+    expression:
+      sql: thumbnailphotofilename
+    datatype: String
+    description: File name of the small photo.
+  - name: largephoto
+    expression:
+      sql: largephoto
+    datatype: String
+  - name: largephotofilename
+    expression:
+      sql: largephotofilename
+    datatype: String
+    description: File name of the large photo.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Product photo files; linked to products by productproductphoto.
+- name: productproductphoto
+  source: works_cycles.productproductphoto
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: productphotoid
+    expression:
+      sql: productphotoid
+    datatype: Integer
+  - name: primary
+    expression:
+      sql: primary
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: 'Links each product to its photo. productphotoid 1 has no row in productphoto: the product
+    has no photo.'
+- name: productreview
+  source: works_cycles.productreview
+  fields:
+  - name: productreviewid
+    expression:
+      sql: productreviewid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: reviewername
+    expression:
+      sql: reviewername
+    datatype: String
+    description: Name of the reviewer.
+  - name: reviewdate
+    expression:
+      sql: reviewdate
+    datatype: DateTime
+  - name: emailaddress
+    expression:
+      sql: emailaddress
+    datatype: String
+  - name: rating
+    expression:
+      sql: rating
+    datatype: Integer
+    description: 1 (worst) to 5 (best).
+  - name: comments
+    expression:
+      sql: comments
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Customer reviews of products.
+- name: productsubcategory
+  source: works_cycles.productsubcategory
+  fields:
+  - name: productsubcategoryid
+    expression:
+      sql: productsubcategoryid
+    datatype: Integer
+  - name: productcategoryid
+    expression:
+      sql: productcategoryid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the productsubcategory.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Product subcategories, each in one productcategory.
+- name: productvendor
+  source: works_cycles.productvendor
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: averageleadtime
+    expression:
+      sql: averageleadtime
+    datatype: Integer
+    description: Average days between ordering the product and receiving it.
+  - name: standardprice
+    expression:
+      sql: standardprice
+    datatype: Float
+    description: The vendor's usual selling price.
+  - name: lastreceiptcost
+    expression:
+      sql: lastreceiptcost
+    datatype: Float
+    description: Price paid at the latest purchase. The vendor's net profit on a product is lastreceiptcost
+      - standardprice.
+  - name: lastreceiptdate
+    expression:
+      sql: lastreceiptdate
+    datatype: DateTime
+    description: When the product was last received from the vendor.
+  - name: minorderqty
+    expression:
+      sql: minorderqty
+    datatype: Integer
+    description: Minimum quantity that can be ordered.
+  - name: maxorderqty
+    expression:
+      sql: maxorderqty
+    datatype: Integer
+    description: Maximum quantity that can be ordered.
+  - name: onorderqty
+    expression:
+      sql: onorderqty
+    datatype: Integer
+    description: Quantity currently on order; NULL when nothing is on order.
+  - name: unitmeasurecode
+    expression:
+      sql: unitmeasurecode
+    datatype: String
+    description: Unitmeasurecode of the productvendor.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Which vendors supply which products, with price and lead time. businessentityid joins vendor.
+- name: purchaseorderdetail
+  source: works_cycles.purchaseorderdetail
+  fields:
+  - name: purchaseorderid
+    expression:
+      sql: purchaseorderid
+    datatype: Integer
+  - name: purchaseorderdetailid
+    expression:
+      sql: purchaseorderdetailid
+    datatype: Integer
+  - name: duedate
+    expression:
+      sql: duedate
+    datatype: DateTime
+  - name: orderqty
+    expression:
+      sql: orderqty
+    datatype: Integer
+    description: Quantity ordered.
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: unitprice
+    expression:
+      sql: unitprice
+    datatype: Float
+  - name: linetotal
+    expression:
+      sql: linetotal
+    datatype: Float
+    description: orderqty * unitprice.
+  - name: receivedqty
+    expression:
+      sql: receivedqty
+    datatype: Float
+    description: Quantity received from the vendor.
+  - name: rejectedqty
+    expression:
+      sql: rejectedqty
+    datatype: Float
+    description: Quantity rejected at inspection.
+  - name: stockedqty
+    expression:
+      sql: stockedqty
+    datatype: Float
+    description: Quantity accepted into inventory.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Lines of the purchase orders the company places with vendors.
+- name: purchaseorderheader
+  source: works_cycles.purchaseorderheader
+  fields:
+  - name: purchaseorderid
+    expression:
+      sql: purchaseorderid
+    datatype: Integer
+  - name: revisionnumber
+    expression:
+      sql: revisionnumber
+    datatype: Integer
+  - name: status
+    expression:
+      sql: status
+    datatype: Integer
+    description: 1 pending, 2 approved, 3 rejected, 4 complete.
+  - name: employeeid
+    expression:
+      sql: employeeid
+    datatype: Integer
+  - name: vendorid
+    expression:
+      sql: vendorid
+    datatype: Integer
+  - name: shipmethodid
+    expression:
+      sql: shipmethodid
+    datatype: Integer
+  - name: orderdate
+    expression:
+      sql: orderdate
+    datatype: DateTime
+  - name: shipdate
+    expression:
+      sql: shipdate
+    datatype: DateTime
+  - name: subtotal
+    expression:
+      sql: subtotal
+    datatype: Float
+  - name: taxamt
+    expression:
+      sql: taxamt
+    datatype: Float
+  - name: freight
+    expression:
+      sql: freight
+    datatype: Float
+  - name: totaldue
+    expression:
+      sql: totaldue
+    datatype: Float
+    description: subtotal + taxamt + freight.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Purchase orders the company places with vendors. vendorid joins vendor.businessentityid;
+    employeeid is the employee who created the order.
+- name: salesorderdetail
+  source: works_cycles.salesorderdetail
+  fields:
+  - name: salesorderid
+    expression:
+      sql: salesorderid
+    datatype: Integer
+  - name: salesorderdetailid
+    expression:
+      sql: salesorderdetailid
+    datatype: Integer
+  - name: carriertrackingnumber
+    expression:
+      sql: carriertrackingnumber
+    datatype: String
+  - name: orderqty
+    expression:
+      sql: orderqty
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: specialofferid
+    expression:
+      sql: specialofferid
+    datatype: Integer
+  - name: unitprice
+    expression:
+      sql: unitprice
+    datatype: Float
+    description: Selling price of one item.
+  - name: unitpricediscount
+    expression:
+      sql: unitpricediscount
+    datatype: Float
+  - name: linetotal
+    expression:
+      sql: linetotal
+    datatype: Float
+    description: Total of the line.
+    ai_context:
+      synonyms:
+      - revenue
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Lines of the sales orders placed by customers.
+- name: salesorderheader
+  source: works_cycles.salesorderheader
+  fields:
+  - name: salesorderid
+    expression:
+      sql: salesorderid
+    datatype: Integer
+  - name: revisionnumber
+    expression:
+      sql: revisionnumber
+    datatype: Integer
+  - name: orderdate
+    expression:
+      sql: orderdate
+    datatype: DateTime
+  - name: duedate
+    expression:
+      sql: duedate
+    datatype: DateTime
+  - name: shipdate
+    expression:
+      sql: shipdate
+    datatype: DateTime
+  - name: status
+    expression:
+      sql: status
+    datatype: Integer
+    description: 5 (shipped) for every order.
+  - name: onlineorderflag
+    expression:
+      sql: onlineorderflag
+    datatype: Integer
+    description: 1 placed online by the customer, 0 placed by a sales person.
+  - name: salesordernumber
+    expression:
+      sql: salesordernumber
+    datatype: String
+  - name: purchaseordernumber
+    expression:
+      sql: purchaseordernumber
+    datatype: String
+  - name: accountnumber
+    expression:
+      sql: accountnumber
+    datatype: String
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+  - name: salespersonid
+    expression:
+      sql: salespersonid
+    datatype: Integer
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: billtoaddressid
+    expression:
+      sql: billtoaddressid
+    datatype: Integer
+  - name: shiptoaddressid
+    expression:
+      sql: shiptoaddressid
+    datatype: Integer
+  - name: shipmethodid
+    expression:
+      sql: shipmethodid
+    datatype: Integer
+  - name: creditcardid
+    expression:
+      sql: creditcardid
+    datatype: Integer
+  - name: creditcardapprovalcode
+    expression:
+      sql: creditcardapprovalcode
+    datatype: String
+  - name: currencyrateid
+    expression:
+      sql: currencyrateid
+    datatype: Integer
+  - name: subtotal
+    expression:
+      sql: subtotal
+    datatype: Float
+    description: Order amount before tax and freight.
+  - name: taxamt
+    expression:
+      sql: taxamt
+    datatype: Float
+  - name: freight
+    expression:
+      sql: freight
+    datatype: Float
+  - name: totaldue
+    expression:
+      sql: totaldue
+    datatype: Float
+    description: subtotal + taxamt + freight.
+  - name: comment
+    expression:
+      sql: comment
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Sales orders placed by customers. salespersonid is NULL for an online order.
+- name: salesorderheadersalesreason
+  source: works_cycles.salesorderheadersalesreason
+  fields:
+  - name: salesorderid
+    expression:
+      sql: salesorderid
+    datatype: Integer
+  - name: salesreasonid
+    expression:
+      sql: salesreasonid
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Links sales orders to the reasons the customer gave for buying.
+- name: salesperson
+  source: works_cycles.salesperson
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+    description: Territory now assigned; NULL when none.
+  - name: salesquota
+    expression:
+      sql: salesquota
+    datatype: Float
+    description: Projected yearly sales; NULL when the sales person has none.
+  - name: bonus
+    expression:
+      sql: bonus
+    datatype: Float
+    description: Bonus for meeting the quota; 0 when the quota was not met.
+  - name: commissionpct
+    expression:
+      sql: commissionpct
+    datatype: Float
+    description: Commission per sale, as a fraction (0.012 is 1.2%).
+  - name: salesytd
+    expression:
+      sql: salesytd
+    datatype: Float
+    description: The sales person's total sales so far this year. Use this, not sales orders.
+    ai_context:
+      synonyms:
+      - sales year to date
+      - sales this year
+  - name: saleslastyear
+    expression:
+      sql: saleslastyear
+    datatype: Float
+    description: The sales person's total sales in the previous year. Use this, not sales orders.
+    ai_context:
+      synonyms:
+      - sales last year
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Sales people. Names are in person (same businessentityid).
+- name: salespersonquotahistory
+  source: works_cycles.salespersonquotahistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: quotadate
+    expression:
+      sql: quotadate
+    datatype: DateTime
+  - name: salesquota
+    expression:
+      sql: salesquota
+    datatype: Float
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Quota of each sales person over time.
+- name: salesreason
+  source: works_cycles.salesreason
+  fields:
+  - name: salesreasonid
+    expression:
+      sql: salesreasonid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the salesreason.
+  - name: reasontype
+    expression:
+      sql: reasontype
+    datatype: String
+    description: Reasontype of the salesreason.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Reasons a customer can give for a purchase.
+- name: salestaxrate
+  source: works_cycles.salestaxrate
+  fields:
+  - name: salestaxrateid
+    expression:
+      sql: salestaxrateid
+    datatype: Integer
+  - name: stateprovinceid
+    expression:
+      sql: stateprovinceid
+    datatype: Integer
+  - name: taxtype
+    expression:
+      sql: taxtype
+    datatype: Integer
+    description: 1 tax on retail sales, 2 on wholesale sales, 3 on all sales (retail and wholesale).
+  - name: taxrate
+    expression:
+      sql: taxrate
+    datatype: Float
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Tax name; a "+" in it means more than one tax is applied.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Tax rate of each state or province.
+- name: salesterritory
+  source: works_cycles.salesterritory
+  fields:
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the salesterritory.
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+    description: Countryregioncode of the salesterritory.
+  - name: group
+    expression:
+      sql: group
+    datatype: String
+    description: 'Part of the world the territory is in: North America, Europe or Pacific.'
+  - name: salesytd
+    expression:
+      sql: salesytd
+    datatype: Float
+    description: The territory's total sales so far this year. Use this, not sales orders.
+    ai_context:
+      synonyms:
+      - sales year to date
+      - sales this year
+  - name: saleslastyear
+    expression:
+      sql: saleslastyear
+    datatype: Float
+    description: The territory's total sales in the previous year. Use this, not sales orders.
+    ai_context:
+      synonyms:
+      - sales last year
+  - name: costytd
+    expression:
+      sql: costytd
+    datatype: Float
+  - name: costlastyear
+    expression:
+      sql: costlastyear
+    datatype: Float
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Sales territories.
+- name: salesterritoryhistory
+  source: works_cycles.salesterritoryhistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+    description: When the sales person left the territory; NULL for the current one.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Territories each sales person has worked in.
+- name: scrapreason
+  source: works_cycles.scrapreason
+  fields:
+  - name: scrapreasonid
+    expression:
+      sql: scrapreasonid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the scrapreason.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Reasons items fail inspection.
+- name: shift
+  source: works_cycles.shift
+  fields:
+  - name: shiftid
+    expression:
+      sql: shiftid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the shift.
+  - name: starttime
+    expression:
+      sql: starttime
+    datatype: String
+  - name: endtime
+    expression:
+      sql: endtime
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: 'Work shifts: Day, Evening, Night.'
+- name: shipmethod
+  source: works_cycles.shipmethod
+  fields:
+  - name: shipmethodid
+    expression:
+      sql: shipmethodid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the shipmethod.
+  - name: shipbase
+    expression:
+      sql: shipbase
+    datatype: Float
+    description: Minimum shipping charge.
+  - name: shiprate
+    expression:
+      sql: shiprate
+    datatype: Float
+    description: Shipping charge per pound.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Shipping companies.
+- name: shoppingcartitem
+  source: works_cycles.shoppingcartitem
+  fields:
+  - name: shoppingcartitemid
+    expression:
+      sql: shoppingcartitemid
+    datatype: Integer
+  - name: shoppingcartid
+    expression:
+      sql: shoppingcartid
+    datatype: String
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: datecreated
+    expression:
+      sql: datecreated
+    datatype: DateTime
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Items in online shopping carts not yet ordered.
+- name: specialoffer
+  source: works_cycles.specialoffer
+  fields:
+  - name: specialofferid
+    expression:
+      sql: specialofferid
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: discountpct
+    expression:
+      sql: discountpct
+    datatype: Float
+    description: Discount as stored in this database; 0 for every offer.
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+    description: Discount type.
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+    description: 'Who the discount is for: Reseller, Customer or No Discount.'
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+  - name: minqty
+    expression:
+      sql: minqty
+    datatype: Integer
+    description: Minimum quantity for the discount to apply.
+  - name: maxqty
+    expression:
+      sql: maxqty
+    datatype: Integer
+    description: Maximum quantity for the discount to apply; NULL when there is none.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Discounts and promotions.
+- name: specialofferproduct
+  source: works_cycles.specialofferproduct
+  fields:
+  - name: specialofferid
+    expression:
+      sql: specialofferid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Links special offers to the products they apply to.
+- name: stateprovince
+  source: works_cycles.stateprovince
+  fields:
+  - name: stateprovinceid
+    expression:
+      sql: stateprovinceid
+    datatype: Integer
+  - name: stateprovincecode
+    expression:
+      sql: stateprovincecode
+    datatype: String
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+    description: Countryregioncode of the stateprovince.
+  - name: isonlystateprovinceflag
+    expression:
+      sql: isonlystateprovinceflag
+    datatype: Integer
+    description: 0 when the state or province has its own code, 1 when only the country code is used.
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: States and provinces.
+- name: store
+  source: works_cycles.store
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: salespersonid
+    expression:
+      sql: salespersonid
+    datatype: Integer
+  - name: demographics
+    expression:
+      sql: demographics
+    datatype: String
+    description: Facts about the store (employees, annual sales, store type) as XML.
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Shops that buy from the company (resellers). businessentityid is the store's own id; salespersonid
+    is its sales person.
+- name: transactionhistory
+  source: works_cycles.transactionhistory
+  fields:
+  - name: transactionid
+    expression:
+      sql: transactionid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: referenceorderid
+    expression:
+      sql: referenceorderid
+    datatype: Integer
+  - name: referenceorderlineid
+    expression:
+      sql: referenceorderlineid
+    datatype: Integer
+  - name: transactiondate
+    expression:
+      sql: transactiondate
+    datatype: DateTime
+  - name: transactiontype
+    expression:
+      sql: transactiontype
+    datatype: String
+    description: W work order, S sales order, P purchase order.
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: actualcost
+    expression:
+      sql: actualcost
+    datatype: Float
+    description: Cost of the product in the transaction.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Current-year stock transactions; earlier ones are in transactionhistoryarchive.
+- name: transactionhistoryarchive
+  source: works_cycles.transactionhistoryarchive
+  fields:
+  - name: transactionid
+    expression:
+      sql: transactionid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: referenceorderid
+    expression:
+      sql: referenceorderid
+    datatype: Integer
+  - name: referenceorderlineid
+    expression:
+      sql: referenceorderlineid
+    datatype: Integer
+  - name: transactiondate
+    expression:
+      sql: transactiondate
+    datatype: DateTime
+  - name: transactiontype
+    expression:
+      sql: transactiontype
+    datatype: String
+    description: W work order, S sales order, P purchase order.
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: actualcost
+    expression:
+      sql: actualcost
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Stock transactions of earlier years, same columns as transactionhistory.
+- name: unitmeasure
+  source: works_cycles.unitmeasure
+  fields:
+  - name: unitmeasurecode
+    expression:
+      sql: unitmeasurecode
+    datatype: String
+    description: Unitmeasurecode of the unitmeasure.
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+    description: Name of the unitmeasure.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Units of measure by code.
+- name: vendor
+  source: works_cycles.vendor
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: accountnumber
+    expression:
+      sql: accountnumber
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: creditrating
+    expression:
+      sql: creditrating
+    datatype: Integer
+    description: 1 superior, 2 excellent, 3 above average, 4 average, 5 below average. 1 to 3 is good
+      credit.
+  - name: preferredvendorstatus
+    expression:
+      sql: preferredvendorstatus
+    datatype: Integer
+    description: 1 preferred, 0 not preferred.
+  - name: activeflag
+    expression:
+      sql: activeflag
+    datatype: Integer
+    description: 1 actively used, 0 no longer used.
+  - name: purchasingwebserviceurl
+    expression:
+      sql: purchasingwebserviceurl
+    datatype: String
+    description: Web address for ordering; NULL when the vendor has none.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Companies the products are bought from.
+- name: workorder
+  source: works_cycles.workorder
+  fields:
+  - name: workorderid
+    expression:
+      sql: workorderid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: orderqty
+    expression:
+      sql: orderqty
+    datatype: Integer
+    description: Quantity to build.
+  - name: stockedqty
+    expression:
+      sql: stockedqty
+    datatype: Integer
+    description: Quantity built and put into inventory.
+  - name: scrappedqty
+    expression:
+      sql: scrappedqty
+    datatype: Integer
+    description: Quantity that failed inspection.
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+    description: When the work order was finished.
+  - name: duedate
+    expression:
+      sql: duedate
+    datatype: DateTime
+    description: When the work order was due.
+  - name: scrapreasonid
+    expression:
+      sql: scrapreasonid
+    datatype: Integer
+    description: Why items failed inspection; NULL when none failed. Joins scrapreason.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Orders to manufacture a product in-house.
+- name: workorderrouting
+  source: works_cycles.workorderrouting
+  fields:
+  - name: workorderid
+    expression:
+      sql: workorderid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: operationsequence
+    expression:
+      sql: operationsequence
+    datatype: Integer
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: scheduledstartdate
+    expression:
+      sql: scheduledstartdate
+    datatype: DateTime
+  - name: scheduledenddate
+    expression:
+      sql: scheduledenddate
+    datatype: DateTime
+  - name: actualstartdate
+    expression:
+      sql: actualstartdate
+    datatype: DateTime
+  - name: actualenddate
+    expression:
+      sql: actualenddate
+    datatype: DateTime
+  - name: actualresourcehrs
+    expression:
+      sql: actualresourcehrs
+    datatype: Float
+    description: Manufacturing hours used by the step.
+  - name: plannedcost
+    expression:
+      sql: plannedcost
+    datatype: Float
+    description: Estimated manufacturing cost of the step.
+  - name: actualcost
+    expression:
+      sql: actualcost
+    datatype: Float
+    description: Actual manufacturing cost of the step.
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+  description: Manufacturing steps of a work order, one row per step (operationsequence) at a location.
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_by: 'Claude, EVAL-07: written from the data, BIRD''s column notes and the practice questions'
+    authored_at: '2026-12-24'
+    certified_terms:
+    - address
+    - address.addressline1
+    - address.addressline2
+    - address.stateprovinceid
+    - addresstype
+    - billofmaterials
+    - billofmaterials.productassemblyid
+    - billofmaterials.componentid
+    - billofmaterials.startdate
+    - billofmaterials.enddate
+    - billofmaterials.bomlevel
+    - billofmaterials.perassemblyqty
+    - businessentity
+    - businessentityaddress
+    - businessentitycontact
+    - contacttype
+    - countryregion
+    - countryregioncurrency
+    - creditcard
+    - creditcard.expyear
+    - culture
+    - currency
+    - currencyrate
+    - currencyrate.averagerate
+    - currencyrate.endofdayrate
+    - customer
+    - department
+    - department.groupname
+    - document
+    - document.status
+    - document.documentsummary
+    - document.owner
+    - document.folderflag
+    - document.changenumber
+    - document.documentlevel
+    - emailaddress
+    - employee
+    - employee.jobtitle
+    - employee.maritalstatus
+    - employee.gender
+    - employee.salariedflag
+    - employee.currentflag
+    - employee.organizationlevel
+    - employee.birthdate
+    - employee.hiredate
+    - employee.vacationhours
+    - employee.sickleavehours
+    - employeedepartmenthistory
+    - employeedepartmenthistory.enddate
+    - employeedepartmenthistory.startdate
+    - employeepayhistory
+    - employeepayhistory.rate
+    - employeepayhistory.payfrequency
+    - employeepayhistory.ratechangedate
+    - jobcandidate
+    - jobcandidate.businessentityid
+    - location
+    - location.costrate
+    - location.availability
+    - password
+    - person
+    - person.persontype
+    - person.namestyle
+    - person.title
+    - person.suffix
+    - person.middlename
+    - person.emailpromotion
+    - person.demographics
+    - person.additionalcontactinfo
+    - personcreditcard
+    - phonenumbertype
+    - product
+    - product.makeflag
+    - product.finishedgoodsflag
+    - product.safetystocklevel
+    - product.reorderpoint
+    - product.standardcost
+    - product.listprice
+    - product.sizeunitmeasurecode
+    - product.weightunitmeasurecode
+    - product.daystomanufacture
+    - product.productline
+    - product.class
+    - product.style
+    - product.color
+    - product.sellstartdate
+    - product.sellenddate
+    - product.discontinueddate
+    - productcategory
+    - productcosthistory
+    - productcosthistory.enddate
+    - productdescription
+    - productdocument
+    - productinventory
+    - productinventory.shelf
+    - productinventory.quantity
+    - productlistpricehistory
+    - productlistpricehistory.enddate
+    - productmodel
+    - productmodel.catalogdescription
+    - productmodel.instructions
+    - productmodelproductdescriptionculture
+    - productphoto
+    - productphoto.thumbnailphotofilename
+    - productphoto.largephotofilename
+    - productproductphoto
+    - productreview
+    - productreview.rating
+    - productreview.reviewername
+    - productsubcategory
+    - productvendor
+    - productvendor.averageleadtime
+    - productvendor.standardprice
+    - productvendor.lastreceiptcost
+    - productvendor.lastreceiptdate
+    - productvendor.minorderqty
+    - productvendor.maxorderqty
+    - productvendor.onorderqty
+    - purchaseorderdetail
+    - purchaseorderdetail.orderqty
+    - purchaseorderdetail.receivedqty
+    - purchaseorderdetail.rejectedqty
+    - purchaseorderdetail.stockedqty
+    - purchaseorderdetail.linetotal
+    - purchaseorderheader
+    - purchaseorderheader.status
+    - purchaseorderheader.totaldue
+    - salesorderdetail
+    - salesorderdetail.unitprice
+    - salesorderdetail.linetotal
+    - salesorderheader
+    - salesorderheader.onlineorderflag
+    - salesorderheader.status
+    - salesorderheader.subtotal
+    - salesorderheader.totaldue
+    - salesorderheadersalesreason
+    - salesperson
+    - salesperson.salesquota
+    - salesperson.bonus
+    - salesperson.commissionpct
+    - salesperson.salesytd
+    - salesperson.saleslastyear
+    - salesperson.territoryid
+    - salespersonquotahistory
+    - salesreason
+    - salestaxrate
+    - salestaxrate.taxtype
+    - salestaxrate.name
+    - salesterritory
+    - salesterritory.group
+    - salesterritory.salesytd
+    - salesterritory.saleslastyear
+    - salesterritoryhistory
+    - salesterritoryhistory.enddate
+    - scrapreason
+    - shift
+    - shipmethod
+    - shipmethod.shipbase
+    - shipmethod.shiprate
+    - shoppingcartitem
+    - specialoffer
+    - specialoffer.discountpct
+    - specialoffer.type
+    - specialoffer.category
+    - specialoffer.minqty
+    - specialoffer.maxqty
+    - specialofferproduct
+    - stateprovince
+    - stateprovince.isonlystateprovinceflag
+    - store
+    - store.demographics
+    - transactionhistory
+    - transactionhistory.transactiontype
+    - transactionhistory.actualcost
+    - transactionhistoryarchive
+    - transactionhistoryarchive.transactiontype
+    - unitmeasure
+    - vendor
+    - vendor.creditrating
+    - vendor.preferredvendorstatus
+    - vendor.activeflag
+    - vendor.purchasingwebserviceurl
+    - workorder
+    - workorder.orderqty
+    - workorder.stockedqty
+    - workorder.scrappedqty
+    - workorder.scrapreasonid
+    - workorder.enddate
+    - workorder.duedate
+    - workorderrouting
+    - workorderrouting.plannedcost
+    - workorderrouting.actualcost
+    - workorderrouting.actualresourcehrs
+    - addresstype.name
+    - billofmaterials.unitmeasurecode
+    - contacttype.name
+    - creditcard.cardtype
+    - culture.name
+    - currencyrate.fromcurrencycode
+    - currencyrate.tocurrencycode
+    - department.name
+    - document.title
+    - location.name
+    - phonenumbertype.name
+    - product.size
+    - productcategory.name
+    - productmodelproductdescriptionculture.cultureid
+    - productsubcategory.name
+    - productvendor.unitmeasurecode
+    - salesreason.name
+    - salesreason.reasontype
+    - salesterritory.name
+    - salesterritory.countryregioncode
+    - scrapreason.name
+    - shift.name
+    - shipmethod.name
+    - stateprovince.countryregioncode
+    - unitmeasure.unitmeasurecode
+    - unitmeasure.name
+    stored_values:
+      addresstype.name:
+      - Archive
+      - Billing
+      - Home
+      - Main Office
+      - Primary
+      - Shipping
+      billofmaterials.unitmeasurecode:
+      - EA
+      - IN
+      - OZ
+      contacttype.name:
+      - Accounting Manager
+      - Assistant Sales Agent
+      - Assistant Sales Representative
+      - Coordinator Foreign Markets
+      - Export Administrator
+      - International Marketing Manager
+      - Marketing Assistant
+      - Marketing Manager
+      - Marketing Representative
+      - Order Administrator
+      - Owner
+      - Owner/Marketing Assistant
+      - Product Manager
+      - Purchasing Agent
+      - Purchasing Manager
+      - Regional Account Representative
+      - Sales Agent
+      - Sales Associate
+      - Sales Manager
+      - Sales Representative
+      creditcard.cardtype:
+      - ColonialVoice
+      - Distinguish
+      - SuperiorCard
+      - Vista
+      culture.name:
+      - Arabic
+      - Chinese
+      - English
+      - French
+      - Hebrew
+      - Invariant Language (Invariant Country)
+      - Spanish
+      - Thai
+      currencyrate.fromcurrencycode:
+      - USD
+      currencyrate.tocurrencycode:
+      - ARS
+      - AUD
+      - BRL
+      - CAD
+      - CNY
+      - DEM
+      - EUR
+      - FRF
+      - GBP
+      - JPY
+      - MXN
+      - SAR
+      - USD
+      - VEB
+      department.name:
+      - Document Control
+      - Engineering
+      - Executive
+      - Facilities and Maintenance
+      - Finance
+      - Human Resources
+      - Information Services
+      - Marketing
+      - Production
+      - Production Control
+      - Purchasing
+      - Quality Assurance
+      - Research and Development
+      - Sales
+      - Shipping and Receiving
+      - Tool Design
+      department.groupname:
+      - Executive General and Administration
+      - Inventory Management
+      - Manufacturing
+      - Quality Assurance
+      - Research and Development
+      - Sales and Marketing
+      document.title:
+      - Assembly
+      - Crank Arm and Tire Maintenance
+      - Documents
+      - Front Reflector Bracket Installation
+      - Front Reflector Bracket and Reflector Assembly 3
+      - Installing Replacement Pedals
+      - Introduction 1
+      - Lubrication Maintenance
+      - Maintenance
+      - Overview
+      - Repair and Service Guidelines
+      - Seat Assembly
+      - Training Wheels 2
+      employee.maritalstatus:
+      - M
+      - S
+      employee.gender:
+      - F
+      - M
+      location.name:
+      - Debur and Polish
+      - Final Assembly
+      - Finished Goods Storage
+      - Frame Forming
+      - Frame Welding
+      - Metal Storage
+      - Miscellaneous Storage
+      - Paint
+      - Paint Shop
+      - Paint Storage
+      - Sheet Metal Racks
+      - Specialized Paint
+      - Subassembly
+      - Tool Crib
+      person.persontype:
+      - EM
+      - GC
+      - IN
+      - SC
+      - SP
+      - VC
+      person.title:
+      - Mr.
+      - Mrs.
+      - Ms
+      - Ms.
+      - Sr.
+      - Sra.
+      person.suffix:
+      - II
+      - III
+      - IV
+      - Jr.
+      - PhD
+      - Sr.
+      phonenumbertype.name:
+      - Cell
+      - Home
+      - Work
+      product.color:
+      - Black
+      - Blue
+      - Grey
+      - Multi
+      - Red
+      - Silver
+      - Silver/Black
+      - White
+      - Yellow
+      product.size:
+      - '38'
+      - '40'
+      - '42'
+      - '44'
+      - '46'
+      - '48'
+      - '50'
+      - '52'
+      - '54'
+      - '56'
+      - '58'
+      - '60'
+      - '62'
+      - '70'
+      - L
+      - M
+      - S
+      - XL
+      product.sizeunitmeasurecode:
+      - CM
+      product.weightunitmeasurecode:
+      - G
+      - LB
+      product.productline:
+      - M
+      - R
+      - S
+      - T
+      product.class:
+      - H
+      - L
+      - M
+      product.style:
+      - M
+      - U
+      - W
+      productcategory.name:
+      - Accessories
+      - Bikes
+      - Clothing
+      - Components
+      productinventory.shelf:
+      - A
+      - B
+      - C
+      - D
+      - E
+      - F
+      - G
+      - H
+      - J
+      - K
+      - L
+      - M
+      - N
+      - N/A
+      - R
+      - S
+      - T
+      - U
+      - V
+      - W
+      - Y
+      productmodelproductdescriptionculture.cultureid:
+      - ar
+      - en
+      - fr
+      - he
+      - th
+      - zh-cht
+      productreview.reviewername:
+      - David
+      - Jill
+      - John Smith
+      - Laura Norman
+      productsubcategory.name:
+      - Bib-Shorts
+      - Bike Racks
+      - Bike Stands
+      - Bottles and Cages
+      - Bottom Brackets
+      - Brakes
+      - Caps
+      - Chains
+      - Cleaners
+      - Cranksets
+      - Derailleurs
+      - Fenders
+      - Forks
+      - Gloves
+      - Handlebars
+      - Headsets
+      - Helmets
+      - Hydration Packs
+      - Jerseys
+      - Lights
+      - Locks
+      - Mountain Bikes
+      - Mountain Frames
+      - Panniers
+      - Pedals
+      - Pumps
+      - Road Bikes
+      - Road Frames
+      - Saddles
+      - Shorts
+      - Socks
+      - Tights
+      - Tires and Tubes
+      - Touring Bikes
+      - Touring Frames
+      - Vests
+      - Wheels
+      productvendor.unitmeasurecode:
+      - CAN
+      - CS
+      - CTN
+      - DZ
+      - EA
+      - GAL
+      - PAK
+      salesreason.name:
+      - Demo Event
+      - Magazine Advertisement
+      - Manufacturer
+      - On Promotion
+      - Other
+      - Price
+      - Quality
+      - Review
+      - Sponsorship
+      - Television  Advertisement
+      salesreason.reasontype:
+      - Marketing
+      - Other
+      - Promotion
+      salestaxrate.name:
+      - Arizona State Sales Tax
+      - California State Sales Tax
+      - Canadian GST
+      - Canadian GST + Alberta Provincial Tax
+      - Canadian GST + Ontario Provincial Tax
+      - Canadian GST + Quebec Provincial Tax
+      - Florida State Sales Tax
+      - France Output Tax
+      - Germany Output Tax
+      - Massachusetts State Sales Tax
+      - Michigan State Sales Tax
+      - Minnesota State Sales Tax
+      - Taxable Supply
+      - Tennessese State Sales Tax
+      - Texas State Sales Tax
+      - United Kingdom Output Tax
+      - Utah State Sales Tax
+      - Washington State Sales Tax
+      salesterritory.name:
+      - Australia
+      - Canada
+      - Central
+      - France
+      - Germany
+      - Northeast
+      - Northwest
+      - Southeast
+      - Southwest
+      - United Kingdom
+      salesterritory.countryregioncode:
+      - AU
+      - CA
+      - DE
+      - FR
+      - GB
+      - US
+      salesterritory.group:
+      - Europe
+      - North America
+      - Pacific
+      scrapreason.name:
+      - Brake assembly not as ordered
+      - Color incorrect
+      - Drill pattern incorrect
+      - Drill size too large
+      - Drill size too small
+      - Gouge in metal
+      - Handling damage
+      - Paint process failed
+      - Primer process failed
+      - Seat assembly not as ordered
+      - Stress test failed
+      - Thermoform temperature too high
+      - Thermoform temperature too low
+      - Trim length too long
+      - Trim length too short
+      - Wheel misaligned
+      shift.name:
+      - Day
+      - Evening
+      - Night
+      shipmethod.name:
+      - CARGO TRANSPORT 5
+      - OVERNIGHT J-FAST
+      - OVERSEAS - DELUXE
+      - XRQ - TRUCK GROUND
+      - ZY - EXPRESS
+      specialoffer.type:
+      - Discontinued Product
+      - Excess Inventory
+      - New Product
+      - No Discount
+      - Seasonal Discount
+      - Volume Discount
+      specialoffer.category:
+      - Customer
+      - No Discount
+      - Reseller
+      stateprovince.countryregioncode:
+      - AS
+      - AU
+      - CA
+      - DE
+      - FM
+      - FR
+      - GB
+      - MH
+      - MP
+      - PW
+      - US
+      - VI
+      transactionhistory.transactiontype:
+      - P
+      - S
+      - W
+      transactionhistoryarchive.transactiontype:
+      - P
+      - S
+      - W
+      unitmeasure.unitmeasurecode:
+      - BOX
+      - BTL
+      - C
+      - CAN
+      - CAR
+      - CBM
+      - CCM
+      - CDM
+      - CM
+      - CM2
+      - CR
+      - CS
+      - CTN
+      - DM
+      - DZ
+      - EA
+      - FT3
+      - G
+      - GAL
+      - IN
+      - KG
+      - KGV
+      - KM
+      - KT
+      - L
+      - LB
+      - M
+      - M2
+      - M3
+      - MG
+      - ML
+      - MM
+      - OZ
+      - PAK
+      - PAL
+      - PC
+      - PCT
+      - PT
+      unitmeasure.name:
+      - Bottle
+      - Boxes
+      - Canister
+      - Carton
+      - Case
+      - Celsius
+      - Centimeter
+      - Container
+      - Crate
+      - Cubic centimeter
+      - Cubic decimeter
+      - Cubic foot
+      - Cubic meter
+      - Cubic meters
+      - Decimeter
+      - Dozen
+      - Each
+      - Gallon
+      - Gram
+      - Inch
+      - Kilogram
+      - Kilogram/cubic meter
+      - Kilometer
+      - Kiloton
+      - Liter
+      - Meter
+      - Milligram
+      - Milliliter
+      - Millimeter
+      - Ounces
+      - Pack
+      - Pallet
+      - Percentage
+      - Piece
+      - Pint, US liquid
+      - Square centimeter
+      - Square meter
+      - US pound

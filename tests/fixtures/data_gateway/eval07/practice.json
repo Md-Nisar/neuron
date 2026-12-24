@@ -1,0 +1,1103 @@
+{
+ "version": "eval07-1",
+ "licence": "CC BY-SA 4.0",
+ "source": "huggingface.co/datasets/birdsql/bird23-train-filtered",
+ "seed": 20261224,
+ "cases": [
+  {
+   "id": "eval07-p001",
+   "bird_train_line": 4899,
+   "source_id": "bird_works_cycles",
+   "question": "What is the name of the product the work order \"2540\" was making?",
+   "evidence": "",
+   "gold_sql": "SELECT T2.\"name\" FROM \"workorder\" AS T1 INNER JOIN \"product\" AS T2 ON T1.\"productid\" = T2.\"productid\" WHERE T1.\"workorderid\" = 2540",
+   "expected": [
+    [
+     "Mountain-100 Silver, 48"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p002",
+   "bird_train_line": 4884,
+   "source_id": "bird_works_cycles",
+   "question": "Among the products with an average lead time of 60, which vendor has the highest profit on net? Indicate the credit rating of such vendor.",
+   "evidence": "profit on net = SUBTRACT(LastReceiptCost, StandardPrice);",
+   "gold_sql": "SELECT T2.\"name\", T2.\"creditrating\" FROM \"productvendor\" AS T1 INNER JOIN \"vendor\" AS T2 ON T1.\"businessentityid\" = T2.\"businessentityid\" WHERE T1.\"averageleadtime\" = 60 ORDER BY T1.\"lastreceiptcost\" - T1.\"standardprice\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "Fitness Association",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p003",
+   "bird_train_line": 2824,
+   "source_id": "bird_works_cycles",
+   "question": "What is the description of the discount for the product with the id \"762\"?",
+   "evidence": "",
+   "gold_sql": "SELECT T2.\"description\" FROM \"specialofferproduct\" AS T1 INNER JOIN \"specialoffer\" AS T2 ON T1.\"specialofferid\" = T2.\"specialofferid\" WHERE T1.\"productid\" = 762",
+   "expected": [
+    [
+     "No Discount"
+    ],
+    [
+     "Volume Discount 11 to 14"
+    ],
+    [
+     "Volume Discount 15 to 24"
+    ],
+    [
+     "Road-650 Overstock"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p004",
+   "bird_train_line": 2829,
+   "source_id": "bird_works_cycles",
+   "question": "What is the position of the employee with the 10th highest salary? Indicate his/her salary amount and his/her full name.",
+   "evidence": "salary and Rate are synonyms; full name = FirstName+MiddleName+LastName;",
+   "gold_sql": "SELECT T2.\"jobtitle\", T1.\"rate\", T3.\"firstname\", T3.\"middlename\", T3.\"lastname\" FROM \"employeepayhistory\" AS T1 INNER JOIN \"employee\" AS T2 ON T1.\"businessentityid\" = T2.\"businessentityid\" INNER JOIN \"person\" AS T3 ON T2.\"businessentityid\" = T3.\"businessentityid\" ORDER BY T1.\"rate\" DESC NULLS LAST LIMIT 1 OFFSET 9",
+   "expected": [
+    [
+     "Pacific Sales Manager",
+     48.101,
+     "Syed",
+     "E",
+     "Abbas"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p005",
+   "bird_train_line": 2888,
+   "source_id": "bird_works_cycles",
+   "question": "Where are the shelves where the down tube product was stored?",
+   "evidence": "shelves refer to shelf; down tube is a product",
+   "gold_sql": "SELECT T2.\"shelf\" FROM \"product\" AS T1 INNER JOIN \"productinventory\" AS T2 ON T1.\"productid\" = T2.\"productid\" WHERE T1.\"name\" = 'Down Tube'",
+   "expected": [
+    [
+     "K"
+    ],
+    [
+     "F"
+    ],
+    [
+     "B"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p006",
+   "bird_train_line": 4873,
+   "source_id": "bird_works_cycles",
+   "question": "Among the products that get over at least 1 review, how many of them are from the mountain product line?",
+   "evidence": "mountain product line refers to ProductLine = 'M'",
+   "gold_sql": "SELECT SUM(CASE WHEN T2.\"productline\" = 'M' THEN 1 ELSE 0 END) FROM \"productreview\" AS T1 INNER JOIN \"product\" AS T2 ON T1.\"productid\" = T2.\"productid\" GROUP BY T1.\"productid\" HAVING COUNT(T1.\"productreviewid\") > 1",
+   "expected": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p007",
+   "bird_train_line": 2808,
+   "source_id": "bird_works_cycles",
+   "question": "What is the email address of the Facilities Manager?",
+   "evidence": "Facilities Manager is a job title",
+   "gold_sql": "SELECT T3.\"emailaddress\" FROM \"employee\" AS T1 INNER JOIN \"person\" AS T2 ON T1.\"businessentityid\" = T2.\"businessentityid\" INNER JOIN \"emailaddress\" AS T3 ON T2.\"businessentityid\" = T3.\"businessentityid\" WHERE T1.\"jobtitle\" = 'Facilities Manager'",
+   "expected": [
+    [
+     "gary1@adventure-works.com"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p008",
+   "bird_train_line": 2786,
+   "source_id": "bird_works_cycles",
+   "question": "What is the number of the sub categories for bikes?",
+   "evidence": "Bike refers to the name of the product category, therefore ProductCategoryID = 1",
+   "gold_sql": "SELECT COUNT(*) FROM \"productcategory\" AS T1 INNER JOIN \"productsubcategory\" AS T2 ON T1.\"productcategoryid\" = T2.\"productcategoryid\" WHERE T1.\"name\" = 'Bikes'",
+   "expected": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p009",
+   "bird_train_line": 2710,
+   "source_id": "bird_works_cycles",
+   "question": "Which department has a worker who just recently started working?",
+   "evidence": "recently started working refers to latest StartDate;",
+   "gold_sql": "SELECT T1.\"name\" FROM \"department\" AS T1 INNER JOIN \"employeedepartmenthistory\" AS T2 ON T1.\"departmentid\" = T2.\"departmentid\" ORDER BY T2.\"startdate\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "Executive"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p010",
+   "bird_train_line": 2769,
+   "source_id": "bird_works_cycles",
+   "question": "Which sales person made the sale of 1635823.3967 last year? Give the Business Entity ID.",
+   "evidence": "",
+   "gold_sql": "SELECT \"businessentityid\" FROM \"salesperson\" WHERE \"saleslastyear\" = '1635823.3967'",
+   "expected": [
+    [
+     289
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p011",
+   "bird_train_line": 2807,
+   "source_id": "bird_works_cycles",
+   "question": "What is the full name of the Vice President of Production?",
+   "evidence": "full name = FirstName+MiddleName+LastName; Vice President of Production is a JobTitle;",
+   "gold_sql": "SELECT T2.\"firstname\", T2.\"middlename\", T2.\"lastname\" FROM \"employee\" AS T1 INNER JOIN \"person\" AS T2 ON T1.\"businessentityid\" = T2.\"businessentityid\" WHERE T1.\"jobtitle\" = 'Vice President of Production'",
+   "expected": [
+    [
+     "James",
+     "R",
+     "Hamilton"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p012",
+   "bird_train_line": 2687,
+   "source_id": "bird_works_cycles",
+   "question": "For all the purchase order transactions, name all the products with low quality.",
+   "evidence": "Low quality refers to the product's quality class, therefore Class = 'L'",
+   "gold_sql": "SELECT DISTINCT T1.\"name\" FROM \"product\" AS T1 INNER JOIN \"transactionhistory\" AS T2 ON T1.\"productid\" = T2.\"productid\" WHERE T1.\"class\" = 'L' AND T2.\"transactiontype\" = 'P' ORDER BY T1.\"name\" NULLS FIRST",
+   "expected": [
+    [
+     "LL Crankarm"
+    ],
+    [
+     "LL Grip Tape"
+    ],
+    [
+     "LL Mountain Pedal"
+    ],
+    [
+     "LL Mountain Rim"
+    ],
+    [
+     "LL Mountain Seat/Saddle"
+    ],
+    [
+     "LL Mountain Tire"
+    ],
+    [
+     "LL Nipple"
+    ],
+    [
+     "LL Road Pedal"
+    ],
+    [
+     "LL Road Rim"
+    ],
+    [
+     "LL Road Seat/Saddle"
+    ],
+    [
+     "LL Road Tire"
+    ],
+    [
+     "LL Shell"
+    ],
+    [
+     "LL Spindle/Axle"
+    ],
+    [
+     "LL Touring Seat/Saddle"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p013",
+   "bird_train_line": 4829,
+   "source_id": "bird_works_cycles",
+   "question": "Which currency pair's average exchange rate for the day is the highest?",
+   "evidence": "currency pair refers to FromCurrencyCode/ToCurrencyCode",
+   "gold_sql": "SELECT \"fromcurrencycode\", \"tocurrencycode\" FROM \"currencyrate\" ORDER BY \"averagerate\" DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     "USD",
+     "VEB"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p014",
+   "bird_train_line": 2691,
+   "source_id": "bird_works_cycles",
+   "question": "Provide details of review from reviewer whose name begin with letter 'J'. State the product ID, rating and comments.",
+   "evidence": "reviewer whose name begin with letter 'J' = ReviewerName LIKE 'J%'",
+   "gold_sql": "SELECT \"productid\", \"rating\", \"comments\" FROM \"productreview\" WHERE \"reviewername\" LIKE 'J%'",
+   "expected": [
+    [
+     709,
+     5,
+     "I can't believe I'm singing the praises of a pair of socks, but I just came back from a grueling\n3-day ride and these socks really helped make the trip a blast. They're lightweight yet really cushioned my feet all day. \nThe reinforced toe is nearly bullet"
+    ],
+    [
+     937,
+     2,
+     "Maybe it's just because I'm new to mountain biking, but I had a terrible time getting use\nto these pedals. In my first outing, I wiped out trying to release my foot. Any suggestions on\nways I can adjust the pedals, or is it just a learning curve thing?"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p015",
+   "bird_train_line": 4834,
+   "source_id": "bird_works_cycles",
+   "question": "Please list the titles of the documents that are pending approval.",
+   "evidence": "documents pending approval refers to Status = 1",
+   "gold_sql": "SELECT \"title\" FROM \"document\" WHERE \"status\" = 1",
+   "expected": [
+    [
+     "Crank Arm and Tire Maintenance"
+    ],
+    [
+     "Lubrication Maintenance"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p016",
+   "bird_train_line": 1465,
+   "source_id": "bird_public_review_platform",
+   "question": "How many \"cool\" compliments did user number 33 receive?",
+   "evidence": "cool compliments refers to compliment_type = 'cool'; user number refers to user_id;",
+   "gold_sql": "SELECT COUNT(T2.\"compliment_type\") FROM \"users_compliments\" AS T1 INNER JOIN \"compliments\" AS T2 ON T1.\"compliment_id\" = T2.\"compliment_id\" WHERE T1.\"user_id\" = 33 AND T2.\"compliment_type\" LIKE 'cool'",
+   "expected": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p017",
+   "bird_train_line": 1528,
+   "source_id": "bird_public_review_platform",
+   "question": "List down the business ID and user ID who got uber for cool votes.",
+   "evidence": "got uber for cool votes refers to review_votes_cool = 'Uber'",
+   "gold_sql": "SELECT \"business_id\", \"user_id\" FROM \"reviews\" WHERE \"review_votes_cool\" = 'Uber'",
+   "expected": [
+    [
+     22,
+     63676
+    ],
+    [
+     184,
+     63676
+    ],
+    [
+     1292,
+     2389
+    ],
+    [
+     1802,
+     16810
+    ],
+    [
+     4235,
+     3693
+    ],
+    [
+     5118,
+     31795
+    ],
+    [
+     7379,
+     63676
+    ],
+    [
+     8236,
+     2389
+    ],
+    [
+     8554,
+     34433
+    ],
+    [
+     10350,
+     58790
+    ],
+    [
+     11904,
+     58790
+    ],
+    [
+     11973,
+     34433
+    ],
+    [
+     12143,
+     31795
+    ],
+    [
+     12579,
+     2389
+    ],
+    [
+     15446,
+     31795
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p018",
+   "bird_train_line": 1558,
+   "source_id": "bird_public_review_platform",
+   "question": "Which business ID has the most reviews?",
+   "evidence": "the most reviews refer to MAX(user_id);",
+   "gold_sql": "SELECT \"business_id\" FROM \"reviews\" GROUP BY \"business_id\" ORDER BY COUNT(\"user_id\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     6615
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p019",
+   "bird_train_line": 1606,
+   "source_id": "bird_public_review_platform",
+   "question": "What is the opening time of the active businesses in Glendale that have a medium review count.",
+   "evidence": "active business ID refers to active = 'true'; Glendale is a city; medium review count refers to review_count = 'Medium'",
+   "gold_sql": "SELECT DISTINCT T2.\"opening_time\" FROM \"business\" AS T1 INNER JOIN \"business_hours\" AS T2 ON T1.\"business_id\" = T2.\"business_id\" INNER JOIN \"days\" AS T3 ON T2.\"day_id\" = T3.\"day_id\" WHERE T1.\"city\" = 'Glendale' AND T1.\"review_count\" = 'Medium' AND T1.\"active\" = 'true'",
+   "expected": [
+    [
+     "11AM"
+    ],
+    [
+     "7AM"
+    ],
+    [
+     "4PM"
+    ],
+    [
+     "12AM"
+    ],
+    [
+     "5PM"
+    ],
+    [
+     "12PM"
+    ],
+    [
+     "6AM"
+    ],
+    [
+     "8AM"
+    ],
+    [
+     "10AM"
+    ],
+    [
+     "9AM"
+    ],
+    [
+     "11PM"
+    ],
+    [
+     "3PM"
+    ],
+    [
+     "5AM"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p020",
+   "bird_train_line": 4392,
+   "source_id": "bird_public_review_platform",
+   "question": "How many category id have low review count and rating more than 2?",
+   "evidence": "rating more than 2 refers to stars > 2;",
+   "gold_sql": "SELECT COUNT(DISTINCT T1.\"category_id\") FROM \"categories\" AS T1 INNER JOIN \"business_categories\" AS T2 ON T1.\"category_id\" = T2.\"category_id\" INNER JOIN \"business\" AS T3 ON T2.\"business_id\" = T3.\"business_id\" WHERE T3.\"review_count\" = 'Low' AND T3.\"stars\" > 2",
+   "expected": [
+    [
+     571
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p021",
+   "bird_train_line": 4363,
+   "source_id": "bird_public_review_platform",
+   "question": "Among the long reviews made by user ID 3, how many of them have received a medium number of useful votes?",
+   "evidence": "long reviews refers to review_length = 'Long'; medium number of useful votes refers to review_votes_useful = 'medium';",
+   "gold_sql": "SELECT COUNT(\"review_length\") FROM \"reviews\" WHERE \"user_id\" = 3 AND \"review_length\" LIKE 'Long' AND \"review_votes_useful\" LIKE 'Medium'",
+   "expected": [
+    [
+     9
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p022",
+   "bird_train_line": 1525,
+   "source_id": "bird_public_review_platform",
+   "question": "Calculate the percentage of running business among all business.",
+   "evidence": "running business refers to active = 'true'; percentage refers to DIVIDE(COUNT(active = 'true'), COUNT(business_id)) * 100%",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN \"active\" = 'true' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(\"business_id\"), 0) FROM \"business\"",
+   "expected": [
+    [
+     88.1168
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p023",
+   "bird_train_line": 4362,
+   "source_id": "bird_public_review_platform",
+   "question": "How many reviews have the user whose ID is 3 posted?",
+   "evidence": "",
+   "gold_sql": "SELECT COUNT(\"review_length\") FROM \"reviews\" WHERE \"user_id\" = 3",
+   "expected": [
+    [
+     128
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p024",
+   "bird_train_line": 1602,
+   "source_id": "bird_public_review_platform",
+   "question": "Count the active businesses that has an attribute of BYOB with high review count.",
+   "evidence": "active business ID refers to active = 'true'; category of Food refers to category_name = 'Food'; attribute of BYOB refers to attribute_name = 'BYOB'; high review count refers to review_count = 'High'",
+   "gold_sql": "SELECT COUNT(DISTINCT T1.\"business_id\") FROM \"business\" AS T1 INNER JOIN \"business_attributes\" AS T2 ON T1.\"business_id\" = T2.\"business_id\" INNER JOIN \"attributes\" AS T3 ON T2.\"attribute_id\" = T3.\"attribute_id\" WHERE T3.\"attribute_name\" = 'BYOB' AND T1.\"review_count\" = 'High' AND T1.\"active\" = 'true'",
+   "expected": [
+    [
+     118
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p025",
+   "bird_train_line": 4388,
+   "source_id": "bird_public_review_platform",
+   "question": "Which user has done the most review on a business attributed to delivery?",
+   "evidence": "the most reviews refer to MAX(business_id) where attribute_name = 'Delivery';",
+   "gold_sql": "SELECT T3.\"user_id\" FROM \"attributes\" AS T1 INNER JOIN \"business_attributes\" AS T2 ON T1.\"attribute_id\" = T2.\"attribute_id\" INNER JOIN \"reviews\" AS T3 ON T2.\"business_id\" = T3.\"business_id\" WHERE T1.\"attribute_name\" = 'Delivery' GROUP BY T3.\"user_id\" ORDER BY COUNT(T2.\"business_id\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     11021
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p026",
+   "bird_train_line": 1605,
+   "source_id": "bird_public_review_platform",
+   "question": "What is the attribute value of an active business with a low review count and 3 stars which is located at Goodyear, AZ?",
+   "evidence": "active business ID refers to active = 'true'; low review count refers to review_count = 'Low'; 3 stars refers to stars = 3; Goodyear is a city; AZ is a state",
+   "gold_sql": "SELECT DISTINCT T2.\"attribute_value\" FROM \"business\" AS T1 INNER JOIN \"business_attributes\" AS T2 ON T1.\"business_id\" = T2.\"business_id\" INNER JOIN \"attributes\" AS T3 ON T2.\"attribute_id\" = T3.\"attribute_id\" WHERE T1.\"state\" = 'AZ' AND T1.\"city\" = 'Goodyear' AND T1.\"active\" = 'true' AND T1.\"stars\" = 3 AND T1.\"review_count\" = 'Low'",
+   "expected": [
+    [
+     "1"
+    ],
+    [
+     "2"
+    ],
+    [
+     "3"
+    ],
+    [
+     "average"
+    ],
+    [
+     "casual"
+    ],
+    [
+     "false"
+    ],
+    [
+     "free"
+    ],
+    [
+     "loud"
+    ],
+    [
+     "no"
+    ],
+    [
+     "none"
+    ],
+    [
+     "quiet"
+    ],
+    [
+     "true"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p027",
+   "bird_train_line": 1480,
+   "source_id": "bird_public_review_platform",
+   "question": "Among the Yelp_Business in Arizona, how many of them closes at 12PM on Sundays?",
+   "evidence": "in Arizona refers to state = 'AZ'; closes at 12PM refers to closing_time = '12PM'; on Sundays refers to day_of_week = 'Sunday'",
+   "gold_sql": "SELECT COUNT(T1.\"business_id\") FROM \"business_hours\" AS T1 INNER JOIN \"days\" AS T2 ON T1.\"day_id\" = T2.\"day_id\" INNER JOIN \"business\" AS T3 ON T1.\"business_id\" = T3.\"business_id\" WHERE T2.\"day_of_week\" LIKE 'Sunday' AND T1.\"closing_time\" LIKE '12PM' AND T3.\"state\" LIKE 'AZ'",
+   "expected": [
+    [
+     40
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p028",
+   "bird_train_line": 5451,
+   "source_id": "bird_public_review_platform",
+   "question": "How many users who have joined Yelp since \"2005\" but have no fans?",
+   "evidence": "joined Yelp since 2005 refers to user_yelping_since_year = 2005; no fans refers to user_fans = 'None';",
+   "gold_sql": "SELECT COUNT(\"user_id\") FROM \"users\" WHERE \"user_yelping_since_year\" = 2005 AND \"user_fans\" LIKE 'None'",
+   "expected": [
+    [
+     33
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p029",
+   "bird_train_line": 1554,
+   "source_id": "bird_public_review_platform",
+   "question": "List out the category name of business id 5.",
+   "evidence": "",
+   "gold_sql": "SELECT T1.\"category_name\" FROM \"categories\" AS T1 INNER JOIN \"business_categories\" AS T2 ON T1.\"category_id\" = T2.\"category_id\" WHERE T2.\"business_id\" = 5",
+   "expected": [
+    [
+     "Beauty & Spas"
+    ],
+    [
+     "Barbers"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p030",
+   "bird_train_line": 1526,
+   "source_id": "bird_public_review_platform",
+   "question": "Between 2006 and 2007, which year ID had the greater number in elite user?",
+   "evidence": "2006 and 2007 refers to BETWEEN 2006 AND 2007; greater number in elite user refers to count(user_id)",
+   "gold_sql": "SELECT \"year_id\" FROM \"elite\" WHERE \"year_id\" IN (2006, 2007) GROUP BY \"year_id\" ORDER BY COUNT(\"user_id\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     2007
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p031",
+   "bird_train_line": 4796,
+   "source_id": "bird_retails",
+   "question": "How many part supplies were nearly out of stock?",
+   "evidence": "supplies nearly out of stock refer to ps_partkey where ps_availqty < 10;",
+   "gold_sql": "SELECT COUNT(\"ps_suppkey\") FROM \"partsupp\" WHERE \"ps_availqty\" < 10",
+   "expected": [
+    [
+     683
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p032",
+   "bird_train_line": 4806,
+   "source_id": "bird_retails",
+   "question": "How many Japanese suppliers have their accounts in debt?",
+   "evidence": "Japanese refers to n_name = 'Japan'; have accounts in debt refers to s_acctbal < 0",
+   "gold_sql": "SELECT COUNT(T1.\"s_suppkey\") FROM \"supplier\" AS T1 INNER JOIN \"nation\" AS T2 ON T1.\"s_nationkey\" = T2.\"n_nationkey\" WHERE T1.\"s_acctbal\" < 0 AND T2.\"n_name\" = 'JAPAN'",
+   "expected": [
+    [
+     43
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p033",
+   "bird_train_line": 2618,
+   "source_id": "bird_retails",
+   "question": "Calculate percentage of household segment in Indonesia.",
+   "evidence": "household segment refers to c_mktsegment = 'HOUSEHOLD'; Indonesia refers to n_name = 'Indonesia'; percentage = divide(count(c_mktsegment = 'HOUSEHOLD'), count(c_mktsegment)) where n_name = 'Indonesia' * 100%",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN T1.\"c_mktsegment\" = 'HOUSEHOLD' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T1.\"c_mktsegment\"), 0) FROM \"customer\" AS T1 INNER JOIN \"nation\" AS T2 ON T1.\"c_nationkey\" = T2.\"n_nationkey\" WHERE T2.\"n_name\" = 'INDONESIA'",
+   "expected": [
+    [
+     20.1953
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p034",
+   "bird_train_line": 2600,
+   "source_id": "bird_retails",
+   "question": "How many European suppliers are there?",
+   "evidence": "European suppliers refer to s_suppkey where r_name = 'EUROPE';",
+   "gold_sql": "SELECT COUNT(T1.\"n_nationkey\") FROM \"nation\" AS T1 INNER JOIN \"region\" AS T2 ON T1.\"n_regionkey\" = T2.\"r_regionkey\" INNER JOIN \"supplier\" AS T3 ON T1.\"n_nationkey\" = T3.\"s_nationkey\" WHERE T2.\"r_name\" = 'EUROPE'",
+   "expected": [
+    [
+     2104
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p035",
+   "bird_train_line": 2595,
+   "source_id": "bird_retails",
+   "question": "List down the nation keys and names in Africa.",
+   "evidence": "Africa refers to r_name = 'Africa';",
+   "gold_sql": "SELECT T1.\"n_name\", T1.\"n_nationkey\" FROM \"nation\" AS T1 INNER JOIN \"region\" AS T2 ON T1.\"n_regionkey\" = T2.\"r_regionkey\" WHERE T2.\"r_name\" = 'AFRICA'",
+   "expected": [
+    [
+     "ALGERIA",
+     0
+    ],
+    [
+     "EGYPT",
+     4
+    ],
+    [
+     "ETHIOPIA",
+     5
+    ],
+    [
+     "KENYA",
+     14
+    ],
+    [
+     "MOROCCO",
+     15
+    ],
+    [
+     "MOZAMBIQUE",
+     16
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p036",
+   "bird_train_line": 2617,
+   "source_id": "bird_retails",
+   "question": "Calculate the percentage of countries that belong to the American region.",
+   "evidence": "the American region refers to r_name = 'America'; percentage = divide(count(n_name where r_name = 'America'), count(n_name)) * 100%",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN T1.\"r_name\" = 'America' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T2.\"n_name\"), 0) FROM \"region\" AS T1 INNER JOIN \"nation\" AS T2 ON T1.\"r_regionkey\" = T2.\"n_regionkey\"",
+   "expected": [
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p037",
+   "bird_train_line": 5644,
+   "source_id": "bird_retails",
+   "question": "How many parts have a retail price of over 1900?",
+   "evidence": "a retail price of over 1900 refers to p_retailprice > 1900",
+   "gold_sql": "SELECT COUNT(\"p_partkey\") FROM \"part\" WHERE \"p_retailprice\" > 1900",
+   "expected": [
+    [
+     19900
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p038",
+   "bird_train_line": 2623,
+   "source_id": "bird_retails",
+   "question": "Please list the names of all the suppliers for the part \"hot spring dodger dim light\".",
+   "evidence": "supplier name refers to s_name; part \"hot spring dodger dim light\" refers to p_name = 'hot spring dodger dim light'",
+   "gold_sql": "SELECT T2.\"s_name\" FROM \"partsupp\" AS T1 INNER JOIN \"supplier\" AS T2 ON T1.\"ps_suppkey\" = T2.\"s_suppkey\" INNER JOIN \"part\" AS T3 ON T1.\"ps_partkey\" = T3.\"p_partkey\" WHERE T3.\"p_name\" = 'hot spring dodger dim light'",
+   "expected": [
+    [
+     "Supplier#000000003"
+    ],
+    [
+     "Supplier#000002503"
+    ],
+    [
+     "Supplier#000005003"
+    ],
+    [
+     "Supplier#000007503"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p039",
+   "bird_train_line": 2608,
+   "source_id": "bird_retails",
+   "question": "Which nation and region does the Customer#000000008 come from?",
+   "evidence": "nation refers to n_name; region refers to r_name; Customer#000000008 refers to c_name = 'Customer#000000008'",
+   "gold_sql": "SELECT T1.\"n_name\", T3.\"r_name\" FROM \"nation\" AS T1 INNER JOIN \"customer\" AS T2 ON T1.\"n_nationkey\" = T2.\"c_nationkey\" INNER JOIN \"region\" AS T3 ON T1.\"n_regionkey\" = T3.\"r_regionkey\" WHERE T2.\"c_name\" = 'Customer#000000008'",
+   "expected": [
+    [
+     "KENYA",
+     "AFRICA"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p040",
+   "bird_train_line": 2613,
+   "source_id": "bird_retails",
+   "question": "How many customers belong to the household segment in Germany?",
+   "evidence": "household segment refers to c_mktsegment = 'household'; Germany refers to n_name = 'Germany'",
+   "gold_sql": "SELECT COUNT(T1.\"c_name\") FROM \"customer\" AS T1 INNER JOIN \"nation\" AS T2 ON T1.\"c_nationkey\" = T2.\"n_nationkey\" WHERE T1.\"c_mktsegment\" = 'HOUSEHOLD' AND T2.\"n_name\" = 'GERMANY'",
+   "expected": [
+    [
+     1220
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p041",
+   "bird_train_line": 2629,
+   "source_id": "bird_retails",
+   "question": "Among all the suppliers in debt, how many of them are in Europe?",
+   "evidence": "in debt refers to s_acctbal < 0; Europe refers to r_name = 'EUROPE'",
+   "gold_sql": "SELECT COUNT(T1.\"n_nationkey\") FROM \"nation\" AS T1 INNER JOIN \"region\" AS T2 ON T1.\"n_regionkey\" = T2.\"r_regionkey\" INNER JOIN \"supplier\" AS T3 ON T1.\"n_nationkey\" = T3.\"s_nationkey\" WHERE T2.\"r_name\" = 'EUROPE' AND T3.\"s_acctbal\" < 0",
+   "expected": [
+    [
+     184
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p042",
+   "bird_train_line": 6466,
+   "source_id": "bird_retails",
+   "question": "List the 5 orders with the highest total price, indicating the delivery date.",
+   "evidence": "order refers to o_orderkey; the highest total price refers to max(o_totalprice); delivery date refers to l_shipdate",
+   "gold_sql": "SELECT T1.\"o_orderkey\", T2.\"l_shipdate\" FROM \"orders\" AS T1 INNER JOIN \"lineitem\" AS T2 ON T1.\"o_orderkey\" = T2.\"l_orderkey\" ORDER BY T1.\"o_totalprice\" DESC NULLS LAST LIMIT 5",
+   "expected": [
+    [
+     4071009,
+     "1994-10-22"
+    ],
+    [
+     4071009,
+     "1994-09-29"
+    ],
+    [
+     4071009,
+     "1994-07-25"
+    ],
+    [
+     4071009,
+     "1994-07-13"
+    ],
+    [
+     4071009,
+     "1994-09-17"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p043",
+   "bird_train_line": 2625,
+   "source_id": "bird_retails",
+   "question": "What is the total quantity available by all suppliers for the part \"hot spring dodger dim light\"?",
+   "evidence": "total quantity available refers to sum(ps_availqty); part \"hot spring dodger dim light\" refers to p_name = 'hot spring dodger dim light'",
+   "gold_sql": "SELECT SUM(T1.\"ps_availqty\") FROM \"partsupp\" AS T1 INNER JOIN \"part\" AS T2 ON T1.\"ps_partkey\" = T2.\"p_partkey\" WHERE T2.\"p_name\" = 'hot spring dodger dim light'",
+   "expected": [
+    [
+     23128
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p044",
+   "bird_train_line": 4811,
+   "source_id": "bird_retails",
+   "question": "What is the size of the smallest part in a jumbo case container?",
+   "evidence": "size refers to p_size; the smallest part refers to min(p_size); jumbo case container refers to p_container = 'JUMBO CASE'",
+   "gold_sql": "SELECT MIN(\"p_size\") FROM \"part\" WHERE \"p_container\" = 'JUMBO CASE'",
+   "expected": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p045",
+   "bird_train_line": 6458,
+   "source_id": "bird_retails",
+   "question": "How many of the items are instructed to be delivered in person?",
+   "evidence": "instructed to be delivered in person refers to l_shipinstruct = 'DELIVER IN PERSON'",
+   "gold_sql": "SELECT COUNT(\"l_linenumber\") FROM \"lineitem\" WHERE \"l_shipinstruct\" = 'DELIVER IN PERSON'",
+   "expected": [
+    [
+     1107316
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p046",
+   "bird_train_line": 3456,
+   "source_id": "bird_chicago_crime",
+   "question": "Give the name of the person who was responsible for case No.JB524952.",
+   "evidence": "name of the person refers to commander; case No.JB524952 refers to case_number = 'JB524952'",
+   "gold_sql": "SELECT T1.\"commander\" FROM \"district\" AS T1 INNER JOIN \"crime\" AS T2 ON T1.\"district_no\" = T2.\"district_no\" WHERE T2.\"case_number\" = 'JB524952'",
+   "expected": [
+    [
+     "Don J. Jerome"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p047",
+   "bird_train_line": 5124,
+   "source_id": "bird_chicago_crime",
+   "question": "Please list all of the contact information for the police district Near West.",
+   "evidence": "\"Near West\" is the district_name; all contact information refers to phone, fax, tty, twitter",
+   "gold_sql": "SELECT \"phone\", \"fax\", \"tty\", \"twitter\" FROM \"district\" WHERE \"district_name\" = 'Near West'",
+   "expected": [
+    [
+     "312-746-8396",
+     "312-746-9480",
+     "312-746-9868",
+     " ChicagoCAPS12"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p048",
+   "bird_train_line": 5102,
+   "source_id": "bird_chicago_crime",
+   "question": "How many vandalisms were arrested in the ward represented by Edward Burke?",
+   "evidence": "vandalism refers to title = 'Vandalism'; arrested refers to arrest = 'TRUE'",
+   "gold_sql": "SELECT SUM(CASE WHEN T1.\"alderman_last_name\" = 'Burke' THEN 1 ELSE 0 END) FROM \"ward\" AS T1 INNER JOIN \"crime\" AS T2 ON T1.\"ward_no\" = T2.\"ward_no\" INNER JOIN \"fbi_code\" AS T3 ON T2.\"fbi_code_no\" = T3.\"fbi_code_no\" WHERE T3.\"title\" = 'Vandalism' AND T2.\"arrest\" = 'TRUE' AND T1.\"alderman_first_name\" = 'Edward'",
+   "expected": [
+    [
+     23
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p049",
+   "bird_train_line": 3475,
+   "source_id": "bird_chicago_crime",
+   "question": "How many of the crimes that happened in the street have FBI title \"Homicide 1st & 2nd Degree\"?",
+   "evidence": "in the street refers to location_description = 'STREET'",
+   "gold_sql": "SELECT SUM(CASE WHEN T2.\"location_description\" = 'STREET' THEN 1 ELSE 0 END) FROM \"fbi_code\" AS T1 INNER JOIN \"crime\" AS T2 ON T2.\"fbi_code_no\" = T1.\"fbi_code_no\" WHERE T1.\"title\" = 'Homicide 1st & 2nd Degree'",
+   "expected": [
+    [
+     315
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p050",
+   "bird_train_line": 3487,
+   "source_id": "bird_chicago_crime",
+   "question": "Calculate the difference in the average number of vehicular hijackings and aggravated vehicular hijackings in the districts.",
+   "evidence": "\"VEHICULAR HIJACKING\" and \"AGGRAVATED VEHICULAR HIJACKING\" are both secondary_description; difference in average = Subtract (Divide(Count(secondary_description = 'VEHICULAR HIJACKING'), Count(district_name)), Divide(Count(secondary_description = \"AGGRAVATED VEHICULAR HIJACKING\"), Count(district_name)))",
+   "gold_sql": "SELECT ROUND(CAST(CAST(COUNT(CASE WHEN T1.\"secondary_description\" = 'VEHICULAR HIJACKING' THEN T1.\"iucr_no\" END) AS DOUBLE PRECISION) / NULLIF(CAST(COUNT(DISTINCT CASE WHEN T1.\"secondary_description\" = 'VEHICULAR HIJACKING' THEN T3.\"district_name\" END) AS DOUBLE PRECISION), 0) - CAST(COUNT(CASE WHEN T1.\"secondary_description\" = 'AGGRAVATED VEHICULAR HIJACKING' THEN T1.\"iucr_no\" END) AS DOUBLE PRECISION) / NULLIF(CAST(COUNT(DISTINCT CASE WHEN T1.\"secondary_description\" = 'AGGRAVATED VEHICULAR HIJACKING' THEN T3.\"district_name\" END) AS DOUBLE PRECISION), 0) AS DECIMAL), 4) AS \"difference\" FROM \"iucr\" AS T1 INNER JOIN \"crime\" AS T2 ON T2.\"iucr_no\" = T1.\"iucr_no\" INNER JOIN \"district\" AS T3 ON T3.\"district_no\" = T2.\"district_no\"",
+   "expected": [
+    [
+     -7.8182
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p051",
+   "bird_train_line": 3504,
+   "source_id": "bird_chicago_crime",
+   "question": "Please name three communities that experience the fraud incident.",
+   "evidence": "communities refers to community_area_name; 'Fraud Incident' is the title of crime",
+   "gold_sql": "SELECT T3.\"community_area_name\" FROM \"fbi_code\" AS T1 INNER JOIN \"crime\" AS T2 ON T1.\"fbi_code_no\" = T2.\"fbi_code_no\" INNER JOIN \"community_area\" AS T3 ON T2.\"community_area_no\" = T3.\"community_area_no\" WHERE T1.\"title\" = 'Criminal Sexual Assault' LIMIT 3",
+   "expected": [
+    [
+     "Englewood"
+    ],
+    [
+     "East Garfield Park"
+    ],
+    [
+     "Near West Side"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p052",
+   "bird_train_line": 3505,
+   "source_id": "bird_chicago_crime",
+   "question": "At which district did the multiple homicide case number JB120039 occurred?",
+   "evidence": "multiple homicide refers to Count(case_number) > 1; district refers to district_name",
+   "gold_sql": "SELECT T1.\"district_no\", T1.\"district_name\" FROM \"district\" AS T1 INNER JOIN \"crime\" AS T2 ON T1.\"district_no\" = T2.\"district_no\" WHERE T2.\"case_number\" = 'JB120039' GROUP BY T1.\"district_no\", T1.\"district_name\"",
+   "expected": [
+    [
+     3,
+     "Grand Crossing"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p053",
+   "bird_train_line": 6549,
+   "source_id": "bird_chicago_crime",
+   "question": "What are the full names of the top 5 most crowded ward aldermen?",
+   "evidence": "most crowded ward refers to Max(Population); full name of alderman refers to alderman_first_name, alderman_last_name",
+   "gold_sql": "SELECT \"alderman_first_name\", \"alderman_last_name\" FROM \"ward\" ORDER BY \"population\" DESC NULLS LAST LIMIT 5",
+   "expected": [
+    [
+     "Andre",
+     "Vasquez"
+    ],
+    [
+     "Daniel",
+     "La Spata"
+    ],
+    [
+     "Anthony",
+     "Napolitano"
+    ],
+    [
+     "Carlos",
+     "Ramirez-Rosa"
+    ],
+    [
+     "Nicholas",
+     "Sposato"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p054",
+   "bird_train_line": 5129,
+   "source_id": "bird_chicago_crime",
+   "question": "Give the FBI code for the crime described by \"The killing of one human being by another.\"",
+   "evidence": "\"The killing of one human being by another\" is the description; FBI code refers to fbi_code_no",
+   "gold_sql": "SELECT \"fbi_code_no\" FROM \"fbi_code\" WHERE \"description\" = 'The killing of one human being by another.'",
+   "expected": [
+    [
+     "01A"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p055",
+   "bird_train_line": 5117,
+   "source_id": "bird_chicago_crime",
+   "question": "In which ward of more than 55,000 inhabitants are there more crimes of intimidation with extortion?",
+   "evidence": "more than 55000 inhabitants refers to Population > 55000; 'INTIMIDATION' is the primary_description; 'EXTORTION' refers to secondary_description; more crime refers to Count(ward_no)",
+   "gold_sql": "SELECT T3.\"ward_no\" FROM \"iucr\" AS T1 INNER JOIN \"crime\" AS T2 ON T2.\"iucr_no\" = T1.\"iucr_no\" INNER JOIN \"ward\" AS T3 ON T3.\"ward_no\" = T2.\"ward_no\" WHERE T1.\"primary_description\" = 'INTIMIDATION' AND T1.\"secondary_description\" = 'EXTORTION' AND T3.\"population\" > 55000 GROUP BY T3.\"ward_no\" ORDER BY COUNT(T3.\"ward_no\") DESC NULLS LAST LIMIT 1",
+   "expected": [
+    [
+     42
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p056",
+   "bird_train_line": 3449,
+   "source_id": "bird_chicago_crime",
+   "question": "How many neighborhoods are there in the community area of Lincoln Square?",
+   "evidence": "the community area of Lincoln Square refers to community_area_name = 'Lincoln Square'",
+   "gold_sql": "SELECT COUNT(T3.\"community_area_no\") FROM (SELECT T1.\"community_area_no\" FROM \"community_area\" AS T1 INNER JOIN \"neighborhood\" AS T2 ON T1.\"community_area_no\" = T2.\"community_area_no\" WHERE \"community_area_name\" = 'Lincoln Square' GROUP BY T1.\"community_area_no\") AS T3",
+   "expected": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p057",
+   "bird_train_line": 5131,
+   "source_id": "bird_chicago_crime",
+   "question": "Among the crimes happened in the neighborhood called \"Avalon Park\", what is the percentage of crimes that happened inside the house?",
+   "evidence": "\"Avalon Park\" is the neghborhood_name; happened inside the house refers to location_description = 'HOUSE'; percentage = Divide (Count(location_description = 'HOUSE'), Count(location_description)) * 100",
+   "gold_sql": "SELECT CAST(SUM(CASE WHEN T2.\"location_description\" = 'HOUSE' THEN 1 ELSE 0 END) AS DOUBLE PRECISION) * 100 / NULLIF(COUNT(T2.\"location_description\"), 0) AS persent FROM \"community_area\" AS T1 INNER JOIN \"crime\" AS T2 ON T1.\"community_area_no\" = T2.\"community_area_no\" INNER JOIN \"neighborhood\" AS T3 ON T2.\"community_area_no\" = T3.\"community_area_no\" WHERE T3.\"neighborhood_name\" = 'Avalon Park'",
+   "expected": [
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p058",
+   "bird_train_line": 3471,
+   "source_id": "bird_chicago_crime",
+   "question": "List down the neighborhood areas of Douglas.",
+   "evidence": "neighborhood area refers to neighborhood_name; Douglas refers to community_area_name = 'Douglas'",
+   "gold_sql": "SELECT T2.\"neighborhood_name\" FROM \"community_area\" AS T1 INNER JOIN \"neighborhood\" AS T2 ON T2.\"community_area_no\" = T1.\"community_area_no\" WHERE T1.\"community_area_name\" = 'Douglas'",
+   "expected": [
+    [
+     "Bronzeville"
+    ],
+    [
+     "The Gap"
+    ],
+    [
+     "Groveland Park"
+    ],
+    [
+     "Lake Meadows"
+    ],
+    [
+     "Dearborn Homes"
+    ],
+    [
+     "Prairie Shores"
+    ],
+    [
+     "South Commons"
+    ],
+    [
+     "Stateway Gardens"
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p059",
+   "bird_train_line": 5101,
+   "source_id": "bird_chicago_crime",
+   "question": "Give the detailed description of all the crimes against society.",
+   "evidence": "crime against society refers to crime_against = 'Society'",
+   "gold_sql": "SELECT \"description\" FROM \"fbi_code\" WHERE \"crime_against\" = 'Society'",
+   "expected": [
+    [
+     "The violation of laws or ordinances prohibiting the manufacture, sale, purchase, transportation, possession, concealment, or use of firearms, cutting instruments, explosives, incendiary devices, or other deadly weapons."
+    ],
+    [
+     "To unlawfully engage in or promote sexual activities for profit."
+    ],
+    [
+     "The violation of laws prohibiting the production, distribution, and/or use of certain controlled substances and the equipment or devices utilized in their preparation and/or use."
+    ],
+    [
+     "To unlawfully bet or wager money or something else of value; assist, promote, or operate a game of chance for money or some other stake; possess or transmit wagering information; manufacture, sell, purchase, possess, or transport gambling equipment, devices, or goods; or tamper with the outcome of a sporting event or contest to gain a gambling advantage."
+    ],
+    [
+     "The violation of laws or ordinances prohibiting the manufacture, sale, purchase, transportation, possession, or use of alcoholic beverages."
+    ],
+    [
+     "Any behavior that tends to disturb the public peace or decorum, scandalize the community, or shock the public sense of morality."
+    ],
+    [
+     "The violation of miscellaneous laws or ordinances."
+    ]
+   ]
+  },
+  {
+   "id": "eval07-p060",
+   "bird_train_line": 5130,
+   "source_id": "bird_chicago_crime",
+   "question": "List down the report number of crimes associated with the district commander named Jill M. Stevens.",
+   "evidence": "report number refers report_no; 'Jill M. Stevens\" is the commander",
+   "gold_sql": "SELECT SUM(CASE WHEN T1.\"commander\" = 'Jill M. Stevens' THEN 1 ELSE 0 END) FROM \"district\" AS T1 INNER JOIN \"crime\" AS T2 ON T1.\"district_no\" = T2.\"district_no\"",
+   "expected": [
+    [
+     16211
+    ]
+   ]
+  }
+ ]
+}

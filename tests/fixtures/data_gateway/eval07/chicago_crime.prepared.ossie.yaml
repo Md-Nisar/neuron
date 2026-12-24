@@ -1,0 +1,593 @@
+# Prepared for EVAL-07 from the data and BIRD's column notes (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_chicago_crime
+description: BIRD's chicago_crime training database (CC BY-SA 4.0), prepared for EVAL-07.
+datasets:
+- name: community_area
+  source: chicago_crime.community_area
+  fields:
+  - name: community_area_no
+    expression:
+      sql: community_area_no
+    datatype: Integer
+  - name: community_area_name
+    expression:
+      sql: community_area_name
+    datatype: String
+    description: Name of the community area.
+  - name: side
+    expression:
+      sql: side
+    datatype: String
+    description: 'Part of the city: Central, North, South, West, Northwest, Southwest, Far North, Far
+      Southeast, Far Southwest. All but Central are stored with a trailing space, so compare TRIM(side).'
+    ai_context:
+      synonyms:
+      - district side
+      - region
+  - name: population
+    expression:
+      sql: population
+    datatype: String
+    description: 'Population, stored as text with commas (''98,514''): use CAST(REPLACE(population, '','',
+      '''') AS integer) to compare, order or add.'
+  description: Chicago's 77 community areas, larger than neighborhoods.
+- name: crime
+  source: chicago_crime.crime
+  fields:
+  - name: report_no
+    expression:
+      sql: report_no
+    datatype: Integer
+    description: Id of the report.
+  - name: case_number
+    expression:
+      sql: case_number
+    datatype: String
+    description: Police case number, such as JB524952. A multiple homicide has several reports with one
+      case number.
+  - name: date
+    expression:
+      sql: date
+    datatype: String
+    description: Date and time of the incident, stored as text, month first, 24-hour clock ('6/6/2018
+      13:40', no leading zeros). Use TO_TIMESTAMP(date, 'MM/DD/YYYY HH24:MI') to compare, order or group;
+      a day can also be matched with date LIKE '6/6/2018 %'.
+    ai_context:
+      synonyms:
+      - when it happened
+  - name: block
+    expression:
+      sql: block
+    datatype: String
+    description: 'City block, such as 001XX N STATE ST: the last two digits of the number are hidden.'
+  - name: iucr_no
+    expression:
+      sql: iucr_no
+    datatype: String
+    description: Illinois crime classification; joins iucr, which has the crime's description.
+  - name: location_description
+    expression:
+      sql: location_description
+    datatype: String
+    description: 'Kind of place, in capitals: STREET, RESIDENCE, APARTMENT, HOUSE.'
+    ai_context:
+      synonyms:
+      - where it happened
+  - name: arrest
+    expression:
+      sql: arrest
+    datatype: String
+    description: '''TRUE'' if an arrest was made, else ''FALSE''. Text, not a boolean.'
+  - name: domestic
+    expression:
+      sql: domestic
+    datatype: String
+    description: '''TRUE'' for a domestic violence incident, else ''FALSE''. Text, not a boolean.'
+  - name: beat
+    expression:
+      sql: beat
+    datatype: Integer
+    description: Police beat number.
+  - name: district_no
+    expression:
+      sql: district_no
+    datatype: Integer
+    description: Police district; joins district.
+  - name: ward_no
+    expression:
+      sql: ward_no
+    datatype: Integer
+    description: City ward; joins ward.
+  - name: community_area_no
+    expression:
+      sql: community_area_no
+    datatype: Integer
+  - name: fbi_code_no
+    expression:
+      sql: fbi_code_no
+    datatype: String
+    description: FBI classification; joins fbi_code, which has the crime's title.
+  - name: latitude
+    expression:
+      sql: latitude
+    datatype: String
+    description: Latitude, stored as text; NULL when the place is not known.
+  - name: longitude
+    expression:
+      sql: longitude
+    datatype: String
+    description: Longitude, stored as text; NULL when the place is not known.
+  description: Reported incidents of 2018, one row per report.
+- name: district
+  source: chicago_crime.district
+  fields:
+  - name: district_no
+    expression:
+      sql: district_no
+    datatype: Integer
+  - name: district_name
+    expression:
+      sql: district_name
+    datatype: String
+    description: District name of the district.
+  - name: address
+    expression:
+      sql: address
+    datatype: String
+    description: Street address of the district's police building.
+  - name: zip_code
+    expression:
+      sql: zip_code
+    datatype: Integer
+  - name: commander
+    expression:
+      sql: commander
+    datatype: String
+    description: Name of the commanding officer, the person responsible for the district's cases.
+  - name: email
+    expression:
+      sql: email
+    datatype: String
+    description: Email address of the district.
+  - name: phone
+    expression:
+      sql: phone
+    datatype: String
+  - name: fax
+    expression:
+      sql: fax
+    datatype: String
+  - name: tty
+    expression:
+      sql: tty
+    datatype: String
+    description: Phone number for the hearing impaired.
+  - name: twitter
+    expression:
+      sql: twitter
+    datatype: String
+  description: Police districts. Name a district by its district_no and district_name.
+- name: fbi_code
+  source: chicago_crime.fbi_code
+  fields:
+  - name: fbi_code_no
+    expression:
+      sql: fbi_code_no
+    datatype: String
+    description: Fbi code no of the fbi code.
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+    description: 'Short name of the crime, in title case, such as Vandalism, Robbery or Homicide 1st &
+      2nd Degree. Prostitution has stray characters after it: match it with LIKE ''Prostitution%''.'
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+    description: Full definition of the crime.
+  - name: crime_against
+    expression:
+      sql: crime_against
+    datatype: String
+    description: 'Who or what the crime is against: Persons, Property, Society, or Persons and Society.'
+  description: FBI crime classification.
+- name: iucr
+  source: chicago_crime.iucr
+  fields:
+  - name: iucr_no
+    expression:
+      sql: iucr_no
+    datatype: String
+  - name: primary_description
+    expression:
+      sql: primary_description
+    datatype: String
+    description: 'General kind of crime, in capitals: NARCOTICS, BATTERY, THEFT.'
+  - name: secondary_description
+    expression:
+      sql: secondary_description
+    datatype: String
+    description: 'Specific kind of crime, in capitals, such as VEHICULAR HIJACKING. It qualifies the primary
+      description: intimidation with extortion is primary INTIMIDATION, secondary EXTORTION.'
+  - name: index_code
+    expression:
+      sql: index_code
+    datatype: String
+    description: 'I indexed: the most severe crimes, such as murder, rape, arson and robbery. N non-indexed:
+      less severe crimes.'
+    ai_context:
+      synonyms:
+      - severity
+  description: 'Illinois (IUCR) crime classification, in capitals: a primary and a secondary description.'
+- name: neighborhood
+  source: chicago_crime.neighborhood
+  fields:
+  - name: neighborhood_name
+    expression:
+      sql: neighborhood_name
+    datatype: String
+    description: Common name of the neighborhood.
+  - name: community_area_no
+    expression:
+      sql: community_area_no
+    datatype: Integer
+  description: Neighborhoods, each in one community area. A crime has a community area but no neighborhood.
+- name: ward
+  source: chicago_crime.ward
+  fields:
+  - name: ward_no
+    expression:
+      sql: ward_no
+    datatype: Integer
+  - name: alderman_first_name
+    expression:
+      sql: alderman_first_name
+    datatype: String
+    description: First name of the ward's alderman; the full name also has alderman_last_name and alderman_name_suffix.
+  - name: alderman_last_name
+    expression:
+      sql: alderman_last_name
+    datatype: String
+    description: Alderman last name of the ward.
+  - name: alderman_name_suffix
+    expression:
+      sql: alderman_name_suffix
+    datatype: String
+    description: Jr., or NULL when there is none.
+  - name: ward_office_address
+    expression:
+      sql: ward_office_address
+    datatype: String
+    description: Address of the ward office.
+  - name: ward_office_zip
+    expression:
+      sql: ward_office_zip
+    datatype: String
+  - name: ward_email
+    expression:
+      sql: ward_email
+    datatype: String
+  - name: ward_office_phone
+    expression:
+      sql: ward_office_phone
+    datatype: String
+  - name: ward_office_fax
+    expression:
+      sql: ward_office_fax
+    datatype: String
+  - name: city_hall_office_room
+    expression:
+      sql: city_hall_office_room
+    datatype: Integer
+  - name: city_hall_office_phone
+    expression:
+      sql: city_hall_office_phone
+    datatype: String
+  - name: city_hall_office_fax
+    expression:
+      sql: city_hall_office_fax
+    datatype: String
+  - name: population
+    expression:
+      sql: population
+    datatype: Integer
+    description: Number of inhabitants of the ward.
+  description: City wards. Each elects one alderman, who represents it.
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_by: 'Claude, EVAL-07: written from the data, BIRD''s column notes and the practice questions'
+    authored_at: '2026-12-24'
+    certified_terms:
+    - community_area
+    - community_area.community_area_name
+    - community_area.side
+    - community_area.population
+    - crime
+    - crime.report_no
+    - crime.case_number
+    - crime.date
+    - crime.block
+    - crime.location_description
+    - crime.arrest
+    - crime.domestic
+    - crime.beat
+    - crime.district_no
+    - crime.ward_no
+    - crime.iucr_no
+    - crime.fbi_code_no
+    - crime.latitude
+    - crime.longitude
+    - district
+    - district.commander
+    - district.address
+    - district.email
+    - district.tty
+    - fbi_code
+    - fbi_code.title
+    - fbi_code.description
+    - fbi_code.crime_against
+    - iucr
+    - iucr.primary_description
+    - iucr.secondary_description
+    - iucr.index_code
+    - neighborhood
+    - neighborhood.neighborhood_name
+    - ward
+    - ward.alderman_first_name
+    - ward.alderman_name_suffix
+    - ward.population
+    - ward.ward_office_address
+    - district.district_name
+    - fbi_code.fbi_code_no
+    - ward.alderman_last_name
+    stored_values:
+      crime.arrest:
+      - 'FALSE'
+      - 'TRUE'
+      crime.domestic:
+      - 'FALSE'
+      - 'TRUE'
+      crime.fbi_code_no:
+      - 01A
+      - 01B
+      - 04A
+      - 04B
+      - 08A
+      - 08B
+      - '10'
+      - '11'
+      - '12'
+      - '13'
+      - '14'
+      - '15'
+      - '16'
+      - '17'
+      - '18'
+      - '19'
+      - '2'
+      - '20'
+      - '22'
+      - '24'
+      - '26'
+      - '3'
+      - '5'
+      - '6'
+      - '7'
+      - '9'
+      district.district_name:
+      - Albany Park
+      - Austin
+      - Calumet
+      - Central
+      - Chicago Lawn
+      - Deering
+      - Englewood
+      - Grand Central
+      - Grand Crossing
+      - Gresham
+      - Harrison
+      - Jefferson Park
+      - Lincoln
+      - Morgan Park
+      - Near North
+      - Near West
+      - Ogden
+      - Rogers Park
+      - Shakespeare
+      - South Chicago
+      - Town Hall
+      - Wentworth
+      district.commander:
+      - Adnardo Gutierrez
+      - Brendan McCrudden
+      - Brian P. McDermott
+      - Chris Papaioannou
+      - Darrell F. Spencer
+      - Don J. Jerome
+      - Eve T. Quarterman
+      - Gilberto Calderon
+      - Glenn White
+      - Jake M. Alderden
+      - Jill M. Stevens
+      - Joshua Wallace
+      - Larry Snelling
+      - Maureen C. Biggane
+      - Melvin Roman
+      - Michelle A. Rubino
+      - Rahman S. Muhammad
+      - Robert A. Rubio
+      - Ronald A. Pontecore Jr.
+      - Sean Joyce
+      - Stephen C. Chung
+      - Yolanda Talley
+      fbi_code.fbi_code_no:
+      - 01A
+      - 01B
+      - 04A
+      - 04B
+      - 08A
+      - 08B
+      - '10'
+      - '11'
+      - '12'
+      - '13'
+      - '14'
+      - '15'
+      - '16'
+      - '17'
+      - '18'
+      - '19'
+      - '2'
+      - '20'
+      - '22'
+      - '24'
+      - '26'
+      - '3'
+      - '5'
+      - '6'
+      - '7'
+      - '9'
+      fbi_code.crime_against:
+      - Persons
+      - Persons and Society
+      - Property
+      - Society
+      iucr.primary_description:
+      - ARSON
+      - ASSAULT
+      - BATTERY
+      - BURGLARY
+      - CONCEALED CARRY LICENSE VIOLATION
+      - CRIM SEXUAL ASSAULT
+      - CRIMINAL ABORTION
+      - CRIMINAL DAMAGE
+      - CRIMINAL TRESPASS
+      - DECEPTIVE PRACTICE
+      - GAMBLING
+      - HOMICIDE
+      - HUMAN TRAFFICKING
+      - INTERFERENCE WITH PUBLIC OFFICER
+      - INTIMIDATION
+      - KIDNAPPING
+      - LIQUOR LAW VIOLATION
+      - MOTOR VEHICLE THEFT
+      - NARCOTICS
+      - NON-CRIMINAL
+      - OBSCENITY
+      - OFFENSE INVOLVING CHILDREN
+      - OTHER NARCOTIC VIOLATION
+      - OTHER OFFENSE
+      - PROSTITUTION
+      - PUBLIC INDECENCY
+      - PUBLIC PEACE VIOLATION
+      - RITUALISM
+      - ROBBERY
+      - SEX OFFENSE
+      - STALKING
+      - THEFT
+      - WEAPONS VIOLATION
+      iucr.index_code:
+      - I
+      - N
+      ward.alderman_first_name:
+      - Andre
+      - Anthony
+      - Ariel
+      - Brendan
+      - Brian
+      - Byron
+      - Carlos
+      - Carrie
+      - Christopher
+      - Daniel
+      - David
+      - Debra
+      - Derrick
+      - Edward
+      - Emma
+      - Felix
+      - George
+      - Gilbert
+      - Gregory
+      - Harry
+      - Howard
+      - James
+      - Jason
+      - Jeanette
+      - Leslie
+      - Maria
+      - Marty
+      - Matthew
+      - Michael
+      - Michele
+      - Michelle
+      - Nicholas
+      - Pat
+      - Patrick
+      - Raymond
+      - Roberto
+      - Roderick
+      - Rossana
+      - Samantha
+      - Scott
+      - Silvana
+      - Sophia
+      - Stephanie
+      - Susan
+      - Thomas
+      - Walter
+      ward.alderman_last_name:
+      - Austin
+      - Beale
+      - Brookins
+      - Burke
+      - Burnett
+      - Cappleman
+      - Cardenas
+      - Cardona
+      - Coleman
+      - Curtis
+      - Dowell
+      - Ervin
+      - Gardiner
+      - Garza
+      - Hadden
+      - Hairston
+      - Harris
+      - Hopkins
+      - King
+      - La Spata
+      - Lopez
+      - Maldonado
+      - Martin
+      - Mitchell
+      - Mitts
+      - Moore
+      - Napolitano
+      - Nugent
+      - O'Shea
+      - Osterman
+      - Quinn
+      - Ramirez-Rosa
+      - Reboyras
+      - Reilly
+      - Rodriguez
+      - Rodriguez-Sanchez
+      - Sawyer
+      - Scott
+      - Silverstein
+      - Smith
+      - Sposato
+      - Tabares
+      - Taliaferro
+      - Taylor
+      - Thompson
+      - Tunney
+      - Vasquez
+      - Villegas
+      - Waguespack
+      ward.alderman_name_suffix:
+      - Jr.

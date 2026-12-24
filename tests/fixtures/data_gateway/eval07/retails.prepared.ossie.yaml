@@ -1,0 +1,502 @@
+# Prepared for EVAL-07 from the data and BIRD's column notes (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_retails
+description: BIRD's retails training database (CC BY-SA 4.0), prepared for EVAL-07.
+datasets:
+- name: customer
+  source: retails.customer
+  fields:
+  - name: c_custkey
+    expression:
+      sql: c_custkey
+    datatype: Integer
+  - name: c_mktsegment
+    expression:
+      sql: c_mktsegment
+    datatype: String
+    description: Market segment, in capitals.
+    ai_context:
+      synonyms:
+      - segment
+      - industry
+  - name: c_nationkey
+    expression:
+      sql: c_nationkey
+    datatype: Integer
+  - name: c_name
+    expression:
+      sql: c_name
+    datatype: String
+    description: Customer name, such as Customer#000000008.
+  - name: c_address
+    expression:
+      sql: c_address
+    datatype: String
+  - name: c_phone
+    expression:
+      sql: c_phone
+    datatype: String
+  - name: c_acctbal
+    expression:
+      sql: c_acctbal
+    datatype: Float
+    description: Account balance; below 0 the customer is in debt.
+  - name: c_comment
+    expression:
+      sql: c_comment
+    datatype: String
+    description: Remark about the customer.
+  description: Customers. c_nationkey joins nation, which joins region.
+- name: lineitem
+  source: retails.lineitem
+  fields:
+  - name: l_shipdate
+    expression:
+      sql: l_shipdate
+    datatype: Date
+    description: Date the line was shipped.
+    ai_context:
+      synonyms:
+      - delivery date
+      - shipment date
+  - name: l_orderkey
+    expression:
+      sql: l_orderkey
+    datatype: Integer
+  - name: l_discount
+    expression:
+      sql: l_discount
+    datatype: Float
+    description: 'Discount as a fraction: 0.1 is 10%.'
+  - name: l_extendedprice
+    expression:
+      sql: l_extendedprice
+    datatype: Float
+    description: Full price of the line, before discount and tax. Discounted price (revenue) is l_extendedprice
+      * (1 - l_discount).
+  - name: l_suppkey
+    expression:
+      sql: l_suppkey
+    datatype: Integer
+  - name: l_quantity
+    expression:
+      sql: l_quantity
+    datatype: Integer
+    description: Quantity of the part in the line.
+  - name: l_returnflag
+    expression:
+      sql: l_returnflag
+    datatype: String
+    description: R the line was returned; A and N it was not returned.
+  - name: l_partkey
+    expression:
+      sql: l_partkey
+    datatype: Integer
+  - name: l_linestatus
+    expression:
+      sql: l_linestatus
+    datatype: String
+    description: O open, F finalized.
+  - name: l_tax
+    expression:
+      sql: l_tax
+    datatype: Float
+    description: Tax as a fraction. The final charge is l_extendedprice * (1 - l_discount) * (1 + l_tax).
+  - name: l_commitdate
+    expression:
+      sql: l_commitdate
+    datatype: Date
+    description: Date the shipment was promised.
+  - name: l_receiptdate
+    expression:
+      sql: l_receiptdate
+    datatype: Date
+    description: Date the customer received it. Shipping time is l_receiptdate - l_commitdate.
+  - name: l_shipmode
+    expression:
+      sql: l_shipmode
+    datatype: String
+    description: Shipping method, in capitals.
+  - name: l_linenumber
+    expression:
+      sql: l_linenumber
+    datatype: Integer
+  - name: l_shipinstruct
+    expression:
+      sql: l_shipinstruct
+    datatype: String
+    description: Shipping instruction, in capitals.
+  - name: l_comment
+    expression:
+      sql: l_comment
+    datatype: String
+    description: Remark about the line.
+  description: 'Lines of the orders: one part from one supplier each. An order has 1 to 7 lines. Joins
+    orders on l_orderkey = o_orderkey and partsupp on both l_partkey and l_suppkey.'
+- name: nation
+  source: retails.nation
+  fields:
+  - name: n_nationkey
+    expression:
+      sql: n_nationkey
+    datatype: Integer
+    description: Country id; customer.c_nationkey and supplier.s_nationkey join it.
+  - name: n_name
+    expression:
+      sql: n_name
+    datatype: String
+    description: 'Country name in capitals: Japanese means JAPAN, French means FRANCE.'
+  - name: n_regionkey
+    expression:
+      sql: n_regionkey
+    datatype: Integer
+    description: Region of the country; joins region.r_regionkey.
+  - name: n_comment
+    expression:
+      sql: n_comment
+    datatype: String
+  description: Countries, with names in capitals.
+- name: orders
+  source: retails.orders
+  fields:
+  - name: o_orderdate
+    expression:
+      sql: o_orderdate
+    datatype: Date
+    description: Date the order was placed.
+  - name: o_orderkey
+    expression:
+      sql: o_orderkey
+    datatype: Integer
+  - name: o_custkey
+    expression:
+      sql: o_custkey
+    datatype: Integer
+  - name: o_orderpriority
+    expression:
+      sql: o_orderpriority
+    datatype: String
+    description: Priority of the order; 1-URGENT is the highest, 5-LOW the lowest.
+  - name: o_shippriority
+    expression:
+      sql: o_shippriority
+    datatype: Integer
+    description: 0 for every order.
+  - name: o_clerk
+    expression:
+      sql: o_clerk
+    datatype: String
+    description: Clerk who handled the order, such as Clerk#000000957.
+  - name: o_orderstatus
+    expression:
+      sql: o_orderstatus
+    datatype: String
+    description: F fulfilled, O open, P pending (in process).
+  - name: o_totalprice
+    expression:
+      sql: o_totalprice
+    datatype: Float
+    description: Total price of the order.
+  - name: o_comment
+    expression:
+      sql: o_comment
+    datatype: String
+  description: Customer orders. The customer is o_custkey.
+- name: part
+  source: retails.part
+  fields:
+  - name: p_partkey
+    expression:
+      sql: p_partkey
+    datatype: Integer
+  - name: p_type
+    expression:
+      sql: p_type
+    datatype: String
+    description: 'Part type in capitals: a class, a finish and a metal, such as PROMO BRUSHED STEEL.'
+  - name: p_size
+    expression:
+      sql: p_size
+    datatype: Integer
+    description: Size of the part; a larger number is a larger part.
+  - name: p_brand
+    expression:
+      sql: p_brand
+    datatype: String
+    description: Brand, such as Brand#55.
+  - name: p_name
+    expression:
+      sql: p_name
+    datatype: String
+    description: Part name, five color words in lower case.
+  - name: p_container
+    expression:
+      sql: p_container
+    datatype: String
+    description: 'Container, in capitals: a size (SM, MED, LG, JUMBO, WRAP) and a kind (BOX, CAN, JAR,
+      DRUM, BAG, CASE, PACK, PKG).'
+  - name: p_mfgr
+    expression:
+      sql: p_mfgr
+    datatype: String
+    description: Manufacturer, such as Manufacturer#1.
+  - name: p_retailprice
+    expression:
+      sql: p_retailprice
+    datatype: Float
+    description: Retail price of the part.
+  - name: p_comment
+    expression:
+      sql: p_comment
+    datatype: String
+    description: Remark about the part.
+  description: Parts (products) that are sold.
+  ai_context:
+    synonyms:
+    - products
+    - items
+- name: partsupp
+  source: retails.partsupp
+  fields:
+  - name: ps_partkey
+    expression:
+      sql: ps_partkey
+    datatype: Integer
+  - name: ps_suppkey
+    expression:
+      sql: ps_suppkey
+    datatype: Integer
+  - name: ps_supplycost
+    expression:
+      sql: ps_supplycost
+    datatype: Float
+    description: What the supplier charges for one unit of the part.
+  - name: ps_availqty
+    expression:
+      sql: ps_availqty
+    datatype: Integer
+    description: Quantity the supplier has available. Below 10 the stock is nearly gone.
+  - name: ps_comment
+    expression:
+      sql: ps_comment
+    datatype: String
+  description: Which suppliers offer which parts, with cost and stock; each part has several suppliers.
+    Profit on an order line is l_extendedprice * (1 - l_discount) - ps_supplycost * l_quantity.
+- name: region
+  source: retails.region
+  fields:
+  - name: r_regionkey
+    expression:
+      sql: r_regionkey
+    datatype: Integer
+    description: Region id. The column is r_regionkey.
+  - name: r_name
+    expression:
+      sql: r_name
+    datatype: String
+    description: R name of the region.
+  - name: r_comment
+    expression:
+      sql: r_comment
+    datatype: String
+  description: Regions of the world, with names in capitals. European means EUROPE, Asian means ASIA,
+    American means AMERICA. A customer's or supplier's region is through its nation.
+- name: supplier
+  source: retails.supplier
+  fields:
+  - name: s_suppkey
+    expression:
+      sql: s_suppkey
+    datatype: Integer
+  - name: s_nationkey
+    expression:
+      sql: s_nationkey
+    datatype: Integer
+  - name: s_comment
+    expression:
+      sql: s_comment
+    datatype: String
+    description: Remark about the supplier.
+  - name: s_name
+    expression:
+      sql: s_name
+    datatype: String
+    description: Supplier name, such as Supplier#000003408.
+  - name: s_address
+    expression:
+      sql: s_address
+    datatype: String
+  - name: s_phone
+    expression:
+      sql: s_phone
+    datatype: String
+  - name: s_acctbal
+    expression:
+      sql: s_acctbal
+    datatype: Float
+    description: Account balance; below 0 the supplier is in debt.
+  description: Suppliers. s_nationkey joins nation, which joins region.
+nonportable_extensions:
+- vendor_name: neuron
+  data:
+    certified_by: 'Claude, EVAL-07: written from the data, BIRD''s column notes and the practice questions'
+    authored_at: '2026-12-24'
+    certified_terms:
+    - customer
+    - customer.c_name
+    - customer.c_mktsegment
+    - customer.c_acctbal
+    - customer.c_comment
+    - lineitem
+    - lineitem.l_extendedprice
+    - lineitem.l_discount
+    - lineitem.l_tax
+    - lineitem.l_quantity
+    - lineitem.l_returnflag
+    - lineitem.l_linestatus
+    - lineitem.l_shipdate
+    - lineitem.l_commitdate
+    - lineitem.l_receiptdate
+    - lineitem.l_shipmode
+    - lineitem.l_shipinstruct
+    - lineitem.l_comment
+    - nation
+    - nation.n_name
+    - orders
+    - orders.o_orderpriority
+    - orders.o_orderstatus
+    - orders.o_totalprice
+    - orders.o_shippriority
+    - orders.o_clerk
+    - orders.o_orderdate
+    - part
+    - part.p_name
+    - part.p_type
+    - part.p_size
+    - part.p_container
+    - part.p_mfgr
+    - part.p_brand
+    - part.p_retailprice
+    - part.p_comment
+    - partsupp
+    - partsupp.ps_supplycost
+    - partsupp.ps_availqty
+    - region
+    - supplier
+    - supplier.s_name
+    - supplier.s_acctbal
+    - supplier.s_comment
+    - nation.n_nationkey
+    - nation.n_regionkey
+    - region.r_regionkey
+    - region.r_name
+    stored_values:
+      customer.c_mktsegment:
+      - AUTOMOBILE
+      - BUILDING
+      - FURNITURE
+      - HOUSEHOLD
+      - MACHINERY
+      lineitem.l_returnflag:
+      - A
+      - N
+      - R
+      lineitem.l_linestatus:
+      - F
+      - O
+      lineitem.l_shipmode:
+      - AIR
+      - FOB
+      - MAIL
+      - RAIL
+      - REG AIR
+      - SHIP
+      - TRUCK
+      lineitem.l_shipinstruct:
+      - COLLECT COD
+      - DELIVER IN PERSON
+      - NONE
+      - TAKE BACK RETURN
+      nation.n_name:
+      - ALGERIA
+      - ARGENTINA
+      - BRAZIL
+      - CANADA
+      - CHINA
+      - EGYPT
+      - ETHIOPIA
+      - FRANCE
+      - GERMANY
+      - INDIA
+      - INDONESIA
+      - IRAN
+      - IRAQ
+      - JAPAN
+      - JORDAN
+      - KENYA
+      - MOROCCO
+      - MOZAMBIQUE
+      - PERU
+      - ROMANIA
+      - RUSSIA
+      - SAUDI ARABIA
+      - UNITED KINGDOM
+      - UNITED STATES
+      - VIETNAM
+      orders.o_orderpriority:
+      - 1-URGENT
+      - 2-HIGH
+      - 3-MEDIUM
+      - 4-NOT SPECIFIED
+      - 5-LOW
+      orders.o_orderstatus:
+      - F
+      - O
+      - P
+      part.p_container:
+      - JUMBO BAG
+      - JUMBO BOX
+      - JUMBO CAN
+      - JUMBO CASE
+      - JUMBO DRUM
+      - JUMBO JAR
+      - JUMBO PACK
+      - JUMBO PKG
+      - LG BAG
+      - LG BOX
+      - LG CAN
+      - LG CASE
+      - LG DRUM
+      - LG JAR
+      - LG PACK
+      - LG PKG
+      - MED BAG
+      - MED BOX
+      - MED CAN
+      - MED CASE
+      - MED DRUM
+      - MED JAR
+      - MED PACK
+      - MED PKG
+      - SM BAG
+      - SM BOX
+      - SM CAN
+      - SM CASE
+      - SM DRUM
+      - SM JAR
+      - SM PACK
+      - SM PKG
+      - WRAP BAG
+      - WRAP BOX
+      - WRAP CAN
+      - WRAP CASE
+      - WRAP DRUM
+      - WRAP JAR
+      - WRAP PACK
+      - WRAP PKG
+      region.r_name:
+      - AFRICA
+      - AMERICA
+      - ASIA
+      - EUROPE
+      - MIDDLE EAST

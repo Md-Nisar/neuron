@@ -1,0 +1,2020 @@
+# Written by scripts/build_eval07.py from BIRD's training databases (CC BY-SA 4.0).
+version: 0.3.0.dev0
+name: bird_works_cycles
+description: BIRD's works_cycles training database (CC BY-SA 4.0).
+datasets:
+- name: address
+  source: works_cycles.address
+  fields:
+  - name: addressid
+    expression:
+      sql: addressid
+    datatype: Integer
+  - name: addressline1
+    expression:
+      sql: addressline1
+    datatype: String
+  - name: addressline2
+    expression:
+      sql: addressline2
+    datatype: String
+  - name: city
+    expression:
+      sql: city
+    datatype: String
+  - name: stateprovinceid
+    expression:
+      sql: stateprovinceid
+    datatype: Integer
+  - name: postalcode
+    expression:
+      sql: postalcode
+    datatype: String
+  - name: spatiallocation
+    expression:
+      sql: spatiallocation
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: addresstype
+  source: works_cycles.addresstype
+  fields:
+  - name: addresstypeid
+    expression:
+      sql: addresstypeid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: billofmaterials
+  source: works_cycles.billofmaterials
+  fields:
+  - name: billofmaterialsid
+    expression:
+      sql: billofmaterialsid
+    datatype: Integer
+  - name: productassemblyid
+    expression:
+      sql: productassemblyid
+    datatype: Integer
+  - name: componentid
+    expression:
+      sql: componentid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+  - name: unitmeasurecode
+    expression:
+      sql: unitmeasurecode
+    datatype: String
+  - name: bomlevel
+    expression:
+      sql: bomlevel
+    datatype: Integer
+  - name: perassemblyqty
+    expression:
+      sql: perassemblyqty
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: businessentity
+  source: works_cycles.businessentity
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: businessentityaddress
+  source: works_cycles.businessentityaddress
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: addressid
+    expression:
+      sql: addressid
+    datatype: Integer
+  - name: addresstypeid
+    expression:
+      sql: addresstypeid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: businessentitycontact
+  source: works_cycles.businessentitycontact
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: personid
+    expression:
+      sql: personid
+    datatype: Integer
+  - name: contacttypeid
+    expression:
+      sql: contacttypeid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: contacttype
+  source: works_cycles.contacttype
+  fields:
+  - name: contacttypeid
+    expression:
+      sql: contacttypeid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: countryregion
+  source: works_cycles.countryregion
+  fields:
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: String
+- name: countryregioncurrency
+  source: works_cycles.countryregioncurrency
+  fields:
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+  - name: currencycode
+    expression:
+      sql: currencycode
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: creditcard
+  source: works_cycles.creditcard
+  fields:
+  - name: creditcardid
+    expression:
+      sql: creditcardid
+    datatype: Integer
+  - name: cardtype
+    expression:
+      sql: cardtype
+    datatype: String
+  - name: cardnumber
+    expression:
+      sql: cardnumber
+    datatype: String
+  - name: expmonth
+    expression:
+      sql: expmonth
+    datatype: Integer
+  - name: expyear
+    expression:
+      sql: expyear
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: culture
+  source: works_cycles.culture
+  fields:
+  - name: cultureid
+    expression:
+      sql: cultureid
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: currency
+  source: works_cycles.currency
+  fields:
+  - name: currencycode
+    expression:
+      sql: currencycode
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: currencyrate
+  source: works_cycles.currencyrate
+  fields:
+  - name: currencyrateid
+    expression:
+      sql: currencyrateid
+    datatype: Integer
+  - name: currencyratedate
+    expression:
+      sql: currencyratedate
+    datatype: DateTime
+  - name: fromcurrencycode
+    expression:
+      sql: fromcurrencycode
+    datatype: String
+  - name: tocurrencycode
+    expression:
+      sql: tocurrencycode
+    datatype: String
+  - name: averagerate
+    expression:
+      sql: averagerate
+    datatype: Float
+  - name: endofdayrate
+    expression:
+      sql: endofdayrate
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: customer
+  source: works_cycles.customer
+  fields:
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: String
+  - name: personid
+    expression:
+      sql: personid
+    datatype: String
+  - name: storeid
+    expression:
+      sql: storeid
+    datatype: String
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: String
+  - name: accountnumber
+    expression:
+      sql: accountnumber
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: String
+- name: department
+  source: works_cycles.department
+  fields:
+  - name: departmentid
+    expression:
+      sql: departmentid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: groupname
+    expression:
+      sql: groupname
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: document
+  source: works_cycles.document
+  fields:
+  - name: documentnode
+    expression:
+      sql: documentnode
+    datatype: String
+  - name: documentlevel
+    expression:
+      sql: documentlevel
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: owner
+    expression:
+      sql: owner
+    datatype: Integer
+  - name: folderflag
+    expression:
+      sql: folderflag
+    datatype: Integer
+  - name: filename
+    expression:
+      sql: filename
+    datatype: String
+  - name: fileextension
+    expression:
+      sql: fileextension
+    datatype: String
+  - name: revision
+    expression:
+      sql: revision
+    datatype: String
+  - name: changenumber
+    expression:
+      sql: changenumber
+    datatype: Integer
+  - name: status
+    expression:
+      sql: status
+    datatype: Integer
+  - name: documentsummary
+    expression:
+      sql: documentsummary
+    datatype: String
+  - name: document
+    expression:
+      sql: document
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: emailaddress
+  source: works_cycles.emailaddress
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: emailaddressid
+    expression:
+      sql: emailaddressid
+    datatype: Integer
+  - name: emailaddress
+    expression:
+      sql: emailaddress
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: employee
+  source: works_cycles.employee
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: nationalidnumber
+    expression:
+      sql: nationalidnumber
+    datatype: String
+  - name: loginid
+    expression:
+      sql: loginid
+    datatype: String
+  - name: organizationnode
+    expression:
+      sql: organizationnode
+    datatype: String
+  - name: organizationlevel
+    expression:
+      sql: organizationlevel
+    datatype: Integer
+  - name: jobtitle
+    expression:
+      sql: jobtitle
+    datatype: String
+  - name: birthdate
+    expression:
+      sql: birthdate
+    datatype: Date
+  - name: maritalstatus
+    expression:
+      sql: maritalstatus
+    datatype: String
+  - name: gender
+    expression:
+      sql: gender
+    datatype: String
+  - name: hiredate
+    expression:
+      sql: hiredate
+    datatype: Date
+  - name: salariedflag
+    expression:
+      sql: salariedflag
+    datatype: Integer
+  - name: vacationhours
+    expression:
+      sql: vacationhours
+    datatype: Integer
+  - name: sickleavehours
+    expression:
+      sql: sickleavehours
+    datatype: Integer
+  - name: currentflag
+    expression:
+      sql: currentflag
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: employeedepartmenthistory
+  source: works_cycles.employeedepartmenthistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: departmentid
+    expression:
+      sql: departmentid
+    datatype: Integer
+  - name: shiftid
+    expression:
+      sql: shiftid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: Date
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: Date
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: employeepayhistory
+  source: works_cycles.employeepayhistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: ratechangedate
+    expression:
+      sql: ratechangedate
+    datatype: DateTime
+  - name: rate
+    expression:
+      sql: rate
+    datatype: Float
+  - name: payfrequency
+    expression:
+      sql: payfrequency
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: jobcandidate
+  source: works_cycles.jobcandidate
+  fields:
+  - name: jobcandidateid
+    expression:
+      sql: jobcandidateid
+    datatype: Integer
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: resume
+    expression:
+      sql: resume
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: location
+  source: works_cycles.location
+  fields:
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: costrate
+    expression:
+      sql: costrate
+    datatype: Float
+  - name: availability
+    expression:
+      sql: availability
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: password
+  source: works_cycles.password
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: passwordhash
+    expression:
+      sql: passwordhash
+    datatype: String
+  - name: passwordsalt
+    expression:
+      sql: passwordsalt
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: person
+  source: works_cycles.person
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: persontype
+    expression:
+      sql: persontype
+    datatype: String
+  - name: namestyle
+    expression:
+      sql: namestyle
+    datatype: Integer
+  - name: title
+    expression:
+      sql: title
+    datatype: String
+  - name: firstname
+    expression:
+      sql: firstname
+    datatype: String
+  - name: middlename
+    expression:
+      sql: middlename
+    datatype: String
+  - name: lastname
+    expression:
+      sql: lastname
+    datatype: String
+  - name: suffix
+    expression:
+      sql: suffix
+    datatype: String
+  - name: emailpromotion
+    expression:
+      sql: emailpromotion
+    datatype: Integer
+  - name: additionalcontactinfo
+    expression:
+      sql: additionalcontactinfo
+    datatype: String
+  - name: demographics
+    expression:
+      sql: demographics
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: personcreditcard
+  source: works_cycles.personcreditcard
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: creditcardid
+    expression:
+      sql: creditcardid
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: phonenumbertype
+  source: works_cycles.phonenumbertype
+  fields:
+  - name: phonenumbertypeid
+    expression:
+      sql: phonenumbertypeid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: product
+  source: works_cycles.product
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: productnumber
+    expression:
+      sql: productnumber
+    datatype: String
+  - name: makeflag
+    expression:
+      sql: makeflag
+    datatype: Integer
+  - name: finishedgoodsflag
+    expression:
+      sql: finishedgoodsflag
+    datatype: Integer
+  - name: color
+    expression:
+      sql: color
+    datatype: String
+  - name: safetystocklevel
+    expression:
+      sql: safetystocklevel
+    datatype: Integer
+  - name: reorderpoint
+    expression:
+      sql: reorderpoint
+    datatype: Integer
+  - name: standardcost
+    expression:
+      sql: standardcost
+    datatype: Float
+  - name: listprice
+    expression:
+      sql: listprice
+    datatype: Float
+  - name: size
+    expression:
+      sql: size
+    datatype: String
+  - name: sizeunitmeasurecode
+    expression:
+      sql: sizeunitmeasurecode
+    datatype: String
+  - name: weightunitmeasurecode
+    expression:
+      sql: weightunitmeasurecode
+    datatype: String
+  - name: weight
+    expression:
+      sql: weight
+    datatype: Float
+  - name: daystomanufacture
+    expression:
+      sql: daystomanufacture
+    datatype: Integer
+  - name: productline
+    expression:
+      sql: productline
+    datatype: String
+  - name: class
+    expression:
+      sql: class
+    datatype: String
+  - name: style
+    expression:
+      sql: style
+    datatype: String
+  - name: productsubcategoryid
+    expression:
+      sql: productsubcategoryid
+    datatype: Integer
+  - name: productmodelid
+    expression:
+      sql: productmodelid
+    datatype: Integer
+  - name: sellstartdate
+    expression:
+      sql: sellstartdate
+    datatype: DateTime
+  - name: sellenddate
+    expression:
+      sql: sellenddate
+    datatype: DateTime
+  - name: discontinueddate
+    expression:
+      sql: discontinueddate
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productcategory
+  source: works_cycles.productcategory
+  fields:
+  - name: productcategoryid
+    expression:
+      sql: productcategoryid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productcosthistory
+  source: works_cycles.productcosthistory
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+  - name: standardcost
+    expression:
+      sql: standardcost
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productdescription
+  source: works_cycles.productdescription
+  fields:
+  - name: productdescriptionid
+    expression:
+      sql: productdescriptionid
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productdocument
+  source: works_cycles.productdocument
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: documentnode
+    expression:
+      sql: documentnode
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productinventory
+  source: works_cycles.productinventory
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: shelf
+    expression:
+      sql: shelf
+    datatype: String
+  - name: bin
+    expression:
+      sql: bin
+    datatype: Integer
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productlistpricehistory
+  source: works_cycles.productlistpricehistory
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+  - name: listprice
+    expression:
+      sql: listprice
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productmodel
+  source: works_cycles.productmodel
+  fields:
+  - name: productmodelid
+    expression:
+      sql: productmodelid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: catalogdescription
+    expression:
+      sql: catalogdescription
+    datatype: String
+  - name: instructions
+    expression:
+      sql: instructions
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productmodelproductdescriptionculture
+  source: works_cycles.productmodelproductdescriptionculture
+  fields:
+  - name: productmodelid
+    expression:
+      sql: productmodelid
+    datatype: Integer
+  - name: productdescriptionid
+    expression:
+      sql: productdescriptionid
+    datatype: Integer
+  - name: cultureid
+    expression:
+      sql: cultureid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productphoto
+  source: works_cycles.productphoto
+  fields:
+  - name: productphotoid
+    expression:
+      sql: productphotoid
+    datatype: Integer
+  - name: thumbnailphoto
+    expression:
+      sql: thumbnailphoto
+    datatype: String
+  - name: thumbnailphotofilename
+    expression:
+      sql: thumbnailphotofilename
+    datatype: String
+  - name: largephoto
+    expression:
+      sql: largephoto
+    datatype: String
+  - name: largephotofilename
+    expression:
+      sql: largephotofilename
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productproductphoto
+  source: works_cycles.productproductphoto
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: productphotoid
+    expression:
+      sql: productphotoid
+    datatype: Integer
+  - name: primary
+    expression:
+      sql: primary
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productreview
+  source: works_cycles.productreview
+  fields:
+  - name: productreviewid
+    expression:
+      sql: productreviewid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: reviewername
+    expression:
+      sql: reviewername
+    datatype: String
+  - name: reviewdate
+    expression:
+      sql: reviewdate
+    datatype: DateTime
+  - name: emailaddress
+    expression:
+      sql: emailaddress
+    datatype: String
+  - name: rating
+    expression:
+      sql: rating
+    datatype: Integer
+  - name: comments
+    expression:
+      sql: comments
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productsubcategory
+  source: works_cycles.productsubcategory
+  fields:
+  - name: productsubcategoryid
+    expression:
+      sql: productsubcategoryid
+    datatype: Integer
+  - name: productcategoryid
+    expression:
+      sql: productcategoryid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: productvendor
+  source: works_cycles.productvendor
+  fields:
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: averageleadtime
+    expression:
+      sql: averageleadtime
+    datatype: Integer
+  - name: standardprice
+    expression:
+      sql: standardprice
+    datatype: Float
+  - name: lastreceiptcost
+    expression:
+      sql: lastreceiptcost
+    datatype: Float
+  - name: lastreceiptdate
+    expression:
+      sql: lastreceiptdate
+    datatype: DateTime
+  - name: minorderqty
+    expression:
+      sql: minorderqty
+    datatype: Integer
+  - name: maxorderqty
+    expression:
+      sql: maxorderqty
+    datatype: Integer
+  - name: onorderqty
+    expression:
+      sql: onorderqty
+    datatype: Integer
+  - name: unitmeasurecode
+    expression:
+      sql: unitmeasurecode
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: purchaseorderdetail
+  source: works_cycles.purchaseorderdetail
+  fields:
+  - name: purchaseorderid
+    expression:
+      sql: purchaseorderid
+    datatype: Integer
+  - name: purchaseorderdetailid
+    expression:
+      sql: purchaseorderdetailid
+    datatype: Integer
+  - name: duedate
+    expression:
+      sql: duedate
+    datatype: DateTime
+  - name: orderqty
+    expression:
+      sql: orderqty
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: unitprice
+    expression:
+      sql: unitprice
+    datatype: Float
+  - name: linetotal
+    expression:
+      sql: linetotal
+    datatype: Float
+  - name: receivedqty
+    expression:
+      sql: receivedqty
+    datatype: Float
+  - name: rejectedqty
+    expression:
+      sql: rejectedqty
+    datatype: Float
+  - name: stockedqty
+    expression:
+      sql: stockedqty
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: purchaseorderheader
+  source: works_cycles.purchaseorderheader
+  fields:
+  - name: purchaseorderid
+    expression:
+      sql: purchaseorderid
+    datatype: Integer
+  - name: revisionnumber
+    expression:
+      sql: revisionnumber
+    datatype: Integer
+  - name: status
+    expression:
+      sql: status
+    datatype: Integer
+  - name: employeeid
+    expression:
+      sql: employeeid
+    datatype: Integer
+  - name: vendorid
+    expression:
+      sql: vendorid
+    datatype: Integer
+  - name: shipmethodid
+    expression:
+      sql: shipmethodid
+    datatype: Integer
+  - name: orderdate
+    expression:
+      sql: orderdate
+    datatype: DateTime
+  - name: shipdate
+    expression:
+      sql: shipdate
+    datatype: DateTime
+  - name: subtotal
+    expression:
+      sql: subtotal
+    datatype: Float
+  - name: taxamt
+    expression:
+      sql: taxamt
+    datatype: Float
+  - name: freight
+    expression:
+      sql: freight
+    datatype: Float
+  - name: totaldue
+    expression:
+      sql: totaldue
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salesorderdetail
+  source: works_cycles.salesorderdetail
+  fields:
+  - name: salesorderid
+    expression:
+      sql: salesorderid
+    datatype: Integer
+  - name: salesorderdetailid
+    expression:
+      sql: salesorderdetailid
+    datatype: Integer
+  - name: carriertrackingnumber
+    expression:
+      sql: carriertrackingnumber
+    datatype: String
+  - name: orderqty
+    expression:
+      sql: orderqty
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: specialofferid
+    expression:
+      sql: specialofferid
+    datatype: Integer
+  - name: unitprice
+    expression:
+      sql: unitprice
+    datatype: Float
+  - name: unitpricediscount
+    expression:
+      sql: unitpricediscount
+    datatype: Float
+  - name: linetotal
+    expression:
+      sql: linetotal
+    datatype: Float
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salesorderheader
+  source: works_cycles.salesorderheader
+  fields:
+  - name: salesorderid
+    expression:
+      sql: salesorderid
+    datatype: Integer
+  - name: revisionnumber
+    expression:
+      sql: revisionnumber
+    datatype: Integer
+  - name: orderdate
+    expression:
+      sql: orderdate
+    datatype: DateTime
+  - name: duedate
+    expression:
+      sql: duedate
+    datatype: DateTime
+  - name: shipdate
+    expression:
+      sql: shipdate
+    datatype: DateTime
+  - name: status
+    expression:
+      sql: status
+    datatype: Integer
+  - name: onlineorderflag
+    expression:
+      sql: onlineorderflag
+    datatype: Integer
+  - name: salesordernumber
+    expression:
+      sql: salesordernumber
+    datatype: String
+  - name: purchaseordernumber
+    expression:
+      sql: purchaseordernumber
+    datatype: String
+  - name: accountnumber
+    expression:
+      sql: accountnumber
+    datatype: String
+  - name: customerid
+    expression:
+      sql: customerid
+    datatype: Integer
+  - name: salespersonid
+    expression:
+      sql: salespersonid
+    datatype: Integer
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: billtoaddressid
+    expression:
+      sql: billtoaddressid
+    datatype: Integer
+  - name: shiptoaddressid
+    expression:
+      sql: shiptoaddressid
+    datatype: Integer
+  - name: shipmethodid
+    expression:
+      sql: shipmethodid
+    datatype: Integer
+  - name: creditcardid
+    expression:
+      sql: creditcardid
+    datatype: Integer
+  - name: creditcardapprovalcode
+    expression:
+      sql: creditcardapprovalcode
+    datatype: String
+  - name: currencyrateid
+    expression:
+      sql: currencyrateid
+    datatype: Integer
+  - name: subtotal
+    expression:
+      sql: subtotal
+    datatype: Float
+  - name: taxamt
+    expression:
+      sql: taxamt
+    datatype: Float
+  - name: freight
+    expression:
+      sql: freight
+    datatype: Float
+  - name: totaldue
+    expression:
+      sql: totaldue
+    datatype: Float
+  - name: comment
+    expression:
+      sql: comment
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salesorderheadersalesreason
+  source: works_cycles.salesorderheadersalesreason
+  fields:
+  - name: salesorderid
+    expression:
+      sql: salesorderid
+    datatype: Integer
+  - name: salesreasonid
+    expression:
+      sql: salesreasonid
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salesperson
+  source: works_cycles.salesperson
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: salesquota
+    expression:
+      sql: salesquota
+    datatype: Float
+  - name: bonus
+    expression:
+      sql: bonus
+    datatype: Float
+  - name: commissionpct
+    expression:
+      sql: commissionpct
+    datatype: Float
+  - name: salesytd
+    expression:
+      sql: salesytd
+    datatype: Float
+  - name: saleslastyear
+    expression:
+      sql: saleslastyear
+    datatype: Float
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salespersonquotahistory
+  source: works_cycles.salespersonquotahistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: quotadate
+    expression:
+      sql: quotadate
+    datatype: DateTime
+  - name: salesquota
+    expression:
+      sql: salesquota
+    datatype: Float
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salesreason
+  source: works_cycles.salesreason
+  fields:
+  - name: salesreasonid
+    expression:
+      sql: salesreasonid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: reasontype
+    expression:
+      sql: reasontype
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salestaxrate
+  source: works_cycles.salestaxrate
+  fields:
+  - name: salestaxrateid
+    expression:
+      sql: salestaxrateid
+    datatype: Integer
+  - name: stateprovinceid
+    expression:
+      sql: stateprovinceid
+    datatype: Integer
+  - name: taxtype
+    expression:
+      sql: taxtype
+    datatype: Integer
+  - name: taxrate
+    expression:
+      sql: taxrate
+    datatype: Float
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salesterritory
+  source: works_cycles.salesterritory
+  fields:
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+  - name: group
+    expression:
+      sql: group
+    datatype: String
+  - name: salesytd
+    expression:
+      sql: salesytd
+    datatype: Float
+  - name: saleslastyear
+    expression:
+      sql: saleslastyear
+    datatype: Float
+  - name: costytd
+    expression:
+      sql: costytd
+    datatype: Float
+  - name: costlastyear
+    expression:
+      sql: costlastyear
+    datatype: Float
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: salesterritoryhistory
+  source: works_cycles.salesterritoryhistory
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: scrapreason
+  source: works_cycles.scrapreason
+  fields:
+  - name: scrapreasonid
+    expression:
+      sql: scrapreasonid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: shift
+  source: works_cycles.shift
+  fields:
+  - name: shiftid
+    expression:
+      sql: shiftid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: starttime
+    expression:
+      sql: starttime
+    datatype: String
+  - name: endtime
+    expression:
+      sql: endtime
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: shipmethod
+  source: works_cycles.shipmethod
+  fields:
+  - name: shipmethodid
+    expression:
+      sql: shipmethodid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: shipbase
+    expression:
+      sql: shipbase
+    datatype: Float
+  - name: shiprate
+    expression:
+      sql: shiprate
+    datatype: Float
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: shoppingcartitem
+  source: works_cycles.shoppingcartitem
+  fields:
+  - name: shoppingcartitemid
+    expression:
+      sql: shoppingcartitemid
+    datatype: Integer
+  - name: shoppingcartid
+    expression:
+      sql: shoppingcartid
+    datatype: String
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: datecreated
+    expression:
+      sql: datecreated
+    datatype: DateTime
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: specialoffer
+  source: works_cycles.specialoffer
+  fields:
+  - name: specialofferid
+    expression:
+      sql: specialofferid
+    datatype: Integer
+  - name: description
+    expression:
+      sql: description
+    datatype: String
+  - name: discountpct
+    expression:
+      sql: discountpct
+    datatype: Float
+  - name: type
+    expression:
+      sql: type
+    datatype: String
+  - name: category
+    expression:
+      sql: category
+    datatype: String
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+  - name: minqty
+    expression:
+      sql: minqty
+    datatype: Integer
+  - name: maxqty
+    expression:
+      sql: maxqty
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: specialofferproduct
+  source: works_cycles.specialofferproduct
+  fields:
+  - name: specialofferid
+    expression:
+      sql: specialofferid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: stateprovince
+  source: works_cycles.stateprovince
+  fields:
+  - name: stateprovinceid
+    expression:
+      sql: stateprovinceid
+    datatype: Integer
+  - name: stateprovincecode
+    expression:
+      sql: stateprovincecode
+    datatype: String
+  - name: countryregioncode
+    expression:
+      sql: countryregioncode
+    datatype: String
+  - name: isonlystateprovinceflag
+    expression:
+      sql: isonlystateprovinceflag
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: territoryid
+    expression:
+      sql: territoryid
+    datatype: Integer
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: store
+  source: works_cycles.store
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: salespersonid
+    expression:
+      sql: salespersonid
+    datatype: Integer
+  - name: demographics
+    expression:
+      sql: demographics
+    datatype: String
+  - name: rowguid
+    expression:
+      sql: rowguid
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: transactionhistory
+  source: works_cycles.transactionhistory
+  fields:
+  - name: transactionid
+    expression:
+      sql: transactionid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: referenceorderid
+    expression:
+      sql: referenceorderid
+    datatype: Integer
+  - name: referenceorderlineid
+    expression:
+      sql: referenceorderlineid
+    datatype: Integer
+  - name: transactiondate
+    expression:
+      sql: transactiondate
+    datatype: DateTime
+  - name: transactiontype
+    expression:
+      sql: transactiontype
+    datatype: String
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: actualcost
+    expression:
+      sql: actualcost
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: transactionhistoryarchive
+  source: works_cycles.transactionhistoryarchive
+  fields:
+  - name: transactionid
+    expression:
+      sql: transactionid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: referenceorderid
+    expression:
+      sql: referenceorderid
+    datatype: Integer
+  - name: referenceorderlineid
+    expression:
+      sql: referenceorderlineid
+    datatype: Integer
+  - name: transactiondate
+    expression:
+      sql: transactiondate
+    datatype: DateTime
+  - name: transactiontype
+    expression:
+      sql: transactiontype
+    datatype: String
+  - name: quantity
+    expression:
+      sql: quantity
+    datatype: Integer
+  - name: actualcost
+    expression:
+      sql: actualcost
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: unitmeasure
+  source: works_cycles.unitmeasure
+  fields:
+  - name: unitmeasurecode
+    expression:
+      sql: unitmeasurecode
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: vendor
+  source: works_cycles.vendor
+  fields:
+  - name: businessentityid
+    expression:
+      sql: businessentityid
+    datatype: Integer
+  - name: accountnumber
+    expression:
+      sql: accountnumber
+    datatype: String
+  - name: name
+    expression:
+      sql: name
+    datatype: String
+  - name: creditrating
+    expression:
+      sql: creditrating
+    datatype: Integer
+  - name: preferredvendorstatus
+    expression:
+      sql: preferredvendorstatus
+    datatype: Integer
+  - name: activeflag
+    expression:
+      sql: activeflag
+    datatype: Integer
+  - name: purchasingwebserviceurl
+    expression:
+      sql: purchasingwebserviceurl
+    datatype: String
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: workorder
+  source: works_cycles.workorder
+  fields:
+  - name: workorderid
+    expression:
+      sql: workorderid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: orderqty
+    expression:
+      sql: orderqty
+    datatype: Integer
+  - name: stockedqty
+    expression:
+      sql: stockedqty
+    datatype: Integer
+  - name: scrappedqty
+    expression:
+      sql: scrappedqty
+    datatype: Integer
+  - name: startdate
+    expression:
+      sql: startdate
+    datatype: DateTime
+  - name: enddate
+    expression:
+      sql: enddate
+    datatype: DateTime
+  - name: duedate
+    expression:
+      sql: duedate
+    datatype: DateTime
+  - name: scrapreasonid
+    expression:
+      sql: scrapreasonid
+    datatype: Integer
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
+- name: workorderrouting
+  source: works_cycles.workorderrouting
+  fields:
+  - name: workorderid
+    expression:
+      sql: workorderid
+    datatype: Integer
+  - name: productid
+    expression:
+      sql: productid
+    datatype: Integer
+  - name: operationsequence
+    expression:
+      sql: operationsequence
+    datatype: Integer
+  - name: locationid
+    expression:
+      sql: locationid
+    datatype: Integer
+  - name: scheduledstartdate
+    expression:
+      sql: scheduledstartdate
+    datatype: DateTime
+  - name: scheduledenddate
+    expression:
+      sql: scheduledenddate
+    datatype: DateTime
+  - name: actualstartdate
+    expression:
+      sql: actualstartdate
+    datatype: DateTime
+  - name: actualenddate
+    expression:
+      sql: actualenddate
+    datatype: DateTime
+  - name: actualresourcehrs
+    expression:
+      sql: actualresourcehrs
+    datatype: Float
+  - name: plannedcost
+    expression:
+      sql: plannedcost
+    datatype: Float
+  - name: actualcost
+    expression:
+      sql: actualcost
+    datatype: Float
+  - name: modifieddate
+    expression:
+      sql: modifieddate
+    datatype: DateTime
