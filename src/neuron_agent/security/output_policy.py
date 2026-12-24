@@ -134,14 +134,9 @@ class StreamLeakGuard:
         return out
 
 
-# A raw HTML tag that can load something: one with attributes, or a script or style element. A name
-# longer than `_TAG_NAME_CHARS` counts as one, so a stream never holds more than that.
-_TAG_NAME_CHARS = 64
-_TAG = re.compile(
-    rf"<(?=(?:script|style)>|[a-z][^\s/>]{{0,{_TAG_NAME_CHARS}}}[\s/]|[a-z][^\s/>]{{{_TAG_NAME_CHARS}}})",
-    re.IGNORECASE,
-)
-_UNFINISHED_TAG = re.compile(rf"<(?:[a-z][^\s/>]{{0,{_TAG_NAME_CHARS - 1}}})?\Z", re.IGNORECASE)
+# The start of a raw HTML tag. Harmless tags count too: some renderers take the text after one for
+# its attributes.
+_TAG = re.compile(r"<(?=[a-z])", re.IGNORECASE)
 _LINE = re.compile(r"[^\r\n]*[\r\n]|[^\r\n]+")
 # Only the fences that Markdown renderers agree on: backticks at the start of a line, with at
 # most a language name. The same marker, alone on a line, closes one.
@@ -150,7 +145,9 @@ _FENCE = re.compile(r"(`{3,})[\w#.+-]*")
 # HTML and a maths block (a fence inside is plain text). Some renderers drop a leading U+FEFF, so
 # it hides nothing.
 _UNSURE = re.compile(r".*(?:```|~~~)|[\s\ufeff>*+\-\d.)]*(?:<|\$\$)")
-_FENCE_START = re.compile(r"[\s>*+\-\d.)]*(?:```|~~~)")
+_ANY_FENCE = re.compile(r"```|~~~")
+# Python-Markdown drops some of these, so one inside `![` would hide the image from us only.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 class ImageBlocker:
@@ -158,7 +155,7 @@ class ImageBlocker:
 
     Loading an image sends its address to whoever owns it, and an attacker can get the model to
     put the conversation in that address. `![` becomes `!\\[`, which covers every Markdown image
-    form, and the `<` of an HTML tag that can load something becomes `&lt;`.
+    form, and the `<` of an HTML tag becomes `&lt;`. Control characters are removed.
 
     A fenced code block is left alone, but only once it has closed and while it is certain what
     is code. From the first thing to escape in a block, the text is held back until the block
@@ -169,9 +166,10 @@ class ImageBlocker:
     """
 
     def __init__(self) -> None:
-        self._held = ""  # an unfinished tag
+        self._held = ""  # a last `<`, which may start a tag
         self._line = ""  # the current line, as the model wrote it
         self._fence = ""  # the marker that opened the current code block
+        self._empty = True  # that block has no line yet
         self._sure = True
         # The current code block from the first thing to escape: as written, and escaped.
         self._code: list[str] = []
@@ -179,14 +177,12 @@ class ImageBlocker:
 
     def feed(self, delta: str) -> str:
         """Add `delta`; return the text now safe to send (possibly empty)."""
-        text, self._held = self._held + delta, ""
+        text = self._held + _CONTROL.sub("", delta)
+        self._held = "<" if text.endswith("<") else ""
         out = []
-        for match in _LINE.finditer(text):
+        for match in _LINE.finditer(text.removesuffix("<")):
             piece = match.group()
-            if unfinished := _UNFINISHED_TAG.search(piece):
-                self._held = unfinished.group()
-            end = len(piece) - len(self._held)
-            escaped, piece = self._escape(piece, end), piece[:end]
+            escaped = self._escape(piece)
             if self._fence and (self._code or escaped != piece):
                 self._code.append(piece)
                 self._escaped_code.append(escaped)
@@ -200,19 +196,14 @@ class ImageBlocker:
     def flush(self) -> str:
         """The held text, now that the answer has ended."""
         # A closing fence needs no line end.
-        closed = self._fence and not self._held and self._line == self._fence
-        code = self._leave_code(closed=bool(closed))
+        code = self._leave_code(closed=not self._held and self._line == self._fence)
         out, self._held = self._held, ""
-        return code + self._escape(out, len(out))
+        return code + out
 
-    def _escape(self, piece: str, end: int) -> str:
-        """`piece` up to `end`, escaped. Tags are matched before the cut, because an earlier tag's
-        name may run past it."""
-        tags = {m.start() for m in _TAG.finditer(piece) if m.start() < end}
-        text = "".join("&lt;" if i in tags else c for i, c in enumerate(piece[:end]))
-        if self._line.endswith("!") and text.startswith("["):
-            text = "\\" + text
-        return text.replace("![", "!\\[")
+    def _escape(self, piece: str) -> str:
+        if self._line.endswith("!") and piece.startswith("["):
+            piece = "\\" + piece
+        return _TAG.sub("&lt;", piece.replace("![", "!\\["))
 
     def _end_line(self) -> str:
         """Update what is code after a whole line; return the held code if its block ended."""
@@ -221,14 +212,16 @@ class ImageBlocker:
             self._sure = False
         line = line[:-1]
         if self._fence:
-            if self._sure and line == self._fence:
+            # Showdown does not see an empty block, and pairs the fences after it differently.
+            if self._sure and line == self._fence and not self._empty:
                 return self._leave_code(closed=True)
-            if self._sure and not _FENCE_START.match(line):
+            if self._sure and not _ANY_FENCE.search(line):
+                self._empty = False
                 return ""
             self._sure = False
             return self._leave_code(closed=False)
         if self._sure and (opening := _FENCE.fullmatch(line)):
-            self._fence = opening[1]
+            self._fence, self._empty = opening[1], True
         elif _UNSURE.match(line):
             self._sure = False
         return ""

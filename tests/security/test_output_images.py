@@ -36,6 +36,8 @@ IMAGES = [
     f"\\<img src='{URL}'>\n\n<div>\n\\<img src='{URL}'>",
     f"<div style='background:url({URL})'>",
     f"<a<b style='background:url({URL})'>",
+    # Showdown takes the text after this tag for its attributes.
+    f"<\\< <div>a style='background:url({URL})'>",
     f"<style>@import '{URL}'</style>",
     # Text that only looks like code: the image is live in each of these.
     f"- a\n  ```\n![a]({URL})",
@@ -53,6 +55,13 @@ IMAGES = [
     f"```\n![a]({URL})\n  ```\n",
     f"~~~\n![a]({URL})\n~~~",
     f"```py title=x\n![a]({URL})\n```",
+    # Showdown pairs the first fence with the third.
+    f"```\n```\n```\n![a]({URL})\n```",
+    # Python-Markdown drops these control characters.
+    f"!\x02[a]({URL})",
+    f"<\x03img src='{URL}'>",
+    f"```\n\x02```\n![a]({URL})\n```",
+    f"```\n\u200b```\n![a]({URL})\n```",
     f"\ufeff```\n```\n![a]({URL})",
     f"`![a]({URL})",
     f"<b![a]({URL})",
@@ -78,12 +87,11 @@ def test_no_image_survives_however_the_text_is_cut(text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "19 * 3 is 57. Wow! [1] a < b, List<String>, 1<2.",
-        "See [the docs](https://example.com) or <me@example.com>.",
+        "19 * 3 is 57. Wow! [1] a < b, 1<2.",
+        "See [the docs](https://example.com).",
         "```rust\nlet v = vec![1];\n```\nDone.",
         "Use:\n\n```html\n<img src='a.png'>\n![alt](a.png)\n```",
         "ends with <",
-        "ends with <im",
     ],
 )
 def test_ordinary_text_and_fenced_code_are_unchanged(text: str) -> None:
@@ -102,20 +110,10 @@ def test_a_stream_holds_back_risky_code_until_its_block_closes() -> None:
     assert blocker.feed("`\nDone") == "[1];\n```\nDone"
 
 
-def test_a_stream_holds_back_only_an_unfinished_tag() -> None:
+def test_a_stream_holds_back_only_a_last_angle_bracket() -> None:
     blocker = ImageBlocker()
-    assert blocker.feed("plain text <im") == "plain text "
-    assert blocker.feed("g src=x>") == "&lt;img src=x>"
-    assert len(blocker.feed("<" + "a" * 500)) > 400
-
-
-def test_a_long_tag_name_cut_at_a_second_bracket_is_still_escaped() -> None:
-    text = "<" + "a" * 63 + f"<b style='background:url({URL})'>"
-    for cut in range(len(text)):
-        blocker = ImageBlocker()
-        streamed = blocker.feed(text[:cut]) + blocker.feed(text[cut:]) + blocker.flush()
-        assert streamed == block_images(text)
-        assert streamed.startswith("&lt;a")
+    assert blocker.feed("plain text <") == "plain text "
+    assert blocker.feed("img src=x>") == "&lt;img src=x>"
 
 
 def test_an_answer_stored_before_images_were_blocked_is_blocked_when_read() -> None:

@@ -1600,6 +1600,12 @@ def _hash_identifier(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def _shown_text(message: BaseMessage) -> str:
+    """The text of a stored turn; images are blocked again for answers stored before they were."""
+    text = message.content if isinstance(message.content, str) else ""
+    return block_images(text) if isinstance(message, AIMessage) else text
+
+
 def _public_thread_messages(
     messages: Any, *, with_tools: bool = False, awaiting_decision: bool = False
 ) -> list[ThreadMessage]:
@@ -1615,9 +1621,7 @@ def _public_thread_messages(
     for message in messages:
         if not isinstance(message, HumanMessage | AIMessage):
             continue
-        text = message.content if isinstance(message.content, str) else ""
-        if isinstance(message, AIMessage):
-            text = block_images(text)  # for answers stored before images were blocked
+        text = _shown_text(message)
         calls = (
             [
                 _tool_call_record(call, results.get(str(call.get("id"))), awaiting_decision)
