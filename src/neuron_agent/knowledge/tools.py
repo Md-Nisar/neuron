@@ -22,6 +22,7 @@ import re
 import secrets
 import uuid
 from collections.abc import Callable, Sequence
+from datetime import date
 from typing import Annotated, Any
 
 import anyio
@@ -42,6 +43,11 @@ from neuron_agent.knowledge.reranking import create_reranker
 from neuron_agent.knowledge.retrieval import Retriever
 from neuron_agent.knowledge.service import KnowledgeBases
 from neuron_agent.knowledge.table_engine import MAX_SQL_CHARS, TableQueryError, run_query
+from neuron_agent.schemas.agent import (
+    MAX_RESULT_CELL_CHARS,
+    MAX_RESULT_COLUMNS,
+    MAX_RESULT_ROWS,
+)
 from neuron_agent.security.authorization import AuthorizationContext
 from neuron_agent.tools.framing import frame
 from neuron_agent.tools.registry import ToolSpec
@@ -76,6 +82,7 @@ MAX_TABLE_QUERIES = 10
 MAX_TABLE_CHARS = 12_000
 _SAMPLE_CHARS = 60
 _WORDS = re.compile(r"[^\W_]{2,}")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _NO_TABLE = "Error: there is no such table. Use a table handle from find_tables in this answer."
 _QUERY_ERRORS = {
     "query_refused": "Error: the query was refused. Write one SELECT that reads the table `data`"
@@ -271,14 +278,68 @@ def _tables_text(items: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]
     return text, items
 
 
-def _rows_text(cite_id: str, columns: list[str], rows: list[list[Any]], truncated: bool) -> str:
-    """The framed result within `MAX_TABLE_CHARS`, dropping rows from the end."""
+def _rows_text(
+    cite_id: str, columns: list[str], rows: list[list[Any]], truncated: bool
+) -> tuple[str, list[list[Any]], bool]:
+    """The framed result within `MAX_TABLE_CHARS`, dropping rows from the end; the rows it shows
+    and whether any were cut."""
     while True:
         result = {"cite_id": cite_id, "columns": columns, "rows": rows, "truncated": truncated}
         text = frame(_PREAMBLE, "knowledge", result)
         if len(text) <= MAX_TABLE_CHARS or not rows:
-            return text
+            return text, rows, truncated
         rows, truncated = rows[:-1], True
+
+
+def _cited_result(
+    columns: list[str], rows: list[list[Any]], truncated: bool
+) -> dict[str, Any] | None:
+    """The rows the model was shown, as the citation carries them to the client's table and chart
+    (ADR 0018 amendment "uploaded tables"), within `DataResult`'s bounds; None when too wide."""
+    if len(columns) > MAX_RESULT_COLUMNS:
+        return None
+    kept = [[_client_cell(value) for value in row] for row in rows[:MAX_RESULT_ROWS]]
+    return {
+        "columns": [
+            {
+                "name": name[:MAX_RESULT_CELL_CHARS],  # an unnamed expression's name is its SQL
+                "type": _column_type([row[n] for row in kept]),
+                "masked": False,
+            }
+            for n, name in enumerate(columns)
+        ],
+        "rows": kept,
+        "truncated": truncated or len(rows) > MAX_RESULT_ROWS,
+    }
+
+
+def _client_cell(value: Any) -> Any:
+    if isinstance(value, int) and abs(value) >= 2**53:  # past a JavaScript number's precision
+        return str(value)
+    if isinstance(value, str) and len(value) > MAX_RESULT_CELL_CHARS:
+        return value[: MAX_RESULT_CELL_CHARS - 1] + "…"
+    return value
+
+
+def _column_type(values: list[Any]) -> str:
+    """What a result column holds, read from its values: SQLite reports no types, and a file's
+    dates are stored as text. Only `YYYY-MM-DD` counts as a date."""
+    present = [v for v in values if v is not None]
+    if not present:
+        return "null"
+    if all(isinstance(v, int | float) for v in present):
+        return "number"
+    return "date" if all(_is_date(v) for v in present) else "string"
+
+
+def _is_date(value: Any) -> bool:
+    if not isinstance(value, str) or not _DATE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def _query_error(exc: TableQueryError) -> str:
@@ -486,7 +547,10 @@ def knowledge_specs(
         cited = {"doc_id": ref["doc_id"], "chunk_id": None, "title": stored.title, "headings": []}
         cited |= {"page_start": None, "page_end": None, "table": stored.name}
         rows = [list(r) for r in result.rows]
-        return _rows_text(cite_id, list(result.columns), rows, result.truncated), {cite_id: cited}
+        names = list(result.columns)
+        text, shown, truncated = _rows_text(cite_id, names, rows, result.truncated)
+        cited["result"] = _cited_result(names, shown, truncated)
+        return text, {cite_id: cited}
 
     return [
         ToolSpec(_fixed_errors(t), KNOWLEDGE_TOOL_SCOPES[t.name], "read", taints_run=True)
