@@ -164,7 +164,7 @@ def test_a_relationship_not_keyed_by_the_primary_key_is_not_followed(tmp_path: P
     ("metric", "dimensions", "expected"),
     [
         ("payroll_total", [], ReasonCode.AMBIGUOUS_METRIC),
-        ("complaints.complaint_count", ["issues.issue"], ReasonCode.AMBIGUOUS_TERM),
+        ("complaints.complaint_count", ["issues.sub_issue"], ReasonCode.AMBIGUOUS_TERM),
     ],
 )
 def test_a_term_the_model_does_not_certify_asks_for_clarification(
