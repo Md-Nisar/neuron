@@ -20,8 +20,8 @@ Three defects did cost real quality and speed. Each had a small fix, made with t
 | 3 | Full text needed every word when embeddings are down | Live searches in an outage: **1 of 6** found the passage | **6 of 6** |
 
 English answers did not change (4 of 4 correct before and after, the same tokens), and neither did
-retrieval quality on the evaluation corpus. Five more changes are worth doing; one needs an owner
-decision (R1).
+retrieval quality on the evaluation corpus. A fourth change, made after the review, retries an NVIDIA
+outage that Neuron took for a bad request. Four more are worth doing.
 
 ## How the pipeline compares
 
@@ -30,7 +30,7 @@ decision (R1).
 | Ingestion | Durable queue, idempotent jobs, reconciler, separate database role | Keep. |
 | Parsing | docling-serve in its own process, OCR only for scans | Keep. Parsing is 92 to 95% of worker time (RAG-14.03), and OCR was already tuned (RAG-14.06). Not re-run here. |
 | Chunking | Follows headings, target 400 tokens, heading path embedded with the text, no overlap | Keep. 1,999 corpus chunks: mean 277 tokens, 65 under 30 tokens. Recall@40 is 1.0, so chunks are not what loses answers. |
-| Embeddings | Provider with a locality check, `halfvec`, per-owner query cache | Keep. Outage handling needs R1 and R3. |
+| Embeddings | Provider with a locality check, `halfvec`, per-owner query cache | Keep. Outage handling improved here; R3 remains. |
 | Index | pgvector: exact scan up to 10,000 chunks, HNSW above (`ef_search` 400) | Keep. Storage fixed here. |
 | Hybrid search | Top 80 dense and top 80 full text, reciprocal rank fusion, k = 60 | Keep. The same shape as [Haystack](https://docs.haystack.deepset.ai/v2.0/docs/documentjoiner) and what the [pgvector docs](https://pgxn.org/dist/vector/README.html) suggest. |
 | Reranking | Cross-encoder over the top 40, circuit breaker, falls back to the fused order | Keep. Over its latency budget (R2). |
@@ -68,8 +68,8 @@ two passages, kept searching, and ran into the 120 s limit. Both answers that di
 rupees a kilometre where the document says 11, with a citation and `grounded: true`.
 
 **Trade-off.** Escaping also made hidden characters visible to the model. That protection stays:
-controls, zero-width characters, direction marks, variation selectors and tags are still escaped,
-and a test checks every such character in Unicode. Look-alikes such as a full-width `＜` now
+controls, zero-width characters, direction marks, variation selectors, tags and private-use
+characters are still escaped, and a test checks every such character in Unicode. Look-alikes such as a full-width `＜` now
 appear as themselves; the real `<` is still escaped, so a passage cannot close its block.
 
 ### 2. Vectors are stored in the row
@@ -109,17 +109,24 @@ recall@5 from 0.957 to 0.766. It is slower: 0.4 s for an ordinary question over 
 2.2 s at worst (32 very common words, which is the limit; 250 took 12.4 s). A base that is text-only
 by policy, searched together with one that is not, still needs every word.
 
+### 4. A provider outage sent as HTTP 400 is retried
+
+`knowledge/providers.py`, `_is_degraded` (owner decision, 2026-12-24). NVIDIA's embedding and rerank
+models were down for the whole review and answered `400 … DEGRADED function cannot be invoked`.
+Neuron read any 400 as a bad request, so an upload failed for good. It is now
+`embedding_provider_unavailable`, and the worker retries it like any outage. Tested against the live
+outage: the old build failed the document within 3 s, and the new one kept it queued for a retry. The
+provider did not come back during the test, so the recovery itself is covered only by the existing
+retry tests.
+
+**Trade-off.** It matches NVIDIA's error text, which can change; if it does, the old behaviour
+returns. The worker retries for about 13 minutes, so a longer outage still fails the upload, now
+with a code that says a new upload is worth trying. A search does not retry this error: it falls
+back to full text at once.
+
 ## Recommendations
 
 ### High
-
-**R1. Retry a provider outage that arrives as HTTP 400. Owner decision.**
-`knowledge/providers.py`, `_call`. NVIDIA's embedding and rerank models were down for the whole
-review and answered `400 … DEGRADED function cannot be invoked`. Neuron reads any 400 as a bad
-request: `embedding_provider_rejected`, not retried (confirmed against the live provider). Every
-document uploaded during such an outage fails for good and must be deleted and uploaded again.
-*Benefit:* uploads survive an outage. *Trade-off:* it means matching one vendor's error text, which
-can change. *Effort:* half a day.
 
 **R2. Bring the reranker inside its budget (RAG-14.05).** `knowledge/reranking.py`,
 `knowledge/retrieval.py`. Its p95 was 3.3 s against an agreed 1.5 s (RAG-14.01), so the story's
@@ -173,9 +180,9 @@ anything. Only four runs were made, with one small model.
 
 ## Roadmap
 
-1. **Now:** release the three changes. Run the rewrite in `OPERATIONS.md` on any database with more
+1. **Now:** release the four changes. Run the rewrite in `OPERATIONS.md` on any database with more
    than a few thousand chunks.
-2. **Next (about a week):** R1 once decided, then R3, then R2 when the provider is back.
+2. **Next (a few days):** R3, then R2 when the provider is back.
 3. **Then (a few days):** R4 and R5 together, with one eval run for both.
 4. **Later:** the low items, when someone is in that code anyway.
 

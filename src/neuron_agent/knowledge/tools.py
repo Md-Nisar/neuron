@@ -184,12 +184,14 @@ def _repeated(
 
 
 # Characters a reader does not see: controls, zero-width and bidi marks, line separators, lone
-# surrogates, blank fillers, variation selectors and tags. Text could hide instructions in them.
+# surrogates, blank fillers, variation selectors, tags and private-use characters. Text could
+# hide instructions in them.
 _HIDDEN = re.compile(
     r"[\x7f-\x9f\xad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u115f\u1160"
     r"\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ud800-\udfff"
     r"\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\U000110bd\U000110cd\U00013430-\U0001345f"
-    r"\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+    r"\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff"
+    r"\ue000-\uf8ff\U000f0000-\U0010ffff]"
 )
 
 

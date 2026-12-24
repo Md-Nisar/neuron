@@ -401,7 +401,7 @@ def test_a_framed_passage_shows_hidden_characters_and_cannot_close_the_block() -
     hidden = [
         c
         for c in map(chr, range(0x7F, sys.maxunicode + 1))
-        if unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"}
+        if unicodedata.category(c) in {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
         or unicodedata.name(c, "").startswith("VARIATION SELECTOR")
     ]
     assert {"\u202e", "\u2028", "\ufe00", "\U000e0100", "\U000e0041"} <= set(hidden)

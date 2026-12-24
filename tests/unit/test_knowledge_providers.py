@@ -17,6 +17,7 @@ from tests.conftest import PRODUCTION_PROFILE
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import ConfigurationError
 from neuron_agent.knowledge.providers import (
+    _DEGRADED,
     EmbeddingError,
     EmbeddingProvider,
     FakeEmbeddings,
@@ -290,6 +291,41 @@ async def test_transient_errors_are_retried_with_backoff(error: Exception) -> No
     assert await provider.embed_documents(["a"]) == _vectors(1)
     assert len(scripted.calls) == 3
     assert sleeps == [0.5, 1.0]
+
+
+def _bad_request(body: object) -> openai.BadRequestError:
+    response = httpx.Response(400, request=_REQUEST, json=body)
+    return openai.BadRequestError("secret document text", response=response, body=body)
+
+
+async def test_a_degraded_nvidia_model_is_an_outage_not_a_bad_request() -> None:
+    detail = "Function id 'df5396b2-ecdb-45f0-9a79-d1cc9a18d769': " + _DEGRADED
+    down = _bad_request({"status": 400, "title": "Bad Request", "detail": detail})
+    provider, scripted, sleeps = _provider([down])
+    with pytest.raises(EmbeddingError) as caught:
+        await provider.embed_documents(["a"])
+    assert caught.value.code == "embedding_provider_unavailable"
+    assert caught.value.retryable
+    # The worker retries the job; a search must not wait for a model that is down.
+    assert (len(scripted.calls), sleeps) == (1, [])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"detail": f"invalid input: {_DEGRADED}"},  # another error that quotes the document
+        {"detail": f"Function id 'x': {_DEGRADED} is what the document says"},
+        {"detail": [_DEGRADED]},
+        _DEGRADED,
+        None,
+    ],
+)
+async def test_another_bad_request_stays_terminal(body: object) -> None:
+    provider, _, _ = _provider([_bad_request(body)])
+    with pytest.raises(EmbeddingError) as caught:
+        await provider.embed_documents(["a"])
+    assert caught.value.code == "embedding_provider_rejected"
+    assert not caught.value.retryable
 
 
 async def test_retries_are_bounded() -> None:
