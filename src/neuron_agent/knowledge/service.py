@@ -42,7 +42,11 @@ from neuron_agent.errors.base import (
     UploadRefusedError,
 )
 from neuron_agent.knowledge import jobs
-from neuron_agent.knowledge.authorization import AllowedKbs, KnowledgeAuthorization
+from neuron_agent.knowledge.authorization import (
+    AllowedKbs,
+    KnowledgeAuthorization,
+    enter_workspace,
+)
 from neuron_agent.knowledge.blobs import BlobStore
 from neuron_agent.knowledge.parsing import HTML, Limits, ParseError, accepted_type
 from neuron_agent.knowledge.tables import FoundTable, StoredTable
@@ -80,10 +84,11 @@ _LIST = (
 _COUNT = "SELECT count(*) AS n FROM knowledge.bases WHERE owner_key = %s AND deleted_at IS NULL"
 # A new base takes the active index profile (RAG-09.04): setup seeds one, so there is a row.
 _CREATE = (
-    "INSERT INTO knowledge.bases (kb_id, owner_key, name, processing, ts_config, profile_id)"
-    " SELECT %s, %s, %s, %s, %s::regconfig, profile_id FROM knowledge.index_profiles"
-    " WHERE status = 'active' RETURNING kb_id, name, processing, ts_config::text AS language,"
-    " created_at"
+    "INSERT INTO knowledge.bases (kb_id, owner_key, name, processing, ts_config, profile_id,"
+    " workspace_id) SELECT %s, %s, %s, %s, %s::regconfig, profile_id,"
+    " nullif(current_setting('neuron.workspace_id', true), '')::uuid"
+    " FROM knowledge.index_profiles WHERE status = 'active'"
+    " RETURNING kb_id, name, processing, ts_config::text AS language, created_at"
 )
 _OWNER_GRANT = (
     "INSERT INTO knowledge.grants (kb_id, subject_type, subject, access, granted_by)"
@@ -351,7 +356,7 @@ class KnowledgeBases:
         self._blobs = blobs
 
     @asynccontextmanager
-    async def _transaction(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
+    async def _transaction(self, owner_key: str) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
         if not self._settings.knowledge_enabled:
             raise KnowledgeDisabledError("knowledge is not enabled")
         pool = self._pool()
@@ -359,6 +364,8 @@ class KnowledgeBases:
             raise PersistenceError("knowledge needs the Postgres pool")
         try:
             async with pool.connection() as conn, conn.transaction():
+                if self._settings.workspaces_enabled:
+                    await enter_workspace(conn, owner_key)
                 yield conn
         except psycopg.Error as exc:
             log.warning("knowledge_operation_failed", error_type=type(exc).__name__)
@@ -367,7 +374,7 @@ class KnowledgeBases:
     async def list(
         self, owner_key: str, roles: frozenset[str] = frozenset()
     ) -> list[KnowledgeBase]:
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             cursor = await conn.execute(_LIST, (list(allowed.read),))
             bases = [
@@ -380,7 +387,7 @@ class KnowledgeBases:
     async def create(
         self, owner_key: str, name: str, processing: str, language: KnowledgeLanguage = "simple"
     ) -> KnowledgeBase:
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             # Serialises one owner's creates, so concurrent requests cannot pass the limit.
             await conn.execute(
                 _ADVISORY_LOCK_SQL,
@@ -404,7 +411,7 @@ class KnowledgeBases:
         self, owner_key: str, kb_id: uuid.UUID, name: str, roles: frozenset[str] = frozenset()
     ) -> KnowledgeBase:
         """Rename a base the caller administers (its owner, or an `admin` role grant)."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             _require(allowed, kb_id, allowed.admin)
             cursor = await conn.execute(_RENAME, (name, kb_id))
@@ -418,7 +425,7 @@ class KnowledgeBases:
         self, owner_key: str, kb_id: uuid.UUID, roles: frozenset[str] = frozenset()
     ) -> builtins.list[KnowledgeGrant]:
         """A base's role grants, for those who administer it."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             _require(allowed, kb_id, allowed.admin)
             cursor = await conn.execute(_ROLE_GRANTS, (kb_id,))
@@ -433,7 +440,7 @@ class KnowledgeBases:
     ) -> builtins.list[KnowledgeGrant]:
         """Replace a base's role grants; each change is audited with its role and access level
         (`none` for a revoke). The change counts from the next request (`allowed_kbs`)."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             # Locked before the access check, so an edit that revoked the caller's admin access
             # while this one waited is seen.
             await conn.execute(_LOCK_BASE, (kb_id,))
@@ -462,7 +469,7 @@ class KnowledgeBases:
     ) -> None:
         """Tombstone the base and its documents and queue its purge; a second delete finds
         nothing to delete. Only the owner may delete a base, even with an `admin` role grant."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             _require(allowed, kb_id, allowed.owned)
             cursor = await conn.execute(_TOMBSTONE, (kb_id, owner_key))
@@ -482,7 +489,7 @@ class KnowledgeBases:
         """Before the body is read: the first document of a repeated `Idempotency-Key`, or None
         when the upload may go ahead. `404` unless the caller can see the live base, `403` unless
         they may write to it."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             _require(allowed, kb_id, allowed.write)
             if idempotency_key is not None:
@@ -550,14 +557,14 @@ class KnowledgeBases:
             existing := await self._existing(owner_key, roles, kb_id, sha256, idempotency_key)
         ) is not None:
             return existing
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             await self._check_quota(conn, owner_key, len(data))
         assert self._blobs is not None  # nosec B101 - wired with knowledge on
         blobs = self._blobs()
         blob = await blobs.put(_once(data), max_bytes=limits.max_bytes)
         doc_id, queued = uuid.uuid4(), False
         try:
-            async with self._transaction() as conn:
+            async with self._transaction(owner_key) as conn:
                 # Again under the owner's lock, so concurrent uploads cannot pass a quota together.
                 await conn.execute(
                     _ADVISORY_LOCK_SQL,
@@ -623,7 +630,7 @@ class KnowledgeBases:
         ) is not None:
             return replay
         doc_id = uuid.uuid4()
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             await conn.execute(
                 _ADVISORY_LOCK_SQL,
                 (f"knowledge.documents:{owner_key}",),
@@ -656,7 +663,7 @@ class KnowledgeBases:
                 replay := await self.check_upload(owner_key, kb_id, idempotency_key, roles)
             ) is not None:
                 return replay
-            async with self._transaction() as conn:
+            async with self._transaction(owner_key) as conn:
                 allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
                 params = {"kb": kb_id, "kbs": [*allowed.write], "ref": url}
                 row = await (await conn.execute(_BY_URL, params)).fetchone()
@@ -696,7 +703,7 @@ class KnowledgeBases:
         replay = await self.check_upload(owner_key, kb_id, idempotency_key, roles)
         if replay is not None:
             return replay
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             cursor = await conn.execute(
                 _BY_SHA, {"kb": kb_id, "kbs": [*allowed.write], "sha": sha256}
@@ -723,7 +730,7 @@ class KnowledgeBases:
             + _DOCUMENTS_WHERE
             + f" ORDER BY {_DOCUMENT_ORDER[sort]} LIMIT %(limit)s OFFSET %(offset)s"
         )
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             kbs = await self._readable(conn, owner_key, roles)
             if kb_id not in kbs:
                 raise KnowledgeBaseNotFoundError(_BASE_NOT_FOUND)
@@ -747,7 +754,7 @@ class KnowledgeBases:
         self, owner_key: str, doc_id: uuid.UUID, roles: frozenset[str] = frozenset()
     ) -> KnowledgeDocument:
         """One document of a readable base; any other id is `404`."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             kbs = await self._readable(conn, owner_key, roles)
             cursor = await conn.execute(_DOCUMENT, {"kbs": kbs, "doc": doc_id})
             row = await cursor.fetchone()
@@ -766,7 +773,7 @@ class KnowledgeBases:
     ) -> KnowledgeChunk:
         """A chunk of a ready document of a readable base, with up to `neighbours` chunks on
         each side; access is checked on every call, and any other id is `404`."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             kbs = await self._readable(conn, owner_key, roles)
             await conn.execute(_SCOPE, (",".join(map(str, kbs)),))
             params = {"kbs": kbs, "doc": doc_id, "chunk": chunk_id}
@@ -785,7 +792,7 @@ class KnowledgeBases:
     ) -> tuple[str, str, bytes]:
         """A readable document's title, stored media type and original bytes; any other id is
         `404`. The bytes are checked against the SHA-256 recorded at upload."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             kbs = await self._readable(conn, owner_key, roles)
             row = await (await conn.execute(_FILE, {"kbs": kbs, "doc": doc_id})).fetchone()
         if row is None:
@@ -803,7 +810,7 @@ class KnowledgeBases:
         """Tombstone a document of a writable base and queue its purge; a second delete finds
         nothing to delete (`404`) and queues nothing. A document the caller may only read is
         `403`."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             cursor = await conn.execute(
                 _TOMBSTONE_DOCUMENT, {"kbs": [*allowed.write], "doc": doc_id}
@@ -823,7 +830,7 @@ class KnowledgeBases:
 
         Bounded by the per-user base and document limits; no file contents.
         """
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key)
             kbs = [*allowed.owned]
             cursor = await conn.execute(_LIST, (kbs,))
@@ -848,7 +855,7 @@ class KnowledgeBases:
         Queued ingest jobs stay in the queue: they carry ids only, and the worker skips a
         tombstoned or purged document.
         """
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             # Serialises with the owner's creates and uploads (also to shared bases), so none
             # lands between tombstone and check. Create takes only the first lock, upload only
             # the second, so the order cannot deadlock.
@@ -888,7 +895,7 @@ class KnowledgeBases:
     ) -> builtins.list[FoundTable]:
         """Up to 10 tables of the readable bases (narrowed to `kb_ids`), best match first."""
         words = [w.lower()[:50] for w in words if w.strip() and "\x00" not in w][:10]
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             kbs = await self._readable(conn, owner_key, roles, kb_ids)
             await conn.execute(_SCOPE, (",".join(map(str, kbs)),))
             rows = await (
@@ -906,7 +913,7 @@ class KnowledgeBases:
         roles: frozenset[str] = frozenset(),
     ) -> StoredTable:
         """One table of a readable base; access is checked on every call, and else `404`."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             kbs = await self._readable(conn, owner_key, roles, kb_ids)
             await conn.execute(_SCOPE, (",".join(map(str, kbs)),))
             params = {"kbs": kbs, "doc": doc_id, "position": position}
@@ -925,7 +932,7 @@ class KnowledgeBases:
         roles: frozenset[str] = frozenset(),
     ) -> frozenset[uuid.UUID]:
         """Those of `doc_ids` that are live documents of a base the caller may read now."""
-        async with self._transaction() as conn:
+        async with self._transaction(owner_key) as conn:
             kbs = await self._readable(conn, owner_key, roles)
             params = {"kbs": kbs, "docs": [*doc_ids]}
             rows = await (await conn.execute(_READABLE_DOCUMENTS, params)).fetchall()

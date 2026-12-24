@@ -7,6 +7,10 @@ A base's owner holds an `admin` grant, written with the base. Role grants (RAG-0
 holders of a verified token role `read`, `write` or `admin` access. Callers ask `allowed_kbs` in
 the same transaction as the statement it guards, and never trust a KB id they were given until it
 is in the answer, so a revoked grant counts from the next request. Nothing is cached.
+
+With company workspaces on (ADR 0023), `enter_workspace` runs first in each of those transactions.
+A person's key in a company is their member key there, which no other company or person has, so
+the company is read from the key itself: no caller passes it, and none can forget to.
 """
 
 from __future__ import annotations
@@ -17,12 +21,25 @@ from typing import Any
 
 import psycopg
 
-# An owner grant counts only on a base that owner owns; a role grant on any live base.
+from neuron_agent.errors.base import KnowledgeBaseNotFoundError
+
+_MEMBER = (
+    "SELECT m.workspace_id, m.removed_at IS NULL AND w.status = 'active' AS active"
+    " FROM neuron_workspace_members m JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.member_key = %s"
+)
+_ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
+# Only bases of the workspace the transaction is in, though RLS alone would add the personal ones.
+# An owner grant counts only on a base that owner owns; a role grant on any live base there. A
+# personal base's role grants stop once a company exists, as companies' role names could clash.
 _ALLOWED = (
     "SELECT g.kb_id, g.access, g.subject_type FROM knowledge.grants g"
-    " JOIN knowledge.bases b USING (kb_id) WHERE b.deleted_at IS NULL AND ("
+    " JOIN knowledge.bases b USING (kb_id) WHERE b.deleted_at IS NULL"
+    " AND b.workspace_id IS NOT DISTINCT FROM"
+    " nullif(current_setting('neuron.workspace_id', true), '')::uuid AND ("
     "(g.subject_type = 'owner' AND g.subject = %(owner)s AND b.owner_key = %(owner)s)"
-    " OR (g.subject_type = 'role' AND g.subject = ANY(%(roles)s::text[])))"
+    " OR (g.subject_type = 'role' AND g.subject = ANY(%(roles)s::text[])"
+    " AND (b.workspace_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM neuron_workspaces))))"
 )
 _WRITE = frozenset({"write", "admin"})
 
@@ -34,6 +51,20 @@ class AllowedKbs:
     admin: frozenset[uuid.UUID] = frozenset()
     # The caller's own bases (the owner grant); only these may be deleted, exported or erased.
     owned: frozenset[uuid.UUID] = frozenset()
+
+
+async def enter_workspace(conn: psycopg.AsyncConnection[Any], owner_key: str) -> None:
+    """Put the rest of the transaction in the company `owner_key` is a member key of, if any.
+
+    A removed member, or one of a company that is not active, is refused: a run in progress loses
+    the company's bases at its next call.
+    """
+    row = await (await conn.execute(_MEMBER, (owner_key,))).fetchone()
+    if row is None:
+        return  # a personal key
+    if not row["active"]:
+        raise KnowledgeBaseNotFoundError("the caller is no longer in this workspace")
+    await conn.execute(_ENTER, (str(row["workspace_id"]),))
 
 
 class KnowledgeAuthorization:

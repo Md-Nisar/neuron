@@ -83,7 +83,9 @@ MUTANTS = [
             Edit(
                 _AUTHZ,
                 '"SELECT g.kb_id, g.access, g.subject_type FROM knowledge.grants g"\n'
-                '    " JOIN knowledge.bases b USING (kb_id) WHERE b.deleted_at IS NULL AND ("\n'
+                '    " JOIN knowledge.bases b USING (kb_id) WHERE b.deleted_at IS NULL"\n'
+                '    " AND b.workspace_id IS NOT DISTINCT FROM"\n'
+                "    \" nullif(current_setting('neuron.workspace_id', true), '')::uuid AND (\"\n"
                 "    \"(g.subject_type = 'owner' AND g.subject = %(owner)s AND",
                 "\"SELECT b.kb_id, 'admin' AS access, 'owner' AS subject_type\"\n"
                 '    " FROM knowledge.bases b WHERE b.deleted_at IS NULL AND ("\n'
@@ -91,7 +93,9 @@ MUTANTS = [
             ),
             Edit(
                 _AUTHZ,
-                "\" OR (g.subject_type = 'role' AND g.subject = ANY(%(roles)s::text[])))\"",
+                "\" OR (g.subject_type = 'role' AND g.subject = ANY(%(roles)s::text[])\"\n"
+                '    " AND (b.workspace_id IS NOT NULL OR NOT EXISTS'
+                ' (SELECT 1 FROM neuron_workspaces))))"',
                 '" OR %(roles)s::text[] IS NULL)"',
             ),
         ),

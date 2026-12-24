@@ -1,0 +1,248 @@
+"""Knowledge bases stay in their workspace, on Postgres as the app and worker roles (WS-02.02).
+
+ADR 0023 decision 5: every query filters on the workspace, and RLS repeats it. Each is also tested
+without the other: RLS in `test_postgres_workspace_bases.py`, the filter here with RLS off.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+import psycopg
+import pytest
+import test_postgres_knowledge_purge as purge
+import test_postgres_knowledge_reconcile as reconcile
+import test_postgres_knowledge_reindex as reindex
+from test_postgres_knowledge_api import _document, _requests, _send, api  # noqa: F401
+from test_postgres_knowledge_ingest import setup  # noqa: F401
+from test_postgres_knowledge_search_api import _ids, _seed
+from test_postgres_knowledge_tables import _superuser, worker  # noqa: F401
+from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
+from tests.conftest import ACME, GLOBEX, JwtApi, bearer, enable_workspaces, workspace_person
+
+from neuron_agent.api import main as api_main
+from neuron_agent.errors.base import KnowledgeBaseNotFoundError
+from neuron_agent.knowledge.ingest import Ingestor
+from neuron_agent.security.auth import member_key, principal_owner_key
+
+pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
+
+_KEY = "h" * 32
+_PLACES = (None, ACME, GLOBEX)
+_PAIRS = [(home, place) for home in _PLACES for place in _PLACES if home != place]
+_MEMBERS = (("alice", ACME), ("alice", GLOBEX), ("bob", ACME), ("carol", GLOBEX))
+_SCOPES = "knowledge:read knowledge:write knowledge:admin"
+
+
+def _key(subject: str, place: uuid.UUID | None) -> str:
+    person = workspace_person(subject)
+    return member_key(person, place, _KEY) if place else principal_owner_key(person, _KEY)
+
+
+def _in(place: uuid.UUID | None, token: str) -> dict[str, str]:
+    return bearer(token) | ({"X-Workspace-Id": str(place)} if place else {})
+
+
+async def _companies(db: RoleDatabase) -> None:
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
+        for company in (ACME, GLOBEX):
+            await conn.execute(
+                "INSERT INTO neuron_workspaces (workspace_id, name) VALUES (%s, 'c')", (company,)
+            )
+        for subject, company in _MEMBERS:
+            await conn.execute(
+                "INSERT INTO neuron_workspace_members"
+                " (workspace_id, owner_key, member_key, role, display_name)"
+                " VALUES (%s, %s, %s, 'member', %s)",
+                (company, _key(subject, None), _key(subject, company), subject),
+            )
+
+
+@pytest.fixture
+def client(
+    api: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[JwtApi, RoleDatabase]:
+    """The API with workspaces on; no company exists until `_companies`."""
+    fake = enable_workspaces(monkeypatch, api_main.settings)
+    fake.rows = {(place, _key(who, None)): _key(who, place) for who, place in _MEMBERS}
+    for service in (api_main.knowledge, api_main.retriever()):
+        monkeypatch.setattr(service, "_settings", api_main.settings)
+    return api
+
+
+def _create(api: JwtApi, headers: dict[str, str]) -> dict[str, Any]:  # noqa: F811
+    response = api.client.post(
+        "/v1/knowledge/bases", json={"name": "secret plans"}, headers=headers
+    )
+    assert response.status_code == 201, response.text
+    return dict(response.json())
+
+
+def _bases(api: JwtApi, headers: dict[str, str]) -> list[str]:  # noqa: F811
+    response = api.client.get("/v1/knowledge/bases", headers=headers)
+    assert response.status_code == 200, response.text
+    return [base["kb_id"] for base in response.json()["bases"]]
+
+
+def _share(api: JwtApi, headers: dict[str, str], kb: str) -> None:  # noqa: F811
+    body = {"grants": [{"role": "finance", "access": "admin"}]}
+    path = f"/v1/knowledge/bases/{kb}/grants"
+    assert api.client.put(path, json=body, headers=headers).status_code == 200
+
+
+def _found(api: JwtApi, headers: dict[str, str]) -> list[str]:  # noqa: F811
+    response = api.client.post(
+        "/v1/knowledge/search", json={"query": "quarterly budget"}, headers=headers
+    )
+    assert response.status_code == 200, response.text
+    return _ids(response.json())
+
+
+@pytest.mark.parametrize(("home", "place"), _PAIRS)
+async def test_a_base_is_an_unknown_id_in_its_owners_other_workspaces(
+    client: tuple[JwtApi, RoleDatabase],
+    make_token: Callable[..., str],
+    home: uuid.UUID | None,
+    place: uuid.UUID | None,
+) -> None:
+    http, db = client
+    await _companies(db)
+    # The role is granted too, so neither kind of grant reaches across.
+    alice = make_token("alice", scopes=_SCOPES, roles=["finance"])
+    kb = _create(http, _in(home, alice))["kb_id"]
+    _share(http, _in(home, alice), kb)
+    [chunk] = await _seed(db, kb, ["quarterly budget"])
+    doc = await _document(db, kb)
+    stored = "SELECT workspace_id, owner_key FROM knowledge.bases WHERE kb_id = %s"
+    assert await _rows(db.migrator_dsn, stored, (kb,)) == [(home, _key("alice", home))]
+
+    assert _bases(http, _in(place, alice)) == []
+    assert _found(http, _in(place, alice)) == []
+    for method, path, body in _requests(kb, doc, chunk):
+        response = _send(http, method, path, body, _in(place, alice))
+        for secret in ("secret plans", "tax return", "quarterly", kb):
+            assert secret not in response.text, (method, path)
+        if kb in path or doc in path:
+            assert response.status_code == 404, (method, path)
+    # Nothing above changed it.
+    assert _bases(http, _in(home, alice)) == [kb]
+    assert _found(http, _in(home, alice)) == [chunk]
+
+
+@pytest.mark.parametrize("rls", [True, False])
+async def test_a_role_shares_only_inside_the_bases_own_company(
+    client: tuple[JwtApi, RoleDatabase], make_token: Callable[..., str], rls: bool
+) -> None:
+    http, db = client
+    await _companies(db)
+    if not rls:  # the queries' own filter must be enough
+        await _superuser(db, "ALTER TABLE knowledge.bases DISABLE ROW LEVEL SECURITY")
+    alice = _in(ACME, make_token("alice", scopes=_SCOPES))
+    kb = _create(http, alice)["kb_id"]
+    _share(http, alice, kb)
+    [chunk] = await _seed(db, kb, ["quarterly budget"])
+    bob = make_token("bob", scopes=_SCOPES, roles=["finance"])
+    carol = make_token("carol", scopes=_SCOPES, roles=["finance"])
+
+    assert (_bases(http, _in(ACME, bob)), _found(http, _in(ACME, bob))) == ([kb], [chunk])
+    for headers in (_in(GLOBEX, carol), _in(None, carol), _in(None, bob)):
+        assert (_bases(http, headers), _found(http, headers)) == ([], [])
+
+
+async def test_a_personal_base_is_shared_by_role_until_the_first_company_exists(
+    client: tuple[JwtApi, RoleDatabase], make_token: Callable[..., str]
+) -> None:
+    http, db = client
+    alice = _in(None, make_token("alice", scopes=_SCOPES))
+    kb = _create(http, alice)["kb_id"]
+    _share(http, alice, kb)
+    bob = _in(None, make_token("bob", scopes=_SCOPES, roles=["finance"]))
+    assert _bases(http, bob) == [kb]
+    await _companies(db)
+    assert _bases(http, bob) == []
+    assert _bases(http, alice) == [kb]  # still its owner's
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "UPDATE neuron_workspace_members SET removed_at = now()",
+        "UPDATE neuron_workspaces SET status = 'suspended'",
+    ],
+)
+async def test_a_run_in_progress_loses_the_company_at_its_next_call(
+    client: tuple[JwtApi, RoleDatabase], change: str
+) -> None:
+    """The chat tools call these with the key the run began with; no request checks it again."""
+    _, db = client
+    await _companies(db)
+    key = _key("alice", ACME)
+    base = await api_main.knowledge.create(key, "plans", "self_hosted")
+    await _seed(db, str(base.kb_id), ["quarterly budget"])
+    assert len((await api_main.retriever().search(key, "quarterly budget", k=1)).passages) == 1
+    await _superuser(db, change)
+    with pytest.raises(KnowledgeBaseNotFoundError):
+        await api_main.knowledge.list(key)
+    with pytest.raises(KnowledgeBaseNotFoundError):
+        await api_main.retriever().search(key, "quarterly budget", k=1)
+
+
+async def test_export_and_erase_cover_only_the_workspace_they_run_in(
+    client: tuple[JwtApi, RoleDatabase],
+) -> None:
+    _, db = client
+    await _companies(db)
+    keys = [_key("alice", place) for place in _PLACES]
+    made = [await api_main.knowledge.create(key, "plans", "self_hosted") for key in keys]
+    for key, base in zip(keys, made, strict=True):
+        assert [b.kb_id for b in await api_main.knowledge.export(key)] == [base.kb_id]
+    assert (await api_main.knowledge.erase(keys[1])).erased_base_count == 1
+    left = [[b.kb_id for b in await api_main.knowledge.list(key)] for key in keys]
+    assert left == [[made[0].kb_id], [], [made[2].kb_id]]
+
+
+@pytest.fixture
+async def company_setup(
+    setup: tuple[RoleDatabase, Ingestor],  # noqa: F811
+) -> tuple[RoleDatabase, Ingestor]:
+    """The worker tests' database, where every base they make belongs to a company."""
+    db, _ = setup
+    await _companies(db)
+    await _superuser(
+        db,
+        "CREATE FUNCTION public.in_acme() RETURNS trigger LANGUAGE plpgsql AS"
+        f" $$BEGIN NEW.workspace_id = '{ACME}'; RETURN NEW; END$$",
+    )
+    await _superuser(
+        db,
+        "CREATE TRIGGER in_acme BEFORE INSERT ON knowledge.bases"
+        " FOR EACH ROW EXECUTE FUNCTION public.in_acme()",
+    )
+    return setup
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        purge.test_only_a_tombstoned_document_is_purged,
+        reconcile.test_a_stuck_document_is_requeued_then_failed_as_stalled,
+        reconcile.test_an_unfinished_purge_is_queued_again_once,
+        reconcile.test_only_old_blobs_no_row_names_are_deleted,
+        reconcile.test_check_blobs_reports_orphans_and_flags_live_documents_without_a_file,
+        reindex.test_each_base_is_embedded_once_and_the_last_one_swaps,
+    ],
+)
+async def test_the_workers_jobs_do_the_same_for_a_companys_bases(
+    company_setup: tuple[RoleDatabase, Ingestor],
+    job: Callable[..., Any],
+    request: pytest.FixtureRequest,
+) -> None:
+    """Each test here passes for personal bases in its own file; the same one must for these."""
+    names = job.__code__.co_varnames[: job.__code__.co_argcount]
+    values = {n: request.getfixturevalue(n) for n in names if n != "setup"}
+    await job(setup=company_setup, **values)
+    places = "SELECT DISTINCT workspace_id FROM knowledge.bases"
+    assert await _rows(company_setup[0].migrator_dsn, places) in ([(ACME,)], [])

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Migration 40 adds two empty tables, `neuron_workspaces` and `neuron_workspace_members`, for company workspaces (ADR 0023, #902). Nothing uses them yet. `APP_WORKSPACES_ENABLED` (off by default, #903) is the switch for them; leave it off until the feature is released. A `/v1` request that sends `X-Workspace-Id` now gets `404 workspace_not_found` unless the caller is a member of that company (#904), so with the setting off every such request does. Migration 41 adds an empty `workspace_id` column and row-level security to `knowledge.bases` (#907): personal bases, which are all there are, stay visible as before. If you changed `APP_POSTGRES_WORKER_ROLE`, run `setup` before restarting the worker.
+Migration 40 adds two empty tables, `neuron_workspaces` and `neuron_workspace_members`, for company workspaces (ADR 0023, #902). Nothing uses them yet. `APP_WORKSPACES_ENABLED` (off by default, #903) is the switch for them; leave it off until the feature is released. A `/v1` request that sends `X-Workspace-Id` now gets `404 workspace_not_found` unless the caller is a member of that company (#904), so with the setting off every such request does. Migration 41 adds an empty `workspace_id` column and row-level security to `knowledge.bases` (#907): personal bases, which are all there are, stay visible as before. Once a company exists, a personal base is no longer shared by role; none can be created yet. If you changed `APP_POSTGRES_WORKER_ROLE`, run `setup` before restarting the worker.
 
 Line charts of up to 12 dates have their date labels again: the web app's CSP-safe evaluator read each tick's time as a year, so none was drawn. A chart's days are also no longer shown a day early west of UTC.
 
