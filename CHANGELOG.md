@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+Security: images in answers are now turned into plain text, in `invoke`, `/stream` and thread history (ADR 0003 addendum). An attacker can get the model to put the conversation in an image's address, and an app that loads the image sends it to them; Neuron's web app never did. **If your client shows images from `answer`, it no longer can.** `![` arrives as `!\[`, and the `<` of an HTML tag as `&lt;`, except in a closed fenced code block.
+
 A reply that holds several answers no longer ends the run: the first one counts. Since 22 December NVIDIA's `nemotron-3-ultra-550b-a55b` often repeats a call until the output limit, and the nightly eval fell from 215 of 219 trials passed to 103 (#850). Neuron counted each copy of the answer as a failed attempt, so one such reply used up every retry and the run ended as `structured_output_error`. Not yet measured with that model.
 
 Security: `orjson` is no longer installed. Four advisories (PYSEC-2026-4403 to 4406, one critical) affect every release up to 3.13.0 and its maintainer has not fixed them. The LangChain packages that used it now use `meteorjson`, Trail of Bits' patched fork, which they commit to maintain until 31 May 2027. Neuron reached the affected code through per-user memory in Postgres, LangSmith tracing (off by default) and Agent Server. `langgraph-checkpoint-postgres` 3.3.0 brings no schema change.
+
+Data gateway: connecting a PostgreSQL database is safer (DG-01.19, ADR 0016). One source with a missing password or a database that is down no longer stops the gateway or the other sources; `/health/ready` is 200 while any source works, so alert on the `data_gateway_source_*` log events. `neuron-data-gateway check-source` reports weak policies, writable logins and tables whose owner forced row security would lock out, and `draft-source` drafts a source's tables. A source can name its own CA (`ca_file`).
+
+Security: the data gateway now refuses a data role or login that may write to a table of its source, and a login that bypasses row security. **Before upgrading**, run `check-source` for each source: one that passed until now may be refused.
 
 Security: an MCP server can now act as the signed-in user instead of through one shared token (`"auth": "user"` in `APP_MCP_SERVERS`, with `APP_MCP_TOKEN_EXCHANGE_URL`, `_CLIENT_ID` and `_CLIENT_SECRET`; ADR 0022). Each call exchanges the user's token at the identity provider for one that works only at that server. It needs a server that trusts the same identity provider; `OPERATIONS.md` has the Keycloak setup. Existing servers are unchanged.
 

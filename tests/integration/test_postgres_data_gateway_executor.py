@@ -364,6 +364,21 @@ def test_a_role_that_bypasses_row_security_runs_nothing(executor: Executor) -> N
             admin.execute("ALTER ROLE acme_complaints_lead_east NOBYPASSRLS")
 
 
+def test_a_role_that_may_write_runs_nothing(
+    executor: Executor,
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    database, _ = acme
+    with psycopg.connect(make_conninfo(_DSN, dbname=database), autocommit=True) as admin:
+        admin.execute("GRANT INSERT ON acme.complaints TO acme_mortgage_lead")
+        try:
+            with pytest.raises(NotHardened):
+                executor.run(_validated(BY_REGION), role="acme_mortgage_lead", max_rows=5)
+            assert _counts(executor, "acme_compliance_analyst")  # another role still answers
+        finally:
+            admin.execute("REVOKE INSERT ON acme.complaints FROM acme_mortgage_lead")
+
+
 def test_a_hardened_source_is_found_hardened_once_per_role(executor: Executor) -> None:
     executor.run(_validated(BY_REGION), role="acme_mortgage_lead", max_rows=5)
     assert "acme_mortgage_lead" in executor._hardened

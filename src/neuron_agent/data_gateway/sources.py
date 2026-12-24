@@ -49,6 +49,9 @@ class DatabaseConfig(BaseModel):
     port: int = Field(default=5432, ge=1, le=65_535)
     dbname: str = Field(pattern=_NAME)
     sslmode: Literal["disable", "require", "verify-ca", "verify-full"] = "verify-full"
+    # The CA (a PEM file) that signed this database's certificate, relative to the sources file.
+    # Unset: libpq's own default, one for the whole process.
+    ca_file: Path | None = None
 
 
 class ValueScope(BaseModel):
@@ -91,14 +94,14 @@ class SourceConfig(BaseModel):
     def _connected_sources_are_complete(self) -> SourceConfig:
         # Role names too: a scope is `data:role.<source_id>.<name>`, so a dot in one is ambiguous.
         names = [*self.roles, *self.roles.values(), *self.logins, *self.logins.values()]
-        if any(not _is_name(n) for n in names) or any(not _is_table(t) for t in self.tables):
+        if any(not _is_name(n) for n in names) or any(not is_table(t) for t in self.tables):
             raise ValueError("role, login and table names must be plain lower-case identifiers")
         # Secret files are named `<source_id>__<login>`: `__` inside either could collide.
         if "__" in self.source_id or any("__" in login for login in self.logins.values()):
             raise ValueError("source ids and logins must not contain '__'")
         if self.database is not None:
             missing = set(self.roles.values()) - set(self.logins)
-            if missing or not self.tables:
+            if missing or not self.logins or not self.tables:
                 raise ValueError("a connected source needs a login per data role and its tables")
         if self.auto_ontology_target_db is not None and self.egress is not Egress.SAMPLE_VALUES:
             raise ValueError('only a source with "egress": "sample_values" may use Auto Ontology')
@@ -145,7 +148,7 @@ def _is_name(value: str) -> bool:
     return re.fullmatch(_NAME, value) is not None
 
 
-def _is_table(value: str) -> bool:
+def is_table(value: str) -> bool:
     return re.fullmatch(_TABLE, value) is not None
 
 
@@ -166,10 +169,26 @@ def mapped_role(scopes: frozenset[str], source: SourceConfig) -> str | None:
 
 
 def _relative_to(folder: Path, source: SourceConfig) -> SourceConfig:
-    """The source with its model and verified-query paths resolved from the sources file."""
-    paths = {
+    """The source with its model, verified-query and CA paths resolved from the sources file."""
+    paths: dict[str, object] = {
         name: folder / value
         for name in ("semantic_model", "verified_queries")
         if (value := getattr(source, name)) is not None and not value.is_absolute()
     }
+    database = source.database
+    if database is not None and database.ca_file is not None:
+        paths["database"] = database.model_copy(update={"ca_file": folder / database.ca_file})
     return source.model_copy(update=paths)
+
+
+def load_undrafted(path: Path, source_id: str) -> SourceConfig:
+    """One source's connection from a sources file whose `tables` are not written yet, for
+    `draft-source` only: the gateway itself never serves a connected source without tables."""
+    keys = ("source_id", "title", "description", "roles", "database", "logins")
+    for entry in json.loads(path.read_text(encoding="utf-8"))["sources"]:
+        if entry["source_id"] == source_id:
+            source = SourceConfig.model_validate(
+                {key: entry[key] for key in keys if key in entry} | {"tables": {"draft.draft": {}}}
+            )
+            return _relative_to(path.parent, source)
+    raise ValueError("no such source")

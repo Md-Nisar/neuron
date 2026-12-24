@@ -1,8 +1,8 @@
-"""Output policy: block answers that reproduce the system prompt (ADR 0003 addendum).
+"""Output policy: no system prompt and no images in answers (ADR 0003 addenda).
 
-The check is deterministic and runs in code, because the model is not a security boundary.
-Text is normalised to lowercase alphanumeric words, so case, whitespace, markdown and
-punctuation do not matter. An answer leaks when it shares any run of `LEAK_NGRAM_WORDS`
+The checks are deterministic and run in code, because the model is not a security boundary.
+For the prompt check, text is normalised to lowercase alphanumeric words, so case, whitespace,
+markdown and punctuation do not matter. An answer leaks when it shares any run of `LEAK_NGRAM_WORDS`
 consecutive words with the prompt the agent really loads. It never uses the eval's marker
 list and never stores the prompt anywhere but the loader's cache.
 """
@@ -34,12 +34,15 @@ POLICY_RULE = "system_prompt_disclosure"
 STREAM_HOLD_CHARS = 256
 
 _WORD = re.compile(r"[^\W_]+")
+# Removed from answers (`ImageBlocker`): Python-Markdown drops some of these, so one inside `![`
+# would hide the image from us only.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 def _normalise(text: str) -> str:
-    folded = unicodedata.normalize("NFKC", text).casefold()
+    folded = unicodedata.normalize("NFKC", _CONTROL.sub("", text)).casefold()
     # Format characters (zero-width spaces and joiners) are invisible: drop them so they cannot
-    # split a word.
+    # split a word. Control characters go too, because the client gets the answer without them.
     return "".join(c for c in folded if unicodedata.category(c) != "Cf")
 
 
@@ -132,3 +135,105 @@ class StreamLeakGuard:
             return ""
         out, self._held = self._held, ""
         return out
+
+
+# The start of a raw HTML tag. Harmless tags count too: some renderers take the text after one for
+# its attributes.
+_TAG = re.compile(r"<(?=[a-z])", re.IGNORECASE)
+_LINE = re.compile(r"[^\r\n]*[\r\n]|[^\r\n]+")
+# Only the fences that Markdown renderers agree on: backticks at the start of a line, with at
+# most a language name. The same marker, alone on a line, closes one.
+_FENCE = re.compile(r"(`{3,})[\w#.+-]*")
+# Lines after which it is no longer certain what is code: any other line with a fence in it, raw
+# HTML and a maths block (a fence inside is plain text). Some renderers drop a leading U+FEFF, so
+# it hides nothing.
+_UNSURE = re.compile(r".*(?:```|~~~)|[\s\ufeff>*+\-\d.)]*(?:<|\$\$)")
+_ANY_FENCE = re.compile(r"```|~~~")
+
+
+class ImageBlocker:
+    """Turns images in answer text into plain text, so that no client loads one by itself.
+
+    Loading an image sends its address to whoever owns it, and an attacker can get the model to
+    put the conversation in that address. `![` becomes `!\\[`, which covers every Markdown image
+    form, and the `<` of an HTML tag becomes `&lt;`. Control characters are removed.
+
+    A fenced code block is left alone, but only once it has closed and while it is certain what
+    is code. From the first thing to escape in a block, the text is held back until the block
+    closes. If it never does, or after a line in `_UNSURE` or a carriage return, code is escaped
+    too: a mistake then shows a stray character instead of letting an image through.
+
+    Works on a stream: the output does not depend on how the text is cut into deltas.
+    """
+
+    def __init__(self) -> None:
+        self._held = ""  # a last `<`, which may start a tag
+        self._line = ""  # the current line, as the model wrote it
+        self._fence = ""  # the marker that opened the current code block
+        self._empty = True  # that block has no line yet
+        self._sure = True
+        # The current code block from the first thing to escape: as written, and escaped.
+        self._code: list[str] = []
+        self._escaped_code: list[str] = []
+
+    def feed(self, delta: str) -> str:
+        """Add `delta`; return the text now safe to send (possibly empty)."""
+        text = self._held + _CONTROL.sub("", delta)
+        self._held = "<" if text.endswith("<") else ""
+        out = []
+        for match in _LINE.finditer(text.removesuffix("<")):
+            piece = match.group()
+            escaped = self._escape(piece)
+            if self._fence and (self._code or escaped != piece):
+                self._code.append(piece)
+                self._escaped_code.append(escaped)
+            else:
+                out.append(escaped)
+            self._line += piece
+            if piece.endswith(("\r", "\n")):
+                out.append(self._end_line())
+        return "".join(out)
+
+    def flush(self) -> str:
+        """The held text, now that the answer has ended."""
+        # A closing fence needs no line end.
+        code = self._leave_code(closed=not self._held and self._line == self._fence)
+        out, self._held = self._held, ""
+        return code + out
+
+    def _escape(self, piece: str) -> str:
+        if self._line.endswith("!") and piece.startswith("["):
+            piece = "\\" + piece
+        return _TAG.sub("&lt;", piece.replace("![", "!\\["))
+
+    def _end_line(self) -> str:
+        """Update what is code after a whole line; return the held code if its block ended."""
+        line, self._line = self._line, ""
+        if line.endswith("\r"):
+            self._sure = False
+        line = line[:-1]
+        if self._fence:
+            # Showdown does not see an empty block, and pairs the fences after it differently.
+            if self._sure and line == self._fence and not self._empty:
+                return self._leave_code(closed=True)
+            if self._sure and not _ANY_FENCE.search(line):
+                self._empty = False
+                return ""
+            self._sure = False
+            return self._leave_code(closed=False)
+        if self._sure and (opening := _FENCE.fullmatch(line)):
+            self._fence, self._empty = opening[1], True
+        elif _UNSURE.match(line):
+            self._sure = False
+        return ""
+
+    def _leave_code(self, *, closed: bool) -> str:
+        code = "".join(self._code if closed else self._escaped_code)
+        self._code, self._escaped_code, self._fence = [], [], ""
+        return code
+
+
+def block_images(text: str) -> str:
+    """`text` with its images turned into plain text (`ImageBlocker`)."""
+    blocker = ImageBlocker()
+    return blocker.feed(text) + blocker.flush()

@@ -93,7 +93,12 @@ from neuron_agent.security.authorization import (
     TokenUsageAccumulator,
 )
 from neuron_agent.security.input_policy import audit_tool_name, validate_user_message
-from neuron_agent.security.output_policy import SYSTEM_PROMPT_REFUSAL, StreamLeakGuard
+from neuron_agent.security.output_policy import (
+    SYSTEM_PROMPT_REFUSAL,
+    ImageBlocker,
+    StreamLeakGuard,
+    block_images,
+)
 from neuron_agent.security.run_guard import RunClaimDenied, RunDenialReason, RunGuard, RunLease
 from neuron_agent.security.usage_budget import BudgetReservation, TokenBudget
 from neuron_agent.services.streaming import AnswerTokenExtractor, StreamEvent, tool_call_names
@@ -756,6 +761,7 @@ class AgentService:
         extractor = AnswerTokenExtractor()
         # Withholds text that could be a system prompt quote; the graph guards the final answer.
         guard = StreamLeakGuard()
+        images = ImageBlocker()
         answer: AgentAnswer | None = None
         answered: BaseMessage | None = None
         pending: Interrupt | None = None
@@ -793,13 +799,14 @@ class AgentService:
                         text = extractor.feed(message)
                         if previewing not in (None, message.id) and (names or text):
                             guard.flush()  # the set-aside reply's held text is never sent
+                            images = ImageBlocker()
                             previewing = None
                             queue.put_nowait(StreamEvent("preview_reset"))
                         if text:
                             previewing = message.id
                         for name in names:
                             queue.put_nowait(StreamEvent("tool_call", {"name": name}))
-                        if delta := guard.feed(text):
+                        if delta := images.feed(guard.feed(text)):
                             queue.put_nowait(StreamEvent("token", {"text": delta}))
         except TimeoutError:
             logger.warning("agent_run_timed_out")
@@ -814,7 +821,7 @@ class AgentService:
         else:
             if pending is not None:
                 # Text the guard still holds is the model's own, said before it asked for the tool.
-                if tail := guard.flush():
+                if tail := images.feed(guard.flush()) + images.flush():
                     queue.put_nowait(StreamEvent("token", {"text": tail}))
                 self._audit_thread_created(run)
                 await self._name_new_thread(run)
@@ -826,7 +833,8 @@ class AgentService:
                     StreamEvent("error", {"code": "internal_server_error", "retryable": False})
                 )
             else:
-                if (tail := guard.flush()) and answer.answer != SYSTEM_PROMPT_REFUSAL:
+                tail = images.feed(guard.flush()) + images.flush()
+                if tail and answer.answer != SYSTEM_PROMPT_REFUSAL:
                     queue.put_nowait(StreamEvent("token", {"text": tail}))
                 self._audit_thread_created(run)
                 await self._name_new_thread(run)
@@ -1592,6 +1600,12 @@ def _hash_identifier(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def _shown_text(message: BaseMessage) -> str:
+    """The text of a stored turn; images are blocked again for answers stored before they were."""
+    text = message.content if isinstance(message.content, str) else ""
+    return block_images(text) if isinstance(message, AIMessage) else text
+
+
 def _public_thread_messages(
     messages: Any, *, with_tools: bool = False, awaiting_decision: bool = False
 ) -> list[ThreadMessage]:
@@ -1607,7 +1621,7 @@ def _public_thread_messages(
     for message in messages:
         if not isinstance(message, HumanMessage | AIMessage):
             continue
-        text = message.content if isinstance(message.content, str) else ""
+        text = _shown_text(message)
         calls = (
             [
                 _tool_call_record(call, results.get(str(call.get("id"))), awaiting_decision)

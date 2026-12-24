@@ -36,6 +36,14 @@ def _read_secret(folder: Path | None, name: str) -> SecretStr | None:
     return None
 
 
+def _login_password(folder: Path | None, source_id: str, login: str) -> SecretStr | None:
+    """None too when the file cannot be read: that is one source's fault, not the gateway's."""
+    try:
+        return _read_secret(folder, f"{source_id}__{login}")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 class DataGatewaySettings(BaseSettings):
     """Environment-backed settings, prefix `APP_DATA_GATEWAY_`."""
 
@@ -110,7 +118,7 @@ class DataGatewaySettings(BaseSettings):
         return None if value == "" else value
 
     def login_password(self, source_id: str, login: str) -> SecretStr | None:
-        return self._secret(f"{source_id}__{login}")
+        return _login_password(self.secrets_dir, source_id, login)
 
     def _secret(self, name: str) -> SecretStr | None:
         return _read_secret(self.secrets_dir, name)
@@ -189,9 +197,10 @@ class DataGatewaySettings(BaseSettings):
         return self
 
 
-class DraftVerifiedSettings(BaseSettings):
-    """What `neuron-data-gateway draft-verified` reads (DG-04.04), same prefix. Apart from the
-    server's settings, so the command runs where none of the server's secrets are mounted."""
+class SourceCommandSettings(BaseSettings):
+    """What the operator's commands on a source read (`check-source`, `draft-source`), same
+    prefix. Apart from the server's settings, so they run where its other secrets are not
+    mounted."""
 
     model_config = _CONFIG
 
@@ -200,6 +209,14 @@ class DraftVerifiedSettings(BaseSettings):
     )
     sources_file: Path | None = None
     secrets_dir: Path | None = None
+
+    def login_password(self, source_id: str, login: str) -> SecretStr | None:
+        return _login_password(self.secrets_dir, source_id, login)
+
+
+class DraftVerifiedSettings(SourceCommandSettings):
+    """What `neuron-data-gateway draft-verified` reads (DG-04.04)."""
+
     # A DSN with no password for the login `gateway_audit_reader`, which may only call
     # `gateway_audit.answer_matches()`. Its password is the secret file `_audit_reader_password`,
     # mounted where the command runs, never in the gateway's own container. Outside staging and

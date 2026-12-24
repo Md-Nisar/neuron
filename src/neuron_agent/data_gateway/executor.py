@@ -13,7 +13,7 @@ are bounded, and a stalled connection is cut by TCP timeouts. The database, not 
 decides what the role sees: row-level security is forced on every table (decision 5). The
 gateway checks that it is before a data role's first statement, again once that check is
 `HARDENED_SECONDS` old, and at every readiness check, and runs nothing for a role that bypasses
-it or a source with a table that lacks it.
+it or may write to a table of the source, or for a source with a table that lacks it.
 
 A login's connection is kept for the next statement of the same login (DG-03), for up to
 `_IDLE_SECONDS`: after the `ROLLBACK`, `DISCARD ALL` returns it to a fresh session's state, so
@@ -27,7 +27,7 @@ import contextlib
 import secrets
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,7 +37,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 
-from neuron_agent.data_gateway.sources import SourceConfig
+from neuron_agent.data_gateway.sources import DatabaseConfig, SourceConfig
 from neuron_agent.data_gateway.validator import ValidatedSql
 
 log = structlog.get_logger(__name__)
@@ -79,19 +79,30 @@ class ExecutionTimeout(ExecutionFailed):
 
 class NotHardened(ExecutionFailed):
     """The database does not enforce decision 5 for this role: the role bypasses row-level
-    security, or a table of the source does not have it enabled and forced. Nothing runs."""
+    security or may write to a table of the source, or a table of the source does not have it
+    enabled and forced. Nothing runs."""
 
 
-# Decision 5, read from the catalog as the data role: whether it bypasses row-level security,
-# and each catalog table found with security enabled and forced.
+# Decision 5, read from the catalog as the data role: whether it or its login bypasses row-level
+# security, each catalog table found with security enabled and forced, and each that either may
+# write to. A superuser and a table's owner may always write.
 _ROLE_BYPASSES = sql.SQL(
-    "SELECT rolsuper OR rolbypassrls FROM pg_catalog.pg_roles WHERE rolname = current_user"
+    "SELECT bool_or(rolsuper OR rolbypassrls) FROM pg_catalog.pg_roles"
+    " WHERE rolname IN (current_user, session_user)"
 )
 _TABLES_FORCED = sql.SQL(
     "SELECT n.nspname || '.' || c.relname FROM pg_catalog.pg_class c"
     " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
     " WHERE n.nspname || '.' || c.relname = ANY({tables})"
     " AND c.relrowsecurity AND c.relforcerowsecurity"
+)
+_TABLES_WRITABLE = sql.SQL(
+    "SELECT DISTINCT n.nspname || '.' || c.relname FROM pg_catalog.pg_class c"
+    " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+    " CROSS JOIN (VALUES (current_user), (session_user)) AS r(name)"
+    " WHERE n.nspname || '.' || c.relname = ANY({tables})"
+    " AND (has_any_column_privilege(r.name, c.oid, 'INSERT, UPDATE')"
+    " OR has_table_privilege(r.name, c.oid, 'DELETE, TRUNCATE'))"
 )
 
 
@@ -106,6 +117,47 @@ class Rows:
     columns: list[str]
     rows: list[tuple[Any, ...]]
     truncated: bool
+
+
+def connect(
+    database: DatabaseConfig, login: str, password: SecretStr, *, timeout_ms: int
+) -> psycopg.Connection[tuple[Any, ...]]:
+    """A new connection to a source's database as one data login."""
+    return psycopg.connect(
+        make_conninfo(
+            host=database.host,
+            port=database.port,
+            dbname=database.dbname,
+            sslmode=database.sslmode,
+            sslrootcert=None if database.ca_file is None else str(database.ca_file),
+            user=login,
+            password=password.get_secret_value(),
+            connect_timeout=_CONNECT_TIMEOUT,
+            keepalives=1,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=3,
+            tcp_user_timeout=timeout_ms + 10_000,
+            options=f"-c idle_in_transaction_session_timeout={timeout_ms * 2}",
+            application_name="neuron-data-gateway",
+        )
+    )
+
+
+def not_hardened(
+    conn: psycopg.Connection[tuple[Any, ...]], tables: Iterable[str]
+) -> dict[str, list[str]]:
+    """What stops the current data role from meeting decision 5 on `tables`, by reason; empty
+    when nothing does."""
+    names = sorted(tables)
+    listed = sql.Literal(names)
+    forced = {row[0] for row in conn.execute(_TABLES_FORCED.format(tables=listed))}
+    found = {
+        "bypasses": [] if conn.execute(_ROLE_BYPASSES).fetchone() == (False,) else names,
+        "not_forced": [name for name in names if name not in forced],
+        "writable": sorted(row[0] for row in conn.execute(_TABLES_WRITABLE.format(tables=listed))),
+    }
+    return {reason: where for reason, where in found.items() if where}
 
 
 class Executor:
@@ -169,24 +221,12 @@ class Executor:
                 conn.close()
 
     def _connect(self, login: str) -> psycopg.Connection[tuple[Any, ...]]:
-        timeout = self._source.statement_timeout_ms
-        conninfo = make_conninfo(
-            host=self._database.host,
-            port=self._database.port,
-            dbname=self._database.dbname,
-            sslmode=self._database.sslmode,
-            user=login,
-            password=self._passwords[login].get_secret_value(),
-            connect_timeout=_CONNECT_TIMEOUT,
-            keepalives=1,
-            keepalives_idle=30,
-            keepalives_interval=10,
-            keepalives_count=3,
-            tcp_user_timeout=timeout + 10_000,
-            options=f"-c idle_in_transaction_session_timeout={timeout * 2}",
-            application_name="neuron-data-gateway",
+        return connect(
+            self._database,
+            login,
+            self._passwords[login],
+            timeout_ms=self._source.statement_timeout_ms,
         )
-        return psycopg.connect(conninfo)
 
     def run(
         self, statement: ValidatedSql, *, role: str, max_rows: int, max_bytes: int = MAX_BYTES
@@ -288,10 +328,7 @@ class Executor:
 
     def _is_hardened(self, conn: psycopg.Connection[tuple[Any, ...]]) -> bool:
         """Whether the current data role meets decision 5 on every table of the source."""
-        bypasses = conn.execute(_ROLE_BYPASSES).fetchone()
-        tables = list(self._source.tables)
-        forced = conn.execute(_TABLES_FORCED.format(tables=sql.Literal(tables))).fetchall()
-        return bypasses == (False,) and {row[0] for row in forced} == set(tables)
+        return not not_hardened(conn, self._source.tables)
 
     def reachable(self) -> bool:
         """Whether every login can connect, take its data role and finds decision 5 enforced.
@@ -315,7 +352,12 @@ class Executor:
         try:
             for role, login in sorted(self._source.logins.items()):
                 with self._connect(login) as conn:
-                    _set_role(conn, role)
+                    conn.read_only = True
+                    conn.execute(
+                        "SET LOCAL search_path = pg_catalog, pg_temp; SET LOCAL"
+                        f" statement_timeout = {self._source.statement_timeout_ms}"
+                    )
+                    set_role(conn, role)
                     hardened = self._is_hardened(conn)
                     conn.rollback()
                 if not hardened:
@@ -323,10 +365,16 @@ class Executor:
                     self._hardened.pop(role, None)
                     log.error("data_gateway_source_not_hardened", source_id=self._source.source_id)
                     return False
-        except psycopg.Error:
+        except (psycopg.Error, UnicodeError) as exc:  # UnicodeError: a malformed host name
+            # The type only: a message may name the host. `check-source` says more.
+            log.error(
+                "data_gateway_source_unreachable",
+                source_id=self._source.source_id,
+                error=type(exc).__name__,
+            )
             return False
         return True
 
 
-def _set_role(conn: psycopg.Connection[tuple[Any, ...]], role: str) -> None:
+def set_role(conn: psycopg.Connection[tuple[Any, ...]], role: str) -> None:
     conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))

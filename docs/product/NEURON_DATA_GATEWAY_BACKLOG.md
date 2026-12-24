@@ -304,6 +304,7 @@ Total estimate: 9.5 to 11.5 engineer-weeks (estimated, not measured).
 | DG-01.16 | Security review of Auto Ontology's stack | P1 | 0.5 w | none |
 | DG-01.17 | Operations and user docs; release verification record | P0 | 0.5 w | 01.15 |
 | DG-01.18 | Exact-literal check before a statement runs | P1 | 0.25 w | 01.09, 01.15 |
+| DG-01.19 | Connect a PostgreSQL source safely | P1 | 0.5 w | 01.07 |
 
 ### DG-01.01 Load Acme's data from the CFPB Consumer Complaint Database (#678)
 
@@ -966,6 +967,31 @@ declares, not every literal in its SQL (C7).
 A failure refuses `error`/`internal`, as the value check does. The security review found no high or critical issue; its medium and low findings are fixed, with tests.
 
 On B8, replayed over the Nemotron run (`scripts/b8_replay_literal_check.py`): wrong answers fell from 6.9% to 5.3%, and no right answer changed. A live run on a second model, Gemini 3.5 Flash, stopped at its free tier's 20 requests a day.
+
+### DG-01.19 Connect a PostgreSQL source safely
+
+- **Epic:** DG-E01 · **Phase:** 1 · **Priority:** P1 · **Estimate:** 0.5 w
+- **Depends on:** DG-01.07 · **Source:** owner instruction, 2026-12-23 (PostgreSQL only)
+
+**Story.** As an operator, I want to connect another PostgreSQL database and learn what is wrong
+with it before anyone asks it a question, so that one bad source neither leaks rows nor takes the
+others down.
+
+**Acceptance criteria**
+
+- [x] A source with a missing password or an unreachable database leaves the others answering
+  (`tests/unit/test_data_gateway_registry.py`).
+- [x] A role or login that may write, or a login that bypasses row security, runs nothing
+  (`tests/integration/test_postgres_data_gateway_executor.py`, `_onboard.py`).
+- [x] Each source may name its own CA file. The setting is tested without a server; a connection
+  to a server with a private certificate was checked by hand on PostgreSQL 16.
+- [x] `check-source` names weak policies, writable logins, missing or mistyped columns and an
+  owner without a policy, and prints no password or host (`_onboard.py`).
+- [x] `draft-source` prints names and types, no row, and guesses no tag (`_onboard.py`).
+- [x] The how-to warns that forced row security can break the application that owns the tables.
+
+**Not in scope.** Other engines, a screen for adding databases, and changes without a restart.
+Accuracy on a real partner's database is still unmeasured.
 
 ## DG-E02 Trust: certified metrics, data citations and the explanation card (#757)
 
