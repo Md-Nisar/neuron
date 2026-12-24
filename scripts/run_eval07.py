@@ -9,7 +9,8 @@
 `DATABASE` is what `build_eval07.py` loaded. Needs APP_TEST_POSTGRES_DSN, NVIDIA_API_KEY and
 APP_DATA_GATEWAY_ENGINE_MODEL. The arms of a question run one after the other, in rotating order,
 so the provider's state is shared. A model call that raised is retried; a second run on the same
-OUT asks only what is missing. The counts go to stdout, and no question or reply does.
+OUT asks only what is missing. The counts go to stdout, and no question or reply does; `audited`
+leaves out the questions in `audit.json`.
 """
 
 from __future__ import annotations
@@ -189,7 +190,8 @@ def main() -> None:
     finally:
         for _, executor, _ in ready.values():
             executor.close()
-    groups = {"all": units}
+    left_out = json.loads((OUT / "audit.json").read_text())["left_out"]
+    groups = {"all": units, "audited": [u for u in units if u["id"] not in left_out]}
     for unit in units:
         groups.setdefault(unit["source_id"], []).append(unit)
     print(json.dumps({name: summary(rows) for name, rows in groups.items()}, indent=1))  # noqa: T201

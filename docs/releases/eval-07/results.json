@@ -1,0 +1,959 @@
+{
+ "run1": {
+  "all": {
+   "questions": 116,
+   "left_out": 0,
+   "bare": {
+    "correct": 54,
+    "wrong": 17,
+    "refused": 34,
+    "failed": 7,
+    "validation_failed": 4,
+    "correct_rate": {
+     "k": 54,
+     "n": 116,
+     "rate": 0.4655,
+     "wilson95": [
+      0.3773,
+      0.5559
+     ]
+    },
+    "wrong_rate": {
+     "k": 17,
+     "n": 116,
+     "rate": 0.1466,
+     "wilson95": [
+      0.0936,
+      0.2222
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 63,
+    "refused": 18,
+    "wrong": 29,
+    "failed": 1,
+    "validation_failed": 4,
+    "clarified": 1,
+    "correct_rate": {
+     "k": 63,
+     "n": 116,
+     "rate": 0.5431,
+     "wilson95": [
+      0.4525,
+      0.6309
+     ]
+    },
+    "wrong_rate": {
+     "k": 29,
+     "n": 116,
+     "rate": 0.25,
+     "wilson95": [
+      0.1801,
+      0.336
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 83,
+    "wrong": 18,
+    "refused": 8,
+    "failed": 2,
+    "validation_failed": 5,
+    "correct_rate": {
+     "k": 83,
+     "n": 116,
+     "rate": 0.7155,
+     "wilson95": [
+      0.6275,
+      0.7897
+     ]
+    },
+    "wrong_rate": {
+     "k": 18,
+     "n": 116,
+     "rate": 0.1552,
+     "wilson95": [
+      0.1005,
+      0.232
+     ]
+    }
+   },
+   "gained": 18,
+   "lost": 9,
+   "mcnemar_exact_p": 0.12207812070846558
+  },
+  "audited": {
+   "questions": 82,
+   "left_out": 0,
+   "bare": {
+    "correct": 48,
+    "refused": 25,
+    "failed": 3,
+    "validation_failed": 3,
+    "wrong": 3,
+    "correct_rate": {
+     "k": 48,
+     "n": 82,
+     "rate": 0.5854,
+     "wilson95": [
+      0.4773,
+      0.6858
+     ]
+    },
+    "wrong_rate": {
+     "k": 3,
+     "n": 82,
+     "rate": 0.0366,
+     "wilson95": [
+      0.0125,
+      0.1021
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 57,
+    "refused": 12,
+    "wrong": 9,
+    "failed": 1,
+    "validation_failed": 2,
+    "clarified": 1,
+    "correct_rate": {
+     "k": 57,
+     "n": 82,
+     "rate": 0.6951,
+     "wilson95": [
+      0.5886,
+      0.7842
+     ]
+    },
+    "wrong_rate": {
+     "k": 9,
+     "n": 82,
+     "rate": 0.1098,
+     "wilson95": [
+      0.0588,
+      0.1956
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 66,
+    "wrong": 10,
+    "refused": 2,
+    "failed": 1,
+    "validation_failed": 3,
+    "correct_rate": {
+     "k": 66,
+     "n": 82,
+     "rate": 0.8049,
+     "wilson95": [
+      0.7063,
+      0.8762
+     ]
+    },
+    "wrong_rate": {
+     "k": 10,
+     "n": 82,
+     "rate": 0.122,
+     "wilson95": [
+      0.0676,
+      0.2101
+     ]
+    }
+   },
+   "gained": 16,
+   "lost": 7,
+   "mcnemar_exact_p": 0.0931396484375
+  },
+  "audited bird_works_cycles": {
+   "questions": 20,
+   "left_out": 0,
+   "bare": {
+    "correct": 9,
+    "refused": 7,
+    "failed": 1,
+    "validation_failed": 1,
+    "wrong": 2,
+    "correct_rate": {
+     "k": 9,
+     "n": 20,
+     "rate": 0.45,
+     "wilson95": [
+      0.2582,
+      0.6579
+     ]
+    },
+    "wrong_rate": {
+     "k": 2,
+     "n": 20,
+     "rate": 0.1,
+     "wilson95": [
+      0.0279,
+      0.301
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 10,
+    "refused": 3,
+    "wrong": 5,
+    "failed": 1,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 10,
+     "n": 20,
+     "rate": 0.5,
+     "wilson95": [
+      0.2993,
+      0.7007
+     ]
+    },
+    "wrong_rate": {
+     "k": 5,
+     "n": 20,
+     "rate": 0.25,
+     "wilson95": [
+      0.1119,
+      0.4687
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 12,
+    "wrong": 6,
+    "refused": 1,
+    "failed": 1,
+    "correct_rate": {
+     "k": 12,
+     "n": 20,
+     "rate": 0.6,
+     "wilson95": [
+      0.3866,
+      0.7812
+     ]
+    },
+    "wrong_rate": {
+     "k": 6,
+     "n": 20,
+     "rate": 0.3,
+     "wilson95": [
+      0.1455,
+      0.519
+     ]
+    }
+   },
+   "gained": 5,
+   "lost": 4,
+   "mcnemar_exact_p": 1.0
+  },
+  "audited bird_public_review_platform": {
+   "questions": 18,
+   "left_out": 0,
+   "bare": {
+    "correct": 11,
+    "refused": 6,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 11,
+     "n": 18,
+     "rate": 0.6111,
+     "wilson95": [
+      0.3862,
+      0.7969
+     ]
+    },
+    "wrong_rate": {
+     "k": 0,
+     "n": 18,
+     "rate": 0.0,
+     "wilson95": [
+      0.0,
+      0.1759
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 9,
+    "wrong": 3,
+    "refused": 6,
+    "correct_rate": {
+     "k": 9,
+     "n": 18,
+     "rate": 0.5,
+     "wilson95": [
+      0.2903,
+      0.7097
+     ]
+    },
+    "wrong_rate": {
+     "k": 3,
+     "n": 18,
+     "rate": 0.1667,
+     "wilson95": [
+      0.0584,
+      0.3922
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 15,
+    "wrong": 2,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 15,
+     "n": 18,
+     "rate": 0.8333,
+     "wilson95": [
+      0.6078,
+      0.9416
+     ]
+    },
+    "wrong_rate": {
+     "k": 2,
+     "n": 18,
+     "rate": 0.1111,
+     "wilson95": [
+      0.031,
+      0.328
+     ]
+    }
+   },
+   "gained": 1,
+   "lost": 3,
+   "mcnemar_exact_p": 0.625
+  },
+  "audited bird_retails": {
+   "questions": 25,
+   "left_out": 0,
+   "bare": {
+    "correct": 23,
+    "failed": 1,
+    "refused": 1,
+    "correct_rate": {
+     "k": 23,
+     "n": 25,
+     "rate": 0.92,
+     "wilson95": [
+      0.7503,
+      0.9778
+     ]
+    },
+    "wrong_rate": {
+     "k": 0,
+     "n": 25,
+     "rate": 0.0,
+     "wilson95": [
+      0.0,
+      0.1332
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 24,
+    "clarified": 1,
+    "correct_rate": {
+     "k": 24,
+     "n": 25,
+     "rate": 0.96,
+     "wilson95": [
+      0.8046,
+      0.9929
+     ]
+    },
+    "wrong_rate": {
+     "k": 0,
+     "n": 25,
+     "rate": 0.0,
+     "wilson95": [
+      0.0,
+      0.1332
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 23,
+    "refused": 1,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 23,
+     "n": 25,
+     "rate": 0.92,
+     "wilson95": [
+      0.7503,
+      0.9778
+     ]
+    },
+    "wrong_rate": {
+     "k": 0,
+     "n": 25,
+     "rate": 0.0,
+     "wilson95": [
+      0.0,
+      0.1332
+     ]
+    }
+   },
+   "gained": 1,
+   "lost": 0,
+   "mcnemar_exact_p": 1.0
+  },
+  "audited bird_chicago_crime": {
+   "questions": 19,
+   "left_out": 0,
+   "bare": {
+    "refused": 11,
+    "correct": 5,
+    "wrong": 1,
+    "validation_failed": 1,
+    "failed": 1,
+    "correct_rate": {
+     "k": 5,
+     "n": 19,
+     "rate": 0.2632,
+     "wilson95": [
+      0.1181,
+      0.4879
+     ]
+    },
+    "wrong_rate": {
+     "k": 1,
+     "n": 19,
+     "rate": 0.0526,
+     "wilson95": [
+      0.0094,
+      0.2464
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 14,
+    "validation_failed": 1,
+    "refused": 3,
+    "wrong": 1,
+    "correct_rate": {
+     "k": 14,
+     "n": 19,
+     "rate": 0.7368,
+     "wilson95": [
+      0.5121,
+      0.8819
+     ]
+    },
+    "wrong_rate": {
+     "k": 1,
+     "n": 19,
+     "rate": 0.0526,
+     "wilson95": [
+      0.0094,
+      0.2464
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 16,
+    "wrong": 2,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 16,
+     "n": 19,
+     "rate": 0.8421,
+     "wilson95": [
+      0.6243,
+      0.9448
+     ]
+    },
+    "wrong_rate": {
+     "k": 2,
+     "n": 19,
+     "rate": 0.1053,
+     "wilson95": [
+      0.0294,
+      0.3139
+     ]
+    }
+   },
+   "gained": 9,
+   "lost": 0,
+   "mcnemar_exact_p": 0.00390625
+  }
+ },
+ "run2": {
+  "all": {
+   "questions": 116,
+   "left_out": 0,
+   "bare": {
+    "correct": 56,
+    "wrong": 17,
+    "refused": 36,
+    "failed": 4,
+    "validation_failed": 3,
+    "correct_rate": {
+     "k": 56,
+     "n": 116,
+     "rate": 0.4828,
+     "wilson95": [
+      0.3938,
+      0.5728
+     ]
+    },
+    "wrong_rate": {
+     "k": 17,
+     "n": 116,
+     "rate": 0.1466,
+     "wilson95": [
+      0.0936,
+      0.2222
+     ]
+    }
+   },
+   "prepared": {
+    "refused": 18,
+    "correct": 61,
+    "wrong": 28,
+    "failed": 1,
+    "validation_failed": 6,
+    "clarified": 2,
+    "correct_rate": {
+     "k": 61,
+     "n": 116,
+     "rate": 0.5259,
+     "wilson95": [
+      0.4356,
+      0.6144
+     ]
+    },
+    "wrong_rate": {
+     "k": 28,
+     "n": 116,
+     "rate": 0.2414,
+     "wilson95": [
+      0.1726,
+      0.3267
+     ]
+    }
+   },
+   "hinted": {
+    "wrong": 21,
+    "correct": 78,
+    "failed": 6,
+    "refused": 9,
+    "validation_failed": 2,
+    "correct_rate": {
+     "k": 78,
+     "n": 116,
+     "rate": 0.6724,
+     "wilson95": [
+      0.5827,
+      0.7511
+     ]
+    },
+    "wrong_rate": {
+     "k": 21,
+     "n": 116,
+     "rate": 0.181,
+     "wilson95": [
+      0.1216,
+      0.261
+     ]
+    }
+   },
+   "gained": 15,
+   "lost": 10,
+   "mcnemar_exact_p": 0.42435622215270996
+  },
+  "audited": {
+   "questions": 82,
+   "left_out": 0,
+   "bare": {
+    "correct": 48,
+    "refused": 27,
+    "wrong": 5,
+    "failed": 2,
+    "correct_rate": {
+     "k": 48,
+     "n": 82,
+     "rate": 0.5854,
+     "wilson95": [
+      0.4773,
+      0.6858
+     ]
+    },
+    "wrong_rate": {
+     "k": 5,
+     "n": 82,
+     "rate": 0.061,
+     "wilson95": [
+      0.0263,
+      0.1349
+     ]
+    }
+   },
+   "prepared": {
+    "refused": 11,
+    "correct": 55,
+    "wrong": 8,
+    "failed": 1,
+    "validation_failed": 5,
+    "clarified": 2,
+    "correct_rate": {
+     "k": 55,
+     "n": 82,
+     "rate": 0.6707,
+     "wilson95": [
+      0.5634,
+      0.7628
+     ]
+    },
+    "wrong_rate": {
+     "k": 8,
+     "n": 82,
+     "rate": 0.0976,
+     "wilson95": [
+      0.0503,
+      0.1809
+     ]
+    }
+   },
+   "hinted": {
+    "wrong": 13,
+    "correct": 62,
+    "failed": 5,
+    "refused": 1,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 62,
+     "n": 82,
+     "rate": 0.7561,
+     "wilson95": [
+      0.6531,
+      0.8362
+     ]
+    },
+    "wrong_rate": {
+     "k": 13,
+     "n": 82,
+     "rate": 0.1585,
+     "wilson95": [
+      0.0951,
+      0.2526
+     ]
+    }
+   },
+   "gained": 14,
+   "lost": 7,
+   "mcnemar_exact_p": 0.18924713134765625
+  },
+  "audited bird_works_cycles": {
+   "questions": 20,
+   "left_out": 0,
+   "bare": {
+    "correct": 9,
+    "refused": 7,
+    "wrong": 3,
+    "failed": 1,
+    "correct_rate": {
+     "k": 9,
+     "n": 20,
+     "rate": 0.45,
+     "wilson95": [
+      0.2582,
+      0.6579
+     ]
+    },
+    "wrong_rate": {
+     "k": 3,
+     "n": 20,
+     "rate": 0.15,
+     "wilson95": [
+      0.0524,
+      0.3604
+     ]
+    }
+   },
+   "prepared": {
+    "refused": 3,
+    "correct": 10,
+    "wrong": 5,
+    "failed": 1,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 10,
+     "n": 20,
+     "rate": 0.5,
+     "wilson95": [
+      0.2993,
+      0.7007
+     ]
+    },
+    "wrong_rate": {
+     "k": 5,
+     "n": 20,
+     "rate": 0.25,
+     "wilson95": [
+      0.1119,
+      0.4687
+     ]
+    }
+   },
+   "hinted": {
+    "wrong": 7,
+    "correct": 10,
+    "failed": 3,
+    "correct_rate": {
+     "k": 10,
+     "n": 20,
+     "rate": 0.5,
+     "wilson95": [
+      0.2993,
+      0.7007
+     ]
+    },
+    "wrong_rate": {
+     "k": 7,
+     "n": 20,
+     "rate": 0.35,
+     "wilson95": [
+      0.1812,
+      0.5671
+     ]
+    }
+   },
+   "gained": 5,
+   "lost": 4,
+   "mcnemar_exact_p": 1.0
+  },
+  "audited bird_public_review_platform": {
+   "questions": 18,
+   "left_out": 0,
+   "bare": {
+    "correct": 9,
+    "refused": 8,
+    "wrong": 1,
+    "correct_rate": {
+     "k": 9,
+     "n": 18,
+     "rate": 0.5,
+     "wilson95": [
+      0.2903,
+      0.7097
+     ]
+    },
+    "wrong_rate": {
+     "k": 1,
+     "n": 18,
+     "rate": 0.0556,
+     "wilson95": [
+      0.0099,
+      0.2576
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 8,
+    "wrong": 2,
+    "refused": 6,
+    "clarified": 1,
+    "validation_failed": 1,
+    "correct_rate": {
+     "k": 8,
+     "n": 18,
+     "rate": 0.4444,
+     "wilson95": [
+      0.2456,
+      0.6628
+     ]
+    },
+    "wrong_rate": {
+     "k": 2,
+     "n": 18,
+     "rate": 0.1111,
+     "wilson95": [
+      0.031,
+      0.328
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 15,
+    "wrong": 3,
+    "correct_rate": {
+     "k": 15,
+     "n": 18,
+     "rate": 0.8333,
+     "wilson95": [
+      0.6078,
+      0.9416
+     ]
+    },
+    "wrong_rate": {
+     "k": 3,
+     "n": 18,
+     "rate": 0.1667,
+     "wilson95": [
+      0.0584,
+      0.3922
+     ]
+    }
+   },
+   "gained": 1,
+   "lost": 2,
+   "mcnemar_exact_p": 1.0
+  },
+  "audited bird_retails": {
+   "questions": 25,
+   "left_out": 0,
+   "bare": {
+    "correct": 23,
+    "refused": 2,
+    "correct_rate": {
+     "k": 23,
+     "n": 25,
+     "rate": 0.92,
+     "wilson95": [
+      0.7503,
+      0.9778
+     ]
+    },
+    "wrong_rate": {
+     "k": 0,
+     "n": 25,
+     "rate": 0.0,
+     "wilson95": [
+      0.0,
+      0.1332
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 23,
+    "validation_failed": 1,
+    "refused": 1,
+    "correct_rate": {
+     "k": 23,
+     "n": 25,
+     "rate": 0.92,
+     "wilson95": [
+      0.7503,
+      0.9778
+     ]
+    },
+    "wrong_rate": {
+     "k": 0,
+     "n": 25,
+     "rate": 0.0,
+     "wilson95": [
+      0.0,
+      0.1332
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 23,
+    "refused": 1,
+    "wrong": 1,
+    "correct_rate": {
+     "k": 23,
+     "n": 25,
+     "rate": 0.92,
+     "wilson95": [
+      0.7503,
+      0.9778
+     ]
+    },
+    "wrong_rate": {
+     "k": 1,
+     "n": 25,
+     "rate": 0.04,
+     "wilson95": [
+      0.0071,
+      0.1954
+     ]
+    }
+   },
+   "gained": 1,
+   "lost": 1,
+   "mcnemar_exact_p": 1.0
+  },
+  "audited bird_chicago_crime": {
+   "questions": 19,
+   "left_out": 0,
+   "bare": {
+    "refused": 10,
+    "correct": 7,
+    "wrong": 1,
+    "failed": 1,
+    "correct_rate": {
+     "k": 7,
+     "n": 19,
+     "rate": 0.3684,
+     "wilson95": [
+      0.1915,
+      0.5896
+     ]
+    },
+    "wrong_rate": {
+     "k": 1,
+     "n": 19,
+     "rate": 0.0526,
+     "wilson95": [
+      0.0094,
+      0.2464
+     ]
+    }
+   },
+   "prepared": {
+    "correct": 14,
+    "clarified": 1,
+    "validation_failed": 2,
+    "refused": 1,
+    "wrong": 1,
+    "correct_rate": {
+     "k": 14,
+     "n": 19,
+     "rate": 0.7368,
+     "wilson95": [
+      0.5121,
+      0.8819
+     ]
+    },
+    "wrong_rate": {
+     "k": 1,
+     "n": 19,
+     "rate": 0.0526,
+     "wilson95": [
+      0.0094,
+      0.2464
+     ]
+    }
+   },
+   "hinted": {
+    "correct": 14,
+    "wrong": 2,
+    "validation_failed": 1,
+    "failed": 2,
+    "correct_rate": {
+     "k": 14,
+     "n": 19,
+     "rate": 0.7368,
+     "wilson95": [
+      0.5121,
+      0.8819
+     ]
+    },
+    "wrong_rate": {
+     "k": 2,
+     "n": 19,
+     "rate": 0.1053,
+     "wilson95": [
+      0.0294,
+      0.3139
+     ]
+    }
+   },
+   "gained": 7,
+   "lost": 0,
+   "mcnemar_exact_p": 0.015625
+  }
+ }
+}
