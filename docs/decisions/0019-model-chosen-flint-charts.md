@@ -159,7 +159,7 @@ Evidence:
      would need `frame-src` and its own script policy.
    - Boards and dashboards.
    - Charts over uploaded tables (`query_table`). ADR 0018's amendment "uploaded tables"
-     (Proposed 2026-12-24) adds rule charts there, not Flint's.
+     (Accepted 2026-12-24) adds rule charts there, not Flint's.
    - Server-rendered PNG or SVG.
    - The ECharts and Chart.js backends.
    - The hosted endpoint in staging or production.

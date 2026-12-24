@@ -361,8 +361,13 @@ def _final_answer(
         if not output_text.strip():
             raise AppStructuredOutputError("agent returned an empty answer")
         answer = AgentAnswer(answer=output_text, confidence=0.5)
+    # Models often list a table's `cite_id` as a data citation. Only an id a knowledge tool
+    # returned in this run is moved, so the check below is the same.
+    known = citations.minted(run_messages)
+    misplaced = [i for i in answer.data_citations if i in known]
+    query_ids = [i for i in answer.data_citations if i not in known]
     with telemetry.start_span(semconv.CITATIONS_VALIDATE_SPAN) as span:
-        cited, rejected = citations.validate(answer.citations, run_messages)
+        cited, rejected = citations.validate([*answer.citations, *misplaced], run_messages)
         span.set_attribute(semconv.NEURON_CITATIONS_KEPT, len(cited))
         span.set_attribute(semconv.NEURON_CITATIONS_REJECTED, rejected)
     if rejected:
@@ -373,7 +378,7 @@ def _final_answer(
         # it describes on the way: the model's own abstention drops them (RAG-08.01).
         logger.info("citations_dropped_by_abstention", dropped=len(cited))
         cited = []
-    data_cited, data_rejected = data_citations.validate(answer.data_citations, run_messages)
+    data_cited, data_rejected = data_citations.validate(query_ids, run_messages)
     if data_rejected:
         logger.warning("data_citations_rejected", rejected=data_rejected, kept=len(data_cited))
     kept = answer.model_copy(
