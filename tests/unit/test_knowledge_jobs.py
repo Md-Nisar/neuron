@@ -10,8 +10,10 @@ from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import structlog.testing
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from pydantic import SecretStr, ValidationError
@@ -33,8 +35,17 @@ async def test_defer_refuses_anything_but_ids(value: Any) -> None:
         await jobs.defer(object(), jobs.Task.INGEST_DOCUMENT, doc_id=value)  # type: ignore[arg-type]
 
 
+async def _connect() -> Any:
+    """A database in which the job's document is gone."""
+    conn = MagicMock()
+    conn.__aenter__.return_value = conn
+    conn.execute = AsyncMock(return_value=MagicMock(fetchone=AsyncMock(return_value=None)))
+    return conn
+
+
 class _Ingestor:
-    connect = blobs = embeddings = reindex = policy = None  # the purger's, unused here
+    connect = staticmethod(_connect)
+    blobs = embeddings = reindex = policy = None  # the purger's, unused here
 
     def __init__(self, error: Exception | None = None) -> None:
         self.error, self.calls, self.failed = error, [], []  # type: ignore[var-annotated]
@@ -68,6 +79,20 @@ async def test_the_ingest_task_parses_its_argument() -> None:
     await _task(ingestor)(_context(0), str(doc))
     await _task(ingestor)(_context(worker.MAX_ATTEMPTS - 1), str(doc))
     assert ingestor.calls == [(doc, False), (doc, True)]
+
+
+async def test_a_job_still_runs_when_its_company_cannot_be_looked_up() -> None:
+    async def broken() -> Any:
+        raise ConnectionError("db.internal.example")
+
+    ingestor, doc = _Ingestor(), uuid.uuid4()
+    ingestor.connect = broken  # type: ignore[method-assign]
+    with structlog.testing.capture_logs() as logs:
+        await _task(ingestor)(_context(worker.MAX_ATTEMPTS - 1), str(doc))
+    assert (ingestor.calls, ingestor.failed) == ([(doc, True)], [])
+    assert [(line["event"], line["error"]) for line in logs] == [
+        ("knowledge.job.workspace_unknown", "ConnectionError")
+    ]
 
 
 async def test_an_unexpected_error_on_the_last_attempt_fails_the_document() -> None:
@@ -198,14 +223,16 @@ class _Purges:
 
 async def test_a_purge_parses_its_argument_and_raises_the_class_only() -> None:
     purges = _Purges()
-    await worker._purge(purges.purge, "../../etc/passwd")  # ends the job; a retry cannot help
+    await worker._purge(
+        _connect, purges.purge, "../../etc/passwd"
+    )  # ends the job; a retry cannot help
     key = uuid.uuid4()
-    await worker._purge(purges.purge, str(key))
+    await worker._purge(_connect, purges.purge, str(key))
     assert purges.calls == [key]
     failing = _Purges(OSError("/blobs/ab/cd: permission denied"))
     blob_key = str(key)
     with pytest.raises(worker.PurgeError) as caught:
-        await worker._purge(failing.purge, blob_key)
+        await worker._purge(_connect, failing.purge, blob_key)
     assert (str(caught.value), caught.value.__cause__) == ("OSError", None)
 
 

@@ -39,6 +39,7 @@ from neuron_agent.knowledge.providers import (
     provider_for,
 )
 from neuron_agent.observability.audit import audit
+from neuron_agent.observability.logging import across_workspaces
 from neuron_agent.persistence.migrations import KnowledgeProfile
 
 log = structlog.get_logger(__name__)
@@ -123,7 +124,8 @@ class Reindexer:
                 if not await self._embed(conn, kb_id, doc_id, profile["profile_id"], model):
                     return done  # cancelled or swapped meanwhile
                 done += 1
-        await self.swap()
+        with across_workspaces():
+            await self.swap()
         return done
 
     def _model(self, profile: dict[str, Any]) -> EmbeddingProvider:
@@ -274,15 +276,16 @@ class Reindexer:
             row = await cursor.fetchone()
         if row is None:
             return
-        log.warning("knowledge.reindex.failed", profile_id=row["profile_id"], error_code=code)
-        audit(
-            "knowledge_reindex_failed",
-            outcome="error",
-            action="knowledge:reindex",
-            resource_type="knowledge_index_profile",
-            resource_id=str(row["profile_id"]),
-            reason=code,
-        )
+        with across_workspaces():
+            log.warning("knowledge.reindex.failed", profile_id=row["profile_id"], error_code=code)
+            audit(
+                "knowledge_reindex_failed",
+                outcome="error",
+                action="knowledge:reindex",
+                resource_type="knowledge_index_profile",
+                resource_id=str(row["profile_id"]),
+                reason=code,
+            )
 
 
 async def _building(conn: psycopg.AsyncConnection[dict[str, Any]]) -> dict[str, Any] | None:

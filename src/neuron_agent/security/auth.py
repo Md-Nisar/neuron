@@ -46,6 +46,7 @@ from neuron_agent.errors.base import (
 )
 from neuron_agent.observability import metrics
 from neuron_agent.observability.audit import audit
+from neuron_agent.observability.logging import bind_workspace
 from neuron_agent.security.authorization import (
     DEV_PERMISSIONS,
 )
@@ -626,6 +627,7 @@ async def _enter_workspace(
                 membership.member_key,
                 member_key(principal, workspace_id, identity_key.get_secret_value()),
             ):
+                bind_workspace(workspace_id)
                 return replace(principal, workspace=membership)
     audit(
         "authorization_denied",

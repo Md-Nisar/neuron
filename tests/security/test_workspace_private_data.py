@@ -13,6 +13,8 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+import structlog
+import structlog.testing
 from langchain_core.messages import AIMessage, ToolMessage
 from tests.conftest import (
     ACME,
@@ -27,6 +29,7 @@ from tests.conftest import (
 from tests.security.test_mcp_abuse import _call, _model
 from tests.security.test_multi_user_isolation import _route_requests
 
+from neuron_agent.observability.audit import recording
 from neuron_agent.security.auth import member_key, principal_owner_key
 
 KEY = "h" * 32
@@ -230,3 +233,39 @@ def test_a_memory_tool_refuses_once_the_member_is_removed_mid_run(
     [refused] = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
     assert refused.content == "Error: notes are not available."
     assert [m.text for m in asyncio.run(memory.list(_key(ACME)))] == [_MARKER]
+
+
+def test_logs_and_audit_events_name_only_the_verified_workspace(
+    jwt_api: JwtApi, make_token: Callable[..., str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = enable_workspaces(monkeypatch, jwt_api.settings)
+    token = make_token("alice", scopes="agent:invoke threads:read")  # none to delete with
+    requests = (
+        ("POST", "/v1/agent/invoke", {"message": "hi"}, 200),
+        ("POST", "/v1/agent/stream", {"message": "hi"}, 200),
+        ("DELETE", f"/v1/threads/{uuid.uuid4()}", None, 403),
+    )
+
+    def logged(place: uuid.UUID | None, status: int | None = None) -> set[Any]:
+        """Each log line, and each event as the audit table gets it, with its company."""
+        events: list[Any] = []
+        merge = [structlog.contextvars.merge_contextvars]
+        with structlog.testing.capture_logs(processors=merge) as logs, recording(events.append):
+            for method, path, body, expected in requests:
+                response = jwt_api.client.request(
+                    method, path, json=body, headers=_in(place, token)
+                )
+                assert response.status_code == (status or expected)
+        return {(line["event"], line.get("workspace_id")) for line in logs} | {
+            (f"audit table: {event['event']}", event["workspace_id"]) for event in events
+        }
+
+    for place in (ACME, None, GLOBEX, None):
+        lines = logged(place)
+        assert {event for event, _ in lines} >= {
+            "agent_request_completed",
+            "audit table: authorization_denied",
+        }
+        assert {company for _, company in lines} == {str(place) if place else None}
+    fake.rows.clear()  # now it is only asked for, never verified
+    assert {company for _, company in logged(ACME, 404)} == {None}
