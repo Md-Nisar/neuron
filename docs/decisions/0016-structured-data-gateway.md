@@ -45,8 +45,7 @@ first two conditions still wait for a hosted deployment, so the gateway is not r
 
 No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
 
-Amended (2026-12-23, under the owner's instruction to build it; owner to confirm the details;
-DG-01.19): one failing source no longer affects the others, and a data role that may write is
+Amended (2026-12-23, details confirmed by the owner on 2026-12-24; DG-01.19): one failing source no longer affects the others, and a data role that may write is
 refused. See "Amendment: PostgreSQL sources stand alone" below.
 
 Amendment accepted (2026-12-21, owner approval): rows and charts on data citations,
@@ -662,8 +661,8 @@ built on 2026-12-21.
 ### Amendment: PostgreSQL sources stand alone (2026-12-23, DG-01.19)
 
 **Status.** Built under the owner's instruction of 2026-12-23, which limits data sources to
-PostgreSQL (decision 10 is unchanged) and leaves the details to the implementation. Owner to
-confirm the details.
+PostgreSQL (decision 10 is unchanged) and leaves the details to the implementation. The owner
+confirmed the details on 2026-12-24.
 
 - *Isolation.* A login without a password no longer stops the start, and a database that is down
   no longer makes the gateway not ready. That source runs nothing; the others answer. Readiness
