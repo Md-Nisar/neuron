@@ -1,13 +1,12 @@
-import { ChevronRight, Database, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Database, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import type { DataCitation } from "@/lib/stream";
 
+import { CitedResult } from "./CitedResult";
 import { displaySafe } from "./displaySafe";
-import { ResultTable } from "./ResultTable";
-import { ResultView } from "./ResultView";
-import { chooseChart } from "./chartRule";
+import { Toggle } from "./Toggle";
 
 /**
  * How each number of an answer was made (DG-02.05): one card per data citation the server
@@ -48,12 +47,9 @@ function DataCard({
   count,
 }: Readonly<{ citation: DataCitation; position: number; count: number }>) {
   const [open, setOpen] = useState(false);
-  const [rowsOpen, setRowsOpen] = useState(false);
   const certified = citation.trust === "certified";
   const names = citation.terms.map((term) => displaySafe(term.name));
   const rows = `${String(citation.row_count)} ${citation.row_count === 1 ? "row" : "rows"}`;
-  const charted =
-    citation.result !== null && (citation.chart !== null || chooseChart(citation.result) !== null);
   // Cards of one trust level would share a name; their position tells them apart.
   const name = certified ? "Certified data" : "Exploratory data";
   const label = count > 1 ? `${name}, ${String(position)} of ${String(count)}` : name;
@@ -74,19 +70,7 @@ function DataCard({
         <dt>Result</dt>
         <dd>{citation.truncated ? `${rows}, truncated` : rows}</dd>
       </dl>
-      {citation.result && charted && <ResultView result={citation.result} chart={citation.chart} />}
-      {citation.result && citation.result.rows.length > 0 && !charted && (
-        <>
-          <Toggle
-            open={rowsOpen}
-            label="Rows"
-            onToggle={() => {
-              setRowsOpen(!rowsOpen);
-            }}
-          />
-          {rowsOpen && <ResultTable result={citation.result} label="Rows of this result" />}
-        </>
-      )}
+      {citation.result && <CitedResult result={citation.result} chart={citation.chart} />}
       <Toggle
         open={open}
         label="SQL"
@@ -100,23 +84,5 @@ function DataCard({
         </pre>
       )}
     </section>
-  );
-}
-
-function Toggle({
-  open,
-  label,
-  onToggle,
-}: Readonly<{ open: boolean; label: string; onToggle: () => void }>) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      className="flex cursor-pointer items-center gap-1 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      onClick={onToggle}
-    >
-      <ChevronRight aria-hidden="true" className={open ? "size-3.5 rotate-90" : "size-3.5"} />
-      {label}
-    </button>
   );
 }

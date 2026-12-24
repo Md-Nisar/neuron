@@ -233,6 +233,10 @@ carries).
      open in a browser keeps what it shows until it is loaded again.
    - *Rejected.* Never checking again (the first draft): a user could see up to 50 rows after
      losing access. Storing only the query and running it again: a new route and a query per view.
+   - *Accepted.* The rows are a query's result, and the model writes the query. It can put its own
+     words or numbers in one (`SELECT 'North', 999`), so a hidden instruction in a file could
+     produce a false table. The card therefore says "Calculated from" the file, and does not claim
+     to show the file's own rows. Showing the SQL would let a user check (decision 6).
 4. **Charts by decision 3's rules only, with the same renderer and table.** The model does not
    choose charts for uploads: `make_chart` still takes only a gateway `query_id`.
 5. **A chart's text is checked for the system prompt too.** The model writes a `make_chart`

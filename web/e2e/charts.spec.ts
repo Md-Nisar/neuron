@@ -121,7 +121,7 @@ const frame = (event: string, data: unknown) =>
   `event: ${event}\r\ndata: ${JSON.stringify(data)}\r\n\r\n`;
 
 /** Serve the app with the deployed headers, and a data answer with two chartable results. */
-async function setUp(page: Page): Promise<string[]> {
+async function setUp(page: Page, cited: Record<string, unknown> = {}): Promise<string[]> {
   const blocked: string[] = [];
   page.on("console", (message) => {
     if (/Content Security Policy|Refused to/i.test(message.text())) blocked.push(message.text());
@@ -140,6 +140,7 @@ async function setUp(page: Page): Promise<string[]> {
     data_citations: [BARS, LINES, FLINT],
     numbers_checked: 0,
     numbers_unmatched: 0,
+    ...cited,
   };
   const body = [frame("run_started", IDS), frame("final", final), frame("done", {})].join("");
   await page.route(`${API}/v1/agent/stream`, (route) =>
@@ -194,6 +195,81 @@ test("a data answer is charted under the deployed CSP", { tag: ["@data"] }, asyn
   expect(await page.title()).not.toBe("ran");
   expect(await violations(page)).toEqual([]);
   expect(blocked).toEqual([]);
+});
+
+/** A cited uploaded table (ADR 0018 amendment "uploaded tables"): its names and cells are the
+ * file's text. */
+function uploaded(table: string, result: Record<string, unknown>): Record<string, unknown> {
+  return {
+    cite_id: "6c1d8e3f2a5b",
+    doc_id: "3f6b1e9a-2c4d-4e8f-a1b2-c3d4e5f6a7b8",
+    chunk_id: null,
+    title: MARKUP,
+    headings: [],
+    page_start: null,
+    page_end: null,
+    source_url: null,
+    fetched_at: null,
+    table,
+    result,
+  };
+}
+
+test.describe("west of UTC", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test(
+    "an uploaded table is charted under the deployed CSP",
+    { tag: ["@knowledge"] },
+    async ({ page }) => {
+      const days = {
+        columns: [
+          { name: "day", type: "date", masked: false },
+          { name: "units", type: "number", masked: false },
+        ],
+        rows: [
+          ["2026-01-01", 4],
+          ["2026-02-01", 9],
+          ["2026-03-01", 6],
+        ],
+        truncated: false,
+      };
+      const blocked = await setUp(page, {
+        citations: [uploaded(MARKUP, BARS["result"] as typeof days), uploaded("Daily", days)],
+        data_citations: null,
+        numbers_checked: null,
+        numbers_unmatched: null,
+      });
+      await page.goto("/");
+      await page.getByRole("button", { name: /sign in/i }).click();
+      await page.locator("#username").fill(`table${Date.now().toString(36)}`);
+      await page.locator("#login").click();
+      await page.getByRole("textbox").fill("Headcount by department, and units by day?");
+      await page.getByRole("button", { name: "Send" }).click();
+
+      const bar = page.getByRole("img", { name: /^Bar chart of headcount by/ });
+      const line = page.getByRole("img", { name: "Line chart of units by day, 3 rows" });
+      await expect(bar.locator("g.mark-rect path")).toHaveCount(LABELS.length);
+      // Each day is labelled as itself, not as the evening before.
+      for (const label of ["2026", "February", "March"]) {
+        await expect(line.locator("text", { hasText: new RegExp(`^${label}$`) })).toHaveCount(1);
+      }
+      await line.locator("g.mark-symbol path").first().hover();
+      await expect(page.locator('[title*="day: Jan 01, 2026"]')).toHaveCount(1);
+
+      const card = page.getByRole("region", { name: "Table for source 1" });
+      await expect(card).toContainText(MARKUP); // the file's title and sheet, as text
+      await card.getByRole("button", { name: "Table" }).click();
+      await expect(card.getByRole("cell", { name: "javascript:alert(1)" })).toBeVisible();
+      await expect(card.getByRole("cell", { name: "[U+202E]txt.exe" })).toBeVisible();
+
+      await expect(page.locator('img[src="x"]')).toHaveCount(0);
+      await expect(page.locator("a[href^='javascript:']")).toHaveCount(0);
+      expect(await page.title()).not.toBe("ran");
+      expect(await violations(page)).toEqual([]);
+      expect(blocked).toEqual([]);
+    },
+  );
 });
 
 test(
