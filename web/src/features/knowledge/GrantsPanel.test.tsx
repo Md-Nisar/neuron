@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -11,13 +11,17 @@ import type { Grant } from "./parse";
 const KB = "0b6f1c1e-6c8e-4c36-9d2b-6a1f2f3e4d5c";
 
 /** A fetch that answers `GET` with `grants` and a `PUT` with `reply` or else what it was sent. */
-function setup(grants: Grant[], reply?: { status: number; body: unknown }) {
+function setup(
+  grants: Grant[],
+  reply?: { status: number; body: unknown },
+  { company, workspace }: { company?: string; workspace?: string } = {},
+) {
   const fetch = vi.fn<typeof globalThis.fetch>((_, init) =>
     Promise.resolve(
       init?.method === "PUT"
         ? ((reply && jsonResponse(reply.status, reply.body)) ??
             jsonResponse(200, JSON.parse(init.body as string)))
-        : jsonResponse(200, { grants }),
+        : jsonResponse(200, { grants, ...(workspace === undefined ? {} : { workspace }) }),
     ),
   );
   const user = userEvent.setup();
@@ -28,6 +32,7 @@ function setup(grants: Grant[], reply?: { status: number; body: unknown }) {
         getAccessToken: () => "t",
         onSessionEnded: vi.fn(),
         fetch,
+        company,
       }}
       base={{
         kb_id: KB,
@@ -44,7 +49,11 @@ function setup(grants: Grant[], reply?: { status: number; body: unknown }) {
     fetch.mock.calls
       .filter(([, init]) => init?.method === "PUT")
       .map(([, init]) => (JSON.parse(init?.body as string) as { grants: Grant[] }).grants);
-  return { fetch, user, view, sent };
+  const bodies = () =>
+    fetch.mock.calls
+      .filter(([, init]) => init?.method === "PUT")
+      .map(([, init]) => JSON.parse(init?.body as string) as unknown);
+  return { fetch, user, view, sent, bodies };
 }
 
 describe("sharing a knowledge base", () => {
@@ -128,5 +137,44 @@ describe("sharing a knowledge base", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
     expect(screen.getByLabelText("Role")).toHaveValue("finance");
     expect(screen.getByRole("combobox", { name: "Access for legal" })).toBeInTheDocument();
+  });
+
+  it("offers sharing with everyone only in a company", async () => {
+    setup([]);
+    await screen.findByLabelText("Role");
+    expect(screen.queryByRole("combobox", { name: /Everyone in/ })).toBeNull();
+  });
+
+  it("shares with everyone in the company, and stops, keeping the roles", async () => {
+    const finance: Grant = { role: "finance", access: "read" };
+    const { user, view, bodies } = setup([finance], undefined, { company: "Acme" });
+    const everyone = await screen.findByRole("combobox", { name: "Everyone in Acme" });
+    expect(everyone).toHaveValue("none");
+    expect(within(everyone).queryByRole("option", { name: "Manage" })).toBeNull();
+
+    await user.selectOptions(everyone, "write");
+    expect(
+      await screen.findByText(/The company's owners and admins can also manage/),
+    ).toBeInTheDocument();
+    expect(everyone).toHaveValue("write");
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    await user.selectOptions(everyone, "No access");
+    await waitFor(() => {
+      expect(bodies()).toEqual([
+        { grants: [finance], workspace: "write" },
+        { grants: [finance], workspace: null },
+      ]);
+    });
+  });
+
+  it("does not touch it when a role changes", async () => {
+    const { user, bodies } = setup([], undefined, { company: "Acme", workspace: "read" });
+    expect(await screen.findByRole("combobox", { name: "Everyone in Acme" })).toHaveValue("read");
+    expect(screen.queryByText(/Only you can use it/)).toBeNull();
+    await user.type(screen.getByLabelText("Role"), "finance");
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => {
+      expect(bodies()).toEqual([{ grants: [{ role: "finance", access: "read" }] }]);
+    });
   });
 });

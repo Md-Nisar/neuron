@@ -15,6 +15,8 @@ export interface DataDeps {
   /** The token is missing or the API refused it (401): the user must sign in again. */
   onSessionEnded: () => void;
   fetch?: typeof fetch | undefined;
+  /** The name of the company these calls work in; undefined in the personal workspace. */
+  company?: string | undefined;
 }
 
 /** Run an API call with the current token; a missing or refused token ends the session. */

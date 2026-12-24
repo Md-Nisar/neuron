@@ -59,6 +59,15 @@ export interface Grant {
   access: GrantAccess;
 }
 
+/** What everyone in a base's company may do with it (ADR 0023). */
+export type WorkspaceAccess = "read" | "write";
+
+export interface Sharing {
+  grants: Grant[];
+  /** Null when it is not shared with everyone. */
+  workspace: WorkspaceAccess | null;
+}
+
 export interface KnowledgeDocument {
   doc_id: string;
   kb_id: string;
@@ -101,6 +110,7 @@ const CODE = /^[a-z0-9_]{1,64}$/;
 const PROCESSING: readonly Processing[] = ["hosted", "self_hosted"];
 const ACCESS: readonly BaseAccess[] = ["owner", "admin", "write", "read"];
 const GRANT_ACCESS: readonly GrantAccess[] = ["read", "write", "admin"];
+const WORKSPACE_ACCESS: readonly WorkspaceAccess[] = ["read", "write"];
 const STATUSES: readonly DocumentStatus[] = ["queued", "parsing", "embedding", "ready", "failed"];
 
 function id(source: Record<string, unknown>, key: string): string {
@@ -200,9 +210,15 @@ export function parsePassage(body: unknown): Passage {
   };
 }
 
-export function parseGrants(body: unknown): Grant[] {
-  return list(record(body), "grants").map((item) => {
-    const grant = record(item);
-    return { role: str(grant, "role"), access: oneOf(grant, "access", GRANT_ACCESS) };
-  });
+export function parseGrants(body: unknown): Sharing {
+  const sharing = record(body);
+  return {
+    grants: list(sharing, "grants").map((item) => {
+      const grant = record(item);
+      return { role: str(grant, "role"), access: oneOf(grant, "access", GRANT_ACCESS) };
+    }),
+    // Older servers do not send it.
+    workspace:
+      (sharing.workspace ?? null) === null ? null : oneOf(sharing, "workspace", WORKSPACE_ACCESS),
+  };
 }

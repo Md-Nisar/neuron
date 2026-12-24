@@ -191,6 +191,7 @@ Files are uploaded by drop or picker, one request each with its own `Idempotency
 is fetched again every 2 seconds while any document is still queued or being processed.
 A web page is added by its `https` address (`POST .../web-pages`, with its own `Idempotency-Key`);
 the server's worker fetches it, and it shows no size until then. A refused address stays in the field.
+The Sharing tab shares a base with token roles and, in a company, with everyone there (read, or read and edit).
 A failed document's `error_code` and an upload refusal's code (quotas included) map to fixed
 wording in `messages.ts`; an unknown code gets a general message.
 

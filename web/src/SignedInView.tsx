@@ -218,6 +218,7 @@ function WorkspaceView({
     };
   }, [drawer]);
 
+  const company = workspace?.name;
   // Stable while a reply streams, so the memoized conversation list and messages do not render
   // again for every token.
   const dataDeps = useMemo(
@@ -226,8 +227,9 @@ function WorkspaceView({
       getAccessToken: auth.getAccessToken,
       onSessionEnded: auth.sessionEnded,
       fetch,
+      company,
     }),
-    [apiUrl, auth.getAccessToken, auth.sessionEnded, fetch],
+    [apiUrl, auth.getAccessToken, auth.sessionEnded, fetch, company],
   );
   const latestChat = useRef(chat);
   useLayoutEffect(() => {
