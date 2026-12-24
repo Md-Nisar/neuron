@@ -649,7 +649,7 @@ spaces or stopping search.
   - Running Python or pandas: that is code execution, which ADR 0003 forbids.
   - Running the model's SQL on Postgres: it would reach the database under a real role.
   - Answering from chunks only: the failure this amendment fixes.
-- **Amended (Proposed 2026-12-24)** by [ADR 0018](0018-charts-in-data-answers.md), "uploaded
+- **Amended (Accepted 2026-12-24)** by [ADR 0018](0018-charts-in-data-answers.md), "uploaded
   tables": a `query_table` citation also carries the rows returned, for a table and a chart.
 
 ## Consequences

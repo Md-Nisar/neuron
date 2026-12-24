@@ -4,7 +4,11 @@
 
 Line charts of up to 12 dates have their date labels again: the web app's CSP-safe evaluator read each tick's time as a year, so none was drawn. A chart's days are also no longer shown a day early west of UTC.
 
-An answer calculated from an uploaded spreadsheet or CSV now shows the rows it used, with a line or bar chart when they fit one (ADR 0018 amendment "uploaded tables", proposed). A `query_table` citation has a new optional `result`: at most 50 rows, copied from the tool's reply. The rows are stored with the answer. They are left out, in the answer, history and the data export, once the caller can no longer read the document (deleted, no longer shared, or no `knowledge:read` scope).
+An answer calculated from an uploaded spreadsheet or CSV now shows the rows it used, with a line or bar chart when they fit one (ADR 0018 amendment "uploaded tables"). A `query_table` citation has a new optional `result`: at most 50 rows, copied from the tool's reply. The rows are stored with the answer. They are left out, in the answer, history and the data export, once the caller can no longer read the document (deleted, no longer shared, or no `knowledge:read` scope).
+
+A knowledge citation the model lists under `data_citations` is now kept as a citation. In a manual run with a small NVIDIA model most table answers did this, so they lost their source and rows.
+
+The local stack's web image now includes `web/public/`, so the chart stylesheet (`/flint-chart.css`) is served.
 
 Security: a chart the model makes (`make_chart`, off by default) is dropped when its title or labels quote the system prompt.
 
