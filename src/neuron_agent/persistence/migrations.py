@@ -904,6 +904,46 @@ CREATE POLICY workspace_scope ON knowledge.bases
         sql="ALTER TABLE knowledge.embeddings ALTER COLUMN embedding SET STORAGE PLAIN",
         feature="knowledge",
     ),
+    Migration(
+        version=43,
+        name="workspace_last_owner",
+        # A company always keeps an owner (ADR 0023 decision 6; WS-03.01), whoever makes the
+        # change. The company's row is updated first, so two owners stepping down at once cannot
+        # both pass: the second waits, or fails to serialize above READ COMMITTED (a lock alone
+        # would not make it fail). The app role may not update that row, hence SECURITY DEFINER.
+        # A company being deleted loses everyone, so it is exempt.
+        sql="""
+DO $do$
+BEGIN
+    EXECUTE format($f$
+CREATE OR REPLACE FUNCTION %1$I.neuron_workspace_keeps_owner() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $body$
+DECLARE
+    state text;
+BEGIN
+    UPDATE %1$I.neuron_workspaces w SET updated_at = now()
+    WHERE w.workspace_id = OLD.workspace_id RETURNING w.status INTO state;
+    IF state <> 'deleting' AND NOT EXISTS (
+        SELECT 1 FROM %1$I.neuron_workspace_members m
+        WHERE m.workspace_id = OLD.workspace_id AND m.role = 'owner' AND m.removed_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'a company must keep an owner'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'neuron_workspace_last_owner';
+    END IF;
+    RETURN NULL;
+END
+$body$
+$f$, current_schema());
+    EXECUTE format(
+        'REVOKE ALL ON FUNCTION %I.neuron_workspace_keeps_owner() FROM PUBLIC', current_schema());
+END
+$do$;
+CREATE TRIGGER neuron_workspace_last_owner
+    AFTER DELETE OR UPDATE ON neuron_workspace_members
+    FOR EACH ROW WHEN (OLD.role = 'owner' AND OLD.removed_at IS NULL)
+    EXECUTE FUNCTION neuron_workspace_keeps_owner()
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"

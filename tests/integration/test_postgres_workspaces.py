@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -20,6 +21,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
 
 _WORKSPACE = uuid.uuid4()
 _OTHER = uuid.uuid4()
+_THIRD = uuid.uuid4()
 _MEMBER: dict[str, Any] = {
     "workspace_id": _WORKSPACE,
     "owner_key": "a" * 64,
@@ -32,7 +34,7 @@ _MEMBER: dict[str, Any] = {
 @pytest.fixture
 async def conn(database: str) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
     async with await psycopg.AsyncConnection.connect(database, autocommit=True) as connection:
-        for workspace, name in ((_WORKSPACE, "Acme"), (_OTHER, "Globex")):
+        for workspace, name in ((_WORKSPACE, "Acme"), (_OTHER, "Globex"), (_THIRD, "Initech")):
             await connection.execute(
                 "INSERT INTO neuron_workspaces (workspace_id, name) VALUES (%s, %s)",
                 (workspace, name),
@@ -97,6 +99,67 @@ async def test_a_company_cannot_be_deleted_while_it_has_members(
     await conn.execute("UPDATE neuron_workspace_members SET removed_at = now()")
     with pytest.raises(errors.ForeignKeyViolation):
         await conn.execute("DELETE FROM neuron_workspaces")
+
+
+_LAST_OWNER = "neuron_workspace_last_owner"
+_LEAVE = "UPDATE neuron_workspace_members SET removed_at = now() WHERE owner_key = %s"
+_DEMOTE = "UPDATE neuron_workspace_members SET role = 'admin' WHERE owner_key = %s"
+_DELETE = "DELETE FROM neuron_workspace_members WHERE owner_key = %s"
+_MOVE = f"UPDATE neuron_workspace_members SET workspace_id = '{_THIRD}' WHERE owner_key = %s"  # noqa: S608
+
+
+async def _two_owners(conn: psycopg.AsyncConnection[Any]) -> None:
+    await _add_member(conn, role="owner")
+    await _add_member(conn, role="owner", owner_key="c" * 64, member_key="d" * 64)
+
+
+@pytest.mark.parametrize("change", [_LEAVE, _DEMOTE, _DELETE, _MOVE])
+async def test_a_company_keeps_its_last_owner(
+    conn: psycopg.AsyncConnection[Any], change: str
+) -> None:
+    await _two_owners(conn)
+    # An owner of another company, a plain member and a removed owner do not count.
+    await _add_member(
+        conn, workspace_id=_OTHER, role="owner", owner_key="6" * 64, member_key="1" * 64
+    )
+    await _add_member(conn, owner_key="2" * 64, member_key="3" * 64)
+    await conn.execute(change, ("c" * 64,))
+    with pytest.raises(errors.CheckViolation) as refused:
+        await conn.execute(change, ("a" * 64,))
+    assert refused.value.diag.constraint_name == _LAST_OWNER
+    # Nobody else is held back, and handing over in one step works.
+    await conn.execute(change, ("2" * 64,))
+    await _add_member(conn, role="owner", owner_key="4" * 64, member_key="5" * 64)
+    await conn.execute(_DEMOTE + " AND workspace_id = %s", ("a" * 64, _WORKSPACE))
+
+
+async def test_a_company_being_deleted_may_lose_its_last_owner(
+    conn: psycopg.AsyncConnection[Any],
+) -> None:
+    await _add_member(conn, role="owner")
+    await conn.execute("UPDATE neuron_workspaces SET status = 'deleting'")
+    await conn.execute(_DELETE, ("a" * 64,))
+
+
+@pytest.mark.parametrize("level", list(psycopg.IsolationLevel)[1:])  # not READ UNCOMMITTED
+async def test_two_owners_stepping_down_at_once_cannot_both_do_so(
+    conn: psycopg.AsyncConnection[Any], database: str, level: psycopg.IsolationLevel
+) -> None:
+    await _two_owners(conn)
+    async with await psycopg.AsyncConnection.connect(database, autocommit=True) as other:
+        await other.set_isolation_level(level)
+
+        async def demote() -> None:
+            async with other.transaction():  # a level applies only inside one
+                await other.execute(_DEMOTE, ("c" * 64,))
+
+        async with conn.transaction():
+            await conn.execute(_LEAVE, ("a" * 64,))
+            second = asyncio.create_task(demote())
+            await asyncio.sleep(0.3)
+            assert not second.done()  # it waits for the first to finish
+        with pytest.raises((errors.CheckViolation, errors.SerializationFailure)):
+            await second
 
 
 async def test_membership_is_read_afresh_and_only_for_active_members(
