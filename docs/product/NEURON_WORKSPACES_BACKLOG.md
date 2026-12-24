@@ -82,6 +82,7 @@ First useful release: E00 to E04.
 - `bases.workspace_id` is filtered in every query and repeated by RLS; with nothing set, no company base is visible.
 - **A role grant matches only inside the base's own workspace**: two companies' `finance` roles share nothing.
 - Until the first company exists, sharing by role works as before.
+- In a company, `/v1/me` erase keeps bases shared with others and uploads to them (ADR 0023 decision 10).
 - Setup and startup refuse `bases` without RLS or with any other policy.
 - Cleanup, purge, re-index and blob checks are each tested with company bases present and lose nothing.
 - Search quality and speed are unchanged on the existing retrieval evaluation.
