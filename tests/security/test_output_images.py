@@ -47,6 +47,12 @@ IMAGES = [
     f"<div>\n```\n<img src='{URL}'>",
     f"```\r```\r![a]({URL})",
     f"$$\n```\n$$\n![a]({URL})",
+    # Not code to every renderer: Python-Markdown reads an unclosed fence as plain text.
+    f"```\n![a]({URL})",
+    f"```\n![a]({URL})\n````\n",
+    f"```\n![a]({URL})\n  ```\n",
+    f"~~~\n![a]({URL})\n~~~",
+    f"```py title=x\n![a]({URL})\n```",
     f"\ufeff```\n```\n![a]({URL})",
     f"`![a]({URL})",
     f"<b![a]({URL})",
@@ -75,7 +81,7 @@ def test_no_image_survives_however_the_text_is_cut(text: str) -> None:
         "19 * 3 is 57. Wow! [1] a < b, List<String>, 1<2.",
         "See [the docs](https://example.com) or <me@example.com>.",
         "```rust\nlet v = vec![1];\n```\nDone.",
-        "Use:\n\n~~~html\n<img src='a.png'>\n![alt](a.png)\n~~~",
+        "Use:\n\n```html\n<img src='a.png'>\n![alt](a.png)\n```",
         "ends with <",
         "ends with <im",
     ],
@@ -87,6 +93,13 @@ def test_ordinary_text_and_fenced_code_are_unchanged(text: str) -> None:
 def test_images_around_a_code_block_are_still_blocked() -> None:
     text = "![a](u)\n```\n![b](u)\n```\n![c](u)"
     assert block_images(text) == "!\\[a](u)\n```\n![b](u)\n```\n!\\[c](u)"
+
+
+def test_a_stream_holds_back_risky_code_until_its_block_closes() -> None:
+    blocker = ImageBlocker()
+    assert blocker.feed("```rust\nlet a = 1;\nlet v = vec!") == "```rust\nlet a = 1;\nlet v = vec!"
+    assert blocker.feed("[1];\n``") == ""
+    assert blocker.feed("`\nDone") == "[1];\n```\nDone"
 
 
 def test_a_stream_holds_back_only_an_unfinished_tag() -> None:
