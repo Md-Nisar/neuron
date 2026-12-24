@@ -9,6 +9,12 @@ from typing import Any
 import psycopg
 import pytest
 from psycopg import errors
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
+
+from neuron_agent.errors.base import PersistenceError
+from neuron_agent.persistence.workspaces import PostgresWorkspaces
+from neuron_agent.security.workspaces import WorkspaceMembership
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
 
@@ -91,3 +97,33 @@ async def test_a_company_cannot_be_deleted_while_it_has_members(
     await conn.execute("UPDATE neuron_workspace_members SET removed_at = now()")
     with pytest.raises(errors.ForeignKeyViolation):
         await conn.execute("DELETE FROM neuron_workspaces")
+
+
+async def test_membership_is_read_afresh_and_only_for_active_members(
+    conn: psycopg.AsyncConnection[Any], database: str
+) -> None:
+    await _add_member(conn, role="admin")
+    owner = _MEMBER["owner_key"]
+    async with AsyncConnectionPool(
+        database, min_size=1, open=False, kwargs={"autocommit": True, "row_factory": dict_row}
+    ) as pool:
+        store = PostgresWorkspaces(lambda: pool)
+        found = WorkspaceMembership(_WORKSPACE, "admin", _MEMBER["member_key"])
+        assert await store.membership(_WORKSPACE, owner) == found
+        assert await store.membership(_OTHER, owner) is None
+        assert await store.membership(uuid.uuid4(), owner) is None
+        assert await store.membership(_WORKSPACE, "d" * 64) is None
+        for status in ("suspended", "deleting"):
+            await conn.execute("UPDATE neuron_workspaces SET status = %s", (status,))
+            assert await store.membership(_WORKSPACE, owner) is None
+        await conn.execute("UPDATE neuron_workspaces SET status = 'active'")
+        assert await store.membership(_WORKSPACE, owner) == found
+        await conn.execute("UPDATE neuron_workspace_members SET removed_at = now()")
+        assert await store.membership(_WORKSPACE, owner) is None
+
+        await conn.execute("DROP TABLE neuron_workspace_members")
+        with pytest.raises(PersistenceError):
+            await store.membership(_WORKSPACE, owner)
+    without_pool = PostgresWorkspaces(lambda: None)
+    with pytest.raises(PersistenceError):
+        await without_pool.membership(_WORKSPACE, owner)

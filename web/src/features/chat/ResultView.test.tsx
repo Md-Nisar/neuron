@@ -105,7 +105,9 @@ describe("the model's chart (ADR 0019 decision 5)", () => {
     expect(
       await screen.findByRole("img", { name: "Bar chart of headcount by department, 2 rows" }),
     ).toBeVisible();
-    expect(drawChart).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(drawChart).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("falls back to the table when there is no rule chart either", async () => {
