@@ -2,6 +2,7 @@ import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 
 import type { Workspace } from "./api";
+import { CompanyExportSection } from "./CompanyExportSection";
 import { DeleteSection } from "./DeleteSection";
 import { InvitationsSection } from "./InvitationsSection";
 import { LeaveSection } from "./LeaveSection";
@@ -34,6 +35,7 @@ export function MembersScreen({
           <UsageSection deps={deps} />
         </>
       )}
+      {workspace.role === "owner" && <CompanyExportSection deps={deps} />}
       <LeaveSection deps={deps} onLeft={onLeft} />
       {workspace.role === "owner" && (
         <DeleteSection deps={deps} workspace={workspace} onDeleted={onLeft} />

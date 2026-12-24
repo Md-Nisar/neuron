@@ -288,6 +288,7 @@ describe("switching workspace", () => {
     await user.click(await screen.findByRole("button", { name: "People" }));
     expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete this company" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download company data" })).toBeNull();
   });
 
   it("joins with a link only after the person confirms, then goes there", async () => {
