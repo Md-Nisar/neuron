@@ -118,6 +118,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
     "grounded": null
   }
   ```
+  - `answer` is untrusted model text and may contain Markdown. If your client renders it, do not load images: an attacker can get the model to put the chat's text into an image address, and loading the image sends it to them. Neuron's web app never loads them.
 - **Paused for Approval Response (`200 OK`, `ApprovalRequiredResponse`):**
   ```json
   {
