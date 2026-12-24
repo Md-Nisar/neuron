@@ -6,23 +6,20 @@ import re
 import uuid
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 import structlog
 from fastapi.routing import APIRoute
-from tests.conftest import JWT_ISSUER, JwtApi, bearer
+from tests.conftest import ACME, GLOBEX, FakeWorkspaces, JwtApi, bearer, workspace_person
 
 import neuron_agent.api.main as api_main
-from neuron_agent.errors.base import DownloadBusyError, PersistenceError
-from neuron_agent.security.auth import Principal, member_key, principal_owner_key
+from neuron_agent.errors.base import DownloadBusyError
+from neuron_agent.security.auth import member_key, principal_owner_key
 from neuron_agent.security.authorization import AuthorizationContext
 from neuron_agent.security.rate_limiter import InMemoryTokenBucketRateLimiter
 from neuron_agent.security.workspaces import WorkspaceMembership
 
-ACME = uuid.UUID("0a000000-0000-4000-8000-00000000000a")
-GLOBEX = uuid.UUID("0b000000-0000-4000-8000-00000000000b")
 KEY = "h" * 32
 V1_ROUTES = [
     (method, re.sub(r"\{[^}]+\}", str(uuid.UUID(int=1)), route.path))
@@ -30,50 +27,6 @@ V1_ROUTES = [
     if isinstance(route, APIRoute) and route.path.startswith("/v1/")
     for method in sorted(route.methods)
 ]
-
-
-def _person(subject: str) -> Principal:
-    return Principal(
-        issuer=JWT_ISSUER,
-        subject=subject,
-        scopes=frozenset(),
-        token_id=None,
-        expires_at=datetime.now(UTC),
-    )
-
-
-class FakeWorkspaces:
-    """Alice belongs to Acme and Globex. `rows` can change between requests."""
-
-    def __init__(self) -> None:
-        self.rows = {
-            (workspace, principal_owner_key(_person("alice"), KEY)): member_key(
-                _person("alice"), workspace, KEY
-            )
-            for workspace in (ACME, GLOBEX)
-        }
-        self.down = False
-        self.reads = 0
-
-    async def membership(
-        self, workspace_id: uuid.UUID, owner_key: str
-    ) -> WorkspaceMembership | None:
-        self.reads += 1
-        if self.down:
-            raise PersistenceError("down")
-        key = self.rows.get((workspace_id, owner_key))
-        return WorkspaceMembership(workspace_id, "member", key) if key else None
-
-
-@pytest.fixture
-def members(jwt_api: JwtApi, monkeypatch: pytest.MonkeyPatch) -> FakeWorkspaces:
-    """Workspaces on, over the in-memory service."""
-    fake = FakeWorkspaces()
-    monkeypatch.setattr(api_main, "workspaces", fake)
-    monkeypatch.setattr(
-        api_main, "settings", jwt_api.settings.model_copy(update={"workspaces_enabled": True})
-    )
-    return fake
 
 
 def _headers(token: str, workspace: object = None) -> dict[str, str]:
@@ -173,8 +126,8 @@ def test_a_member_key_that_is_not_the_callers_is_refused(
     jwt_api: JwtApi, members: FakeWorkspaces, make_token: Callable[..., str]
 ) -> None:
     """A wrong row must not open somebody else's data."""
-    owner = principal_owner_key(_person("alice"), KEY)
-    members.rows[ACME, owner] = member_key(_person("bob"), ACME, KEY)
+    owner = principal_owner_key(workspace_person("alice"), KEY)
+    members.rows[ACME, owner] = member_key(workspace_person("bob"), ACME, KEY)
     assert _ask(jwt_api, _headers(make_token("alice"), ACME)).status_code == 404
 
 
@@ -190,9 +143,9 @@ def test_a_database_failure_refuses_the_request(
 
 def test_a_run_carries_the_verified_workspace_and_hides_its_key() -> None:
     membership = WorkspaceMembership(ACME, "admin", "c" * 64)
-    principal = replace(_person("alice"), workspace=membership)
+    principal = replace(workspace_person("alice"), workspace=membership)
     assert AuthorizationContext(frozenset(), principal).workspace == membership
-    assert AuthorizationContext(frozenset(), _person("alice")).workspace is None
+    assert AuthorizationContext(frozenset(), workspace_person("alice")).workspace is None
     assert "c" * 64 not in repr(principal)
 
 
@@ -263,4 +216,4 @@ def test_transfer_slots_are_per_person_in_every_workspace(
         headers = _headers(token, place)
         jwt_api.client.get(f"/v1/knowledge/documents/{item}/file", headers=headers)
         jwt_api.client.post(f"/v1/knowledge/bases/{item}/documents", headers=headers)
-    assert held == [principal_owner_key(_person("alice"), KEY)] * 6
+    assert held == [principal_owner_key(workspace_person("alice"), KEY)] * 6

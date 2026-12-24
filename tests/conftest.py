@@ -67,11 +67,18 @@ from neuron_agent.config.settings import Settings, get_settings  # noqa: E402
 Settings.model_config["env_file"] = None
 
 from neuron_agent.api import main as api_main  # noqa: E402
+from neuron_agent.errors.base import PersistenceError  # noqa: E402
 from neuron_agent.graphs import main_graph  # noqa: E402
 from neuron_agent.models import factory  # noqa: E402
 from neuron_agent.schemas.agent import AgentAnswer  # noqa: E402
-from neuron_agent.security.auth import TokenVerifier  # noqa: E402
+from neuron_agent.security.auth import (  # noqa: E402
+    Principal,
+    TokenVerifier,
+    member_key,
+    principal_owner_key,
+)
 from neuron_agent.security.rate_limiter import InMemoryTokenBucketRateLimiter  # noqa: E402
+from neuron_agent.security.workspaces import WorkspaceMembership  # noqa: E402
 from neuron_agent.services.agent_service import AgentService  # noqa: E402
 
 
@@ -532,3 +539,56 @@ def jwt_clock(monkeypatch: pytest.MonkeyPatch) -> type[JwtClock]:
     clock = type("ShiftedClock", (JwtClock,), {"offset": timedelta(0)})
     monkeypatch.setattr(jwt.api_jwt, "datetime", clock)
     return clock
+
+
+_IDENTITY_KEY = "h" * 32  # `jwt_settings`
+ACME = uuid.UUID("0a000000-0000-4000-8000-00000000000a")
+GLOBEX = uuid.UUID("0b000000-0000-4000-8000-00000000000b")
+
+
+def workspace_person(subject: str) -> Principal:
+    return Principal(
+        issuer=JWT_ISSUER,
+        subject=subject,
+        scopes=frozenset(),
+        token_id=None,
+        expires_at=datetime.now(UTC),
+    )
+
+
+class FakeWorkspaces:
+    """Alice belongs to Acme and Globex. `rows` can change between requests."""
+
+    def __init__(self) -> None:
+        self.rows = {
+            (workspace, principal_owner_key(workspace_person("alice"), _IDENTITY_KEY)): member_key(
+                workspace_person("alice"), workspace, _IDENTITY_KEY
+            )
+            for workspace in (ACME, GLOBEX)
+        }
+        self.down = False
+        self.reads = 0
+
+    async def membership(
+        self, workspace_id: uuid.UUID, owner_key: str
+    ) -> WorkspaceMembership | None:
+        self.reads += 1
+        if self.down:
+            raise PersistenceError("down")
+        key = self.rows.get((workspace_id, owner_key))
+        return WorkspaceMembership(workspace_id, "member", key) if key else None
+
+
+def enable_workspaces(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> FakeWorkspaces:
+    """Turn company workspaces on for the in-memory API, which has no database to hold them."""
+    fake = FakeWorkspaces()
+    monkeypatch.setattr(api_main, "workspaces", fake)
+    monkeypatch.setattr(
+        api_main, "settings", settings.model_copy(update={"workspaces_enabled": True})
+    )
+    return fake
+
+
+@pytest.fixture
+def members(jwt_api: JwtApi, monkeypatch: pytest.MonkeyPatch) -> FakeWorkspaces:
+    return enable_workspaces(monkeypatch, jwt_api.settings)

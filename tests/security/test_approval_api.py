@@ -11,7 +11,14 @@ import pytest
 import structlog.testing
 from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
-from tests.conftest import JwtApi, StreamingFakeModel, bearer
+from tests.conftest import (
+    ACME,
+    GLOBEX,
+    JwtApi,
+    StreamingFakeModel,
+    bearer,
+    enable_workspaces,
+)
 
 from neuron_agent.api import main as api_main
 from neuron_agent.models import factory
@@ -320,3 +327,26 @@ def test_reading_the_pending_approval_needs_the_approve_scope(
 
     assert response.status_code == 403
     assert "buy milk" not in response.text
+
+
+def test_an_approval_can_be_decided_only_in_its_own_workspace(
+    api: Callable[..., JwtApi], make_token: Callable[..., str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built = api(_call(), _final("done"))
+    enable_workspaces(monkeypatch, built.settings)
+    token = make_token("alice", scopes=_OWNER)
+    acme = bearer(token) | {"X-Workspace-Id": str(ACME)}
+    asked = built.client.post("/v1/agent/invoke", json={"message": "buy milk"}, headers=acme)
+    thread = asked.json()["thread_id"]
+    url = f"/v1/threads/{thread}/approval"
+    pending = asked.json()["approval"]["approval_id"]
+    assert pending in built.client.get(url, headers=acme).text
+    decide = f"/v1/threads/{thread}/approvals/{pending}"
+
+    for elsewhere in (bearer(token), bearer(token) | {"X-Workspace-Id": str(GLOBEX)}):
+        assert built.client.get(url, headers=elsewhere).json() == _NOT_FOUND
+        refused = built.client.post(decide, json={"decision": "approve"}, headers=elsewhere)
+        assert (refused.status_code, refused.json()) == (404, _NOT_FOUND)
+    assert _ran == []
+    assert built.client.post(decide, json={"decision": "approve"}, headers=acme).status_code == 200
+    assert _ran == ["buy milk"]
