@@ -22,8 +22,9 @@ export interface DataColumn {
   masked: boolean;
 }
 
-/** The rows a citation stands for (ADR 0018), copied by the server from the gateway's reply:
- * at most 50 rows, one cell per column. Cells and column names are database text. */
+/** The rows a citation stands for (ADR 0018), copied by the server from the gateway's reply or,
+ * for an uploaded table, from `query_table`'s: at most 50 rows, one cell per column. Cells and
+ * column names are database or file text. */
 export interface DataResult {
   columns: DataColumn[];
   rows: DataCell[][];
@@ -71,7 +72,7 @@ function cell(value: unknown): DataCell {
     : shape();
 }
 
-function parseResult(value: unknown): DataResult | null {
+export function parseResult(value: unknown): DataResult | null {
   if (value === null || value === undefined) return null;
   const item = record(value);
   const { columns, rows, truncated } = item;

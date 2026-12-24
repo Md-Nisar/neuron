@@ -132,6 +132,7 @@ _DOCUMENT_COLUMNS = (
     " d.fetched_at"
 )
 _DOCUMENT = _DOCUMENT_COLUMNS + _DOCUMENT_FILTER + " AND d.doc_id = %(doc)s"
+_READABLE_DOCUMENTS = "SELECT d.doc_id" + _DOCUMENT_FILTER + " AND d.doc_id = ANY(%(docs)s)"
 _FILE = (
     "SELECT d.title, d.mime_type, d.blob_key, d.sha256"
     + _DOCUMENT_FILTER
@@ -916,6 +917,19 @@ class KnowledgeBases:
         return StoredTable(
             **{**row, "rows": await anyio.to_thread.run_sync(json.loads, row["rows"])}
         )
+
+    async def readable_documents(
+        self,
+        owner_key: str,
+        doc_ids: Collection[uuid.UUID],
+        roles: frozenset[str] = frozenset(),
+    ) -> frozenset[uuid.UUID]:
+        """Those of `doc_ids` that are live documents of a base the caller may read now."""
+        async with self._transaction() as conn:
+            kbs = await self._readable(conn, owner_key, roles)
+            params = {"kbs": kbs, "docs": [*doc_ids]}
+            rows = await (await conn.execute(_READABLE_DOCUMENTS, params)).fetchall()
+        return frozenset(row["doc_id"] for row in rows)
 
     @staticmethod
     async def _readable(

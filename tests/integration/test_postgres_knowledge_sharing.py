@@ -19,7 +19,8 @@ from langchain.tools import ToolRuntime
 from test_postgres_knowledge_api import _create, _jobs, api  # noqa: F401
 from test_postgres_knowledge_search_api import _ids, _owner_of, _search, _seed
 from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
-from tests.conftest import JwtApi, bearer
+from tests.conftest import HistoryEchoAgent, JwtApi, bearer
+from tests.unit.test_stored_table_rows import add_answer, table_answer
 
 from neuron_agent.api import main as api_main
 from neuron_agent.knowledge import tools as knowledge_tools
@@ -94,6 +95,46 @@ async def test_a_read_grant_shares_search_and_citations_until_it_is_revoked(
     assert _ids(_search(client, bob, query="budget forecast")[1]) == []
     assert _status(client, bob, "GET", citation) == 404
     assert client.client.get("/v1/knowledge/bases", headers=bearer(bob)).json()["bases"] == []
+
+
+async def test_stored_table_rows_follow_the_readers_access(
+    api: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    make_token: Callable[..., str],
+    echo_agent: HistoryEchoAgent,
+) -> None:
+    """ADR 0018 "uploaded tables", decision 3: rows stored in the member's conversation are shown
+    while the base is shared, hidden once it is not, and hidden for good once the owner deletes
+    the document. The answer and its citation stay."""
+    client, db = api
+    client.service._knowledge = api_main.knowledge
+    alice = make_token("alice", scopes=_SCOPES)
+    scopes = f"{_SCOPES} agent:invoke threads:read"
+    bob = make_token("bob", scopes=scopes, roles=["finance"])
+    base = _create(client, alice, "Budget")
+    await _seed(db, base["kb_id"], ["quarterly budget forecast"])
+    doc = client.client.get(
+        f"/v1/knowledge/bases/{base['kb_id']}/documents", headers=bearer(alice)
+    ).json()["documents"][0]["doc_id"]
+    sent = client.client.post("/v1/agent/invoke", json={"message": "hi"}, headers=bearer(bob))
+    thread_id = sent.json()["thread_id"]
+    await add_answer(client.service, thread_id, table_answer(uuid.UUID(doc)))
+
+    def shown(token: str = bob) -> bool:
+        path = f"/v1/threads/{thread_id}/messages"
+        answer = client.client.get(path, headers=bearer(token)).json()["messages"][-1]
+        assert (answer["content"], answer["citations"][0]["doc_id"]) == ("North leads.", doc)
+        return answer["citations"][0]["result"] is not None
+
+    assert not shown()  # never shared with Bob's role
+    await _grant(db, base["kb_id"], "finance", "read")
+    assert shown()
+    assert not shown(make_token("bob", scopes=scopes))  # the role left Bob's token
+    await _revoke(db, base["kb_id"], "finance")
+    assert not shown()
+    await _grant(db, base["kb_id"], "finance", "read")
+    assert shown()
+    assert _status(client, alice, "DELETE", f"/v1/knowledge/documents/{doc}") < 300
+    assert not shown()
 
 
 async def test_read_access_cannot_change_the_base(
