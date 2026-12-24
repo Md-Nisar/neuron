@@ -131,6 +131,7 @@ still relies on.
   Leaving by choice follows the same table. The retention job deletes what is due after 30 days.
 
 - **Deleting a company** needs an owner, its typed name and a 30-day wait. Personal workspaces are untouched.
+  Its row stays without its name: once a company has existed, decision 8's sharing by role must not come back.
 
 ### 10. User rights apply to the selected workspace
 

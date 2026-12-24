@@ -1768,7 +1768,9 @@ async def _check_identity(
                 " rotating it orphans existing threads (OPERATIONS.md), so pass"
                 " --rotate-identity-key to replace the stored check value"
             )
-        cursor = await conn.execute("SELECT EXISTS (SELECT 1 FROM neuron_workspaces) AS found")
+        cursor = await conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM neuron_workspace_members) AS found"
+        )
         row = await cursor.fetchone()
         if row is None or row["found"]:
             raise IdentityKeyMismatch(

@@ -455,6 +455,15 @@ call. Nothing is deleted, but the 30 days for members already removed keep runni
 `workspace resume --id <workspace ID>` opens it again. It also undoes a deletion an owner asked for,
 within 30 days and only while the company has an owner.
 
+**Deletion.** 30 days after the owner's request, `make prune-threads` deletes every member's chats, memories
+and ratings and marks the company's knowledge bases as deleted. The worker (`neuron-worker`) removes those with
+their files, so it must be running; until it has, prune logs `workspace_deletion_waits_for_the_worker`. The
+next prune then deletes the invitations and members and writes `workspace_deleted`. What stays: the audit log,
+the company's row (its ID and dates, no name), counters without content until they expire within the budget
+window, and backups. **A backup holds the company's data until the backup expires**, so tell the customer your
+backup retention. After restoring one made before the deletion finished, run prune again; if it was made before
+the request, the company is active again and an owner must ask once more.
+
 **Limits.** Beside each member's own limits, a company has a token budget (`APP_WORKSPACE_TOKEN_BUDGET`,
 over the same window) and a cap on runs in flight (`APP_WORKSPACE_MAX_CONCURRENT_RUNS`). The stricter
 refuses. They are the same for every company, and use the ledger and lease tables of the users' limits
