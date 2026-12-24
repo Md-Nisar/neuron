@@ -36,7 +36,7 @@ PERMISSIONS = (
     "memories:read memories:write threads:delete threads:read threads:write tools:calculator "
     "tools:find_tables tools:forget tools:get_document_excerpt tools:list_knowledge_bases "
     "tools:query_table tools:recall "
-    "tools:remember tools:search_knowledge"
+    "tools:remember tools:search_knowledge workspaces:read"
 )
 
 KEY = ec.generate_private_key(ec.SECP256R1())

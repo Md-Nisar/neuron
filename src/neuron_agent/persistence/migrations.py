@@ -944,6 +944,16 @@ CREATE TRIGGER neuron_workspace_last_owner
     EXECUTE FUNCTION neuron_workspace_keeps_owner()
 """,
     ),
+    Migration(
+        version=44,
+        name="workspace_member_id",
+        # What the API calls a member (WS-03.02): random, so it tells nothing about their login or
+        # the keys their data is filed under.
+        sql="""
+ALTER TABLE neuron_workspace_members
+    ADD COLUMN IF NOT EXISTS member_id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
