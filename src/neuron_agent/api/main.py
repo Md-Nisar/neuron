@@ -56,6 +56,7 @@ from neuron_agent.errors.base import (
     ShuttingDownError,
     UploadBusyError,
     UploadRefusedError,
+    WorkspaceInvitationNotFoundError,
     WorkspaceRequiredError,
 )
 from neuron_agent.knowledge.blobs import build_blob_store
@@ -121,6 +122,8 @@ from neuron_agent.schemas.workspaces import (
     WorkspaceInvitationCreate,
     WorkspaceInvitationCreated,
     WorkspaceInvitationsResponse,
+    WorkspaceJoin,
+    WorkspaceJoined,
     WorkspaceMembersResponse,
     WorkspaceMemberUpdate,
 )
@@ -131,7 +134,9 @@ from neuron_agent.security.auth import (
     check_ip_limits,
     get_shared_token_verifier,
     ip_rate_key,
+    member_key,
     persistence_unavailable,
+    principal_owner_key,
     require_permission,
 )
 from neuron_agent.security.input_policy import validate_safe_url
@@ -1375,6 +1380,29 @@ async def create_workspace_invitation(
         return await workspaces.invite(_workspace(principal), body.role)
     except AppError as exc:
         raise _http_error("workspace_invitation_create_failed", exc) from exc
+
+
+@app.post("/v1/workspace/invitations/accept", response_model=WorkspaceJoined)
+async def accept_workspace_invitation(
+    body: WorkspaceJoin,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> WorkspaceJoined:
+    """Join the company a link names. It needs no `X-Workspace-Id`; the token is in the body, so
+    that no access log or browser history holds it."""
+    try:
+        if principal is None or settings.identity_hash_key is None:
+            raise AuthenticationError("an identified caller is required")
+        if not settings.workspaces_enabled:
+            raise WorkspaceInvitationNotFoundError("workspaces are off")
+        key = settings.identity_hash_key.get_secret_value()
+        return await workspaces.join(
+            body.token,
+            principal_owner_key(principal, key),
+            lambda workspace_id: member_key(principal, workspace_id, key),
+            body.display_name,
+        )
+    except AppError as exc:
+        raise _http_error("workspace_join_failed", exc) from exc
 
 
 @app.get("/v1/workspace/invitations", response_model=WorkspaceInvitationsResponse)

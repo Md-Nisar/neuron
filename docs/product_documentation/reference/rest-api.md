@@ -532,3 +532,10 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 - **Response:** `POST` returns `201` with `invitation_id`, `token`, `role` and `expires_at`. The token is shown this once; Neuron stores only its hash and sends no email. `GET` lists the links that can still be used, without tokens. `DELETE` returns `204`.  
 - **When a link ends:** when used, revoked, after 24 hours, or when its sender leaves, is removed or gets a lower role.  
 - **Errors:** as in 9.1, and `404 workspace_invitation_not_found`. Emits `workspace_invitation_created` and `workspace_invitation_revoked`.
+
+### 9.5 Join With a Link
+`POST /v1/workspace/invitations/accept`  
+- **Scope Required:** `workspaces:manage`. It needs a login, but not `X-Workspace-Id`.  
+- **Request Body:** `{"token": "...", "display_name": "Nia"}`. Colleagues see the name; nothing is taken from the login.  
+- **Response (`200 OK`):** `workspace_id`, `name` and `role`. Someone who left within 30 days finds what they kept private again.  
+- **Errors:** `404 workspace_invitation_not_found`, the same for a wrong, used, expired or revoked link, one whose sender lost their role, and a suspended company; `409 workspace_already_member`, which leaves the link unused. Emits `workspace_invitation_used` or `workspace_invitation_refused`.

@@ -25,16 +25,19 @@ from psycopg_pool import AsyncConnectionPool
 from neuron_agent.errors.base import (
     AppError,
     PersistenceError,
+    WorkspaceAlreadyMemberError,
     WorkspaceInvitationNotFoundError,
     WorkspaceLastOwnerError,
     WorkspaceMemberNotFoundError,
     WorkspaceRoleError,
 )
 from neuron_agent.observability.audit import audit
+from neuron_agent.observability.logging import bind_workspace
 from neuron_agent.schemas.workspaces import (
     InvitedRole,
     WorkspaceInvitation,
     WorkspaceInvitationCreated,
+    WorkspaceJoined,
     WorkspaceMember,
 )
 from neuron_agent.security.workspaces import WorkspaceMembership, WorkspaceRole
@@ -98,6 +101,28 @@ _REVOKE = (
     "UPDATE neuron_workspace_invitations SET revoked_at = now()"
     " WHERE workspace_id = %s AND invitation_id = %s"
     " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING 1"
+)
+_INVITED = (
+    "SELECT i.invitation_id, i.workspace_id, i.role, i.sent_by, w.name"
+    " FROM neuron_workspace_invitations i JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE i.token_hash = %s"
+)
+_USE = (
+    "UPDATE neuron_workspace_invitations SET used_at = now() WHERE invitation_id = %s"
+    " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING 1"
+)
+_JOINED = (
+    "SELECT 1 FROM neuron_workspace_members"
+    " WHERE workspace_id = %s AND owner_key = %s AND removed_at IS NULL"
+)
+# Someone who left comes back to their row, whose key finds what they kept; an active member's row
+# is never touched.
+_JOIN = (
+    "INSERT INTO neuron_workspace_members AS m"
+    " (workspace_id, owner_key, member_key, role, display_name) VALUES (%s, %s, %s, %s, %s)"
+    " ON CONFLICT (workspace_id, owner_key) DO UPDATE SET role = excluded.role,"
+    " display_name = excluded.display_name, joined_at = now(), updated_at = now(),"
+    " removed_at = NULL WHERE m.removed_at IS NOT NULL RETURNING 1"
 )
 # An invitation is only as good as its sender (ADR 0023 decision 9).
 _REVOKE_SENT = (
@@ -249,6 +274,56 @@ class PostgresWorkspaces:
             if await cursor.fetchone() is None:
                 raise WorkspaceInvitationNotFoundError("no such open invitation")
         _audit_invitation("revoked", place, action, invitation_id)
+
+    async def join(
+        self, token: str, owner_key: str, key_in: Callable[[uuid.UUID], str], display_name: str
+    ) -> WorkspaceJoined:
+        """Use a link, once. `key_in` gives the person's member key in the company it names."""
+        async with self._connection() as conn, conn.transaction():
+            link = await (await conn.execute(_INVITED, (_hash(token),))).fetchone()
+            # The link's company, whatever the header named, also for a refusal.
+            bind_workspace(link["workspace_id"] if link else None)
+            if link is None or not await self._use(conn, link["invitation_id"], link["sent_by"]):
+                audit(
+                    "workspace_invitation_refused",
+                    outcome="denied",
+                    actor=owner_key[:12],
+                    action="workspaces:join",
+                    resource_type="workspace_invitation",
+                    resource_id=str(link["invitation_id"]) if link else None,
+                    reason="workspace_invitation_not_found",
+                )
+                raise WorkspaceInvitationNotFoundError("no usable invitation")
+            workspace_id, role = link["workspace_id"], link["role"]
+            member = key_in(workspace_id)
+            # Read first: `_JOIN` would lock an active member's row, which can deadlock.
+            joined = await conn.execute(_JOINED, (workspace_id, owner_key))
+            if await joined.fetchone() is None:
+                values = (workspace_id, owner_key, member, role, display_name)
+                joined = await conn.execute(_JOIN, values)
+                added = await joined.fetchone() is not None
+            else:
+                added = False
+            if not added:
+                raise WorkspaceAlreadyMemberError("already a member")  # the link stays unused
+        _audit_invitation(
+            "used",
+            WorkspaceMembership(workspace_id, role, member),
+            "workspaces:join",
+            link["invitation_id"],
+            role=role,
+        )
+        return WorkspaceJoined(workspace_id=workspace_id, name=link["name"], role=role)
+
+    @staticmethod
+    async def _use(
+        conn: psycopg.AsyncConnection[Any], invitation_id: uuid.UUID, sent_by: str
+    ) -> bool:
+        """Whether the link was still good, and its sender still an owner or admin."""
+        sender = await (await conn.execute(_SENDER, (sent_by,))).fetchone()
+        if sender is None or _RANK[sender["role"]] < _RANK["admin"]:
+            return False
+        return await (await conn.execute(_USE, (invitation_id,))).fetchone() is not None
 
     @staticmethod
     async def _manage(
