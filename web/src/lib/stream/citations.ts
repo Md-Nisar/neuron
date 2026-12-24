@@ -5,7 +5,12 @@
  * `cite_id` is not kept: it means nothing after the run.
  */
 
-import { parseDataGrounding, type DataGrounding } from "./dataCitations";
+import {
+  parseDataGrounding,
+  parseResult,
+  type DataGrounding,
+  type DataResult,
+} from "./dataCitations";
 
 export interface Citation {
   doc_id: string;
@@ -22,6 +27,9 @@ export interface Citation {
   fetched_at: string | null;
   /** A table's sheet or name, when `chunk_id` is null. User text: shown through `displaySafe`. */
   table: string | null;
+  /** The rows `query_table` returned (ADR 0018, uploaded tables); null for a passage, a result too
+   * wide to show, or an older server. */
+  result: DataResult | null;
 }
 
 export interface Grounding extends DataGrounding {
@@ -76,6 +84,7 @@ function parseCitation(value: unknown): Citation {
     source_url: httpsUrl(item["source_url"]),
     fetched_at: typeof item["fetched_at"] === "string" ? item["fetched_at"] : null,
     table: tableCited ? table : null,
+    result: tableCited ? parseResult(item["result"]) : null,
   };
 }
 

@@ -11,6 +11,9 @@ proof of concept with the ADR amendments it needs.
 charts with Flint. Decision 3 becomes the fallback, decision 6 drops "charts chosen or
 specified by the model" and "Flint", and the rejection of Flint below is replaced.
 
+The amendment at the end, "uploaded tables" (Proposed 2026-12-24), adds decision 3's rule charts to
+answers from uploaded spreadsheets.
+
 Charts depend on the Data Gateway, which is off by default and not released (ADR 0016, D43). The
 charts are therefore off by default and experimental too: they appear only on an answer that cites
 a gateway result.
@@ -184,3 +187,59 @@ Three pull requests, each under 400 lines of code and tests, from `claude/chart-
 
 Done when every acceptance criterion in decisions 1 to 5 has a passing test, and one recorded
 local run, on the Acme or HR demo source, shows a line chart, a bar chart and a table-only answer.
+
+## Amendment: uploaded tables (2026-12-24)
+
+**Status.** Proposed (2026-12-24). The owner asked for the draft and for work to start, and agreed
+decision 3, the same day.
+
+**Why.** Questions about uploaded spreadsheets are released (v1.4.0) but answer in prose only,
+while charts exist only behind the Data Gateway, which is not released (D43). A user who uploads a
+CSV and asks "units by region" gets sentences, not the rows or a chart.
+
+This amends decision 6 above and ADR 0019 decision 6 ("charts over uploaded tables" leaves both
+"not built" lists, for rule charts only), and ADR 0014's amendment "tables" (what a table citation
+carries).
+
+1. **The rows travel on the document citation.** `Citation`, not `DataCitation`, gains an optional
+   `result` with decision 1's shape. An uploaded table has no gateway, role or trust label, so a
+   data citation would have to invent them. Only a `query_table` citation has a `result`.
+2. **The rows are the tool's, never the model's.** `query_table` keeps them in its artifact, and
+   the citation check copies them from there.
+   - They are at most the rows the model was shown (its reply is capped at 12,000 characters), and
+     at most 50 rows, 50 columns and 256 characters a cell. A cut is marked `truncated`. A wider
+     result has no `result`; its citation stands.
+   - An integer of 2^53 or more is sent as text, since a JavaScript number would change it.
+   - SQLite reports no column types, so code reads them from the values: `number`, `date` (every
+     value a real `YYYY-MM-DD` day), `null`, else `string`. A month such as `2026-03` is a
+     `string`, so it is drawn as bars.
+   - Nothing is `masked`: uploads have no masking.
+   - The model writes the SQL, so a literal or alias in it can put its own text in the rows. The
+     system prompt check (ADR 0003 addendum) therefore reads them too, along rows and down
+     columns. On a hit the rows are dropped and audited; the answer and its citation stand.
+3. **Stored with the answer, shown only while the caller may read the document (owner decision,
+   2026-12-24).** The rows stay in thread history until the thread is deleted or expires, as in
+   decision 2 above. Unlike a gateway result's, they are checked again each time they leave the
+   server:
+   - Thread history and the data export ask, once for each page of a thread, which cited
+     documents are live and in a base the caller may read now, with the roles in their current
+     token. Every other document's `result` is sent as `null`. The answer and its citation stay.
+   - The answer itself, in the response and the stream's `final`, gets the same check just before
+     it is sent. A run that waited for an approval may have read the rows days earlier.
+   - It needs `knowledge:read`, as opening a passage does. If the check fails, or knowledge is
+     off, the rows are hidden and the conversation is still shown.
+   - *What stays.* Hidden rows remain in the database until the thread is deleted or expires, and
+     show again if access returns. The answer's text keeps the figures it quotes. A page already
+     open in a browser keeps what it shows until it is loaded again.
+   - *Rejected.* Never checking again (the first draft): a user could see up to 50 rows after
+     losing access. Storing only the query and running it again: a new route and a query per view.
+4. **Charts by decision 3's rules only, with the same renderer and table.** The model does not
+   choose charts for uploads: `make_chart` still takes only a gateway `query_id`.
+5. **Not built:** Flint charts for uploads, a check of the answer's numbers against the rows
+   (DG-02.04 covers gateway results only), showing the query's SQL, joins across tables, pinned
+   charts and dashboards.
+
+**Consequences.** No new tool, setting, endpoint, dependency or content security policy change.
+`Citation.result` is optional and `citation_schema_version` stays 1. Nothing new reaches the model
+provider. File names, column names and cells are user text: the client shows them as text through
+`displaySafe`. It applies wherever `query_table` is on; there is no separate switch.

@@ -18,6 +18,7 @@ const LEAVE: Citation = {
   source_url: null,
   fetched_at: null,
   table: null,
+  result: null,
 };
 const OTHER: Citation = {
   ...LEAVE,
