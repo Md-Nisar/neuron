@@ -95,26 +95,6 @@ class AgentAnswer(BaseModel):
     )
 
 
-class Citation(BaseModel):
-    """A passage an answer cites, validated by the server (RAG-05.01). `cite_id` is opaque and
-    valid only in its run; `title` and `headings` are user text. No passage text: clients
-    fetch it from the chunk route, which checks access each time. A table `query_table` read
-    (RAG-11.01) has no chunk: `chunk_id` is None and `table` names the sheet or table."""
-
-    cite_id: str
-    doc_id: uuid.UUID
-    chunk_id: uuid.UUID | None
-    title: str | None
-    headings: list[str]
-    page_start: int | None
-    page_end: int | None
-    # A web page's (RAG-10.02): the URL it was fetched from, and when; None for a file. The URL
-    # is user text: show it as text or a plain link, never as markup.
-    source_url: str | None = None
-    fetched_at: datetime | None = None
-    table: str | None = None  # user text, as `title`
-
-
 class DataTerm(BaseModel):
     """A certified term a data citation's statement used: a metric, dimension or entity."""
 
@@ -147,8 +127,8 @@ class DataResultColumn(BaseModel):
 
 
 class DataResult(BaseModel):
-    """The rows a data citation stands for (ADR 0018): the gateway's result, copied in code.
-    Cells are database values: render them as text only."""
+    """The rows a citation stands for (ADR 0018): the gateway's result, or `query_table`'s, copied
+    in code. Cells are database or file values: render them as text only."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -161,6 +141,29 @@ class DataResult(BaseModel):
         if any(len(row) != len(self.columns) for row in self.rows):
             raise ValueError("every row has one cell per column")
         return self
+
+
+class Citation(BaseModel):
+    """A passage an answer cites, validated by the server (RAG-05.01). `cite_id` is opaque and
+    valid only in its run; `title` and `headings` are user text. No passage text: clients
+    fetch it from the chunk route, which checks access each time. A table `query_table` read
+    (RAG-11.01) has no chunk: `chunk_id` is None, `table` names the sheet or table, and `result`
+    holds the rows the query returned (ADR 0018 amendment "uploaded tables"), copied in code from
+    the tool's reply: its names and cells are user text."""
+
+    cite_id: str
+    doc_id: uuid.UUID
+    chunk_id: uuid.UUID | None
+    title: str | None
+    headings: list[str]
+    page_start: int | None
+    page_end: int | None
+    # A web page's (RAG-10.02): the URL it was fetched from, and when; None for a file. The URL
+    # is user text: show it as text or a plain link, never as markup.
+    source_url: str | None = None
+    fetched_at: datetime | None = None
+    table: str | None = None  # user text, as `title`
+    result: DataResult | None = None  # a table's only
 
 
 class DataCitation(BaseModel):

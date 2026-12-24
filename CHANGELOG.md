@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Line charts of up to 12 dates have their date labels again: the web app's CSP-safe evaluator read each tick's time as a year, so none was drawn. A chart's days are also no longer shown a day early west of UTC.
+
+An answer calculated from an uploaded spreadsheet or CSV now shows the rows it used, with a line or bar chart when they fit one (ADR 0018 amendment "uploaded tables", proposed). A `query_table` citation has a new optional `result`: at most 50 rows, copied from the tool's reply. The rows are stored with the answer, so they stay in the conversation after the document is deleted or no longer shared; deleting the conversation removes them.
+
 Security: images in answers are now turned into plain text, in `invoke`, `/stream` and thread history (ADR 0003 addendum). An attacker can get the model to put the conversation in an image's address, and an app that loads the image sends it to them; Neuron's web app never did. **If your client shows images from `answer`, it no longer can.** `![` arrives as `!\[`, and the `<` of an HTML tag as `&lt;`, except in a closed fenced code block.
 
 A reply that holds several answers no longer ends the run: the first one counts. Since 22 December NVIDIA's `nemotron-3-ultra-550b-a55b` often repeats a call until the output limit, and the nightly eval fell from 215 of 219 trials passed to 103 (#850). Neuron counted each copy of the answer as a failed attempt, so one such reply used up every retry and the run ended as `structured_output_error`. Not yet measured with that model.

@@ -11,6 +11,9 @@ proof of concept with the ADR amendments it needs.
 charts with Flint. Decision 3 becomes the fallback, decision 6 drops "charts chosen or
 specified by the model" and "Flint", and the rejection of Flint below is replaced.
 
+The amendment at the end, "uploaded tables" (Proposed 2026-12-24), adds decision 3's rule charts to
+answers from uploaded spreadsheets.
+
 Charts depend on the Data Gateway, which is off by default and not released (ADR 0016, D43). The
 charts are therefore off by default and experimental too: they appear only on an answer that cites
 a gateway result.
@@ -184,3 +187,51 @@ Three pull requests, each under 400 lines of code and tests, from `claude/chart-
 
 Done when every acceptance criterion in decisions 1 to 5 has a passing test, and one recorded
 local run, on the Acme or HR demo source, shows a line chart, a bar chart and a table-only answer.
+
+## Amendment: uploaded tables (2026-12-24)
+
+**Status.** Proposed (2026-12-24). The owner asked for the draft and for work to start the same
+day. Decision 3 below (stored rows outlive access to the file) needs the owner's explicit yes
+before this is merged.
+
+**Why.** Questions about uploaded spreadsheets are released (v1.4.0) but answer in prose only,
+while charts exist only behind the Data Gateway, which is not released (D43). A user who uploads a
+CSV and asks "units by region" gets sentences, not the rows or a chart.
+
+This amends decision 6 above and ADR 0019 decision 6 ("charts over uploaded tables" leaves both
+"not built" lists, for rule charts only), and ADR 0014's amendment "tables" (what a table citation
+carries).
+
+1. **The rows travel on the document citation.** `Citation`, not `DataCitation`, gains an optional
+   `result` with decision 1's shape. An uploaded table has no gateway, role or trust label, so a
+   data citation would have to invent them. Only a `query_table` citation has a `result`.
+2. **The rows are the tool's, never the model's.** `query_table` keeps them in its artifact, and
+   the citation check copies them from there.
+   - They are at most the rows the model was shown (its reply is capped at 12,000 characters), and
+     at most 50 rows, 50 columns and 256 characters a cell. A cut is marked `truncated`. A wider
+     result has no `result`; its citation stands.
+   - An integer of 2^53 or more is sent as text, since a JavaScript number would change it.
+   - SQLite reports no column types, so code reads them from the values: `number`, `date` (every
+     value a real `YYYY-MM-DD` day), `null`, else `string`. A month such as `2026-03` is a
+     `string`, so it is drawn as bars.
+   - Nothing is `masked`: uploads have no masking.
+3. **Stored with the answer, as decision 2 above.** The rows stay in thread history until the
+   thread is deleted or expires.
+   - *The cost.* A passage is not stored: opening one fetches it, and access is checked each time.
+     These rows are not checked again. If the document is deleted, or a shared base is no longer
+     shared with the user, they can still see up to 50 result rows in their own old answers. The
+     answer's text already keeps the figures it quotes in the same way, but a result can hold
+     more than the text does.
+   - *The alternative.* Keep only the query and re-run it when a conversation is opened. Access
+     would be checked each time, at the cost of a new route and a query per view, and a chart
+     that disappears with its file.
+4. **Charts by decision 3's rules only, with the same renderer and table.** The model does not
+   choose charts for uploads: `make_chart` still takes only a gateway `query_id`.
+5. **Not built:** Flint charts for uploads, a check of the answer's numbers against the rows
+   (DG-02.04 covers gateway results only), showing the query's SQL, joins across tables, pinned
+   charts and dashboards.
+
+**Consequences.** No new tool, setting, endpoint, dependency or content security policy change.
+`Citation.result` is optional and `citation_schema_version` stays 1. Nothing new reaches the model
+provider. File names, column names and cells are user text: the client shows them as text through
+`displaySafe`. It applies wherever `query_table` is on; there is no separate switch.
