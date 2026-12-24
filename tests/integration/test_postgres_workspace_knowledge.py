@@ -6,6 +6,7 @@ without the other: RLS in `test_postgres_workspace_bases.py`, the filter here wi
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -25,6 +26,7 @@ from tests.conftest import ACME, GLOBEX, JwtApi, bearer, enable_workspaces, work
 from neuron_agent.api import main as api_main
 from neuron_agent.errors.base import KnowledgeBaseNotFoundError
 from neuron_agent.knowledge.ingest import Ingestor
+from neuron_agent.schemas.knowledge import KnowledgeGrant
 from neuron_agent.security.auth import member_key, principal_owner_key
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
@@ -202,6 +204,85 @@ async def test_export_and_erase_cover_only_the_workspace_they_run_in(
     assert (await api_main.knowledge.erase(keys[1])).erased_base_count == 1
     left = [[b.kb_id for b in await api_main.knowledge.list(key)] for key in keys]
     assert left == [[made[0].kb_id], [], [made[2].kb_id]]
+
+
+async def _upload(db: RoleDatabase, kb: uuid.UUID, uploader: str) -> uuid.UUID:
+    doc = await _document(db, str(kb))
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
+        await conn.execute(
+            "UPDATE knowledge.documents SET uploaded_by = %s WHERE doc_id = %s", (uploader, doc)
+        )
+    return uuid.UUID(doc)
+
+
+@pytest.mark.parametrize("place", [None, ACME])
+async def test_only_a_companys_erase_keeps_what_the_caller_shared(
+    client: tuple[JwtApi, RoleDatabase], place: uuid.UUID | None
+) -> None:
+    """ADR 0023 decision 10: in a company, shared bases and uploads to colleagues' bases stay."""
+    _, db = client
+    await _companies(db)
+    alice, bob = _key("alice", place), _key("bob", place)
+    service = api_main.knowledge
+    shared, private = [(await service.create(alice, n, "self_hosted")).kb_id for n in "sp"]
+    bobs = (await service.create(bob, "bob's", "self_hosted")).kb_id
+    await service.set_grants(alice, shared, [KnowledgeGrant(role="finance", access="write")])
+    docs = {
+        name: await _upload(db, kb, uploader)
+        for name, kb, uploader in (
+            ("alice's in shared", shared, alice),
+            ("bob's in shared", shared, bob),
+            ("alice's in private", private, alice),
+            ("alice's in bob's", bobs, alice),
+        )
+    }
+    result = await service.erase(alice)
+
+    live = {
+        row[0]
+        for table, key in (("bases", "kb_id"), ("documents", "doc_id"))
+        for row in await _rows(
+            db.migrator_dsn,
+            f"SELECT {key} FROM knowledge.{table} WHERE deleted_at IS NULL",  # noqa: S608
+        )
+    }
+    if place is None:
+        assert live == {bobs}
+        assert (result.erased_base_count, result.erased_document_count) == (2, 4)
+        return
+    assert live == {shared, bobs, *docs.values()} - {docs["alice's in private"]}
+    assert (result.erased_base_count, result.erased_document_count) == (1, 1)
+    assert not result.complete  # the private base is still to purge
+    await _superuser(db, f"DELETE FROM knowledge.bases WHERE kb_id = '{private}'")  # noqa: S608
+    assert (await service.erase(alice)).complete  # what is kept is not waited for
+    # An upload she deleted herself from the base that stays is, until its purge has run.
+    deleted = docs["alice's in shared"]
+    await service.delete_document(alice, deleted)
+    assert not (await service.erase(alice)).complete
+    await _superuser(db, f"DELETE FROM knowledge.documents WHERE doc_id = '{deleted}'")  # noqa: S608
+    assert (await service.erase(alice)).complete
+
+
+async def test_an_erase_waits_for_a_grant_change_and_sees_its_result(
+    client: tuple[JwtApi, RoleDatabase],
+) -> None:
+    """Else a base unshared meanwhile would stay, private and live, in a `complete` erase."""
+    _, db = client
+    await _companies(db)
+    alice, service = _key("alice", ACME), api_main.knowledge
+    kb = (await service.create(alice, "plans", "self_hosted")).kb_id
+    await service.set_grants(alice, kb, [KnowledgeGrant(role="finance", access="read")])
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as conn:
+        # What `set_grants` does, held open before its commit.
+        await conn.execute(
+            "SELECT 1 FROM knowledge.bases WHERE kb_id = %s FOR NO KEY UPDATE", (kb,)
+        )
+        await conn.execute("DELETE FROM knowledge.grants WHERE subject_type = 'role'")
+        erase = asyncio.create_task(service.erase(alice))
+        done, _ = await asyncio.wait({erase}, timeout=1)
+        assert not done
+        await conn.commit()
+    assert (await erase).erased_base_count == 1
 
 
 @pytest.fixture

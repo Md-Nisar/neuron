@@ -275,9 +275,18 @@ _UPLOAD_STATUS = {"file_too_large": 413, "empty_file": 422}
 
 # Erasure (RAG-07.01): every live base of the owner and its documents are tombstoned, as one
 # delete does; the purge queued for each removes rows, chunks, embeddings, grants and files.
+# Its own statement, so the next one sees the grants an edit it waited for committed.
+_LOCK_OWNED = (
+    "SELECT kb_id FROM knowledge.bases WHERE owner_key = %s AND deleted_at IS NULL"
+    " ORDER BY kb_id FOR NO KEY UPDATE"
+)
+# In a company, bases shared with others and uploads to colleagues' bases are the company's: an
+# erase keeps them (ADR 0023 decision 10).
 _ERASE_BASES = (
-    "UPDATE knowledge.bases SET deleted_at = now()"
-    " WHERE owner_key = %s AND deleted_at IS NULL RETURNING kb_id"
+    "UPDATE knowledge.bases b SET deleted_at = now()"
+    " WHERE owner_key = %s AND deleted_at IS NULL AND (workspace_id IS NULL OR NOT EXISTS"
+    " (SELECT 1 FROM knowledge.grants g WHERE g.kb_id = b.kb_id AND g.subject_type = 'role'))"
+    " RETURNING kb_id"
 )
 _ERASE_DOCUMENTS = (
     "UPDATE knowledge.documents SET deleted_at = now(), status = 'deleting', updated_at = now()"
@@ -286,8 +295,9 @@ _ERASE_DOCUMENTS = (
 # The caller's uploads to bases shared with them (RAG-09.03): their own bases' documents are
 # tombstoned with the bases just before, so these are the rest.
 _ERASE_UPLOADS = (
-    "UPDATE knowledge.documents SET deleted_at = now(), status = 'deleting', updated_at = now()"
-    " WHERE uploaded_by = %s AND deleted_at IS NULL"
+    "UPDATE knowledge.documents d SET deleted_at = now(), status = 'deleting', updated_at = now()"
+    " FROM knowledge.bases b WHERE b.kb_id = d.kb_id AND b.workspace_id IS NULL"
+    " AND d.uploaded_by = %s AND d.deleted_at IS NULL"
 )
 # Every tombstoned upload of the caller in a live base with no purge waiting or running: those
 # just erased, and any whose purge used all its attempts. A deleted base's purge removes the rest.
@@ -306,10 +316,13 @@ _UNPURGED_BASES = (
     " WHERE j.task_name = 'purge_knowledge_base' AND j.args->>'kb_id' = b.kb_id::text"
     " AND j.status IN ('todo', 'doing'))"
 )
-# Anything of the owner's still stored, live or waiting for its purge.
+# Anything of the owner's still to purge. In a company, what the erase left live is what it keeps.
 _STORED = (
-    "SELECT EXISTS (SELECT 1 FROM knowledge.bases WHERE owner_key = %(owner)s)"
-    " OR EXISTS (SELECT 1 FROM knowledge.documents WHERE uploaded_by = %(owner)s) AS stored"
+    "SELECT EXISTS (SELECT 1 FROM knowledge.bases WHERE owner_key = %(owner)s"
+    " AND (workspace_id IS NULL OR deleted_at IS NOT NULL))"
+    " OR EXISTS (SELECT 1 FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
+    " WHERE d.uploaded_by = %(owner)s"
+    " AND (b.workspace_id IS NULL OR d.deleted_at IS NOT NULL)) AS stored"
 )
 _EXPORT_DOCUMENTS = _DOCUMENT_COLUMNS + _DOCUMENT_FILTER + " ORDER BY d.created_at, d.doc_id"
 
@@ -847,7 +860,8 @@ class KnowledgeBases:
     async def erase(self, owner_key: str) -> KnowledgeErasureResponse:
         """Tombstone all of the owner's bases and documents, and their uploads to bases shared
         with them, and queue their purge (RAG-07.01, RAG-09.03). Members' uploads to the owner's
-        bases go with those bases.
+        bases go with those bases. In a company, the owner's shared bases and uploads to
+        colleagues' bases stay.
 
         Idempotent: a repeat tombstones nothing new, re-queues the purge of any base or upload
         whose purge is no longer waiting or running, and reports `purge_pending` until nothing is
@@ -864,6 +878,7 @@ class KnowledgeBases:
                     _ADVISORY_LOCK_SQL,
                     (f"{lock}:{owner_key}",),
                 )
+            await conn.execute(_LOCK_OWNED, (owner_key,))
             cursor = await conn.execute(_ERASE_BASES, (owner_key,))
             erased = [row["kb_id"] for row in await cursor.fetchall()]
             cursor = await conn.execute(_ERASE_DOCUMENTS, (erased,))
