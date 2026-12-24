@@ -752,6 +752,13 @@ class KnowledgeBases:
         )
         return _accepted({"doc_id": doc_id, "kb_id": kb_id, "status": "queued"})
 
+    async def company_usage(self, member_key: str) -> tuple[int, int]:
+        """The documents and stored bytes that count against the member's company."""
+        async with self._transaction(member_key) as conn:
+            usage = await (await conn.execute(_COMPANY_USAGE)).fetchone()
+        assert usage is not None  # nosec B101 - an aggregate always returns a row
+        return int(usage["documents"]), int(usage["bytes"])
+
     async def _check_quota(
         self, conn: psycopg.AsyncConnection[Any], owner_key: str, size: int, *, final: bool
     ) -> None:

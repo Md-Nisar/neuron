@@ -47,6 +47,21 @@ class WorkspaceMemberUpdate(BaseModel):
     role: WorkspaceRole
 
 
+class UsageOfLimit(BaseModel):
+    used: int
+    limit: int
+
+
+class WorkspaceUsage(BaseModel):
+    """A company's totals: no names, titles or content, and nobody's own share."""
+
+    tokens: UsageOfLimit
+    token_window_seconds: int
+    runs: UsageOfLimit
+    documents: UsageOfLimit | None  # None: knowledge is off
+    bytes: UsageOfLimit | None
+
+
 InvitedRole = Literal["admin", "member"]
 
 

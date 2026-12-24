@@ -6,8 +6,9 @@ import { InvitationsSection } from "./InvitationsSection";
 import { LeaveSection } from "./LeaveSection";
 import { MembersSection } from "./MembersSection";
 import { ROLE_TEXT } from "./messages";
+import { UsageSection } from "./UsageSection";
 
-/** A company's page: its people, for owners and admins, and the way out for everyone. */
+/** A company's page: its people and usage, for owners and admins, and the way out for everyone. */
 export function MembersScreen({
   deps,
   workspace,
@@ -29,6 +30,7 @@ export function MembersScreen({
         <>
           <MembersSection deps={deps} role={workspace.role} />
           <InvitationsSection deps={deps} />
+          <UsageSection deps={deps} />
         </>
       )}
       <LeaveSection deps={deps} onLeft={onLeft} />

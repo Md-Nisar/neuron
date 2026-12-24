@@ -487,6 +487,11 @@ class AgentService:
                     company, company.tokens if tokens is None else tokens
                 )
 
+    async def workspace_usage(self, workspace_id: uuid.UUID) -> tuple[int, int]:
+        """The tokens and runs that count against a company's limits now."""
+        key = f"workspace:{workspace_id}"
+        return await self._workspace_budget.used(key), await self._workspace_runs.runs_of(key)
+
     def _can_pause(self) -> bool:
         """Whether a run on this service can wait for an approval."""
         return self._persistence.checkpointer is not None and bool(self._tools().gated())

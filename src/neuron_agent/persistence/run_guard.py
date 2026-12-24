@@ -238,6 +238,11 @@ class PostgresRunGuard:
             cursor = await conn.execute(_THREADS_OF, (owner_key,))
             return frozenset(row["thread_id"] for row in await cursor.fetchall())
 
+    async def runs_of(self, owner_key: str) -> int:
+        async with self._transaction() as conn:
+            row = await (await conn.execute(_COUNT_RUNS, (owner_key,))).fetchone()
+            return int(row["n"]) if row else 0
+
     async def count_expired(self) -> int:
         """Leases past `expires_at` that nothing has deleted yet (the gauge's value)."""
         async with self._transaction() as conn:

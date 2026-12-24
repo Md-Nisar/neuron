@@ -177,6 +177,21 @@ async def test_a_cancelled_run_frees_the_companys_run_and_stays_charged(make: Ma
     assert (await service._workspace_budget.reserve(company, 40)).allowed
 
 
+async def test_usage_counts_what_the_company_holds_now(make: Make) -> None:
+    service, agent = make()
+    assert await service.workspace_usage(ACME) == (0, 0)
+    agent.tokens = 7
+    await ask(service, person("alice"))
+    agent.gate.clear()
+    run = asyncio.create_task(ask(service, person("bob")))
+    await agent.reached(2)
+    assert await service.workspace_usage(ACME) == (7 + 41, 1)
+    assert await service.workspace_usage(GLOBEX) == (0, 0)
+    agent.gate.set()
+    await run
+    assert await service.workspace_usage(ACME) == (14, 0)
+
+
 async def test_a_busy_thread_takes_none_of_the_companys_runs(make: Make) -> None:
     service, agent = make(
         checkpointer="memory", workspace_max_concurrent_runs=1, max_concurrent_runs_per_user=5

@@ -119,6 +119,7 @@ from neuron_agent.schemas.knowledge import (
     document_title,
 )
 from neuron_agent.schemas.workspaces import (
+    UsageOfLimit,
     WorkspaceInvitationCreate,
     WorkspaceInvitationCreated,
     WorkspaceInvitationsResponse,
@@ -127,6 +128,7 @@ from neuron_agent.schemas.workspaces import (
     WorkspaceMembersResponse,
     WorkspaceMemberUpdate,
     WorkspacesResponse,
+    WorkspaceUsage,
 )
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
@@ -1386,6 +1388,33 @@ async def _remove_member(principal: Principal | None, member_id: uuid.UUID | Non
     except AppError as exc:
         raise _http_error("workspace_member_remove_failed", exc) from exc
     return Response(status_code=204)
+
+
+@app.get("/v1/workspace/usage", response_model=WorkspaceUsage)
+async def get_workspace_usage(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceUsage:
+    """The company's totals beside its limits, for its owners and admins (ADR 0023; WS-04.02)."""
+    try:
+        place = _workspace(principal)
+        workspaces.require_admin(place, "workspaces:read_usage")
+        tokens, runs = await service.workspace_usage(place.workspace_id)
+        stored = None
+        if settings.knowledge_enabled:
+            stored = await knowledge.company_usage(place.member_key)
+    except AppError as exc:
+        raise _http_error("workspace_usage_failed", exc) from exc
+    documents = size = None
+    if stored is not None:
+        documents = UsageOfLimit(used=stored[0], limit=settings.workspace_max_documents)
+        size = UsageOfLimit(used=stored[1], limit=settings.workspace_max_bytes)
+    return WorkspaceUsage(
+        tokens=UsageOfLimit(used=tokens, limit=settings.workspace_token_budget),
+        token_window_seconds=settings.user_token_budget_window_seconds,
+        runs=UsageOfLimit(used=runs, limit=settings.workspace_max_concurrent_runs),
+        documents=documents,
+        bytes=size,
+    )
 
 
 @app.post("/v1/workspace/invitations", response_model=WorkspaceInvitationCreated, status_code=201)

@@ -215,6 +215,11 @@ class PostgresTokenBudget:
             if lock.users == 0:
                 self._retry_locks.pop(key, None)
 
+    async def used(self, key: str) -> int:
+        async with self._transaction() as conn:
+            cursor = await conn.execute(_WINDOW, {"span": self._span, "owner": key})
+            return sum(int(row["tokens"]) for row in await cursor.fetchall())
+
     @asynccontextmanager
     async def _gate(self, key: str) -> AsyncIterator[None]:
         """Limit one owner's reserves in flight; fails closed after `GATE_WAIT_SECONDS`."""

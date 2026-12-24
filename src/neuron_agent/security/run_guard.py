@@ -59,6 +59,10 @@ class RunGuard(Protocol):
         """The threads `owner_key` has a run on."""
         ...
 
+    async def runs_of(self, owner_key: str) -> int:
+        """How many runs count against `owner_key`'s cap now."""
+        ...
+
 
 class InMemoryRunGuard:
     """Process-local run guard; not shared across replicas (ADR 0005 decisions 5 and 6).
@@ -126,3 +130,6 @@ class InMemoryRunGuard:
             for thread_id, active_owner in self._active_thread_owners.items()
             if active_owner == owner_key
         )
+
+    async def runs_of(self, owner_key: str) -> int:
+        return self._active_runs_by_owner.get(owner_key, 0)

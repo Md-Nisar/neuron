@@ -75,6 +75,8 @@ def test_every_route_has_an_attack() -> None:
         ("DELETE", "/v1/workspace/members/{member_id}"),
         ("DELETE", "/v1/workspace/members/me"),
         ("GET", "/v1/me/workspaces"),
+        # `test_postgres_workspace_usage.py` this one.
+        ("GET", "/v1/workspace/usage"),
         # And `test_postgres_workspace_invitations.py` these.
         ("GET", "/v1/workspace/invitations"),
         ("POST", "/v1/workspace/invitations"),
