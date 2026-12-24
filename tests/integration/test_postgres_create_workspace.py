@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import uuid
 from argparse import Namespace
 from types import SimpleNamespace
 from typing import Any
@@ -184,11 +185,20 @@ async def test_the_command_reaches_the_audit_log(
         identity_hash_key=SecretStr(_KEY_A),
         postgres_migration_dsn=SecretStr(role_db.migrator_dsn),
     )
-    parsed = Namespace(name="Acme", owner_subject="alice", owner_name="Alice", confirm=False)
+    parsed = Namespace(
+        action="create", name="Acme", owner_subject="alice", owner_name="Alice", confirm=False
+    )
     await asyncio.to_thread(cli._workspace, settings, parsed)  # it runs its own event loop
-    assert capsys.readouterr().out.startswith("workspace created: ")
+    said, created = capsys.readouterr().out.strip().rsplit(" ", 1)
+    assert said == "workspace created:"
+    parsed = Namespace(action="suspend", id=uuid.UUID(created))
+    await asyncio.to_thread(cli._workspace, settings, parsed)
+    with pytest.raises(SystemExit):
+        await asyncio.to_thread(cli._workspace, settings, parsed)
+    assert "suspend failed: the company is already suspended" in capsys.readouterr().err
     logged = await _rows(role_db.migrator_dsn, "SELECT payload FROM neuron_audit_log ORDER BY seq")
     assert [json.loads(row[0])["event"] for row in logged] == [
         "workspace_created",
         "workspace_member_added",
+        "workspace_suspended",
     ]

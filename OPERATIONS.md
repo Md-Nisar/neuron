@@ -439,15 +439,21 @@ python -m neuron_agent.persistence.cli workspace create \
 
 - It prints the new workspace's ID, which the owner's client sends as `X-Workspace-Id`.
 - **Copy `sub` exactly from the login provider, and check `APP_AUTH_ISSUER`.** Neuron cannot check
-  either: a wrong one makes a company its owner cannot enter. To recover, set that company's `status`
-  to `suspended` by hand and create it again.
+  either: a wrong one makes a company its owner cannot enter. To recover, suspend that company and
+  create it again.
 - **The first company ends sharing by role between personal knowledge bases.** If any base is shared
   that way, the command lists the grants and creates nothing until you add `--confirm`.
 - **After the first company exists, do not roll back** to a version without workspaces: it would match
   role grants across companies. `APP_IDENTITY_HASH_KEY` can no longer be rotated either.
 - The database refuses to remove, demote, move or delete a company's last owner
   (`neuron_workspace_last_owner`), also in SQL run by hand. It does not cover `TRUNCATE` or a company
-  whose status is `deleting`: before you set one back to `active`, check that it has an owner.
+  whose status is `deleting`.
+
+**Suspend and resume.** `workspace suspend --id <workspace ID>` closes a company at once: every request
+in it gets `404 workspace_not_found`, owners included, and a run in progress loses it at its next tool
+call. Nothing is deleted, but the 30 days for members already removed keep running.
+`workspace resume --id <workspace ID>` opens it again. It also undoes a deletion an owner asked for,
+within 30 days and only while the company has an owner.
 
 **Limits.** Beside each member's own limits, a company has a token budget (`APP_WORKSPACE_TOKEN_BUDGET`,
 over the same window) and a cap on runs in flight (`APP_WORKSPACE_MAX_CONCURRENT_RUNS`). The stricter
