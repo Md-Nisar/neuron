@@ -45,6 +45,8 @@ Neuron Agent implements a centralized, typed error taxonomy rooted in `AppError`
 | `export_too_large` | 413 | No | Yes | No | Export response page exceeds `APP_USER_DATA_EXPORT_MAX_BYTES` (5 MB). | Paginate export using smaller `limit` / `message_limit`. |
 | `byte_quota_exceeded` | 413 | No | Yes | No | User stored file bytes exceed `APP_KNOWLEDGE_MAX_BYTES_PER_USER` (1 GB). | Delete old documents. |
 | `document_quota_exceeded` | 413 | No | Yes | No | User stored documents exceed quota (1,000). | Delete old documents. |
+| `workspace_byte_quota_exceeded` | 413 | No | Yes | No | The company's stored bytes exceed `APP_WORKSPACE_MAX_BYTES` (10 GB). | Members delete documents they no longer need. |
+| `workspace_document_quota_exceeded` | 413 | No | Yes | No | The company holds `APP_WORKSPACE_MAX_DOCUMENTS` (10,000) documents. | Members delete documents they no longer need. |
 | `page_quota_exceeded` | 413 | No | Yes | No | User parsed pages exceed quota (20,000). | Delete old documents. |
 | `unsupported_media_type` | 415 | No | Yes | No | Uploaded file format is not PDF, DOCX, XLSX, PPTX, TXT, MD, or CSV. | Convert file to supported document format. |
 | `encrypted_pdf` | 415 | No | Yes | No | Uploaded PDF has password protection or DRM encryption. | Decrypt file before uploading. |

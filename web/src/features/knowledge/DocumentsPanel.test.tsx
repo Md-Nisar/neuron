@@ -208,6 +208,18 @@ describe("documents", () => {
     );
   });
 
+  it("says that it is the company's storage that is full", async () => {
+    const { user } = setup([[]], {
+      uploads: [jsonResponse(413, { detail: "workspace_byte_quota_exceeded" })],
+    });
+
+    await user.upload(screen.getByLabelText("Upload files"), new File(["x"], "notes.txt"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "notes.txt: Your company has used all its document storage.",
+    );
+  });
+
   it("keeps every refusal of a batch in view, and lists each upload once accepted", async () => {
     const { fetch, user } = setup([[], [doc("ready")]], {
       uploads: [

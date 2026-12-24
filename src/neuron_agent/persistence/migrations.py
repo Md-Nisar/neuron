@@ -995,6 +995,26 @@ ALTER TABLE knowledge.bases ADD COLUMN IF NOT EXISTS workspace_access text
 """,
         feature="knowledge",
     ),
+    # A company's storage is counted at each upload (WS-04.01), deleted documents included, which
+    # no other index on `kb_id` covers.
+    Migration(
+        version=47,
+        name="documents_kb_size_idx",
+        sql="CREATE INDEX CONCURRENTLY IF NOT EXISTS documents_kb_size_idx"
+        " ON knowledge.documents (kb_id) INCLUDE (size_bytes)",
+        concurrent=True,
+        index="knowledge.documents_kb_size_idx",
+        feature="knowledge",
+    ),
+    Migration(
+        version=48,
+        name="bases_workspace_idx",
+        sql="CREATE INDEX CONCURRENTLY IF NOT EXISTS bases_workspace_idx"
+        " ON knowledge.bases (workspace_id) WHERE workspace_id IS NOT NULL",
+        concurrent=True,
+        index="knowledge.bases_workspace_idx",
+        feature="knowledge",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"

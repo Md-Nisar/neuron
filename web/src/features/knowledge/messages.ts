@@ -106,6 +106,10 @@ const UPLOAD_REFUSALS: Record<string, string> = {
   byte_quota_exceeded: "You have used all your document storage. Delete documents to upload more.",
   document_quota_exceeded: "You have reached your document limit. Delete documents to upload more.",
   page_quota_exceeded: "You have reached your page limit. Delete documents to upload more.",
+  workspace_byte_quota_exceeded:
+    "Your company has used all its document storage. Someone has to delete documents first.",
+  workspace_document_quota_exceeded:
+    "Your company has reached its document limit. Someone has to delete documents first.",
   ingestion_concurrency_exceeded:
     "Too many of your documents are still being processed. Try again in a moment.",
   upload_busy: "The service is busy with other uploads. Try again in a moment.",
