@@ -64,6 +64,19 @@ async def test_authentication_returns_owner_key_and_permissions(
     assert set(user["permissions"]) == principal.scopes
 
 
+@pytest.mark.parametrize("name", [b"x-workspace-id", b"X-Workspace-Id"])
+@pytest.mark.parametrize("mode", ["none", "jwt"])
+async def test_a_request_for_a_company_is_refused_not_served_as_personal(
+    monkeypatch: pytest.MonkeyPatch, name: bytes, mode: str
+) -> None:
+    env = "development" if mode == "none" else "production"
+    monkeypatch.setattr(agent_server, "settings", SimpleNamespace(auth_mode=mode, env=env))
+    with pytest.raises(agent_server.Auth.exceptions.HTTPException) as error:
+        await agent_server.authenticate("Bearer signed-token", {name: b""})
+    # Agent Server passes on a 401 or 403 from this handler; any other status becomes a 500.
+    assert error.value.status_code == 403
+
+
 async def test_invalid_token_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     class Verifier:
         async def verify(self, authorization: str | None) -> Principal:

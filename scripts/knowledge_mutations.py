@@ -128,8 +128,8 @@ MUTANTS = [
         (
             Edit(
                 "memory/tools.py",
-                'ToolSpec(_report_errors(forget), MEMORY_TOOL_SCOPES["forget"], "mutating")',
-                'ToolSpec(_report_errors(forget), MEMORY_TOOL_SCOPES["forget"], "read")',
+                '_report_errors(forget), MEMORY_TOOL_SCOPES["forget"], "mutating"',
+                '_report_errors(forget), MEMORY_TOOL_SCOPES["forget"], "read"',
             ),
         ),
     ),
@@ -163,7 +163,7 @@ MUTANTS = [
     Mutant(
         "Exfiltration to MCP after a search",
         "knowledge tools do not taint",
-        (Edit("knowledge/tools.py", '"read", taints_run=True)', '"read", taints_run=False)'),),
+        (Edit("knowledge/tools.py", "taints_run=True,", "taints_run=False,"),),
     ),
     Mutant(
         "Worker killed during ingestion",

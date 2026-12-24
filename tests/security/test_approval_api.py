@@ -66,7 +66,10 @@ def api(
         built = jwt_api_factory()
         built.service.use_registry(
             ToolRegistry(
-                [*builtin_registry(), ToolSpec(note_taker, "tools:note_taker", "mutating")]
+                [
+                    *builtin_registry(),
+                    ToolSpec(note_taker, "tools:note_taker", "mutating", in_workspaces=True),
+                ]
             )
         )
         asyncio.run(built.service.startup())

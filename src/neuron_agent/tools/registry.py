@@ -46,6 +46,9 @@ class ToolSpec:
     # The tool returns untrusted or private data (MCP output, the user's notes). Once a run has
     # read such a result, a call that sends data out (any MCP tool) needs a human.
     taints_run: bool = False
+    # Works inside a company workspace (ADR 0023). Off unless set: MCP and Data Gateway tools have
+    # no per-company design yet, so they are neither offered nor run there.
+    in_workspaces: bool = False
 
     def __post_init__(self) -> None:
         if self.name in HIGH_RISK_TOOL_NAMES:
@@ -114,17 +117,21 @@ class ToolRegistry:
         spec = self._specs.get(name)
         return spec.scope if spec else None
 
-    def visible_to(self, permissions: frozenset[str]) -> list[str]:
+    def visible_to(self, permissions: frozenset[str], *, in_workspace: bool = False) -> list[str]:
         """Names of the tools a caller holding `permissions` may be offered and may run."""
         return [
             spec.name
             for spec in self._specs.values()
-            if spec.scope is None or spec.scope in permissions
+            if (spec.scope is None or spec.scope in permissions)
+            and (spec.in_workspaces or not in_workspace)
         ]
 
 
 def builtin_registry() -> ToolRegistry:
     """The tools that ship with the service."""
     return ToolRegistry(
-        [ToolSpec(utc_now, scope=None), ToolSpec(calculator, scope="tools:calculator")]
+        [
+            ToolSpec(utc_now, scope=None, in_workspaces=True),
+            ToolSpec(calculator, scope="tools:calculator", in_workspaces=True),
+        ]
     )
