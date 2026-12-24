@@ -161,7 +161,7 @@ def test_the_models_stored_values_are_every_value_the_data_holds(acme: tuple[str
         for term in listed:
             field = model.fields[term.id]
             schema, table = model.datasets[field.dataset].table.split(".")
-            query = sql.SQL("SELECT DISTINCT {c} FROM {t} WHERE {c} <> '' ORDER BY 1").format(
+            query = sql.SQL("SELECT DISTINCT {c} COLLATE \"C\" FROM {t} WHERE {c} <> '' ORDER BY 1").format(
                 c=sql.Identifier(field.column), t=sql.Identifier(schema, table)
             )
             held = tuple(row[0] for row in conn.execute(query))
