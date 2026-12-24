@@ -86,7 +86,7 @@ from neuron_agent.schemas.agent import (
     UserThreadSummary,
 )
 from neuron_agent.schemas.knowledge import KnowledgeErasureResponse
-from neuron_agent.security.auth import Principal, principal_data_key
+from neuron_agent.security.auth import Principal, principal_data_key, principal_owner_key
 from neuron_agent.security.authorization import (
     DEV_PERMISSIONS,
     AuthorizationContext,
@@ -101,6 +101,7 @@ from neuron_agent.security.output_policy import (
 )
 from neuron_agent.security.run_guard import RunClaimDenied, RunDenialReason, RunGuard, RunLease
 from neuron_agent.security.usage_budget import BudgetReservation, TokenBudget
+from neuron_agent.security.workspaces import Workspaces
 from neuron_agent.services.streaming import AnswerTokenExtractor, StreamEvent, tool_call_names
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 
@@ -165,8 +166,10 @@ class AgentService:
         token_budget: TokenBudget | None = None,
         run_guard: RunGuard | None = None,
         retriever: Callable[[], Retriever] | None = None,
+        workspaces: Callable[[], Workspaces] | None = None,
     ) -> None:
         self._settings = settings
+        self._workspaces = workspaces
         self._retriever = retriever  # the API's, shared with the knowledge tools
         self._persistence = persistence or build_persistence(settings)
         self._token_budget = token_budget or build_token_budget(settings, self._persistence)
@@ -210,7 +213,7 @@ class AgentService:
                 max_chars=self._settings.memory_max_chars,
                 ttl_days=self._settings.memory_ttl_days,
             )
-            specs.extend(memory_specs(self._memory))
+            specs.extend(memory_specs(self._memory, self._still_member))
         if knowledge:
             specs.extend(
                 knowledge_specs(self._settings, lambda: self._persistence.pool, self._retriever)
@@ -218,6 +221,21 @@ class AgentService:
         specs.extend(data)
         self._registry = ToolRegistry(specs)
         self._composed = True
+
+    async def _still_member(self, principal: Principal) -> bool:
+        """Whether the caller still belongs to the company their run began in (always, in the
+        personal workspace). False when that cannot be read."""
+        workspace, key = principal.workspace, self._settings.identity_hash_key
+        if workspace is None:
+            return True
+        if self._workspaces is None or key is None:
+            return False
+        owner_key = principal_owner_key(principal, key.get_secret_value())
+        try:
+            found = await self._workspaces().membership(workspace.workspace_id, owner_key)
+        except PersistenceError:
+            return False
+        return found is not None
 
     async def startup(self) -> None:
         """Open persistence resources (connection pool) and build the graph.

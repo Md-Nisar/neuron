@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 import structlog.testing
@@ -205,7 +206,7 @@ def test_a_failed_untrusted_call_does_not_taint_the_run() -> None:
 def test_recall_and_every_mcp_tool_taint_a_run() -> None:
     from neuron_agent.memory.tools import memory_specs
 
-    recall = next(spec for spec in memory_specs(object()) if spec.name == "recall")  # type: ignore[arg-type]
+    recall = next(spec for spec in memory_specs(object(), AsyncMock()) if spec.name == "recall")  # type: ignore[arg-type]
 
     assert recall.taints_run
     assert _registry().tainting() == {"mcp_docs_read", "mcp_web_search"}

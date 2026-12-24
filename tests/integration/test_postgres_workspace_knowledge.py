@@ -18,13 +18,14 @@ import test_postgres_knowledge_reconcile as reconcile
 import test_postgres_knowledge_reindex as reindex
 from test_postgres_knowledge_api import _document, _requests, _send, api  # noqa: F401
 from test_postgres_knowledge_ingest import setup  # noqa: F401
-from test_postgres_knowledge_search_api import _ids, _seed
+from test_postgres_knowledge_search_api import _ids, _runtime, _seed
 from test_postgres_knowledge_tables import _superuser, worker  # noqa: F401
 from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
 from tests.conftest import ACME, GLOBEX, JwtApi, bearer, enable_workspaces, workspace_person
 
 from neuron_agent.api import main as api_main
 from neuron_agent.errors.base import KnowledgeBaseNotFoundError
+from neuron_agent.knowledge import tools as knowledge_tools
 from neuron_agent.knowledge.ingest import Ingestor
 from neuron_agent.schemas.knowledge import KnowledgeGrant
 from neuron_agent.security.auth import member_key, principal_owner_key
@@ -176,16 +177,36 @@ async def test_a_personal_base_is_shared_by_role_until_the_first_company_exists(
     ],
 )
 async def test_a_run_in_progress_loses_the_company_at_its_next_call(
-    client: tuple[JwtApi, RoleDatabase], change: str
+    client: tuple[JwtApi, RoleDatabase], change: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The chat tools call these with the key the run began with; no request checks it again."""
+    """The chat tools use the key the run began with; no request checks it again."""
     _, db = client
     await _companies(db)
     key = _key("alice", ACME)
     base = await api_main.knowledge.create(key, "plans", "self_hosted")
     await _seed(db, str(base.kb_id), ["quarterly budget"])
-    assert len((await api_main.retriever().search(key, "quarterly budget", k=1)).passages) == 1
+    route = api_main.retriever()
+    monkeypatch.setattr(knowledge_tools, "create_embedding_provider", lambda _: route._embeddings)
+    specs = {s.name: s.tool for s in knowledge_tools.knowledge_specs(route._settings, route._pool)}
+
+    async def call(name: str, **args: Any) -> str:
+        args["runtime"] = _runtime(key, {str(base.kb_id)})
+        message = await specs[name].ainvoke(
+            {"name": name, "args": args, "id": "call-1", "type": "tool_call"}
+        )
+        return f"{message.status} {message.content}"
+
+    calls = (("list_knowledge_bases", {}, "plans"),)
+    calls += (("search_knowledge", {"query": "quarterly budget"}, "quarterly budget"),)
+    for name, args, secret in calls:
+        found = await call(name, **args)
+        assert found.startswith("success")
+        assert secret in found
     await _superuser(db, change)
+    for name, args, secret in calls:
+        refused = await call(name, **args)
+        assert refused.startswith("error")
+        assert secret not in refused
     with pytest.raises(KnowledgeBaseNotFoundError):
         await api_main.knowledge.list(key)
     with pytest.raises(KnowledgeBaseNotFoundError):
