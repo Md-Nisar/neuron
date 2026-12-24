@@ -41,12 +41,12 @@ First useful release: E00 to E04.
 
 ## WS-E00 Decide
 
-**WS-00.01 ADR: workspaces** (M). *Written, waiting for owner review.* As the owner, I want the design recorded, so that code follows agreed rules.
+**WS-00.01 ADR: workspaces** (M). *Done (#926); the owner has not yet reviewed the text.* As the owner, I want the design recorded, so that code follows agreed rules.
 - D1 to D5 answered; ADR 0006's "no tenant" decision and ADR 0014's sharing rules amended.
 - Records alternatives rejected: schema per tenant, tenant from the token only, separate deployments.
 - Records the licence rule: no code from Dify, Open WebUI or any `ee/` folder.
 
-**WS-00.02 Threat model** (S). *Written, waiting for owner review.* As a security reviewer, I want each cross-workspace attack listed.
+**WS-00.02 Threat model** (S). *Done (#926); the owner has not yet reviewed the text.* As a security reviewer, I want each cross-workspace attack listed.
 - Covers forged and stale workspace IDs, role-name clashes, caches, jobs, files, memory, tools, logs and invitations.
 - Each threat names its control and the story that tests it.
 
