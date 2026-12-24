@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from neuron_agent.schemas.knowledge import ExportedKnowledgeBase
 from neuron_agent.security.workspaces import WorkspaceRole
 
 
@@ -60,6 +61,17 @@ class WorkspaceUsage(BaseModel):
     runs: UsageOfLimit
     documents: UsageOfLimit | None  # None: knowledge is off
     bytes: UsageOfLimit | None
+
+
+class WorkspaceExport(BaseModel):
+    """The company's people and shared knowledge, without file contents or anything private."""
+
+    workspace_id: uuid.UUID
+    exported_at: datetime
+    members: list[WorkspaceMember]
+    knowledge_bases: list[ExportedKnowledgeBase] | None  # None: knowledge is off
+    # Shared only with roles the caller does not have; their owners can share them with everyone.
+    knowledge_bases_not_included: int | None
 
 
 class WorkspaceDeletionRequest(BaseModel):

@@ -23,6 +23,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import FrameType
 from typing import Annotated, Any
 from urllib.parse import quote, urlsplit
@@ -47,6 +48,7 @@ from neuron_agent.config.settings import Settings, get_settings
 from neuron_agent.errors.base import (
     AppError,
     AuthenticationError,
+    AuthorizationError,
     ConcurrentRunsExceededError,
     DownloadBusyError,
     IngestionConcurrencyError,
@@ -103,6 +105,7 @@ from neuron_agent.schemas.agent import (
 from neuron_agent.schemas.knowledge import (
     TITLE_MAX,
     DocumentAccepted,
+    ExportedKnowledgeBase,
     KnowledgeBase,
     KnowledgeBaseCreate,
     KnowledgeBasesResponse,
@@ -122,6 +125,7 @@ from neuron_agent.schemas.workspaces import (
     UsageOfLimit,
     WorkspaceDeletion,
     WorkspaceDeletionRequest,
+    WorkspaceExport,
     WorkspaceInvitationCreate,
     WorkspaceInvitationCreated,
     WorkspaceInvitationsResponse,
@@ -1416,6 +1420,51 @@ async def get_workspace_usage(
         runs=UsageOfLimit(used=runs, limit=settings.workspace_max_concurrent_runs),
         documents=documents,
         bytes=size,
+    )
+
+
+@app.get("/v1/workspace/export", response_model=WorkspaceExport)
+async def export_workspace(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceExport:
+    """The company's members and shared knowledge, for an owner (ADR 0023; WS-04.04)."""
+    action = "workspaces:export"
+    try:
+        place = _workspace(principal)
+        workspaces.require_owner(place, action)
+        bases: list[ExportedKnowledgeBase] | None = None
+        left_out = None
+        if settings.knowledge_enabled:
+            if principal is None or "knowledge:read" not in principal.scopes:
+                audit(
+                    "authorization_denied",
+                    outcome="denied",
+                    actor=place.member_key[:12],
+                    action="knowledge:read",
+                    resource_type="workspace",
+                    resource_id=str(place.workspace_id),
+                    reason="insufficient_scope",
+                )
+                raise AuthorizationError("the token must allow reading knowledge too")
+            bases, left_out = await knowledge.export_company(place.member_key, _roles(principal))
+        members = await workspaces.members(place)
+    except AppError as exc:
+        raise _http_error("workspace_export_failed", exc) from exc
+    audit(
+        "workspace_exported",
+        outcome="allowed",
+        actor=place.member_key[:12],
+        action=action,
+        resource_type="workspace",
+        resource_id=str(place.workspace_id),
+        count=len(bases or []),
+    )
+    return WorkspaceExport(
+        workspace_id=place.workspace_id,
+        exported_at=datetime.now(UTC),
+        members=members,
+        knowledge_bases=bases,
+        knowledge_bases_not_included=left_out,
     )
 
 
