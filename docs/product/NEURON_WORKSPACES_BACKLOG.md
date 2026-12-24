@@ -1,6 +1,7 @@
 # Neuron workspaces backlog (B2C and B2B)
 
-Status: **WS-E00 in progress**, 2026-12-24. The owner approved D1 to D5. No code or GitHub issues yet.
+Status: **WS-E01 in progress**, 2026-12-24. The owner approved D1 to D5 and left the remaining design choices
+to the implementer. Progress is in the GitHub issues (label `workspaces`).
 Based on the [multi-tenancy research](../research/multi-tenancy/MULTI_TENANCY_RESEARCH.md). Design:
 [ADR 0023](../decisions/0023-workspaces.md) and its [threat model](../security/threat-model-workspaces.md).
 

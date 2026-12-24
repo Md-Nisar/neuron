@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-24), accepted when its PR merges. The owner approved the direction and decisions
+Accepted (2026-12-24), accepted when its PR merges. The owner approved the direction and decisions
 D1 to D5 of the [workspaces backlog](../product/NEURON_WORKSPACES_BACKLOG.md) on 2026-12-24, but has
 not yet reviewed this text. Not built. Amends ADR 0006 and ADR 0014 (see "Amendments").
 
