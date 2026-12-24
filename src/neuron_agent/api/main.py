@@ -117,7 +117,13 @@ from neuron_agent.schemas.knowledge import (
     WebPageAdd,
     document_title,
 )
-from neuron_agent.schemas.workspaces import WorkspaceMembersResponse, WorkspaceMemberUpdate
+from neuron_agent.schemas.workspaces import (
+    WorkspaceInvitationCreate,
+    WorkspaceInvitationCreated,
+    WorkspaceInvitationsResponse,
+    WorkspaceMembersResponse,
+    WorkspaceMemberUpdate,
+)
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
     Principal,
@@ -1356,6 +1362,43 @@ async def _remove_member(principal: Principal | None, member_id: uuid.UUID | Non
         await workspaces.remove(_workspace(principal), member_id, knowledge.hand_over)
     except AppError as exc:
         raise _http_error("workspace_member_remove_failed", exc) from exc
+    return Response(status_code=204)
+
+
+@app.post("/v1/workspace/invitations", response_model=WorkspaceInvitationCreated, status_code=201)
+async def create_workspace_invitation(
+    body: WorkspaceInvitationCreate,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> WorkspaceInvitationCreated:
+    """Make a link that lets one person join as admin or member (ADR 0023; WS-03.03)."""
+    try:
+        return await workspaces.invite(_workspace(principal), body.role)
+    except AppError as exc:
+        raise _http_error("workspace_invitation_create_failed", exc) from exc
+
+
+@app.get("/v1/workspace/invitations", response_model=WorkspaceInvitationsResponse)
+async def list_workspace_invitations(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceInvitationsResponse:
+    """The links that can still be used, without their tokens."""
+    try:
+        return WorkspaceInvitationsResponse(
+            invitations=await workspaces.invitations(_workspace(principal))
+        )
+    except AppError as exc:
+        raise _http_error("workspace_invitations_list_failed", exc) from exc
+
+
+@app.delete("/v1/workspace/invitations/{invitation_id}", status_code=204)
+async def revoke_workspace_invitation(
+    invitation_id: uuid.UUID,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    try:
+        await workspaces.revoke_invitation(_workspace(principal), invitation_id)
+    except AppError as exc:
+        raise _http_error("workspace_invitation_revoke_failed", exc) from exc
     return Response(status_code=204)
 
 

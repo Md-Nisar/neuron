@@ -11,6 +11,8 @@ member or suspending a company counts from the next request. A database failure 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import secrets
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -23,12 +25,18 @@ from psycopg_pool import AsyncConnectionPool
 from neuron_agent.errors.base import (
     AppError,
     PersistenceError,
+    WorkspaceInvitationNotFoundError,
     WorkspaceLastOwnerError,
     WorkspaceMemberNotFoundError,
     WorkspaceRoleError,
 )
 from neuron_agent.observability.audit import audit
-from neuron_agent.schemas.workspaces import WorkspaceMember
+from neuron_agent.schemas.workspaces import (
+    InvitedRole,
+    WorkspaceInvitation,
+    WorkspaceInvitationCreated,
+    WorkspaceMember,
+)
 from neuron_agent.security.workspaces import WorkspaceMembership, WorkspaceRole
 
 logger = structlog.get_logger(__name__)
@@ -68,6 +76,33 @@ _REMOVE = (
 _SET_ROLE = (
     "UPDATE neuron_workspace_members SET role = %s, updated_at = now()"
     " WHERE workspace_id = %s AND member_id = %s"
+)
+# The caller's row, held: a removal or demotion waits, and then revokes what this adds.
+_SENDER = (
+    "SELECT m.role FROM neuron_workspace_members m JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.member_key = %s AND m.removed_at IS NULL AND w.status = 'active' FOR SHARE OF m"
+)
+_INVITE = (
+    "INSERT INTO neuron_workspace_invitations"
+    " (invitation_id, workspace_id, token_hash, role, sent_by) VALUES (%s, %s, %s, %s, %s)"
+    " RETURNING expires_at"
+)
+_INVITATIONS = (
+    "SELECT i.invitation_id, i.role, m.display_name AS invited_by, i.created_at, i.expires_at"
+    " FROM neuron_workspace_invitations i JOIN neuron_workspace_members m"
+    " ON m.member_key = i.sent_by WHERE i.workspace_id = %s"
+    " AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()"
+    " ORDER BY i.created_at, i.invitation_id"
+)
+_REVOKE = (
+    "UPDATE neuron_workspace_invitations SET revoked_at = now()"
+    " WHERE workspace_id = %s AND invitation_id = %s"
+    " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING 1"
+)
+# An invitation is only as good as its sender (ADR 0023 decision 9).
+_REVOKE_SENT = (
+    "UPDATE neuron_workspace_invitations SET revoked_at = now()"
+    " WHERE sent_by = %s AND used_at IS NULL AND revoked_at IS NULL"
 )
 # Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
 HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
@@ -116,6 +151,8 @@ class PostgresWorkspaces:
             if target["role"] == role:
                 return
             await conn.execute(_SET_ROLE, (role, place.workspace_id, member_id))
+            if _RANK[role] < _RANK[target["role"]]:
+                await conn.execute(_REVOKE_SENT, (target["member_key"],))
         audit(
             "workspace_member_role_changed",
             outcome="allowed",
@@ -154,6 +191,7 @@ class PostgresWorkspaces:
                 raise WorkspaceLastOwnerError("a company must keep an owner")
             heir = mine if mine in owners else min(owners, key=lambda row: row["joined_at"])
             await conn.execute(_REMOVE, (place.workspace_id, target["member_id"]))
+            await conn.execute(_REVOKE_SENT, (target["member_key"],))
             bases = await hand_over(
                 conn, place.workspace_id, target["member_key"], heir["member_key"]
             )
@@ -176,6 +214,51 @@ class PostgresWorkspaces:
                 resource_id=str(kb_id),
             )
 
+    async def invite(
+        self, place: WorkspaceMembership, role: InvitedRole
+    ) -> WorkspaceInvitationCreated:
+        """Make a link's token, valid once and for 24 hours. It is returned here and never again:
+        only its hash is stored."""
+        action = "workspaces:invite"
+        invitation_id, token = uuid.uuid4(), secrets.token_urlsafe(32)
+        async with self._connection() as conn, conn.transaction():
+            await self._manage(conn, place, action)
+            cursor = await conn.execute(
+                _INVITE,
+                (invitation_id, place.workspace_id, _hash(token), role, place.member_key),
+            )
+            [row] = await cursor.fetchall()
+        _audit_invitation("created", place, action, invitation_id, role=role)
+        return WorkspaceInvitationCreated(
+            invitation_id=invitation_id, token=token, role=role, expires_at=row["expires_at"]
+        )
+
+    async def invitations(self, place: WorkspaceMembership) -> list[WorkspaceInvitation]:
+        """The company's links that can still be used, for its owners and admins."""
+        if _RANK[place.role] < _RANK["admin"]:
+            raise _denied(place, "workspaces:list_invitations")
+        async with self._connection() as conn:
+            cursor = await conn.execute(_INVITATIONS, (place.workspace_id,))
+            return [WorkspaceInvitation(**row) for row in await cursor.fetchall()]
+
+    async def revoke_invitation(self, place: WorkspaceMembership, invitation_id: uuid.UUID) -> None:
+        action = "workspaces:revoke_invitation"
+        async with self._connection() as conn, conn.transaction():
+            await self._manage(conn, place, action)
+            cursor = await conn.execute(_REVOKE, (place.workspace_id, invitation_id))
+            if await cursor.fetchone() is None:
+                raise WorkspaceInvitationNotFoundError("no such open invitation")
+        _audit_invitation("revoked", place, action, invitation_id)
+
+    @staticmethod
+    async def _manage(
+        conn: psycopg.AsyncConnection[Any], place: WorkspaceMembership, action: str
+    ) -> None:
+        """Refuse a caller who is no longer an owner or admin, and hold their role."""
+        row = await (await conn.execute(_SENDER, (place.member_key,))).fetchone()
+        if row is None or _RANK[row["role"]] < _RANK["admin"]:
+            raise _denied(place, action)
+
     @asynccontextmanager
     async def _connection(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
         try:
@@ -194,6 +277,28 @@ class PostgresWorkspaces:
                 raise WorkspaceLastOwnerError("a company must keep an owner") from exc
             logger.warning("workspace_db_unavailable", error_type=type(exc).__name__)
             raise PersistenceError("workspace database unavailable") from exc
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _audit_invitation(
+    what: str,
+    place: WorkspaceMembership,
+    action: str,
+    invitation_id: uuid.UUID,
+    role: str | None = None,
+) -> None:
+    audit(
+        f"workspace_invitation_{what}",
+        outcome="allowed",
+        actor=place.member_key[:12],
+        action=action,
+        resource_type="workspace_invitation",
+        resource_id=str(invitation_id),
+        role=role,
+    )
 
 
 def _denied(place: WorkspaceMembership, action: str, target: str | None = None) -> AppError:

@@ -143,6 +143,12 @@ class WorkspaceMemberNotFoundError(AppError):
     context = ErrorContext(code="workspace_member_not_found", http_status=404)
 
 
+class WorkspaceInvitationNotFoundError(AppError):
+    """No usable invitation: unknown, used, expired, revoked or another company's look the same."""
+
+    context = ErrorContext(code="workspace_invitation_not_found", http_status=404)
+
+
 class WorkspaceAlreadyMemberError(AppError):
     """The person is already in the company; a link never changes their role."""
 
