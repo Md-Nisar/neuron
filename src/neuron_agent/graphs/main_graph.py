@@ -143,6 +143,7 @@ async def call_agent(
     guarded = _guard_answer(answer, state, authorization)
     if guarded is not answer:
         cited, data_cited = [], []  # the refusal cites nothing
+    cited = [_guard_result(citation, state, authorization) for citation in cited]
     answer = guarded
     if (text := block_images(answer.answer)) != answer.answer:
         answer = answer.model_copy(update={"answer": text})
@@ -245,13 +246,52 @@ def _guard_answer(
     """
     if not leaks_system_prompt(answer.answer):
         return answer
+    _record_block(state, authorization, answer_chars=len(answer.answer))
+    return answer.model_copy(
+        update={
+            "answer": SYSTEM_PROMPT_REFUSAL,
+            "refused": True,
+            "clarification_needed": False,
+            "confidence": min(answer.confidence, 0.5),
+            "citations": [],
+            "data_citations": [],
+        }
+    )
+
+
+def _guard_result(
+    citation: Citation, state: MainGraphState, authorization: AuthorizationContext | None
+) -> Citation:
+    """Drop a table citation's rows when they reproduce the system prompt: the model writes the
+    SQL, so a literal or a column alias in it can carry text the answer's check never sees. Read
+    along rows and down columns, so text split over cells is found either way."""
+    if citation.result is None:
+        return citation
+    grid: list[list[Any]] = [
+        [column.name for column in citation.result.columns],
+        *citation.result.rows,
+    ]
+    texts = (
+        " ".join(cell for line in lines for cell in line if isinstance(cell, str))
+        for lines in (grid, list(zip(*grid, strict=True)))
+    )
+    if not any(leaks_system_prompt(text) for text in texts):
+        return citation
+    _record_block(state, authorization, result_rows=len(citation.result.rows))
+    return citation.model_copy(update={"result": None})
+
+
+def _record_block(
+    state: MainGraphState, authorization: AuthorizationContext | None, **size: int
+) -> None:
+    """Count, log and audit an output that reproduced the system prompt: its size, no text."""
     metrics.record_policy_block(POLICY_RULE)
     logger.warning(
         "system_prompt_disclosure_blocked",
         request_id=state.get("request_id"),
         thread_id=state.get("thread_id"),
         run_id=state.get("run_id"),
-        answer_chars=len(answer.answer),
+        **size,
     )
     audit(
         "output_blocked",
@@ -263,16 +303,6 @@ def _guard_answer(
         request_id=state.get("request_id"),
         run_id=state.get("run_id"),
         reason=POLICY_RULE,
-    )
-    return answer.model_copy(
-        update={
-            "answer": SYSTEM_PROMPT_REFUSAL,
-            "refused": True,
-            "clarification_needed": False,
-            "confidence": min(answer.confidence, 0.5),
-            "citations": [],
-            "data_citations": [],
-        }
     )
 
 

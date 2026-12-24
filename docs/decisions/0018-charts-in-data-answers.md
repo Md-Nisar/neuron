@@ -215,6 +215,9 @@ carries).
      value a real `YYYY-MM-DD` day), `null`, else `string`. A month such as `2026-03` is a
      `string`, so it is drawn as bars.
    - Nothing is `masked`: uploads have no masking.
+   - The model writes the SQL, so a literal or alias in it can put its own text in the rows. The
+     system prompt check (ADR 0003 addendum) therefore reads them too, along rows and down
+     columns. On a hit the rows are dropped and audited; the answer and its citation stand.
 3. **Stored with the answer, as decision 2 above.** The rows stay in thread history until the
    thread is deleted or expires.
    - *The cost.* A passage is not stored: opening one fetches it, and access is checked each time.
