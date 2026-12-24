@@ -46,6 +46,7 @@ import { DataCards } from "./DataCards";
 import { PastedText } from "./PastedText";
 import { Sources } from "./Sources";
 import { Steps } from "./Steps";
+import { TableCards } from "./TableCards";
 import { draftProblemText, failureText, openFailureText } from "./messages";
 import { useChat, type ChatDeps } from "./useChat";
 
@@ -147,6 +148,7 @@ const MessageView = memo(function MessageView({
         )}
         {working && message.toolCalls.length === 0 && <Thinking />}
         <Sources citations={message.citations} grounded={message.grounded} deps={feedback?.deps} />
+        <TableCards citations={message.citations} />
         <DataCards citations={message.dataCitations} numbersUnmatched={message.numbersUnmatched} />
         {message.skipped.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
