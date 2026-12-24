@@ -19,6 +19,8 @@ export function workspaceErrorText(error: unknown): string {
         return "A company needs at least one owner. Make someone else an owner first.";
       case "workspace_member_not_found":
         return "That person is no longer in this company.";
+      case "workspace_invitation_not_found":
+        return "That link no longer works. Ask for a new one.";
       case "workspace_not_found":
         return "You no longer have access to this company.";
     }
