@@ -65,7 +65,7 @@ def audit(
         "reason": reason,
         "count": count,
         # A knowledge grant's role and access level (RAG-09.03): set by the base's admin, not
-        # a user's token roles, which are never logged.
+        # a user's token roles, which are never logged. Also a member's new role in a company.
         "role": role,
         "access": access,
         "timestamp": datetime.now(UTC).isoformat(),

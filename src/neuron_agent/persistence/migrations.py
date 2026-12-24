@@ -101,7 +101,8 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     # The audit log (ADR 0021): the app role appends through `neuron_audit_append` only.
     "neuron_audit_log": frozenset(),
     "neuron_audit_head": frozenset(),
-    # Companies and their members (ADR 0023): read on every request, changed by nothing yet.
+    # Companies and their members (ADR 0023): read on every request. The app role may also
+    # change a member's role (`table_grant_statements`), and nothing else.
     "neuron_workspaces": frozenset({"SELECT"}),
     "neuron_workspace_members": frozenset({"SELECT"}),
     "neuron_migrations": frozenset(),
@@ -1373,6 +1374,12 @@ def table_grant_statements(
         statements.append(sql.SQL("GRANT SELECT ON {} TO {}").format(workspaces, role))
         statements.append(
             sql.SQL("REVOKE INSERT, UPDATE, DELETE ON {} FROM {}").format(workspaces, role)
+        )
+        # After the REVOKE, which takes column rights back too.
+        statements.append(
+            sql.SQL("GRANT UPDATE (role, updated_at) ON {} TO {}").format(
+                sql.Identifier(schema, "neuron_workspace_members"), role
+            )
         )
     if bookkeeping is not None:
         statements.append(sql.SQL("REVOKE ALL ON {} FROM {}").format(bookkeeping, role))

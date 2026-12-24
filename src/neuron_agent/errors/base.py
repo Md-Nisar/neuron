@@ -137,6 +137,18 @@ class WorkspaceRoleError(AppError):
     context = ErrorContext(code="workspace_role_insufficient", http_status=403)
 
 
+class WorkspaceMemberNotFoundError(AppError):
+    """No active member of this company has that ID; one of another company is the same."""
+
+    context = ErrorContext(code="workspace_member_not_found", http_status=404)
+
+
+class WorkspaceLastOwnerError(AppError):
+    """The change would leave the company without an owner."""
+
+    context = ErrorContext(code="workspace_last_owner", http_status=409)
+
+
 class IdempotencyKeyReusedError(AppError):
     """The caller already used this `Idempotency-Key` for another base or a deleted document."""
 

@@ -41,6 +41,7 @@ The following permissions can be granted directly via the token's `scope` claim 
 | `knowledge:write` | `POST /v1/knowledge/bases`, `PATCH /v1/knowledge/bases/{kb_id}`, `DELETE /v1/knowledge/bases/{kb_id}`, `POST /v1/knowledge/bases/{kb_id}/documents`, `DELETE /v1/knowledge/documents/{doc_id}` |
 | `knowledge:admin` | `GET` and `PUT /v1/knowledge/bases/{kb_id}/grants`: share a base with a token role, for its owner or an `admin` role (RAG-09.03) |
 | `workspaces:read` | `GET /v1/workspace/members`, for owners and admins of the company in `X-Workspace-Id` (ADR 0023, not released) |
+| `workspaces:manage` | `PATCH /v1/workspace/members/{member_id}` (change a member's role), for the same people |
 | `tools:list_knowledge_bases` | Permits agent execution of the `list_knowledge_bases` tool |
 | `tools:search_knowledge` | Permits agent execution of the `search_knowledge` tool |
 | `tools:get_document_excerpt` | Permits agent execution of the `get_document_excerpt` tool |

@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from neuron_agent.security.workspaces import WorkspaceRole
 
@@ -25,3 +25,9 @@ class WorkspaceMember(BaseModel):
 
 class WorkspaceMembersResponse(BaseModel):
     members: list[WorkspaceMember]
+
+
+class WorkspaceMemberUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: WorkspaceRole
