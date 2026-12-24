@@ -165,4 +165,12 @@ def test_the_models_stored_values_are_every_value_the_data_holds(acme: tuple[str
                 "SELECT DISTINCT {c} COLLATE \"C\" FROM {t} WHERE {c} <> '' ORDER BY 1"
             ).format(c=sql.Identifier(field.column), t=sql.Identifier(schema, table))
             held = tuple(row[0] for row in conn.execute(query))
-            assert term.values == held, term.id
+            assert tuple(sorted(term.values)) == held, term.id
+            if term.groups:  # DG-02.28: and each product's own
+                pairs = conn.execute(
+                    sql.SQL(
+                        "SELECT DISTINCT p.name, t.{c} FROM {t} t JOIN acme.products p"
+                        " USING (product_id)"
+                    ).format(c=sql.Identifier(field.column), t=sql.Identifier(schema, table))
+                ).fetchall()
+                assert set(pairs) == {(name, v) for name, group in term.groups for v in group}

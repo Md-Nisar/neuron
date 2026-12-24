@@ -144,6 +144,9 @@ def terms_text(terms: tuple[Term, ...]) -> str:
     for term in terms:
         synonyms = f"; {', '.join(term.synonyms)}" if term.synonyms else ""
         stored = f"; stored values: {json.dumps(list(term.values))}" if term.values else ""
+        if term.groups:
+            stored = f"; stored values for each {term.by}: {json.dumps(dict(term.groups))}"
+        column = f"; column: {term.column}" if term.column else ""
         unknown = (
             f"; stored when the value is not known, so read it as NULL, in this column only "
             f"(NULLIF): {json.dumps(list(term.unknown))}"
@@ -153,7 +156,7 @@ def terms_text(terms: tuple[Term, ...]) -> str:
         computed = f"; computed as: {term.expression}" if term.expression else ""
         lines.append(
             f"- {term.id}, {term.kind}, {term.name}: {term.definition}"
-            f"{synonyms}{stored}{unknown}{computed}"
+            f"{synonyms}{column}{stored}{unknown}{computed}"
         )
     return "\n".join(lines) or "(none)"
 
@@ -163,8 +166,9 @@ class Baseline:
 
     name = "baseline"
     # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21); 4: a term's unknown
-    # values (DG-02.24), so the prompt is as in 3 for a model that lists none.
-    version = "4"
+    # values (DG-02.24), so the prompt is as in 3 for a model that lists none; 5: a term's column,
+    # and stored values by another term (DG-02.28).
+    version = "5"
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete

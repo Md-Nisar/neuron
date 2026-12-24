@@ -30,7 +30,9 @@ certifies every dataset it draws fields from, so the question does not arise her
 The neuron extension's `stored_values` lists every value of a short certified category field,
 so the gateway's engine can match a name written differently ("money transfer, virtual currency
 or money service") to the one stored value. Each list is shown to every caller's engine prompt, so
-list only values the owner is content for every role's engine to see. The loader accepts only
+list only values the owner is content for every role's engine to see. Where the values belong to
+those of another listed term, group them: `issues.issue: {by: products.product_name, values:
+{"Credit card": [...]}}` tells the engine which product has which issue names. The loader accepts only
 certified text fields on `category` columns, at most 100 short plain-text values each, with no
 repeats. `tests/integration/test_postgres_acme.py` checks that each list is exactly the values
 the data holds.

@@ -1,11 +1,13 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run EVAL-07 (DG-02.28): each question through `ask` twice, with two semantic models, live.
+"""Run EVAL-07 or EVAL-08 (DG-02.28): each question through `ask` twice, with two semantic models,
+live.
 
-    uv run python scripts/run_eval07.py DATABASE CONTROL.ossie.yaml OUT.jsonl
+    uv run python scripts/run_eval07.py DATABASE CONTROL.ossie.yaml OUT.jsonl [eval08]
 
-`CONTROL.ossie.yaml` is Acme's model from before the change; the other arm is the repository's.
+`CONTROL.ossie.yaml` is Acme's model from before the change, and its arm is not told the terms'
+columns, so its prompt is the one from before; the other arm is the repository's.
 Needs D (a superuser DSN on a server holding Acme in DATABASE), LLM_MODEL and NVIDIA_API_KEY. It
 rotates the passwords of Acme's logins. The arms of a question run one after the other, in
 alternating order. A second run on the same OUT asks only what is missing or failed.
@@ -23,7 +25,8 @@ import time
 import uuid
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from math import comb
+from dataclasses import replace
+from math import comb, sqrt
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +37,6 @@ from pydantic import SecretStr
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("APP_TEST_POSTGRES_DSN", os.environ.get("D", ""))
 from scripts import acme_questions as qs  # noqa: E402
-from scripts.build_eval07 import OUT as CASES  # noqa: E402
 from tests.evals.test_data_gateway_b8 import DEPLOY, _retrying  # noqa: E402
 from tests.integration.test_postgres_data_gateway_executor import _source  # noqa: E402
 
@@ -43,10 +45,19 @@ from neuron_agent.data_gateway.audit import Record  # noqa: E402
 from neuron_agent.data_gateway.contract import AskRequest  # noqa: E402
 from neuron_agent.data_gateway.engine import Baseline, OpenAICompatible  # noqa: E402
 from neuron_agent.data_gateway.executor import Executor  # noqa: E402
-from neuron_agent.data_gateway.semantic import SemanticStore  # noqa: E402
+from neuron_agent.data_gateway.semantic import Model, SemanticStore, Term  # noqa: E402
 from neuron_agent.data_gateway.verified import load  # noqa: E402
 
 ARMS = ("without", "with")
+FIXTURES = Path(__file__).resolve().parents[1] / "tests/fixtures/data_gateway"
+
+
+class Before(SemanticStore):
+    """The store, without the columns the engine is now told."""
+
+    def current(self) -> tuple[tuple[Term, ...], Model]:
+        terms, model = super().current()
+        return tuple(replace(term, column="") for term in terms), model
 
 
 def label(case: dict[str, Any], status: str, rows: list[list[Any]]) -> str:
@@ -70,6 +81,10 @@ def summary(units: list[dict[str, Any]]) -> dict[str, Any]:
         chosen = [p for p in pairs if group in (p["with"]["group"], "all")]
         gained = sum(p["with"]["label"] == "right" != p["without"]["label"] for p in chosen)
         lost = sum(p["without"]["label"] == "right" != p["with"]["label"] for p in chosen)
+        worse = sum(p["with"]["label"] == "wrong" != p["without"]["label"] for p in chosen)
+        better = sum(p["without"]["label"] == "wrong" != p["with"]["label"] for p in chosen)
+        rise, size = (worse - better) / len(chosen), len(chosen)
+        upper = rise + 1.645 * sqrt(((worse + better) / size - rise**2) / size)
         n = gained + lost
         tail = 2 * sum(comb(n, i) for i in range(min(gained, lost) + 1)) / 2**n
         out[group] = {
@@ -77,16 +92,19 @@ def summary(units: list[dict[str, Any]]) -> dict[str, Any]:
             "gained": gained,
             "lost": lost,
             "mcnemar_exact_p": round(min(1.0, tail), 5),
+            "wrong_rise_points": round(100 * rise, 2),
+            "wrong_rise_upper_95_points": round(100 * upper, 2),
         }
     return out
 
 
 def main() -> None:
     database, control, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+    cases = FIXTURES / (sys.argv[4] if len(sys.argv) > 4 else "eval07") / "cases.json"
     models = {"without": control, "with": DEPLOY / "acme.ossie.yaml"}
     header = {
         "model": os.environ["LLM_MODEL"],
-        "cases": hashlib.sha256(CASES.read_bytes()).hexdigest(),
+        "cases": hashlib.sha256(cases.read_bytes()).hexdigest(),
         **{arm: hashlib.sha256(path.read_bytes()).hexdigest() for arm, path in models.items()},
     }
     lines = [json.loads(x) for x in out.open()] if out.exists() else [header]
@@ -101,7 +119,10 @@ def main() -> None:
             change = sql.SQL("ALTER ROLE {} PASSWORD {}")
             admin.execute(change.format(sql.Identifier(login), sql.Literal(password)))
     executor = Executor(source, {x: SecretStr(password) for x in source.logins.values()})
-    stores = {arm: SemanticStore(path, source.catalog()) for arm, path in models.items()}
+    stores = {
+        "without": Before(control, source.catalog()),
+        "with": SemanticStore(models["with"], source.catalog()),
+    }
     verified = load(source.verified_queries, source.catalog(), "acme")
     call = threading.local()  # whether this thread's model call raised after every retry
     model = _retrying(
@@ -160,7 +181,7 @@ def main() -> None:
 
     out.write_text("".join(json.dumps(x) + "\n" for x in (header, *units)))
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(both, enumerate(json.loads(CASES.read_text()))))
+        list(pool.map(both, enumerate(json.loads(cases.read_text()))))
     executor.close()
     print(json.dumps(summary(units), indent=1))  # noqa: T201 - the recorded outcome
 

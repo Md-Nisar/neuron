@@ -79,6 +79,13 @@ class Term:
     # DG-02.16: every value a short category field stores, as the data owner lists them, so the
     # engine can match a name written differently (case, commas) to the one stored value.
     values: tuple[str, ...] = ()
+    # DG-02.28: `values` again, under each value of the term `by` they belong to, when the data
+    # owner lists them so: products have near-identical issue names.
+    by: str = ""
+    groups: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # DG-02.28: "schema.table.column", when a field is not named as its column is: the engine
+    # wrote the field's name into its SQL.
+    column: str = ""
     # DG-02.24: the values this field stores for "not known" (0, "-"), as the data owner lists them:
     # the engine otherwise reads a weight of 0 as a weight.
     unknown: tuple[str | int | float, ...] = ()
@@ -235,7 +242,10 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
         )
         for field in fields.values():
             _check_field(name, field, columns)
-            add(_term(f"{name}.{field['name']}", field["name"], "dimension", field))
+            term = _term(f"{name}.{field['name']}", field["name"], "dimension", field)
+            column = field["expression"]["sql"]
+            named = "" if column == term.name else f"{dataset['source']}.{column}"
+            add(replace(term, column=named))
             dimension = field.get("dimension")
             fields_by_id[f"{name}.{field['name']}"] = ModelField(
                 name,
@@ -261,7 +271,8 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
     unknown = certified - set(terms)
     if unknown:
         raise InvalidModel(f"certified term not in the model: {_name(min(unknown))}")
-    for term_id, values in _listed(model, "stored_values", _is_stored).items():
+    stored, groups = _ungrouped(_extension(model, "stored_values"))
+    for term_id, values in _listed(stored, "stored_values", _is_stored).items():
         field = fields_by_id.get(term_id)
         tag = catalog.tables[parts[field.dataset].table][field.column].tag if field else None
         if term_id not in certified or field is None or field.datatype != "String":
@@ -269,8 +280,14 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
         if tag is not Tag.CATEGORY:
             raise InvalidModel(f"stored values for {_name(term_id)}: not a category")
         terms[term_id] = replace(terms[term_id], values=values)
+    for term_id, (by, grouped) in groups.items():
+        if by not in certified or not {name for name, _ in grouped} <= set(terms[by].values):
+            raise InvalidModel(f"stored values for {_name(term_id)}: not by a term's stored values")
+        terms[term_id] = replace(terms[term_id], by=by, groups=grouped)
     for term_id, values in _listed(
-        model, "unknown_values", lambda v: v == "" or _is_stored(v) or _is_number(v)
+        _extension(model, "unknown_values"),
+        "unknown_values",
+        lambda v: v == "" or _is_stored(v) or _is_number(v),
     ).items():
         field = fields_by_id.get(term_id)
         kind = _UNKNOWN_KINDS.get(field.datatype or "") if field else None
@@ -285,7 +302,11 @@ def _certified(model: dict[str, Any], catalog: Catalog) -> tuple[tuple[Term, ...
         tag = catalog.tables[parts[field.dataset].table][field.column].tag
         if field.datatype == "String" and tag is not Tag.CATEGORY:
             raise InvalidModel(f"certified text field {_name(term_id)} is not a category")
-    listed = (v for term in terms.values() for v in (*term.values, *term.unknown))
+    listed = (
+        v
+        for term in terms.values()
+        for v in (*term.values, *term.unknown, *(v for _, group in term.groups for v in group))
+    )
     if sum(len(str(v)) for v in listed) > MAX_STORED_CHARS:
         raise InvalidModel("stored and unknown values: too long in all")
     relationships = tuple(
@@ -357,15 +378,44 @@ def _check_field(dataset: str, field: dict[str, Any], columns: Mapping[str, Colu
         raise InvalidModel(f"field {_name(dataset)}.{_name(field['name'])} is {column.tag}")
 
 
-def _listed(model: dict[str, Any], key: str, valid: Callable[[object], bool]) -> dict[str, Any]:
-    """A neuron extension map, certified field id -> a short list of `valid` values."""
+def _extension(model: dict[str, Any], key: str) -> dict[Any, Any]:
     entries = [
         e for e in model.get("nonportable_extensions", []) if e.get("vendor_name") == "neuron"
     ]
     listed = entries[0].get("data", {}).get(key, {}) if entries else {}
     if not isinstance(listed, dict):
         raise InvalidModel(f"{key} must map field ids to lists of values")
-    found: dict[str, Any] = {}
+    return listed
+
+
+_Groups = tuple[tuple[str, tuple[str, ...]], ...]
+
+
+def _ungrouped(listed: dict[Any, Any]) -> tuple[dict[Any, Any], dict[Any, tuple[str, _Groups]]]:
+    """`listed` with each `{by: <term id>, values: {<its value>: [...]}}` entry as one plain list
+    of its distinct values, and those entries' terms and groups (DG-02.28)."""
+    plain, grouped = dict(listed), {}
+    for term_id, entry in listed.items():
+        if not isinstance(entry, dict):
+            continue
+        by, values = entry.get("by"), entry.get("values")
+        if (
+            set(entry) != {"by", "values"}
+            or not isinstance(by, str)
+            or not isinstance(values, dict)
+        ):
+            raise InvalidModel(f"stored values for {_name(term_id)}: not grouped by a term")
+        groups = _listed(values, "stored_values", _is_stored)
+        plain[term_id] = list(dict.fromkeys(v for group in groups.values() for v in group))
+        grouped[term_id] = (by, tuple(groups.items()))
+    return plain, grouped
+
+
+def _listed(
+    listed: dict[Any, Any], key: str, valid: Callable[[object], bool]
+) -> dict[str, tuple[Any, ...]]:
+    """`listed`, each entry checked to be a short list of `valid` values."""
+    found: dict[str, tuple[Any, ...]] = {}
     for term_id, values in listed.items():
         if not (
             isinstance(term_id, str)

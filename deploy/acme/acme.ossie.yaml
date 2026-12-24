@@ -238,69 +238,111 @@ nonportable_extensions:
           "Debt or credit management", "Money transfer, virtual currency, or money service",
           "Mortgage", "Payday loan, title loan, personal loan, or advance loan", "Prepaid card",
           "Student loan", "Vehicle loan or lease"]
-        # DG-02.28: questions that needed one of these names went unanswered without them.
-        sub_products.sub_product_name: ["Auto debt", "CD (Certificate of Deposit)",
-          "Check cashing service", "Checking account", "Conventional home mortgage",
-          "Credit card debt", "Credit repair services", "Credit reporting", "Debt settlement",
-          "Domestic (US) money transfer", "Earned wage access", "FHA mortgage",
-          "Federal student loan debt", "Federal student loan servicing",
-          "Foreign currency exchange", "General-purpose credit card or charge card",
-          "General-purpose prepaid card", "Gift card", "Government benefit card",
-          "Home equity loan or line of credit (HELOC)", "I do not know", "Installment loan",
-          "International money transfer", "Lease", "Loan", "Manufactured home loan",
-          "Medical debt", "Mobile or digital wallet",
-          "Money order, traveler's check or cashier's check", "Mortgage debt",
-          "Mortgage modification or foreclosure avoidance", "Other advances of future income",
-          "Other banking product or service", "Other debt", "Other personal consumer report",
-          "Other type of mortgage", "Pawn loan", "Payday loan", "Payday loan debt", "Payroll card",
-          "Personal line of credit", "Private student loan", "Private student loan debt",
-          "Rental debt", "Reverse mortgage", "Savings account", "Store credit card",
-          "Student loan debt relief", "Tax refund anticipation loan or check",
-          "Telecommunications debt", "Title loan", "USDA mortgage", "VA mortgage",
-          "Virtual currency"]
-        issues.issue: ["Advertising", "Advertising and marketing, including promotional offers",
-          "Applying for a mortgage or refinancing an existing mortgage",
-          "Attempts to collect debt not owed", "Can't contact lender or servicer",
-          "Can't stop withdrawals from your bank account",
-          "Charged fees or interest you didn't expect", "Charged upfront or unexpected fees",
-          "Closing an account", "Closing on a mortgage", "Closing your account",
-          "Communication tactics", "Confusing or misleading advertising or marketing",
-          "Confusing or missing disclosures", "Credit limit changed",
-          "Credit monitoring or identity theft protection services",
-          "Dealing with your lender or servicer", "Didn't provide services promised",
-          "Electronic communications", "False statements or representation", "Fees or interest",
-          "Fraud or scam", "Getting a credit card", "Getting a line of credit", "Getting a loan",
-          "Getting a loan or lease", "Getting the loan",
-          "Identity theft protection or other monitoring services", "Improper use of your report",
-          "Incorrect information on your report", "Issue where my lender is my school",
-          "Issue with income share agreement", "Loan payment wasn't credited to your account",
-          "Lost or stolen money order", "Managing an account", "Managing the loan or lease",
-          "Managing, opening, or closing your mobile wallet account",
-          "Money was not available when promised", "Opening an account",
-          "Other features, terms, or problems", "Other service problem",
-          "Other transaction problem", "Overdraft, savings, or rewards features",
-          "Problem adding money", "Problem caused by your funds being low",
-          "Problem getting a card or closing an account", "Problem when making payments",
-          "Problem with a company's investigation into an existing issue",
-          "Problem with a company's investigation into an existing problem",
-          "Problem with a lender or other company charging your account",
-          "Problem with a purchase or transfer", "Problem with a purchase shown on your statement",
-          "Problem with additional add-on products or services", "Problem with customer service",
-          "Problem with fraud alerts or security freezes",
-          "Problem with the payoff process at the end of the loan",
-          "Problems at the end of the loan or lease", "Received a loan you didn't apply for",
-          "Repossession", "Struggling to pay mortgage", "Struggling to pay your bill",
-          "Struggling to pay your loan", "Struggling to repay your loan",
-          "Threatened to contact someone or share information improperly",
-          "Took or threatened to take negative or legal action",
-          "Trouble accessing funds in your mobile or digital wallet",
-          "Trouble during payment process", "Trouble using the card", "Trouble using your card",
-          "Unable to get your credit report or credit score",
-          "Unauthorized transactions or other transaction problem",
-          "Unauthorized withdrawals or charges", "Unexpected fees", "Unexpected or other fees",
-          "Vehicle was repossessed or sold the vehicle",
-          "Was approved for a loan, but didn't receive the money",
-          "Written notification about debt", "Wrong amount charged or received"]
+        # DG-02.28: by product, since products have near-identical names ("Trouble using the card",
+        # "Trouble using your card").
+        sub_products.sub_product_name:
+          by: products.product_name
+          values:
+            "Checking or savings account": ["CD (Certificate of Deposit)", "Checking account",
+              "Other banking product or service", "Savings account"]
+            "Credit card": ["General-purpose credit card or charge card", "Store credit card"]
+            "Credit reporting or other personal consumer reports": ["Credit reporting",
+              "Other personal consumer report"]
+            "Debt collection": ["Auto debt", "Credit card debt", "Federal student loan debt",
+              "I do not know", "Medical debt", "Mortgage debt", "Other debt", "Payday loan debt",
+              "Private student loan debt", "Rental debt", "Telecommunications debt"]
+            "Debt or credit management": ["Credit repair services", "Debt settlement",
+              "Mortgage modification or foreclosure avoidance", "Student loan debt relief"]
+            "Money transfer, virtual currency, or money service": ["Check cashing service",
+              "Domestic (US) money transfer", "Foreign currency exchange",
+              "International money transfer", "Mobile or digital wallet",
+              "Money order, traveler's check or cashier's check", "Virtual currency"]
+            "Mortgage": ["Conventional home mortgage", "FHA mortgage",
+              "Home equity loan or line of credit (HELOC)", "Manufactured home loan",
+              "Other type of mortgage", "Reverse mortgage", "USDA mortgage", "VA mortgage"]
+            "Payday loan, title loan, personal loan, or advance loan": ["Earned wage access",
+              "Installment loan", "Other advances of future income", "Pawn loan", "Payday loan",
+              "Personal line of credit", "Tax refund anticipation loan or check", "Title loan"]
+            "Prepaid card": ["General-purpose prepaid card", "Gift card",
+              "Government benefit card", "Payroll card"]
+            "Student loan": ["Federal student loan servicing", "Private student loan"]
+            "Vehicle loan or lease": ["Lease", "Loan"]
+        issues.issue:
+          by: products.product_name
+          values:
+            "Checking or savings account": ["Closing an account",
+              "Credit monitoring or identity theft protection services",
+              "Improper use of your report", "Incorrect information on your report",
+              "Managing an account", "Opening an account",
+              "Problem caused by your funds being low",
+              "Problem with a company's investigation into an existing problem",
+              "Problem with a lender or other company charging your account"]
+            "Credit card": ["Advertising and marketing, including promotional offers",
+              "Closing your account", "Credit monitoring or identity theft protection services",
+              "Fees or interest", "Getting a credit card", "Improper use of your report",
+              "Incorrect information on your report", "Other features, terms, or problems",
+              "Problem when making payments",
+              "Problem with a company's investigation into an existing problem",
+              "Problem with a purchase shown on your statement", "Struggling to pay your bill",
+              "Trouble using your card", "Unable to get your credit report or credit score"]
+            "Credit reporting or other personal consumer reports": [
+              "Credit monitoring or identity theft protection services",
+              "Identity theft protection or other monitoring services",
+              "Improper use of your report", "Incorrect information on your report",
+              "Problem with a company's investigation into an existing issue",
+              "Problem with a company's investigation into an existing problem",
+              "Problem with fraud alerts or security freezes",
+              "Unable to get your credit report or credit score"]
+            "Debt collection": ["Attempts to collect debt not owed", "Communication tactics",
+              "Electronic communications", "False statements or representation",
+              "Threatened to contact someone or share information improperly",
+              "Took or threatened to take negative or legal action",
+              "Written notification about debt"]
+            "Debt or credit management": ["Charged upfront or unexpected fees",
+              "Confusing or misleading advertising or marketing",
+              "Confusing or missing disclosures", "Didn't provide services promised",
+              "Problem with customer service", "Unauthorized withdrawals or charges"]
+            "Money transfer, virtual currency, or money service": [
+              "Confusing or misleading advertising or marketing",
+              "Confusing or missing disclosures", "Fraud or scam", "Lost or stolen money order",
+              "Managing, opening, or closing your mobile wallet account",
+              "Money was not available when promised", "Other service problem",
+              "Other transaction problem", "Overdraft, savings, or rewards features",
+              "Problem adding money", "Problem with customer service",
+              "Trouble accessing funds in your mobile or digital wallet",
+              "Unauthorized transactions or other transaction problem", "Unexpected or other fees",
+              "Wrong amount charged or received"]
+            "Mortgage": ["Applying for a mortgage or refinancing an existing mortgage",
+              "Closing on a mortgage", "Improper use of your report",
+              "Incorrect information on your report",
+              "Problem with a company's investigation into an existing problem",
+              "Problem with fraud alerts or security freezes", "Struggling to pay mortgage",
+              "Trouble during payment process"]
+            "Payday loan, title loan, personal loan, or advance loan": [
+              "Can't contact lender or servicer", "Can't stop withdrawals from your bank account",
+              "Charged fees or interest you didn't expect", "Confusing or missing disclosures",
+              "Credit limit changed", "Getting a line of credit", "Getting the loan",
+              "Improper use of your report", "Incorrect information on your report",
+              "Loan payment wasn't credited to your account", "Problem when making payments",
+              "Problem with a company's investigation into an existing problem",
+              "Problem with additional add-on products or services",
+              "Problem with the payoff process at the end of the loan",
+              "Received a loan you didn't apply for", "Struggling to pay your loan",
+              "Unexpected fees", "Vehicle was repossessed or sold the vehicle",
+              "Was approved for a loan, but didn't receive the money"]
+            "Prepaid card": ["Advertising", "Problem getting a card or closing an account",
+              "Problem with a purchase or transfer", "Trouble using the card",
+              "Unexpected or other fees"]
+            "Student loan": ["Dealing with your lender or servicer", "Getting a loan",
+              "Improper use of your report", "Incorrect information on your report",
+              "Issue where my lender is my school", "Issue with income share agreement",
+              "Problem with a company's investigation into an existing problem",
+              "Problem with fraud alerts or security freezes", "Struggling to repay your loan"]
+            "Vehicle loan or lease": ["Getting a loan or lease", "Improper use of your report",
+              "Incorrect information on your report", "Managing the loan or lease",
+              "Problem with a company's investigation into an existing problem",
+              "Problems at the end of the loan or lease", "Repossession",
+              "Struggling to pay your loan"]
         regions.region_name: ["Central", "East", "Territories, military addresses and unknown",
           "West"]
         complaints.submitted_via: ["Phone", "Postal mail", "Referral", "Web"]
