@@ -25,7 +25,7 @@ export function ExportSection({ deps }: Readonly<{ deps: DataDeps }>) {
     setStatus("working");
     setError(null);
     try {
-      downloadText(await buildExport(deps), exportFilename());
+      downloadText(await buildExport(deps), exportFilename(deps.company));
       setStatus("done");
     } catch (failure) {
       setError(dataErrorText(failure));

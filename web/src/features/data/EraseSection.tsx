@@ -67,6 +67,8 @@ export function EraseSection({
         <CardDescription>
           This permanently deletes all of your conversations, memories and knowledge bases with
           their files. It cannot be undone, and you will be signed out.
+          {deps.company !== undefined &&
+            " Knowledge bases you shared here, and documents you added to a colleague's, stay with the company."}
         </CardDescription>
       </CardHeader>
       <CardContent>

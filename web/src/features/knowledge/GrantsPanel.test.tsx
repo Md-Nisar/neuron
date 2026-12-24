@@ -14,7 +14,11 @@ const KB = "0b6f1c1e-6c8e-4c36-9d2b-6a1f2f3e4d5c";
 function setup(
   grants: Grant[],
   reply?: { status: number; body: unknown },
-  { company, workspace }: { company?: string; workspace?: string } = {},
+  {
+    company,
+    workspace,
+    access = "owner",
+  }: { company?: string; workspace?: string; access?: "owner" | "admin" } = {},
 ) {
   const fetch = vi.fn<typeof globalThis.fetch>((_, init) =>
     Promise.resolve(
@@ -40,7 +44,7 @@ function setup(
         processing: "hosted",
         language: "simple",
         created_at: "",
-        access: "owner",
+        access,
         document_count: null,
       }}
     />,
@@ -164,6 +168,27 @@ describe("sharing a knowledge base", () => {
         { grants: [finance], workspace: "write" },
         { grants: [finance], workspace: null },
       ]);
+    });
+  });
+
+  it("asks someone who is not the owner before they end sharing with everyone", async () => {
+    const { user, view, bodies } = setup([], undefined, {
+      company: "Acme",
+      workspace: "read",
+      access: "admin",
+    });
+    const everyone = await screen.findByRole("combobox", { name: "Everyone in Acme" });
+    await user.selectOptions(everyone, "none");
+    expect(screen.getByText(/You may lose your own access/)).toBeInTheDocument();
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(everyone).toHaveValue("read");
+    expect(bodies()).toEqual([]);
+
+    await user.selectOptions(everyone, "none");
+    await user.click(screen.getByRole("button", { name: "Stop sharing with everyone" }));
+    await waitFor(() => {
+      expect(bodies()).toEqual([{ grants: [], workspace: null }]);
     });
   });
 
