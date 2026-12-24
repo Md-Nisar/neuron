@@ -30,6 +30,9 @@ export interface Citation {
   /** The rows `query_table` returned (ADR 0018, uploaded tables); null for a passage, a result too
    * wide to show, or an older server. */
   result: DataResult | null;
+  /** The query that returned `result`; null without one or from an older server. The model wrote
+   * it: shown through `displaySafe`. */
+  sql: string | null;
 }
 
 export interface Grounding extends DataGrounding {
@@ -74,6 +77,7 @@ function parseCitation(value: unknown): Citation {
   ) {
     return shape();
   }
+  const result = tableCited ? parseResult(item["result"]) : null;
   return {
     doc_id,
     chunk_id: tableCited ? null : chunk_id,
@@ -84,7 +88,8 @@ function parseCitation(value: unknown): Citation {
     source_url: httpsUrl(item["source_url"]),
     fetched_at: typeof item["fetched_at"] === "string" ? item["fetched_at"] : null,
     table: tableCited ? table : null,
-    result: tableCited ? parseResult(item["result"]) : null,
+    result,
+    sql: result !== null && typeof item["sql"] === "string" ? item["sql"] : null,
   };
 }
 

@@ -212,6 +212,7 @@ function uploaded(table: string, result: Record<string, unknown>): Record<string
     fetched_at: null,
     table,
     result,
+    sql: `SELECT '${MARKUP}' AS label FROM data`,
   };
 }
 
@@ -262,6 +263,8 @@ test.describe("west of UTC", () => {
       await card.getByRole("button", { name: "Table" }).click();
       await expect(card.getByRole("cell", { name: "javascript:alert(1)" })).toBeVisible();
       await expect(card.getByRole("cell", { name: "[U+202E]txt.exe" })).toBeVisible();
+      await card.getByRole("button", { name: "SQL" }).click();
+      await expect(card.locator("pre")).toHaveText(`SELECT '${MARKUP}' AS label FROM data`);
 
       await expect(page.locator('img[src="x"]')).toHaveCount(0);
       await expect(page.locator("a[href^='javascript:']")).toHaveCount(0);

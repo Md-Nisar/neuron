@@ -550,6 +550,7 @@ def knowledge_specs(
         names = list(result.columns)
         text, shown, truncated = _rows_text(cite_id, names, rows, result.truncated)
         cited["result"] = _cited_result(names, shown, truncated)
+        cited["sql"] = sql if cited["result"] else None
         return text, {cite_id: cited}
 
     return [

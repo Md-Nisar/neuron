@@ -149,7 +149,8 @@ class Citation(BaseModel):
     fetch it from the chunk route, which checks access each time. A table `query_table` read
     (RAG-11.01) has no chunk: `chunk_id` is None, `table` names the sheet or table, and `result`
     holds the rows the query returned (ADR 0018 amendment "uploaded tables"), copied in code from
-    the tool's reply: its names and cells are user text."""
+    the tool's reply: its names and cells are user text. `sql` is the query that returned them,
+    set only with `result`: the model wrote it, so render it as text only."""
 
     cite_id: str
     doc_id: uuid.UUID
@@ -164,6 +165,7 @@ class Citation(BaseModel):
     fetched_at: datetime | None = None
     table: str | None = None  # user text, as `title`
     result: DataResult | None = None  # a table's only
+    sql: str | None = None
 
 
 class DataCitation(BaseModel):

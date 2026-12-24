@@ -30,6 +30,7 @@ RESULT = {
 def table_answer(*docs: uuid.UUID) -> AIMessage:
     """A stored answer citing a table of each of `docs`, with its rows."""
     base = {"chunk_id": None, "title": "Orders", "headings": [], "table": "Q1", "result": RESULT}
+    base["sql"] = "SELECT region FROM data"
     cited = [
         {"cite_id": f"c{n}", "doc_id": str(doc), "page_start": None, "page_end": None, **base}
         for n, doc in enumerate(docs)
@@ -83,6 +84,8 @@ async def _rows_shown(
     last = [history["messages"][-1], exported["messages"][-1]]
     assert [m["content"] for m in last] == ["North leads."] * 2
     assert [[c["table"] for c in m["citations"]] for m in last] == [["Q1", "Q1"]] * 2
+    for cited in (c for m in last for c in m["citations"]):
+        assert (cited["sql"] is None) == (cited["result"] is None)  # the query goes with the rows
     in_history, in_export = ([c["result"] is not None for c in m["citations"]] for m in last)
     return in_history, in_export
 
@@ -148,3 +151,4 @@ def test_a_run_resumed_after_access_ended_does_not_send_the_rows(
         body = _decide(api, token, thread, approval, "approve").json()
 
     assert [c["result"] is not None for c in body["citations"]] == [True, False]
+    assert [c["sql"] is not None for c in body["citations"]] == [True, False]

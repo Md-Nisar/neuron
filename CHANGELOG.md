@@ -8,6 +8,8 @@ Line charts of up to 12 dates have their date labels again: the web app's CSP-sa
 
 An answer calculated from an uploaded spreadsheet or CSV now shows the rows it used, with a line or bar chart when they fit one (ADR 0018 amendment "uploaded tables"). A `query_table` citation has a new optional `result`: at most 50 rows, copied from the tool's reply. The rows are stored with the answer. They are left out, in the answer, history and the data export, once the caller can no longer read the document (deleted, no longer shared, or no `knowledge:read` scope).
 
+The card also shows the SQL that made the rows (a new optional `sql` on the citation), so you can check a figure. It is hidden whenever the rows are.
+
 A knowledge citation the model lists under `data_citations` is now kept as a citation. In a manual run with a small NVIDIA model most table answers did this, so they lost their source and rows.
 
 The local stack's web image now includes `web/public/`, so the chart stylesheet (`/flint-chart.css`) is served.

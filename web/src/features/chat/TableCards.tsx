@@ -5,11 +5,13 @@ import type { Citation } from "@/lib/stream";
 import { CitedResult } from "./CitedResult";
 import { displaySafe } from "./displaySafe";
 import { citationTitle } from "./Sources";
+import { SqlToggle } from "./SqlToggle";
 
 /**
  * The rows behind an answer calculated from an uploaded table (ADR 0018 amendment "uploaded
- * tables"): one card per cited `query_table` result, numbered as its source. The file's names and
- * cells are user text, shown as React text through `displaySafe`.
+ * tables"): one card per cited `query_table` result, numbered as its source, with the query, so a
+ * user can check the figures. The file's names and cells are user text, shown as React text
+ * through `displaySafe`.
  */
 export function TableCards({ citations }: Readonly<{ citations: Citation[] }>) {
   const cards = citations.flatMap(({ result, ...citation }, index) =>
@@ -35,6 +37,7 @@ export function TableCards({ citations }: Readonly<{ citations: Citation[] }>) {
               </span>
             </p>
             <CitedResult result={result} />
+            {citation.sql !== null && <SqlToggle sql={citation.sql} />}
           </section>
         </li>
       ))}

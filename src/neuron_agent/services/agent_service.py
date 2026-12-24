@@ -1384,7 +1384,7 @@ class AgentService:
     async def _hide_unreadable_rows[T: CitationFields](
         self, turns: list[T], owner_key: str | None, principal: Principal | None
     ) -> list[T]:
-        """`turns` without the rows of uploaded tables the caller may not read now, as for a
+        """`turns` without the rows and SQL of uploaded tables the caller may not read now, as for a
         passage: the document deleted, its base no longer shared, or `knowledge:read` gone
         (ADR 0018 amendment "uploaded tables"). A check that fails hides them too."""
         docs = {c.doc_id for t in turns for c in t.citations or [] if c.result is not None}
@@ -1401,7 +1401,9 @@ class AgentService:
             turn.model_copy(
                 update={
                     "citations": [
-                        c if c.doc_id in readable else c.model_copy(update={"result": None})
+                        c
+                        if c.doc_id in readable
+                        else c.model_copy(update={"result": None, "sql": None})
                         for c in turn.citations
                     ]
                 }

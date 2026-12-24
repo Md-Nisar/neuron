@@ -263,9 +263,10 @@ def _guard_answer(
 def _guard_result(
     citation: Citation, state: MainGraphState, authorization: AuthorizationContext | None
 ) -> Citation:
-    """Drop a table citation's rows when they reproduce the system prompt: the model writes the
-    SQL, so a literal or a column alias in it can carry text the answer's check never sees. Read
-    along rows and down columns, so text split over cells is found either way."""
+    """Drop a table citation's rows and SQL when either reproduces the system prompt: the model
+    writes the SQL, so a literal, an alias or a comment in it can carry text the answer's check
+    never sees. The rows are read along rows and down columns, so text split over cells is found
+    either way."""
     if citation.result is None:
         return citation
     grid: list[list[Any]] = [
@@ -276,10 +277,10 @@ def _guard_result(
         " ".join(cell for line in lines for cell in line if isinstance(cell, str))
         for lines in (grid, list(zip(*grid, strict=True)))
     )
-    if not any(leaks_system_prompt(text) for text in texts):
+    if not any(leaks_system_prompt(text) for text in (citation.sql or "", *texts)):
         return citation
     _record_block(state, authorization, result_rows=len(citation.result.rows))
-    return citation.model_copy(update={"result": None})
+    return citation.model_copy(update={"result": None, "sql": None})
 
 
 def _guard_chart(
