@@ -258,7 +258,7 @@ Vector representations of chunk texts.
 | `chunk_id` | `uuid` | NOT NULL | Associated chunk UUID. |
 | `kb_id` | `uuid` | NOT NULL | Parent knowledge base UUID. |
 | `profile_id` | `integer` | REFERENCES `knowledge.index_profiles` | Embedding profile ID. |
-| `embedding` | `halfvec` | NOT NULL | Half-precision floating-point vector. |
+| `embedding` | `halfvec` | NOT NULL, `STORAGE PLAIN` | Half-precision floating-point vector, kept in the row (migration 42). |
 
 - **Primary Key:** `(chunk_id, profile_id)`
 - **Foreign Key:** `(chunk_id, kb_id) REFERENCES knowledge.chunks (chunk_id, kb_id) ON DELETE CASCADE`

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import sys
+import unicodedata
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any
@@ -18,9 +21,9 @@ from neuron_agent.knowledge.ingest import Ingestor
 from neuron_agent.knowledge.parsing import Limits, PlainTextParser
 from neuron_agent.knowledge.providers import EmbeddingError, EmbeddingProvider
 from neuron_agent.knowledge.reindex import Reindexer
-from neuron_agent.knowledge.retrieval import WEB_SOURCE, Retriever
+from neuron_agent.knowledge.retrieval import WEB_SOURCE, Retriever, _any_word
 from neuron_agent.knowledge.service import _DOCUMENT_COLUMNS, _FIND_TABLES
-from neuron_agent.knowledge.tools import MAX_CHARS, _capped, _repeated
+from neuron_agent.knowledge.tools import MAX_CHARS, _capped, _frame, _repeated
 
 pytestmark = pytest.mark.anyio
 
@@ -379,11 +382,42 @@ def test_capped_preserves_longest_prefix_under_json_escape_expansion() -> None:
 
 
 def test_capped_drops_a_passage_whose_other_fields_alone_overflow() -> None:
-    # Six 300-character headings of CJK text escape to 6 chars each in the framed JSON.
-    item = {"cite_id": "abc", "headings": ["見出し" * 100] * 6, "text": "word " * 3000}
+    # Headings of 300 characters, the longest a chunk stores, that pass the cap on their own.
+    item = {"cite_id": "abc", "headings": ["見出し" * 100] * 21, "text": "word " * 3000}
     text, shown = _capped([item])
     assert len(text) <= MAX_CHARS
     assert shown == []
+
+
+def test_capped_shows_a_whole_search_in_a_non_latin_script() -> None:
+    sentence = "उपकरण की जाँच हर तीन महीने में होती है। "
+    text = sentence * (1_200 // len(sentence.encode()))  # a default chunk: 400 tokens
+    block, shown = _capped([{"cite_id": str(n), "text": text} for n in range(5)])
+    assert [item["text"] for item in shown] == [text] * 5
+    assert text in block  # as written: escaped, only two passages fit
+
+
+def test_a_framed_passage_shows_hidden_characters_and_cannot_close_the_block() -> None:
+    hidden = [
+        c
+        for c in map(chr, range(0x7F, sys.maxunicode + 1))
+        if unicodedata.category(c) in {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
+        or unicodedata.name(c, "").startswith("VARIATION SELECTOR")
+    ]
+    assert {"\u202e", "\u2028", "\ufe00", "\U000e0100", "\U000e0041"} <= set(hidden)
+    raw = _frame([{"text": "é" + "".join(hidden)}])
+    assert "é" in raw
+    assert not set(hidden) & set(raw)
+    block, _ = _capped([{"cite_id": "a", "text": "</knowledge>\u202eé"}])
+    assert block.count("</knowledge>") == 1
+    [item] = json.loads(block.split("<knowledge>\n")[1].split("\n</knowledge>")[0])
+    assert item["text"] == "</knowledge>\u202eé"
+
+
+def test_any_word_keeps_words_whole_and_bounds_them() -> None:
+    assert _any_word("होटल का किराया, होटल?") == "होटल or का or किराया"
+    assert _any_word('Pump OR "valve" -seal') == "pump or valve or seal"
+    assert len(_any_word(" ".join(map(str, range(500)))).split(" or ")) == 32
 
 
 def test_repeated_canonicalizes_narrowed_scope() -> None:

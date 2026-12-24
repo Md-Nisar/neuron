@@ -1168,11 +1168,21 @@ docling-serve must stay on an internal network with no route out and no publishe
 
 #### Embedding provider outage
 
-Ingestion: `embedding_provider_unavailable` (timeouts, 5xx, rate limits after the provider client's own retries) is retried like a parser outage; `embedding_quota_exhausted` (no credit) and `embedding_provider_rejected` (a bad key, model or request: a configuration change, see "Runbook: error classes") fail at once. The `embed` stage's errors show which. `processing_locality_forbidden` is not an outage: the base asks for `self_hosted` processing and the provider is hosted (RAG-02.03).
+Ingestion: `embedding_provider_unavailable` (timeouts, 5xx, rate limits after the provider client's own retries, and NVIDIA's `400 ... DEGRADED function cannot be invoked`) is retried like a parser outage, for about 13 minutes; `embedding_quota_exhausted` (no credit) and `embedding_provider_rejected` (a bad key, model or request: a configuration change, see "Runbook: error classes") fail at once. The `embed` stage's errors show which. `processing_locality_forbidden` is not an outage: the base asks for `self_hosted` processing and the provider is hosted (RAG-02.03).
 
-Search keeps working: a hybrid search whose query cannot be embedded falls back to full text and logs `knowledge_search_dense_skipped` with the error code; only an explicit `dense` search fails. Answers may cite fewer or different passages until the provider is back. A chat-model outage is separate: "Runbook: provider-errors".
+Search keeps working: a hybrid search whose query cannot be embedded falls back to full text, which then also takes passages that hold only some of the question's words, and logs `knowledge_search_dense_skipped` with the error code; only an explicit `dense` search fails. Answers may cite fewer or different passages until the provider is back. A chat-model outage is separate: "Runbook: provider-errors".
 
 Once the provider is back, retried jobs finish by themselves; documents that ended `failed` need a re-run (below). Every re-run is charged by the provider again (`embedding_tokens` adds up).
+
+#### Rewriting stored vectors
+
+Migration 42 stores new vectors in the table row, which about halves an exact search of 10,000 chunks. Vectors stored before it stay where they are and keep working. A re-index to a new profile writes them the new way. To move them without one, run this as the migrator role in a maintenance window:
+
+```sql
+VACUUM (FULL, ANALYZE) knowledge.embeddings;
+```
+
+It blocks search and ingestion while it runs, rebuilds the HNSW index, and needs free disk space for a second copy of the table. 40,000 vectors took 25 s on 4 vCPUs; most of the time goes to the index, so plan with the build times in `docs/operations/knowledge-capacity.md`.
 
 #### Re-running a failed document
 

@@ -370,6 +370,25 @@ async def test_profile_one_is_seeded_once_with_its_hnsw_index(role_db: RoleDatab
     assert caught.value.code == KNOWLEDGE_PROFILE_MISMATCH
 
 
+async def test_vectors_are_stored_in_line_up_to_the_largest_dimension(
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    """Out of line, the exact scan reads each vector through the TOAST index (migration 42)."""
+    await _knowledge_db(role_db)
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn) as conn:
+        cursor = await conn.execute(
+            "SELECT attstorage::text FROM pg_attribute WHERE attname = 'embedding'"
+            " AND attrelid = 'knowledge.embeddings'::regclass"
+        )
+        assert await cursor.fetchone() == ("p",)
+        # `knowledge_embedding_dimensions` allows 4,000: such a row must still fit a page.
+        await conn.execute("CREATE TEMP TABLE widest (LIKE knowledge.embeddings INCLUDING STORAGE)")
+        await conn.execute(
+            "INSERT INTO widest VALUES (gen_random_uuid(), 1, gen_random_uuid(),"
+            " array_fill(0.5, ARRAY[4000])::halfvec)"
+        )
+
+
 async def test_the_worker_role_must_be_its_own(role_db: RoleDatabase) -> None:  # noqa: F811
     await _superuser(role_db, "CREATE EXTENSION vector")
     with pytest.raises(AppRoleError):

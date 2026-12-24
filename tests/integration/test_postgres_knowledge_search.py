@@ -258,6 +258,36 @@ async def test_hybrid_falls_back_to_full_text_when_the_provider_is_down(
         await retriever.search(_A, "pump", k=5, mode="dense")
 
 
+async def test_full_text_alone_finds_a_passage_that_lacks_some_of_the_words(
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    await _knowledge_db(role_db)
+    base = await _base(role_db, _A)
+    some, every = await _document(
+        role_db, base, _A, ["the pump runs at 40 bar", "what pressure does the pump need"]
+    )
+    question = "What pressure does the pump need?"
+    failing = _Counting(fail=True)
+    down = _retriever(role_db)
+    down._embeddings = EmbeddingProvider(
+        failing, failing, dimensions=1024, locality="self_hosted", batch_size=8, max_retries=0
+    )
+    result = await down.search(_A, question, k=5)
+    assert [p.chunk_id for p in result.passages] == [every, some]  # every word first
+    # Beside the dense path, and in `fts` mode, the text search still needs every word.
+    up = _retriever(role_db)
+    original, relaxed = up._fts, []
+
+    async def spy(*args: Any, any_word: bool = False) -> Any:
+        relaxed.append(any_word)
+        return await original(*args, any_word=any_word)
+
+    up._fts = spy  # type: ignore[method-assign]
+    await up.search(_A, question, k=5)
+    await up.search(_A, question, k=5, mode="fts")
+    assert relaxed == [False, False]
+
+
 @pytest.mark.parametrize(
     ("query", "k"), [("", 5), ("   ", 5), ("x" * 2_001, 5), ("q", 0), ("q", 51), ("q", -1)]
 )

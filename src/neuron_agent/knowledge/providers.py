@@ -41,6 +41,8 @@ _RETRYABLE = (
     openai.InternalServerError,
 )
 _QUOTA_MARKERS = frozenset({"insufficient_quota", "credit_balance_exhausted"})
+# How NVIDIA reports a model that is down: a 400 whose `detail` is "Function id '<id>': " and this.
+_DEGRADED = "DEGRADED function cannot be invoked"
 _BACKOFF_BASE_SECONDS = 0.5
 _BACKOFF_MAX_SECONDS = 8.0
 
@@ -166,9 +168,14 @@ class EmbeddingProvider:
                     )
                     continue_after = min(_BACKOFF_BASE_SECONDS * 2**attempt, _BACKOFF_MAX_SECONDS)
                     error = None
-            except openai.APIStatusError:
-                # 400, 401, 403, 404, 422: the same request can never succeed.
-                error = EmbeddingError("embedding_provider_rejected")
+            except openai.APIStatusError as exc:
+                if _is_degraded(exc):
+                    # It does not clear in seconds: the worker retries the job, and a search
+                    # falls back to full text without waiting.
+                    error = EmbeddingError("embedding_provider_unavailable", retryable=True)
+                else:
+                    # 400, 401, 403, 404, 422: the same request can never succeed.
+                    error = EmbeddingError("embedding_provider_rejected")
             except Exception:  # noqa: BLE001 - parsing and client errors can echo the text
                 error = EmbeddingError("embedding_provider_error")
             if error is not None:
@@ -209,6 +216,16 @@ class FakeEmbeddings(Embeddings):
 
 def _is_quota(exc: Exception) -> bool:
     return isinstance(exc, openai.RateLimitError) and bool(_QUOTA_MARKERS & {exc.code, exc.type})
+
+
+def _is_degraded(exc: openai.APIStatusError) -> bool:
+    detail = exc.body.get("detail") if isinstance(exc.body, dict) else None
+    return (
+        exc.status_code == 400
+        and isinstance(detail, str)
+        and detail.startswith("Function id ")
+        and detail.endswith(_DEGRADED)
+    )
 
 
 def create_embedding_provider(settings: Settings) -> EmbeddingProvider:
