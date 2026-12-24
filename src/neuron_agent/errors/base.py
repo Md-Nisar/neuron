@@ -143,6 +143,12 @@ class WorkspaceMemberNotFoundError(AppError):
     context = ErrorContext(code="workspace_member_not_found", http_status=404)
 
 
+class WorkspaceAlreadyMemberError(AppError):
+    """The person is already in the company; a link never changes their role."""
+
+    context = ErrorContext(code="workspace_already_member", http_status=409)
+
+
 class WorkspaceLastOwnerError(AppError):
     """The change would leave the company without an owner."""
 

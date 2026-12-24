@@ -66,6 +66,7 @@ _EXPECTED_TABLES = {
     "neuron_audit_head",
     "neuron_workspaces",
     "neuron_workspace_members",
+    "neuron_workspace_invitations",
 }
 
 
@@ -341,6 +342,7 @@ async def test_grants_are_exactly_the_documented_dml(role_db: RoleDatabase) -> N
         "neuron_audit_head": set(),
         "neuron_workspaces": {"SELECT"},
         "neuron_workspace_members": {"SELECT"},
+        "neuron_workspace_invitations": {"SELECT"},
         "neuron_migrations": set(),
         "checkpoint_migrations": set(),
     }
@@ -913,4 +915,4 @@ async def test_readiness_needs_the_workspace_tables_only_while_workspaces_are_on
                 finally:
                     await persistence.close()
             if table_exists:
-                await conn.execute("DROP TABLE neuron_workspace_members")
+                await conn.execute("DROP TABLE neuron_workspace_members CASCADE")
