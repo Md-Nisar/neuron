@@ -15,6 +15,18 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from neuron_agent.security.workspaces import WorkspaceRole
 
 
+class Workspace(BaseModel):
+    """A company the caller is in, and their role there."""
+
+    workspace_id: uuid.UUID
+    name: str
+    role: WorkspaceRole
+
+
+class WorkspacesResponse(BaseModel):
+    workspaces: list[Workspace]
+
+
 class WorkspaceMember(BaseModel):
     """One person in the company. `member_id` is random: it is not a login or a data key."""
 

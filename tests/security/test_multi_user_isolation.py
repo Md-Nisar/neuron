@@ -102,7 +102,7 @@ def test_matrix_covers_every_v1_route() -> None:
         if isinstance(route, APIRoute)
         and route.path.startswith("/v1/")
         # Need Postgres and a company: `test_postgres_workspace_members.py`.
-        and not route.path.startswith("/v1/workspace/")
+        and not route.path.startswith(("/v1/workspace/", "/v1/me/workspaces"))
         and not route.path.startswith("/v1/knowledge/")
         and route.path != "/v1/me/knowledge"
         for method in route.methods

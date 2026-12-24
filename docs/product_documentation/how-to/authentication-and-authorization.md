@@ -40,7 +40,7 @@ The following permissions can be granted directly via the token's `scope` claim 
 | `knowledge:read` | `GET /v1/knowledge/bases`, `GET /v1/knowledge/bases/{kb_id}/documents`, `GET /v1/knowledge/documents/{doc_id}`, `GET /v1/knowledge/documents/{doc_id}/chunks/{chunk_id}`, `GET /v1/knowledge/documents/{doc_id}/file`, `POST /v1/knowledge/search` |
 | `knowledge:write` | `POST /v1/knowledge/bases`, `PATCH /v1/knowledge/bases/{kb_id}`, `DELETE /v1/knowledge/bases/{kb_id}`, `POST /v1/knowledge/bases/{kb_id}/documents`, `DELETE /v1/knowledge/documents/{doc_id}` |
 | `knowledge:admin` | `GET` and `PUT /v1/knowledge/bases/{kb_id}/grants`: share a base with a token role, or with everyone in its company (ADR 0023), for whoever administers it (RAG-09.03) |
-| `workspaces:read` | `GET /v1/workspace/members` and `/v1/workspace/invitations`, for owners and admins of the company in `X-Workspace-Id` (ADR 0023, not released) |
+| `workspaces:read` | `GET /v1/me/workspaces` (the companies you are in); `GET /v1/workspace/members` and `/v1/workspace/invitations`, for owners and admins of the company in `X-Workspace-Id` (ADR 0023, not released) |
 | `workspaces:manage` | `PATCH` and `DELETE /v1/workspace/members/{member_id}` (change a member's role or remove them), `POST /v1/workspace/invitations` and `DELETE /v1/workspace/invitations/{invitation_id}` (make or revoke a link), for the same people; `DELETE /v1/workspace/members/me` (leave), for every member; `POST /v1/workspace/invitations/accept` (join), for whoever holds a link |
 | `tools:list_knowledge_bases` | Permits agent execution of the `list_knowledge_bases` tool |
 | `tools:search_knowledge` | Permits agent execution of the `search_knowledge` tool |
