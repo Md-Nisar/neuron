@@ -21,7 +21,7 @@ describe("the rows of a cited uploaded table (ADR 0018, uploaded tables)", () =>
     drawChart.mockResolvedValue(vi.fn());
     const { container } = render(<TableCards citations={parse(...PAYLOAD.citations)} />);
     const card = screen.getByRole("region", { name: "Table for source 3" });
-    expect(card).toHaveTextContent("3Orders 2026Q1");
+    expect(card).toHaveTextContent("3Calculated fromOrders 2026Q1");
     await waitFor(() => {
       expect(drawChart).toHaveBeenCalledTimes(1);
     });

@@ -17,7 +17,7 @@ export function TableCards({ citations }: Readonly<{ citations: Citation[] }>) {
   );
   if (cards.length === 0) return null;
   return (
-    <ul aria-label="Tables used" className="space-y-2">
+    <ul aria-label="Calculated tables" className="space-y-2">
       {cards.map(({ citation, result, number }) => (
         <li key={number}>
           <section
@@ -27,6 +27,8 @@ export function TableCards({ citations }: Readonly<{ citations: Citation[] }>) {
             <p className="flex items-center gap-1.5">
               <Table2 aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="font-semibold tabular-nums">{number}</span>
+              {/* A query's result, not the file's own rows: the model wrote the query. */}
+              <span className="shrink-0 text-muted-foreground">Calculated from</span>
               <span className="truncate font-medium">{citationTitle(citation)}</span>
               <span className="truncate text-muted-foreground">
                 {displaySafe(citation.table ?? "")}
