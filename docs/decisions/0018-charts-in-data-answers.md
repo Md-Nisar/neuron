@@ -190,9 +190,8 @@ local run, on the Acme or HR demo source, shows a line chart, a bar chart and a 
 
 ## Amendment: uploaded tables (2026-12-24)
 
-**Status.** Proposed (2026-12-24). The owner asked for the draft and for work to start the same
-day. Decision 3 below (stored rows outlive access to the file) needs the owner's explicit yes
-before this is merged.
+**Status.** Proposed (2026-12-24). The owner asked for the draft and for work to start, and agreed
+decision 3, the same day.
 
 **Why.** Questions about uploaded spreadsheets are released (v1.4.0) but answer in prose only,
 while charts exist only behind the Data Gateway, which is not released (D43). A user who uploads a
@@ -218,19 +217,26 @@ carries).
    - The model writes the SQL, so a literal or alias in it can put its own text in the rows. The
      system prompt check (ADR 0003 addendum) therefore reads them too, along rows and down
      columns. On a hit the rows are dropped and audited; the answer and its citation stand.
-3. **Stored with the answer, as decision 2 above.** The rows stay in thread history until the
-   thread is deleted or expires.
-   - *The cost.* A passage is not stored: opening one fetches it, and access is checked each time.
-     These rows are not checked again. If the document is deleted, or a shared base is no longer
-     shared with the user, they can still see up to 50 result rows in their own old answers. The
-     answer's text already keeps the figures it quotes in the same way, but a result can hold
-     more than the text does.
-   - *The alternative.* Keep only the query and re-run it when a conversation is opened. Access
-     would be checked each time, at the cost of a new route and a query per view, and a chart
-     that disappears with its file.
+3. **Stored with the answer, shown only while the caller may read the document (owner decision,
+   2026-12-24).** The rows stay in thread history until the thread is deleted or expires, as in
+   decision 2 above. Unlike a gateway result's, they are checked again each time they leave the
+   server:
+   - Thread history and the data export ask, once for each page of a thread, which cited
+     documents are live and in a base the caller may read now, with the roles in their current
+     token. Every other document's `result` is sent as `null`. The answer and its citation stay.
+   - It needs `knowledge:read`, as opening a passage does. If the check fails, or knowledge is
+     off, the rows are hidden and the conversation is still shown.
+   - *What stays.* Hidden rows remain in the database until the thread is deleted or expires, and
+     show again if access returns. The answer's text keeps the figures it quotes. A page already
+     open in a browser keeps what it shows until it is loaded again.
+   - *Rejected.* Never checking again (the first draft): a user could see up to 50 rows after
+     losing access. Storing only the query and running it again: a new route and a query per view.
 4. **Charts by decision 3's rules only, with the same renderer and table.** The model does not
    choose charts for uploads: `make_chart` still takes only a gateway `query_id`.
-5. **Not built:** Flint charts for uploads, a check of the answer's numbers against the rows
+5. **A chart's text is checked for the system prompt too.** The model writes a `make_chart`
+   chart's title, subtitle and labels (ADR 0019), so the check in decision 2 also reads them. On a
+   hit the chart is dropped and audited, and the rows stay, so the rule chart or table shows.
+6. **Not built:** Flint charts for uploads, a check of the answer's numbers against the rows
    (DG-02.04 covers gateway results only), showing the query's SQL, joins across tables, pinned
    charts and dashboards.
 

@@ -133,7 +133,7 @@ Each SSE block consists of an `event:` line, a `data:` line with a JSON payload,
     "grounded": true
   }
   ```
-- **Table citations (RAG-11.01):** an answer calculated with `query_table` cites the table's document with `"chunk_id": null` and `"table"` set to its sheet or table name, with no pages. There is no passage to fetch; show the document title and table name as text. Other citations carry `"table": null`. `"result"` holds the rows the query returned, for a table or a chart: `columns` (`name`, `type`, `masked`), at most 50 `rows`, and `truncated`. It is `null` for other citations, for a result over 50 columns, and in answers stored before the field existed. Names and cells are user text: render them as text only.
+- **Table citations (RAG-11.01):** an answer calculated with `query_table` cites the table's document with `"chunk_id": null` and `"table"` set to its sheet or table name, with no pages. There is no passage to fetch; show the document title and table name as text. Other citations carry `"table": null`. `"result"` holds the rows the query returned, for a table or a chart: `columns` (`name`, `type`, `masked`), at most 50 `rows`, and `truncated`. It is `null` for other citations, for a result over 50 columns, in answers stored before the field existed, and, in thread history and the data export, once the caller can no longer read the document. Names and cells are user text: render them as text only.
 
 ---
 

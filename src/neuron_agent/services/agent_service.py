@@ -978,6 +978,7 @@ class AgentService:
             limit=limit,
             awaiting_decision=any(task.interrupts for task in snapshot.tasks),
         )
+        turns = await self._hide_unreadable_rows(turns, owner_key, principal)
         response = ThreadHistoryResponse(
             thread_id=thread_id,
             messages=turns,
@@ -1133,13 +1134,14 @@ class AgentService:
                 messages = await self._latest_public_messages(thread.thread_id, owner_key)
                 if messages is None:
                     continue
+                shown = messages[message_offset : message_offset + message_limit]
                 item = ExportedThread(
                     title=titles.get(thread.thread_id),
                     thread_id=thread.thread_id,
                     created_at=thread.created_at,
                     updated_at=thread.updated_at,
                     message_total=len(messages),
-                    messages=messages[message_offset : message_offset + message_limit],
+                    messages=await self._hide_unreadable_rows(shown, owner_key, principal),
                 )
                 exported_bytes += len(item.model_dump_json().encode("utf-8"))
                 if exported_bytes > max_bytes:
@@ -1368,6 +1370,36 @@ class AgentService:
         return await self._persistence.thread_titles.titles(
             owner_key, [thread.thread_id for thread in page.threads]
         )
+
+    async def _hide_unreadable_rows(
+        self, turns: list[ThreadMessage], owner_key: str | None, principal: Principal | None
+    ) -> list[ThreadMessage]:
+        """`turns` without the stored rows of uploaded tables the caller may not read now, as for
+        a passage: the document deleted, its base no longer shared, or `knowledge:read` gone
+        (ADR 0018 amendment "uploaded tables"). A check that fails hides them too."""
+        docs = {c.doc_id for t in turns for c in t.citations or [] if c.result is not None}
+        if not docs:
+            return turns
+        readable: frozenset[uuid.UUID] = frozenset()
+        if owner_key is not None and _holds(principal, "knowledge:read"):
+            roles = principal.roles if principal else frozenset()
+            try:
+                readable = await self._knowledge.readable_documents(owner_key, docs, roles)
+            except AppError as exc:  # the conversation is still shown
+                logger.warning("stored_rows_check_failed", error_code=exc.context.code)
+        return [
+            turn.model_copy(
+                update={
+                    "citations": [
+                        c if c.doc_id in readable else c.model_copy(update={"result": None})
+                        for c in turn.citations
+                    ]
+                }
+            )
+            if turn.citations
+            else turn
+            for turn in turns
+        ]
 
     async def _owned_threads(
         self, owner_key: str | None, *, limit: int | None, offset: int = 0
