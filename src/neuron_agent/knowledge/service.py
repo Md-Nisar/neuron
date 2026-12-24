@@ -46,6 +46,7 @@ from neuron_agent.knowledge.authorization import (
     AllowedKbs,
     KnowledgeAuthorization,
     enter_workspace,
+    hold_membership,
 )
 from neuron_agent.knowledge.blobs import BlobStore
 from neuron_agent.knowledge.parsing import HTML, Limits, ParseError, accepted_type
@@ -276,6 +277,16 @@ _UPLOAD_STATUS = {"file_too_large": 413, "empty_file": 422}
 # Erasure (RAG-07.01): every live base of the owner and its documents are tombstoned, as one
 # delete does; the purge queued for each removes rows, chunks, embeddings, grants and files.
 # Its own statement, so the next one sees the grants an edit it waited for committed.
+_HAND_OVER = (
+    "UPDATE knowledge.bases b SET owner_key = %s"
+    " WHERE b.workspace_id = %s AND b.owner_key = %s AND b.deleted_at IS NULL AND EXISTS ("
+    "SELECT 1 FROM knowledge.grants g WHERE g.kb_id = b.kb_id AND g.subject_type = 'role')"
+    " RETURNING b.kb_id"
+)
+_HAND_OVER_GRANT = (
+    "UPDATE knowledge.grants SET subject = %s"
+    " WHERE kb_id = ANY(%s) AND subject_type = 'owner' AND subject = %s"
+)
 _LOCK_OWNED = (
     "SELECT kb_id FROM knowledge.bases WHERE owner_key = %s AND deleted_at IS NULL"
     " ORDER BY kb_id FOR NO KEY UPDATE"
@@ -454,6 +465,9 @@ class KnowledgeBases:
         """Replace a base's role grants; each change is audited with its role and access level
         (`none` for a revoke). The change counts from the next request (`allowed_kbs`)."""
         async with self._transaction(owner_key) as conn:
+            if self._settings.workspaces_enabled:
+                # Else a member being removed could share a base `hand_over` has passed by.
+                await hold_membership(conn, owner_key)
             # Locked before the access check, so an edit that revoked the caller's admin access
             # while this one waited is seen.
             await conn.execute(_LOCK_BASE, (kb_id,))
@@ -899,6 +913,28 @@ class KnowledgeBases:
             erased_document_count=documents,
             purge_pending=stored is not None and bool(stored["stored"]),
         )
+
+    @staticmethod
+    async def hand_over(
+        conn: psycopg.AsyncConnection[Any], workspace_id: uuid.UUID, leaver: str, heir: str
+    ) -> builtins.list[uuid.UUID]:
+        """Pass a leaving member's shared bases, with the owner grant, to `heir`; both are member
+        keys (ADR 0023 decision 9). Runs in the transaction that removes the member. Unshared
+        bases stay theirs until the clean-up. Also done while knowledge is switched off, as the
+        bases are still stored; without its tables there is nothing to pass on."""
+        cursor = await conn.execute("SELECT to_regclass('knowledge.bases') IS NULL AS missing")
+        row = await cursor.fetchone()
+        if row is None or row["missing"]:
+            return []
+        await conn.execute(
+            "SELECT set_config('neuron.workspace_id', %s, true)", (str(workspace_id),)
+        )
+        # Every base of theirs is locked before the grants are read, so a grant being made is seen.
+        await conn.execute(_LOCK_OWNED, (leaver,))
+        rows = await (await conn.execute(_HAND_OVER, (heir, workspace_id, leaver))).fetchall()
+        bases = [row["kb_id"] for row in rows]
+        await conn.execute(_HAND_OVER_GRANT, (heir, bases, leaver))
+        return bases
 
     async def find_tables(
         self,

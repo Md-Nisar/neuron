@@ -102,7 +102,7 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "neuron_audit_log": frozenset(),
     "neuron_audit_head": frozenset(),
     # Companies and their members (ADR 0023): read on every request. The app role may also
-    # change a member's role (`table_grant_statements`), and nothing else.
+    # change a member's role or remove them (`table_grant_statements`), and nothing else.
     "neuron_workspaces": frozenset({"SELECT"}),
     "neuron_workspace_members": frozenset({"SELECT"}),
     "neuron_migrations": frozenset(),
@@ -1377,7 +1377,7 @@ def table_grant_statements(
         )
         # After the REVOKE, which takes column rights back too.
         statements.append(
-            sql.SQL("GRANT UPDATE (role, updated_at) ON {} TO {}").format(
+            sql.SQL("GRANT UPDATE (role, updated_at, removed_at) ON {} TO {}").format(
                 sql.Identifier(schema, "neuron_workspace_members"), role
             )
         )

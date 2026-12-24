@@ -20,7 +20,7 @@ import test_postgres_knowledge_purge as purge
 import test_postgres_knowledge_reconcile as reconcile
 import test_postgres_knowledge_reindex as reindex
 from pydantic import SecretStr
-from test_postgres_knowledge_api import _document, _requests, _send, api  # noqa: F401
+from test_postgres_knowledge_api import _Connections, _document, _requests, _send, api  # noqa: F401
 from test_postgres_knowledge_ingest import _document as _queued
 from test_postgres_knowledge_ingest import setup  # noqa: F401
 from test_postgres_knowledge_profiles import _new_profile, _Other
@@ -35,6 +35,7 @@ from neuron_agent.errors.base import KnowledgeBaseNotFoundError
 from neuron_agent.knowledge import tools as knowledge_tools
 from neuron_agent.knowledge import worker as neuron_worker
 from neuron_agent.knowledge.ingest import Ingestor
+from neuron_agent.persistence.workspaces import PostgresWorkspaces
 from neuron_agent.schemas.knowledge import KnowledgeGrant
 from neuron_agent.security.auth import member_key, principal_owner_key
 
@@ -312,6 +313,167 @@ async def test_an_erase_waits_for_a_grant_change_and_sees_its_result(
         assert not done
         await conn.commit()
     assert (await erase).erased_base_count == 1
+
+
+async def _staff(db: RoleDatabase) -> PostgresWorkspaces:  # noqa: F811
+    """Acme with three owners: Alice joined first, then Dan, then Erin. Adam is an admin and
+    joined before them; Bob is a member."""
+    await _companies(db)
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
+        for who, role, day in (("dan", "owner", 2), ("erin", "owner", 3), ("adam", "admin", 1)):
+            await conn.execute(
+                "INSERT INTO neuron_workspace_members"
+                " (workspace_id, owner_key, member_key, role, display_name, joined_at)"
+                " VALUES (%s, %s, %s, %s, %s, make_timestamptz(2020, 1, %s, 0, 0, 0))",
+                (ACME, _key(who, None), _key(who, ACME), role, who, day),
+            )
+        await conn.execute(
+            "UPDATE neuron_workspace_members SET role = 'owner', joined_at = '2020-01-01 12:00Z'"
+            " WHERE display_name = 'alice' AND workspace_id = %s",
+            (ACME,),
+        )
+    connections: Any = _Connections(db.app_dsn)
+    return PostgresWorkspaces(lambda: connections)
+
+
+async def _remove(
+    store: PostgresWorkspaces, who: str, target: str | None, db: RoleDatabase
+) -> None:  # noqa: F811
+    place = await store.membership(ACME, _key(who, None))
+    assert place is not None
+    member_id = None
+    if target is not None:
+        query = "SELECT member_id FROM neuron_workspace_members WHERE member_key = %s"
+        [(member_id,)] = await _rows(db.migrator_dsn, query, (_key(target, ACME),))
+    await store.remove(place, member_id, api_main.knowledge.hand_over)
+
+
+@pytest.mark.parametrize(
+    ("remover", "leaver", "heir"),
+    [
+        ("erin", "bob", "erin"),
+        ("adam", "bob", "alice"),
+        ("bob", "bob", "alice"),
+        ("alice", "alice", "dan"),
+    ],
+)
+async def test_what_a_leaver_shared_passes_to_an_owner(
+    client: tuple[JwtApi, RoleDatabase], remover: str, leaver: str, heir: str
+) -> None:
+    """To the owner who removes them, else to the longest-serving one."""
+    _, db = client
+    store, service, key = await _staff(db), api_main.knowledge, _key(leaver, ACME)
+    deleted = (await service.create(key, "gone", "self_hosted")).kb_id
+    await service.set_grants(key, deleted, [KnowledgeGrant(role="finance", access="read")])
+    await service.delete(key, deleted)
+    shared = (await service.create(key, "plans", "self_hosted")).kb_id
+    private = (await service.create(key, "diary", "self_hosted")).kb_id
+    personal = (await service.create(_key(leaver, None), "home", "self_hosted")).kb_id
+    await service.set_grants(key, shared, [KnowledgeGrant(role="finance", access="read")])
+    await service.set_grants(key, private, [KnowledgeGrant(role="finance", access="read")])
+    await service.set_grants(key, private, [])
+    with structlog.testing.capture_logs() as logs:
+        await _remove(store, remover, None if remover == leaver else leaver, db)
+    owned = {base.kb_id: base.access for base in await service.list(_key(heir, ACME))}
+    assert owned == {shared: "owner"}
+    [colleague] = await service.list(
+        _key("dan" if heir == "erin" else "erin", ACME), frozenset({"finance"})
+    )
+    assert (colleague.kb_id, colleague.access) == (shared, "read")
+    # The rest is still filed under the leaver, for the clean-up.
+    owner = "SELECT owner_key FROM knowledge.bases WHERE kb_id = %s"
+    for kb in (private, deleted):
+        assert await _rows(db.migrator_dsn, owner, (kb,)) == [(key,)]
+    assert await _rows(db.migrator_dsn, owner, (personal,)) == [(_key(leaver, None),)]
+    grants = "SELECT subject FROM knowledge.grants WHERE kb_id = %s AND subject_type = 'owner'"
+    assert await _rows(db.migrator_dsn, grants, (shared,)) == [(_key(heir, ACME),)]
+    passed = [e["resource_id"] for e in logs if e["event"] == "knowledge_base_handed_over"]
+    assert passed == [str(shared)]
+
+
+async def test_removal_waits_for_a_share_under_way_and_passes_the_base_on(
+    client: tuple[JwtApi, RoleDatabase],
+) -> None:
+    _, db = client
+    store, service, bob = await _staff(db), api_main.knowledge, _key("bob", ACME)
+    kb = (await service.create(bob, "plans", "self_hosted")).kb_id
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as conn:
+        await conn.execute(
+            "SELECT 1 FROM knowledge.bases WHERE kb_id = %s FOR NO KEY UPDATE", (kb,)
+        )
+        await conn.execute(
+            "INSERT INTO knowledge.grants (kb_id, subject_type, subject, access, granted_by)"
+            " VALUES (%s, 'role', 'finance', 'read', %s)",
+            (kb, bob),
+        )
+        removal = asyncio.create_task(_remove(store, "erin", "bob", db))
+        done, _ = await asyncio.wait({removal}, timeout=1)
+        assert not done
+        await conn.commit()
+    await removal
+    assert [base.kb_id for base in await service.list(_key("erin", ACME))] == [kb]
+
+
+async def test_nothing_passes_to_an_owner_who_is_leaving(
+    client: tuple[JwtApi, RoleDatabase],
+) -> None:
+    _, db = client
+    store, service, bob = await _staff(db), api_main.knowledge, _key("bob", ACME)
+    kb = (await service.create(bob, "plans", "self_hosted")).kb_id
+    await service.set_grants(bob, kb, [KnowledgeGrant(role="finance", access="read")])
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as conn:
+        await conn.execute(
+            "UPDATE neuron_workspace_members SET removed_at = now() WHERE member_key = %s",
+            (_key("alice", ACME),),
+        )
+        leaving = asyncio.create_task(_remove(store, "bob", None, db))
+        done, _ = await asyncio.wait({leaving}, timeout=1)
+        assert not done
+        await conn.commit()
+    await leaving
+    assert [base.kb_id for base in await service.list(_key("dan", ACME))] == [kb]
+
+
+async def test_shared_bases_pass_on_while_knowledge_is_switched_off(
+    client: tuple[JwtApi, RoleDatabase],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Else they would still be the leaver's when it is switched on again, and be deleted."""
+    http, db = client
+    monkeypatch.setattr(api_main, "workspaces", await _staff(db))
+    service, bob = api_main.knowledge, _key("bob", ACME)
+    kb = (await service.create(bob, "plans", "self_hosted")).kb_id
+    await service.set_grants(bob, kb, [KnowledgeGrant(role="finance", access="read")])
+    headers = _in(ACME, make_token("bob", scopes="workspaces:manage"))
+    with monkeypatch.context() as off:
+        off.setattr(api_main.settings, "knowledge_enabled", False)
+        off.setattr(service._settings, "knowledge_enabled", False)
+        gone = http.client.delete("/v1/workspace/members/me", headers=headers)
+    assert gone.status_code == 204
+    assert [base.kb_id for base in await service.list(_key("alice", ACME))] == [kb]
+
+
+async def test_a_share_that_waited_for_a_removal_is_refused(
+    client: tuple[JwtApi, RoleDatabase],
+) -> None:
+    """Else a shared base would stay with someone who left, and go in their clean-up."""
+    _, db = client
+    await _staff(db)
+    service, bob = api_main.knowledge, _key("bob", ACME)
+    kb = (await service.create(bob, "plans", "self_hosted")).kb_id
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as conn:
+        await conn.execute(
+            "UPDATE neuron_workspace_members SET removed_at = now() WHERE member_key = %s", (bob,)
+        )
+        share = asyncio.create_task(
+            service.set_grants(bob, kb, [KnowledgeGrant(role="finance", access="read")])
+        )
+        done, _ = await asyncio.wait({share}, timeout=1)
+        assert not done
+        await conn.commit()
+    with pytest.raises(KnowledgeBaseNotFoundError):
+        await share
 
 
 @pytest.fixture

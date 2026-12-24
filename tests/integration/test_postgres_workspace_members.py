@@ -69,7 +69,9 @@ async def ask(
         headers = _in(options.get("place", ACME), token)
         if target is None:
             return jwt_api.client.get(_MEMBERS, headers=headers)
-        path = f"{_MEMBERS}/{_id(target)}"
+        path = f"{_MEMBERS}/{'me' if target == 'me' else _id(target)}"
+        if role == "gone":
+            return jwt_api.client.delete(path, headers=headers)
         return jwt_api.client.patch(path, headers=headers, json={"role": role})
 
     return call
@@ -150,9 +152,66 @@ async def test_a_role_counts_from_the_next_request(ask: Ask) -> None:
     assert ask("adam", "mia", "admin").status_code == 403
 
 
+@pytest.mark.parametrize(
+    ("who", "target", "status"),
+    [
+        ("olga", "adam", 204),
+        ("adam", "mia", 204),
+        ("adam", "ana", 204),
+        ("mia", "me", 204),
+        ("adam", "me", 204),
+        ("adam", "olga", 403),
+        ("mia", "ana", 403),
+        ("mia", "mia", 403),  # with an ID it is managing, also for oneself
+        ("olga", "me", 409),
+        ("olga", "olga", 409),
+        ("olga", "gus", 404),
+        ("olga", "rex", 404),
+    ],
+)
+async def test_who_may_remove_whom(
+    ask: Ask,
+    role_db: RoleDatabase,  # noqa: F811
+    who: str,
+    target: str,
+    status: int,
+) -> None:
+    person = who if target == "me" else target
+    query = "SELECT removed_at IS NULL, member_key FROM neuron_workspace_members WHERE member_id=%s"
+    before = await _rows(role_db.migrator_dsn, query, (_id(person),))
+    with structlog.testing.capture_logs() as logs:
+        assert ask(who, target, "gone").status_code == status
+    after = await _rows(role_db.migrator_dsn, query, (_id(person),))
+    # The row stays: its key is the only way to find what they leave behind.
+    assert after == ([(False, before[0][1])] if status == 204 else before)
+    assert ask(person).status_code == 404 or status != 204  # from their next request
+    removed = [e for e in logs if e["event"] == "workspace_member_removed"]
+    assert len(removed) == (status == 204)
+    for event in removed:
+        assert event["actor"] == _key(who, ACME)[:12]
+        assert event["resource_id"] == _key(person, ACME)[:12]
+        assert event["action"] == f"workspaces:{'leave' if target == 'me' else 'remove_member'}"
+
+
+async def test_two_owners_leaving_at_once_leave_one_behind(
+    ask: Ask,
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    assert ask("olga", "adam", "owner").status_code == 204
+    store = api_main.workspaces
+    places = [await store.membership(ACME, _key(who, None)) for who in ("olga", "adam")]
+    ends = await asyncio.gather(
+        *(store.remove(place, None, api_main.knowledge.hand_over) for place in places if place),
+        return_exceptions=True,
+    )
+    assert sorted(type(end).__name__ for end in ends) == ["NoneType", "WorkspaceLastOwnerError"]
+
+
 async def test_the_role_and_the_tokens_permission_must_both_allow_it(ask: Ask) -> None:
     assert ask("olga", scopes="workspaces:manage").status_code == 403
     assert ask("olga", "mia", "admin", scopes="workspaces:read").status_code == 403
+    assert ask("olga", "mia", "gone", scopes="workspaces:read").status_code == 403
+    assert ask("mia", "me", "gone", scopes="workspaces:read").status_code == 403
 
 
 async def test_a_personal_workspace_has_no_members(ask: Ask) -> None:
@@ -234,7 +293,6 @@ async def test_without_the_table_both_routes_answer_503(
             for column in ("member_key", "owner_key", "workspace_id", "member_id", "display_name")
         ),
         "INSERT INTO neuron_workspace_members DEFAULT VALUES",
-        "UPDATE neuron_workspace_members SET removed_at = NULL",
         "DELETE FROM neuron_workspace_members",
         "UPDATE neuron_workspaces SET status = 'active'",
     ],

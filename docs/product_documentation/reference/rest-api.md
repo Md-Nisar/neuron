@@ -499,7 +499,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 
 ## 9. Company Workspaces
 
-Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). Both routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
+Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
 
 ### 9.1 List Members
 `GET /v1/workspace/members`  
@@ -515,3 +515,11 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). Both routes
 - **Request Body:** `{"role": "admin"}`  
 - **Response:** `204 No Content`. It counts from the person's next request. Emits `workspace_member_role_changed`.  
 - **Errors:** as above, and `404 workspace_member_not_found`; `409 workspace_last_owner` when the company would have no owner.
+
+### 9.3 Remove a Member, or Leave
+`DELETE /v1/workspace/members/{member_id}` · `DELETE /v1/workspace/members/me`  
+- **Scope Required:** `workspaces:manage`  
+- **Access Required:** To remove someone, as in 9.2. Every member may leave.  
+- **Response:** `204 No Content`. Access ends at the person's next request, and at the next tool call of a run in progress.  
+- **What they leave:** knowledge bases they shared pass to the owner who removed them, or else to the longest-serving owner, and count toward that owner's limit of bases. Uploads to other people's bases stay. Private chats, memories and unshared bases stay stored, out of everyone's reach.  
+- **Errors:** as in 9.2. Emits `workspace_member_removed`, and `knowledge_base_handed_over` for each base.
