@@ -373,6 +373,9 @@ recorded with versions and dates in the RAG-00.04 PR.
 
 ## Amendments
 
+To be amended by ADR 0023 (workspaces, proposed 2026-12-24): grants will count only inside the
+base's workspace.
+
 This ADR amends:
 
 - **ADR 0001**: retrieval and a background worker with a job queue are now in scope, as defined
