@@ -108,7 +108,8 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
   }, []);
 
   /** Also takes the token out of the address bar and this history entry. */
-  function closeInvitation(): void {
+  function closeInvitation(token: string): void {
+    if (joinToken(window.location.hash) !== token) return; // another link was opened meanwhile
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     setInvitation(null);
   }
@@ -146,7 +147,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
           deps={{ apiUrl, getAccessToken, onSessionEnded: sessionEnded }}
           token={invitation}
           onJoined={(joined) => {
-            closeInvitation();
+            closeInvitation(invitation);
             setWorkspaces((all) => [
               ...all.filter((place) => place.workspace_id !== joined.workspace_id),
               joined,
@@ -155,7 +156,9 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
             setSwitched(true);
             setLost(null);
           }}
-          onClose={closeInvitation}
+          onClose={() => {
+            closeInvitation(invitation);
+          }}
         />
       )}
       <p role="status" className="sr-only">
@@ -171,7 +174,8 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
         switched={switched}
         onLeft={() => {
           setWorkspaces((all) => all.filter((place) => place !== current));
-          setCurrent(null);
+          // As for a late "gone": someone who has switched since stays there.
+          setCurrent((now) => (now === current ? null : now));
           setSwitched(true);
         }}
         notice={

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -101,6 +101,36 @@ describe("a company's people", () => {
     });
     expect(sent).toEqual([{ method: "DELETE", id: mia.member_id, body: null }]);
     expect(screen.getByRole("heading", { name: "People" })).toHaveFocus();
+  });
+
+  it("makes someone an owner only after a second click", async () => {
+    const { user, sent } = setup("owner", [{ ...olga, you: true }, mia]);
+    const role = await screen.findByRole("combobox", { name: "Role of Mia" });
+    await user.selectOptions(role, "owner");
+    expect(screen.getByText(/including removing you/)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Confirm making Mia an owner" }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ method: "PATCH", id: mia.member_id, body: { role: "owner" } }]);
+    });
+  });
+
+  it("sends a change made while another is being saved", async () => {
+    const { user, sent } = setup("owner", [{ ...olga, you: true }, adam, mia]);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Role of Mia" }), "admin");
+    fireEvent.change(screen.getByRole("combobox", { name: "Role of Mia" }), {
+      target: { value: "admin" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Role of Adam" }), {
+      target: { value: "member" },
+    });
+    await waitFor(() => {
+      expect(sent.at(-1)).toEqual({
+        method: "PATCH",
+        id: adam.member_id,
+        body: { role: "member" },
+      });
+    });
   });
 
   it.each([

@@ -24,7 +24,9 @@ function setup(
     wait: null as Promise<Response> | null,
     left: 0,
     joins: [] as unknown[],
-    join: jsonResponse(200, { workspace_id: ACME, name: "Acme", role: "member" }),
+    join: jsonResponse(200, { workspace_id: ACME, name: "Acme", role: "member" }) as
+      Response | Promise<Response>,
+    leave: null as Promise<Response> | null,
     lastOwner: false,
   };
   const stream = controlledStream();
@@ -50,6 +52,7 @@ function setup(
     if (url.pathname === "/v1/workspace/members/me") {
       if (state.lastOwner)
         return Promise.resolve(jsonResponse(409, { detail: "workspace_last_owner" }));
+      if (state.leave !== null) return state.leave;
       state.left += 1;
       return Promise.resolve(new Response(null, { status: 204 }));
     }
@@ -297,5 +300,42 @@ describe("switching workspace", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(screen.getByRole("dialog", { name: "Join a company" })).toBeInTheDocument();
+  });
+
+  it("keeps a second link that is opened while the first is being used", async () => {
+    window.history.replaceState(null, "", "/#join=first");
+    const { state, user } = setup([]);
+    const answer = deferred();
+    state.join = answer.promise;
+    await user.type(await screen.findByLabelText(/Your name/), "Mia");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    act(() => {
+      window.location.hash = "#join=second";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    answer.resolve(jsonResponse(200, { workspace_id: ACME, name: "Acme", role: "member" }));
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Join a company" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#join=second");
+  });
+
+  it("stays where a person switched to when their leaving is confirmed late", async () => {
+    const other = "0b000000-0000-4000-8000-00000000000b";
+    const { state, user } = setup([
+      { workspace_id: ACME, name: "Acme", role: "member" },
+      { workspace_id: other, name: "Bolt", role: "member" },
+    ]);
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    const answer = deferred();
+    state.leave = answer.promise;
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+    await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
+    await user.selectOptions(await switcher(), other);
+    answer.resolve(new Response(null, { status: 204 }));
+    await waitFor(() => {
+      expect(screen.queryByRole("option", { name: "Acme" })).toBeNull();
+    });
+    expect(await switcher()).toHaveValue(other);
   });
 });
