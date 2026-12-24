@@ -116,11 +116,12 @@ describe("App sections", () => {
     await user.click(screen.getByRole("textbox", { name: "Message" }));
     await user.paste("a half-written question");
 
-    // Only the conversation list and the composer's knowledge picker load up front; the data
+    // Only the lists of conversations, workspaces and the knowledge picker load up front; the data
     // page (memories) waits until opened.
     expect(api.calls.map((call) => call.url.pathname).sort()).toEqual([
       "/v1/knowledge/bases",
       "/v1/me/threads",
+      "/v1/me/workspaces",
     ]);
     await user.click(screen.getByRole("button", { name: "Your data" }));
     expect(await screen.findByText("likes tea")).toBeInTheDocument();

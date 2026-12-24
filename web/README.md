@@ -164,6 +164,20 @@ more"), with `PATCH /v1/threads/{id}` to rename and `DELETE /v1/threads/{id}` to
   "Waiting for approval" notice is shown and nothing can be decided. A card addressed to another
   thread is never shown. Opening is disabled while a reply streams.
 
+## Workspaces (`src/features/workspaces`, in development)
+
+Someone who is in a company (ADR 0023) gets a switcher at the top of the sidebar: their personal
+workspace, or one of the companies `GET /v1/me/workspaces` lists (scope `workspaces:read`). Nobody
+else sees it. The page always opens in the personal workspace, and nothing about the choice is stored.
+
+- **Every request** of the page goes to the selected company: one `fetch` adds `X-Workspace-Id`, so
+  no call can forget it. The server decides whether the person may use that company.
+- **Switching** mounts the page anew: the conversation, its sources, the draft and every list are
+  cleared, and a reply still arriving is stopped.
+- **Losing access** (`404 workspace_not_found`) moves the person to their personal workspace with a notice.
+- On small screens the company's name is shown beside the menu button. "Your data" names the
+  workspace it covers, because export and erase cover only that one.
+
 ## Knowledge (`src/features/knowledge`, in development)
 
 The "Knowledge" page lists the user's knowledge bases and creates, renames and deletes them. Delete
@@ -206,7 +220,7 @@ The target is WCAG 2.2 AA for the chat and approval flows (ADR 0010, decision 8)
 
 **Keyboard and focus, each pinned by a test:**
 
-- Tab order is: Sign out, Chat, Knowledge, Your data, New conversation, the message box. Enter sends, Shift+Enter adds a line; Approve and Reject work with Enter and Space.
+- Tab order is: the workspace switcher (if shown), Sign out, Chat, Knowledge, Your data, New conversation, the message box. Enter sends, Shift+Enter adds a line; Approve and Reject work with Enter and Space.
 - Clicking Send keeps focus in the message box (the button disables itself while a reply streams, which would strand focus on it).
 - When a reply ends, or is stopped, and focus has fallen to the page, it returns to the message box; if the user has moved focus elsewhere it is left alone.
 - When an approval card appears it takes focus (its heading), so the user knows a decision is waiting.

@@ -1,0 +1,188 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { SignedInView } from "@/SignedInView";
+import { accessibilityViolations } from "@/test/axe";
+import { fakeApi, memory, thread } from "@/test/dataApi";
+import { controlledStream, frame, jsonResponse, sseResponse } from "@/test/sse";
+
+const ACME = "0a000000-0000-4000-8000-00000000000a";
+const RUN = "5a7f2c10-1b2c-4d3e-8f90-a1b2c3d4e5f6";
+
+/** The API of someone with a personal workspace and one company, each with its own data. */
+function setup(
+  workspaces: unknown = [{ workspace_id: ACME, name: "Acme\u202E Ltd", role: "member" }],
+) {
+  const personal = fakeApi({
+    memories: [memory(1, "likes tea")],
+    threads: [{ ...thread(1, 2), title: "holiday plans" }],
+  });
+  const company = fakeApi({ memories: [], threads: [{ ...thread(2, 2), title: "budget" }] });
+  const state: { gone: boolean; wait: Promise<Response> | null } = { gone: false, wait: null };
+  const stream = controlledStream();
+  const seen: { path: string; workspace: string | null; signal: AbortSignal | null }[] = [];
+  const fetchMock = vi.fn<typeof fetch>((input, init) => {
+    const url = new URL(input instanceof URL ? input.href : (input as string));
+    const workspace = new Headers(init?.headers).get("X-Workspace-Id");
+    seen.push({ path: url.pathname, workspace, signal: init?.signal ?? null });
+    if (url.pathname === "/v1/me/workspaces") {
+      return Promise.resolve(
+        workspaces === null
+          ? jsonResponse(403, { detail: "insufficient_scope" })
+          : jsonResponse(200, { workspaces }),
+      );
+    }
+    if (workspace !== null && state.wait !== null) return state.wait;
+    if (workspace !== null && state.gone)
+      return Promise.resolve(jsonResponse(404, { detail: "workspace_not_found" }));
+    if (url.pathname === "/v1/agent/stream") return Promise.resolve(sseResponse(stream.stream));
+    return (workspace === ACME ? company : personal).fetch(input, init);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(
+    <SignedInView
+      auth={{
+        displayName: "alice",
+        getAccessToken: () => "tok-1",
+        sessionEnded: vi.fn(),
+        signOut: vi.fn(),
+      }}
+      apiUrl="http://127.0.0.1:8000"
+      maxChars={12_000}
+    />,
+  );
+  return { view, seen, state, stream, user: userEvent.setup() };
+}
+
+function deferred() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const switcher = () => screen.findByRole("combobox", { name: "Workspace" });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("switching workspace", () => {
+  it.each([[[]], [null], [[{ workspace_id: "a\nb", name: "x", role: "member" }]]])(
+    "shows no switcher without a usable list of companies (%j)",
+    async (workspaces) => {
+      const { seen } = setup(workspaces);
+      expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Workspace" })).toBeNull();
+      expect(seen.every((call) => call.workspace === null)).toBe(true);
+    },
+  );
+
+  it("shows where you are, and sends every request there", async () => {
+    const { view, seen, user } = setup();
+    expect(await switcher()).toHaveValue("");
+    expect(screen.getByRole("option", { name: "Personal", selected: true })).toBeInTheDocument();
+    const before = seen.length;
+
+    await user.selectOptions(await switcher(), ACME);
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    expect(screen.queryByText("holiday plans")).toBeNull();
+    expect(await switcher()).toHaveValue(ACME);
+    expect(await switcher()).toHaveFocus();
+    // Its name is shown as text, with the character that would reorder it marked.
+    expect(document.body.textContent).not.toContain("\u202E");
+    const status = screen.getAllByRole("status").map((node) => node.textContent);
+    expect(status.some((text) => text.startsWith("Workspace: Acme"))).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Your data" }));
+    expect(await screen.findByText(/This covers only this workspace: Acme/)).toBeInTheDocument();
+    expect(screen.queryByText("likes tea")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Knowledge" }));
+    await waitFor(() => {
+      expect(seen.slice(before).some((call) => call.path === "/v1/me/memories")).toBe(true);
+    });
+    expect(seen.slice(before).every((call) => call.workspace === ACME)).toBe(true);
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+
+    await user.selectOptions(await switcher(), "");
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+    expect(seen.at(-1)?.workspace).toBeNull();
+  });
+
+  it("clears the chat and the draft, and stops a reply that is still arriving", async () => {
+    const { seen, stream, user } = setup();
+    const box = () => screen.getByRole("textbox", { name: "Message" });
+    await switcher();
+    await user.click(box());
+    await user.paste("my private question");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    act(() => {
+      stream.push(
+        frame("run_started", { request_id: "r", thread_id: thread(1, 0).thread_id, run_id: RUN }),
+      );
+      stream.push(frame("token", { text: "a private answer" }));
+    });
+    expect(await screen.findByText("a private answer")).toBeInTheDocument();
+    await user.click(box());
+    await user.paste("half a thought");
+
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    for (const text of ["my private question", "a private answer"])
+      expect(screen.queryByText(text)).toBeNull();
+    expect(box()).toHaveValue("");
+    expect(seen.find((call) => call.path === "/v1/agent/stream")?.signal?.aborted).toBe(true);
+  });
+
+  it("sends a question asked in a company to that company", async () => {
+    const { seen, user } = setup();
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    await user.click(screen.getByRole("textbox", { name: "Message" }));
+    await user.paste("a company question");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => {
+      expect(seen.find((call) => call.path === "/v1/agent/stream")?.workspace).toBe(ACME);
+    });
+  });
+
+  it("does not move someone who has switched on when an old answer reports a loss", async () => {
+    const other = "0b000000-0000-4000-8000-00000000000b";
+    const { seen, state, user } = setup([
+      { workspace_id: ACME, name: "Acme", role: "member" },
+      { workspace_id: other, name: "Globex", role: "member" },
+    ]);
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    const late = deferred();
+    state.wait = late.promise;
+    await user.click(screen.getByRole("button", { name: "Your data" }));
+    await waitFor(() => {
+      expect(seen.at(-1)?.workspace).toBe(ACME);
+    });
+    state.wait = null;
+    await user.selectOptions(await switcher(), other);
+    late.resolve(jsonResponse(404, { detail: "workspace_not_found" }));
+
+    expect(await screen.findByText(/You no longer have access to Acme/)).toBeInTheDocument();
+    expect(screen.queryByText(/You are in your personal/)).toBeNull();
+    expect(await switcher()).toHaveValue(other);
+  });
+
+  it("goes back to the personal workspace, and says so, when access ends", async () => {
+    const { state, user } = setup();
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    state.gone = true;
+    await user.click(screen.getByRole("button", { name: "Your data" }));
+
+    expect(await screen.findByText(/You no longer have access to Acme/)).toHaveTextContent(
+      "You are in your personal workspace.",
+    );
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+    expect(screen.queryByText("budget")).toBeNull();
+    expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+  });
+});
