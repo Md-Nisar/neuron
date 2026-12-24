@@ -216,6 +216,11 @@ carries).
    - The model writes the SQL, so a literal or alias in it can put its own text in the rows. The
      system prompt check (ADR 0003 addendum) therefore reads them too, along rows and down
      columns. On a hit the rows are dropped and audited; the answer and its citation stand.
+   - The query travels with them, as `Citation.sql` (added 2026-12-24 at the owner's request), and
+     the card shows it behind an "SQL" button. It is the statement that ran, copied from the tool
+     call's arguments. It is set only with `result`, gets the same prompt check, and is stored
+     and hidden with the rows (decision 3): its literals can hold the file's text. The card marks
+     and removes long blank stretches, which could push a filter out of sight.
 3. **Stored with the answer, shown only while the caller may read the document (owner decision,
    2026-12-24).** The rows stay in thread history until the thread is deleted or expires, as in
    decision 2 above. Unlike a gateway result's, they are checked again each time they leave the
@@ -235,15 +240,14 @@ carries).
    - *Accepted.* The rows are a query's result, and the model writes the query. It can put its own
      words or numbers in one (`SELECT 'North', 999`), so a hidden instruction in a file could
      produce a false table. The card therefore says "Calculated from" the file, and does not claim
-     to show the file's own rows. Showing the SQL would let a user check (decision 6).
+     to show the file's own rows, and the SQL is there to check it against (decision 2).
 4. **Charts by decision 3's rules only, with the same renderer and table.** The model does not
    choose charts for uploads: `make_chart` still takes only a gateway `query_id`.
 5. **A chart's text is checked for the system prompt too.** The model writes a `make_chart`
    chart's title, subtitle and labels (ADR 0019), so the check in decision 2 also reads them. On a
    hit the chart is dropped and audited, and the rows stay, so the rule chart or table shows.
 6. **Not built:** Flint charts for uploads, a check of the answer's numbers against the rows
-   (DG-02.04 covers gateway results only), showing the query's SQL, joins across tables, pinned
-   charts and dashboards.
+   (DG-02.04 covers gateway results only), joins across tables, pinned charts and dashboards.
 
 **Consequences.** No new tool, setting, endpoint, dependency or content security policy change.
 `Citation.result` is optional and `citation_schema_version` stays 1. Nothing new reaches the model

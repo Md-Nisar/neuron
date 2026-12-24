@@ -44,6 +44,34 @@ describe("the rows of a cited uploaded table (ADR 0018, uploaded tables)", () =>
     expect(container.querySelector("img, b")).toBeNull();
   });
 
+  it("shows the query that made the rows, as text", async () => {
+    const sql = "SELECT '<img src=x onerror=alert(1)>' AS region, 999 AS units -- a\u202Eb";
+    const { container } = render(<TableCards citations={parse({ ...TABLE, sql })} />);
+    expect(container.querySelector("pre")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "SQL" }));
+    expect(container.querySelector("pre")).toHaveTextContent(sql.replace("\u202E", "[U+202E]"));
+    expect(container.querySelector("img[src]")).toBeNull();
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
+  it.each(["\n".repeat(5000), "\r".repeat(5000), " \t".repeat(3000)])(
+    "does not let blank space push a filter out of sight",
+    async (gap) => {
+      const sql = `SELECT a,\n\n    b FROM data${gap}WHERE region <> 'North'`;
+      const { container } = render(<TableCards citations={parse({ ...TABLE, sql })} />);
+      await userEvent.click(screen.getByRole("button", { name: "SQL" }));
+      expect(container.querySelector("pre")?.textContent).toBe(
+        "SELECT a,\n\n    b FROM data\n[blank space removed]\nWHERE region <> 'North'",
+      );
+    },
+  );
+
+  it("has no SQL button for an answer stored before the query was kept", () => {
+    render(<TableCards citations={parse({ ...TABLE, sql: undefined })} />);
+    expect(screen.getByRole("region", { name: "Table for source 1" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "SQL" })).toBeNull();
+  });
+
   it("shows nothing for a passage, an empty result or an older server's table", () => {
     const older = { ...TABLE, result: undefined };
     const empty = { ...TABLE, result: { ...TABLE?.result, rows: [] } };

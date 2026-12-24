@@ -1,12 +1,11 @@
 import { Database, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import type { DataCitation } from "@/lib/stream";
 
 import { CitedResult } from "./CitedResult";
 import { displaySafe } from "./displaySafe";
-import { Toggle } from "./Toggle";
+import { SqlToggle } from "./SqlToggle";
 
 /**
  * How each number of an answer was made (DG-02.05): one card per data citation the server
@@ -46,7 +45,6 @@ function DataCard({
   position,
   count,
 }: Readonly<{ citation: DataCitation; position: number; count: number }>) {
-  const [open, setOpen] = useState(false);
   const certified = citation.trust === "certified";
   const names = citation.terms.map((term) => displaySafe(term.name));
   const rows = `${String(citation.row_count)} ${citation.row_count === 1 ? "row" : "rows"}`;
@@ -71,18 +69,7 @@ function DataCard({
         <dd>{citation.truncated ? `${rows}, truncated` : rows}</dd>
       </dl>
       {citation.result && <CitedResult result={citation.result} chart={citation.chart} />}
-      <Toggle
-        open={open}
-        label="SQL"
-        onToggle={() => {
-          setOpen(!open);
-        }}
-      />
-      {open && (
-        <pre className="overflow-x-auto rounded-sm bg-muted p-2 font-mono whitespace-pre-wrap">
-          <code>{displaySafe(citation.sql)}</code>
-        </pre>
-      )}
+      <SqlToggle sql={citation.sql} />
     </section>
   );
 }
