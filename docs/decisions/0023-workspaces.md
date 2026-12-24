@@ -30,7 +30,7 @@ stands, and single users need no migration.** Companies are rows in `workspaces`
 ### 2. The token says who; Neuron's database says where
 
 `workspace_members` holds one row per company and user: the user's owner key, their member key
-(decision 4), a role, and a display name they enter. As in Langfuse and Dify, membership is in the app's
+(decision 4), a role, a display name they enter, and when they were removed. As in Langfuse and Dify, membership is in the app's
 database, not the token. It works with any OIDC provider, and removal does not wait for a token to
 expire. No email address or password is stored.
 
@@ -55,8 +55,14 @@ memories, run leases, token use, quotas, idempotency keys, the query cache, expo
 company chat from the personal workspace, or from another company, fails the ownership check that exists
 today. This also covers LangGraph's own tables, where row-level security (RLS) is not practical.
 
-The key is computed in one place, from the verified workspace. Per-user request rate limits keep using the person's
-own key, so joining companies does not raise them.
+- **It has its own secret**, derived from `APP_IDENTITY_HASH_KEY` with a separate label, as the IP key is, so no
+  login subject can be made to look like a member key.
+- **It cannot be forgotten.** The route dependency returns one caller object holding the workspace, the data key
+  and the person key, and services take that instead of the bare login. There is no default to the personal key.
+- **It stays on the member's row after removal**, because it cannot be computed again without the person's login.
+  The row goes only when their private data has been deleted.
+- **The person's own key** still counts request rate limits and upload and download slots, so joining companies does
+  not raise them. Audit events name the data key and the workspace.
 
 ### 5. Knowledge bases carry the company
 
@@ -67,8 +73,10 @@ Bases can be shared, so they need more than a key. `knowledge.bases` gets a null
   one transaction only. With nothing set, no company base is visible. Personal bases keep today's owner and grant filters.
 - Documents, chunks, embeddings and tables are reached only through an allowed base. Their columns, the `kb_scope`
   policy and the search function stay as they are.
-- The worker role gets its own all-rows policy on `bases`. Its cleanup and re-index jobs compare *all* bases,
-  and hiding rows from them would make them delete live files. Each such job is tested with company data.
+- The worker role, and only it (`TO` that role), gets an all-rows policy on `bases`. Its purge, reconcile and re-index jobs
+  compare *all* bases and would go wrong if some were hidden. The role's name is configurable, so setup writes this
+  policy with the grants. Each such job is tested with company data.
+- Setup and startup check that `bases` has RLS on, exactly these policies, and an owner the app role is not part of.
 - The app role must not own the tables or bypass RLS. `persistence/roles.py` checks this at startup in production
   only; with companies on, it runs in every environment.
 
@@ -93,9 +101,12 @@ and usage totals. A compliance export would need its own ADR, an audited permiss
 A base is shared with nobody (the default), with chosen roles, or with everyone in its workspace. A role
 grant counts only for members of the base's own workspace, and `APP_KNOWLEDGE_SHARING_ROLES` still applies.
 
-Today's role sharing between users has no company to live in. With companies off it works exactly as now. With
-them on, a role grant on a personal base gives nobody access, because role names could clash between companies.
-The command that creates a company lists the grants affected.
+Today's role sharing between users has no company to live in. It works exactly as now until the first
+company exists. From then on a role grant on a personal base gives nobody access, because role names could clash
+between companies. The command that creates the first company lists the grants that will stop and asks to confirm.
+
+Sharing with everyone is a column on `bases`, not a new kind of grant, whose allowed values a running older version
+still relies on.
 
 ### 9. Joining and leaving
 
@@ -111,8 +122,10 @@ The command that creates a company lists the grants affected.
   | What a removed member leaves | What happens |
   | --- | --- |
   | Private chats, memories, unshared bases | Kept 30 days in case they return, then deleted |
-  | Bases they own that are shared with roles or the workspace | Pass to an owner in the same transaction: the one who removed them, else the longest-serving |
+  | Bases they own that are shared with roles or the workspace | Pass, with their owner grant, to an Owner in the same transaction: the remover if an Owner, else the longest-serving Owner |
   | Uploads to other people's bases | Stay |
+
+  Leaving by choice follows the same table. The retention job deletes what is due after 30 days.
 
 - **Deleting a company** needs an owner, its typed name and a 30-day wait. Personal workspaces are untouched.
 
@@ -183,5 +196,6 @@ grants across companies. The runbook must say so.
 - Each request makes one more small database read, measured in WS-04.05.
 - Private data has no independent second check, as today: a wrong key would show the wrong person's data. The key is
   computed in one tested place.
-- A person's token budget and storage quota are separate in each company, so companies need their own limits (WS-04.01).
+- A person's token budget, storage quota and concurrent runs are counted separately in each company. Only operators can
+  create companies, and company limits (WS-04.01) come before release.
 - Each new table, route or tool must say how it handles workspaces; the attack suite fails if it does not.

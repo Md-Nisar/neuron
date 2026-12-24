@@ -55,18 +55,19 @@ First useful release: E00 to E04.
 ## WS-E01 Foundation
 
 **WS-01.01 Workspace and member tables** (M). As a developer, I want companies and members in Postgres.
-- `workspaces` (id, name, status) and `workspace_members` (workspace, owner key, member key, role, display name), one row per pair.
+- `workspaces` (id, name, status) and `workspace_members` (workspace, owner key, member key, role, display name, removed at), one row per pair.
 - Database constraints refuse an unknown role, status or malformed key. The app role gets only the rights it needs.
 
 **WS-01.02 Member key and setting** (M). As a single user, I want nothing to change.
 - `APP_WORKSPACES_ENABLED` (default off) needs Postgres and JWT login; the database role check then runs in every environment.
-- The personal key is byte-identical to today's. The member key differs for each person and each company.
+- The personal key is byte-identical to today's. The member key uses its own derived secret and differs for each person and company.
 - Identity key rotation is refused while a company exists.
 
 **WS-01.03 Workspace check on every request** (M). As a user, I want the server to verify my workspace.
 - `X-Workspace-Id` is only a selector; missing means personal. CORS allows the header.
 - Unknown, malformed, suspended and foreign IDs give the same 404, as does any ID with the feature off.
 - Membership is read on each request, never cached. A database error refuses the request.
+- Services take one required caller object with the workspace and both keys; none falls back to the personal key.
 - The verified workspace and role reach graphs and tools through `AuthorizationContext`, never the prompt or graph state.
 
 ## WS-E02 Isolation
@@ -74,12 +75,13 @@ First useful release: E00 to E04.
 **WS-02.01 Private data uses the member key** (M). As a user, I want chats and memories kept inside their workspace.
 - Every use of the owner key takes it from the verified workspace: threads, titles, feedback, approvals, memory, limits, export and erase.
 - One person's chat or memory in company A gives 404 or nothing from company B and from personal.
-- Request rate limits still count per person.
+- Request rate limits and transfer slots still count per person.
 
 **WS-02.02 Knowledge bases carry the company** (L). As a user, I want documents kept inside their workspace.
 - `bases.workspace_id` is filtered in every query and repeated by RLS; with nothing set, no company base is visible.
 - **A role grant matches only inside the base's own workspace**: two companies' `finance` roles share nothing.
-- With companies off, sharing by role works as before.
+- Until the first company exists, sharing by role works as before.
+- Setup and startup refuse `bases` without RLS or with any other policy.
 - Cleanup, purge, re-index and blob checks are each tested with company bases present and lose nothing.
 - Search quality and speed are unchanged on the existing retrieval evaluation.
 
