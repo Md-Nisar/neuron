@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -53,10 +53,24 @@ _PAIR = (
     " AND (m.member_key = %s OR m.member_id = %s)"
     " ORDER BY m.member_key FOR UPDATE OF m"
 )
+# Also every owner, one of whom takes over what the member shared, longest-serving first.
+_LEAVING = (
+    "SELECT m.member_id, m.member_key, m.role, m.joined_at FROM neuron_workspace_members m"
+    " JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.workspace_id = %s AND w.status = 'active' AND m.removed_at IS NULL"
+    " AND (m.member_key = %s OR m.member_id = %s OR m.role = 'owner')"
+    " ORDER BY m.member_key FOR UPDATE OF m"
+)
+_REMOVE = (
+    "UPDATE neuron_workspace_members SET removed_at = now(), updated_at = now()"
+    " WHERE workspace_id = %s AND member_id = %s"
+)
 _SET_ROLE = (
     "UPDATE neuron_workspace_members SET role = %s, updated_at = now()"
     " WHERE workspace_id = %s AND member_id = %s"
 )
+# Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
+HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
 _RANK: dict[WorkspaceRole, int] = {"member": 0, "admin": 1, "owner": 2}
 
 
@@ -111,6 +125,56 @@ class PostgresWorkspaces:
             resource_id=target["member_key"][:12],
             role=role,
         )
+
+    async def remove(
+        self, place: WorkspaceMembership, member_id: uuid.UUID | None, hand_over: HandOver
+    ) -> None:
+        """End a membership: the caller's own with None, else someone's whose role is not above
+        the caller's. Their row stays: it holds the only key to their private data (ADR 0023)."""
+        action = "workspaces:remove_member" if member_id else "workspaces:leave"
+        async with self._connection() as conn, conn.transaction():
+            cursor = await conn.execute(_LEAVING, (place.workspace_id, place.member_key, member_id))
+            rows = await cursor.fetchall()
+            mine = next((row for row in rows if row["member_key"] == place.member_key), None)
+            if mine is None:
+                raise _denied(place, action)
+            if member_id is None:
+                target = mine
+            else:
+                if _RANK[mine["role"]] < _RANK["admin"]:
+                    raise _denied(place, action)
+                found = next((row for row in rows if row["member_id"] == member_id), None)
+                if found is None:
+                    raise WorkspaceMemberNotFoundError("no such member")
+                target = found
+            if _RANK[mine["role"]] < _RANK[target["role"]]:
+                raise _denied(place, action, target["member_key"])
+            owners = [row for row in rows if row["role"] == "owner" and row is not target]
+            if not owners:
+                raise WorkspaceLastOwnerError("a company must keep an owner")
+            heir = mine if mine in owners else min(owners, key=lambda row: row["joined_at"])
+            await conn.execute(_REMOVE, (place.workspace_id, target["member_id"]))
+            bases = await hand_over(
+                conn, place.workspace_id, target["member_key"], heir["member_key"]
+            )
+        audit(
+            "workspace_member_removed",
+            outcome="allowed",
+            actor=place.member_key[:12],
+            action=action,
+            resource_type="workspace_member",
+            resource_id=target["member_key"][:12],
+            count=len(bases),  # shared bases passed to an owner, one event each below
+        )
+        for kb_id in bases:
+            audit(
+                "knowledge_base_handed_over",
+                outcome="allowed",
+                actor=place.member_key[:12],
+                action=action,
+                resource_type="knowledge_base",
+                resource_id=str(kb_id),
+            )
 
     @asynccontextmanager
     async def _connection(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:

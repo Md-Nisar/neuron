@@ -1334,6 +1334,31 @@ async def change_workspace_member_role(
     return Response(status_code=204)
 
 
+@app.delete("/v1/workspace/members/me", status_code=204)
+async def leave_workspace(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    """Leave the company; its last owner cannot."""
+    return await _remove_member(principal, None)
+
+
+@app.delete("/v1/workspace/members/{member_id}", status_code=204)
+async def remove_workspace_member(
+    member_id: uuid.UUID,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    """Remove someone whose role is not above the caller's, from their next request."""
+    return await _remove_member(principal, member_id)
+
+
+async def _remove_member(principal: Principal | None, member_id: uuid.UUID | None) -> Response:
+    try:
+        await workspaces.remove(_workspace(principal), member_id, knowledge.hand_over)
+    except AppError as exc:
+        raise _http_error("workspace_member_remove_failed", exc) from exc
+    return Response(status_code=204)
+
+
 _IdempotencyKey = Header(
     default=None, alias="Idempotency-Key", min_length=1, max_length=200, pattern=r"^[\x21-\x7e]+$"
 )

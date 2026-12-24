@@ -72,6 +72,8 @@ def test_every_route_has_an_attack() -> None:
     attacked |= {
         ("GET", "/v1/workspace/members"),
         ("PATCH", "/v1/workspace/members/{member_id}"),
+        ("DELETE", "/v1/workspace/members/{member_id}"),
+        ("DELETE", "/v1/workspace/members/me"),
     }
     assert attacked == declared
 
