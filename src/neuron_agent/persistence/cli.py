@@ -148,8 +148,9 @@ def _setup(settings: Settings, *, rotate_identity_key: bool) -> None:
                 migrations.run_setup(
                     dsn,
                     app_role=settings.postgres_app_role,
-                    # Production must have the split; staging may run one role (decision 17).
-                    require_app_role=settings.env == "production",
+                    # Production and company workspaces must have the split; staging may run one
+                    # role (decision 17).
+                    require_app_role=settings.env == "production" or settings.workspaces_enabled,
                     identity_hash_key=key.get_secret_value() if key else None,
                     rotate_identity_key=rotate_identity_key,
                     memory_store=settings.memory_enabled,

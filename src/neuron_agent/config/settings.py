@@ -165,6 +165,9 @@ class Settings(BaseSettings):
     # Audit events also go to a hash-chained Postgres table (ADR 0021); needs the Postgres
     # checkpointer.
     audit_log_enabled: bool = False
+    # Company workspaces beside each user's personal one (ADR 0023); needs the Postgres
+    # checkpointer, JWT login and a least-privilege database role in every environment.
+    workspaces_enabled: bool = False
     tool_timeout_seconds: int = Field(default=20, ge=1, le=60)
     max_agent_iterations: int = Field(default=8, ge=1, le=25)
     provider_max_retries: int = Field(default=2, ge=0, le=5)
@@ -607,6 +610,16 @@ class Settings(BaseSettings):
             raise ValueError("APP_POSTGRES_DSN is required when APP_CHECKPOINTER=postgres")
         if self.audit_log_enabled and self.checkpointer != "postgres":
             raise ValueError("APP_AUDIT_LOG_ENABLED needs APP_CHECKPOINTER=postgres")
+        if self.workspaces_enabled and (self.checkpointer != "postgres" or self.auth_mode != "jwt"):
+            raise ValueError(
+                "APP_WORKSPACES_ENABLED needs APP_CHECKPOINTER=postgres and APP_AUTH_MODE=jwt"
+            )
+        if self.checkpointer_setup_on_startup and self.workspaces_enabled:
+            raise ValueError(
+                "APP_CHECKPOINTER_SETUP_ON_STARTUP cannot work with APP_WORKSPACES_ENABLED: the"
+                " app's role may not change the schema; run"
+                " `python -m neuron_agent.persistence.cli setup` as the migrator"
+            )
         if self.checkpointer_setup_on_startup and self.env in {"staging", "production"}:
             raise ValueError(
                 "APP_CHECKPOINTER_SETUP_ON_STARTUP is refused in staging/production; "

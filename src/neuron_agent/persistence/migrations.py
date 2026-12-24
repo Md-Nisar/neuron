@@ -1482,6 +1482,13 @@ async def _check_identity(
                 " rotating it orphans existing threads (OPERATIONS.md), so pass"
                 " --rotate-identity-key to replace the stored check value"
             )
+        cursor = await conn.execute("SELECT EXISTS (SELECT 1 FROM neuron_workspaces) AS found")
+        row = await cursor.fetchone()
+        if row is None or row["found"]:
+            raise IdentityKeyMismatch(
+                "APP_IDENTITY_HASH_KEY cannot be rotated while a company workspace exists: every"
+                " member would lose access to it and to their data in it"
+            )
         await conn.execute(
             "UPDATE neuron_meta SET value = %s, updated_at = now() WHERE key = %s",
             (value, _IDENTITY_META_KEY),

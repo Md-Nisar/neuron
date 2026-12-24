@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, cast
+from uuid import UUID
 
 import anyio
 import jwt
@@ -105,6 +106,28 @@ def _ip_hmac_key(identity_hash_key: str) -> bytes:
     return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=_IP_KEY_LABEL).derive(
         identity_hash_key.encode("utf-8")
     )
+
+
+_MEMBER_KEY_LABEL = b"neuron.workspaces.member-key.v1"
+
+
+@functools.cache
+def _member_hmac_key(identity_hash_key: str) -> bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=_MEMBER_KEY_LABEL).derive(
+        identity_hash_key.encode("utf-8")
+    )
+
+
+def member_key(principal: Principal, workspace_id: UUID, identity_hash_key: str) -> str:
+    """The key that files a person's private data in one company (ADR 0023 decision 4).
+
+    It takes the owner key's place there, so the person's data in each company, and their
+    personal data, belong to different owners. Its HMAC key is derived, so no login subject can
+    make an owner key equal to a member key.
+    """
+    owner_key = principal_owner_key(principal, identity_hash_key)
+    message = workspace_id.bytes + bytes.fromhex(owner_key)
+    return hmac.new(_member_hmac_key(identity_hash_key), message, hashlib.sha256).hexdigest()
 
 
 def ip_rate_key(client_ip: str, identity_hash_key: str | None) -> str:

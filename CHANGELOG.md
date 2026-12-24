@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Migration 40 adds two empty tables, `neuron_workspaces` and `neuron_workspace_members`, for company workspaces (ADR 0023, #902). Nothing uses them yet.
+Migration 40 adds two empty tables, `neuron_workspaces` and `neuron_workspace_members`, for company workspaces (ADR 0023, #902). Nothing uses them yet. `APP_WORKSPACES_ENABLED` (off by default, #903) is the switch for them; leave it off until the feature is released.
 
 Line charts of up to 12 dates have their date labels again: the web app's CSP-safe evaluator read each tick's time as a year, so none was drawn. A chart's days are also no longer shown a day early west of UTC.
 

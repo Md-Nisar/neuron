@@ -434,6 +434,22 @@ async def test_identity_check_value_is_written_once_and_rotation_is_explicit(
     await _setup(role_db, identity_hash_key=_KEY_B)  # the new key is now the recorded one
 
 
+async def test_the_identity_key_cannot_be_rotated_while_a_company_exists(
+    role_db: RoleDatabase,
+) -> None:
+    await _setup(role_db, identity_hash_key=_KEY_A)
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
+        await conn.execute(
+            "INSERT INTO neuron_workspaces (workspace_id, name, status)"
+            " VALUES (gen_random_uuid(), 'Acme', 'suspended')"
+        )
+    with pytest.raises(IdentityKeyMismatch, match="company workspace"):
+        await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
+    assert await _rows(role_db.migrator_dsn, "SELECT value FROM neuron_meta") == [
+        (identity_check_value(_KEY_A),)
+    ]
+
+
 async def test_setup_cli_enforces_the_identity_key_without_echoing_it(
     role_db: RoleDatabase,
 ) -> None:
@@ -871,3 +887,30 @@ async def test_setup_refuses_a_loosened_identity_function(
     await _admin(role_db, tamper)
     with pytest.raises(AppRoleError):
         await _setup(role_db, identity_hash_key=_KEY_A, require_app_role=True)
+
+
+async def test_readiness_needs_the_workspace_tables_only_while_workspaces_are_on(
+    role_db: RoleDatabase,
+) -> None:
+    await _setup(role_db, identity_hash_key=_KEY_A)
+    jwt = {
+        "auth_mode": "jwt",
+        "auth_issuer": "https://id.example.test",
+        "auth_audience": "neuron",
+        "auth_jwks_url": "https://id.example.test/jwks",
+        "identity_hash_key": SecretStr(_KEY_A),
+        "postgres_app_role": role_db.roles.app,
+    }
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
+        for table_exists in (True, False):
+            for enabled in (True, False):
+                persistence = build_persistence(
+                    _settings(role_db, workspaces_enabled=enabled, **jwt)
+                )
+                await persistence.open()
+                try:
+                    assert await persistence.is_ready() is (table_exists or not enabled)
+                finally:
+                    await persistence.close()
+            if table_exists:
+                await conn.execute("DROP TABLE neuron_workspace_members")

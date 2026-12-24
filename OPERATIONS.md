@@ -710,7 +710,7 @@ With `APP_LIMITS_BACKEND=postgres` both guards are shared (ADR 0008 decision 8).
    | --- | --- | --- |
    | `tls_required` | `pg_stat_ssl` shows no TLS for this connection (staging and production) | Use `sslmode=verify-full` (or `require`) in the DSN and enable TLS on the server. Behind a transaction pooler this describes the pooler-to-Postgres leg only. |
    | `role_not_app_user` | Production: the database user is not `APP_POSTGRES_APP_ROLE` | Point `APP_POSTGRES_DSN` at the app role. |
-   | `role_too_privileged` | Production: the role is a superuser, has `BYPASSRLS`, belongs to the schema owner or can `CREATE` in the schema | Revoke the privilege; re-run `setup`. |
+   | `role_too_privileged` | Production, or company workspaces on: the role is a superuser, has `BYPASSRLS`, belongs to the schema owner or can `CREATE` in the schema | Revoke the privilege; re-run `setup`. |
    | `identity_key_mismatch` | This process's `APP_IDENTITY_HASH_KEY` differs from the key `setup` recorded in `neuron_meta` | Fix the replica's secret. To change the key on purpose, follow the rotation steps (it orphans threads) and run `setup --rotate-identity-key`. |
    | `identity_key_unrecorded` | `neuron_meta` has no check value, or migration 12 is missing | Run `setup` with `APP_IDENTITY_HASH_KEY` set, as a deploy step before the new image starts. |
    | `identity_check_unsafe` | The function the session resolves is not the migrator's SECURITY DEFINER `neuron_identity_status` (shadowed or altered) | Run `setup` as the migration role again; investigate who created or changed the function. |
@@ -1102,7 +1102,7 @@ Each secret, with a maximum age (a rule for the owner to adjust). Rotate sooner 
 1. Announce the maintenance window. Generate the new key (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
 2. Scale the web service to zero (Dashboard) so no instance runs with the old key; keep the cron job from running during the window.
 3. Set the new key on the web and cron services.
-4. Run `python -m neuron_agent.persistence.cli setup --rotate-identity-key` once, by hand, as the migrator. Never leave that flag in the pre-deploy command.
+4. Run `python -m neuron_agent.persistence.cli setup --rotate-identity-key` once, by hand, as the migrator. It refuses while a company workspace exists (ADR 0023). Never leave that flag in the pre-deploy command.
 5. Scale the web service back up. Run the smoke test. `make prune-threads` removes the orphaned threads at retention.
 6. Record the date and that the threads were orphaned.
 

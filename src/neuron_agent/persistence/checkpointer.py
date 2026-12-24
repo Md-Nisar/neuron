@@ -138,10 +138,12 @@ class Persistence:
     pool: AsyncConnectionPool[Any] | None = None
     ping_timeout_seconds: float = 2.0
     serde: JsonPlusSerializer | None = field(default=None, repr=False)
-    # Set in production: `open()` then refuses a runtime role that is not this least-privilege one.
+    # Set in production, and with workspaces on: `open()` then refuses a runtime role that is not
+    # this least-privilege one.
     app_role: str | None = None
-    # Set in staging and production: `open()` refuses a connection without TLS, and an identity
-    # key whose check value differs from the one `setup` recorded (ADR 0008 decisions 15, 16).
+    # Set in staging and production (the identity check also with workspaces on): `open()` refuses
+    # a connection without TLS, and an identity key whose check value differs from the one `setup`
+    # recorded (ADR 0008 decisions 15, 16).
     require_tls: bool = False
     identity_check: str | None = field(default=None, repr=False)
     # Set in staging and production with memory on: `open()` refuses a database whose `store`
@@ -164,6 +166,8 @@ class Persistence:
     # With `check_audit_log` (staging and production) `open()` refuses a database without it.
     audit_log_enabled: bool = False
     check_audit_log: bool = False
+    # Company workspaces (ADR 0023): readiness needs their tables.
+    workspaces_enabled: bool = False
     _audit_log: AuditLogWriter | None = field(default=None, init=False, repr=False)
     _opened: bool = field(default=False, init=False, repr=False)
     _thread_titles: ThreadTitles | None = field(default=None, init=False, repr=False)
@@ -292,6 +296,7 @@ class Persistence:
             *((migrations.STORE_TABLE,) if self.memory_enabled else ()),
             *(migrations.USER_CONTENT_TABLES if self.backend == "postgres" else ()),
             *((migrations.AUDIT_LOG_TABLE,) if self.audit_log_enabled else ()),
+            *(migrations.WORKSPACE_TABLES if self.workspaces_enabled else ()),
         ]
         try:
             async with asyncio.timeout(self.ping_timeout_seconds), self.pool.connection() as conn:
@@ -406,11 +411,17 @@ def build_persistence(settings: Settings) -> Persistence:
         audit_log_enabled=settings.audit_log_enabled,
         check_audit_log=hardened and settings.audit_log_enabled,
         serde=serde,
-        app_role=settings.postgres_app_role if settings.env == "production" else None,
+        workspaces_enabled=settings.workspaces_enabled,
+        # Row-level security keeps companies apart, so with them on every environment needs it.
+        app_role=(
+            settings.postgres_app_role
+            if settings.env == "production" or settings.workspaces_enabled
+            else None
+        ),
         require_tls=hardened,
         identity_check=(
             identity_check_value(settings.identity_hash_key.get_secret_value())
-            if hardened and settings.identity_hash_key is not None
+            if (hardened or settings.workspaces_enabled) and settings.identity_hash_key is not None
             else None
         ),
     )
