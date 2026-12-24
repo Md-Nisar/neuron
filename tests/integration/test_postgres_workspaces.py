@@ -124,5 +124,6 @@ async def test_membership_is_read_afresh_and_only_for_active_members(
         await conn.execute("DROP TABLE neuron_workspace_members")
         with pytest.raises(PersistenceError):
             await store.membership(_WORKSPACE, owner)
+    without_pool = PostgresWorkspaces(lambda: None)
     with pytest.raises(PersistenceError):
-        await PostgresWorkspaces(lambda: None).membership(_WORKSPACE, owner)
+        await without_pool.membership(_WORKSPACE, owner)
