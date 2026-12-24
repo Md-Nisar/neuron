@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security: a chart the model makes (`make_chart`, off by default) is dropped when its title or labels quote the system prompt.
+
 Security: images in answers are now turned into plain text, in `invoke`, `/stream` and thread history (ADR 0003 addendum). An attacker can get the model to put the conversation in an image's address, and an app that loads the image sends it to them; Neuron's web app never did. **If your client shows images from `answer`, it no longer can.** `![` arrives as `!\[`, and the `<` of an HTML tag as `&lt;`, except in a closed fenced code block.
 
 A reply that holds several answers no longer ends the run: the first one counts. Since 22 December NVIDIA's `nemotron-3-ultra-550b-a55b` often repeats a call until the output limit, and the nightly eval fell from 215 of 219 trials passed to 103 (#850). Neuron counted each copy of the answer as a failed attempt, so one such reply used up every retry and the run ended as `structured_output_error`. Not yet measured with that model.

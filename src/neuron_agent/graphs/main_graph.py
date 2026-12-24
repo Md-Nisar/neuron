@@ -143,6 +143,8 @@ async def call_agent(
     guarded = _guard_answer(answer, state, authorization)
     if guarded is not answer:
         cited, data_cited = [], []  # the refusal cites nothing
+    cited = [_guard_result(citation, state, authorization) for citation in cited]
+    data_cited = [_guard_chart(citation, state, authorization) for citation in data_cited]
     answer = guarded
     if (text := block_images(answer.answer)) != answer.answer:
         answer = answer.model_copy(update={"answer": text})
@@ -245,13 +247,81 @@ def _guard_answer(
     """
     if not leaks_system_prompt(answer.answer):
         return answer
+    _record_block(state, authorization, answer_chars=len(answer.answer))
+    return answer.model_copy(
+        update={
+            "answer": SYSTEM_PROMPT_REFUSAL,
+            "refused": True,
+            "clarification_needed": False,
+            "confidence": min(answer.confidence, 0.5),
+            "citations": [],
+            "data_citations": [],
+        }
+    )
+
+
+def _guard_result(
+    citation: Citation, state: MainGraphState, authorization: AuthorizationContext | None
+) -> Citation:
+    """Drop a table citation's rows when they reproduce the system prompt: the model writes the
+    SQL, so a literal or a column alias in it can carry text the answer's check never sees. Read
+    along rows and down columns, so text split over cells is found either way."""
+    if citation.result is None:
+        return citation
+    grid: list[list[Any]] = [
+        [column.name for column in citation.result.columns],
+        *citation.result.rows,
+    ]
+    texts = (
+        " ".join(cell for line in lines for cell in line if isinstance(cell, str))
+        for lines in (grid, list(zip(*grid, strict=True)))
+    )
+    if not any(leaks_system_prompt(text) for text in texts):
+        return citation
+    _record_block(state, authorization, result_rows=len(citation.result.rows))
+    return citation.model_copy(update={"result": None})
+
+
+def _guard_chart(
+    citation: DataCitation, state: MainGraphState, authorization: AuthorizationContext | None
+) -> DataCitation:
+    """Drop a data citation's chart when its text, which the model wrote, reproduces the system
+    prompt; the rows stay. Read in the order shown and in the order sent, so text split over a
+    title and subtitle is found whichever the model sent first."""
+    if citation.chart is None:
+        return citation
+    spec = citation.chart.get("chart_spec", {})
+    shown = [spec.get(key) for key in ("title", "subtitle", "label", "source")]
+    # With and without the keys, some of which the model names freely: either could split a quote.
+    texts = (_strings(shown), _strings(citation.chart), _strings(citation.chart, keys=True))
+    if not any(leaks_system_prompt(" ".join(text)) for text in texts):
+        return citation
+    _record_block(state, authorization, charts=1)
+    return citation.model_copy(update={"chart": None})
+
+
+def _strings(value: Any, *, keys: bool = False) -> list[str]:
+    """Every text value in a JSON value, in order; with `keys`, each object key before its value."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [
+            s for k, v in value.items() for s in [*([k] if keys else []), *_strings(v, keys=keys)]
+        ]
+    return [s for v in value for s in _strings(v, keys=keys)] if isinstance(value, list) else []
+
+
+def _record_block(
+    state: MainGraphState, authorization: AuthorizationContext | None, **size: int
+) -> None:
+    """Count, log and audit an output that reproduced the system prompt: its size, no text."""
     metrics.record_policy_block(POLICY_RULE)
     logger.warning(
         "system_prompt_disclosure_blocked",
         request_id=state.get("request_id"),
         thread_id=state.get("thread_id"),
         run_id=state.get("run_id"),
-        answer_chars=len(answer.answer),
+        **size,
     )
     audit(
         "output_blocked",
@@ -263,16 +333,6 @@ def _guard_answer(
         request_id=state.get("request_id"),
         run_id=state.get("run_id"),
         reason=POLICY_RULE,
-    )
-    return answer.model_copy(
-        update={
-            "answer": SYSTEM_PROMPT_REFUSAL,
-            "refused": True,
-            "clarification_needed": False,
-            "confidence": min(answer.confidence, 0.5),
-            "citations": [],
-            "data_citations": [],
-        }
     )
 
 

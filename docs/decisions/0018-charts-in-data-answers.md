@@ -235,7 +235,10 @@ carries).
      losing access. Storing only the query and running it again: a new route and a query per view.
 4. **Charts by decision 3's rules only, with the same renderer and table.** The model does not
    choose charts for uploads: `make_chart` still takes only a gateway `query_id`.
-5. **Not built:** Flint charts for uploads, a check of the answer's numbers against the rows
+5. **A chart's text is checked for the system prompt too.** The model writes a `make_chart`
+   chart's title, subtitle and labels (ADR 0019), so the check in decision 2 also reads them. On a
+   hit the chart is dropped and audited, and the rows stay, so the rule chart or table shows.
+6. **Not built:** Flint charts for uploads, a check of the answer's numbers against the rows
    (DG-02.04 covers gateway results only), showing the query's SQL, joins across tables, pinned
    charts and dashboards.
 
