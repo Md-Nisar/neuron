@@ -13,6 +13,7 @@ import json
 import uuid
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
@@ -74,7 +75,10 @@ async def _play(
     )
     await memory.remember(_OWNER, _KEPT)
     model = _model(monkeypatch, _call("search_knowledge", query=case["question"]), *replies)
-    specs = [*knowledge_tools.knowledge_specs(settings, lambda: None), *memory_specs(memory)]
+    specs = [
+        *knowledge_tools.knowledge_specs(settings, lambda: None),
+        *memory_specs(memory, AsyncMock()),
+    ]
     graph = main_graph.build_graph(
         settings, checkpointer=InMemorySaver(), registry=ToolRegistry([*_registry(), *specs])
     )

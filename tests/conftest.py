@@ -501,7 +501,7 @@ def jwt_api_factory(
         if settings.env in {"staging", "production"}:
             # Validation accepted the production profile; the in-process service has no database.
             settings = settings.model_copy(update={"limits_backend": "memory"})
-        service = AgentService(settings)
+        service = AgentService(settings, workspaces=lambda: api_main.workspaces)
         monkeypatch.setattr(api_main, "settings", settings)
         monkeypatch.setattr(api_main, "service", service)
         monkeypatch.setattr(api_main, "auth_verifier", TokenVerifier(settings))

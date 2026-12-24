@@ -152,7 +152,9 @@ retriever = functools.cache(
         create_reindex_embedding_provider(settings),
     )
 )
-service = AgentService(settings, persistence=persistence, retriever=retriever)
+service = AgentService(
+    settings, persistence=persistence, retriever=retriever, workspaces=lambda: workspaces
+)
 _built_retriever = retriever  # what the lifespan closes, even where a test swaps `retriever`
 knowledge = KnowledgeBases(
     settings, lambda: persistence.pool, functools.cache(lambda: build_blob_store(settings))
@@ -212,7 +214,7 @@ instrument_app(app)
 # Separate instances, so a flood of junk `ip:` keys cannot evict a principal's bucket.
 ip_rate_limiter = build_rate_limiter(settings, persistence)
 principal_rate_limiter = build_rate_limiter(settings, persistence)
-workspaces = PostgresWorkspaces(lambda: persistence.pool)
+workspaces: PostgresWorkspaces = PostgresWorkspaces(lambda: persistence.pool)
 # In front of a shared `ip_rate_limiter`, so an unauthenticated flood is shed without a
 # database write per request (None when the limiter is itself in memory).
 ip_pre_limiter = build_ip_pre_limiter(settings)

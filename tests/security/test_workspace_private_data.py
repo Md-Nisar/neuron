@@ -186,3 +186,47 @@ def test_the_memory_tools_use_the_workspace_the_run_is_in(
         assert (_MARKER in str(recalled.content)) is (place == ACME)
         listed = api.client.get("/v1/me/memories", headers=_in(place, token)).json()
         assert listed["total"] == (1 if place == ACME else 0)
+
+
+@pytest.mark.parametrize("lookup_fails", [False, True])
+@pytest.mark.parametrize("tool", ["recall", "remember", "forget"])
+def test_a_memory_tool_refuses_once_the_member_is_removed_mid_run(
+    jwt_api_factory: Callable[..., JwtApi],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+    tool: str,
+    lookup_fails: bool,
+) -> None:
+    """The request finds Alice in Acme; by the time the tool runs she is out, or it cannot tell."""
+    text = f"Please remember: {_MARKER}"
+    api = jwt_api_factory(memory_enabled=True)
+    assert api.service._memory is not None
+    note = api.service._memory.memory_id(_key(ACME), _MARKER)
+    args = {"recall": {}, "remember": {"text": text}, "forget": {"note_id": note}}[tool]
+    model = _model(monkeypatch, _call(tool, **args), AIMessage(content="Done."))
+    api = jwt_api_factory(memory_enabled=True)  # the agent captures the model when it is built
+    fake = enable_workspaces(monkeypatch, api.settings)
+    memory = api.service._memory
+    assert memory is not None
+    asyncio.run(memory.remember(_key(ACME), _MARKER))
+    headers = _in(ACME, make_token("alice", scopes=f"agent:invoke agent:approve tools:{tool}"))
+
+    still_in = fake.membership
+
+    async def then_out(*asked: Any) -> Any:
+        found = await still_in(*asked)
+        fake.rows.clear()
+        fake.down = lookup_fails
+        return found
+
+    path, body = "/v1/agent/invoke", {"message": text}
+    if tool != "recall":  # approved in a second request: she is out after that one's check
+        paused = api.client.post(path, json=body, headers=headers).json()
+        path = f"/v1/threads/{paused['thread_id']}/approvals/{paused['approval']['approval_id']}"
+        body = {"decision": "approve"}
+    monkeypatch.setattr(fake, "membership", then_out)
+    assert api.client.post(path, json=body, headers=headers).json()["status"] == "completed"
+
+    [refused] = [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    assert refused.content == "Error: notes are not available."
+    assert [m.text for m in asyncio.run(memory.list(_key(ACME)))] == [_MARKER]
