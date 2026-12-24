@@ -1,6 +1,7 @@
 import { parse, View } from "vega";
 import { expressionInterpreter } from "vega-interpreter";
 import { compile, type TopLevelSpec } from "vega-lite";
+import type { DateTime } from "vega-lite/types_unstable/datetime.js";
 
 import type { DataResult } from "@/lib/stream";
 
@@ -11,6 +12,7 @@ interface TooltipField {
   field: "x" | "y" | "series";
   title: string;
   type: "temporal" | "nominal" | "quantitative";
+  timeUnit?: "utcyearmonthdate";
 }
 
 /**
@@ -36,11 +38,18 @@ export function chartSpec(choice: ChartChoice, result: DataResult, label: string
     ys.map((y) => ({ x: category(choice, row[x]), y: row[y.at], series: y.name })),
   );
   const xTitle = displaySafe(choice.x);
+  // A day has no time zone and is parsed as UTC: shown in local time it could be the day before.
+  const days = choice.kind === "line" && result.columns[x]?.type === "date";
   const yTitle = ys.length === 1 ? (ys[0]?.name ?? "") : "";
   const series: TooltipField[] =
     ys.length > 1 ? [{ field: "series", title: "Series", type: "nominal" }] : [];
   const tooltip: TooltipField[] = [
-    { field: "x", title: xTitle, type: choice.kind === "line" ? "temporal" : "nominal" },
+    {
+      field: "x",
+      title: xTitle,
+      type: choice.kind === "line" ? "temporal" : "nominal",
+      ...(days ? { timeUnit: "utcyearmonthdate" } : {}),
+    },
     ...series,
     { field: "y", title: yTitle || "Value", type: "quantitative" },
   ];
@@ -58,7 +67,13 @@ export function chartSpec(choice: ChartChoice, result: DataResult, label: string
     encoding: {
       x:
         choice.kind === "line"
-          ? { field: "x", type: "temporal", title: xTitle, axis: timeAxis(result.rows, x) }
+          ? {
+              field: "x",
+              type: "temporal",
+              title: xTitle,
+              axis: timeAxis(result.rows, x),
+              ...(days ? { scale: { type: "utc" } } : {}),
+            }
           : { field: "x", type: "nominal", sort: null, title: xTitle, axis: { labelLimit: 120 } },
       y: { field: "y", type: "quantitative", title: yTitle },
       ...(ys.length > 1 ? { color: { field: "series", type: "nominal", title: null } } : {}),
@@ -108,8 +123,31 @@ function category(choice: ChartChoice, value: DataResult["rows"][number][number]
 
 const MAX_TIME_TICKS = 12;
 
-/** Ticks at the data's own dates when there are few, not at Vega's nice intervals between. */
-function timeAxis(rows: DataResult["rows"], x: number): { values?: number[]; tickCount?: number } {
+/**
+ * Ticks at the data's own dates when there are few, not at Vega's nice intervals between. Given
+ * as UTC parts: Vega-Lite writes a plain number as `datetime(ms)`, which `vega-interpreter` reads
+ * as a year, so the axis would have no labels.
+ */
+function timeAxis(
+  rows: DataResult["rows"],
+  x: number,
+): { values?: DateTime[]; tickCount?: number } {
   const times = [...new Set(rows.map((row) => Date.parse(String(row[x]))))].filter(Number.isFinite);
-  return times.length <= MAX_TIME_TICKS ? { values: times } : { tickCount: MAX_TIME_TICKS };
+  return times.length <= MAX_TIME_TICKS
+    ? { values: times.map(utcParts) }
+    : { tickCount: MAX_TIME_TICKS };
+}
+
+function utcParts(time: number): DateTime {
+  const at = new Date(time);
+  return {
+    utc: true,
+    year: at.getUTCFullYear(),
+    month: at.getUTCMonth() + 1,
+    date: at.getUTCDate(),
+    hours: at.getUTCHours(),
+    minutes: at.getUTCMinutes(),
+    seconds: at.getUTCSeconds(),
+    milliseconds: at.getUTCMilliseconds(),
+  };
 }

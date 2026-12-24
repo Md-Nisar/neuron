@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { parse, View } from "vega";
+import { expressionInterpreter } from "vega-interpreter";
+import { compile } from "vega-lite";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DataResult } from "@/lib/stream";
 
@@ -72,4 +75,51 @@ describe("the Vega-Lite spec for a cited result (ADR 0018 decision 4)", () => {
     const spec = chartSpec({ kind: "bar", x: "file", y: "n" }, result, "label");
     expect(spec.data).toEqual({ values: [{ x: "[U+202E]txt.exe", y: 1, series: "n" }] });
   });
+});
+
+interface SceneNode {
+  items?: SceneNode[];
+  tooltip?: { day: string };
+}
+
+/** The day each drawn point's tooltip names. */
+function tooltips(node: SceneNode): string[] {
+  const own = node.tooltip ? [node.tooltip.day] : [];
+  return [...own, ...(node.items ?? []).flatMap(tooltips)];
+}
+
+describe("a line's dates, evaluated as the app does", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(["America/New_York", "UTC", "Asia/Kolkata"])(
+    "labels each day as itself in %s",
+    async (zone) => {
+      vi.stubEnv("TZ", zone);
+      const result: DataResult = {
+        columns: [
+          { name: "day", type: "date", masked: false },
+          { name: "n", type: "number", masked: false },
+        ],
+        rows: [
+          ["2026-01-01", 1],
+          ["2026-02-01", 2],
+          ["2026-03-01", 3],
+        ],
+        truncated: false,
+      };
+      const { spec } = compile(chartSpec({ kind: "line", x: "day", y: ["n"] }, result, "label"));
+      const view = new View(parse(spec, undefined, { ast: true }), {
+        expr: expressionInterpreter,
+        renderer: "none",
+      });
+      await view.width(500).runAsync();
+      const svg = await view.toSVG();
+      for (const label of ["2026", "February", "March"]) expect(svg).toContain(`>${label}<`);
+      const days = tooltips((view.scenegraph() as unknown as { root: SceneNode }).root);
+      view.finalize();
+      expect(new Set(days)).toEqual(new Set(["Jan 01, 2026", "Feb 01, 2026", "Mar 01, 2026"]));
+    },
+  );
 });
