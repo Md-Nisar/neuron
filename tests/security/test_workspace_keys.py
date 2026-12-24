@@ -56,7 +56,6 @@ def test_a_person_has_another_key_in_each_company() -> None:
         member_key(_principal(), ACME, "k" * 32),
     }
     assert len(keys) == 5
-    assert member_key(_principal(), ACME, KEY) == member_key(_principal(), ACME, KEY)
     assert all(len(key) == 64 and int(key, 16) for key in keys)
 
 

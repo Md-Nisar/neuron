@@ -610,20 +610,27 @@ class Settings(BaseSettings):
             raise ValueError("APP_POSTGRES_DSN is required when APP_CHECKPOINTER=postgres")
         if self.audit_log_enabled and self.checkpointer != "postgres":
             raise ValueError("APP_AUDIT_LOG_ENABLED needs APP_CHECKPOINTER=postgres")
-        if self.workspaces_enabled and (self.checkpointer != "postgres" or self.auth_mode != "jwt"):
-            raise ValueError(
-                "APP_WORKSPACES_ENABLED needs APP_CHECKPOINTER=postgres and APP_AUTH_MODE=jwt"
-            )
-        if self.checkpointer_setup_on_startup and self.workspaces_enabled:
-            raise ValueError(
-                "APP_CHECKPOINTER_SETUP_ON_STARTUP cannot work with APP_WORKSPACES_ENABLED: the"
-                " app's role may not change the schema; run"
-                " `python -m neuron_agent.persistence.cli setup` as the migrator"
-            )
         if self.checkpointer_setup_on_startup and self.env in {"staging", "production"}:
             raise ValueError(
                 "APP_CHECKPOINTER_SETUP_ON_STARTUP is refused in staging/production; "
                 "run `python -m neuron_agent.persistence.cli setup` as a deploy step"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def validate_workspaces(self) -> Settings:
+        """Company workspaces need stored members, verified logins and a role bound by RLS."""
+        if not self.workspaces_enabled:
+            return self
+        if self.checkpointer != "postgres" or self.auth_mode != "jwt":
+            raise ValueError(
+                "APP_WORKSPACES_ENABLED needs APP_CHECKPOINTER=postgres and APP_AUTH_MODE=jwt"
+            )
+        if self.checkpointer_setup_on_startup:
+            raise ValueError(
+                "APP_CHECKPOINTER_SETUP_ON_STARTUP cannot work with APP_WORKSPACES_ENABLED: the"
+                " app's role may not change the schema; run"
+                " `python -m neuron_agent.persistence.cli setup` as the migrator"
             )
         return self
 
