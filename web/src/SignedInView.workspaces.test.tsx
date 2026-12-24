@@ -28,6 +28,8 @@ function setup(
       Response | Promise<Response>,
     leave: null as Promise<Response> | null,
     lastOwner: false,
+    deletions: [] as unknown[],
+    deletion: jsonResponse(202, { deletes_after: "2027-01-23T10:00:00Z" }),
   };
   const stream = controlledStream();
   const seen: { path: string; workspace: string | null; signal: AbortSignal | null }[] = [];
@@ -55,6 +57,10 @@ function setup(
       if (state.leave !== null) return state.leave;
       state.left += 1;
       return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    if (url.pathname === "/v1/workspace/deletion") {
+      state.deletions.push([workspace, JSON.parse(init?.body as string)]);
+      return Promise.resolve(state.deletion);
     }
     if (url.pathname === "/v1/workspace/members")
       return Promise.resolve(jsonResponse(200, { members: [] }));
@@ -246,6 +252,42 @@ describe("switching workspace", () => {
     await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
     expect(await screen.findByText(/A company needs at least one owner/)).toBeInTheDocument();
     expect(await switcher()).toHaveValue(ACME);
+  });
+
+  it("lets an owner close the company by typing its name, and takes them home", async () => {
+    // The name holds a hidden character, shown and typed as a marker; the server gets the name.
+    const name = "Acme\u202E Ltd";
+    const { view, state, user } = setup([{ workspace_id: ACME, name, role: "owner" }]);
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    const button = screen.getByRole("button", { name: "Delete this company" });
+    const box = screen.getByRole("textbox", { name: /to confirm/ });
+    await user.type(box, "Acme");
+    expect(button).toBeDisabled();
+    await user.type(box, "[[U+202E] Ltd");
+    state.deletion = jsonResponse(503, { detail: "persistence_error" });
+    await user.click(button);
+    const card = screen.getByRole("region", { name: "Delete this company" });
+    expect(await within(card).findByRole("alert")).toBeInTheDocument();
+    expect(await switcher()).toHaveValue(ACME);
+
+    state.deletion = jsonResponse(202, { deletes_after: "2027-01-23T10:00:00Z" });
+    await user.click(button);
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+    expect(state.deletions).toEqual([
+      [ACME, { name }],
+      [ACME, { name }],
+    ]);
+    expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+  });
+
+  it("offers deletion to owners only", async () => {
+    const { user } = setup([{ workspace_id: ACME, name: "Acme", role: "admin" }]);
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete this company" })).toBeNull();
   });
 
   it("joins with a link only after the person confirms, then goes there", async () => {

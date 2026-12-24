@@ -98,6 +98,16 @@ export function leaveWorkspace(deps: DataDeps): Promise<undefined> {
   return call(deps, { path: member("me"), method: "DELETE" });
 }
 
+/** Close the company, whose name confirms it; its data is deleted 30 days later. */
+export function deleteWorkspace(deps: DataDeps, name: string): Promise<undefined> {
+  return call(deps, {
+    path: "/v1/workspace/deletion",
+    method: "POST",
+    body: { name },
+    parse: () => undefined,
+  });
+}
+
 export type InvitedRole = "admin" | "member";
 
 export interface Invitation {

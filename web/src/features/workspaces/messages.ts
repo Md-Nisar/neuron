@@ -17,6 +17,8 @@ export function workspaceErrorText(error: unknown): string {
         return "Your role in this company doesn't allow that.";
       case "workspace_last_owner":
         return "A company needs at least one owner. Make someone else an owner first.";
+      case "workspace_name_mismatch":
+        return "The company's name has changed. Reload the page and try again.";
       case "workspace_already_member":
         return "You are already in this company. Choose it from the workspace list.";
       case "workspace_member_not_found":
