@@ -41,6 +41,13 @@ _ALLOWED = (
     "(g.subject_type = 'owner' AND g.subject = %(owner)s AND b.owner_key = %(owner)s)"
     " OR (g.subject_type = 'role' AND g.subject = ANY(%(roles)s::text[])"
     " AND (b.workspace_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM neuron_workspaces))))"
+    # Shared with everyone in the company, which its owners and admins also administer.
+    " UNION ALL SELECT b.kb_id, CASE WHEN m.role = 'member' THEN b.workspace_access"
+    " ELSE 'admin' END, 'workspace' FROM knowledge.bases b"
+    " JOIN neuron_workspace_members m USING (workspace_id)"
+    " WHERE b.deleted_at IS NULL AND b.workspace_access IS NOT NULL"
+    " AND b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
+    " AND m.member_key = %(owner)s AND m.removed_at IS NULL"
 )
 _WRITE = frozenset({"write", "admin"})
 

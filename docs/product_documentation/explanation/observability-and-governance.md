@@ -99,7 +99,7 @@ Audit records conform to a rigid, typed JSON schema:
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `audit` | `boolean` | Always `true` (enables easy SIEM ingestion filtering). |
-| `event` | `string` | Event name (`authorization_denied`, `approval_decided`, `output_blocked`, `user_data_exported`, `user_data_erased`, `knowledge_grant_changed`, `knowledge_reindex_started`, `knowledge_reindex_swapped`, `knowledge_reindex_failed`, `auth_roles_dropped`, `workspace_created`, `workspace_member_added`, `workspace_member_role_changed`, `workspace_member_removed`, `removed_member_data_deleted`, `workspace_invitation_created`, `workspace_invitation_revoked`, `workspace_invitation_used`, `workspace_invitation_refused`, `knowledge_base_handed_over`). |
+| `event` | `string` | Event name (`authorization_denied`, `approval_decided`, `output_blocked`, `user_data_exported`, `user_data_erased`, `knowledge_grant_changed`, `knowledge_workspace_access_changed`, `knowledge_reindex_started`, `knowledge_reindex_swapped`, `knowledge_reindex_failed`, `auth_roles_dropped`, `workspace_created`, `workspace_member_added`, `workspace_member_role_changed`, `workspace_member_removed`, `removed_member_data_deleted`, `workspace_invitation_created`, `workspace_invitation_revoked`, `workspace_invitation_used`, `workspace_invitation_refused`, `knowledge_base_handed_over`). |
 | `outcome` | `string` | Result (`allowed`, `denied`, `approved`, `rejected`, `erased`, `error`). |
 | `actor` | `string` | First 12 hexadecimal characters of the caller's HMAC owner key. Raw subject is never logged. |
 | `issuer_id` | `string` | Configured `APP_AUTH_ISSUER_ID` alias (e.g., `production-idp`). Full URL is omitted. |

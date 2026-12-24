@@ -105,6 +105,9 @@ Today's role sharing between users has no company to live in. It works exactly a
 company exists. From then on a role grant on a personal base gives nobody access, because role names could clash
 between companies. The command that creates the first company lists the grants that will stop and asks to confirm.
 
+Whoever administers a base may share it with everyone: its owner, a role with an `admin` grant, and once it is
+shared, the company's owners and admins.
+
 Sharing with everyone is a column on `bases`, not a new kind of grant, whose allowed values a running older version
 still relies on.
 
