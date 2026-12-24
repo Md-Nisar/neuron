@@ -1,0 +1,140 @@
+{
+ "left_out": {
+  "eval07-c003": {
+   "why": "unclear",
+   "note": "most orders: the key sums quantities; counting orders gives other products"
+  },
+  "eval07-c006": {
+   "why": "key",
+   "note": "asks about work orders; the key counts stock transactions of every type (173; the work order table gives 514)"
+  },
+  "eval07-c010": {
+   "why": "key",
+   "note": "asks for all single employees (144); the key leaves out the sales staff (137)"
+  },
+  "eval07-c012": {
+   "why": "unclear",
+   "note": "greatest difference from last year to this: the key takes the largest fall; the largest change is another territory"
+  },
+  "eval07-c017": {
+   "why": "key",
+   "note": "several technicians share the highest rate; the key names one"
+  },
+  "eval07-c020": {
+   "why": "key",
+   "note": "asks who the contact is; the key gives the contact's role, not the person"
+  },
+  "eval07-c021": {
+   "why": "key",
+   "note": "asks for the depth in the bill of materials too; the key leaves it out"
+  },
+  "eval07-c023": {
+   "why": "key",
+   "note": "asks about pay frequency; the key looks for the highest pay rate"
+  },
+  "eval07-c027": {
+   "why": "unclear",
+   "note": "one row with two units is as fair as the key's two rows"
+  },
+  "eval07-c031": {
+   "why": "key",
+   "note": "'businesses with average rating' has no meaning, and the key ignores it"
+  },
+  "eval07-c032": {
+   "why": "key",
+   "note": "asks which business has the most reviews; the key lists every business in the top band"
+  },
+  "eval07-c035": {
+   "why": "key",
+   "note": "says the user gave one tip; the key returns six"
+  },
+  "eval07-c038": {
+   "why": "key",
+   "note": "asks for businesses with no attribute; the key counts attribute rows"
+  },
+  "eval07-c041": {
+   "why": "unclear",
+   "note": "'wonderful experience' is not defined; the key takes over 3 stars"
+  },
+  "eval07-c044": {
+   "why": "key",
+   "note": "a yes or no question; the key returns both yes and no"
+  },
+  "eval07-c046": {
+   "why": "key",
+   "note": "asks for businesses without attributes; the key counts attribute rows"
+  },
+  "eval07-c050": {
+   "why": "unclear",
+   "note": "any five: many right answers, one key"
+  },
+  "eval07-c051": {
+   "why": "key",
+   "note": "the key counts a review once for each year its author was elite"
+  },
+  "eval07-c055": {
+   "why": "key",
+   "note": "asks for businesses with the highest rating; the key gives one row of one business"
+  },
+  "eval07-c056": {
+   "why": "key",
+   "note": "asks for businesses with the attribute; the key counts those without it"
+  },
+  "eval07-c064": {
+   "why": "unclear",
+   "note": "any three: many right answers, one key"
+  },
+  "eval07-c083": {
+   "why": "unclear",
+   "note": "shipped by air: AIR alone, or AIR and REG AIR"
+  },
+  "eval07-c084": {
+   "why": "unclear",
+   "note": "any three: many right answers, one key"
+  },
+  "eval07-c089": {
+   "why": "unclear",
+   "note": "location: coordinates in the key; the block or kind of place is as fair"
+  },
+  "eval07-c090": {
+   "why": "unclear",
+   "note": "which community area: the key gives the number, not the name"
+  },
+  "eval07-c092": {
+   "why": "unclear",
+   "note": "any three: many right answers, one key"
+  },
+  "eval07-c095": {
+   "why": "unclear",
+   "note": "Englewood is a police district (61) and a community area (3)"
+  },
+  "eval07-c097": {
+   "why": "key",
+   "note": "asks about cases; the key counts classification codes"
+  },
+  "eval07-c099": {
+   "why": "unclear",
+   "note": "how many crimes: the key counts classification codes, not incidents"
+  },
+  "eval07-c109": {
+   "why": "unclear",
+   "note": "how many incidents: the key counts classification codes, not incidents"
+  },
+  "eval07-c110": {
+   "why": "key",
+   "note": "asks for community areas per side; the key divides the number of crimes"
+  },
+  "eval07-c111": {
+   "why": "key",
+   "note": "asks about report 23778; the key looks up report 23843"
+  },
+  "eval07-c115": {
+   "why": "unclear",
+   "note": "which district: the key gives the name only; the number, or both, is as fair"
+  },
+  "eval07-c116": {
+   "why": "unclear",
+   "note": "which community area: the key gives the number, not the name"
+  }
+ }
+}

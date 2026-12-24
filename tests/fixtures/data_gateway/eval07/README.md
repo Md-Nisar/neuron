@@ -17,6 +17,10 @@ Build it with `scripts/build_eval07.py`, run it with `scripts/run_eval07.py`.
 
 ## Rules, set before the run
 
+Engine: the built-in baseline with `nvidia/nemotron-3.5-super-vl-120b-a12b`, reasoning off,
+chosen on the practice questions: `nemotron-3-ultra-550b-a55b`, used by earlier sets, is no longer
+served to this account (404 on 2026-12-24).
+
 1. Three arms per question: `bare`, `prepared`, and `hinted` (bare, with BIRD's own hint added to
    the question) for reference only.
 2. Pass mark, on the prepared arm and the audited questions: at least 80% correct and at most 5%
@@ -26,7 +30,8 @@ Build it with `scripts/build_eval07.py`, run it with `scripts/run_eval07.py`.
 4. BIRD has wrong answer keys. After the preparation was frozen and before any model answered,
    every test question was read against its gold query. `audit.json` lists those left out of the
    audited count, with the reason: the key is wrong (`key`), or the question has another fair
-   reading that gives a different answer (`unclear`). No key was corrected.
+   reading that gives a different answer (`unclear`). No key was corrected. 34 are left out
+   (18 `key`, 16 `unclear`), so 82 count.
 5. Results are given for all 116 questions as well as for the audited ones.
 
 Four questions drawn for the test had been read as practice in a first draft of the set. They
