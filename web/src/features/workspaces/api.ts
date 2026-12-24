@@ -54,3 +54,9 @@ export function fetchIn(workspaceId: string, onGone: () => void): typeof fetch {
     return response;
   };
 }
+
+const member = (id: string) => `/v1/workspace/members/${encodeURIComponent(id)}`;
+
+export function leaveWorkspace(deps: DataDeps): Promise<undefined> {
+  return call(deps, { path: member("me"), method: "DELETE" });
+}
