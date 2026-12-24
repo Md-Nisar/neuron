@@ -427,6 +427,28 @@ your security/compliance policy; keep it separate from `APP_THREAD_RETENTION_DAY
 audit records contain metadata and are not deleted with conversation data. Protect audit
 sink access and retention against unauthorized modification/deletion.
 
+#### Creating a company workspace
+
+Companies are off by default (`APP_WORKSPACES_ENABLED`, ADR 0023), and only this command creates one.
+Run it with the API's own environment plus `APP_POSTGRES_MIGRATION_DSN`:
+
+```bash
+python -m neuron_agent.persistence.cli workspace create \
+  --name "Acme" --owner-subject <the owner's `sub` claim> --owner-name "Asha"
+```
+
+- It prints the new workspace's ID, which the owner's client sends as `X-Workspace-Id`.
+- **Copy `sub` exactly from the login provider, and check `APP_AUTH_ISSUER`.** Neuron cannot check
+  either: a wrong one makes a company its owner cannot enter. To recover, set that company's `status`
+  to `suspended` by hand and create it again.
+- **The first company ends sharing by role between personal knowledge bases.** If any base is shared
+  that way, the command lists the grants and creates nothing until you add `--confirm`.
+- **After the first company exists, do not roll back** to a version without workspaces: it would match
+  role grants across companies. `APP_IDENTITY_HASH_KEY` can no longer be rotated either.
+- The database refuses to remove, demote, move or delete a company's last owner
+  (`neuron_workspace_last_owner`), also in SQL run by hand. It does not cover `TRUNCATE` or a company
+  whose status is `deleting`: before you set one back to `active`, check that it has an owner.
+
 #### Tamper-evident audit log
 
 Off by default (ADR 0021). With `APP_AUDIT_LOG_ENABLED=true` (needs `APP_CHECKPOINTER=postgres`;

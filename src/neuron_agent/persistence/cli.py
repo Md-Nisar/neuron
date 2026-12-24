@@ -9,14 +9,16 @@ python -m neuron_agent.persistence.cli reindex start|status|cancel
 python -m neuron_agent.persistence.cli feedback-report
 python -m neuron_agent.persistence.cli audit-log verify [--anchor SEQ:HASH]
 python -m neuron_agent.persistence.cli audit-log prune --older-than-days N
+python -m neuron_agent.persistence.cli workspace create --name N --owner-subject S --owner-name N
 
 All are operator-only: there is no HTTP route for any (SECURITY.md). `setup` and `reindex`
 connect as the migrator role (`APP_POSTGRES_MIGRATION_DSN`) and `prune` as the app role
 (`APP_POSTGRES_DSN`), ADR 0008 decision 15. `reindex` moves the knowledge index to the
 `APP_KNOWLEDGE_REINDEX_EMBEDDING_*` model (RAG-09.04, ADR 0014). `feedback-report` connects as
 the app role and prints, as JSON, the chunk IDs cited by thumbs-down answers (RAG-09.07).
-`audit-log` connects as the migrator role, the log's owner (ADR 0021). With
-`APP_AUDIT_LOG_ENABLED`, `setup`, `reindex` and `prune` write their own audit events to it.
+`audit-log` connects as the migrator role, the log's owner (ADR 0021), and so does `workspace`,
+which creates a company (ADR 0023). With `APP_AUDIT_LOG_ENABLED`,
+all commands but `audit-log` write their own audit events to it.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ import argparse
 import asyncio
 import json
 import sys
+import uuid
 from collections.abc import Coroutine
 from datetime import timedelta
 from typing import Any
@@ -40,6 +43,7 @@ from neuron_agent.persistence.checkpointer import (
     knowledge_profile,
     knowledge_reindex_profile,
 )
+from neuron_agent.persistence.create_workspace import CreateWorkspaceError, create_workspace
 from neuron_agent.persistence.feedback_report import negative_feedback_report
 from neuron_agent.persistence.retention import prune_threads
 from neuron_agent.persistence.startup_checks import StartupCheckError
@@ -71,7 +75,8 @@ def _describe(exc: Exception) -> str:
         SetupError
         | migrations.LockWaitTimeout
         | migrations.IdentityKeyMismatch
-        | reindex.ReindexError,
+        | reindex.ReindexError
+        | CreateWorkspaceError,
     ):
         return str(exc)
     if isinstance(exc, StartupCheckError):
@@ -208,6 +213,40 @@ def _reindex(settings: Settings, action: str) -> None:
         raise SystemExit(1) from None
 
 
+async def _create_workspace(
+    settings: Settings, dsn: str, args: argparse.Namespace
+) -> tuple[uuid.UUID, list[str]]:
+    issuer, key = settings.auth_issuer, settings.identity_hash_key
+    if issuer is None or key is None:
+        raise SetupError("set APP_AUTH_ISSUER and APP_IDENTITY_HASH_KEY as the API has them")
+    async with await _connect(dsn) as conn:
+        return await create_workspace(
+            conn,
+            name=args.name,
+            issuer=issuer,
+            subject=args.owner_subject,
+            display_name=args.owner_name,
+            identity_hash_key=key.get_secret_value(),
+            confirmed=args.confirm,
+        )
+
+
+def _workspace(settings: Settings, args: argparse.Namespace) -> None:
+    try:
+        if not settings.workspaces_enabled:
+            raise SetupError("company workspaces are off: set APP_WORKSPACES_ENABLED")
+        dsn = _migration_dsn(settings)
+        created, ending = asyncio.run(
+            _recorded(settings, dsn, _create_workspace(settings, dsn, args))
+        )
+    except Exception as exc:
+        print(f"workspace create failed: {_describe(exc)}", file=sys.stderr)
+        raise SystemExit(1) from None
+    print(f"workspace created: {created}")
+    if ending:
+        print("role grants on personal bases that stopped working:", *ending, sep="\n")
+
+
 async def _prune(older_than_days: int) -> None:
     settings = get_settings()
     persistence = build_persistence(settings)
@@ -287,13 +326,19 @@ def _check_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) 
     if pruning_log and args.older_than_days is None:
         parser.error("audit-log prune needs --older-than-days")
     actions = {"reindex": {"start", "status", "cancel"}, "audit-log": {"verify", "prune"}}
+    actions |= {"workspace": {"create"}}
     if args.action not in actions.get(args.command, {None}):
         parser.error(
-            "reindex needs start, status or cancel, and audit-log verify or prune;"
+            "reindex needs start, status or cancel, audit-log verify or prune, workspace create;"
             " the other commands take none"
         )
     if args.anchor is not None and (args.command, args.action) != ("audit-log", "verify"):
         parser.error("--anchor applies to audit-log verify only")
+    named = [args.name, args.owner_subject, args.owner_name]
+    if args.command == "workspace" and None in named:
+        parser.error("workspace create needs --name, --owner-subject and --owner-name")
+    if args.command != "workspace" and (args.confirm or named != [None] * 3):
+        parser.error("--name, --owner-subject, --owner-name and --confirm are for workspace only")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -301,17 +346,18 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="neuron-persistence")
     parser.add_argument(
         "command",
-        choices=["setup", "prune", "reindex", "feedback-report", "audit-log"],
+        choices=["setup", "prune", "reindex", "feedback-report", "audit-log", "workspace"],
         help="setup: create/migrate the schema; prune: delete threads past retention;"
         " reindex: move the knowledge index to a new embedding model;"
         " feedback-report: chunk IDs cited by thumbs-down answers;"
-        " audit-log: check or shorten the tamper-evident audit log",
+        " audit-log: check or shorten the tamper-evident audit log;"
+        " workspace: create a company",
     )
     parser.add_argument(
         "action",
         nargs="?",
-        choices=["start", "status", "cancel", "verify", "prune"],
-        help="reindex: start, status or cancel; audit-log: verify or prune",
+        choices=["start", "status", "cancel", "verify", "prune", "create"],
+        help="reindex: start, status or cancel; audit-log: verify or prune; workspace: create",
     )
     parser.add_argument(
         "--older-than-days",
@@ -331,6 +377,16 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help="audit-log verify: SEQ:HASH from an earlier verify or an audit_log_anchor log line",
     )
+    parser.add_argument("--name", help="workspace create: the company's name")
+    parser.add_argument(
+        "--owner-subject", help="workspace create: the first owner's `sub` at the login provider"
+    )
+    parser.add_argument("--owner-name", help="workspace create: the name members see for the owner")
+    parser.add_argument(
+        "--confirm",
+        action="store_true",
+        help="workspace create: go ahead although role sharing of personal bases will stop",
+    )
     args = parser.parse_args(argv)
     # Validate before any side effects (logging configuration, database connections).
     _check_arguments(parser, args)
@@ -345,6 +401,8 @@ def main(argv: list[str] | None = None) -> None:
         _setup(settings, rotate_identity_key=args.rotate_identity_key)
     elif args.command == "reindex":
         _reindex(settings, args.action)
+    elif args.command == "workspace":
+        _workspace(settings, args)
     elif args.command == "audit-log":
         _audit_log(settings, args.action, anchor=args.anchor, days=args.older_than_days)
     elif args.command == "prune":

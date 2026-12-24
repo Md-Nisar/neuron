@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from argparse import Namespace
+from types import SimpleNamespace
 from typing import Any
 
 import psycopg
@@ -10,6 +13,7 @@ import pytest
 import structlog.testing
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
+from pydantic import SecretStr
 from test_postgres_knowledge_tables import _knowledge_db, worker  # noqa: F401
 from test_postgres_roles import (  # noqa: F401
     _KEY_A,
@@ -22,6 +26,7 @@ from test_postgres_roles import (  # noqa: F401
 )
 from tests.conftest import JWT_ISSUER, workspace_person
 
+from neuron_agent.persistence import cli
 from neuron_agent.persistence.create_workspace import CreateWorkspaceError, create_workspace
 from neuron_agent.persistence.workspaces import PostgresWorkspaces
 from neuron_agent.security.auth import member_key, principal_owner_key
@@ -49,8 +54,11 @@ async def _count(db: RoleDatabase) -> int:  # noqa: F811
 
 async def test_the_named_person_signs_in_as_the_owner(role_db: RoleDatabase) -> None:  # noqa: F811
     await _setup(role_db, identity_hash_key=_KEY_A)
+    # Through the command line's own wiring of its options and settings.
+    parsed = Namespace(name="Acme", owner_subject="alice", owner_name="Alice", confirm=False)
+    settings: Any = SimpleNamespace(auth_issuer=JWT_ISSUER, identity_hash_key=SecretStr(_KEY_A))
     with structlog.testing.capture_logs() as logs:
-        created, ending = await _create(role_db)
+        created, ending = await cli._create_workspace(settings, role_db.migrator_dsn, parsed)
     stored = "SELECT w.name, m.display_name FROM neuron_workspaces w"
     stored += " JOIN neuron_workspace_members m USING (workspace_id)"
     assert await _rows(role_db.migrator_dsn, stored) == [("Acme", "Alice")]
@@ -161,3 +169,26 @@ async def test_a_grant_being_made_is_waited_for_and_listed(
             assert not creating.done()
         with pytest.raises(CreateWorkspaceError, match="role finance"):
             await creating
+
+
+async def test_the_command_reaches_the_audit_log(
+    role_db: RoleDatabase,  # noqa: F811
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    await _setup(role_db, identity_hash_key=_KEY_A)
+    settings: Any = SimpleNamespace(
+        env="test",
+        workspaces_enabled=True,
+        audit_log_enabled=True,
+        auth_issuer=JWT_ISSUER,
+        identity_hash_key=SecretStr(_KEY_A),
+        postgres_migration_dsn=SecretStr(role_db.migrator_dsn),
+    )
+    parsed = Namespace(name="Acme", owner_subject="alice", owner_name="Alice", confirm=False)
+    await asyncio.to_thread(cli._workspace, settings, parsed)  # it runs its own event loop
+    assert capsys.readouterr().out.startswith("workspace created: ")
+    logged = await _rows(role_db.migrator_dsn, "SELECT payload FROM neuron_audit_log ORDER BY seq")
+    assert [json.loads(row[0])["event"] for row in logged] == [
+        "workspace_created",
+        "workspace_member_added",
+    ]
