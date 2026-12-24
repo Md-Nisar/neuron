@@ -185,4 +185,11 @@ async def test_the_app_role_cannot_rewrite_a_link(
     role_db: RoleDatabase,  # noqa: F811
     change: str,
 ) -> None:
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
+        await conn.execute(
+            "INSERT INTO neuron_workspace_invitations"
+            " (invitation_id, workspace_id, token_hash, role, sent_by)"
+            " VALUES (gen_random_uuid(), %s, repeat('a', 64), 'member', %s)",
+            (ACME, _key("olga", ACME)),
+        )
     assert "permission denied" in await _denied(role_db.app_dsn, change)

@@ -120,6 +120,8 @@ from neuron_agent.schemas.knowledge import (
 )
 from neuron_agent.schemas.workspaces import (
     UsageOfLimit,
+    WorkspaceDeletion,
+    WorkspaceDeletionRequest,
     WorkspaceInvitationCreate,
     WorkspaceInvitationCreated,
     WorkspaceInvitationsResponse,
@@ -1415,6 +1417,20 @@ async def get_workspace_usage(
         documents=documents,
         bytes=size,
     )
+
+
+@app.post("/v1/workspace/deletion", response_model=WorkspaceDeletion, status_code=202)
+async def request_workspace_deletion(
+    body: WorkspaceDeletionRequest,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> WorkspaceDeletion:
+    """Close the company now and delete its data after 30 days (ADR 0023; WS-04.03)."""
+    try:
+        return WorkspaceDeletion(
+            deletes_after=await workspaces.request_deletion(_workspace(principal), body.name)
+        )
+    except AppError as exc:
+        raise _http_error("workspace_deletion_request_failed", exc) from exc
 
 
 @app.post("/v1/workspace/invitations", response_model=WorkspaceInvitationCreated, status_code=201)

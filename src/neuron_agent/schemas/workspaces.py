@@ -62,6 +62,20 @@ class WorkspaceUsage(BaseModel):
     bytes: UsageOfLimit | None
 
 
+class WorkspaceDeletionRequest(BaseModel):
+    """`name` is the company's name, typed by an owner to confirm."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=400)
+
+
+class WorkspaceDeletion(BaseModel):
+    """The company is closed already; its data is deleted after `deletes_after`."""
+
+    deletes_after: datetime
+
+
 InvitedRole = Literal["admin", "member"]
 
 
