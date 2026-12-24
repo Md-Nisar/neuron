@@ -2,9 +2,9 @@
 
 ## Status
 
-Proposed (2026-12-24), accepted when its PR merges. The owner approved the direction and decisions
-D1 to D5 of the [workspaces backlog](../product/NEURON_WORKSPACES_BACKLOG.md) on 2026-12-24, but has
-not yet reviewed this text. Not built. Amends ADR 0006 and ADR 0014 (see "Amendments").
+Accepted (2026-12-24, #926). The owner approved the direction and decisions D1 to D5 of the
+[workspaces backlog](../product/NEURON_WORKSPACES_BACKLOG.md) and left the remaining choices to the
+implementer. **The owner has not yet reviewed this text.** Being built. Amends ADR 0006 and ADR 0014 (see "Amendments").
 
 ## Context
 
@@ -25,11 +25,11 @@ their controls are in the [threat model](../security/threat-model-workspaces.md)
 A user is always in one workspace: their personal one, or a company they belong to. The personal
 workspace is simply "no company selected": it has no row and no ID, like Clerk's
 personal accounts, which exist beside organizations. **Data written before this ADR is personal as it
-stands, and single users need no migration.** Companies are rows in `workspaces` with a random ID.
+stands, and single users need no migration.** Companies are rows in `neuron_workspaces` with a random ID.
 
 ### 2. The token says who; Neuron's database says where
 
-`workspace_members` holds one row per company and user: the user's owner key, their member key
+`neuron_workspace_members` holds one row per company and user: the user's owner key, their member key
 (decision 4), a role, a display name they enter, and when they were removed. As in Langfuse and Dify, membership is in the app's
 database, not the token. It works with any OIDC provider, and removal does not wait for a token to
 expire. No email address or password is stored.

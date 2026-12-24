@@ -1209,7 +1209,8 @@ FROM pg_class
 WHERE relname IN ('checkpoints', 'checkpoint_blobs', 'checkpoint_writes',
                   'neuron_run_leases', 'neuron_token_ledger',
                   'neuron_token_settlements', 'neuron_rate_buckets',
-                  'neuron_thread_meta', 'neuron_feedback')
+                  'neuron_thread_meta', 'neuron_feedback',
+                  'neuron_workspaces', 'neuron_workspace_members')
 ORDER BY pg_total_relation_size(oid) DESC;
 SELECT pg_size_pretty(pg_database_size(current_database()));
 ```

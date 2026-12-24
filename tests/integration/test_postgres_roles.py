@@ -64,6 +64,8 @@ _EXPECTED_TABLES = {
     "neuron_feedback",
     "neuron_audit_log",
     "neuron_audit_head",
+    "neuron_workspaces",
+    "neuron_workspace_members",
 }
 
 
@@ -337,6 +339,8 @@ async def test_grants_are_exactly_the_documented_dml(role_db: RoleDatabase) -> N
         "neuron_meta": set(),
         "neuron_audit_log": set(),
         "neuron_audit_head": set(),
+        "neuron_workspaces": {"SELECT"},
+        "neuron_workspace_members": {"SELECT"},
         "neuron_migrations": set(),
         "checkpoint_migrations": set(),
     }
@@ -533,6 +537,18 @@ async def test_production_setup_verifies_the_role_and_the_privilege_matrix(
     with structlog.testing.capture_logs() as logs:
         await _setup(role_db)
     assert not any(entry["event"] == "app_role_grants_applied" for entry in logs)
+
+
+@pytest.mark.parametrize("table", ["neuron_workspaces", "neuron_workspace_members"])
+async def test_setup_verifies_the_app_role_cannot_change_companies(
+    role_db: RoleDatabase, table: str
+) -> None:
+    """A write right setup cannot take back, here one from PUBLIC, is refused."""
+    await _setup(role_db)
+    await _admin(role_db, f"GRANT UPDATE ON {table} TO PUBLIC")  # nosec B608
+    with structlog.testing.capture_logs() as logs, pytest.raises(AppRoleError):
+        await _setup(role_db, require_app_role=True)
+    assert [e["tables"] for e in logs if e["event"] == "app_role_grants_mismatch"] == [[table]]
 
 
 async def _admin(db: RoleDatabase, statement: str) -> None:

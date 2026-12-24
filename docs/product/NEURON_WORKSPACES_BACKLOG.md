@@ -1,6 +1,7 @@
 # Neuron workspaces backlog (B2C and B2B)
 
-Status: **WS-E00 in progress**, 2026-12-24. The owner approved D1 to D5. No code or GitHub issues yet.
+Status: **WS-E01 in progress**, 2026-12-24. The owner approved D1 to D5 and left the remaining design choices
+to the implementer. Progress is in the GitHub issues (label `workspaces`).
 Based on the [multi-tenancy research](../research/multi-tenancy/MULTI_TENANCY_RESEARCH.md). Design:
 [ADR 0023](../decisions/0023-workspaces.md) and its [threat model](../security/threat-model-workspaces.md).
 
@@ -18,11 +19,11 @@ one small PR, M one full PR (under 400 lines), L several PRs.
 
 | Epic | Outcome | Starts when |
 | --- | --- | --- |
-| **WS-E00** Decide | Rules agreed and Keycloak tested | Now |
-| **WS-E01** Foundation | Companies, members and a verified workspace per request | ADR accepted |
-| **WS-E02** Isolation | All data belongs to a workspace, proven by attack tests | E01 |
-| **WS-E03** Companies | Create a company, invite people, share knowledge | **E02 complete** |
-| **WS-E04** Limits and lifecycle | Company limits, export, deletion | E03 |
+| **WS-E00** ([#901](https://github.com/Md-Nisar/neuron/issues/901)) Decide | Rules agreed and Keycloak tested | Now |
+| **WS-E01** ([#905](https://github.com/Md-Nisar/neuron/issues/905)) Foundation | Companies, members and a verified workspace per request | ADR accepted |
+| **WS-E02** ([#912](https://github.com/Md-Nisar/neuron/issues/912)) Isolation | All data belongs to a workspace, proven by attack tests | E01 |
+| **WS-E03** ([#919](https://github.com/Md-Nisar/neuron/issues/919)) Companies | Create a company, invite people, share knowledge | **E02 complete** |
+| **WS-E04** ([#925](https://github.com/Md-Nisar/neuron/issues/925)) Limits and lifecycle | Company limits, export, deletion | E03 |
 | **WS-E05** Company login (SSO) | Members join through their company's login | A customer asks |
 | **WS-E06** Billing | Plans and payments | A customer will pay |
 
@@ -40,12 +41,12 @@ First useful release: E00 to E04.
 
 ## WS-E00 Decide
 
-**WS-00.01 ADR: workspaces** (M). *Written, waiting for owner review.* As the owner, I want the design recorded, so that code follows agreed rules.
+**WS-00.01 ADR: workspaces** (M). *Done (#926); the owner has not yet reviewed the text.* As the owner, I want the design recorded, so that code follows agreed rules.
 - D1 to D5 answered; ADR 0006's "no tenant" decision and ADR 0014's sharing rules amended.
 - Records alternatives rejected: schema per tenant, tenant from the token only, separate deployments.
 - Records the licence rule: no code from Dify, Open WebUI or any `ee/` folder.
 
-**WS-00.02 Threat model** (S). *Written, waiting for owner review.* As a security reviewer, I want each cross-workspace attack listed.
+**WS-00.02 Threat model** (S). *Done (#926); the owner has not yet reviewed the text.* As a security reviewer, I want each cross-workspace attack listed.
 - Covers forged and stale workspace IDs, role-name clashes, caches, jobs, files, memory, tools, logs and invitations.
 - Each threat names its control and the story that tests it.
 

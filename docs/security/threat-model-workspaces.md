@@ -22,7 +22,7 @@ leaked invitation link; a document that carries instructions for the model.
 | T4 | Work on in company A with a chat opened in B | The member key differs in each workspace, so the ownership check answers 404 for reading, resuming and approving | WS-02.01 |
 | T5 | A pooled connection keeps the last caller's workspace | Set per transaction; nothing set means no company base; tested by reusing one connection | WS-02.06 |
 | T6 | A developer forgets a filter, policy or route | RLS behind the filter on bases; the suite fails on a route or tool without a case | WS-02.06 |
-| T7 | The database role skips RLS | Startup refuses an owner, superuser or `BYPASSRLS` role | WS-01.01 |
+| T7 | The database role skips RLS | Startup refuses an owner, superuser or `BYPASSRLS` role | WS-01.02 |
 | T8 | Background job run for the wrong workspace | Taken from the document's row, never from the job | WS-02.02 |
 | T9 | Memory or cache answers for another workspace | Both are filed under the member key | WS-02.03 |
 | T10 | Prompt injection asks a tool for another company's data | Tools take the workspace from trusted context only; the model has no such argument | WS-02.02, WS-02.06 |
