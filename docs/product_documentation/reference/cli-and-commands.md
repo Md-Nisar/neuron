@@ -129,7 +129,7 @@ Neuron uses a top-level `Makefile` to standardize development, quality gates, an
 | `make up` | `docker compose up --build -d` | Starts the full local Docker Compose stack (API, Keycloak, Postgres, Worker, Web). |
 | `make down` | `docker compose down` | Stops the local Docker Compose stack. |
 | `make db-setup` | `persistence.cli setup` | Runs database migrations up to version 29. |
-| `make prune-threads`| `persistence.cli prune` | Prunes expired threads past retention threshold. |
+| `make prune-threads`| `persistence.cli prune` | Prunes expired threads past retention threshold, and what people who left a company over 30 days ago left behind. |
 
 ---
 

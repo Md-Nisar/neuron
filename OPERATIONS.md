@@ -915,6 +915,7 @@ The headers are tested as a policy (`tests/unit/test_web_headers.py`), together 
   - It's idempotent and logs `thread_prune_job_completed` with a count and emits the `threads_pruned` audit record.
   - On Postgres it selects stale threads with one aggregate query over root-namespace checkpoints.
   - A thread that gets a new turn while the job runs is kept: each listed thread's latest checkpoint is read again just before its delete (`retention_prune_skipped_active`, counted as `skipped_active` in `thread_prune_job_completed`). With `APP_LIMITS_BACKEND=postgres` the job also holds the thread for the delete, and skips one with a run in flight (`retention_prune_skipped_busy`); with `memory` the job is a separate process that cannot see runs, so a run that starts between that read and the delete can still lose its thread.
+- **People who left a company.** The same job deletes the private chats, memories and unshared knowledge bases of anyone removed more than 30 days ago (ADR 0023), whatever `APP_THREAD_RETENTION_DAYS` says, and records `removed_member_data_deleted`. The worker purges the bases' files. If one person's clean-up fails, nothing of theirs is deleted, the others go on, the command exits with 1, and the next run tries again.
 - **User deletion requests.** Handle them with `DELETE /v1/threads/{thread_id}` (`204`). It returns `409 thread_busy` while a run is in flight; retry after it finishes.
 - **Backups.** Database backups keep deleted threads until the backups expire. Size backup retention against your data-retention policy.
 

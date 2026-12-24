@@ -414,6 +414,26 @@ async def test_removal_waits_for_a_share_under_way_and_passes_the_base_on(
     assert [base.kb_id for base in await service.list(_key("erin", ACME))] == [kb]
 
 
+@pytest.mark.parametrize("boss", ["adam", "alice"])
+async def test_an_admin_cannot_reach_a_members_unshared_base(
+    client: tuple[JwtApi, RoleDatabase],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+    boss: str,
+) -> None:
+    """Whatever their role in the company (ADR 0023 decision 7)."""
+    http, db = client
+    monkeypatch.setattr(api_main, "workspaces", await _staff(db))
+    kb = (await api_main.knowledge.create(_key("bob", ACME), "diary", "self_hosted")).kb_id
+    [chunk] = await _seed(db, str(kb), ["quarterly budget"])
+    headers = _in(ACME, make_token(boss, scopes=_SCOPES, roles=["finance"]))
+    [(doc,)] = await _rows(db.migrator_dsn, "SELECT doc_id FROM knowledge.documents")
+    assert (_bases(http, headers), _found(http, headers)) == ([], [])
+    for method, path, body in _requests(str(kb), str(doc), chunk):
+        if str(kb) in path or str(doc) in path:
+            assert _send(http, method, path, body, headers).status_code == 404, (method, path)
+
+
 async def test_nothing_passes_to_an_owner_who_is_leaving(
     client: tuple[JwtApi, RoleDatabase],
 ) -> None:

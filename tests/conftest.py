@@ -78,7 +78,7 @@ from neuron_agent.security.auth import (  # noqa: E402
     principal_owner_key,
 )
 from neuron_agent.security.rate_limiter import InMemoryTokenBucketRateLimiter  # noqa: E402
-from neuron_agent.security.workspaces import WorkspaceMembership  # noqa: E402
+from neuron_agent.security.workspaces import WorkspaceMembership, WorkspaceRole  # noqa: E402
 from neuron_agent.services.agent_service import AgentService  # noqa: E402
 
 
@@ -566,6 +566,7 @@ class FakeWorkspaces:
             )
             for workspace in (ACME, GLOBEX)
         }
+        self.roles: dict[str, WorkspaceRole] = {}  # by member key; others are members
         self.down = False
         self.reads = 0
 
@@ -576,7 +577,9 @@ class FakeWorkspaces:
         if self.down:
             raise PersistenceError("down")
         key = self.rows.get((workspace_id, owner_key))
-        return WorkspaceMembership(workspace_id, "member", key) if key else None
+        if key is None:
+            return None
+        return WorkspaceMembership(workspace_id, self.roles.get(key, "member"), key)
 
 
 def enable_workspaces(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> FakeWorkspaces:
