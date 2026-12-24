@@ -5,6 +5,7 @@
 !index.html
 !nginx.conf
 !src/
+!public/
 !tsconfig.json
 !vite.config.ts
 **/*.test.ts

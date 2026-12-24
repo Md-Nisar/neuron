@@ -79,6 +79,13 @@ def test_the_api_image_cannot_contain_web() -> None:
     assert not re.search(r"^\s*(COPY|ADD)\b.*\bweb\b", dockerfile, re.MULTILINE)
 
 
+def test_the_web_image_gets_the_public_files() -> None:
+    """`index.html` links `/flint-chart.css`, which Vite copies from `public/`."""
+    rules = (WEB / ".dockerignore").read_text(encoding="utf-8").splitlines()
+
+    assert "!public/" in rules
+
+
 def test_ci_installs_from_the_lockfile_and_runs_every_gate() -> None:
     ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
     job = ci["jobs"]["web"]

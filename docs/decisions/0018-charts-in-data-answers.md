@@ -11,7 +11,7 @@ proof of concept with the ADR amendments it needs.
 charts with Flint. Decision 3 becomes the fallback, decision 6 drops "charts chosen or
 specified by the model" and "Flint", and the rejection of Flint below is replaced.
 
-The amendment at the end, "uploaded tables" (Proposed 2026-12-24), adds decision 3's rule charts to
+The amendment at the end, "uploaded tables" (Accepted 2026-12-24), adds decision 3's rule charts to
 answers from uploaded spreadsheets.
 
 Charts depend on the Data Gateway, which is off by default and not released (ADR 0016, D43). The
@@ -190,8 +190,7 @@ local run, on the Acme or HR demo source, shows a line chart, a bar chart and a 
 
 ## Amendment: uploaded tables (2026-12-24)
 
-**Status.** Proposed (2026-12-24). The owner asked for the draft and for work to start, and agreed
-decision 3, the same day.
+**Status.** Accepted (2026-12-24, owner approval), including decision 3.
 
 **Why.** Questions about uploaded spreadsheets are released (v1.4.0) but answer in prose only,
 while charts exist only behind the Data Gateway, which is not released (D43). A user who uploads a

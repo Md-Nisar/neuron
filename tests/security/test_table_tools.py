@@ -340,3 +340,25 @@ async def test_rows_that_quote_the_system_prompt_are_dropped(
 )
 def test_a_columns_type_is_read_from_its_values(values: list[Any], kind: str) -> None:
     assert knowledge_tools._column_type(values) == kind
+
+
+async def test_a_table_cited_as_a_data_reply_is_still_cited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real model put a table's `cite_id` in `data_citations` in most answers. The id decides
+    what is cited, not the field; one no tool returned is dropped from either."""
+    model = _model(
+        monkeypatch,
+        _call("find_tables", query="orders"),
+        _call("query_table", table="t1", sql="SELECT region, units FROM data"),
+        _call("AgentAnswer", answer="North 3.", confidence=0.9, data_citations=["3", "made-up"]),
+    )
+
+    result = await _run(model)
+
+    stored = result["messages"][-1].additional_kwargs
+    [cited] = stored["citations"]
+    assert (cited["cite_id"], cited["table"], len(cited["result"]["rows"])) == ("3", "Sheet", 3)
+    assert stored["grounded"] is True
+    assert not stored.get("data_citations")
+    assert (result["answer"].citations, result["answer"].data_citations) == (["3"], [])
