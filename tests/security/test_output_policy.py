@@ -17,6 +17,7 @@ from neuron_agent.security.output_policy import (
     STREAM_HOLD_CHARS,
     SYSTEM_PROMPT_REFUSAL,
     StreamLeakGuard,
+    block_images,
     leaks_system_prompt,
 )
 from neuron_agent.services.agent_service import AgentService
@@ -116,6 +117,17 @@ def test_stream_guard_stops_a_quote_before_the_threshold_run_is_sent() -> None:
 def test_zero_width_characters_do_not_hide_a_quote() -> None:
     assert leaks_system_prompt(RULE.replace("untrusted", "un\u200btrusted"))
     assert leaks_system_prompt(RULE.replace(" ", "\u200b "))
+
+
+@pytest.mark.parametrize("char", ["\x00", "\x02", "\x0c", "\x1f", "\x7f"])
+def test_control_characters_do_not_hide_a_quote(char: str) -> None:
+    # They are removed from the answer later, which would make the quote readable again.
+    hidden = "".join(c + char if c.isalpha() else c for c in RULE)
+    assert leaks_system_prompt(hidden)
+    guard = StreamLeakGuard()
+    sent = _stream_text(guard, hidden)
+    assert guard.blocked
+    assert not leaks_system_prompt(block_images(sent))
 
 
 def test_stream_guard_delivers_a_long_benign_answer_once_in_order() -> None:

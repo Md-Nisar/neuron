@@ -34,12 +34,15 @@ POLICY_RULE = "system_prompt_disclosure"
 STREAM_HOLD_CHARS = 256
 
 _WORD = re.compile(r"[^\W_]+")
+# Removed from answers (`ImageBlocker`): Python-Markdown drops some of these, so one inside `![`
+# would hide the image from us only.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 def _normalise(text: str) -> str:
-    folded = unicodedata.normalize("NFKC", text).casefold()
+    folded = unicodedata.normalize("NFKC", _CONTROL.sub("", text)).casefold()
     # Format characters (zero-width spaces and joiners) are invisible: drop them so they cannot
-    # split a word.
+    # split a word. Control characters go too, because the client gets the answer without them.
     return "".join(c for c in folded if unicodedata.category(c) != "Cf")
 
 
@@ -146,8 +149,6 @@ _FENCE = re.compile(r"(`{3,})[\w#.+-]*")
 # it hides nothing.
 _UNSURE = re.compile(r".*(?:```|~~~)|[\s\ufeff>*+\-\d.)]*(?:<|\$\$)")
 _ANY_FENCE = re.compile(r"```|~~~")
-# Python-Markdown drops some of these, so one inside `![` would hide the image from us only.
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 class ImageBlocker:
