@@ -3,9 +3,10 @@ import type { DataDeps } from "@/features/data/api";
 
 import type { Workspace } from "./api";
 import { LeaveSection } from "./LeaveSection";
+import { MembersSection } from "./MembersSection";
 import { ROLE_TEXT } from "./messages";
 
-/** A company's page: the caller's role and the way out. */
+/** A company's page: its people, for owners and admins, and the way out for everyone. */
 export function MembersScreen({
   deps,
   workspace,
@@ -23,6 +24,7 @@ export function MembersScreen({
           read your private chats, memories or unshared knowledge bases.
         </p>
       </div>
+      {workspace.role !== "member" && <MembersSection deps={deps} role={workspace.role} />}
       <LeaveSection deps={deps} onLeft={onLeft} />
     </section>
   );
