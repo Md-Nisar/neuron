@@ -229,6 +229,12 @@ class QuotaExceededError(AppError):
         self.retry_after_seconds = max(1, retry_after_seconds)
 
 
+class WorkspaceQuotaExceededError(QuotaExceededError):
+    """The company's members together spent its rolling token budget."""
+
+    context = ErrorContext(code="workspace_quota_exceeded", http_status=429, retryable=True)
+
+
 class RunTimeoutError(AppError):
     """A whole agent run exceeded `APP_RUN_TIMEOUT_SECONDS`."""
 

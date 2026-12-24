@@ -201,4 +201,6 @@ grants across companies. The runbook must say so.
   computed in one tested place.
 - A person's token budget, storage quota and concurrent runs are counted separately in each company. Only operators can
   create companies, and company limits (WS-04.01) come before release.
+- Company limits are deployment settings, the same for every company, until plans exist (WS-E06). They use the users'
+  ledger under the key `workspace:<id>`, so a run in a company makes one more short transaction.
 - Each new table, route or tool must say how it handles workspaces; the attack suite fails if it does not.

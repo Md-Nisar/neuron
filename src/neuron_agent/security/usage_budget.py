@@ -26,6 +26,8 @@ class BudgetReservation:
     tokens: int
     handle: object = None
     settled: bool = False
+    # The same run's reservation from its company's budget (ADR 0023; WS-04.01).
+    workspace: BudgetReservation | None = None
 
 
 @dataclass(frozen=True)

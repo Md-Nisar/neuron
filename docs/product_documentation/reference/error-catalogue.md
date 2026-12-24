@@ -54,6 +54,7 @@ Neuron Agent implements a centralized, typed error taxonomy rooted in `AppError`
 | `rate_limited` | 429 | Yes | Yes | No | API request rate limit exceeded. | Back off; inspect `Retry-After` header. |
 | `quota_exceeded` | 429 | Yes | Yes | No | Caller exceeded rolling provider token budget (`APP_USER_TOKEN_BUDGET`). | Back off; inspect `Retry-After` header. |
 | `too_many_concurrent_runs` | 429 | Yes | Yes | No | Caller has exceeded `APP_MAX_CONCURRENT_RUNS_PER_USER` (2). | Wait for earlier active runs to complete. |
+| `workspace_quota_exceeded` | 429 | Yes | Yes | No | The company's members together spent `APP_WORKSPACE_TOKEN_BUDGET`. | Back off; inspect `Retry-After` header. |
 | `upload_busy` | 429 | Yes | Yes | No | Process upload concurrency cap reached (`APP_KNOWLEDGE_UPLOAD_CONCURRENCY`). | Retry after `Retry-After` header. |
 | `download_busy` | 429 | Yes | Yes | No | Process download concurrency cap reached. | Retry after `Retry-After` header. |
 | `ingestion_concurrency_exceeded` | 429 | Yes | Yes | No | User has $\ge 5$ documents currently ingesting. | Wait for active ingestion jobs to reach `ready`. |
@@ -90,6 +91,7 @@ For retryable errors (HTTP 429 and temporary HTTP 503), Neuron supplies an RFC 9
 | Error Code | HTTP Status | Retry-After Value | Behaviour & Rationale |
 | :--- | :---: | :---: | :--- |
 | `quota_exceeded` | 429 | Dynamic (integer) | Calculated from the remaining window seconds until the user's rolling token ledger recovers sufficient budget. |
+| `workspace_quota_exceeded` | 429 | Dynamic (integer) | As `quota_exceeded`, for the company's ledger. |
 | `too_many_concurrent_runs` | 429 | `1` | Fixed short retry; the client should poll after active turn finishes. |
 | `upload_busy` | 429 | `1` | Fixed short retry; process upload slot released when concurrent upload completes. |
 | `download_busy` | 429 | `1` | Fixed short retry; process download slot released when concurrent streaming download completes. |
