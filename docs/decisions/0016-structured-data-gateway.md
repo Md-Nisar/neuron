@@ -45,6 +45,10 @@ first two conditions still wait for a hosted deployment, so the gateway is not r
 
 No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
 
+Amended (2026-12-23, under the owner's instruction to build it; owner to confirm the details;
+DG-01.19): one failing source no longer affects the others, and a data role that may write is
+refused. See "Amendment: PostgreSQL sources stand alone" below.
+
 Amendment accepted (2026-12-21, owner approval): rows and charts on data citations,
 [ADR 0018](0018-charts-in-data-answers.md). See "Amendment: rows and charts on data citations"
 below.
@@ -654,3 +658,26 @@ built on 2026-12-21.
   responses) could be answered only by reading a ranked list of at most 50 groups.
 - *Unchanged:* the SQL still passes the validator and runs read-only under the caller's role,
   and the answer stays `certified`.
+
+### Amendment: PostgreSQL sources stand alone (2026-12-23, DG-01.19)
+
+**Status.** Built under the owner's instruction of 2026-12-23, which limits data sources to
+PostgreSQL (decision 10 is unchanged) and leaves the details to the implementation. Owner to
+confirm the details.
+
+- *Isolation.* A login without a password no longer stops the start, and a database that is down
+  no longer makes the gateway not ready. That source runs nothing; the others answer. Readiness
+  is 200 while any connected source works: with one replica, a 503 for one source took every
+  source away. The cost is that readiness no longer reports one failed source; its log event
+  does. A mistake in the sources file itself, `sslmode` included, still stops the start.
+- *Decision 5, enforced further.* The check before a role's first statement also refuses a role
+  or login that may write to one of the source's tables, and a login that bypasses row-level
+  security. The read-only transaction stays; this is the layer beneath it.
+- *Private certificates.* A source may name its own CA file, so one source's CA is not trusted
+  for another.
+- *Operator commands.* `check-source` reports what the gateway refuses and what needs a person's
+  judgement; `draft-source` drafts a source's tables and guesses no tag. Both read the catalog
+  only.
+- *Not built:* other database engines, a screen for adding databases, a registry that changes
+  without a restart, and an address check on database hosts. The hosts come from the operator's
+  own file; the last one is needed as soon as anyone else can enter a host.

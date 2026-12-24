@@ -17,13 +17,16 @@ from __future__ import annotations
 
 import contextlib
 import secrets
+import threading
 import time
 from collections.abc import AsyncIterator, Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal, cast
 from uuid import uuid4
 
 import anyio
+import structlog
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -55,6 +58,10 @@ from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
 from neuron_agent.data_gateway.verified import Verified
 from neuron_agent.data_gateway.verified import load as load_verified
+
+log = structlog.get_logger(__name__)
+
+_READY_WAIT_SECONDS = 10
 
 
 class _Refused(Exception):
@@ -244,7 +251,8 @@ def _verifier(settings: DataGatewaySettings) -> Verifier | None:
 def _executors(
     settings: DataGatewaySettings, sources: dict[str, SourceConfig]
 ) -> dict[str, Executor]:
-    """One executor per connected source; a login without a password stops the start."""
+    """One executor per connected source. A source with a login that has no password gets none,
+    so nothing runs on it, and the other sources still answer."""
     executors = {}
     for source in sources.values():
         if source.database is None:
@@ -256,9 +264,15 @@ def _executors(
         for login in set(source.logins.values()):
             password = settings.login_password(source.source_id, login)
             if password is None:
-                raise ValueError(f"no password for login {login} of source {source.source_id}")
+                log.error(
+                    "data_gateway_source_without_password",
+                    source_id=source.source_id,
+                    login=login,
+                )
+                break
             passwords[login] = password
-        executors[source.source_id] = Executor(source, passwords)
+        else:
+            executors[source.source_id] = Executor(source, passwords)
     return executors
 
 
@@ -363,10 +377,14 @@ def create_app(
     )
     verified = _verified_queries(sources, settings) if verified is None else verified
     sink = audit_sink or _audit_sink(settings)
+    connected = bool(executors) or any(s.database is not None for s in sources.values())
+    probing, last_ready = threading.Lock(), [False]
+    probes = ThreadPoolExecutor(max(len(executors), 1), thread_name_prefix="data-gateway-ready")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
+        probes.shutdown(wait=False, cancel_futures=True)
         # Database connections, the audit pool and engine clients end with the process.
         for resource in (*executors.values(), sink, *set(engines.values())):
             close = getattr(resource, "close", None)
@@ -425,10 +443,30 @@ def create_app(
     async def live() -> dict[str, str]:
         return {"status": "ok"}
 
+    def any_reachable() -> bool:
+        """Whether any source works. All are checked at once and the first that does decides, so
+        one database that is down or slow does not take the others away. One probe checks at a
+        time and the others get its last result: probes are unauthenticated and must not use up
+        the threads that calls need."""
+        if not probing.acquire(blocking=False):
+            return last_ready[0]
+        try:
+            checks = [probes.submit(executor.reachable) for executor in executors.values()]
+            try:
+                done = as_completed(checks, timeout=_READY_WAIT_SECONDS)
+                last_ready[0] = any(check.result() for check in done)
+            except TimeoutError:
+                last_ready[0] = False
+            for check in checks:
+                check.cancel()  # one not started yet; a later probe asks again
+            return last_ready[0]
+        finally:
+            probing.release()
+
     @app.get("/health/ready")
     def ready() -> JSONResponse:
-        # Sync: each check connects to a database, so it runs in the thread pool.
-        if all(executor.reachable() for executor in executors.values()):
+        # Sync: it waits for databases, so it runs in the thread pool.
+        if not connected or any_reachable():
             return JSONResponse({"status": "ok"})
         return JSONResponse({"status": "unavailable"}, status_code=503)
 
