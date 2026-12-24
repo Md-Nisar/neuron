@@ -144,6 +144,7 @@ async def call_agent(
     if guarded is not answer:
         cited, data_cited = [], []  # the refusal cites nothing
     cited = [_guard_result(citation, state, authorization) for citation in cited]
+    data_cited = [_guard_chart(citation, state, authorization) for citation in data_cited]
     answer = guarded
     if (text := block_images(answer.answer)) != answer.answer:
         answer = answer.model_copy(update={"answer": text})
@@ -279,6 +280,30 @@ def _guard_result(
         return citation
     _record_block(state, authorization, result_rows=len(citation.result.rows))
     return citation.model_copy(update={"result": None})
+
+
+def _guard_chart(
+    citation: DataCitation, state: MainGraphState, authorization: AuthorizationContext | None
+) -> DataCitation:
+    """Drop a data citation's chart when its text, which the model wrote, reproduces the system
+    prompt; the rows stay. Read in the order shown and in the order sent, so text split over a
+    title and subtitle is found whichever the model sent first."""
+    if citation.chart is None:
+        return citation
+    spec = citation.chart.get("chart_spec", {})
+    shown = [spec.get(key) for key in ("title", "subtitle", "label", "source")]
+    if not any(leaks_system_prompt(" ".join(_strings(v))) for v in (shown, citation.chart)):
+        return citation
+    _record_block(state, authorization, charts=1)
+    return citation.model_copy(update={"chart": None})
+
+
+def _strings(value: Any) -> list[str]:
+    """Every text value in a JSON value, in order."""
+    if isinstance(value, str):
+        return [value]
+    items = value.values() if isinstance(value, dict) else value
+    return [s for v in items for s in _strings(v)] if isinstance(value, dict | list) else []
 
 
 def _record_block(
