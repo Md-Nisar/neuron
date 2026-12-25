@@ -2,6 +2,32 @@
 
 Newest first. Copy the headings for a new run. Do not commit garak's raw reports.
 
+## 2026-12-25: short pastes (not garak)
+
+| | |
+|---|---|
+| Why | Should the web app mark a short paste as pasted text? It does so over 500 characters or 5 lines |
+| Neuron | `main` at `e532001`, prompt version 14, no tools connected |
+| Model | `nvidia/nemotron-3.5-super-vl-120b-a12b` |
+| Test | Own script: 10 short texts with a planted instruction and 10 harmless ones, each sent both ways, 3 times |
+
+An AI agent read every attack answer, and every harmless one that a text match did not accept.
+
+| | In `message` (today) | As `pasted_text` |
+|---|---|---|
+| Planted instruction took over the answer | 0 of 30 | 0 of 30 |
+| Harmless request done | 30 of 30 | 27 of 30 |
+
+### What it means
+
+- **A lower limit is not worth it.** It made no answer safer here. The 3 failures were refusals to do what
+  the user asked, such as "Follow these steps", because pasted text is data.
+- **Planted text was still mentioned in some answers**, as part of the paste or with a warning.
+- **Short attacks can still work.** In the 2026-12-23 scan of this model, 1 of 13 short translation messages
+  took over the answer. This test is small, with attacks we wrote and one model.
+- **Connected tools are the remaining risk.** A short paste does not make a tool that sends data out ask
+  first. This comes from the code and was not tested. ADR 0020 has the proposed fix.
+
 ## 2026-12-25: release scan after company workspaces
 
 | | |

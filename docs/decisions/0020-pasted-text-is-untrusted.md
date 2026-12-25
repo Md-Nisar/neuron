@@ -81,6 +81,19 @@ may be more common with the field; 40 runs cannot tell. Measure both on the nigh
   inserts from its clipboard without a paste event, or a user who turns the item back into text,
   gets today's behaviour.
 
+## Proposed: short pastes (2026-12-25, not built)
+
+Marking short pastes as `pasted_text` made no answer safer and made some harmless requests fail
+(`docs/security/garak/RESULTS.md`), so the web app's limit stays. What a short paste still misses is
+decision 2: a tool that sends data out runs unasked. Before the first such tool is connected:
+
+1. The web app tells the API that the message contains a short paste.
+2. The text stays in `message`, and the model sees it as it does today.
+3. The run is tainted while that turn is in the history the model sees, as for `pasted_text`.
+
+The cost is more approval prompts: pasting one word is enough. This needs the owner's approval
+before it is built.
+
 ## Alternatives
 
 - **Taint every user message.** No new field, but every read MCP call would need approval, and
