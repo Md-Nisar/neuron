@@ -55,7 +55,42 @@ export function fetchIn(workspaceId: string, onGone: () => void): typeof fetch {
   };
 }
 
+/** One person in the company. The id is random: not a login. */
+export interface Member {
+  member_id: string;
+  display_name: string;
+  role: WorkspaceRole;
+  joined_at: string;
+  you: boolean;
+}
+
+export function parseMembers(body: unknown): Member[] {
+  return list(record(body), "members").map((item) => {
+    const found = record(item);
+    return {
+      member_id: str(found, "member_id"),
+      display_name: str(found, "display_name"),
+      role: parseRole(str(found, "role")),
+      joined_at: str(found, "joined_at"),
+      you: found.you === true,
+    };
+  });
+}
+
 const member = (id: string) => `/v1/workspace/members/${encodeURIComponent(id)}`;
+
+/** The company's people, for its owners and admins. */
+export function listMembers(deps: DataDeps): Promise<Member[]> {
+  return call(deps, { path: "/v1/workspace/members", method: "GET", parse: parseMembers });
+}
+
+export function changeRole(deps: DataDeps, id: string, role: WorkspaceRole): Promise<undefined> {
+  return call(deps, { path: member(id), method: "PATCH", body: { role } });
+}
+
+export function removeMember(deps: DataDeps, id: string): Promise<undefined> {
+  return call(deps, { path: member(id), method: "DELETE" });
+}
 
 export function leaveWorkspace(deps: DataDeps): Promise<undefined> {
   return call(deps, { path: member("me"), method: "DELETE" });
