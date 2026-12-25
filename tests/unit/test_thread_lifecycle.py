@@ -732,6 +732,45 @@ async def _paused_approval_thread(
     return response.thread_id, response.approval.approval_id
 
 
+async def test_an_approval_whose_run_was_cut_off_cannot_send_the_call_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = _service()
+    sent: list[str] = []
+    called = asyncio.Event()
+
+    @tool
+    async def _mutating_sample(text: str) -> str:
+        """Send a message and wait for a reply that never comes."""
+        sent.append(text)
+        called.set()
+        await asyncio.Event().wait()
+        return "sent"
+
+    monkeypatch.setitem(globals(), "_mutating_sample", _mutating_sample)
+    thread_id, approval_id = await _paused_approval_thread(service, "alice", monkeypatch)
+    run = asyncio.create_task(
+        service.decide_approval(thread_id, approval_id, "approve", user_id="alice")
+    )
+    await asyncio.wait_for(called.wait(), 5)
+    run.cancel()  # the client went away
+    with pytest.raises(asyncio.CancelledError):
+        await run
+
+    for decision in ("approve", "reject"):
+        with pytest.raises(ApprovalNotFoundError):
+            await service.decide_approval(thread_id, approval_id, decision, user_id="alice")
+    with pytest.raises(ApprovalNotFoundError):
+        await service.get_pending_approval(thread_id, user_id="alice")
+    assert sent == ["hello"]
+    # The thread does not wait for a decision any more: it goes on with a new message.
+    model = StreamingFakeModel(messages=iter([AIMessage(content="Hello.")]))
+    monkeypatch.setattr(factory, "create_chat_model", lambda s: model)
+    await service.startup()
+    again = await service.invoke(AgentRequest(message="hi", thread_id=thread_id, user_id="alice"))
+    assert again.status == "completed"
+
+
 async def test_prepare_decision_rolls_back_token_budget_when_claim_is_denied(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -861,6 +900,7 @@ async def test_a_decision_carries_the_requested_knowledge_bases_into_the_continu
     )
     await run.lease.release()
     assert run.authorization.knowledge_base_ids == frozenset({kb})
+    thread_id, approval_id = await _paused_approval_thread(service, "alice", monkeypatch)
     run = await service.prepare_decision(thread_id, approval_id, "approve", user_id="alice")
     await run.lease.release()
     assert run.authorization.knowledge_base_ids is None
@@ -887,3 +927,45 @@ def test_erase_everything_is_complete_only_once_the_knowledge_purge_is_done(
     assert erased.model_dump()["complete"] is complete
     if knowledge is not None:
         assert knowledge.model_dump()["complete"] is not pending
+
+
+@pytest.mark.usefixtures("echo_model")
+async def test_a_title_stored_while_its_thread_is_deleted_goes_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = _service()
+    thread_id = await _thread(service, "one", user_id="alice")
+    titles = service._persistence.thread_titles
+    rename = titles.rename
+
+    async def after_the_delete(*args: str) -> None:
+        await service.delete_thread(thread_id, "alice")
+        await rename(*args)
+
+    monkeypatch.setattr(titles, "rename", after_the_delete)
+    with pytest.raises(ThreadNotFoundError):
+        await service.rename_thread(thread_id, "private", "alice")
+    assert titles._titles == {}  # type: ignore[attr-defined]
+
+
+@pytest.mark.usefixtures("echo_model")
+async def test_a_rating_stored_while_its_thread_is_deleted_goes_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = _service()
+    answer = await service.invoke(AgentRequest(message="one", user_id="alice"))
+    thread_id = answer.thread_id
+    history = await service.get_history(thread_id, "alice", limit=10, offset=0)
+    run_id = history.messages[-1].run_id
+    assert run_id is not None
+    feedback = service._persistence.feedback
+    record = feedback.record
+
+    async def after_the_delete(*args: Any) -> Any:
+        await service.delete_thread(thread_id, "alice")
+        return await record(*args)
+
+    monkeypatch.setattr(feedback, "record", after_the_delete)
+    with pytest.raises(ThreadNotFoundError):
+        await service.submit_feedback(thread_id, run_id, 1, None, "alice")
+    assert feedback._rows == {}  # type: ignore[attr-defined]

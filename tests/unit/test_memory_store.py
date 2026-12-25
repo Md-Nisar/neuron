@@ -260,3 +260,11 @@ async def test_purge_expired_counts_accurately_beyond_page_size(
     purged = await memory.purge_expired()
     assert purged == 2
     assert len(await store.asearch(("memories", _ALICE))) == 2
+
+
+async def test_purge_expired_reaches_every_user() -> None:
+    memory, _, clock = _memory(max_items=10, ttl_days=10)
+    for n in range(101):  # the store lists 100 at a time
+        await memory.remember(f"owner-{n}", "a note")
+    clock.now += timedelta(days=11)
+    assert await memory.purge_expired() == 101

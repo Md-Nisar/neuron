@@ -333,17 +333,18 @@ async def test_usage_is_charged_on_success_failure_timeout_cancellation_and_disc
         agent.usage, agent.mode = 5, "hang"
         with pytest.raises(RunTimeoutError):
             await service.invoke(AgentRequest(message="timeout"))
-        await _settled(database, 23)  # the partial usage, not the reservation
+        # What the interrupted call used is unknown: the whole reservation, 100 + the estimate 3.
+        await _settled(database, 18 + 103)
 
         agent.usage, agent.mode = 3, "hang"
         agent.started.clear()
         cancelled = asyncio.create_task(service.invoke(AgentRequest(message="cancelled")))
         await agent.started.wait()
-        assert await total(database) > 23  # the reservation is held while the run is live
+        assert await total(database) > 121  # the reservation is held while the run is live
         cancelled.cancel()
         with pytest.raises(asyncio.CancelledError):
             await cancelled
-        await _settled(database, 26)
+        await _settled(database, 121 + 103)
 
         agent.usage, agent.mode = 2, "hang"
         agent.started.clear()
@@ -356,7 +357,16 @@ async def test_usage_is_charged_on_success_failure_timeout_cancellation_and_disc
         with pytest.raises(asyncio.CancelledError):
             await pending
         await stream.aclose()
-        await _settled(database, 28)
+        await _settled(database, 224 + 102)
+
+        agent.usage, agent.mode = 500, "hang"  # past the reservation: what it reported
+        agent.started.clear()
+        cancelled = asyncio.create_task(service.invoke(AgentRequest(message="long")))
+        await agent.started.wait()
+        cancelled.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await cancelled
+        await _settled(database, 326 + 500)
 
 
 async def test_a_run_without_usage_keeps_its_whole_reservation(

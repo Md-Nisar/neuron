@@ -107,7 +107,9 @@ embeddings, no background jobs. Anything beyond it needs a new requirement and A
    - `POST /v1/threads/{thread_id}/approvals/{approval_id}` with `decision` `approve` or
      `reject` is a new run with its own lease, rate limit, budget and timeout, scope
      `agent:approve`. A missing, foreign or already-decided approval is the same `404`;
-     the decision is single-use and bound to the pending call.
+     the decision is single-use and bound to the pending call. It is stored with the thread's
+     checkpoint before anything runs, so an approved run that is cut off cannot be approved
+     again; the thread then goes on with a new message (#999).
    - A new message on a thread with a pending approval is refused (`409
      approval_pending`). There is no separate expiry store: the pending state lives in the
      thread and is removed by thread retention.

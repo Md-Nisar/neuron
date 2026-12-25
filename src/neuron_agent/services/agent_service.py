@@ -24,6 +24,7 @@ from langchain_core.messages import (
     HumanMessage,
     ToolMessage,
 )
+from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command, Interrupt, StateSnapshot
 from opentelemetry import trace
 from opentelemetry.trace import Span
@@ -110,6 +111,9 @@ from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 _THREAD_NOT_FOUND = "thread not found"
 
 _APPROVAL_NOT_FOUND = "approval not found"
+# A decided approval, stored with the checkpoint it paused on (deleted with the thread). LangGraph
+# ignores a write whose task it does not know.
+_DECIDED = "neuron_decided"
 
 _SHUTTING_DOWN = "server is shutting down"
 
@@ -384,7 +388,7 @@ class AgentService:
                     # Read again now that the thread is held: a delete or an erase may have
                     # removed it between the ownership check and the claim.
                     snapshot = await self._owned_snapshot(thread_id, owner_key)
-                    if self._can_pause() and any(task.interrupts for task in snapshot.tasks):
+                    if self._can_pause() and await self._undecided(snapshot):
                         raise ApprovalPendingError("the thread waits for a decision on a tool call")
             except BaseException:
                 await lease.release()
@@ -521,7 +525,7 @@ class AgentService:
                 snapshot = await self._owned_snapshot(thread_id, owner_key)
             except ThreadNotFoundError:
                 raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND) from None
-        interrupts = [i for task in snapshot.tasks for i in task.interrupts]
+            interrupts = await self._undecided(snapshot)
         if not interrupts:
             raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND)
         approval = _approval_request(interrupts[0])
@@ -644,7 +648,13 @@ class AgentService:
             raise
         try:
             # Again, now that no other decision can run: a decision is single-use.
-            pending = await self._matching_interrupt(thread_id, owner_key, approval_id)
+            pending, config = await self._matching_interrupt(thread_id, owner_key, approval_id)
+            # Stored before anything runs. A run that is cut off keeps its interrupt, so without
+            # this the same approval could send the tool call a second time.
+            checkpointer = self._persistence.checkpointer
+            assert checkpointer is not None  # nosec B101 - the approval was read from it
+            with self._persistence_errors():
+                await checkpointer.aput_writes(config, [(_DECIDED, decision)], approval_id)
         except BaseException:
             await lease.release()
             raise
@@ -678,19 +688,29 @@ class AgentService:
 
     async def _matching_interrupt(
         self, thread_id: str, owner_key: str | None, approval_id: str
-    ) -> Interrupt:
-        """The thread's pending interrupt with this ID, for its owner only."""
+    ) -> tuple[Interrupt, RunnableConfig]:
+        """The thread's undecided interrupt with this ID and its checkpoint, for its owner only."""
         with self._persistence_errors():
             try:
                 snapshot = await self._owned_snapshot(thread_id, owner_key)
             except ThreadNotFoundError:
                 raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND) from None
-        for task in snapshot.tasks:
-            for interrupt in task.interrupts:
+            for interrupt in await self._undecided(snapshot):
                 if interrupt.id == approval_id:
-                    return interrupt
+                    return interrupt, snapshot.config
         logger.info("approval_not_found")
         raise ApprovalNotFoundError(_APPROVAL_NOT_FOUND)
+
+    async def _undecided(self, snapshot: StateSnapshot) -> list[Interrupt]:
+        """The tool calls a thread waits on, without any that was decided already."""
+        interrupts = [i for task in snapshot.tasks for i in task.interrupts]
+        checkpointer = self._persistence.checkpointer
+        if not interrupts or checkpointer is None:
+            return interrupts
+        item = await checkpointer.aget_tuple(snapshot.config)
+        writes = (item.pending_writes if item else None) or []
+        decided = {task_id for task_id, channel, _ in writes if channel == _DECIDED}
+        return [i for i in interrupts if i.id not in decided]
 
     def _authorization(
         self,
@@ -732,6 +752,7 @@ class AgentService:
 
     async def _execute(self, run: PreparedRun) -> AgentResponse | ApprovalRequiredResponse:
         """Run a prepared run to its end or to a pause for approval, then settle and release."""
+        cut_off = False
         try:
             try:
                 with self._persistence_errors():
@@ -739,7 +760,11 @@ class AgentService:
                         result = await self.graph.ainvoke(
                             run.graph_input, config=run.config, context=run.authorization
                         )
+            except asyncio.CancelledError:
+                cut_off = True
+                raise
             except TimeoutError as exc:
+                cut_off = True
                 logger.warning("agent_run_timed_out")
                 raise RunTimeoutError("agent run exceeded its time budget") from exc
             # While the thread is still held, as the stream does: an erase that finds the
@@ -748,7 +773,7 @@ class AgentService:
             await self._name_new_thread(run)
         finally:
             try:
-                await self._finish_usage(run)
+                await self._finish_usage(run, cut_off=cut_off)
             finally:
                 await run.lease.release()
         # Checked first: after a pause the state still holds the previous turn's answer.
@@ -820,8 +845,14 @@ class AgentService:
                 await _cancel(producer)
             if stop_waiter is not None:
                 stop_waiter.cancel()
+            # Not done: it is still stopping after the wait in `_cancel`.
+            cut_off = (
+                not producer.done()
+                or producer.cancelled()
+                or (producer.exception() is None and producer.result())
+            )
             try:
-                await self._finish_usage(run)
+                await self._finish_usage(run, cut_off=cut_off)
             finally:
                 try:
                     await run.lease.release()
@@ -830,8 +861,10 @@ class AgentService:
                     stats.record_on(span)
                     span.end()
 
-    async def _produce(self, run: PreparedRun, queue: asyncio.Queue[StreamEvent | None]) -> None:
+    async def _produce(self, run: PreparedRun, queue: asyncio.Queue[StreamEvent | None]) -> bool:
         """Run the graph, translating its stream into events; always ends with `None`.
+
+        Returns whether the run ran out of time.
 
         The run budget is enforced here rather than by the consumer, so it holds even when
         the client stops reading and the generator is parked at a `yield`.
@@ -889,6 +922,7 @@ class AgentService:
         except TimeoutError:
             logger.warning("agent_run_timed_out")
             queue.put_nowait(_error_event(RunTimeoutError("agent run exceeded its time budget")))
+            return True
         except AppError as exc:
             queue.put_nowait(_error_event(exc))
         except Exception as exc:  # noqa: BLE001
@@ -922,6 +956,7 @@ class AgentService:
             # Unbounded queue: its size is bounded by the run's own output
             # (APP_MAX_OUTPUT_TOKENS per model call, APP_MAX_AGENT_ITERATIONS calls).
             queue.put_nowait(None)
+        return False
 
     async def _claim(
         self, thread_id: str, *, streaming: bool, owner_key: str, principal: Principal | None
@@ -1009,11 +1044,16 @@ class AgentService:
             return WorkspaceRunsExceededError("too many concurrent runs in the company")
         return ConcurrentRunsExceededError("too many concurrent runs")
 
-    async def _finish_usage(self, run: PreparedRun) -> None:
+    async def _finish_usage(self, run: PreparedRun, *, cut_off: bool) -> None:
+        """Charge the run. `cut_off`: it was cancelled or ran out of time."""
         usage = run.authorization.usage or TokenUsageAccumulator()
-        # A run that reported no usage may still have spent tokens (cancelled, timed out, or a
-        # provider that omits usage): keep the whole reservation rather than guess low.
-        await self._settle(run.budget_reservation, usage.total_tokens or None)
+        # A run that reported no usage may still have spent tokens (a provider that omits usage):
+        # keep the whole reservation rather than guess low. So may a run that was cut off, whose
+        # last model call never reported: at least the reservation.
+        tokens = usage.total_tokens or None
+        if cut_off and tokens is not None:
+            tokens = max(tokens, run.budget_reservation.tokens)
+        await self._settle(run.budget_reservation, tokens)
         logger.info(
             "model_token_usage",
             request_id=run.request_id,
@@ -1076,11 +1116,12 @@ class AgentService:
         bind_correlation_context(request_id=None, thread_id=thread_id)
         with self._persistence_errors():
             snapshot = await self._owned_snapshot(thread_id, owner_key)
+            awaiting = bool(await self._undecided(snapshot))
         turns, total = _public_thread_page(
             snapshot.values.get("messages", []),
             offset=offset,
             limit=limit,
-            awaiting_decision=any(task.interrupts for task in snapshot.tasks),
+            awaiting_decision=awaiting,
         )
         turns = await self._hide_unreadable_rows(turns, owner_key, principal)
         response = ThreadHistoryResponse(
@@ -1117,6 +1158,7 @@ class AgentService:
             if owner_key is None:  # an anonymous thread is not listed, so it has no title
                 raise ThreadNotFoundError(_THREAD_NOT_FOUND)
             await self._persistence.thread_titles.rename(owner_key, thread_id, title)
+            await self._still_there(thread_id, owner_key)
         audit(
             "thread_renamed",
             outcome="allowed",
@@ -1155,6 +1197,7 @@ class AgentService:
             stored = await self._persistence.feedback.record(
                 owner_key, thread_id, run_id, score, reason
             )
+            await self._still_there(thread_id, owner_key)
         if stored.thread_id != thread_id:
             raise ThreadNotFoundError(_THREAD_NOT_FOUND)
         if stored.created:
@@ -1574,6 +1617,19 @@ class AgentService:
             resource_type="thread",
             resource_id=thread_id,
         )
+
+    async def _still_there(self, thread_id: str, owner_key: str) -> None:
+        """After content was stored beside a thread: if the thread was deleted meanwhile, take
+        the content away again and answer `404`.
+
+        A delete removes the thread first and such content after it, so content stored before
+        this check either finds the thread gone here or is removed by the delete.
+        """
+        try:
+            await self._owned_thread_state(thread_id, owner_key)
+        except ThreadNotFoundError:
+            await self._forget_thread_content([thread_id])
+            raise
 
     async def _owned_thread_state(self, thread_id: str, owner_key: str | None) -> dict[str, Any]:
         """Return the thread's state if it exists and belongs to the effective owner.
