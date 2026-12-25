@@ -177,6 +177,7 @@ async def test_a_link_made_during_its_senders_demotion_is_refused(
             for column in ("token_hash", "role", "sent_by", "workspace_id", "expires_at")
         ),
         "DELETE FROM neuron_workspace_invitations",
+        "INSERT INTO neuron_workspace_invitations (expires_at) VALUES ('infinity')",
     ],
 )
 async def test_the_app_role_cannot_rewrite_a_link(

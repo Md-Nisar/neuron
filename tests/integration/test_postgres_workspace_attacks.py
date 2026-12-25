@@ -77,6 +77,7 @@ def test_every_route_has_an_attack() -> None:
         # And `test_postgres_workspace_invitations.py` these.
         ("GET", "/v1/workspace/invitations"),
         ("POST", "/v1/workspace/invitations"),
+        ("POST", "/v1/workspace/invitations/accept"),
         ("DELETE", "/v1/workspace/invitations/{invitation_id}"),
     }
     assert attacked == declared

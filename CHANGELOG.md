@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Owners and admins of a company can list its members, change their roles and remove them, and any member can leave: `GET /v1/workspace/members`, `PATCH` and `DELETE /v1/workspace/members/{member_id}`, and `DELETE /v1/workspace/members/me`, with the new scopes `workspaces:read` and `workspaces:manage` (ADR 0023, #914). Company workspaces stay off by default. Migration 44 gives each member a random public ID. `make prune-threads` deletes what a removed member kept private after 30 days.
+Owners and admins of a company can list its members, change their roles and remove them, and any member can leave: `GET /v1/workspace/members`, `PATCH` and `DELETE /v1/workspace/members/{member_id}`, and `DELETE /v1/workspace/members/me`, with the new scopes `workspaces:read` and `workspaces:manage` (ADR 0023, #914). Company workspaces stay off by default. They can also invite people with a link that works once, for 24 hours (`/v1/workspace/invitations`, #915); only the hash of its token is stored. Migration 44 gives each member a random public ID. `make prune-threads` deletes what a removed member kept private after 30 days.
 
 Operators can create a company workspace: `python -m neuron_agent.persistence.cli workspace create` names it and its first owner (ADR 0023, #913). It needs `APP_WORKSPACES_ENABLED`, which stays off until the feature is released. Migration 43 stops the last owner of a company from leaving, being demoted or being deleted.
 
