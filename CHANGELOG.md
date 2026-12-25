@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-A company has its own token budget beside each member's (`APP_WORKSPACE_TOKEN_BUDGET`, #920), so one company cannot use up what the others need. A refusal is `429 workspace_quota_exceeded`.
+A company has its own token budget and cap on runs in flight, beside each member's (`APP_WORKSPACE_TOKEN_BUDGET`, `APP_WORKSPACE_MAX_CONCURRENT_RUNS`; #920), so one company cannot use up what the others need. Refusals are `429 workspace_quota_exceeded` and `429 workspace_too_many_concurrent_runs`.
 
 The web app has a workspace switcher for people who are in a company, and `GET /v1/me/workspaces` lists the companies you are in (#917). Its People page shows your role and lets you leave; owners and admins manage people and invitation links there, and opening a link asks for a name before joining (#918).
 

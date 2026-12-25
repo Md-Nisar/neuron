@@ -22,6 +22,7 @@ from tests.conftest import (
 
 from neuron_agent.api import main as api_main
 from neuron_agent.models import factory
+from neuron_agent.security.run_guard import RunClaimDenied
 from neuron_agent.security.usage_budget import BudgetDecision
 from neuron_agent.tools.registry import ToolRegistry, ToolSpec, builtin_registry
 
@@ -356,12 +357,22 @@ def test_an_approval_can_be_decided_only_in_its_own_workspace(
     assert _ran == ["buy milk"]
 
 
-def test_a_decision_counts_against_the_companys_budget(
+@pytest.mark.parametrize(
+    ("part", "method", "code"),
+    [
+        ("_workspace_budget", "reserve", "workspace_quota_exceeded"),
+        ("_workspace_runs", "claim", "workspace_too_many_concurrent_runs"),
+    ],
+)
+def test_a_decision_counts_against_the_companys_limits(
     api: Callable[..., JwtApi],
     make_token: Callable[..., str],
     monkeypatch: pytest.MonkeyPatch,
+    part: str,
+    method: str,
+    code: str,
 ) -> None:
-    """ADR 0023, WS-04.01: approving starts a new run, so it cannot pass a company's budget."""
+    """ADR 0023, WS-04.01: approving starts a new run, so it cannot pass a company's limit."""
     app = api(_call(), _final("saved"))
     enable_workspaces(monkeypatch, app.settings)
     headers = {**bearer(make_token("alice", scopes=_OWNER)), "X-Workspace-Id": str(ACME)}
@@ -370,12 +381,14 @@ def test_a_decision_counts_against_the_companys_budget(
     path = f"/v1/threads/{paused['thread_id']}/approvals/{paused['approval']['approval_id']}"
 
     async def full(*_: object, **__: object) -> BudgetDecision:
-        return BudgetDecision(False, 9)
+        if method == "reserve":
+            return BudgetDecision(False, 9)
+        raise RunClaimDenied("concurrent_runs")
 
     with monkeypatch.context() as patch:
-        patch.setattr(app.service._workspace_budget, "reserve", full)
+        patch.setattr(getattr(app.service, part), method, full)
         refused = app.client.post(path, json={"decision": "approve"}, headers=headers)
-    assert (refused.status_code, refused.json()) == (429, {"detail": "workspace_quota_exceeded"})
+    assert (refused.status_code, refused.json()) == (429, {"detail": code})
     assert int(refused.headers["Retry-After"]) >= 1
     assert _ran == []
     # Nothing was used up: the same approval still works.

@@ -78,18 +78,25 @@ def build_token_budget(
     )
 
 
-def build_run_guard(settings: Settings, persistence: Persistence | None = None) -> RunGuard:
-    """Build the run guard; `postgres` shares its leases through the persistence pool."""
+def build_run_guard(
+    settings: Settings, persistence: Persistence | None = None, *, workspace: bool = False
+) -> RunGuard:
+    """Build the run guard of each user, or with `workspace` of each company; `postgres` shares
+    its leases through the persistence pool."""
+    limit = (
+        settings.workspace_max_concurrent_runs
+        if workspace
+        else settings.max_concurrent_runs_per_user
+    )
     if settings.limits_backend == "postgres":
         if persistence is None or persistence.pool is None:
             raise ValueError(_NO_POOL)
         return PostgresRunGuard(
             persistence.pool,
             max_concurrent_streams=settings.max_concurrent_streams,
-            max_concurrent_runs_per_user=settings.max_concurrent_runs_per_user,
+            max_concurrent_runs_per_user=limit,
             run_timeout_seconds=settings.run_timeout_seconds,
         )
     return InMemoryRunGuard(
-        max_concurrent_streams=settings.max_concurrent_streams,
-        max_concurrent_runs_per_user=settings.max_concurrent_runs_per_user,
+        max_concurrent_streams=settings.max_concurrent_streams, max_concurrent_runs_per_user=limit
     )

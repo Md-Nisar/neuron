@@ -48,6 +48,7 @@ from neuron_agent.errors.base import (
     ThreadBusyError,
     ThreadNotFoundError,
     WorkspaceQuotaExceededError,
+    WorkspaceRunsExceededError,
 )
 from neuron_agent.graphs.main_graph import build_graph
 from neuron_agent.knowledge.retrieval import Retriever
@@ -183,6 +184,7 @@ class AgentService:
         self._run_guard = run_guard or build_run_guard(settings, self._persistence)
         # A company's own limits, beside each member's (ADR 0023; WS-04.01).
         self._workspace_budget = build_token_budget(settings, self._persistence, workspace=True)
+        self._workspace_runs = build_run_guard(settings, self._persistence, workspace=True)
         # Data rights only (export, erase); the API's own instance serves the knowledge routes.
         self._knowledge = KnowledgeBases(settings, lambda: self._persistence.pool)
         self._graph: Any | None = None
@@ -357,7 +359,9 @@ class AgentService:
                 thread_id = await self._resolve_thread(request.thread_id, owner_key)
             bind_correlation_context(request_id=None, thread_id=thread_id)
             lease = self._count_in_flight(
-                await self._claim(thread_id, streaming=streaming, owner_key=budget_key),
+                await self._claim(
+                    thread_id, streaming=streaming, owner_key=budget_key, principal=principal
+                ),
                 reservation,
             )
         except BaseException:
@@ -620,7 +624,9 @@ class AgentService:
         )
         try:
             lease = self._count_in_flight(
-                await self._claim(thread_id, streaming=streaming, owner_key=budget_key),
+                await self._claim(
+                    thread_id, streaming=streaming, owner_key=budget_key, principal=principal
+                ),
                 reservation,
             )
         except BaseException:
@@ -907,10 +913,13 @@ class AgentService:
             # (APP_MAX_OUTPUT_TOKENS per model call, APP_MAX_AGENT_ITERATIONS calls).
             queue.put_nowait(None)
 
-    async def _claim(self, thread_id: str, *, streaming: bool, owner_key: str) -> RunLease:
-        """Claim the thread (reject-on-busy) and, for streams, a concurrency slot."""
+    async def _claim(
+        self, thread_id: str, *, streaming: bool, owner_key: str, principal: Principal | None
+    ) -> RunLease:
+        """Claim the thread (reject-on-busy), a run of the owner's and, in a company, one of the
+        company's; for streams, also a concurrency slot."""
         try:
-            return await self._run_guard.claim(
+            lease = await self._run_guard.claim(
                 thread_id=thread_id,
                 owner_key=owner_key,
                 streaming=streaming,
@@ -918,6 +927,27 @@ class AgentService:
             )
         except RunClaimDenied as denied:
             raise self._denial(denied.reason, owner_key) from None
+        company = _company_key(principal)
+        if company is None:
+            return lease
+        try:
+            shared = await self._workspace_runs.claim(
+                thread_id=thread_id, owner_key=company, streaming=False, guard_thread=False
+            )
+        except RunClaimDenied:
+            await lease.release()
+            raise self._denial("workspace_concurrent_runs", owner_key) from None
+        except BaseException:
+            await lease.release()
+            raise
+
+        async def release() -> None:
+            try:
+                await lease.release()
+            finally:
+                await shared.release()
+
+        return RunLease(release)
 
     def _count_in_flight(self, lease: RunLease, reservation: BudgetReservation) -> RunLease:
         """Count the run until its lease is released, for the `service_draining` log.
@@ -936,7 +966,9 @@ class AgentService:
 
         return RunLease(release)
 
-    def _denial(self, reason: RunDenialReason, owner_key: str) -> AppError:
+    def _denial(
+        self, reason: RunDenialReason | Literal["workspace_concurrent_runs"], owner_key: str
+    ) -> AppError:
         """Record a refused claim and return the error to raise for it."""
         if reason == "thread_busy":
             logger.info("agent_thread_busy")
@@ -949,7 +981,7 @@ class AgentService:
         else:
             logger.warning(
                 "user_limit_exceeded",
-                limit_type="concurrent_runs",
+                limit_type=reason,
                 owner_key_prefix=owner_key[:12],
             )
         audit(
@@ -963,6 +995,8 @@ class AgentService:
         )
         if reason == "concurrent_streams":
             return CapacityError("too many concurrent streams")
+        if reason == "workspace_concurrent_runs":
+            return WorkspaceRunsExceededError("too many concurrent runs in the company")
         return ConcurrentRunsExceededError("too many concurrent runs")
 
     async def _finish_usage(self, run: PreparedRun) -> None:

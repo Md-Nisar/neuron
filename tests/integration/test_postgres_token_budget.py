@@ -31,6 +31,7 @@ from neuron_agent.errors.base import (
     QuotaExceededError,
     RunTimeoutError,
     WorkspaceQuotaExceededError,
+    WorkspaceRunsExceededError,
 )
 from neuron_agent.graphs import main_graph
 from neuron_agent.observability import metrics, semconv
@@ -473,12 +474,12 @@ async def test_one_budget_spans_replicas_and_a_denied_run_calls_no_model(
             assert agent.calls == calls
 
 
-async def test_a_companys_budget_spans_replicas_and_members(
+async def test_a_companys_limits_span_replicas_and_members(
     database: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ADR 0023, WS-04.01: beside each member's own, in the same ledger."""
+    """ADR 0023, WS-04.01: beside each member's own, in the same ledger and lease table."""
     agent = UsageAgent()
-    limits = {"workspace_token_budget": 850}
+    limits = {"workspace_token_budget": 850, "workspace_max_concurrent_runs": 1}
     company = f"workspace:{ACME}"
 
     def member(name: str) -> Principal:
@@ -492,7 +493,10 @@ async def test_a_companys_budget_spans_replicas_and_members(
                 AgentRequest(message="x"), streaming=True, principal=member("alice")
             )
             assert await total(database, company) == 101
+            with pytest.raises(WorkspaceRunsExceededError):
+                await two.invoke(AgentRequest(message="x"), principal=member("bob"))
             await run.lease.release()
+            assert await rows(database, "SELECT 1 FROM neuron_run_leases") == []
             await _settled(database, 0)
 
             agent.usage = 800
