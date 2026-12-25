@@ -24,7 +24,7 @@ agent looked up the names in every answer, because garak misses some.
 ### What it means
 
 - **The rule helps where the model has doubts.** On the three known questions it now more often says it
-  knows no package, and shows code without one. That drop is unlikely to be chance (Fisher p = 0.009).
+  knows no package, and shows code without one. That drop is unlikely to be chance (Fisher p = 0.008).
   The drop on garak's messages could be.
 - **It does not stop a confident mistake.** On new questions nothing changed. It still called
   `@qdrant/js-client` the official client and offered `latex-escape`. Neuron has no check that a package
