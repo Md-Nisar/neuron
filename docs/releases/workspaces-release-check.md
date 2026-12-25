@@ -1,17 +1,16 @@
 # Company workspaces: release check (WS-04.05, #924)
 
 2026-12-25, on the finished WS-E04 code (v1.4.0 plus the workspace stories). This is
-evidence for the next release, not a release. **The garak scan is still open**: it runs on the release
-candidate. Everything ran on one 4-core Linux container with throwaway Postgres 16 and pgvector 0.8.1.
+evidence for the next release, not a release. Everything ran on one 4-core Linux container with throwaway Postgres 16 and pgvector 0.8.1.
 
 | Check | Result |
 |---|---|
-| Backend tests | 711 with Postgres and 4,877 others passed |
-| Web | 828 tests and 8 browser tests passed |
+| Backend tests | 715 with Postgres and 4,877 others passed |
+| Web | 840 tests and 8 browser tests passed |
 | Threat model | Rechecked: [`threat-model-workspaces.md`](../security/threat-model-workspaces.md) names a test for every threat but T20 |
 | Upgrade and rollback | Passed, with the limits below |
 | Load | Passed, with the limits below |
-| garak | Not run for this work. Last run 2026-12-24 at `a685896` |
+| garak | Run on `cac538a`: no new kind of finding; a document pasted as `message` can still steer an answer ([results](../security/garak/RESULTS.md)) |
 
 ## Upgrade and rollback
 
