@@ -58,20 +58,23 @@ def build_ip_pre_limiter(settings: Settings) -> RateLimiter | None:
     )
 
 
-def build_token_budget(settings: Settings, persistence: Persistence | None = None) -> TokenBudget:
-    """Build the token budget; `postgres` shares its ledger through the persistence pool."""
+def build_token_budget(
+    settings: Settings, persistence: Persistence | None = None, *, workspace: bool = False
+) -> TokenBudget:
+    """Build the token budget of each user, or with `workspace` of each company; `postgres`
+    shares its ledger through the persistence pool."""
+    limit = settings.workspace_token_budget if workspace else settings.user_token_budget
     if settings.limits_backend == "postgres":
         if persistence is None or persistence.pool is None:
             raise ValueError(_NO_POOL)
         return PostgresTokenBudget(
             persistence.pool,
-            token_limit=settings.user_token_budget,
+            token_limit=limit,
             window_seconds=settings.user_token_budget_window_seconds,
             max_concurrent_reserves_per_owner=max(2, 2 * settings.max_concurrent_runs_per_user),
         )
     return InMemoryRollingTokenBudget(
-        token_limit=settings.user_token_budget,
-        window_seconds=settings.user_token_budget_window_seconds,
+        token_limit=limit, window_seconds=settings.user_token_budget_window_seconds
     )
 
 

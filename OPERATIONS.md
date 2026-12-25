@@ -351,7 +351,7 @@ are in seconds. Instruments:
 | `neuron.feedback` | counter | `neuron.feedback.score`: `up`, `down`; `neuron.feedback.reason`: a fixed reason or `none` |
 | `neuron.memory.operations` | counter | `neuron.memory.operation`: `remember`, `list`, `forget`, `erase`; `neuron.outcome`: `success`, `error` |
 | `neuron.model.fallbacks` | counter | `neuron.fallback.from`, `neuron.fallback.to`: the configured model ids switched from and to |
-| `neuron.agent.policy.blocks` | counter | `neuron.rule`: `empty_message`, `message_too_long`, `control_characters`, `token_budget`, `concurrent_runs`, `concurrent_streams`, `request_rate`, `insufficient_scope`, `unknown_tool` |
+| `neuron.agent.policy.blocks` | counter | `neuron.rule`: `empty_message`, `message_too_long`, `control_characters`, `token_budget`, `concurrent_runs`, `workspace_token_budget`, `concurrent_streams`, `request_rate`, `insufficient_scope`, `unknown_tool` |
 | `neuron.citations.rejected` | counter, `{citation}` | none. `cite_id`s an answer listed that no knowledge tool returned in its run (made up, or copied from a passage); they are dropped from the answer (log `citations_rejected`) |
 | `neuron.knowledge.search.duration` | histogram | `neuron.knowledge.search.mode` (`hybrid`, `dense`, `fts`), `neuron.outcome` (`success`, `error`), `error.type`. The embedding call and the database queries of one search; a hybrid search whose provider is down still succeeds, on full text (log `knowledge_search_dense_skipped`) |
 | `neuron.knowledge.search.degraded` | counter, `{search}` | `neuron.outcome` (`dense_skipped`: a hybrid search ran on full text only; `rerank_skipped`: the fused order was kept), `error.type` (the stable code, e.g. `embedding_provider_unavailable`, `rerank_timeout`, `rerank_circuit_open`, `processing_locality_forbidden`). Searches that succeeded without a step they were configured for (logs `knowledge_search_dense_skipped`, `knowledge_rerank_skipped`) |
@@ -448,6 +448,10 @@ python -m neuron_agent.persistence.cli workspace create \
 - The database refuses to remove, demote, move or delete a company's last owner
   (`neuron_workspace_last_owner`), also in SQL run by hand. It does not cover `TRUNCATE` or a company
   whose status is `deleting`: before you set one back to `active`, check that it has an owner.
+
+**Limits.** Beside each member's own limits, a company has a token budget (`APP_WORKSPACE_TOKEN_BUDGET`,
+over the same window). The stricter refuses. It is the same for every company, and uses the users'
+ledger under the key `workspace:<id>`. A run in a company therefore costs one more short transaction.
 
 #### Tamper-evident audit log
 
@@ -655,6 +659,7 @@ Suggested alerts:
 | `503 authentication_unavailable` | the IdP's JWKS can't be fetched | IdP outage |
 | `429 quota_exceeded` | the principal's rolling token budget is spent | Quota exhaustion |
 | `429 too_many_concurrent_runs` | the principal already has `APP_MAX_CONCURRENT_RUNS_PER_USER` runs | Quota exhaustion |
+| `429 workspace_quota_exceeded` | the company's members together spent its token budget | Quota exhaustion |
 | `429 rate_limited` | request rate, or failed authentications per IP | Quota exhaustion |
 
 - **401/authentication failure spike:** query `logger="neuron_agent.audit" AND event="auth_failed"`
@@ -680,7 +685,8 @@ Suggested alerts:
   the IdP's JWKS before Neuron.
 - **Quota exhaustion (`429`):** query `event="limit_exceeded"` grouped by `reason` and `actor`.
   `token_budget` is `quota_exceeded`, the per-principal rolling budget; `concurrent_runs` is
-  `too_many_concurrent_runs`; `request_rate` and `authentication_attempts` are
+  `too_many_concurrent_runs`; `workspace_token_budget` is a
+  company's (group by `workspace_id`); `request_rate` and `authentication_attempts` are
   `rate_limited`; `concurrent_streams` is the process-wide stream cap (`503 too_many_streams`).
   One `actor` dominating points at a single client looping or retrying without honouring
   `Retry-After`. Check legitimate

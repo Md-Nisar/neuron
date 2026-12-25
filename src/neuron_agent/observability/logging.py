@@ -118,6 +118,8 @@ def log_startup_configuration(settings: Any) -> None:
         max_concurrent_runs_per_user=settings.max_concurrent_runs_per_user,
         user_token_budget=settings.user_token_budget,
         user_token_budget_window_seconds=settings.user_token_budget_window_seconds,
+        workspaces_enabled=settings.workspaces_enabled,
+        workspace_token_budget=settings.workspace_token_budget,
         request_timeout_seconds=settings.request_timeout_seconds,
         tool_timeout_seconds=settings.tool_timeout_seconds,
         run_timeout_seconds=settings.run_timeout_seconds,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A company has its own token budget beside each member's (`APP_WORKSPACE_TOKEN_BUDGET`, #920), so one company cannot use up what the others need. A refusal is `429 workspace_quota_exceeded`.
+
 The web app has a workspace switcher for people who are in a company, and `GET /v1/me/workspaces` lists the companies you are in (#917). Its People page shows your role and lets you leave; owners and admins manage people and invitation links there, and opening a link asks for a name before joining (#918).
 
 A knowledge base in a company can be shared with everyone there, to read or to add to: `workspace` in `PUT /v1/knowledge/bases/{kb_id}/grants` (#916, migration 46).

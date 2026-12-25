@@ -168,6 +168,9 @@ class Settings(BaseSettings):
     # Company workspaces beside each user's personal one (ADR 0023); needs the Postgres
     # checkpointer, JWT login and a least-privilege database role in every environment.
     workspaces_enabled: bool = False
+    # What one company may use, beside each member's own limits; the stricter one refuses. Tokens
+    # count over APP_USER_TOKEN_BUDGET_WINDOW_SECONDS.
+    workspace_token_budget: int = Field(default=1_000_000, ge=1, le=1_000_000_000)
     tool_timeout_seconds: int = Field(default=20, ge=1, le=60)
     max_agent_iterations: int = Field(default=8, ge=1, le=25)
     provider_max_retries: int = Field(default=2, ge=0, le=5)

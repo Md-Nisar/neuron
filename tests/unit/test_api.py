@@ -401,6 +401,8 @@ def test_startup_logs_the_effective_limits_once_without_secrets(
         "max_concurrent_runs_per_user": 4,
         "user_token_budget": 12_345,
         "user_token_budget_window_seconds": 3600,
+        "workspaces_enabled": False,
+        "workspace_token_budget": 1_000_000,
         "request_timeout_seconds": 33,
         "tool_timeout_seconds": 9,
         "run_timeout_seconds": 77,

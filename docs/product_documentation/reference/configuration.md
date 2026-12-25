@@ -77,7 +77,8 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_MAX_CONCURRENT_STREAMS` | integer ($\ge 1$) | `100` | Per-process concurrent SSE stream cap before returning `503 too_many_streams`. |
 | `APP_MAX_CONCURRENT_RUNS_PER_USER` | integer ($\ge 1$) | `2` | Maximum concurrent active runs per owner before returning `429 too_many_concurrent_runs`. |
 | `APP_USER_TOKEN_BUDGET` | integer ($\ge 1$) | `100000` | Rolling provider token allowance per user within budget window. |
-| `APP_USER_TOKEN_BUDGET_WINDOW_SECONDS`| integer ($\ge 1$) | `3600` | Duration of user token budget window (default 1 hour). |
+| `APP_USER_TOKEN_BUDGET_WINDOW_SECONDS`| integer ($\ge 1$) | `3600` | Duration of the token budget windows, a user's and a company's (default 1 hour). |
+| `APP_WORKSPACE_TOKEN_BUDGET` | integer ($\ge 1$) | `1000000` | Rolling token allowance of each company (ADR 0023), beside each member's own; the stricter refuses. |
 
 ---
 
