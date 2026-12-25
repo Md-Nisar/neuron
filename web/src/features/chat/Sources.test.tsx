@@ -108,6 +108,18 @@ describe("sources under an answer", () => {
     expect(await chips()).toEqual(live);
   });
 
+  it("keeps the headings of the page in order while a source is open", async () => {
+    const { ask, view } = setup(FIELDS);
+    await ask();
+    const list = await screen.findByRole("list", { name: "Sources" });
+    await userEvent.click(within(list).getAllByRole("button")[0] as HTMLElement);
+    expect(
+      await screen.findByRole("heading", { name: /^1\. Leave policy/, level: 2 }),
+    ).toBeVisible();
+    const main = view.container.querySelector("main") as HTMLElement;
+    expect(await accessibilityViolations(main)).toEqual([]);
+  });
+
   it("says when an answer that searched knowledge is not grounded", async () => {
     const { ask, view } = setup({ citations: [], grounded: false });
     await ask();

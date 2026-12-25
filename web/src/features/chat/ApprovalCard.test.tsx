@@ -47,6 +47,7 @@ describe("ApprovalCard", () => {
     const { onDecide } = view(approval());
 
     expect(screen.getByRole("region", { name: "Approval required" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Approval needed", level: 2 })).toBeInTheDocument();
     expect(screen.getByText("remember")).toBeInTheDocument();
     expect(screen.getByText(/"text": "likes tea"/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));

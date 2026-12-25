@@ -82,14 +82,14 @@ export function SourceSheet({
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3
+          <h2
             id={`${id}-heading`}
             ref={heading}
             tabIndex={-1}
             className="truncate text-sm font-semibold outline-none"
           >
             {number}. {citationTitle(citation)}
-          </h3>
+          </h2>
           {(pages !== "" || headings.length > 0) && (
             <p className="truncate text-xs text-muted-foreground">
               {[pages, ...headings.map(displaySafe)].filter((part) => part !== "").join(" · ")}
