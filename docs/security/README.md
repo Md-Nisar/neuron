@@ -6,7 +6,7 @@ what was found. The controls themselves are in [`SECURITY.md`](../../SECURITY.md
 | Here | What it is |
 |---|---|
 | [`threat-model.md`](threat-model.md) | Each OWASP LLM and agentic risk, mapped to a control, a test or a known gap |
-| [`threat-model-workspaces.md`](threat-model-workspaces.md) | Attacks across workspaces, for ADR 0023. A design: nothing is built |
+| [`threat-model-workspaces.md`](threat-model-workspaces.md) | Attacks across workspaces, for ADR 0023, each with the test of its control |
 | [`garak/`](garak/README.md) | Attacks a running Neuron with known prompt attacks. [Results](garak/RESULTS.md) |
 | [`security-review-2026-10-30.md`](security-review-2026-10-30.md) | A manual review. Later ones: [`audit/security/`](../../audit/security/), [`qa/security_report.md`](../../qa/security_report.md) |
 
