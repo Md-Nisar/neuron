@@ -42,19 +42,21 @@ it("drops the links of a person who is removed, and keeps a new link on screen",
   const user = userEvent.setup();
   const tab = (name: string) => user.click(screen.getByRole("tab", { name }));
   await tab("Invitations");
-  expect(await screen.findByText("Member link from Adam")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("button", { name: /^Cancel the Member link from Adam/ }),
+  ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Create link" }));
-  await screen.findByText("Member link from Olga");
+  await screen.findByRole("button", { name: /^Cancel the Member link from Olga/ });
   await tab("People");
   expect(screen.queryByRole("textbox", { name: "Invitation link" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "Remove Adam" }));
   await user.click(screen.getByRole("button", { name: "Confirm removing Adam" }));
   await waitFor(() => {
-    expect(screen.queryByText("Adam")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Adam/ })).toBeNull();
   });
   await tab("Invitations");
   await waitFor(() => {
-    expect(screen.queryByText("Member link from Adam")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel the Member link from Adam/ })).toBeNull();
   });
   expect(screen.getByRole("textbox", { name: "Invitation link" })).toBeInTheDocument();
 });
@@ -101,12 +103,14 @@ it("shows a plain member only the way out, and asks for no list", async () => {
 
 it("reads the list again when the person comes back to the page", async () => {
   let people: unknown[] = [];
-  show("admin", (path) =>
+  const { fetch } = show("admin", (path) =>
     path.endsWith("/members")
       ? jsonResponse(200, { members: people })
       : jsonResponse(200, { invitations: [] }),
   );
-  await screen.findByRole("list", { name: "People in this company" });
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalled();
+  });
   people = [mia];
   window.dispatchEvent(new Event("focus"));
   expect(await screen.findByText("Mia")).toBeInTheDocument();

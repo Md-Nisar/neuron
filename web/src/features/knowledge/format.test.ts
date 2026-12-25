@@ -6,8 +6,8 @@ describe("knowledge formatting", () => {
   it("says sizes in B, KB, MB and GB", () => {
     expect(formatSize(512)).toBe("512 B");
     expect(formatSize(2048)).toBe("2 KB");
-    expect(formatSize(5 * 1024 * 1024)).toBe("5.0 MB");
-    expect(formatSize(10 * 1024 ** 3)).toBe("10.0 GB");
+    expect(formatSize(5e6)).toBe("5.0 MB");
+    expect(formatSize(10_000_000_000)).toBe("10.0 GB");
   });
 
   it("says Today and Yesterday, a date otherwise, and nothing for an unreadable time", () => {

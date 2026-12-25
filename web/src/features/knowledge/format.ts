@@ -1,11 +1,11 @@
 import type { KnowledgeDocument } from "./parse";
 
-/** A byte count as people read it: B, KB, MB or GB. */
+/** A byte count as people read it: B, KB, MB or GB, in thousands, as the limits are set. */
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  if (bytes < 1024 ** 3) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes < 1e3) return `${String(bytes)} B`;
+  if (bytes < 1e6) return `${(bytes / 1e3).toFixed(0)} KB`;
+  if (bytes < 1e9) return `${(bytes / 1e6).toFixed(1)} MB`;
+  return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
 const DAY = 86_400_000;
@@ -24,10 +24,11 @@ export function formatDate(iso: string, now: Date = new Date()): string {
   return when.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** The full local date and time, for a tooltip or `<time title>`. */
+/** The local date and time, to the minute. */
 export function formatDateTime(iso: string): string {
   const when = new Date(iso);
-  return Number.isNaN(when.getTime()) ? "" : when.toLocaleString();
+  if (Number.isNaN(when.getTime())) return "";
+  return when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 const KINDS: [RegExp, string][] = [
