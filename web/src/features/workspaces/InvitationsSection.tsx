@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Table, TableCell, TableHead } from "@/components/ui/table";
 import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 import { SELECT } from "@/features/knowledge/BaseDialogs";
@@ -12,6 +13,7 @@ import { formatDateTime } from "@/features/knowledge/format";
 import { invite, joinLink, listInvitations, revokeInvitation, type InvitedRole } from "./api";
 import { LoadError } from "./LoadError";
 import { ROLE_TEXT } from "./messages";
+import { usePages } from "./Pager";
 import { useServerList } from "./useServerList";
 
 /**
@@ -23,6 +25,7 @@ export function InvitationsSection({
   version,
 }: Readonly<{ deps: DataDeps; version?: number }>) {
   const { items: open, error, change } = useServerList(() => listInvitations(deps), version);
+  const { shown, pager } = usePages(open ?? [], "Pages of links");
   const [role, setRole] = useState<InvitedRole>("member");
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -123,34 +126,58 @@ export function InvitationsSection({
           </div>
         )}
         {open?.length === 0 && <p className="text-sm text-muted-foreground">No open links.</p>}
-        <ul aria-label="Links not used yet" className="divide-y rounded-lg border empty:hidden">
-          {open?.map((one) => {
-            const what = `${ROLE_TEXT[one.role].label} link from ${displaySafe(one.invited_by)}`;
-            const until = formatDateTime(one.expires_at);
-            return (
-              <li key={one.invitation_id} className="flex items-center gap-2 px-4 py-2.5 text-sm">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{what}</span>
-                  <span className="text-xs text-muted-foreground">Works until {until}</span>
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  aria-label={`Cancel the ${what}, until ${until}`}
-                  onClick={() => {
-                    // The row is about to go.
-                    heading.current?.focus();
-                    setLink((shown) => (shown?.id === one.invitation_id ? null : shown));
-                    void change(() => revokeInvitation(deps, one.invitation_id));
-                  }}
-                >
-                  Cancel
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+        {shown.length > 0 && (
+          <Table aria-label="Links not used yet">
+            <thead className="border-b bg-muted/40">
+              <tr>
+                <TableHead className="whitespace-nowrap">Joins as</TableHead>
+                <TableHead>Made by</TableHead>
+                <TableHead className="hidden sm:table-cell">Works until</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {shown.map((one) => {
+                const label = ROLE_TEXT[one.role].label;
+                const by = displaySafe(one.invited_by);
+                const until = formatDateTime(one.expires_at);
+                return (
+                  <tr key={one.invitation_id}>
+                    <TableCell className="whitespace-nowrap">{label}</TableCell>
+                    <TableCell className="w-full [overflow-wrap:anywhere]">
+                      {by}
+                      <span className="block text-xs text-muted-foreground sm:hidden">
+                        Until {until}
+                      </span>
+                    </TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
+                      {until}
+                    </TableCell>
+                    <TableCell className="pl-0 text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={`Cancel the ${label} link from ${by}, until ${until}`}
+                        onClick={() => {
+                          // The row is about to go.
+                          heading.current?.focus();
+                          setLink((made) => (made?.id === one.invitation_id ? null : made));
+                          void change(() => revokeInvitation(deps, one.invitation_id));
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </TableCell>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
+        {pager}
       </CardContent>
     </Card>
   );

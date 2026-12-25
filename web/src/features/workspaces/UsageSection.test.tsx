@@ -11,7 +11,7 @@ const USAGE = {
   token_window_seconds: 3600,
   runs: { used: 2, limit: 20 },
   documents: { used: 7, limit: 10000 },
-  bytes: { used: 5 * 1024 ** 2, limit: 10 * 1024 ** 3 },
+  bytes: { used: 5e6, limit: 10_000_000_000 },
 };
 
 function setup(answer: Response) {

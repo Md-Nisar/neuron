@@ -55,7 +55,15 @@ describe("inviting people", () => {
     expect(url.origin).toBe(window.location.origin);
     expect(url.pathname + url.search).toBe("/");
     expect(sent).toEqual([["POST", "/v1/workspace/invitations", { role: "admin" }]]);
-    expect(await screen.findByText(/^Admin link from Olga/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /^Cancel the Admin link from Olga/ }),
+    ).toBeVisible();
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Joins as",
+      "Made by",
+      "Works until",
+      "Actions",
+    ]);
     expect(view.container.textContent).not.toContain("\u202E");
     expect(await accessibilityViolations(view.container)).toEqual([]);
 
@@ -68,12 +76,12 @@ describe("inviting people", () => {
     const { user, sent } = setup([invitation("one", "member")]);
     await user.click(screen.getByRole("button", { name: "Create link" }));
     await screen.findByRole("textbox", { name: "Invitation link" });
-    const list = screen.getByRole("list", { name: "Links not used yet" });
+    const list = screen.getByRole("table", { name: "Links not used yet" });
     const [first] = within(list).getAllByRole("button", { name: /^Cancel the Member link/ });
     if (first === undefined) throw new Error("no link listed");
     await user.click(first);
     await waitFor(() => {
-      expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+      expect(within(list).getAllByRole("row")).toHaveLength(2);
     });
     expect(sent.at(-1)).toEqual(["DELETE", "/v1/workspace/invitations/one", null]);
     expect(screen.getByRole("textbox", { name: "Invitation link" })).toBeInTheDocument();
