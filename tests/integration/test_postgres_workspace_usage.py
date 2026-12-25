@@ -54,7 +54,8 @@ async def test_owners_and_admins_see_only_their_own_companys_totals(
         used = await api_main.service.workspace_usage(ACME)
     assert used == (42, 2)
 
-    async def totals(_: object) -> tuple[int, int]:
+    async def totals(workspace_id: uuid.UUID) -> tuple[int, int]:
+        assert workspace_id == ACME
         return used
 
     monkeypatch.setattr(api_main.service, "workspace_usage", totals)

@@ -8,6 +8,7 @@ the token budget (#147, #148): start two `AppProcess`es on one `database`, and d
 
 from __future__ import annotations
 
+import asyncio
 import os
 import signal
 import socket
@@ -18,6 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 HERE = Path(__file__).parent
 _STARTUP_SECONDS = 60.0
@@ -27,6 +30,28 @@ _FOREIGN = ("APP_", "OPENAI", "NVIDIA")
 # Every process started, so a test that fails between two starts cannot orphan one (the
 # `reap_app_processes` fixture closes whatever is left).
 LIVE: list[AppProcess] = []
+
+
+async def until_blocked(dsn: str, *tasks: asyncio.Task[Any]) -> None:
+    """Return once every task waits for a lock in `dsn`'s database, and fail if one ends first.
+
+    A fixed wait would pass a task that has not got that far yet.
+    """
+    name = conninfo_to_dict(dsn)["dbname"]
+    # As the superuser: other roles may not see what a session waits for.
+    async with await psycopg.AsyncConnection.connect(
+        make_conninfo(os.environ["APP_TEST_POSTGRES_DSN"], dbname=name), autocommit=True
+    ) as conn:
+        async with asyncio.timeout(10):
+            while True:
+                cursor = await conn.execute(
+                    "SELECT count(*) FROM pg_stat_activity"
+                    " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                )
+                assert not any(task.done() for task in tasks), "it did not wait"
+                if (await cursor.fetchone() or (0,))[0] >= len(tasks):
+                    return
+                await asyncio.sleep(0.02)
 
 
 def _free_port() -> int:

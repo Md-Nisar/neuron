@@ -72,7 +72,13 @@ async def test_members_share_the_companys_storage_and_nobody_else_does(
     # Dan's personal workspace and another company have their own room.
     for headers in (signed_in("dan", None), signed_in("alice", GLOBEX)):
         assert _send(http, headers, _create(http, headers)["kb_id"], 3) == (202, None)
-    # Once a deleted document is purged, there is room again.
+    # A deleted document counts until its file is purged; then there is room again.
+    await _rows(
+        db.migrator_dsn,
+        "UPDATE knowledge.documents SET deleted_at = now() WHERE uploaded_by = %s RETURNING 1",
+        (_key("dan", ACME),),
+    )
+    assert _send(http, dan, own, 3) == (413, code)
     await _rows(
         db.migrator_dsn,
         "DELETE FROM knowledge.documents WHERE uploaded_by = %s RETURNING 1",

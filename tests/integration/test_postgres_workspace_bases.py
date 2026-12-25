@@ -14,10 +14,12 @@ import pytest
 from psycopg.rows import dict_row
 from pydantic import SecretStr
 from test_postgres_knowledge_tables import _knowledge_db, _superuser, worker  # noqa: F401
-from test_postgres_roles import RoleDatabase, _setup, role_db, roles  # noqa: F401
+from test_postgres_roles import _KEY_A, RoleDatabase, _setup, role_db, roles  # noqa: F401
+from tests.conftest import jwt_settings
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.knowledge.worker import verify_worker_role
+from neuron_agent.persistence.checkpointer import build_persistence
 from neuron_agent.persistence.roles import AppRoleError
 from neuron_agent.persistence.startup_checks import StartupCheckError, verify_bases_policy
 
@@ -122,6 +124,29 @@ async def test_only_the_worker_role_sees_every_company_and_a_renamed_one_takes_o
             await verify_worker_role(settings)
     async with await psycopg.AsyncConnection.connect(role_db.app_dsn, autocommit=True) as conn:
         assert await _seen(conn, None) == {None}
+
+
+async def test_the_api_itself_refuses_to_start_on_a_changed_policy(
+    role_db: RoleDatabase,  # noqa: F811
+    worker: tuple[str, str],  # noqa: F811
+) -> None:
+    """Through the start-up the API runs, not the check alone."""
+    await _knowledge_db(role_db, worker)
+    await _setup(role_db, knowledge=True, worker_role=worker[0], identity_hash_key=_KEY_A)
+    settings = jwt_settings(
+        workspaces_enabled=True,
+        knowledge_enabled=True,
+        checkpointer="postgres",
+        postgres_dsn=SecretStr(role_db.app_dsn),
+        postgres_app_role=role_db.roles.app,
+        identity_hash_key=_KEY_A,
+    )
+    persistence = build_persistence(settings)
+    await persistence.open()
+    await persistence.close()
+    await _superuser(role_db, "DROP POLICY worker_all_rows ON knowledge.bases")
+    with pytest.raises(StartupCheckError, match="row-level security"):
+        await build_persistence(settings).open()
 
 
 @pytest.mark.parametrize(

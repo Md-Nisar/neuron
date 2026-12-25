@@ -22,15 +22,14 @@ from tests.conftest import (
     FakeWorkspaces,
     HistoryEchoAgent,
     JwtApi,
-    bearer,
     enable_workspaces,
-    workspace_person,
+    workspace_key,
 )
+from tests.conftest import in_workspace as _in
 from tests.security.test_mcp_abuse import _call, _model
 from tests.security.test_multi_user_isolation import _route_requests
 
 from neuron_agent.observability.audit import recording
-from neuron_agent.security.auth import member_key, principal_owner_key
 
 KEY = "h" * 32
 _MARKER = "acme-secret-91d2"
@@ -49,12 +48,7 @@ def alice(make_token: Callable[..., str]) -> str:
 
 
 def _key(place: uuid.UUID | None) -> str:
-    person = workspace_person("alice")
-    return member_key(person, place, KEY) if place else principal_owner_key(person, KEY)
-
-
-def _in(place: uuid.UUID | None, token: str) -> dict[str, str]:
-    return bearer(token) | ({"X-Workspace-Id": str(place)} if place else {})
+    return workspace_key("alice", place)
 
 
 def _fill(api: JwtApi, headers: dict[str, str], place: uuid.UUID | None) -> tuple[str, str, str]:

@@ -9,6 +9,7 @@ from typing import Any
 import psycopg
 import pytest
 import structlog.testing
+from pg_harness import until_blocked
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from test_postgres_knowledge_api import api  # noqa: F401
@@ -189,8 +190,8 @@ async def test_someone_coming_back_during_the_run_keeps_everything(left: RoleDat
             "UPDATE neuron_workspace_members SET removed_at = NULL WHERE member_key = %s", (bob,)
         )
         run = asyncio.create_task(cli._prune(3650))
-        done, _ = await asyncio.wait({run}, timeout=1)
-        assert not done  # still due in the list it read, so it waits for their row
+        # Still due in the list it read, so it waits for their row.
+        await until_blocked(left.migrator_dsn, run)
         await conn.commit()
     await run
     assert all(keys == {bob} for keys in (await _kept(left)).values())

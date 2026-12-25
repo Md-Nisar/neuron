@@ -11,6 +11,7 @@ import httpx
 import psycopg
 import pytest
 import structlog.testing
+from pg_harness import until_blocked
 from test_postgres_roles import RoleDatabase, _denied, _rows, role_db, roles  # noqa: F401
 from test_postgres_workspace_knowledge import _in, _key
 from test_postgres_workspace_members import Ask, _id, ask  # noqa: F401
@@ -183,8 +184,7 @@ async def test_a_link_made_during_its_senders_demotion_is_refused(
             (_id("adam"),),
         )
         late = asyncio.create_task(store.invite(place, "admin"))
-        done, _ = await asyncio.wait({late}, timeout=0.5)
-        assert not done
+        await until_blocked(role_db.migrator_dsn, late)
         await other.commit()
         with pytest.raises(Exception, match="role does not allow"):
             await late

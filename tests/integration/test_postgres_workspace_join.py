@@ -10,6 +10,7 @@ import httpx
 import psycopg
 import pytest
 import structlog.testing
+from pg_harness import until_blocked
 from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
 from test_postgres_workspace_invitations import Call, _open, call  # noqa: F401
 from test_postgres_workspace_knowledge import _key
@@ -163,7 +164,7 @@ async def test_two_people_cannot_use_one_link_at_the_same_moment(
             )
             for who in ("nia", "zoe")
         ]
-        await asyncio.sleep(0.5)
+        await until_blocked(role_db.migrator_dsn, *both)
         await conn.commit()
     ends = await asyncio.gather(*both, return_exceptions=True)
     assert sum(isinstance(end, WorkspaceInvitationNotFoundError) for end in ends) == 1

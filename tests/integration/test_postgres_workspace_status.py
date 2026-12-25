@@ -12,14 +12,22 @@ from typing import Any, Literal
 import psycopg
 import pytest
 import structlog.testing
+from pg_harness import until_blocked
 from psycopg.rows import dict_row
 from test_postgres_knowledge_api import api  # noqa: F401
 from test_postgres_roles import RoleDatabase, _denied, _rows, role_db, roles  # noqa: F401
-from test_postgres_workspace_knowledge import _bases, _create, _in, _key, client  # noqa: F401
+from test_postgres_workspace_knowledge import (  # noqa: F401
+    _bases,
+    _create,
+    _in,
+    _key,
+    _staff,
+    client,
+)
 from test_postgres_workspace_sharing import Headers, acme, signed_in  # noqa: F401
 from tests.conftest import ACME, GLOBEX, JwtApi
 
-from neuron_agent.errors.base import KnowledgeBaseNotFoundError
+from neuron_agent.errors.base import KnowledgeBaseNotFoundError, WorkspaceRoleError
 from neuron_agent.knowledge.authorization import enter_workspace
 from neuron_agent.persistence import cli
 from neuron_agent.persistence.workspace_status import WorkspaceStatusError, change_workspace_status
@@ -248,8 +256,31 @@ async def test_a_deletion_that_came_due_while_resume_waited_is_not_undone(
             "SELECT 1 FROM neuron_workspaces WHERE workspace_id = %s FOR UPDATE", (ACME,)
         )
         resume = asyncio.create_task(_change(db, "resume"))
-        await asyncio.sleep(1.5)
-        assert not resume.done()
+        await until_blocked(db.migrator_dsn, resume)
+        await asyncio.sleep(1)  # until it is due
         await job.commit()
     with pytest.raises(WorkspaceStatusError, match="30 days"):
         await resume
+
+
+async def test_two_owners_asking_at_once_start_one_wait(
+    client: tuple[JwtApi, RoleDatabase],  # noqa: F811
+) -> None:
+    """Else the second would move the date, after the first was told it."""
+    _, db = client
+    store = await _staff(db)
+    places = [await store.membership(ACME, _key(who, None)) for who in ("alice", "dan")]
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as conn:
+        await conn.execute(
+            "SELECT 1 FROM neuron_workspaces WHERE workspace_id = %s FOR UPDATE", (ACME,)
+        )
+        both = [
+            asyncio.create_task(store.request_deletion(place, "c")) for place in places if place
+        ]
+        await until_blocked(db.migrator_dsn, *both)
+        await conn.commit()
+    ends = await asyncio.gather(*both, return_exceptions=True)
+    assert sorted(type(end) for end in ends if isinstance(end, Exception)) == [WorkspaceRoleError]
+    query = "SELECT deletion_requested_at + interval '30 days' FROM neuron_workspaces"
+    query += " WHERE workspace_id = %s"
+    assert (await _rows(db.migrator_dsn, query, (ACME,)))[0][0] in ends

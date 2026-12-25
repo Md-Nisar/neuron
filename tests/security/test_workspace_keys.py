@@ -82,10 +82,12 @@ def test_setup_and_start_up_check_the_database_role_outside_production(
 ) -> None:
     settings = jwt_settings(
         workspaces_enabled=enabled,
+        knowledge_enabled=True,
         postgres_migration_dsn=SecretStr("postgresql://localhost/x"),
         **POSTGRES,
     )
     persistence = build_persistence(settings)
+    assert persistence.check_knowledge is enabled  # row-level security keeps companies apart
     assert persistence.app_role == ("neuron_app" if enabled else None)
     assert (persistence.identity_check is not None) is enabled
 

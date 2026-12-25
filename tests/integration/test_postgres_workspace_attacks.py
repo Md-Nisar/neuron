@@ -29,12 +29,14 @@ from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F40
 from test_postgres_workspace_knowledge import (  # noqa: F401
     _PAIRS,
     _PLACES,
+    _SCOPES,
     _companies,
     _in,
     _key,
+    _staff,
     client,
 )
-from tests.conftest import ACME, JwtApi
+from tests.conftest import ACME, GLOBEX, JwtApi
 from tests.security.test_mcp_abuse import _call, _model
 from tests.security.test_multi_user_isolation import _route_requests
 
@@ -55,6 +57,20 @@ _PASSAGE = "acme quarterly budget"
 _ROLES = frozenset({"finance"})  # granted on every base, so no role reaches across either
 
 
+_COMPANY_ROUTES: list[tuple[str, str, dict[str, str] | None]] = [
+    ("GET", "/v1/workspace/members", None),
+    ("PATCH", "/v1/workspace/members/{member_id}", {"role": "admin"}),
+    ("DELETE", "/v1/workspace/members/{member_id}", None),
+    ("DELETE", "/v1/workspace/members/me", None),
+    ("GET", "/v1/workspace/usage", None),
+    ("GET", "/v1/workspace/export", None),
+    ("POST", "/v1/workspace/deletion", {"name": "c"}),
+    ("GET", "/v1/workspace/invitations", None),
+    ("POST", "/v1/workspace/invitations", {"role": "member"}),
+    ("DELETE", "/v1/workspace/invitations/{invitation_id}", None),
+]
+
+
 def test_every_route_has_an_attack() -> None:
     declared = {
         (method, route.path)
@@ -68,24 +84,44 @@ def test_every_route_has_an_attack() -> None:
     }
     # Takes no ID: `test_export_and_erase_cover_only_the_workspace_they_run_in` runs it.
     attacked.add(("DELETE", "/v1/me/knowledge"))
-    # `test_postgres_workspace_members.py` attacks these with another company's member.
-    attacked |= {
-        ("GET", "/v1/workspace/members"),
-        ("PATCH", "/v1/workspace/members/{member_id}"),
-        ("DELETE", "/v1/workspace/members/{member_id}"),
-        ("DELETE", "/v1/workspace/members/me"),
-        ("GET", "/v1/me/workspaces"),
-        # `test_postgres_workspace_usage.py` this one.
-        ("GET", "/v1/workspace/usage"),
-        ("GET", "/v1/workspace/export"),  # `test_postgres_workspace_export.py`
-        ("POST", "/v1/workspace/deletion"),  # `test_postgres_workspace_status.py`
-        # And `test_postgres_workspace_invitations.py` these.
-        ("GET", "/v1/workspace/invitations"),
-        ("POST", "/v1/workspace/invitations"),
-        ("POST", "/v1/workspace/invitations/accept"),
-        ("DELETE", "/v1/workspace/invitations/{invitation_id}"),
-    }
+    attacked |= {(method, path) for method, path, _ in _COMPANY_ROUTES}
+    # Both cover every company, or none: `test_postgres_workspace_members.py`, `_join.py`.
+    attacked |= {("GET", "/v1/me/workspaces"), ("POST", "/v1/workspace/invitations/accept")}
     assert attacked == declared
+
+
+@pytest.mark.parametrize(("method", "path", "body"), _COMPANY_ROUTES)
+async def test_a_companys_routes_are_closed_to_another_companys_owner(
+    client: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    path: str,
+    body: dict[str, str] | None,
+) -> None:
+    http, db = client
+    monkeypatch.setattr(api_main, "workspaces", await _staff(db))
+    owner = "UPDATE neuron_workspace_members SET role = 'owner' WHERE workspace_id = %s RETURNING 1"
+    await _rows(db.migrator_dsn, owner, (GLOBEX,))
+    [(target,)] = await _rows(
+        db.migrator_dsn,
+        "SELECT member_id FROM neuron_workspace_members WHERE display_name = 'bob'",
+    )
+    people = "SELECT * FROM neuron_workspace_members ORDER BY member_id"
+    companies = "SELECT * FROM neuron_workspaces ORDER BY workspace_id"
+    before = [await _rows(db.migrator_dsn, query) for query in (people, companies)]
+    path = path.replace("{member_id}", str(target)).replace("{invitation_id}", str(uuid.uuid4()))
+    token = make_token("carol", scopes=f"{_SCOPES} workspaces:read workspaces:manage")
+    refused = http.client.request(method, path, json=body, headers=_in(ACME, token))
+    assert (refused.status_code, refused.json()) == (404, {"detail": "workspace_not_found"})
+    if str(target) in path:
+        # Naming their own company does not reach Acme's member either.
+        inside = http.client.request(method, path, json=body, headers=_in(GLOBEX, token))
+        assert (inside.status_code, inside.json()) == (
+            404,
+            {"detail": "workspace_member_not_found"},
+        )
+    assert [await _rows(db.migrator_dsn, query) for query in (people, companies)] == before
 
 
 async def _base(db: RoleDatabase, key: str) -> SimpleNamespace:  # noqa: F811
