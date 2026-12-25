@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-`GET /v1/me/workspaces` lists the companies you are in (#917).
+The web app has a workspace switcher for people who are in a company, and `GET /v1/me/workspaces` lists the companies you are in (#917).
 
 A knowledge base in a company can be shared with everyone there, to read or to add to: `workspace` in `PUT /v1/knowledge/bases/{kb_id}/grants` (#916, migration 46).
 

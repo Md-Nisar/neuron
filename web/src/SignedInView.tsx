@@ -23,10 +23,13 @@ import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ChatView } from "@/features/chat/ChatScreen";
+import { displaySafe } from "@/features/chat/displaySafe";
 import { useChat } from "@/features/chat/useChat";
 import { DataScreen } from "@/features/data/DataScreen";
 import { KnowledgeScreen } from "@/features/knowledge/KnowledgeScreen";
 import { ThreadList } from "@/features/threads/ThreadList";
+import { fetchIn, listWorkspaces, type Workspace } from "@/features/workspaces/api";
+import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import type { UseAuth } from "@/lib/auth";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -75,9 +78,101 @@ function NavButton({
 
 /**
  * Everything that exists only while someone is signed in. It is unmounted on sign-out, so one
- * person's messages and conversation list never survive into the next person's session.
+ * person's messages and conversation list never survive into the next person's session. Nor do one
+ * workspace's into another: the page is mounted anew for each (ADR 0023).
  */
 export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewProps>) {
+  const { getAccessToken, sessionEnded } = auth;
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [current, setCurrent] = useState<Workspace | null>(null);
+  const [switched, setSwitched] = useState(false);
+  const [lost, setLost] = useState<Workspace | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    listWorkspaces({ apiUrl, getAccessToken, onSessionEnded: sessionEnded }).then(
+      (found) => {
+        if (mounted) setWorkspaces(found);
+      },
+      () => {
+        // Without the list (an older server, or a token without the scope) there is one workspace.
+      },
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [apiUrl, getAccessToken, sessionEnded]);
+
+  const currentFetch = useMemo(() => {
+    if (current === null) return undefined;
+    return fetchIn(current.workspace_id, () => {
+      setLost(current);
+      setWorkspaces((all) => all.filter((place) => place.workspace_id !== current.workspace_id));
+      // A late answer must not move someone who has switched since.
+      setCurrent((now) => (now === current ? null : now));
+    });
+  }, [current]);
+
+  return (
+    <>
+      <p role="status" className="sr-only">
+        {switched && `Workspace: ${current === null ? "Personal" : displaySafe(current.name)}`}
+      </p>
+      <WorkspaceView
+        key={current?.workspace_id ?? "personal"}
+        auth={auth}
+        apiUrl={apiUrl}
+        maxChars={maxChars}
+        fetch={currentFetch}
+        workspace={current}
+        switched={switched}
+        notice={
+          lost !== null && (
+            <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
+              You no longer have access to {displaySafe(lost.name)}.{" "}
+              {current === null && "You are in your personal workspace."}
+            </p>
+          )
+        }
+        switcher={
+          workspaces.length > 0 && (
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              current={current}
+              focus={switched}
+              onSwitch={(next) => {
+                setCurrent(next);
+                setSwitched(true);
+                setLost(null);
+              }}
+            />
+          )
+        }
+      />
+    </>
+  );
+}
+
+interface WorkspaceViewProps extends SignedInViewProps {
+  /** Sends every request to the selected company; undefined in the personal workspace. */
+  fetch: typeof fetch | undefined;
+  workspace: Workspace | null;
+  /** The person has just come here from another workspace. */
+  switched: boolean;
+  switcher: ReactNode;
+  notice: ReactNode;
+}
+
+function WorkspaceView({
+  auth,
+  apiUrl,
+  maxChars,
+  fetch,
+  workspace,
+  switched,
+  switcher,
+  notice,
+}: Readonly<WorkspaceViewProps>) {
   const [view, setView] = useState<View>("chat");
   const [refresh, setRefresh] = useState(0);
   const [drawer, setDrawer] = useState(false);
@@ -87,9 +182,15 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
     maxChars,
     getAccessToken: auth.getAccessToken,
     onSessionEnded: auth.sessionEnded,
+    ...(fetch === undefined ? {} : { fetch }),
   });
   const wasRunning = useRef(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+
+  // The switcher took focus unless it is in the closed drawer (small screens).
+  useEffect(() => {
+    if (switched && document.activeElement === document.body) menuButton.current?.focus();
+  }, [switched]);
 
   // Dynamic page title per active view (WCAG 2.4.2).
   useEffect(() => {
@@ -120,8 +221,13 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
   // Stable while a reply streams, so the memoized conversation list and messages do not render
   // again for every token.
   const dataDeps = useMemo(
-    () => ({ apiUrl, getAccessToken: auth.getAccessToken, onSessionEnded: auth.sessionEnded }),
-    [apiUrl, auth.getAccessToken, auth.sessionEnded],
+    () => ({
+      apiUrl,
+      getAccessToken: auth.getAccessToken,
+      onSessionEnded: auth.sessionEnded,
+      fetch,
+    }),
+    [apiUrl, auth.getAccessToken, auth.sessionEnded, fetch],
   );
   const latestChat = useRef(chat);
   useLayoutEffect(() => {
@@ -143,21 +249,29 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
 
   const initial = auth.displayName?.trim().charAt(0).toUpperCase() ?? "";
   const menu = (
-    <Button
-      ref={menuButton}
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      className="md:hidden"
-      aria-label="Open sidebar"
-      aria-expanded={drawer}
-      aria-controls="sidebar"
-      onClick={() => {
-        setDrawer(true);
-      }}
-    >
-      <Menu />
-    </Button>
+    <>
+      <Button
+        ref={menuButton}
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="md:hidden"
+        aria-label="Open sidebar"
+        aria-expanded={drawer}
+        aria-controls="sidebar"
+        onClick={() => {
+          setDrawer(true);
+        }}
+      >
+        <Menu />
+      </Button>
+      {/* The sidebar, which shows it otherwise, is closed on small screens. */}
+      {workspace !== null && (
+        <span className="min-w-0 truncate text-xs text-muted-foreground md:hidden">
+          {displaySafe(workspace.name)}
+        </span>
+      )}
+    </>
   );
 
   return (
@@ -206,6 +320,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
             </Button>
           )}
         </div>
+        {switcher}
         <nav aria-label="Sections" className="space-y-0.5 px-2 pb-2">
           <NavButton
             active={view === "chat"}
@@ -290,6 +405,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
         inert={drawer ? true : undefined}
         className="flex min-w-0 flex-1 flex-col"
       >
+        {notice}
         {/* The chat stays mounted (hidden) so a conversation in progress survives a visit to "Your data". */}
         <div hidden={view !== "chat"} className="min-h-0 flex-1">
           <ChatView
@@ -308,7 +424,11 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
             </header>
             <div className="flex-1 overflow-y-auto">
               {view === "data" ? (
-                <DataScreen deps={dataDeps} onErased={auth.signOut} />
+                <DataScreen
+                  deps={dataDeps}
+                  onErased={auth.signOut}
+                  workspace={switcher === false ? undefined : (workspace?.name ?? "Personal")}
+                />
               ) : (
                 <KnowledgeScreen deps={dataDeps} />
               )}
