@@ -220,6 +220,18 @@ describe("errors before the stream starts", () => {
       { "Retry-After": "1" },
       "Too many requests. Try again in 1 second.",
     ],
+    [
+      429,
+      { detail: "workspace_quota_exceeded" },
+      { "Retry-After": "7" },
+      "Your company has used its token budget for now. Try again in 7 seconds.",
+    ],
+    [
+      429,
+      { detail: "workspace_too_many_concurrent_runs" },
+      {},
+      "Your company has too many replies in progress. Try again shortly.",
+    ],
     [400, { detail: "validation_error" }, {}, "That message was rejected. Check it and try again."],
     [
       500,

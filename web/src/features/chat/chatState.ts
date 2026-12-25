@@ -11,6 +11,8 @@ export interface Failure {
   /** A fixed reason (a start-error kind or a stream error code), never server text. */
   kind: string;
   retryAfterSeconds: number | null;
+  /** The server's machine code, if it sent one. */
+  code?: string | null;
 }
 
 /** What the user has done with a pending approval; set by clicks and HTTP results, never by text. */

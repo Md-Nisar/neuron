@@ -1,5 +1,10 @@
 import type { Failure } from "./chatState";
 
+function again(seconds: number | null): string {
+  if (seconds === null) return "Try again shortly.";
+  return `Try again in ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`;
+}
+
 /** Fixed wording per reason. Server and model text is never used for these messages. */
 export function failureText(failure: Failure): string {
   const { kind, retryAfterSeconds } = failure;
@@ -18,8 +23,11 @@ export function failureText(failure: Failure): string {
     case "conflict":
       return "That conflicted with another request. Try again.";
     case "rate_limited":
-      if (retryAfterSeconds === null) return "Too many requests. Try again shortly.";
-      return `Too many requests. Try again in ${String(retryAfterSeconds)} ${retryAfterSeconds === 1 ? "second" : "seconds"}.`;
+      if (failure.code === "workspace_quota_exceeded")
+        return `Your company has used its token budget for now. ${again(retryAfterSeconds)}`;
+      if (failure.code === "workspace_too_many_concurrent_runs")
+        return `Your company has too many replies in progress. ${again(retryAfterSeconds)}`;
+      return `Too many requests. ${again(retryAfterSeconds)}`;
     case "invalid_request":
       return "That message was rejected. Check it and try again.";
     case "unavailable":

@@ -119,6 +119,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
     setInvitation(null);
   }
 
+  const [joins, setJoins] = useState(0);
   useEffect(() => {
     let mounted = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -152,7 +153,8 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
       mounted = false;
       clearTimeout(retry);
     };
-  }, [apiUrl, getAccessToken, sessionEnded]);
+    // After a join too, so that an answer asked for before it is dropped.
+  }, [apiUrl, getAccessToken, sessionEnded, joins]);
 
   /** Forget a company, and go home if the person is still in it: they may have switched since. */
   const forget = useCallback((id: string) => {
@@ -171,7 +173,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
     });
   }, [currentId, currentName, forget]);
 
-  // A list asked for before the person joined does not have the company they are in.
+  // A company that is gone from the list stays until the next request says so.
   const workspaces = listed ?? [];
   const places =
     current === null || workspaces.some((place) => place.workspace_id === currentId)
@@ -192,6 +194,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
               joined,
             ]);
             setCurrent(joined);
+            setJoins((n) => n + 1);
             setSwitched(true);
             setLost(null);
           }}

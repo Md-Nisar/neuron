@@ -20,9 +20,14 @@ export const MAX_GRANTS = 50;
 
 const LEVELS = Object.keys(ACCESS_TEXT) as GrantAccess[];
 
+/** Once a company exists, role names could belong to any company (ADR 0023, decision 8). */
+const ROLES_OFF = "A personal knowledge base can no longer be shared with roles.";
+
 function grantErrorText(error: unknown): string {
   if (error instanceof ApiError && error.code === "knowledge_role_not_shareable")
     return "This service doesn't allow sharing with one of these roles. Remove it, then try again.";
+  if (error instanceof ApiError && error.code === "knowledge_personal_role_sharing_off")
+    return ROLES_OFF;
   if (error instanceof ApiError && error.kind === "invalid_request")
     return `That role can't be used. Use 1 to ${String(ROLE_MAX_CHARS)} visible characters.`;
   return knowledgeErrorText(error);
@@ -50,6 +55,7 @@ function grantProblem(wanted: string, grants: readonly Grant[]): string | null {
 export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: KnowledgeBase }>) {
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const [everyone, setEveryone] = useState<WorkspaceAccess | null>(null);
+  const [rolesActive, setRolesActive] = useState(true);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState("");
@@ -65,6 +71,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
         if (!mounted) return;
         setGrants(found.grants);
         setEveryone(found.workspace);
+        setRolesActive(found.rolesActive);
       },
       (failure: unknown) => {
         if (mounted) setError(knowledgeErrorText(failure));
@@ -132,18 +139,21 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
           Sharing {name}
         </h2>
         <p className="text-sm text-muted-foreground">
-          People whose sign-in carries one of these roles get the access shown. A change counts from
-          their next request.
+          {rolesActive
+            ? "People whose sign-in carries one of these roles get the access shown. A change counts from their next request."
+            : `${ROLES_OFF} Only you can use it: roles still listed give nobody access.`}
         </p>
       </div>
-      <dl className="grid gap-2 sm:grid-cols-3">
-        {LEVELS.map((level) => (
-          <div key={level} className="rounded-lg border px-3 py-2">
-            <dt className="text-xs font-medium">{ACCESS_TEXT[level].label}</dt>
-            <dd className="text-xs text-muted-foreground">{ACCESS_TEXT[level].detail}</dd>
-          </div>
-        ))}
-      </dl>
+      {rolesActive && (
+        <dl className="grid gap-2 sm:grid-cols-3">
+          {LEVELS.map((level) => (
+            <div key={level} className="rounded-lg border px-3 py-2">
+              <dt className="text-xs font-medium">{ACCESS_TEXT[level].label}</dt>
+              <dd className="text-xs text-muted-foreground">{ACCESS_TEXT[level].detail}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {error !== null && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -212,9 +222,10 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
           The company&apos;s owners and admins can also manage this knowledge base.
         </p>
       )}
-      {grants?.length === 0 && everyone === null && (
+      {grants?.length === 0 && everyone === null && rolesActive && (
         <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-          Not shared with any role. Only you can use it.
+          Not shared with any role. {base.access === "owner" ? "Only you" : "Only its owner"} can
+          use it.
         </p>
       )}
       <ul
@@ -226,23 +237,25 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
           return (
             <li key={grant.role} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
               <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
-              <select
-                aria-label={`Access for ${label}`}
-                className={SELECT}
-                value={grant.access}
-                onChange={(event) => {
-                  const level = event.target.value as GrantAccess;
-                  void save((now) =>
-                    now.map((g) => (g.role === grant.role ? { ...g, access: level } : g)),
-                  );
-                }}
-              >
-                {LEVELS.map((level) => (
-                  <option key={level} value={level}>
-                    {ACCESS_TEXT[level].label}
-                  </option>
-                ))}
-              </select>
+              {rolesActive && (
+                <select
+                  aria-label={`Access for ${label}`}
+                  className={SELECT}
+                  value={grant.access}
+                  onChange={(event) => {
+                    const level = event.target.value as GrantAccess;
+                    void save((now) =>
+                      now.map((g) => (g.role === grant.role ? { ...g, access: level } : g)),
+                    );
+                  }}
+                >
+                  {LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {ACCESS_TEXT[level].label}
+                    </option>
+                  ))}
+                </select>
+              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -262,7 +275,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
           );
         })}
       </ul>
-      {grants !== null && (
+      {grants !== null && rolesActive && (
         <form
           onSubmit={add}
           className="flex flex-wrap items-end gap-2 rounded-xl border bg-muted/30 p-4"

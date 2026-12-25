@@ -152,6 +152,68 @@ describe("switching workspace", () => {
     }
   });
 
+  it("waits as long as the server asks before asking again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const busy = jsonResponse(429, { detail: "rate_limited" }, { "Retry-After": "30" });
+      const { seen } = setup(undefined, busy);
+      expect(await screen.findByText(/companies could not be loaded/)).toBeInTheDocument();
+      const asked = () => seen.filter((call) => call.path === "/v1/me/workspaces").length;
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(asked()).toBe(1);
+      await act(() => vi.advanceTimersByTimeAsync(11_000));
+      expect(asked()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stays in a company that a new list leaves out, until a request is refused", async () => {
+    const { state, renew, seen, user } = setup();
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    state.list = jsonResponse(200, { workspaces: [] });
+    const before = seen.length;
+    renew();
+    await waitFor(() => {
+      expect(seen.slice(before).some((call) => call.path === "/v1/me/workspaces")).toBe(true);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(await switcher()).toHaveValue(ACME);
+    expect(screen.getByText("budget")).toBeInTheDocument();
+  });
+
+  it("keeps a company joined while an older list was on its way", async () => {
+    window.history.replaceState(null, "", "/#join=abc");
+    const late = deferred();
+    const { user } = setup(undefined, late.promise);
+    await user.type(await screen.findByLabelText(/Your name/), "Mia");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    late.resolve(jsonResponse(200, { workspaces: [] }));
+    await user.selectOptions(await switcher(), "");
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Acme/ })).toBeInTheDocument();
+  });
+
+  it("no longer says that access was lost once the person has joined again", async () => {
+    const { state, user } = setup();
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    state.gone = true;
+    await user.click(screen.getByRole("button", { name: "Your data" }));
+    await screen.findByText(/You no longer have access to Acme/);
+    state.gone = false;
+    act(() => {
+      window.location.hash = "#join=abc";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await user.type(await screen.findByLabelText(/Your name/), "Mia");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    expect(screen.queryByText(/You no longer have access/)).toBeNull();
+  });
+
   it("takes up a new role, without losing the page, when the list is read again", async () => {
     const { state, renew, user } = setup();
     await user.selectOptions(await switcher(), ACME);

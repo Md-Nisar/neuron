@@ -27,6 +27,13 @@ export interface ChatDeps {
   fetch?: typeof fetch;
 }
 
+/** Why a stream did not start. */
+function startFailure(error: unknown): Failure {
+  return error instanceof StreamStartError
+    ? { kind: error.kind, retryAfterSeconds: error.retryAfterSeconds, code: error.code }
+    : { kind: "unexpected", retryAfterSeconds: null };
+}
+
 export function useChat(deps: ChatDeps) {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const abort = useRef<AbortController | null>(null);
@@ -91,10 +98,7 @@ export function useChat(deps: ChatDeps) {
       if (controller.signal.aborted) dispatch({ type: "stopped", assistantId });
     } catch (error) {
       progress.flush();
-      const failure: Failure =
-        error instanceof StreamStartError
-          ? { kind: error.kind, retryAfterSeconds: error.retryAfterSeconds }
-          : { kind: "unexpected", retryAfterSeconds: null };
+      const failure = startFailure(error);
       dispatch({ type: "start_failed", assistantId, failure });
       if (failure.kind === "unauthorized") deps.onSessionEnded();
     } finally {
@@ -165,11 +169,9 @@ export function useChat(deps: ChatDeps) {
           dispatch({ type: "approval_unavailable", messageId });
           dispatch({ type: "finished" });
         } else {
-          const kind = error instanceof StreamStartError ? error.kind : "unexpected";
-          const retryAfterSeconds =
-            error instanceof StreamStartError ? error.retryAfterSeconds : null;
-          fail({ kind, retryAfterSeconds });
-          if (kind === "unauthorized") deps.onSessionEnded();
+          const failure = startFailure(error);
+          fail(failure);
+          if (failure.kind === "unauthorized") deps.onSessionEnded();
         }
       }
     } finally {
@@ -214,7 +216,7 @@ export function useChat(deps: ChatDeps) {
       if (!current()) return;
       const failure: Failure =
         error instanceof ApiError
-          ? { kind: error.kind, retryAfterSeconds: error.retryAfterSeconds }
+          ? { kind: error.kind, retryAfterSeconds: error.retryAfterSeconds, code: error.code }
           : { kind: "unexpected", retryAfterSeconds: null };
       setOpenFailure(failure);
       if (failure.kind === "unauthorized") deps.onSessionEnded();
