@@ -66,6 +66,8 @@ export interface Sharing {
   grants: Grant[];
   /** Null when it is not shared with everyone. */
   workspace: WorkspaceAccess | null;
+  /** False on a personal base once a company exists: its roles then give nobody access. */
+  rolesActive: boolean;
 }
 
 export interface KnowledgeDocument {
@@ -220,5 +222,6 @@ export function parseGrants(body: unknown): Sharing {
     // Older servers do not send it.
     workspace:
       (sharing.workspace ?? null) === null ? null : oneOf(sharing, "workspace", WORKSPACE_ACCESS),
+    rolesActive: sharing.roles_active !== false,
   };
 }

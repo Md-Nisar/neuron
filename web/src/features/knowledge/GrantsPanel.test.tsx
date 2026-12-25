@@ -18,9 +18,19 @@ function setup(
     company,
     workspace,
     access = "owner",
-  }: { company?: string; workspace?: string; access?: "owner" | "admin" } = {},
+    rolesActive = true,
+  }: {
+    company?: string;
+    workspace?: string;
+    access?: "owner" | "admin";
+    rolesActive?: boolean;
+  } = {},
 ) {
-  let stored: unknown = { grants, ...(workspace === undefined ? {} : { workspace }) };
+  let stored: unknown = {
+    grants,
+    roles_active: rolesActive,
+    ...(workspace === undefined ? {} : { workspace }),
+  };
   const fetch = vi.fn<typeof globalThis.fetch>((_, init) => {
     if (init?.method === "PUT") {
       if (reply !== undefined) return Promise.resolve(jsonResponse(reply.status, reply.body));
@@ -226,6 +236,42 @@ describe("sharing a knowledge base", () => {
       "read",
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("one of these roles");
+  });
+
+  it("says that a personal base's roles give nobody access, and lets them be removed", async () => {
+    const { user, view, bodies } = setup([{ role: "finance", access: "write" }], undefined, {
+      rolesActive: false,
+    });
+    expect(await screen.findByText(/can no longer be shared with roles/)).toHaveTextContent(
+      "roles still listed give nobody access",
+    );
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Stop sharing with finance" }));
+    await waitFor(() => {
+      expect(bodies()).toEqual([{ grants: [] }]);
+    });
+  });
+
+  it("says so when the first company was created after the page opened", async () => {
+    const { user } = setup([], {
+      status: 422,
+      body: { detail: "knowledge_personal_role_sharing_off" },
+    });
+    await user.type(await screen.findByLabelText("Role"), "finance");
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A personal knowledge base can no longer be shared with roles.",
+    );
+  });
+
+  it("does not call a base the admin's own once they stop sharing it", async () => {
+    const { user } = setup([], undefined, { company: "Acme", workspace: "read", access: "admin" });
+    const everyone = await screen.findByRole("combobox", { name: "Everyone in Acme" });
+    await user.selectOptions(everyone, "none");
+    await user.click(screen.getByRole("button", { name: "Stop sharing with everyone" }));
+    expect(await screen.findByText(/Only its owner can use it/)).toBeInTheDocument();
   });
 
   it("does not touch it when a role changes", async () => {
