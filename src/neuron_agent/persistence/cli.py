@@ -10,6 +10,7 @@ python -m neuron_agent.persistence.cli feedback-report
 python -m neuron_agent.persistence.cli audit-log verify [--anchor SEQ:HASH]
 python -m neuron_agent.persistence.cli audit-log prune --older-than-days N
 python -m neuron_agent.persistence.cli workspace create --name N --owner-subject S --owner-name N
+python -m neuron_agent.persistence.cli workspace suspend|resume --id ID
 
 All are operator-only: there is no HTTP route for any (SECURITY.md). `setup` and `reindex`
 connect as the migrator role (`APP_POSTGRES_MIGRATION_DSN`) and `prune` as the app role
@@ -17,7 +18,7 @@ connect as the migrator role (`APP_POSTGRES_MIGRATION_DSN`) and `prune` as the a
 `APP_KNOWLEDGE_REINDEX_EMBEDDING_*` model (RAG-09.04, ADR 0014). `feedback-report` connects as
 the app role and prints, as JSON, the chunk IDs cited by thumbs-down answers (RAG-09.07).
 `audit-log` connects as the migrator role, the log's owner (ADR 0021), and so does `workspace`,
-which creates a company (ADR 0023). With `APP_AUDIT_LOG_ENABLED`,
+which creates, suspends or resumes a company (ADR 0023). With `APP_AUDIT_LOG_ENABLED`,
 all commands but `audit-log` write their own audit events to it.
 """
 
@@ -48,6 +49,10 @@ from neuron_agent.persistence.feedback_report import negative_feedback_report
 from neuron_agent.persistence.removed_members import delete_removed_members_data
 from neuron_agent.persistence.retention import prune_threads
 from neuron_agent.persistence.startup_checks import StartupCheckError
+from neuron_agent.persistence.workspace_status import (
+    WorkspaceStatusError,
+    change_workspace_status,
+)
 
 
 class SetupError(Exception):
@@ -77,7 +82,8 @@ def _describe(exc: Exception) -> str:
         | migrations.LockWaitTimeout
         | migrations.IdentityKeyMismatch
         | reindex.ReindexError
-        | CreateWorkspaceError,
+        | CreateWorkspaceError
+        | WorkspaceStatusError,
     ):
         return str(exc)
     if isinstance(exc, StartupCheckError):
@@ -232,16 +238,25 @@ async def _create_workspace(
         )
 
 
+async def _change_workspace_status(dsn: str, args: argparse.Namespace) -> None:
+    async with await _connect(dsn) as conn:
+        await change_workspace_status(conn, args.id, args.action)
+
+
 def _workspace(settings: Settings, args: argparse.Namespace) -> None:
     try:
         if not settings.workspaces_enabled:
             raise SetupError("company workspaces are off: set APP_WORKSPACES_ENABLED")
         dsn = _migration_dsn(settings)
+        if args.action != "create":
+            asyncio.run(_recorded(settings, dsn, _change_workspace_status(dsn, args)))
+            print(f"workspace {args.action}: done")
+            return
         created, ending = asyncio.run(
             _recorded(settings, dsn, _create_workspace(settings, dsn, args))
         )
     except Exception as exc:
-        print(f"workspace create failed: {_describe(exc)}", file=sys.stderr)
+        print(f"workspace {args.action} failed: {_describe(exc)}", file=sys.stderr)
         raise SystemExit(1) from None
     print(f"workspace created: {created}")
     if ending:
@@ -328,19 +343,22 @@ def _check_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) 
     if pruning_log and args.older_than_days is None:
         parser.error("audit-log prune needs --older-than-days")
     actions = {"reindex": {"start", "status", "cancel"}, "audit-log": {"verify", "prune"}}
-    actions |= {"workspace": {"create"}}
+    actions |= {"workspace": {"create", "suspend", "resume"}}
     if args.action not in actions.get(args.command, {None}):
         parser.error(
-            "reindex needs start, status or cancel, audit-log verify or prune, workspace create;"
-            " the other commands take none"
+            "reindex needs start, status or cancel, audit-log verify or prune,"
+            " workspace create, suspend or resume; the other commands take none"
         )
     if args.anchor is not None and (args.command, args.action) != ("audit-log", "verify"):
         parser.error("--anchor applies to audit-log verify only")
     named = [args.name, args.owner_subject, args.owner_name]
-    if args.command == "workspace" and None in named:
+    creating = args.action == "create"
+    if creating and None in named:
         parser.error("workspace create needs --name, --owner-subject and --owner-name")
-    if args.command != "workspace" and (args.confirm or named != [None] * 3):
-        parser.error("--name, --owner-subject, --owner-name and --confirm are for workspace only")
+    if not creating and (args.confirm or named != [None] * 3):
+        parser.error("--name, --owner-subject, --owner-name and --confirm are for create only")
+    if (args.id is None) == (args.action in {"suspend", "resume"}):
+        parser.error("--id goes with workspace suspend and resume, which need it")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -353,13 +371,14 @@ def main(argv: list[str] | None = None) -> None:
         " reindex: move the knowledge index to a new embedding model;"
         " feedback-report: chunk IDs cited by thumbs-down answers;"
         " audit-log: check or shorten the tamper-evident audit log;"
-        " workspace: create a company",
+        " workspace: create, suspend or resume a company",
     )
     parser.add_argument(
         "action",
         nargs="?",
-        choices=["start", "status", "cancel", "verify", "prune", "create"],
-        help="reindex: start, status or cancel; audit-log: verify or prune; workspace: create",
+        choices=["start", "status", "cancel", "verify", "prune", "create", "suspend", "resume"],
+        help="reindex: start, status or cancel; audit-log: verify or prune;"
+        " workspace: create, suspend or resume",
     )
     parser.add_argument(
         "--older-than-days",
@@ -379,6 +398,7 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help="audit-log verify: SEQ:HASH from an earlier verify or an audit_log_anchor log line",
     )
+    parser.add_argument("--id", type=uuid.UUID, help="workspace suspend, resume: the company's ID")
     parser.add_argument("--name", help="workspace create: the company's name")
     parser.add_argument(
         "--owner-subject", help="workspace create: the first owner's `sub` at the login provider"

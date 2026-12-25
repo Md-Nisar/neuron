@@ -1015,6 +1015,17 @@ ALTER TABLE knowledge.bases ADD COLUMN IF NOT EXISTS workspace_access text
         index="knowledge.bases_workspace_idx",
         feature="knowledge",
     ),
+    Migration(
+        version=49,
+        name="workspace_deletion",
+        # When an owner asked for the company's deletion, and when it was finished (WS-04.03). The
+        # row stays for good, without its name: once a company has existed, sharing by role
+        # between personal bases must not come back (ADR 0023 decision 8).
+        sql="""
+ALTER TABLE neuron_workspaces ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
+ALTER TABLE neuron_workspaces ADD COLUMN IF NOT EXISTS deleted_at timestamptz
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
