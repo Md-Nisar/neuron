@@ -171,6 +171,15 @@ describe("switching workspace", () => {
     expect(await switcher()).toHaveValue(other);
   });
 
+  it("says what the company keeps when a person erases their data there", async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Your data" }));
+    expect(screen.queryByText(/stay with the company/)).toBeNull();
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "Your data" }));
+    expect(screen.getByText(/bases you shared here.*stay with the company/)).toBeInTheDocument();
+  });
+
   it("goes back to the personal workspace, and says so, when access ends", async () => {
     const { state, user } = setup();
     await user.selectOptions(await switcher(), ACME);

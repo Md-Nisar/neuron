@@ -195,6 +195,11 @@ describe("downloadText", () => {
 
 describe("exportFilename", () => {
   it("is dated and has no user data in it", () => {
-    expect(exportFilename(new Date("2026-10-28T23:59:00Z"))).toBe("neuron-export-2026-10-28.json");
+    const now = new Date("2026-10-28T23:59:00Z");
+    expect(exportFilename(undefined, now)).toBe("neuron-export-2026-10-28.json");
+    expect(exportFilename("../Müller & Co.\u202E", now)).toBe(
+      "neuron-export-Müller-Co-2026-10-28.json",
+    );
+    expect(exportFilename("///", now)).toBe("neuron-export-company-2026-10-28.json");
   });
 });

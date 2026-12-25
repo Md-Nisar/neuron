@@ -48,6 +48,7 @@ function grantProblem(wanted: string, grants: readonly Grant[]): string | null {
 export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: KnowledgeBase }>) {
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const [everyone, setEveryone] = useState<WorkspaceAccess | null>(null);
+  const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState("");
   const [access, setAccess] = useState<GrantAccess>("read");
@@ -154,7 +155,10 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
             value={everyone ?? "none"}
             onChange={(event) => {
               const level = event.target.value;
-              void save(grants, level === "none" ? null : (level as WorkspaceAccess));
+              // A company admin may have this page only through it.
+              const own = base.access !== "owner" && level === "none";
+              setStopping(own);
+              if (!own) void save(grants, level === "none" ? null : (level as WorkspaceAccess));
             }}
           >
             <option value="none">No access</option>
@@ -162,6 +166,35 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
             <option value="write">{ACCESS_TEXT.write.label}</option>
           </select>
         </label>
+      )}
+      {stopping && grants !== null && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p className="min-w-0 flex-1">You may lose your own access to this knowledge base.</p>
+          <Button
+            type="button"
+            autoFocus
+            variant="destructive"
+            size="xs"
+            onClick={() => {
+              setStopping(false);
+              heading.current?.focus();
+              void save(grants, null);
+            }}
+          >
+            Stop sharing with everyone
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => {
+              setStopping(false);
+              heading.current?.focus();
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
       )}
       {everyone !== null && (
         <p className="text-sm text-muted-foreground">

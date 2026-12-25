@@ -187,9 +187,14 @@ function WorkspaceView({
   const wasRunning = useRef(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
-  // The switcher took focus unless it is in the closed drawer (small screens).
+  const main = useRef<HTMLElement>(null);
+
+  // The switcher took focus unless it is in the closed drawer (small screens) or, with no company
+  // left, not there.
   useEffect(() => {
-    if (switched && document.activeElement === document.body) menuButton.current?.focus();
+    for (const place of [menuButton, main]) {
+      if (switched && document.activeElement === document.body) place.current?.focus();
+    }
   }, [switched]);
 
   // Dynamic page title per active view (WCAG 2.4.2).
@@ -404,8 +409,10 @@ function WorkspaceView({
       </aside>
       <main
         id="main-content"
+        ref={main}
+        tabIndex={-1}
         inert={drawer ? true : undefined}
-        className="flex min-w-0 flex-1 flex-col"
+        className="flex min-w-0 flex-1 flex-col outline-none"
       >
         {notice}
         {/* The chat stays mounted (hidden) so a conversation in progress survives a visit to "Your data". */}
