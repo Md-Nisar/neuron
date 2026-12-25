@@ -87,6 +87,7 @@ export class AuthSession {
   #init: Promise<void> | null = null;
   #accessToken: string | null = null;
   #idToken: string | null = null;
+  #subject: string | null = null;
   #expiresAt = 0;
   #timer: unknown = null;
   #snapshot: AuthSnapshot = { status: "loading", displayName: null, error: null };
@@ -153,10 +154,11 @@ export class AuthSession {
     this.#replaceUrl(url.origin + url.pathname);
     try {
       const transaction = this.#takeTransaction();
-      // Before the page shows, so that it sees the address the person asked for.
-      await this.#complete(url.searchParams, transaction, () => {
-        this.#replaceUrl(transaction.returnTo);
-      });
+      // Before the page shows, and also if this fails, so that the next try still has the address
+      // the person asked for: it may be an invitation link.
+      this.#replaceUrl(transaction.returnTo);
+      if (transaction.expiresAt < this.#now()) throw new AuthError("no_transaction");
+      await this.#complete(url.searchParams, transaction);
     } catch (error) {
       this.#fail(error);
     }
@@ -212,7 +214,8 @@ export class AuthSession {
    * then asks the user to sign in again (ADR 0010, open question 2).
    */
   async renew(): Promise<boolean> {
-    if (this.#runFrame === undefined) return false;
+    const renewed = this.#idToken;
+    if (this.#runFrame === undefined || renewed === null) return false;
     try {
       const endpoints = await this.#discovered();
       const { transaction, challenge } = await this.#newTransaction("/");
@@ -220,7 +223,7 @@ export class AuthSession {
         await this.#runFrame(this.#authorizationUrl(endpoints, transaction, challenge, true)),
       );
       if (callback.origin !== new URL(this.#config.redirectUri).origin) return false;
-      await this.#complete(callback.searchParams, transaction);
+      await this.#complete(callback.searchParams, transaction, renewed);
       return true;
     } catch {
       return false;
@@ -270,7 +273,7 @@ export class AuthSession {
     return url.href;
   }
 
-  /** Read and delete the stored transaction. It is gone even if it turns out to be invalid. */
+  /** Read and delete the stored transaction, which may have expired. It is gone even if invalid. */
   #takeTransaction(): Transaction {
     const raw = this.#storage.getItem(TRANSACTION_KEY);
     this.#storage.removeItem(TRANSACTION_KEY);
@@ -286,18 +289,18 @@ export class AuthSession {
       typeof t.nonce !== "string" ||
       typeof t.verifier !== "string" ||
       typeof t.returnTo !== "string" ||
-      typeof t.expiresAt !== "number" ||
-      t.expiresAt < this.#now()
+      typeof t.expiresAt !== "number"
     ) {
       throw new AuthError("no_transaction");
     }
     return t as Transaction;
   }
 
+  /** `renewed` is the ID token of the session to renew; null for a sign-in. */
   async #complete(
     params: URLSearchParams,
     transaction: Transaction,
-    beforeSignedIn?: () => void,
+    renewed: string | null = null,
   ): Promise<void> {
     if (params.get("state") !== transaction.state) throw new AuthError("state_mismatch");
     // RFC 9207: a response that names a different issuer is a mix-up attack.
@@ -363,8 +366,14 @@ export class AuthSession {
     } catch {
       throw new AuthError("invalid_id_token");
     }
+    // A renewal that finds someone else signed in at the provider (another tab): the page still
+    // shows the first person's chats, so it must go.
+    // Nor may it bring back a session that ended while it ran (a sign-out).
+    if (this.#idToken !== renewed || (this.#subject !== null && identity.subject !== this.#subject))
+      throw new AuthError("invalid_id_token");
 
     this.#forgetTokens();
+    this.#subject = identity.subject;
     this.#accessToken = accessToken;
     this.#idToken = idToken;
     const seconds = Math.min(lifetime, MAX_LIFETIME_SECONDS);
@@ -373,13 +382,14 @@ export class AuthSession {
       () => void this.#expiring(),
       Math.max(0, seconds - EXPIRY_MARGIN_SECONDS) * 1000,
     );
-    beforeSignedIn?.();
     this.#set({ status: "signed_in", displayName: identity.displayName, error: null });
   }
 
   async #expiring(): Promise<void> {
+    const token = this.#accessToken;
     if (await this.renew()) return;
-    this.expire();
+    // Not if they signed out, or in again, meanwhile.
+    if (this.#accessToken === token) this.expire();
   }
 
   #forgetTokens(): void {
@@ -387,6 +397,7 @@ export class AuthSession {
     this.#timer = null;
     this.#accessToken = null;
     this.#idToken = null;
+    this.#subject = null;
     this.#expiresAt = 0;
   }
 
