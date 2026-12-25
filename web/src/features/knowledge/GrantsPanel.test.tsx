@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -177,6 +177,38 @@ describe("sharing a knowledge base", () => {
       expect(bodies()).toEqual([
         { grants: [finance], workspace: "write" },
         { grants: [finance], workspace: null },
+      ]);
+    });
+  });
+
+  it("waits for Enter when a key chose the access, and drops it when the list is left", async () => {
+    const { user, bodies } = setup([{ role: "legal", access: "read" }], undefined, {
+      company: "Acme",
+    });
+    const everyone = await screen.findByRole("combobox", { name: /^Everyone in Acme/ });
+    const legal = screen.getByRole("combobox", { name: "Access for legal" });
+    const press = (list: HTMLElement, value: string) => {
+      list.focus();
+      fireEvent.keyDown(list, { key: "ArrowDown" });
+      fireEvent.change(list, { target: { value } });
+    };
+    for (const [list, before, chosen] of [
+      [everyone, "none", "read"],
+      [legal, "read", "write"],
+    ] as const) {
+      press(list, chosen);
+      expect(screen.getByText("Press Enter to save.")).toBeInTheDocument();
+      fireEvent.blur(list);
+      expect(list).toHaveValue(before);
+      expect(screen.queryByText("Press Enter to save.")).toBeNull();
+    }
+    expect(bodies()).toEqual([]);
+
+    press(everyone, "read");
+    await user.type(everyone, "{Enter}", { skipClick: true });
+    await waitFor(() => {
+      expect(bodies()).toEqual([
+        { grants: [{ role: "legal", access: "read" }], workspace: "read" },
       ]);
     });
   });

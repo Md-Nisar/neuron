@@ -1,6 +1,7 @@
 import { Building2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
+import { KeySafeSelect } from "@/components/ui/key-safe-select";
 import { displaySafe } from "@/features/chat/displaySafe";
 import { SELECT } from "@/features/knowledge/BaseDialogs";
 import { cn } from "@/lib/utils";
@@ -27,39 +28,19 @@ export function WorkspaceSwitcher({
   useEffect(() => {
     if (focus) select.current?.focus();
   }, [focus]);
-  const byKey = useRef(false);
-  const [waiting, setWaiting] = useState<string | null>(null);
-
-  function choose(id: string): void {
-    setWaiting(null);
-    if (id !== (current?.workspace_id ?? ""))
-      onSwitch(workspaces.find((place) => place.workspace_id === id) ?? null);
-  }
 
   return (
     <label className="flex flex-wrap items-center gap-2 px-4 pb-3">
       <Building2 aria-hidden="true" className="size-4 shrink-0" />
       <span className="sr-only">Workspace</span>
-      <select
+      <KeySafeSelect
         ref={select}
         className={cn(SELECT, "min-w-0 flex-1 truncate text-foreground")}
-        value={waiting ?? current?.workspace_id ?? ""}
-        onPointerDown={() => {
-          byKey.current = false;
-        }}
-        onKeyDown={(event) => {
-          // Enter also picks from an open list, which then reports the choice itself.
-          byKey.current = event.key !== "Enter";
-          if (event.key !== "Enter" || waiting === null) return;
-          event.preventDefault();
-          choose(waiting);
-        }}
-        onBlur={() => {
-          setWaiting(null);
-        }}
-        onChange={(event) => {
-          if (byKey.current) setWaiting(event.target.value);
-          else choose(event.target.value);
+        value={current?.workspace_id ?? ""}
+        hint="Press Enter to switch."
+        hintClassName="w-full"
+        onChoose={(id) => {
+          onSwitch(workspaces.find((place) => place.workspace_id === id) ?? null);
         }}
       >
         <option value="">Personal</option>
@@ -68,10 +49,7 @@ export function WorkspaceSwitcher({
             {displaySafe(place.name)}
           </option>
         ))}
-      </select>
-      <span role="status" className="w-full text-xs text-muted-foreground empty:hidden">
-        {waiting !== null && waiting !== (current?.workspace_id ?? "") && "Press Enter to switch."}
-      </span>
+      </KeySafeSelect>
     </label>
   );
 }
