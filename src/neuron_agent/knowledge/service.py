@@ -37,6 +37,7 @@ from neuron_agent.errors.base import (
     KnowledgeBaseNotFoundError,
     KnowledgeDisabledError,
     KnowledgeDocumentNotFoundError,
+    KnowledgePersonalRolesOffError,
     KnowledgeRoleNotShareableError,
     PersistenceError,
     UploadRefusedError,
@@ -63,9 +64,10 @@ from neuron_agent.schemas.knowledge import (
     KnowledgeDocument,
     KnowledgeErasureResponse,
     KnowledgeGrant,
-    KnowledgeGrants,
     KnowledgeLanguage,
+    KnowledgeSharing,
 )
+from neuron_agent.security.workspaces import ENTER_WORKSPACE
 
 _ADVISORY_LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"
 
@@ -297,9 +299,6 @@ _COMPANY_USAGE = (
 )
 _UPLOAD_STATUS = {"file_too_large": 413, "empty_file": 422}
 
-# Erasure (RAG-07.01): every live base of the owner and its documents are tombstoned, as one
-# delete does; the purge queued for each removes rows, chunks, embeddings, grants and files.
-# Its own statement, so the next one sees the grants an edit it waited for committed.
 _HAND_OVER = (
     "UPDATE knowledge.bases b SET owner_key = %s"
     " WHERE b.workspace_id = %s AND b.owner_key = %s AND b.deleted_at IS NULL"
@@ -311,10 +310,13 @@ _HAND_OVER_GRANT = (
     "UPDATE knowledge.grants SET subject = %s"
     " WHERE kb_id = ANY(%s) AND subject_type = 'owner' AND subject = %s"
 )
+# Its own statement, so the next one sees the grants an edit it waited for committed.
 _LOCK_OWNED = (
     "SELECT kb_id FROM knowledge.bases WHERE owner_key = %s AND deleted_at IS NULL"
     " ORDER BY kb_id FOR NO KEY UPDATE"
 )
+# Erasure (RAG-07.01): every live base of the owner and its documents are tombstoned, as one
+# delete does; the purge queued for each removes rows, chunks, embeddings, grants and files.
 # In a company, bases shared with others and uploads to colleagues' bases are the company's: an
 # erase keeps them (ADR 0023 decision 10).
 _ERASE_BASES = (
@@ -393,6 +395,12 @@ async def _workspace_access(
     """The base's company, and what everyone there may do with it."""
     [row] = await (await conn.execute(_WORKSPACE_ACCESS, (kb_id,))).fetchall()
     return row["workspace_id"], row["workspace_access"]
+
+
+async def _roles_count(conn: psycopg.AsyncConnection[Any], place: uuid.UUID | None) -> bool:
+    """Whether role grants on a base of this company, or a personal one, give anyone access
+    (`_ALLOWED` in `authorization.py`)."""
+    return place is not None or await (await conn.execute(_ANY_COMPANY)).fetchone() is None
 
 
 def _accepted(row: dict[str, Any]) -> DocumentAccepted:
@@ -487,15 +495,16 @@ class KnowledgeBases:
 
     async def grants(
         self, owner_key: str, kb_id: uuid.UUID, roles: frozenset[str] = frozenset()
-    ) -> KnowledgeGrants:
+    ) -> KnowledgeSharing:
         """Who a base is shared with, for those who administer it."""
         async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             _require(allowed, kb_id, allowed.admin)
             cursor = await conn.execute(_ROLE_GRANTS, (kb_id,))
             grants = [KnowledgeGrant(**row) for row in await cursor.fetchall()]
-            _, everyone = await _workspace_access(conn, kb_id)
-        return KnowledgeGrants(grants=grants, workspace=everyone)
+            place, everyone = await _workspace_access(conn, kb_id)
+            active = await _roles_count(conn, place)
+        return KnowledgeSharing(grants=grants, workspace=everyone, roles_active=active)
 
     async def set_grants(
         self,
@@ -504,7 +513,7 @@ class KnowledgeBases:
         grants: Sequence[KnowledgeGrant],
         roles: frozenset[str] = frozenset(),
         workspace: Literal["read", "write", "none"] | None = None,
-    ) -> KnowledgeGrants:
+    ) -> KnowledgeSharing:
         """Replace a base's role grants, and what everyone in its company may do unless
         `workspace` is None. Each change is audited with its role and access level (`none` for a
         revoke) and counts from the next request (`allowed_kbs`)."""
@@ -531,11 +540,9 @@ class KnowledgeBases:
             after = {grant.role: grant.access for grant in grants}
             changes = [(role, "none") for role in sorted(before.keys() - after.keys())]
             changes += [(r, a) for r, a in sorted(after.items()) if before.get(r) != a]
-            if place is None and any(access != "none" for _, access in changes):
-                # A new role would give nobody access (`_ALLOWED` in `authorization.py`).
-                cursor = await conn.execute(_ANY_COMPANY)
-                if await cursor.fetchone() is not None:
-                    raise KnowledgeRoleNotShareableError("roles of a personal base do not count")
+            active = await _roles_count(conn, place)
+            if not active and any(access != "none" for _, access in changes):
+                raise KnowledgePersonalRolesOffError("roles of a personal base do not count")
             for role, access in changes:
                 if access == "none":
                     await conn.execute(_REVOKE, (kb_id, role))
@@ -549,9 +556,10 @@ class KnowledgeBases:
             self._audit(
                 "knowledge_workspace_access_changed", owner_key, _ADMIN, kb_id, access=workspace
             )
-        return KnowledgeGrants(
+        return KnowledgeSharing(
             grants=[KnowledgeGrant(role=r, access=a) for r, a in sorted(after.items())],
             workspace=everyone,
+            roles_active=active,
         )
 
     async def delete(
@@ -1026,9 +1034,7 @@ class KnowledgeBases:
         bases are still stored; tables that never had companies' bases have nothing to pass on."""
         if await (await conn.execute(_HOLDS_COMPANIES)).fetchone() is None:
             return []
-        await conn.execute(
-            "SELECT set_config('neuron.workspace_id', %s, true)", (str(workspace_id),)
-        )
+        await conn.execute(ENTER_WORKSPACE, (str(workspace_id),))
         # Every base of theirs is locked before the grants are read, so a grant being made is seen.
         await conn.execute(_LOCK_OWNED, (leaver,))
         rows = await (await conn.execute(_HAND_OVER, (heir, workspace_id, leaver))).fetchall()

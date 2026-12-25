@@ -181,10 +181,15 @@ async def test_a_personal_base_is_shared_by_role_until_the_first_company_exists(
     assert _bases(http, alice) == [kb]  # still its owner's
     # A role is no longer added, as it would give nobody access; the old one can be taken off.
     grants = f"/v1/knowledge/bases/{kb}/grants"
-    for role, access, status in (("finance", "write", 422), (None, None, 200)):
-        body = {"grants": [{"role": role, "access": access}] if role else []}
-        answer = http.client.put(grants, headers=alice, json=body)
-        assert answer.status_code == status, answer.text
+    assert http.client.get(grants, headers=alice).json()["roles_active"] is False
+    refused = http.client.put(
+        grants, headers=alice, json={"grants": [{"role": "finance", "access": "write"}]}
+    )
+    assert (refused.status_code, refused.json()) == (
+        422,
+        {"detail": "knowledge_personal_role_sharing_off"},
+    )
+    assert http.client.put(grants, headers=alice, json={"grants": []}).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -345,7 +350,7 @@ async def _staff(db: RoleDatabase) -> PostgresWorkspaces:  # noqa: F811
             (ACME,),
         )
     connections: Any = _Connections(db.app_dsn)
-    return PostgresWorkspaces(lambda: connections)
+    return PostgresWorkspaces(lambda: connections, "idp")
 
 
 async def _remove(

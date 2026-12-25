@@ -457,6 +457,12 @@ call. Nothing is deleted, but the 30 days for members already removed keep runni
 `workspace resume --id <workspace ID>` opens it again. It also undoes a deletion an owner asked for,
 within 30 days and only while the company has an owner.
 
+**When a company's only owner is gone.** Nobody in it can name another, so an operator does. Check who is
+asking first, as an owner can export and delete the company. As the migration role, find the member with
+`SELECT member_id, display_name, role FROM neuron_workspace_members WHERE workspace_id = '<workspace ID>'
+AND removed_at IS NULL;`, then run `workspace set-owner --id <workspace ID> --member-id <member ID>`. The
+old owner stays one until the new owner removes them in the app.
+
 **Deletion.** 30 days after the owner's request, `make prune-threads` deletes every member's chats, memories
 and ratings and marks the company's knowledge bases as deleted. The worker (`neuron-worker`) removes those with
 their files, so it must be running; until it has, prune logs `workspace_deletion_waits_for_the_worker`. The

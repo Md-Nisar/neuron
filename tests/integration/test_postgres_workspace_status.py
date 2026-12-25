@@ -112,6 +112,32 @@ async def test_it_refuses_what_changes_nothing(
         await _change(db, "resume")
 
 
+async def test_an_operator_names_an_owner_when_the_only_one_is_gone(
+    acme: tuple[JwtApi, RoleDatabase],  # noqa: F811
+) -> None:
+    _, db = acme
+    find = "SELECT member_id, role FROM neuron_workspace_members WHERE member_key = %s"
+    [(bob, before)] = await _rows(db.migrator_dsn, find, (_key("bob", ACME),))
+    assert before == "member"
+    args = Namespace(id=ACME, member_id=bob, action="set-owner")
+    with structlog.testing.capture_logs() as logs:
+        await cli._change_workspace_status(db.migrator_dsn, args)
+    assert await _rows(db.migrator_dsn, find, (_key("bob", ACME),)) == [(bob, "owner")]
+    [event] = [line for line in logs if line.get("audit")]
+    assert (event["event"], event["role"]) == ("workspace_member_role_changed", "owner")
+    assert (event["resource_id"], event["workspace_id"]) == (_key("bob", ACME)[:12], str(ACME))
+
+    [(carol, _)] = await _rows(db.migrator_dsn, find, (_key("carol", GLOBEX),))
+    [(dan, _)] = await _rows(db.migrator_dsn, find, (_key("dan", ACME),))
+    gone = "UPDATE neuron_workspace_members SET removed_at = now() WHERE member_id = %s RETURNING 1"
+    await _rows(db.migrator_dsn, gone, (dan,))
+    for member in (bob, carol, dan):  # an owner already, another company's, and one who left
+        with pytest.raises(WorkspaceStatusError, match="no such member"):
+            args = Namespace(id=ACME, member_id=member, action="set-owner")
+            await cli._change_workspace_status(db.migrator_dsn, args)
+    assert await _rows(db.migrator_dsn, find, (_key("carol", GLOBEX),)) == [(carol, "member")]
+
+
 async def test_an_owner_closes_the_company_with_its_typed_name(
     acme: tuple[JwtApi, RoleDatabase],  # noqa: F811
     signed_in: Headers,  # noqa: F811
@@ -134,17 +160,24 @@ async def test_an_owner_closes_the_company_with_its_typed_name(
         assert (refused.status_code, refused.json()["detail"]) == (403, code)
     outsider = _in(ACME, make_token("mallory", scopes=scopes))
     assert http.client.post(path, json={"name": "c"}, headers=outsider).status_code == 404
-    for typed in ("C", ""):
+    # Stored by an older build, and shown with one space.
+    await _rows(
+        db.migrator_dsn,
+        "UPDATE neuron_workspaces SET name = 'c  d' WHERE workspace_id = %s RETURNING 1",
+        (ACME,),
+    )
+    for typed in ("C d", "cd", ""):
         wrong = http.client.post(path, json={"name": typed}, headers=owner)
         assert (wrong.status_code, wrong.json()["detail"]) == (409, "workspace_name_mismatch")
     assert _bases(http, owner) == []  # still open
 
     with structlog.testing.capture_logs() as logs:
-        asked = http.client.post(path, json={"name": " c "}, headers=owner)
+        asked = http.client.post(path, json={"name": " c d "}, headers=owner)
     assert asked.status_code == 202
     wait = datetime.fromisoformat(asked.json()["deletes_after"]) - datetime.now(UTC)
     assert timedelta(days=29, hours=23) < wait <= timedelta(days=30)
-    assert "workspace_deletion_requested" in [line["event"] for line in logs if line.get("audit")]
+    [event] = [line for line in logs if line["event"] == "workspace_deletion_requested"]
+    assert event["issuer_id"] == "idp"
     for who in ("alice", "bob"):
         closed = http.client.get("/v1/knowledge/bases", headers=signed_in(who))
         assert (closed.status_code, closed.json()) == (404, {"detail": "workspace_not_found"})

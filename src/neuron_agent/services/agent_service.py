@@ -123,10 +123,15 @@ def estimate_prompt_tokens(message: str) -> int:
     return max(1, -(-len(message.encode()) // 3))
 
 
+def _workspace_key(workspace_id: uuid.UUID) -> str:
+    """What a company's own limits are counted under."""
+    return f"workspace:{workspace_id}"
+
+
 def _company_key(principal: Principal | None) -> str | None:
-    """What a company's own limits are counted under; None in a personal workspace."""
+    """The key of the company the caller works in; None in a personal workspace."""
     workspace = principal.workspace if principal is not None else None
-    return None if workspace is None else f"workspace:{workspace.workspace_id}"
+    return None if workspace is None else _workspace_key(workspace.workspace_id)
 
 
 class StopSignal(Protocol):
@@ -489,7 +494,7 @@ class AgentService:
 
     async def workspace_usage(self, workspace_id: uuid.UUID) -> tuple[int, int]:
         """The tokens and runs that count against a company's limits now."""
-        key = f"workspace:{workspace_id}"
+        key = _workspace_key(workspace_id)
         return await self._workspace_budget.used(key), await self._workspace_runs.runs_of(key)
 
     def _can_pause(self) -> bool:

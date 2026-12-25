@@ -56,18 +56,18 @@ async def _count(db: RoleDatabase) -> int:  # noqa: F811
 async def test_the_named_person_signs_in_as_the_owner(role_db: RoleDatabase) -> None:  # noqa: F811
     await _setup(role_db, identity_hash_key=_KEY_A)
     # Through the command line's own wiring of its options and settings.
-    parsed = Namespace(name="Acme", owner_subject="alice", owner_name="Alice", confirm=False)
+    parsed = Namespace(name=" Acme  Ltd", owner_subject="alice", owner_name="Alice", confirm=False)
     settings: Any = SimpleNamespace(auth_issuer=JWT_ISSUER, identity_hash_key=SecretStr(_KEY_A))
     with structlog.testing.capture_logs() as logs:
         created, ending = await cli._create_workspace(settings, role_db.migrator_dsn, parsed)
     stored = "SELECT w.name, m.display_name FROM neuron_workspaces w"
     stored += " JOIN neuron_workspace_members m USING (workspace_id)"
-    assert await _rows(role_db.migrator_dsn, stored) == [("Acme", "Alice")]
+    assert await _rows(role_db.migrator_dsn, stored) == [("Acme Ltd", "Alice")]
     alice = workspace_person("alice")
     async with AsyncConnectionPool(
         role_db.app_dsn, min_size=1, open=False, kwargs={"row_factory": dict_row}
     ) as pool:
-        store = PostgresWorkspaces(lambda: pool)
+        store = PostgresWorkspaces(lambda: pool, "idp")
         place = await store.membership(created, principal_owner_key(alice, _KEY_A))
     assert place is not None
     assert (place.role, place.member_key) == ("owner", member_key(alice, created, _KEY_A))
@@ -126,6 +126,7 @@ async def test_the_first_company_needs_confirmation_when_it_ends_role_sharing(
     [
         ({"identity_hash_key": _KEY_B}, "not the key this database uses"),
         ({"name": " "}, "company name"),
+        ({"name": "Ac\u200bme"}, "invisible"),
         ({"display_name": "x" * 101}, "owner's name"),
         ({"subject": "alice "}, "subject"),
     ],

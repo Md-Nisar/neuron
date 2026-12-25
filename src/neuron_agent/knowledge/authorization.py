@@ -22,6 +22,7 @@ from typing import Any
 import psycopg
 
 from neuron_agent.errors.base import KnowledgeBaseNotFoundError
+from neuron_agent.security.workspaces import ENTER_WORKSPACE
 
 _MEMBER = (
     "SELECT m.workspace_id, m.removed_at IS NULL AND w.status = 'active' AS active"
@@ -29,7 +30,6 @@ _MEMBER = (
     " WHERE m.member_key = %s"
 )
 _HOLD_MEMBER = "SELECT 1 FROM neuron_workspace_members WHERE member_key = %s FOR SHARE"
-_ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
 # Only bases of the workspace the transaction is in, though RLS alone would add the personal ones.
 # An owner grant counts only on a base that owner owns; a role grant on any live base there. A
 # personal base's role grants stop once a company exists, as companies' role names could clash.
@@ -72,7 +72,7 @@ async def enter_workspace(conn: psycopg.AsyncConnection[Any], owner_key: str) ->
         return  # a personal key
     if not row["active"]:
         raise KnowledgeBaseNotFoundError("the caller is no longer in this workspace")
-    await conn.execute(_ENTER, (str(row["workspace_id"]),))
+    await conn.execute(ENTER_WORKSPACE, (str(row["workspace_id"]),))
 
 
 async def hold_membership(conn: psycopg.AsyncConnection[Any], owner_key: str) -> None:

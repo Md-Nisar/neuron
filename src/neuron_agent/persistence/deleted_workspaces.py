@@ -23,6 +23,7 @@ from neuron_agent.observability.logging import bind_workspace
 from neuron_agent.persistence.checkpointer import Persistence
 from neuron_agent.persistence.removed_members import delete_private_data
 from neuron_agent.persistence.workspace_status import DELETION_WAIT_DAYS
+from neuron_agent.security.workspaces import ENTER_WORKSPACE
 
 logger = structlog.get_logger(__name__)
 
@@ -42,7 +43,6 @@ _STILL_DUE = _DUE.replace(
     "ORDER BY deletion_requested_at", "AND workspace_id = %s FOR NO KEY UPDATE"
 )
 _MEMBERS = "SELECT member_key FROM neuron_workspace_members WHERE workspace_id = %s"
-_ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
 # The worker's reconcile job queues the purge of every tombstoned base that has none.
 _BASES = (
     "UPDATE knowledge.bases SET deleted_at = now() WHERE workspace_id = %s AND deleted_at IS NULL"
@@ -101,7 +101,7 @@ async def _delete(
         if not await _still_due(conn, workspace_id):
             return
         if tables["bases"]:
-            await conn.execute(_ENTER, (str(workspace_id),))
+            await conn.execute(ENTER_WORKSPACE, (str(workspace_id),))
             await conn.execute(_DOCUMENTS, company)
             await conn.execute(_BASES, company)
             left = await (await conn.execute(_LEFT, company)).fetchone()

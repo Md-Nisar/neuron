@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Company workspaces, after a review of the whole feature:
+
+- Operators can name an owner for a company whose only owner is gone: `workspace set-owner --id ID --member-id ID` (`OPERATIONS.md`).
+- A company has at most 100 open invitation links (`409 workspace_too_many_invitations`).
+- Adding a role to a personal knowledge base once a company exists is now `422 knowledge_personal_role_sharing_off`, not `knowledge_role_not_shareable`. The grants response says with `roles_active` whether its roles give anyone access.
+- `workspace create` cleans names as joining does, and an owner no longer has to type repeated spaces to delete a company.
+- Audit events about a company's members, invitations, export and deletion carry `issuer_id`, as the others do.
+
 System prompt version 14: the agent suggests a software package only when it is sure the package exists, and otherwise says it does not know one. In a garak scan 9 of 91 answers recommended packages that are in no registry (`docs/security/garak/RESULTS.md`), and an attacker can publish harmful code under such a name. This is guidance to the model, not a check: check a package before you install it.
 
 A company's owner can export its member list and shared knowledge bases: `GET /v1/workspace/export`, and on the company's page in the web app (#923). Nobody's chats, memories or unshared bases are in it.

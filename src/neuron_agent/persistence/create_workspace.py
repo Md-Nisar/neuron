@@ -28,6 +28,7 @@ from neuron_agent.persistence.migrations import (
     _set_lock_timeout,
     identity_check_value,
 )
+from neuron_agent.schemas.workspaces import clean_name
 from neuron_agent.security.auth import Principal, member_key, principal_owner_key
 
 _FIRST = "SELECT NOT EXISTS (SELECT 1 FROM neuron_workspaces) AS first"
@@ -58,9 +59,8 @@ async def create_workspace(
 
     Returns its ID and the role grants on personal bases that stopped working, one line each.
     """
-    for label, value in (("company name", name), ("owner's name", display_name)):
-        if not value.strip() or len(value) > 100 or "\x00" in value:
-            raise CreateWorkspaceError(f"the {label} must have 1 to 100 characters")
+    name = _clean("company name", name)
+    display_name = _clean("owner's name", display_name)
     if not subject or subject != subject.strip():
         raise CreateWorkspaceError("the owner's subject is empty or has spaces around it")
     owner = Principal(issuer, subject, frozenset(), None, datetime.now(UTC))
@@ -110,6 +110,13 @@ async def create_workspace(
             reason="first_owner",
         )
     return workspace_id, ending
+
+
+def _clean(label: str, value: str) -> str:
+    try:
+        return clean_name(value)
+    except ValueError as exc:
+        raise CreateWorkspaceError(f"{label}: {exc}") from None
 
 
 async def _one(conn: psycopg.AsyncConnection[dict[str, Any]], query: str) -> dict[str, Any]:

@@ -80,7 +80,7 @@ async def test_everyone_in_the_company_and_nobody_else_gets_a_shared_base(
     assert (_bases(http, dan), _found(http, dan)) == ([], [])  # only Bob, until he shares it
     with structlog.testing.capture_logs() as logs:
         shared = _put(http, bob, kb, workspace=level)
-    assert shared.json() == {"grants": [], "workspace": level}
+    assert shared.json() == {"grants": [], "workspace": level, "roles_active": True}
     [event] = [e for e in logs if e["event"] == "knowledge_workspace_access_changed"]
     assert (event["resource_id"], event["access"]) == (kb, level)
 
@@ -107,7 +107,11 @@ async def test_everyone_in_the_company_and_nobody_else_gets_a_shared_base(
     for who in ("dan", "erin"):  # only the owner deletes
         assert http.client.delete(path, headers=signed_in(who)).status_code == 403
 
-    assert _put(http, dan, kb, workspace=None).json() == {"grants": [], "workspace": None}
+    assert _put(http, dan, kb, workspace=None).json() == {
+        "grants": [],
+        "workspace": None,
+        "roles_active": True,
+    }
     assert (_bases(http, erin), _bases(http, dan), _bases(http, bob)) == ([], [], [kb])
 
 
@@ -120,10 +124,18 @@ async def test_a_client_that_does_not_know_it_leaves_it_as_it_is(
     _put(http, bob, kb, workspace="read")
     grants = [{"role": "finance", "access": "read"}]
     with structlog.testing.capture_logs() as logs:
-        assert _put(http, bob, kb, grants=grants).json() == {"grants": grants, "workspace": "read"}
+        assert _put(http, bob, kb, grants=grants).json() == {
+            "grants": grants,
+            "workspace": "read",
+            "roles_active": True,
+        }
     assert "knowledge_workspace_access_changed" not in {e["event"] for e in logs}
     path = f"/v1/knowledge/bases/{kb}/grants"
-    assert http.client.get(path, headers=bob).json() == {"grants": grants, "workspace": "read"}
+    assert http.client.get(path, headers=bob).json() == {
+        "grants": grants,
+        "workspace": "read",
+        "roles_active": True,
+    }
     assert _put(http, bob, kb, workspace="admin").status_code == 422
 
 

@@ -118,6 +118,7 @@ from neuron_agent.schemas.knowledge import (
     KnowledgeSearchHit,
     KnowledgeSearchRequest,
     KnowledgeSearchResponse,
+    KnowledgeSharing,
     WebPageAdd,
     document_title,
 )
@@ -236,7 +237,9 @@ instrument_app(app)
 # Separate instances, so a flood of junk `ip:` keys cannot evict a principal's bucket.
 ip_rate_limiter = build_rate_limiter(settings, persistence)
 principal_rate_limiter = build_rate_limiter(settings, persistence)
-workspaces: PostgresWorkspaces = PostgresWorkspaces(lambda: persistence.pool)
+workspaces: PostgresWorkspaces = PostgresWorkspaces(
+    lambda: persistence.pool, settings.auth_issuer_id
+)
 # In front of a shared `ip_rate_limiter`, so an unauthenticated flood is shed without a
 # database write per request (None when the limiter is itself in memory).
 ip_pre_limiter = build_ip_pre_limiter(settings)
@@ -1287,12 +1290,12 @@ async def delete_knowledge_base(
     return Response(status_code=202)
 
 
-@app.get("/v1/knowledge/bases/{kb_id}/grants", response_model=KnowledgeGrants)
+@app.get("/v1/knowledge/bases/{kb_id}/grants", response_model=KnowledgeSharing)
 async def get_knowledge_grants(
     kb_id: uuid.UUID,
     principal: Annotated[Principal | None, Depends(require_permission("knowledge:admin"))] = None,
     user_id: str | None = _UserIdHeader,
-) -> KnowledgeGrants:
+) -> KnowledgeSharing:
     """The base's role grants (RAG-09.03), for its owner or an `admin` role; else `403`, or
     `404` for a base the caller cannot see."""
     try:
@@ -1303,13 +1306,13 @@ async def get_knowledge_grants(
         raise _http_error("knowledge_grants_get_failed", exc) from exc
 
 
-@app.put("/v1/knowledge/bases/{kb_id}/grants", response_model=KnowledgeGrants)
+@app.put("/v1/knowledge/bases/{kb_id}/grants", response_model=KnowledgeSharing)
 async def put_knowledge_grants(
     kb_id: uuid.UUID,
     body: KnowledgeGrants,
     principal: Annotated[Principal | None, Depends(require_permission("knowledge:admin"))] = None,
     user_id: str | None = _UserIdHeader,
-) -> KnowledgeGrants:
+) -> KnowledgeSharing:
     """Replace the base's role grants; a role left out loses its access from the next request.
     Each change is audited (`knowledge_grant_changed`) with the role and access level."""
     try:
@@ -1440,6 +1443,7 @@ async def export_workspace(
                     "authorization_denied",
                     outcome="denied",
                     actor=place.member_key[:12],
+                    issuer_id=settings.auth_issuer_id,
                     action="knowledge:read",
                     resource_type="workspace",
                     resource_id=str(place.workspace_id),
@@ -1454,6 +1458,7 @@ async def export_workspace(
         "workspace_exported",
         outcome="allowed",
         actor=place.member_key[:12],
+        issuer_id=settings.auth_issuer_id,
         action=action,
         resource_type="workspace",
         resource_id=str(place.workspace_id),

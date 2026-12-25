@@ -56,7 +56,9 @@ Neuron Agent implements a centralized, typed error taxonomy rooted in `AppError`
 | `rate_limited` | 429 | Yes | Yes | No | API request rate limit exceeded. | Back off; inspect `Retry-After` header. |
 | `quota_exceeded` | 429 | Yes | Yes | No | Caller exceeded rolling provider token budget (`APP_USER_TOKEN_BUDGET`). | Back off; inspect `Retry-After` header. |
 | `too_many_concurrent_runs` | 429 | Yes | Yes | No | Caller has exceeded `APP_MAX_CONCURRENT_RUNS_PER_USER` (2). | Wait for earlier active runs to complete. |
-| `workspace_name_mismatch` | 409 | No | No | Yes | The name typed to delete a company is not its name. | Type the company's name as shown. |
+| `workspace_too_many_invitations` | 409 | No | Yes | No | The company has 100 open invitation links. | Cancel links nobody will use, or wait until they expire. |
+| `knowledge_personal_role_sharing_off` | 422 | No | Yes | No | A role was added to a personal base after the first company was created. | Share it inside a company instead. |
+| `workspace_name_mismatch` | 409 | No | Yes | No | The name typed to delete a company is not its name. | Type the company's name as shown. |
 | `workspace_quota_exceeded` | 429 | Yes | Yes | No | The company's members together spent `APP_WORKSPACE_TOKEN_BUDGET`. | Back off; inspect `Retry-After` header. |
 | `workspace_too_many_concurrent_runs` | 429 | Yes | Yes | No | The company has `APP_WORKSPACE_MAX_CONCURRENT_RUNS` (20) runs in flight. | Wait for colleagues' runs to complete. |
 | `upload_busy` | 429 | Yes | Yes | No | Process upload concurrency cap reached (`APP_KNOWLEDGE_UPLOAD_CONCURRENCY`). | Retry after `Retry-After` header. |

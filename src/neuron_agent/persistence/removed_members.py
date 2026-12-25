@@ -23,6 +23,7 @@ from neuron_agent.errors.base import PersistenceError
 from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_workspace
 from neuron_agent.persistence.checkpointer import Persistence
+from neuron_agent.security.workspaces import ENTER_WORKSPACE
 
 logger = structlog.get_logger(__name__)
 
@@ -50,7 +51,6 @@ _FORGET_NAME = (
     "UPDATE neuron_workspace_members SET display_name = 'former member', updated_at = now()"
     " WHERE member_key = %s AND display_name <> 'former member'"
 )
-_ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
 # The worker's reconcile job queues the purge of every tombstoned base that has none.
 _BASES = (
     "UPDATE knowledge.bases b SET deleted_at = now()"
@@ -109,7 +109,7 @@ async def _delete(
         return {}
     deleted = await delete_private_data(conn, key, tables["memories"])
     if tables["bases"]:
-        await conn.execute(_ENTER, (str(workspace_id),))
+        await conn.execute(ENTER_WORKSPACE, (str(workspace_id),))
         bases = await (await conn.execute(_BASES, (workspace_id, key))).fetchall()
         await conn.execute(_DOCUMENTS, ([row["kb_id"] for row in bases],))
         deleted["knowledge_base"] = len(bases)

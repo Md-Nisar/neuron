@@ -170,7 +170,7 @@ async def test_membership_is_read_afresh_and_only_for_active_members(
     async with AsyncConnectionPool(
         database, min_size=1, open=False, kwargs={"autocommit": True, "row_factory": dict_row}
     ) as pool:
-        store = PostgresWorkspaces(lambda: pool)
+        store = PostgresWorkspaces(lambda: pool, "idp")
         found = WorkspaceMembership(_WORKSPACE, "admin", _MEMBER["member_key"])
         assert await store.membership(_WORKSPACE, owner) == found
         assert await store.membership(_OTHER, owner) is None
@@ -187,6 +187,6 @@ async def test_membership_is_read_afresh_and_only_for_active_members(
         await conn.execute("DROP TABLE neuron_workspace_members CASCADE")
         with pytest.raises(PersistenceError):
             await store.membership(_WORKSPACE, owner)
-    without_pool = PostgresWorkspaces(lambda: None)
+    without_pool = PostgresWorkspaces(lambda: None, "idp")
     with pytest.raises(PersistenceError):
         await without_pool.membership(_WORKSPACE, owner)
