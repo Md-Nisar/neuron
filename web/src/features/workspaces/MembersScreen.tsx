@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 
@@ -16,6 +18,7 @@ export function MembersScreen({
   workspace,
   onLeft,
 }: Readonly<{ deps: DataDeps; workspace: Workspace; onLeft: () => void }>) {
+  const [peopleVersion, setPeopleVersion] = useState(0);
   return (
     <section
       aria-label="Company"
@@ -30,8 +33,14 @@ export function MembersScreen({
       </div>
       {workspace.role !== "member" && (
         <>
-          <MembersSection deps={deps} role={workspace.role} />
-          <InvitationsSection deps={deps} />
+          <MembersSection
+            deps={deps}
+            role={workspace.role}
+            onChanged={() => {
+              setPeopleVersion((version) => version + 1);
+            }}
+          />
+          <InvitationsSection deps={deps} version={peopleVersion} />
           <UsageSection deps={deps} />
         </>
       )}

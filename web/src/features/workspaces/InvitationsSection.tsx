@@ -1,5 +1,5 @@
 import { Check, Copy, Link2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -9,63 +9,24 @@ import type { DataDeps } from "@/features/data/api";
 import { SELECT } from "@/features/knowledge/BaseDialogs";
 import { formatDateTime } from "@/features/knowledge/format";
 
-import {
-  invite,
-  joinLink,
-  listInvitations,
-  revokeInvitation,
-  type Invitation,
-  type InvitedRole,
-} from "./api";
-import { ROLE_TEXT, workspaceErrorText } from "./messages";
+import { invite, joinLink, listInvitations, revokeInvitation, type InvitedRole } from "./api";
+import { ROLE_TEXT } from "./messages";
+import { useServerList } from "./useServerList";
 
-/** Links that let one person each join the company, for its owners and admins (WS-03.03). */
-export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
-  const [open, setOpen] = useState<Invitation[]>([]);
+/**
+ * Links that let one person each join the company, for its owners and admins (WS-03.03). A new
+ * `version` reads them again: a change to a member can end the links they sent.
+ */
+export function InvitationsSection({
+  deps,
+  version,
+}: Readonly<{ deps: DataDeps; version?: number }>) {
+  const { items: open, error, change } = useServerList(() => listInvitations(deps), version);
   const [role, setRole] = useState<InvitedRole>("member");
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [making, setMaking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const queue = useRef(Promise.resolve());
   const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    listInvitations(deps).then(
-      (found) => {
-        if (mounted) setOpen(found);
-      },
-      (failure: unknown) => {
-        if (mounted) setError(workspaceErrorText(failure));
-      },
-    );
-    return () => {
-      mounted = false;
-    };
-    // `deps` is stable for as long as the page shows this company.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /** Changes go one after another; the list then shows what the server holds. */
-  function change(action: () => Promise<void>): void {
-    queue.current = queue.current.then(() => run(action));
-  }
-
-  async function run(action: () => Promise<void>): Promise<void> {
-    let refused: string | null = null;
-    try {
-      await action();
-    } catch (failure) {
-      refused = workspaceErrorText(failure);
-    }
-    try {
-      setOpen(await listInvitations(deps)); // also after a refusal: the link may be gone
-    } catch (failure) {
-      refused ??= workspaceErrorText(failure);
-    }
-    setError(refused);
-  }
 
   async function copy(text: string): Promise<void> {
     try {
@@ -104,7 +65,7 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
           onSubmit={(event) => {
             event.preventDefault();
             setMaking(true); // a second click would make a second link, and hide the first
-            change(async () => {
+            void change(async () => {
               try {
                 const made = await invite(deps, role);
                 setCopied(false);
@@ -152,7 +113,7 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
           </div>
         )}
         <ul aria-label="Links not used yet" className="divide-y rounded-lg border empty:hidden">
-          {open.map((one) => {
+          {open?.map((one) => {
             const what = `${ROLE_TEXT[one.role].label} link from ${displaySafe(one.invited_by)}`;
             const until = formatDateTime(one.expires_at);
             return (
@@ -170,9 +131,7 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
                     // The row is about to go.
                     heading.current?.focus();
                     setLink((shown) => (shown?.id === one.invitation_id ? null : shown));
-                    change(async () => {
-                      await revokeInvitation(deps, one.invitation_id);
-                    });
+                    void change(() => revokeInvitation(deps, one.invitation_id));
                   }}
                 >
                   Cancel

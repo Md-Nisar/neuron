@@ -18,22 +18,27 @@ const person = (n: number, name: string, role: WorkspaceRole, you = false): Memb
 
 /** The members routes over a list; `refuse` answers the next change. */
 function setup(role: WorkspaceRole, people: Member[]) {
-  const state: { people: Member[]; refuse: Response | null } = { people, refuse: null };
+  const state: { people: Member[]; refuse: Response | null; saving: Promise<void> } = {
+    people,
+    refuse: null,
+    saving: Promise.resolve(),
+  };
   const sent: { method: string; id: string; body: unknown }[] = [];
-  const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const method = init?.method ?? "GET";
-    if (method === "GET") return Promise.resolve(jsonResponse(200, { members: state.people }));
+    if (method === "GET") return jsonResponse(200, { members: state.people });
     const id = (input as URL).pathname.split("/").at(-1) ?? "";
     const body = (init?.body === undefined ? null : JSON.parse(init.body as string)) as {
       role: WorkspaceRole;
     } | null;
     sent.push({ method, id, body });
-    if (state.refuse !== null) return Promise.resolve(state.refuse);
+    await state.saving;
+    if (state.refuse !== null) return state.refuse;
     state.people =
       body === null
         ? state.people.filter((one) => one.member_id !== id)
         : state.people.map((one) => (one.member_id === id ? { ...one, role: body.role } : one));
-    return Promise.resolve(new Response(null, { status: 204 }));
+    return new Response(null, { status: 204 });
   });
   const view = render(
     <MembersSection
@@ -117,9 +122,13 @@ describe("a company's people", () => {
     });
   });
 
-  it("sends a change made while another is being saved", async () => {
-    const { sent } = setup("owner", [{ ...olga, you: true }, adam, mia]);
+  it("sends a change made while another is being saved only after it", async () => {
+    const { sent, state } = setup("owner", [{ ...olga, you: true }, adam, mia]);
     await screen.findByText("Mia");
+    let saved!: () => void;
+    state.saving = new Promise((done) => {
+      saved = done;
+    });
     for (const [name, role, article] of [
       ["Mia", "admin", "an"],
       ["Adam", "member", "a"],
@@ -131,6 +140,12 @@ describe("a company's people", () => {
         screen.getByRole("button", { name: `Confirm making ${name} ${article} ${role}` }),
       );
     }
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    await new Promise((done) => setTimeout(done, 20)); // time for the second to go, if it could
+    expect(sent).toHaveLength(1);
+    saved();
     await waitFor(() => {
       expect(sent).toEqual([
         { method: "PATCH", id: mia.member_id, body: { role: "admin" } },
