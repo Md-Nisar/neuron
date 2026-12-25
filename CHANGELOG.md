@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+`GET /v1/me/workspaces` lists the companies you are in (#917).
+
 A knowledge base in a company can be shared with everyone there, to read or to add to: `workspace` in `PUT /v1/knowledge/bases/{kb_id}/grants` (#916, migration 46).
 
 Owners and admins of a company can list its members, change their roles and remove them, and any member can leave: `GET /v1/workspace/members`, `PATCH` and `DELETE /v1/workspace/members/{member_id}`, and `DELETE /v1/workspace/members/me`, with the new scopes `workspaces:read` and `workspaces:manage` (ADR 0023, #914). Company workspaces stay off by default. They can also invite people with a link that works once, for 24 hours (`/v1/workspace/invitations`, #915); only the hash of its token is stored. Migration 44 gives each member a random public ID. `make prune-threads` deletes what a removed member kept private after 30 days.

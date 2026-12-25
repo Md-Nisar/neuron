@@ -541,3 +541,8 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 - **Request Body:** `{"token": "...", "display_name": "Nia"}`. Colleagues see the name; nothing is taken from the login.  
 - **Response (`200 OK`):** `workspace_id`, `name` and `role`. Someone who left within 30 days finds what they kept private again.  
 - **Errors:** `404 workspace_invitation_not_found`, the same for a wrong, used, expired or revoked link, one whose sender lost their role, and a suspended company; `409 workspace_already_member`, which leaves the link unused. Emits `workspace_invitation_used` or `workspace_invitation_refused`.
+
+### 9.6 List My Companies
+`GET /v1/me/workspaces`  
+- **Scope Required:** `workspaces:read`. It needs no `X-Workspace-Id`.  
+- **Response (`200 OK`):** `workspaces`, each with `workspace_id`, `name` and the caller's `role`. Suspended companies are left out, and the list is empty while workspaces are off.

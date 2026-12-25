@@ -35,6 +35,7 @@ from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_workspace
 from neuron_agent.schemas.workspaces import (
     InvitedRole,
+    Workspace,
     WorkspaceInvitation,
     WorkspaceInvitationCreated,
     WorkspaceJoined,
@@ -50,6 +51,12 @@ _MEMBERSHIP = (
     " JOIN neuron_workspaces w USING (workspace_id)"
     " WHERE m.workspace_id = %s AND m.owner_key = %s"
     " AND m.removed_at IS NULL AND w.status = 'active'"
+)
+_MINE = (
+    "SELECT w.workspace_id, w.name, m.role FROM neuron_workspace_members m"
+    " JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.owner_key = %s AND m.removed_at IS NULL AND w.status = 'active'"
+    " ORDER BY lower(w.name), w.workspace_id"
 )
 _MEMBERS = (
     "SELECT member_id, display_name, role, joined_at, member_key = %s AS you"
@@ -147,6 +154,12 @@ class PostgresWorkspaces:
         if row is None:
             return None
         return WorkspaceMembership(workspace_id, row["role"], row["member_key"])
+
+    async def mine(self, owner_key: str) -> list[Workspace]:
+        """The active companies a person is in."""
+        async with self._connection() as conn:
+            cursor = await conn.execute(_MINE, (owner_key,))
+            return [Workspace(**row) for row in await cursor.fetchall()]
 
     async def members(self, place: WorkspaceMembership) -> list[WorkspaceMember]:
         """The company's active members, for its owners and admins."""

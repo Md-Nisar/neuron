@@ -303,3 +303,39 @@ async def test_the_app_role_may_change_nothing_else(
     change: str,
 ) -> None:
     assert "permission denied" in await _denied(role_db.app_dsn, change)
+
+
+async def test_a_person_sees_only_the_active_companies_they_are_in(
+    ask: Ask,
+    role_db: RoleDatabase,  # noqa: F811
+    jwt_api: JwtApi,
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def mine(who: str, place: uuid.UUID | None = None, scopes: str = "workspaces:read") -> Any:
+        headers = _in(place, make_token(sub=who, scopes=scopes))
+        response = jwt_api.client.get("/v1/me/workspaces", headers=headers)
+        return response.json()["workspaces"] if response.status_code == 200 else response
+
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
+        await conn.execute(
+            "INSERT INTO neuron_workspace_members"
+            " (workspace_id, owner_key, member_key, role, display_name)"
+            " VALUES (%s, %s, %s, 'member', 'olga')",
+            (GLOBEX, _key("olga", None), _key("olga", GLOBEX)),
+        )
+        await conn.execute(
+            "UPDATE neuron_workspaces SET name = 'Zeta' WHERE workspace_id = %s", (ACME,)
+        )
+        globex = {"workspace_id": str(GLOBEX), "name": "c", "role": "member"}
+        acme = {"workspace_id": str(ACME), "name": "Zeta", "role": "owner"}
+        assert mine("olga") == mine("olga", ACME) == [globex, acme]
+        assert mine("gus") == [globex | {"role": "owner"}]
+        assert mine("rex") == mine("nobody") == []  # removed, and never a member
+        assert mine("olga", scopes="threads:read").status_code == 403
+        await conn.execute(
+            "UPDATE neuron_workspaces SET status = 'suspended' WHERE workspace_id = %s", (GLOBEX,)
+        )
+        assert mine("olga") == [acme]
+    monkeypatch.setattr(api_main, "settings", jwt_api.settings)
+    assert mine("olga") == []

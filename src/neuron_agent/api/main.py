@@ -126,6 +126,7 @@ from neuron_agent.schemas.workspaces import (
     WorkspaceJoined,
     WorkspaceMembersResponse,
     WorkspaceMemberUpdate,
+    WorkspacesResponse,
 )
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
@@ -1313,6 +1314,21 @@ async def put_knowledge_grants(
         )
     except AppError as exc:
         raise _http_error("knowledge_grants_put_failed", exc) from exc
+
+
+@app.get("/v1/me/workspaces", response_model=WorkspacesResponse)
+async def list_my_workspaces(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspacesResponse:
+    """The companies the caller is in, whichever one the request names: what a client offers to
+    switch between. None while workspaces are off."""
+    if principal is None or settings.identity_hash_key is None or not settings.workspaces_enabled:
+        return WorkspacesResponse(workspaces=[])
+    try:
+        key = principal_owner_key(principal, settings.identity_hash_key.get_secret_value())
+        return WorkspacesResponse(workspaces=await workspaces.mine(key))
+    except AppError as exc:
+        raise _http_error("workspaces_list_failed", exc) from exc
 
 
 def _workspace(principal: Principal | None) -> WorkspaceMembership:
