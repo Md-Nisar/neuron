@@ -36,7 +36,7 @@ Maintains the forward-only migration log applied by `persistence.cli setup`.
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
-| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–29). |
+| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–51). |
 | `name` | `text` | NOT NULL | Human-readable migration identifier. |
 | `applied_at` | `timestamptz` | NOT NULL DEFAULT `now()` | Timestamp when migration was executed. |
 
@@ -133,7 +133,47 @@ The hash-chained audit log (ADR 0021, migration 39). The app role has no right o
 
 ---
 
-### 2.8 LangGraph Core Tables (`public`)
+### 2.8 Company Workspaces (ADR 0023)
+Someone's personal workspace has no row. The app role can read all three tables; what it may write is limited by column rights and triggers.
+
+**`neuron_workspaces`**, one row per company:
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `workspace_id` | `uuid` | PRIMARY KEY | The company, sent as `X-Workspace-Id`. |
+| `name` | `text` | NOT NULL, 1–100 characters | Shown to its members; `deleted` once it is gone. |
+| `status` | `text` | NOT NULL DEFAULT `'active'` | `active`, `suspended` or `deleting`. |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL DEFAULT `now()` | |
+| `deletion_requested_at`, `deleted_at` | `timestamptz` | NULL | When an owner asked, and when its data was gone. |
+
+**`neuron_workspace_members`**, primary key `(workspace_id, owner_key)`:
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `workspace_id` | `uuid` | REFERENCES `neuron_workspaces` | |
+| `owner_key` | `text` | NOT NULL, 64 hex | The person: their personal owner key. |
+| `member_key` | `text` | NOT NULL UNIQUE, 64 hex | What their data in this company is filed under. |
+| `member_id` | `uuid` | NOT NULL UNIQUE | Random; what the API calls them. |
+| `role` | `text` | NOT NULL | `owner`, `admin` or `member`. A trigger keeps the last owner. |
+| `display_name` | `text` | NOT NULL, 1–100 characters | |
+| `joined_at`, `updated_at` | `timestamptz` | NOT NULL DEFAULT `now()` | |
+| `removed_at` | `timestamptz` | NULL | Set when they leave or are removed. |
+
+**`neuron_workspace_invitations`**, one row per link:
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `invitation_id` | `uuid` | PRIMARY KEY | |
+| `workspace_id` | `uuid` | REFERENCES `neuron_workspaces` | |
+| `token_hash` | `text` | NOT NULL UNIQUE, 64 hex | SHA-256 of the token; the token is not stored. |
+| `role` | `text` | NOT NULL | `admin` or `member`. |
+| `sent_by` | `text` | REFERENCES `neuron_workspace_members (member_key)` | |
+| `created_at`, `expires_at` | `timestamptz` | NOT NULL | 24 hours apart. |
+| `used_at`, `revoked_at` | `timestamptz` | NULL | |
+
+---
+
+### 2.9 LangGraph Core Tables (`public`)
 Managed by LangGraph's `AsyncPostgresSaver.setup()`:
 - `checkpoints`: Thread checkpoint state metadata (thread_id, checkpoint_id, parent_id, checkpoint, metadata).
 - `checkpoint_blobs`: Serialized state payloads.
@@ -177,6 +217,10 @@ Knowledge base containers owned by a creator or shared with verified roles.
 | `profile_id` | `smallint` | REFERENCES `knowledge.index_profiles` | Active embedding profile ID. |
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | Creation timestamp. |
 | `deleted_at` | `timestamptz` | NULL | Tombstone timestamp when deleted. |
+| `workspace_id` | `uuid` | NULL, REFERENCES `neuron_workspaces` | The company the base belongs to (ADR 0023); NULL is personal. |
+| `workspace_access` | `text` | NULL, only with `workspace_id` | What everyone in that company may do: `read`, `write`, or NULL for not shared with everyone. |
+
+- **Row-level security:** the app role sees personal bases and those of the company its transaction named in `neuron.workspace_id` (policy `workspace_scope`); the worker sees every base (`worker_all_rows`). Every query filters on the workspace as well.
 
 ---
 

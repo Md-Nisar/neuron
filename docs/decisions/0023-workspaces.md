@@ -4,7 +4,8 @@
 
 Accepted (2026-12-24, #926). The owner approved the direction and decisions D1 to D5 of the
 [workspaces backlog](../product/NEURON_WORKSPACES_BACKLOG.md) and left the remaining choices to the
-implementer. **The owner has not yet reviewed this text.** Being built. Amends ADR 0006 and ADR 0014 (see "Amendments").
+implementer. **The owner has not yet reviewed this text.** Built (WS-E01 to
+WS-E04), not released, off by default; WS-E05 and WS-E06 wait for a customer. Amends ADR 0006 and ADR 0014 (see "Amendments").
 
 ## Context
 
@@ -160,8 +161,9 @@ source, from Open WebUI, or from any `ee/` folder. Any MIT code copied keeps its
 3. Only then can a company be created.
 
 Turning the feature off later hides company data without moving or deleting it; the filters and RLS stay on.
-Rolling back to a version that knows no workspaces is unsafe once a company exists, because it would match role
-grants across companies. The runbook must say so.
+Rolling back to a version that knows no workspaces (v1.4.0 or older) is unsafe once a company exists. It ignores
+`X-Workspace-Id`, so what people do in a company is saved in their personal workspace, and personal bases are shared
+by role again. The runbook says so; the way back is to fix forward or turn the feature off.
 
 ## What this does not do
 
@@ -204,5 +206,5 @@ grants across companies. The runbook must say so.
 - A person's token budget, storage quota and concurrent runs are counted separately in each company. Only operators can
   create companies, and company limits (WS-04.01) come before release.
 - Company limits are deployment settings, the same for every company, until plans exist (WS-E06). They use the users'
-  ledger and lease tables under the key `workspace:<id>`, so a run in a company makes two more short transactions.
+  ledger and lease tables under the key `workspace:<id>`, so a run in a company makes up to four more short transactions.
 - Each new table, route or tool must say how it handles workspaces; the attack suite fails if it does not.

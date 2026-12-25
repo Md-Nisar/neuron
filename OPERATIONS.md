@@ -351,7 +351,7 @@ are in seconds. Instruments:
 | `neuron.feedback` | counter | `neuron.feedback.score`: `up`, `down`; `neuron.feedback.reason`: a fixed reason or `none` |
 | `neuron.memory.operations` | counter | `neuron.memory.operation`: `remember`, `list`, `forget`, `erase`; `neuron.outcome`: `success`, `error` |
 | `neuron.model.fallbacks` | counter | `neuron.fallback.from`, `neuron.fallback.to`: the configured model ids switched from and to |
-| `neuron.agent.policy.blocks` | counter | `neuron.rule`: `empty_message`, `message_too_long`, `control_characters`, `token_budget`, `concurrent_runs`, `workspace_token_budget`, `workspace_concurrent_runs`, `concurrent_streams`, `request_rate`, `insufficient_scope`, `unknown_tool` |
+| `neuron.agent.policy.blocks` | counter | `neuron.rule`: `empty_message`, `message_too_long`, `control_characters`, `token_budget`, `concurrent_runs`, `workspace_token_budget`, `workspace_concurrent_runs`, `concurrent_streams`, `request_rate`, `insufficient_scope`, `unknown_tool`, `workspace_unsupported` (a tool refused because it does not work in a company) |
 | `neuron.citations.rejected` | counter, `{citation}` | none. `cite_id`s an answer listed that no knowledge tool returned in its run (made up, or copied from a passage); they are dropped from the answer (log `citations_rejected`) |
 | `neuron.knowledge.search.duration` | histogram | `neuron.knowledge.search.mode` (`hybrid`, `dense`, `fts`), `neuron.outcome` (`success`, `error`), `error.type`. The embedding call and the database queries of one search; a hybrid search whose provider is down still succeeds, on full text (log `knowledge_search_dense_skipped`) |
 | `neuron.knowledge.search.degraded` | counter, `{search}` | `neuron.outcome` (`dense_skipped`: a hybrid search ran on full text only; `rerank_skipped`: the fused order was kept), `error.type` (the stable code, e.g. `embedding_provider_unavailable`, `rerank_timeout`, `rerank_circuit_open`, `processing_locality_forbidden`). Searches that succeeded without a step they were configured for (logs `knowledge_search_dense_skipped`, `knowledge_rerank_skipped`) |
@@ -445,8 +445,9 @@ python -m neuron_agent.persistence.cli workspace create \
   `make prune-threads`. Check the ID twice: this skips the 30-day wait.
 - **The first company ends sharing by role between personal knowledge bases.** If any base is shared
   that way, the command lists the grants and creates nothing until you add `--confirm`.
-- **After the first company exists, do not roll back** to a version without workspaces: it would match
-  role grants across companies. `APP_IDENTITY_HASH_KEY` cannot be rotated while a company exists.
+- **After the first company exists, do not roll back** to v1.4.0 or older. Such a version ignores
+  `X-Workspace-Id`: what people do in a company would be saved in their personal workspace, and personal
+  bases would be shared by role again. See "Rollback". `APP_IDENTITY_HASH_KEY` cannot be rotated while a company exists.
 - The database refuses to remove, demote, move or delete a company's last owner
   (`neuron_workspace_last_owner`), also in SQL run by hand. It does not cover `TRUNCATE` or a company
   whose status is `deleting`.
@@ -456,6 +457,10 @@ in it gets `404 workspace_not_found`, owners included, and a run in progress los
 call. Nothing is deleted, but the 30 days for members already removed keep running.
 `workspace resume --id <workspace ID>` opens it again. It also undoes a deletion an owner asked for,
 within 30 days and only while the company has an owner.
+
+**Turning the feature off** (`APP_WORKSPACES_ENABLED=false`) hides every company and deletes nothing. It does
+not pause a deletion or the 30 days of removed members: `make prune-threads` still carries them out. The
+`workspace` commands, `resume` too, need the setting on, so resume a company first if it should stay.
 
 **When a company's only owner is gone.** Nobody in it can name another, so an operator does. Check who is
 asking first, as an owner can export and delete the company. As the migration role, find the member with
@@ -469,13 +474,13 @@ their files, so it must be running; until it has, prune logs `workspace_deletion
 next prune then deletes the invitations and members and writes `workspace_deleted`. What stays: the audit log,
 the company's row (its ID and dates, no name), counters without content until they expire within the budget
 window, and backups. **A backup holds the company's data until the backup expires**, so tell the customer your
-backup retention. After restoring one made before the deletion finished, run prune again; if it was made before
-the request, the company is active again and an owner must ask once more.
+backup retention. After restoring one, follow "Companies after a restore" before any prune.
 
 **Limits.** Beside each member's own limits, a company has a token budget (`APP_WORKSPACE_TOKEN_BUDGET`,
 over the same window) and a cap on runs in flight (`APP_WORKSPACE_MAX_CONCURRENT_RUNS`). The stricter
 refuses. They are the same for every company, and use the ledger and lease tables of the users' limits
-under the key `workspace:<id>`. A run in a company therefore costs two more short transactions.
+under the key `workspace:<id>`. A run in a company therefore costs up to four more short transactions:
+reserve and settle tokens, claim and release a run.
 Its knowledge bases together hold at most `APP_WORKSPACE_MAX_BYTES` and `APP_WORKSPACE_MAX_DOCUMENTS`,
 whoever uploaded; a deleted document counts until its purge. Web pages are sized after they
 are fetched, so pages already queued can take a company a little past its bytes, as for a user.
@@ -759,12 +764,12 @@ With `APP_LIMITS_BACKEND=postgres` both guards are shared (ADR 0008 decision 8).
 
    The runtime DSN must name the **app role** (`neuron_app`), never the database owner or the migrator: a web process running as the schema owner can drop tables. The migration DSN is read by `setup` only. In production, settings refuse start-up when both DSNs use the same user, and the web process refuses to open its pool unless it is connected as `APP_POSTGRES_APP_ROLE` and that role is not a superuser, has no `BYPASSRLS`, is not a member of the schema owner and cannot `CREATE` in the schema. Staging may use one role (ADR 0008 decision 17), so neither check applies there. DSNs are `SecretStr`s and never logged.
 
-   **Start-up checks (staging and production; development and test skip them).** After the pool opens, the process runs the checks below on one connection and stops on the first failure: the pool is closed, the process exits instead of serving (so `/health/ready` never answers and the platform keeps the previous release), and one `database_startup_check_failed` error is logged with an `error_code`. The log and the exception carry no DSN, password, host or key. `python -m neuron_agent.persistence.cli prune` runs the same checks against its own `APP_POSTGRES_DSN`, exits 1 and prints `prune failed: <error_code>: <fixed text>`; give the cron job `APP_IDENTITY_HASH_KEY` too.
+   **Start-up checks (staging and production; development and test run them only with company workspaces on, which need the role, identity-key and knowledge checks everywhere).** After the pool opens, the process runs the checks below on one connection and stops on the first failure: the pool is closed, the process exits instead of serving (so `/health/ready` never answers and the platform keeps the previous release), and one `database_startup_check_failed` error is logged with an `error_code`. The log and the exception carry no DSN, password, host or key. `python -m neuron_agent.persistence.cli prune` runs the same checks against its own `APP_POSTGRES_DSN`, exits 1 and prints `prune failed: <error_code>: <fixed text>`; give the cron job `APP_IDENTITY_HASH_KEY` too.
 
    | `error_code` | Meaning | Fix |
    | --- | --- | --- |
    | `tls_required` | `pg_stat_ssl` shows no TLS for this connection (staging and production) | Use `sslmode=verify-full` (or `require`) in the DSN and enable TLS on the server. Behind a transaction pooler this describes the pooler-to-Postgres leg only. |
-   | `role_not_app_user` | Production: the database user is not `APP_POSTGRES_APP_ROLE` | Point `APP_POSTGRES_DSN` at the app role. |
+   | `role_not_app_user` | Production, or company workspaces on: the database user is not `APP_POSTGRES_APP_ROLE` | Point `APP_POSTGRES_DSN` at the app role. |
    | `role_too_privileged` | Production, or company workspaces on: the role is a superuser, has `BYPASSRLS`, belongs to the schema owner or can `CREATE` in the schema | Revoke the privilege; re-run `setup`. |
    | `identity_key_mismatch` | This process's `APP_IDENTITY_HASH_KEY` differs from the key `setup` recorded in `neuron_meta` | Fix the replica's secret. To change the key on purpose, follow the rotation steps (it orphans threads) and run `setup --rotate-identity-key`. |
    | `identity_key_unrecorded` | `neuron_meta` has no check value, or migration 12 is missing | Run `setup` with `APP_IDENTITY_HASH_KEY` set, as a deploy step before the new image starts. |
@@ -772,7 +777,7 @@ With `APP_LIMITS_BACKEND=postgres` both guards are shared (ADR 0008 decision 8).
    | `store_missing` | Memory is on (`APP_MEMORY_ENABLED=true`) and the `store` table does not exist | Run `setup` with `APP_MEMORY_ENABLED=true` as the deploy step. |
    | `vector_extension_missing` | Knowledge is on (`APP_KNOWLEDGE_ENABLED=true`) and the `vector` extension is not installed in the database; `setup` reports the same code when the server lacks pgvector or the migrator cannot create it | Use a Postgres with pgvector (the pinned `pgvector/pgvector:pg16` image), run `CREATE EXTENSION vector` as a superuser, then `setup`. |
    | `knowledge_schema_missing` | Knowledge is on and the `knowledge` schema does not exist; `setup` reports the same code when the migrator cannot create it | Run `CREATE SCHEMA knowledge AUTHORIZATION neuron_migrator` as a superuser, then `setup` with `APP_KNOWLEDGE_ENABLED=true`. |
-   | `knowledge_schema_untrusted` | `setup`: the `knowledge` schema is not owned by the migrator, or `PUBLIC` or the app role can `CREATE` in it. Production start-up: the runtime role can `CREATE` in it | As a superuser: `ALTER SCHEMA knowledge OWNER TO neuron_migrator` and `REVOKE CREATE ON SCHEMA knowledge FROM PUBLIC, neuron_app`; re-run `setup`. |
+   | `knowledge_schema_untrusted` | `setup`: the `knowledge` schema is not owned by the migrator, or `PUBLIC` or the app role can `CREATE` in it. Production start-up: the runtime role can `CREATE` in it. Both: row-level security on `knowledge.bases` is not as `setup` made it (ADR 0023) | As a superuser: `ALTER SCHEMA knowledge OWNER TO neuron_migrator` and `REVOKE CREATE ON SCHEMA knowledge FROM PUBLIC, neuron_app`; re-run `setup` with the worker's role in `APP_POSTGRES_WORKER_ROLE`. If only the policy differs, find out who changed it. |
    | `knowledge_profile_mismatch` | `setup`: the embedding provider, model or dimensions in settings differ from index profile 1, which this database was set up with | Restore the earlier `APP_KNOWLEDGE_EMBEDDING_*` settings; changing the model needs a re-index. |
    | `audit_log_missing` | The audit log is on (`APP_AUDIT_LOG_ENABLED=true`) and this role cannot run `neuron_audit_append` | Run `setup` as the migrator. |
    | `audit_log_writable` | Production: the runtime role can read or change the audit log | Run `setup` as the migrator, which revokes it; investigate who granted it. |
@@ -880,7 +885,7 @@ Clients that disconnect stop their run: model and tool calls are cancelled. A cl
 | `APP_ALLOWED_HOSTS` | `[]` (any host) | JSON list of accepted lowercase hostnames, without scheme or port (the port is ignored when matching); `*.example.com` matches subdomains. Other hosts get `400 Invalid host header`. `/health/*` is exempt, since probes usually address the instance by IP. Set it in production for self-hosted deployments. |
 | `APP_HSTS_MAX_AGE_SECONDS` | `0` (off) | Sends `Strict-Transport-Security: max-age=N`. Required (> 0) in production; enable elsewhere only when every client reaches the API over HTTPS. |
 
-CORS allows `GET`, `POST` and `DELETE` with the `Authorization`, `Content-Type`, `Idempotency-Key` (knowledge uploads) and `X-Correlation-ID` request headers, and exposes `Retry-After` and `X-Correlation-ID` to scripts. Preflights are cached for 10 minutes. Credentialed (cookie) CORS is never enabled: browsers send the bearer token in `Authorization`.
+CORS allows `GET`, `POST` and `DELETE` with the `Authorization`, `Content-Type`, `Idempotency-Key` (knowledge uploads), `X-Correlation-ID` and `X-Workspace-Id` request headers, and exposes `Retry-After` and `X-Correlation-ID` to scripts. Preflights are cached for 10 minutes. Credentialed (cookie) CORS is never enabled: browsers send the bearer token in `Authorization`.
 
 Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. `/v1/*` responses, including errors and streams, carry `Cache-Control: no-store`. Unhandled errors are answered as `500 {"detail": "internal_server_error"}` with the same headers. If the proxy adds security headers of its own, don't repeat these: nginx `add_header` appends rather than replaces, so clients would receive both copies. The stream's `X-Accel-Buffering: no` is consumed by nginx and is unaffected by these headers.
 
@@ -1109,11 +1114,12 @@ The reference deployment is Render (ADR 0008). Every Render-specific statement b
 
 Rollback is redeploying the previous digest; there are no down-migrations (ADR 0008 decision 7).
 
-1. **Choose the digest.** The previous release's `image-digest` artifact (the `image-publish` run of the previous tag's commit). Verify it with `gh attestation verify` as in "Published image and attestation".
-2. **Redeploy it.** Re-run the `deploy.yml` production job for that tag (a re-run keeps the original digest), or in the Dashboard set each production service to that digest. Do both web and cron to the same digest.
-3. **When it is safe.** Only while the previous release works against the current schema. Migrations are expand-only (add tables, nullable columns, concurrent indexes), so the previous release keeps working after a forward migration; a later release that contracts the schema (`contract_release` in `persistence/migrations.py`) cannot be rolled back past the release that stopped using the old shape. Check `neuron_migrations` against the previous release's `MIGRATIONS` list: the previous image must not need a table, column or index the database lacks. Rehearsed (2026-10-29, `docs/releases/v0.9.0-gate/rollback-rehearsal-with-migration.txt`): with three additive migrations applied, the v0.8.0 image ran against the migrated database, passed the smoke test, read an old thread and wrote a rating; the contract case (a dropped or renamed column) was not rehearsed.
-4. **When a migration must be reverted.** Write a new forward migration that undoes it (a release of its own, through the pipeline); never edit LangGraph's tables or `neuron_migrations` by hand, and never `DROP` anything to "fix" a deploy. A `langgraph-checkpoint-postgres` bump follows `docs/rollback-test-checkpoint-postgres.md`.
-5. **Verify** with the smoke test and `/health/ready`; record the digest rolled back to.
+1. **Check for companies.** Going back to v1.4.0 or older is safe only while none exists. As the migrator: `SELECT EXISTS (SELECT 1 FROM neuron_workspaces);` (an error that the table does not exist means none). If it is true, do not go back: fix forward with a new release, or set `APP_WORKSPACES_ENABLED=false` on the current one.
+2. **Choose the digest.** The previous release's `image-digest` artifact (the `image-publish` run of the previous tag's commit). Verify it with `gh attestation verify` as in "Published image and attestation".
+3. **Redeploy it.** Re-run the `deploy.yml` production job for that tag (a re-run keeps the original digest), or in the Dashboard set each production service to that digest. Do both web and cron to the same digest.
+4. **When it is safe.** Only while the previous release works against the current schema. Migrations are expand-only (add tables, nullable columns, concurrent indexes), so the previous release keeps working after a forward migration; a later release that contracts the schema (`contract_release` in `persistence/migrations.py`) cannot be rolled back past the release that stopped using the old shape. Check `neuron_migrations` against the previous release's `MIGRATIONS` list: the previous image must not need a table, column or index the database lacks. Rehearsed (2026-10-29, `docs/releases/v0.9.0-gate/rollback-rehearsal-with-migration.txt`): with three additive migrations applied, the v0.8.0 image ran against the migrated database, passed the smoke test, read an old thread and wrote a rating; the contract case (a dropped or renamed column) was not rehearsed.
+5. **When a migration must be reverted.** Write a new forward migration that undoes it (a release of its own, through the pipeline); never edit LangGraph's tables or `neuron_migrations` by hand, and never `DROP` anything to "fix" a deploy. A `langgraph-checkpoint-postgres` bump follows `docs/rollback-test-checkpoint-postgres.md`.
+6. **Verify** with the smoke test and `/health/ready`; record the digest rolled back to.
 
 For a LangSmith/Agent Server deployment (not release-gating), revert to the previous repository revision. Before removing graph nodes or state fields, verify no active threads depend on them.
 
@@ -1168,7 +1174,21 @@ Each secret, with a maximum age (a rule for the owner to adjust). Rotate sooner 
 Assumptions to confirm in the Render account: the PITR window of the chosen plan, that backups are encrypted and keyed by Render, and the plan's backup retention. Record them here when known: window ____, encryption ____, retention ____.
 
 - **Relation to retention.** A backup keeps threads that `APP_THREAD_RETENTION_DAYS` or a user's erasure later deleted, until the backup expires; size backup retention against the data-retention policy.
-- **Replaying erasures after a restore.** After restoring to a point in time, re-apply every erasure made after that point: the audit log records each erasure (`thread_deleted`, `user_data_erased`; see "Conversation Retention and Deletion") with the actor and time; re-run each one. For companies, also re-apply what ended someone's access: `workspace_member_removed`, `workspace_member_role_changed`, `workspace_suspended`, `workspace_deletion_requested`, and `knowledge_grant_changed` and `knowledge_workspace_access_changed` with access `none`. An owner or admin repeats these in the app, not in SQL: a removal also cancels links and hands over shared bases. Cancel every invitation link too, as one used or cancelled since then works again: `UPDATE neuron_workspace_invitations SET revoked_at = now() WHERE used_at IS NULL AND revoked_at IS NULL;`. Then `python -m neuron_agent.persistence.cli prune`. Do not return the restored database to service before the replay.
+- **Replaying erasures after a restore.** After restoring to a point in time, re-apply every erasure made after that point: the audit log records each erasure (`thread_deleted`, `user_data_erased`; see "Conversation Retention and Deletion") with the actor and time; re-run each one. With companies, follow "Companies after a restore" below. Then `python -m neuron_agent.persistence.cli prune`. Do not return the restored database to service before the replay.
+- **Companies after a restore** (ADR 0023). **Keep every scheduled prune stopped until this is done.** The restored database has forgotten what was undone after the restore point, so a prune could delete a live company. Read the events after that point from your log store, because a restored `neuron_audit_log` ends there. A member's `resource_id`, and every `actor`, is the first 12 characters of their `member_key`.
+  1. As the migrator, list the companies waiting for deletion and everyone who has left one. These are what this or a later prune deletes, 30 days after the date shown:
+
+     ```sql
+     SELECT workspace_id, name, deletion_requested_at FROM neuron_workspaces
+     WHERE status = 'deleting' AND deleted_at IS NULL;
+     SELECT workspace_id, left(member_key, 12) AS member, display_name, removed_at
+     FROM neuron_workspace_members WHERE removed_at IS NOT NULL;
+     ```
+
+  2. For each company listed that has a later `workspace_resumed` event, open it again, in SQL because `workspace resume` refuses after 30 days: `UPDATE neuron_workspaces SET status = 'active', deletion_requested_at = NULL WHERE workspace_id = '<ID>';`.
+  3. For each person listed whose `member` is the `actor` of a later `workspace_invitation_used` event, bring them back with the `role` of that event: `UPDATE neuron_workspace_members SET removed_at = NULL, role = '<role>' WHERE workspace_id = '<ID>' AND left(member_key, 12) = '<member>';`.
+  4. Cancel every invitation link, as one used or cancelled since then works again: `UPDATE neuron_workspace_invitations SET revoked_at = now() WHERE used_at IS NULL AND revoked_at IS NULL;`.
+  5. Repeat what ended someone's access, in the order it happened. With the command line: `workspace_suspended` (`workspace suspend --id <ID>`). In the app, by an owner or admin and not in SQL, as a removal also cancels links and hands over shared bases: `workspace_member_removed`, `workspace_member_role_changed`, `workspace_deletion_requested` (by an owner; its 30 days start again), and `knowledge_grant_changed` and `knowledge_workspace_access_changed` with access `none`.
 - **Restore to a new database** (the production database is not overwritten):
   1. Start the restore to a new Render Postgres instance from the Dashboard (point in time or latest backup). Keep `ipAllowList: []`.
   2. Create the roles with `roles.sql` and run `setup` as the migrator (it adds grants and is idempotent); the identity key must be the same value as production or every thread is orphaned.
@@ -1277,7 +1297,8 @@ WHERE relname IN ('checkpoints', 'checkpoint_blobs', 'checkpoint_writes',
                   'neuron_run_leases', 'neuron_token_ledger',
                   'neuron_token_settlements', 'neuron_rate_buckets',
                   'neuron_thread_meta', 'neuron_feedback',
-                  'neuron_workspaces', 'neuron_workspace_members')
+                  'neuron_workspaces', 'neuron_workspace_members',
+                  'neuron_workspace_invitations')
 ORDER BY pg_total_relation_size(oid) DESC;
 SELECT pg_size_pretty(pg_database_size(current_database()));
 ```

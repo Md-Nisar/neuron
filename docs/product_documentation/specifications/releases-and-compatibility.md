@@ -16,7 +16,7 @@ Neuron Agent follows [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MI
 To achieve zero-downtime rolling deployments, all database changes adhere to the **expand/contract** pattern:
 1. **Expand Phase:** Migrations add new tables, nullable columns, and non-blocking concurrent indexes (`CREATE INDEX CONCURRENTLY`). The database remains 100% compatible with the previous application release.
 2. **Contract Phase:** Deprecated columns or legacy tables are dropped only in subsequent releases, after all running replicas have been successfully upgraded.
-3. **Rollback Strategy:** There are **no down-migrations**. In the event of a deployment failure, rollback consists simply of redeploying the previous container image.
+3. **Rollback Strategy:** There are **no down-migrations**. In the event of a deployment failure, rollback consists simply of redeploying the previous container image. **Exception:** once a company workspace exists (ADR 0023), do not go back to v1.4.0 or older (`OPERATIONS.md`, "Rollback").
 
 ---
 

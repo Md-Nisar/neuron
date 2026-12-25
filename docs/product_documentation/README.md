@@ -70,7 +70,7 @@ docs/product_documentation/
 │   ├── data-gateway.md                              # Experimental database questions: users, operators, hardening
 │   └── production-operations.md                     # Deployment, health probes, Prometheus/OTel, runbooks, backup
 ├── reference/
-│   ├── rest-api.md                                  # Complete REST API reference (32 endpoints with schemas)
+│   ├── rest-api.md                                  # Complete REST API reference (45 endpoints with schemas)
 │   ├── sse-protocol.md                              # Server-Sent Events (SSE) Protocol v1 specification
 │   ├── configuration.md                             # Complete APP_* settings dictionary & validation rules
 │   ├── database-schema.md                           # PostgreSQL tables, indexes, RLS policies, 29 migrations

@@ -45,6 +45,12 @@ x-api: &api
     APP_IDENTITY_HASH_KEY: reference-stack-identity-key-local-only-0001
     APP_CHECKPOINTER: postgres
     APP_MEMORY_ENABLED: "true"
+    # Company workspaces and what one company may use (ADR 0023).
+    APP_WORKSPACES_ENABLED: ${APP_WORKSPACES_ENABLED:-false}
+    APP_WORKSPACE_TOKEN_BUDGET: ${APP_WORKSPACE_TOKEN_BUDGET:-1000000}
+    APP_WORKSPACE_MAX_CONCURRENT_RUNS: ${APP_WORKSPACE_MAX_CONCURRENT_RUNS:-20}
+    APP_WORKSPACE_MAX_BYTES: ${APP_WORKSPACE_MAX_BYTES:-10000000000}
+    APP_WORKSPACE_MAX_DOCUMENTS: ${APP_WORKSPACE_MAX_DOCUMENTS:-10000}
     # Off unless set; with it on, `--profile knowledge` adds the ingestion worker (RAG-02.01).
     APP_KNOWLEDGE_ENABLED: ${KNOWLEDGE_ENABLED:-false}
     APP_KNOWLEDGE_BLOB_ROOT: /var/lib/neuron/knowledge-blobs

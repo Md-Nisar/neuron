@@ -7,7 +7,7 @@ Accepted.
 > **Amended** by "Amendment: verified roles in `Principal`" below (RAG-09.02, proposed
 > 2026-11-12; accepted by the owner when its PR merges).
 >
-> **To be amended** by ADR 0023 (workspaces, proposed 2026-12-24).
+> **Amended** by ADR 0023 (workspaces, accepted 2026-12-24).
 
 ## Problem
 

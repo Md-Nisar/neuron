@@ -56,6 +56,13 @@ Neuron Agent implements a centralized, typed error taxonomy rooted in `AppError`
 | `rate_limited` | 429 | Yes | Yes | No | API request rate limit exceeded. | Back off; inspect `Retry-After` header. |
 | `quota_exceeded` | 429 | Yes | Yes | No | Caller exceeded rolling provider token budget (`APP_USER_TOKEN_BUDGET`). | Back off; inspect `Retry-After` header. |
 | `too_many_concurrent_runs` | 429 | Yes | Yes | No | Caller has exceeded `APP_MAX_CONCURRENT_RUNS_PER_USER` (2). | Wait for earlier active runs to complete. |
+| `workspace_required` | 400 | No | Yes | No | A company route was called without `X-Workspace-Id`. | Send the company's ID. |
+| `workspace_not_found` | 404 | No | Yes | No | The company does not exist, is suspended or being deleted, or the caller is not in it. | Pick one from `GET /v1/me/workspaces`. |
+| `workspace_role_insufficient` | 403 | No | Yes | No | The caller's role in the company does not allow this. | Ask an owner or admin. |
+| `workspace_member_not_found` | 404 | No | Yes | No | No such person in this company. | Reload the list of members. |
+| `workspace_invitation_not_found` | 404 | No | Yes | No | The link is wrong, used, expired or revoked, or its sender lost their role. | Ask for a new link. |
+| `workspace_already_member` | 409 | No | Yes | No | The caller is already in the company. The link stays unused. | Select the company. |
+| `workspace_last_owner` | 409 | No | Yes | No | The change would leave the company without an owner. | Make someone else an owner first. |
 | `workspace_too_many_invitations` | 409 | No | Yes | No | The company has 100 open invitation links. | Cancel links nobody will use, or wait until they expire. |
 | `knowledge_personal_role_sharing_off` | 422 | No | Yes | No | A role was added to a personal base after the first company was created. | Share it inside a company instead. |
 | `workspace_name_mismatch` | 409 | No | Yes | No | The name typed to delete a company is not its name. | Type the company's name as shown. |

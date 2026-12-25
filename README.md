@@ -128,14 +128,14 @@ Every `/v1/*` route requires an OAuth 2.0 / OIDC bearer access token (a signed J
 | `threads:write` | `PATCH /v1/threads/{id}` (rename a conversation) |
 | `feedback:write` | `POST /v1/threads/{id}/runs/{run_id}/feedback` (rate an answer) |
 | `threads:delete` | `DELETE /v1/threads/{id}` (delete one conversation) |
-| `data:erase` | `DELETE /v1/me/threads` (erase all of the caller's conversations, memories and knowledge), `DELETE /v1/me/knowledge` (erase all of the caller's knowledge) |
+| `data:erase` | `DELETE /v1/me/threads` (erase all of the caller's conversations, memories and knowledge), `DELETE /v1/me/knowledge` (erase all of the caller's knowledge), each in the workspace of the request only |
 | `memories:read` | `GET /v1/me/memories` |
 | `memories:write` | `DELETE /v1/me/memories/{id}`, `DELETE /v1/me/memories` |
 | `knowledge:read` | `GET /v1/knowledge/bases`, `GET /v1/knowledge/bases/{kb_id}/documents`, `GET /v1/knowledge/documents/{doc_id}`, `GET /v1/knowledge/documents/{doc_id}/chunks/{chunk_id}`, `GET /v1/knowledge/documents/{doc_id}/file`, `POST /v1/knowledge/search` (in development, v1.1.0) |
 | `knowledge:write` | `POST /v1/knowledge/bases`, `PATCH /v1/knowledge/bases/{kb_id}`, `DELETE /v1/knowledge/bases/{kb_id}`, `POST /v1/knowledge/bases/{kb_id}/documents`, `POST /v1/knowledge/bases/{kb_id}/web-pages`, `DELETE /v1/knowledge/documents/{doc_id}` (in development, v1.1.0) |
 | `knowledge:admin` | `GET` and `PUT /v1/knowledge/bases/{kb_id}/grants`: share a base with a token role, or with everyone in its company (ADR 0023), for whoever administers it (RAG-09.03) |
-| `workspaces:read` | `GET /v1/me/workspaces` (the companies you are in); `GET /v1/workspace/members`, `/v1/workspace/invitations` and `/v1/workspace/usage`, for owners and admins of the company in `X-Workspace-Id` (ADR 0023, not released) |
-| `workspaces:manage` | `PATCH` and `DELETE /v1/workspace/members/{member_id}` (change a member's role or remove them), `POST /v1/workspace/invitations` and `DELETE /v1/workspace/invitations/{invitation_id}` (make or revoke a link), for the same people; `DELETE /v1/workspace/members/me` (leave), for every member; `POST /v1/workspace/invitations/accept` (join), for whoever holds a link |
+| `workspaces:read` | `GET /v1/me/workspaces` (the companies you are in); `GET /v1/workspace/members`, `/v1/workspace/invitations` and `/v1/workspace/usage`, for owners and admins of the company in `X-Workspace-Id`; `GET /v1/workspace/export`, for its owners (ADR 0023, not released) |
+| `workspaces:manage` | `PATCH` and `DELETE /v1/workspace/members/{member_id}` (change a member's role or remove them), `POST /v1/workspace/invitations` and `DELETE /v1/workspace/invitations/{invitation_id}` (make or revoke a link), for the same people; `DELETE /v1/workspace/members/me` (leave), for every member; `POST /v1/workspace/invitations/accept` (join), for whoever holds a link; `POST /v1/workspace/deletion` (delete the company), for its owners |
 | `tools:calculator` | lets the agent use the `calculator` tool |
 | `tools:list_knowledge_bases`, `tools:search_knowledge`, `tools:get_document_excerpt` | let the agent use those knowledge tools (in development, v1.1.0) |
 | `tools:find_tables`, `tools:query_table` | let the agent find tables in XLSX and CSV uploads and run read-only SQL on one (RAG-11.01, v1.4.0) |

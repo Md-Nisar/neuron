@@ -4,7 +4,7 @@
 > **Diátaxis Mode:** Reference (Information-Oriented)  
 > **Standard Alignment:** Structured in alignment with ISO/IEC/IEEE 26514:2022 §7.3 (Reference Information) and Diátaxis (Reference)  
 > **API Version:** v1 (`/v1/*`)  
-> **Endpoint Count:** 32 distinct operations  
+> **Endpoint Count:** 45 distinct operations  
 > **Base URL:** `http://127.0.0.1:8000` (Local) / `https://<domain>` (Production)  
 > **Content-Type:** `application/json` (unless multipart specified)  
 > **Code Traceability:** `src/neuron_agent/api/main.py`, `src/neuron_agent/schemas/`
@@ -18,6 +18,8 @@ All endpoints under `/v1/*` require a Bearer token in the `Authorization` header
 ```http
 Authorization: Bearer <JWT_ACCESS_TOKEN>
 ```
+To work in a company (ADR 0023), also send `X-Workspace-Id: <workspace ID>`; without it a request works in the caller's personal workspace. A company the caller is not an active member of, or an ID that is not one, returns `404 workspace_not_found`.
+
 Missing or invalid tokens return `401 Unauthorized`. Insufficient scopes return `403 Forbidden`.
 
 ### 1.2 Correlation & Tracing Headers
@@ -50,7 +52,7 @@ Responses returning `429 Too Many Requests` or temporary capacity `503 Service U
 ### 1.5 CORS Policy & Methods
 When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 - **Allowed HTTP Methods:** `GET, POST, PATCH, PUT, DELETE` (includes `PUT` for role grants replacement).
-- **Allowed Headers:** `Authorization, Content-Type, Idempotency-Key, X-Correlation-ID`.
+- **Allowed Headers:** `Authorization, Content-Type, Idempotency-Key, X-Correlation-ID, X-Workspace-Id`.
 - **Exposed Headers:** `Retry-After, X-Correlation-ID`.
 - **Max Age:** 600 seconds.
 
@@ -238,6 +240,8 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 
 ## 6. User Data Rights & Privacy (GDPR / CCPA)
 
+Every request here, and in sections 7 and 8, covers **only the workspace it runs in**: the company in `X-Workspace-Id`, or the personal workspace without it. Someone who is also in a company repeats an export or erase in each.
+
 ### 6.1 List User Threads
 `GET /v1/me/threads`  
 - **Scope Required:** `threads:read`  
@@ -254,7 +258,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 ### 6.3 Bulk Erase User Data
 `DELETE /v1/me/threads`  
 - **Scope Required:** `data:erase`  
-- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, and memory notes, and the caller's knowledge as in 8.14.  
+- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, and memory notes, and the caller's knowledge as in 8.14. In a company, bases they shared and what they uploaded to colleagues' bases stay with the company.  
 - **Response (`200 OK`, `UserDataErasureResponse`):**
   ```json
   {
@@ -293,7 +297,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 ### 8.1 List Knowledge Bases
 `GET /v1/knowledge/bases`  
 - **Scope Required:** `knowledge:read`  
-- **Response (`200 OK`, `KnowledgeBasesResponse`):** Array of the live knowledge bases the caller owns or that are shared with their verified token roles.
+- **Response (`200 OK`, `KnowledgeBasesResponse`):** Array of the live knowledge bases the caller owns or that are shared with their verified token roles or, in a company, with everyone there.
   ```json
   {
     "bases": [
@@ -536,7 +540,7 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 - **Request Body (`POST`):** `{"role": "member"}` or `"admin"`, never `owner`.  
 - **Response:** `POST` returns `201` with `invitation_id`, `token`, `role` and `expires_at`. The token is shown this once; Neuron stores only its hash and sends no email. `GET` lists the links that can still be used, without tokens. `DELETE` returns `204`.  
 - **When a link ends:** when used, revoked, after 24 hours, or when its sender leaves, is removed or gets a lower role.  
-- **Errors:** as in 9.1, and `404 workspace_invitation_not_found`. Emits `workspace_invitation_created` and `workspace_invitation_revoked`.
+- **Errors:** as in 9.1, and `404 workspace_invitation_not_found`; `409 workspace_too_many_invitations` while 100 links are open. Emits `workspace_invitation_created` and `workspace_invitation_revoked`.
 
 ### 9.5 Join With a Link
 `POST /v1/workspace/invitations/accept`  
