@@ -82,7 +82,11 @@ _READ, _WRITE, _ADMIN = "knowledge:read", "knowledge:write", "knowledge:admin"
 _LIST = (
     "SELECT b.kb_id, b.name, b.processing, b.ts_config::text AS language, b.created_at,"
     " (SELECT count(*) FROM knowledge.documents d WHERE d.kb_id = b.kb_id"
-    " AND d.deleted_at IS NULL AND d.status <> 'deleting') AS document_count"
+    " AND d.deleted_at IS NULL AND d.status <> 'deleting') AS document_count,"
+    # As `_ALLOWED` counts them: a personal base's roles give nobody access once a company exists.
+    " b.workspace_access IS NOT NULL OR (EXISTS (SELECT 1 FROM knowledge.grants g"
+    " WHERE g.kb_id = b.kb_id AND g.subject_type = 'role') AND (b.workspace_id IS NOT NULL"
+    " OR NOT EXISTS (SELECT 1 FROM neuron_workspaces))) AS shared"
     " FROM knowledge.bases b"
     " WHERE b.kb_id = ANY(%s) AND b.deleted_at IS NULL ORDER BY b.created_at, b.kb_id"
 )

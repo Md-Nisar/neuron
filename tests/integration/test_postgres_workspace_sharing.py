@@ -115,6 +115,36 @@ async def test_everyone_in_the_company_and_nobody_else_gets_a_shared_base(
     assert (_bases(http, erin), _bases(http, dan), _bases(http, bob)) == ([], [], [kb])
 
 
+async def test_the_list_says_which_bases_are_shared(
+    acme: tuple[JwtApi, RoleDatabase], signed_in: Headers
+) -> None:
+    http, db = acme
+
+    def shared(place: uuid.UUID | None) -> dict[str, bool]:
+        listed = http.client.get("/v1/knowledge/bases", headers=signed_in("bob", place)).json()
+        return {base["kb_id"]: base["shared"] for base in listed["bases"]}
+
+    bob = signed_in("bob")
+    private, everyone, role = (_create(http, bob)["kb_id"] for _ in range(3))
+    _put(http, bob, everyone, workspace="read")
+    _put(http, bob, role, grants=[{"role": "finance", "access": "read"}])
+    assert shared(ACME) == {private: False, everyone: True, role: True}
+    _put(http, bob, everyone, workspace=None)
+    _put(http, bob, role)
+    assert shared(ACME) == {private: False, everyone: False, role: False}
+
+    # A role on a personal base gives nobody access while there are companies.
+    own = _create(http, signed_in("bob", None))["kb_id"]
+    await _rows(
+        db.migrator_dsn,
+        "INSERT INTO knowledge.grants (kb_id, subject_type, subject, access, granted_by)"
+        " SELECT kb_id, 'role', 'finance', 'read', owner_key FROM knowledge.bases"
+        " WHERE kb_id = %s RETURNING 1",
+        (own,),
+    )
+    assert shared(None) == {own: False}
+
+
 async def test_a_client_that_does_not_know_it_leaves_it_as_it_is(
     acme: tuple[JwtApi, RoleDatabase], signed_in: Headers
 ) -> None:

@@ -294,7 +294,7 @@ With `APP_KNOWLEDGE_ENABLED=true` a user can manage their own knowledge bases an
 
 | Route | Does |
 | --- | --- |
-| `GET /v1/knowledge/bases` | The caller's knowledge bases, oldest first: `kb_id`, `name`, `processing`, `language`, `created_at`, `access` and `document_count` (live documents; `null` in the create and rename responses) |
+| `GET /v1/knowledge/bases` | The caller's knowledge bases, oldest first: `kb_id`, `name`, `processing`, `language`, `created_at`, `access`, `document_count` (live documents) and `shared` (whether a role or the company gives anyone else access); both are `null` in the create and rename responses |
 | `POST /v1/knowledge/bases` | `{"name": "...", "processing": "hosted", "language": "simple"}` (`processing` optional, or `self_hosted`; `language` optional, a built-in Postgres text search configuration such as `english` or `german`, fixed at creation, RAG-09.08); `201`. At most `APP_KNOWLEDGE_MAX_BASES_PER_USER` (20), then `409 knowledge_base_limit_reached` |
 | `PATCH /v1/knowledge/bases/{kb_id}` | `{"name": "..."}`: rename |
 | `DELETE /v1/knowledge/bases/{kb_id}` | `202`: the base and its documents disappear at once, and the worker's purge then deletes their files, rows, chunks and embeddings, then the base |

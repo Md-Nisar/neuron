@@ -21,12 +21,14 @@ export function BaseDetail({
   onBack,
   actions,
   onDocumentCount,
+  onShared,
 }: Readonly<{
   deps: DataDeps;
   base: KnowledgeBase;
   onBack: () => void;
   actions: BaseActions;
   onDocumentCount: (count: number) => void;
+  onShared: (shared: boolean) => void;
 }>) {
   const heading = useRef<HTMLHeadingElement>(null);
   const name = displaySafe(base.name);
@@ -63,6 +65,9 @@ export function BaseDetail({
           </h1>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
             <Badge variant="secondary">{PROCESSING_TEXT[base.processing].label}</Badge>
+            {base.access === "owner" && base.shared === true && (
+              <Badge variant="outline">Shared</Badge>
+            )}
             {base.access !== "owner" && (
               <Badge variant="outline">Shared with you · {ACCESS_TEXT[base.access].label}</Badge>
             )}
@@ -88,7 +93,7 @@ export function BaseDetail({
         </TabsContent>
         {admin && (
           <TabsContent value="sharing">
-            <GrantsPanel deps={deps} base={base} />
+            <GrantsPanel deps={deps} base={base} onShared={onShared} />
           </TabsContent>
         )}
       </Tabs>

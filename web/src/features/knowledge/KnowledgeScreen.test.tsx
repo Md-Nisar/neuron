@@ -322,6 +322,25 @@ describe("bases shared with the user (RAG-09.03)", () => {
     },
   );
 
+  it("marks a base its owner has shared, and one they share now", async () => {
+    const { user, fetch } = setup([
+      { ...kb(1, "Policies"), shared: false },
+      { ...kb(2, "Handbook"), shared: true },
+    ]);
+    await screen.findByText("Handbook");
+    expect(screen.getAllByText("Shared")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Policies" }));
+    expect(screen.queryByText("Shared")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Sharing" }));
+    await user.type(await screen.findByLabelText("Role"), "finance");
+    const stored = { grants: [{ role: "finance", access: "read" }], roles_active: true };
+    fetch.mockImplementation(() => Promise.resolve(jsonResponse(200, stored)));
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByText("Shared")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "All knowledge bases" }));
+    expect(screen.getAllByText("Shared")).toHaveLength(2);
+  });
+
   it("shows who it is shared with on the Sharing tab", async () => {
     const { user } = setup([kb(1, "Policies")]);
     await user.click(await screen.findByRole("button", { name: "Policies" }));

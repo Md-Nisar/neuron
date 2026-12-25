@@ -127,6 +127,8 @@ class KnowledgeBase(BaseModel):
     access: Literal["owner", "admin", "write", "read"]
     # Its live documents, in the list of bases only; None where a response leaves it out.
     document_count: int | None = None
+    # Whether anyone else has access through a role or the company; in the list only, as above.
+    shared: bool | None = None
 
 
 DocumentStatus = Literal["queued", "parsing", "embedding", "ready", "failed"]

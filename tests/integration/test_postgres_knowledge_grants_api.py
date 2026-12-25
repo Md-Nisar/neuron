@@ -48,6 +48,8 @@ async def test_the_owner_shares_and_revokes_and_every_change_is_audited(
             {"role": "legal", "access": "read"}, {"role": "finance", "access": "read"},
         ])  # fmt: skip
         assert shared.status_code == 200, shared.text
+        listed = client.client.get("/v1/knowledge/bases", headers=bearer(alice)).json()["bases"]
+        assert [found["shared"] for found in listed] == [True]
         assert _ids(_search(client, bob, query="budget forecast")[1]) == [chunk]
         changed = _put(client, alice, base["kb_id"], [{"role": "legal", "access": "write"}])
         assert changed.status_code == 200

@@ -51,6 +51,8 @@ export interface KnowledgeBase {
   access: BaseAccess;
   /** Its live documents, when the list of bases says; null otherwise. */
   document_count: number | null;
+  /** Whether a role or the company gives anyone else access, when the list says; null otherwise. */
+  shared: boolean | null;
 }
 
 /** A role's access to a base. The role is text the base's admin typed: shown as text. */
@@ -150,6 +152,7 @@ export function parseBase(body: unknown): KnowledgeBase {
     created_at: str(base, "created_at"),
     access: oneOf(base, "access", ACCESS),
     document_count: optionalCount(base, "document_count"),
+    shared: typeof base["shared"] === "boolean" ? base["shared"] : null,
   };
 }
 

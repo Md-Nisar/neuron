@@ -134,7 +134,7 @@ export function KnowledgeScreen({ deps }: Readonly<{ deps: DataDeps }>) {
   const create = (name: string, processing: Processing, language: Language): Attempt =>
     run(async () => {
       const made = await createBase(deps, name, processing, language);
-      setBases((current) => [...current, { ...made, document_count: 0 }]);
+      setBases((current) => [...current, { ...made, document_count: 0, shared: false }]);
       setNotice(`Created ${displaySafe(made.name)}.`);
       setOpenId(made.kb_id);
     });
@@ -144,7 +144,9 @@ export function KnowledgeScreen({ deps }: Readonly<{ deps: DataDeps }>) {
       const stored = await renameBase(deps, base.kb_id, name);
       setBases((current) =>
         current.map((b) =>
-          b.kb_id === base.kb_id ? { ...stored, document_count: b.document_count } : b,
+          b.kb_id === base.kb_id
+            ? { ...stored, document_count: b.document_count, shared: b.shared }
+            : b,
         ),
       );
       setNotice(`Renamed to ${displaySafe(stored.name)}.`);
@@ -229,6 +231,11 @@ export function KnowledgeScreen({ deps }: Readonly<{ deps: DataDeps }>) {
             setOpenId(null);
           }}
           actions={actions}
+          onShared={(now) => {
+            setBases((current) =>
+              current.map((b) => (b.kb_id === opened.kb_id ? { ...b, shared: now } : b)),
+            );
+          }}
           onDocumentCount={(count) => {
             setBases((current) =>
               current.map((b) => (b.kb_id === opened.kb_id ? { ...b, document_count: count } : b)),

@@ -12,6 +12,7 @@ const base = {
   created_at: "2026-11-01T10:00:00Z",
   access: "owner",
   document_count: 2,
+  shared: true,
 };
 const doc = {
   doc_id: DOC,
@@ -35,8 +36,9 @@ describe("parseBases", () => {
   it("takes a missing or null document count as unknown", () => {
     const older: Record<string, unknown> = { ...base };
     delete older["document_count"];
+    delete older["shared"];
     expect(parseBases({ bases: [older, { ...base, document_count: null }] })).toEqual([
-      { ...base, document_count: null },
+      { ...base, document_count: null, shared: null },
       { ...base, document_count: null },
     ]);
   });

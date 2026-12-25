@@ -190,8 +190,8 @@ async def test_another_users_base_is_the_same_404_as_an_unknown_id(
         assert response.json() == baseline.json() == {"detail": detail}
     listed = client.client.get("/v1/knowledge/bases", headers=bearer(alice)).json()
     # Unchanged, and its one document still there; only the list says how many it has.
-    assert base["document_count"] is None
-    assert listed == {"bases": [{**base, "document_count": 1}]}
+    assert (base["document_count"], base["shared"]) == (None, None)
+    assert listed == {"bases": [{**base, "document_count": 1, "shared": False}]}
     assert await _jobs(db) == []
 
 

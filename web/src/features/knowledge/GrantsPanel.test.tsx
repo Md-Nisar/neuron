@@ -56,6 +56,7 @@ function setup(
         created_at: "",
         access,
         document_count: null,
+        shared: null,
       }}
     />,
   );
