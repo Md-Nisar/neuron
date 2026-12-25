@@ -1,10 +1,10 @@
 ---
-name: nvidia-garak-scan
+name: nvidia-garak-attack
 description: Use when the user asks to run garak or attack Neuron with known prompt attacks, such as before a release, for a new chat model, after a system prompt change, or for a named garak probe. Runs the scan against a local Neuron, checks every hit and drafts the results entry.
 argument-hint: "[release | model <provider:model> | tools | <probe> ...]"
 ---
 
-# NVIDIA garak scan
+# NVIDIA garak attack
 
 `docs/security/garak/README.md` is the source for the commands, the probes and how to read the
 output. Read it first and follow it; this skill only puts the work in order. If the two disagree,
