@@ -8,6 +8,7 @@ Company workspaces, after a review of the whole feature:
 - A company has at most 100 open invitation links (`409 workspace_too_many_invitations`).
 - Adding a role to a personal knowledge base once a company exists is now `422 knowledge_personal_role_sharing_off`, not `knowledge_role_not_shareable`. The grants response says with `roles_active` whether its roles give anyone access.
 - `workspace create` cleans names as joining does, and an owner no longer has to type repeated spaces to delete a company.
+- The list of knowledge bases marks your own bases that you have shared; `GET /v1/knowledge/bases` answers it as `shared` (#990).
 - An arrow key alone no longer changes who a knowledge base is shared with in the web app: a choice made with the keyboard waits for Enter. Before, one key press could share a private base with the whole company (#990).
 - The company page in the web app has tabs, and its people and invitation links are tables with column headers, shown ten at a time (#990).
 - Document sizes in the web app count in thousands, as the limits do: a limit of 10 GB now reads 10.0 GB.

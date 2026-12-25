@@ -53,7 +53,16 @@ function grantProblem(wanted: string, grants: readonly Grant[]): string | null {
  * at once as the whole list; a removed role loses its access from its next request. In a company
  * a base can also be shared with everyone there (ADR 0023).
  */
-export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: KnowledgeBase }>) {
+export function GrantsPanel({
+  deps,
+  base,
+  onShared,
+}: Readonly<{
+  deps: DataDeps;
+  base: KnowledgeBase;
+  /** Whether anyone else has access, after a change here. */
+  onShared?: (shared: boolean) => void;
+}>) {
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const [everyone, setEveryone] = useState<WorkspaceAccess | null>(null);
   const [rolesActive, setRolesActive] = useState(true);
@@ -102,6 +111,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
       });
       setGrants(stored.grants);
       setEveryone(stored.workspace);
+      onShared?.(stored.workspace !== null || (stored.rolesActive && stored.grants.length > 0));
       setError(null);
       return true;
     } catch (failure) {

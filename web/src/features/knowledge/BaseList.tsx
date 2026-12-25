@@ -86,6 +86,7 @@ function Badges({ base }: Readonly<{ base: KnowledgeBase }>) {
   return (
     <>
       <Badge variant="secondary">{PROCESSING_TEXT[base.processing].label}</Badge>
+      {base.access === "owner" && base.shared === true && <Badge variant="outline">Shared</Badge>}
       {base.access !== "owner" && (
         <Badge variant="outline">Shared with you · {ACCESS_TEXT[base.access].label}</Badge>
       )}

@@ -69,6 +69,7 @@ function setup(
     created_at: "",
     access: options.access ?? "owner",
     document_count: null,
+    shared: null,
   };
   const user = userEvent.setup(vi.isFakeTimers() ? { advanceTimers: vi.advanceTimersByTime } : {});
   const view = render(
@@ -501,6 +502,7 @@ describe("documents", () => {
           created_at: "",
           access: "owner",
           document_count: null,
+          shared: null,
         }}
       />,
     );
