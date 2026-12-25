@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -146,6 +147,8 @@ async def test_a_page_is_fetched_once_stored_and_ingested(
     [
         ("application/pdf", _PAGE.encode(), "unsupported_type"),
         ("text/html; charset=nope", _PAGE.encode(), "unsupported_encoding"),
+        # Python can decode it, in time that grows with the square of the page.
+        ("text/html; charset=punycode", _PAGE.encode(), "unsupported_encoding"),
         # Each invalid byte becomes a three-byte replacement character: past the cap.
         ("text/html", b"<p>" + b"\xff" * 400_000 + b"</p>", "fetch_too_large"),
     ],
@@ -189,6 +192,10 @@ async def test_the_same_content_twice_in_a_base_is_refused(
     assert await ingestor.ingest(second) == "failed"
     assert (await _row(db, second))["error_code"] == "duplicate_content"
     assert (await _row(db, first))["status"] == "ready"
+    # Its file is gone at once: on no row, it would count against no quota.
+    later = datetime.now(UTC) + timedelta(days=1)
+    kept = [key async for keys in ingestor.blobs.older_than(later) for key in keys]
+    assert kept == [(await _row(db, first))["blob_key"]]
 
 
 async def test_a_page_deleted_before_its_fetch_is_skipped_and_purged(

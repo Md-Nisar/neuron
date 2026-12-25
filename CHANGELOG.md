@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+After a security audit of the workspace and knowledge code:
+
+- The knowledge worker reads very long text and CSV files in far less memory. A text file of more than 2,000,000 lines is refused as `too_many_blocks`.
+- A web page counts as the largest file allowed until it is stored, so pages being added cannot pass a storage limit. Its file is deleted at once when the page is refused, and an encoding that web pages do not use is `unsupported_encoding`.
+
 Company workspaces, after a review of the whole feature:
 
 - Operators can name an owner for a company whose only owner is gone: `workspace set-owner --id ID --member-id ID` (`OPERATIONS.md`).

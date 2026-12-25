@@ -280,15 +280,22 @@ _INSERT_DOCUMENT = (
     " WHERE kb_id = %(kb)s AND kb_id = ANY(%(kbs)s) AND deleted_at IS NULL FOR SHARE"
     " ON CONFLICT DO NOTHING RETURNING doc_id"
 )
+# Stored bytes, and the largest size (`page`) for each web page the worker has yet to store.
+_BYTES = (
+    " coalesce(sum(CASE WHEN d.blob_key IS NULL AND d.deleted_at IS NULL"
+    " AND d.status IN ('queued', 'parsing') THEN %(page)s ELSE d.size_bytes END), 0) AS bytes"
+)
 # What the uploader holds (ADR 0014 requirement 7; RAG-02.05). Bytes, documents and pages count
 # every row until the purge deletes it, since its file is still stored; documents being ingested
 # count while their base is live, as the worker skips the rest.
 _USAGE = (
-    "SELECT count(*) AS documents, coalesce(sum(d.size_bytes), 0) AS bytes,"
+    "SELECT count(*) AS documents,"  # noqa: S608  # nosec B608 - constants only
+    + _BYTES
+    + ","
     " coalesce(sum(d.page_count), 0) AS pages, count(*) FILTER (WHERE d.status IN"
     " ('queued', 'parsing', 'embedding') AND d.deleted_at IS NULL AND b.deleted_at IS NULL)"
     " AS ingesting FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
-    " WHERE d.uploaded_by = %s"
+    " WHERE d.uploaded_by = %(owner)s"
 )
 # The same for the company the transaction is in, whoever uploaded (ADR 0023; WS-04.01).
 # With no company set, or '' left by an earlier transaction, it is NULL and takes no lock.
@@ -297,8 +304,9 @@ _COMPANY_LOCK = (
     "'knowledge.workspace:' || nullif(current_setting('neuron.workspace_id', true), ''), 0))"
 )
 _COMPANY_USAGE = (
-    "SELECT count(*) AS documents, coalesce(sum(d.size_bytes), 0) AS bytes"
-    " FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
+    "SELECT count(*) AS documents,"  # noqa: S608  # nosec B608 - constants only
+    + _BYTES
+    + " FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
     " WHERE b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
 )
 _UPLOAD_STATUS = {"file_too_large": 413, "empty_file": 422}
@@ -725,7 +733,7 @@ class KnowledgeBases:
 
         `url` has passed `validate_safe_url`. A repeated `Idempotency-Key` returns the first
         document, and a URL already in the base returns that document. Nothing is fetched here:
-        the page counts against the document quotas now and its bytes once it is stored.
+        until the page is stored it counts as the largest one, so it cannot pass a quota later.
         """
         if (
             replay := await self.check_upload(owner_key, kb_id, idempotency_key, roles)
@@ -741,7 +749,9 @@ class KnowledgeBases:
             params = {"kb": kb_id, "kbs": [*allowed.write], "ref": url}
             if (row := await (await conn.execute(_BY_URL, params)).fetchone()) is not None:
                 return _accepted(row)
-            await self._check_quota(conn, owner_key, 0, final=True)
+            await self._check_quota(
+                conn, owner_key, self._settings.knowledge_parse_max_bytes, final=True
+            )
             cursor = await conn.execute(
                 _INSERT_DOCUMENT,
                 {
@@ -780,7 +790,7 @@ class KnowledgeBases:
     async def company_usage(self, member_key: str) -> tuple[int, int]:
         """The documents and stored bytes that count against the member's company."""
         async with self._transaction(member_key) as conn:
-            usage = await (await conn.execute(_COMPANY_USAGE)).fetchone()
+            usage = await (await conn.execute(_COMPANY_USAGE, {"page": 0})).fetchone()
         assert usage is not None  # nosec B101 - an aggregate always returns a row
         return int(usage["documents"]), int(usage["bytes"])
 
@@ -788,10 +798,11 @@ class KnowledgeBases:
         self, conn: psycopg.AsyncConnection[Any], owner_key: str, size: int, *, final: bool
     ) -> None:
         """Refuse an upload of `size` bytes that would take them, or their company, past a quota."""
-        cursor = await conn.execute(_USAGE, (owner_key,))
+        settings = self._settings
+        page = settings.knowledge_parse_max_bytes
+        cursor = await conn.execute(_USAGE, {"owner": owner_key, "page": page})
         usage = await cursor.fetchone()
         assert usage is not None  # nosec B101 - an aggregate always returns a row
-        settings = self._settings
         if usage["documents"] >= settings.knowledge_max_documents_per_user:
             raise UploadRefusedError("document_quota_exceeded", 413)
         if usage["bytes"] + size > settings.knowledge_max_bytes_per_user:
@@ -805,12 +816,11 @@ class KnowledgeBases:
         if final:  # until the transaction ends, so colleagues cannot pass a limit together
             await conn.execute(_COMPANY_LOCK)
         # Counts nothing in a personal workspace.
-        usage = await (await conn.execute(_COMPANY_USAGE)).fetchone()
+        usage = await (await conn.execute(_COMPANY_USAGE, {"page": page})).fetchone()
         assert usage is not None  # nosec B101 - as above
         if usage["documents"] >= settings.workspace_max_documents:
             raise UploadRefusedError("workspace_document_quota_exceeded", 413)
-        # A web page's size is not known yet: it needs some room left.
-        if usage["bytes"] + max(size, 1) > settings.workspace_max_bytes:
+        if usage["bytes"] + size > settings.workspace_max_bytes:
             raise UploadRefusedError("workspace_byte_quota_exceeded", 413)
 
     async def _existing(
