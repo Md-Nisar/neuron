@@ -488,6 +488,13 @@ describe("switching workspace", () => {
     await user.click(within(dialog).getByRole("button", { name: "Join" }));
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Use 1 to 100");
     expect(state.joins).toEqual([]);
+    const field = within(dialog).getByLabelText(/Your name/);
+    expect(field).toHaveFocus();
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription(/Use 1 to 100/);
+    await user.type(field, "M");
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    await user.clear(field);
 
     await user.type(within(dialog).getByLabelText(/Your name/), " Mia ");
     await user.click(within(dialog).getByRole("button", { name: "Join" }));
@@ -510,6 +517,8 @@ describe("switching workspace", () => {
     await user.type(await screen.findByLabelText(/Your name/), "Mia");
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(await screen.findByText(text)).toBeInTheDocument();
+    const refusedName = String(status === 422);
+    expect(screen.getByLabelText(/Your name/)).toHaveAttribute("aria-invalid", refusedName);
     await user.click(screen.getByRole("button", { name: "Not now" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.location.hash).toBe("");

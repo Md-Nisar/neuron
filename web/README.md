@@ -225,6 +225,16 @@ the existing `/v1/me/*` routes and needs the scopes `memories:read`, `memories:w
   reports the erase complete; if a conversation was busy and skipped, the page says how many
   and stays signed in so the user can repeat it.
 
+## Modern Web Guidance
+
+`.claude/settings.json` enables Google Chrome's
+[Modern Web Guidance](https://developer.chrome.com/docs/modern-web-guidance) plugin for Claude Code,
+pinned to the commit of v1.0.5: reviewed guides for HTML, CSS, forms, accessibility and more. Its
+skill asks for `npx modern-web-guidance@latest`, which would run whatever was published last, so that
+is denied there: run `npx -y modern-web-guidance@1.0.5` instead, and raise both versions together
+after looking at the changes. It reports its use to Google unless told not to; `.mwgrc` turns that
+off here. Nothing of it is in the app.
+
 ## Accessibility (`src/a11y`)
 
 The target is WCAG 2.2 AA for the chat and approval flows (ADR 0010, decision 8).

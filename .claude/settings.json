@@ -1,4 +1,10 @@
 {
+  "permissions": {
+    "deny": [
+      "Bash(npx modern-web-guidance@latest:*)",
+      "Bash(npx -y modern-web-guidance@latest:*)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
@@ -39,6 +45,16 @@
     "security-guidance@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
     "langchain-skills@langchain-skills": true,
-    "ponytail@ponytail": true
+    "ponytail@ponytail": true,
+    "modern-web-guidance@googlechrome": true
+  },
+  "extraKnownMarketplaces": {
+    "googlechrome": {
+      "source": {
+        "source": "github",
+        "repo": "GoogleChrome/modern-web-guidance",
+        "ref": "f86bda736bdb4cf7391e097b74adb0c2c8b700d0"
+      }
+    }
   }
 }

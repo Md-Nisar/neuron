@@ -72,6 +72,17 @@ describe("inviting people", () => {
     expect(await navigator.clipboard.readText()).toBe(url.href);
   });
 
+  it("says when copying is blocked, and selects the link to copy by hand", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Create link" }));
+    const link = await screen.findByRole<HTMLInputElement>("textbox", { name: "Invitation link" });
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("blocked"));
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByText(/could not be copied/)).toHaveRole("status");
+    expect(link).toHaveFocus();
+    expect(link.selectionEnd).toBe(link.value.length);
+  });
+
   it("keeps showing a new link when another is cancelled, and hides it when it is", async () => {
     const { user, sent } = setup([invitation("one", "member")]);
     await user.click(screen.getByRole("button", { name: "Create link" }));

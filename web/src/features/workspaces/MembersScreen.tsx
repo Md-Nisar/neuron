@@ -37,6 +37,7 @@ export function MembersScreen({
         <LeaveSection deps={deps} onLeft={onLeft} />
       ) : (
         <Tabs
+          activationMode="manual" // a tab loads its data: arrow keys only move past it
           value={tab}
           onValueChange={(next) => {
             setTab(next);
