@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import uuid
 from typing import Any
 
 import pytest
@@ -11,7 +12,11 @@ from neuron_agent.config.settings import get_settings
 from neuron_agent.graphs import main_graph
 from neuron_agent.observability import logging as logging_module
 from neuron_agent.observability.audit import audit
-from neuron_agent.observability.logging import bind_correlation_context
+from neuron_agent.observability.logging import (
+    across_workspaces,
+    bind_correlation_context,
+    bind_workspace,
+)
 
 
 def test_bind_correlation_context_propagates_request_thread_and_run_ids() -> None:
@@ -94,3 +99,16 @@ def test_loading_graph_module_configures_logging_once_alongside_the_api(
 
     assert len(calls) == 1
     assert isinstance(calls[0]["processors"][-1], structlog.processors.JSONRenderer)
+
+
+def test_work_across_companies_names_none_and_then_the_company_again() -> None:
+    structlog.contextvars.clear_contextvars()
+    company = uuid.uuid4()
+    try:
+        bind_workspace(company)
+        with pytest.raises(RuntimeError), across_workspaces():
+            assert "workspace_id" not in structlog.contextvars.get_contextvars()
+            raise RuntimeError
+        assert structlog.contextvars.get_contextvars()["workspace_id"] == str(company)
+    finally:
+        structlog.contextvars.clear_contextvars()

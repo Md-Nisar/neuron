@@ -556,6 +556,16 @@ def workspace_person(subject: str) -> Principal:
     )
 
 
+def workspace_key(subject: str, place: uuid.UUID | None) -> str:
+    """What someone's data is filed under in a company, or in their personal workspace (None)."""
+    person, secret = workspace_person(subject), "h" * 32  # `jwt_settings`'s
+    return member_key(person, place, secret) if place else principal_owner_key(person, secret)
+
+
+def in_workspace(place: uuid.UUID | None, token: str) -> dict[str, str]:
+    return bearer(token) | ({"X-Workspace-Id": str(place)} if place else {})
+
+
 class FakeWorkspaces:
     """Alice belongs to Acme and Globex. `rows` can change between requests."""
 

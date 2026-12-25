@@ -9,6 +9,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from pg_harness import until_blocked
 from psycopg import errors
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -156,8 +157,7 @@ async def test_two_owners_stepping_down_at_once_cannot_both_do_so(
         async with conn.transaction():
             await conn.execute(_LEAVE, ("a" * 64,))
             second = asyncio.create_task(demote())
-            await asyncio.sleep(0.3)
-            assert not second.done()  # it waits for the first to finish
+            await until_blocked(database, second)  # it waits for the first to finish
         with pytest.raises((errors.CheckViolation, errors.SerializationFailure)):
             await second
 

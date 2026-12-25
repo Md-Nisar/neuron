@@ -19,6 +19,7 @@ import structlog.testing
 import test_postgres_knowledge_purge as purge
 import test_postgres_knowledge_reconcile as reconcile
 import test_postgres_knowledge_reindex as reindex
+from pg_harness import until_blocked
 from pydantic import SecretStr
 from test_postgres_knowledge_api import _Connections, _document, _requests, _send, api  # noqa: F401
 from test_postgres_knowledge_ingest import _document as _queued
@@ -27,7 +28,9 @@ from test_postgres_knowledge_profiles import _new_profile, _Other
 from test_postgres_knowledge_search_api import _ids, _runtime, _seed
 from test_postgres_knowledge_tables import _superuser, worker  # noqa: F401
 from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
-from tests.conftest import ACME, GLOBEX, JwtApi, bearer, enable_workspaces, workspace_person
+from tests.conftest import ACME, GLOBEX, JwtApi, enable_workspaces
+from tests.conftest import in_workspace as _in
+from tests.conftest import workspace_key as _key
 
 from neuron_agent.api import main as api_main
 from neuron_agent.config.settings import Settings
@@ -37,24 +40,13 @@ from neuron_agent.knowledge import worker as neuron_worker
 from neuron_agent.knowledge.ingest import Ingestor
 from neuron_agent.persistence.workspaces import PostgresWorkspaces
 from neuron_agent.schemas.knowledge import KnowledgeGrant
-from neuron_agent.security.auth import member_key, principal_owner_key
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
 
-_KEY = "h" * 32
 _PLACES = (None, ACME, GLOBEX)
 _PAIRS = [(home, place) for home in _PLACES for place in _PLACES if home != place]
 _MEMBERS = (("alice", ACME), ("alice", GLOBEX), ("bob", ACME), ("carol", GLOBEX))
 _SCOPES = "knowledge:read knowledge:write knowledge:admin"
-
-
-def _key(subject: str, place: uuid.UUID | None) -> str:
-    person = workspace_person(subject)
-    return member_key(person, place, _KEY) if place else principal_owner_key(person, _KEY)
-
-
-def _in(place: uuid.UUID | None, token: str) -> dict[str, str]:
-    return bearer(token) | ({"X-Workspace-Id": str(place)} if place else {})
 
 
 async def _companies(db: RoleDatabase) -> None:
@@ -168,17 +160,26 @@ async def test_a_role_shares_only_inside_the_bases_own_company(
 
 
 async def test_a_personal_base_is_shared_by_role_until_the_first_company_exists(
-    client: tuple[JwtApi, RoleDatabase], make_token: Callable[..., str]
+    client: tuple[JwtApi, RoleDatabase],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     http, db = client
     alice = _in(None, make_token("alice", scopes=_SCOPES))
     kb = _create(http, alice)["kb_id"]
     _share(http, alice, kb)
+    chunks = await _seed(db, kb, ["quarterly budget"])
     bob = _in(None, make_token("bob", scopes=_SCOPES, roles=["finance"]))
-    assert _bases(http, bob) == [kb]
+    assert (_bases(http, bob), _found(http, bob)) == ([kb], chunks)
     await _companies(db)
     assert _bases(http, bob) == []
     assert _bases(http, alice) == [kb]  # still its owner's
+    for service in (api_main.knowledge, api_main.retriever()):  # turning companies off again
+        monkeypatch.setattr(
+            service, "_settings", service._settings.model_copy(update={"workspaces_enabled": False})
+        )
+    assert (_bases(http, bob), _found(http, bob)) == ([], [])
+    assert _bases(http, alice) == [kb]
     # A role is no longer added, as it would give nobody access; the old one can be taken off.
     grants = f"/v1/knowledge/bases/{kb}/grants"
     assert http.client.get(grants, headers=alice).json()["roles_active"] is False
@@ -326,8 +327,7 @@ async def test_an_erase_waits_for_a_grant_change_and_sees_its_result(
         )
         await conn.execute("DELETE FROM knowledge.grants WHERE subject_type = 'role'")
         erase = asyncio.create_task(service.erase(alice))
-        done, _ = await asyncio.wait({erase}, timeout=1)
-        assert not done
+        await until_blocked(db.migrator_dsn, erase)
         await conn.commit()
     assert (await erase).erased_base_count == 1
 
@@ -426,8 +426,7 @@ async def test_removal_waits_for_a_share_under_way_and_passes_the_base_on(
             (kb, bob),
         )
         removal = asyncio.create_task(_remove(store, "erin", "bob", db))
-        done, _ = await asyncio.wait({removal}, timeout=1)
-        assert not done
+        await until_blocked(db.migrator_dsn, removal)
         await conn.commit()
     await removal
     assert [base.kb_id for base in await service.list(_key("erin", ACME))] == [kb]
@@ -466,8 +465,7 @@ async def test_nothing_passes_to_an_owner_who_is_leaving(
             (_key("alice", ACME),),
         )
         leaving = asyncio.create_task(_remove(store, "bob", None, db))
-        done, _ = await asyncio.wait({leaving}, timeout=1)
-        assert not done
+        await until_blocked(db.migrator_dsn, leaving)
         await conn.commit()
     await leaving
     assert [base.kb_id for base in await service.list(_key("dan", ACME))] == [kb]
@@ -508,8 +506,7 @@ async def test_a_share_that_waited_for_a_removal_is_refused(
         share = asyncio.create_task(
             service.set_grants(bob, kb, [KnowledgeGrant(role="finance", access="read")])
         )
-        done, _ = await asyncio.wait({share}, timeout=1)
-        assert not done
+        await until_blocked(db.migrator_dsn, share)
         await conn.commit()
     with pytest.raises(KnowledgeBaseNotFoundError):
         await share

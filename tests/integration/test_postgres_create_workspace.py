@@ -12,6 +12,7 @@ from typing import Any
 import psycopg
 import pytest
 import structlog.testing
+from pg_harness import until_blocked
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
@@ -167,10 +168,47 @@ async def test_a_grant_being_made_is_waited_for_and_listed(
                 " SELECT kb_id, 'role', 'finance', 'read', repeat('a', 64) FROM made"
             )
             creating = asyncio.create_task(_create(role_db))
-            await asyncio.sleep(0.5)
-            assert not creating.done()
+            await until_blocked(role_db.migrator_dsn, creating)
         with pytest.raises(CreateWorkspaceError, match="role finance"):
             await creating
+
+
+def _cli_settings(db: RoleDatabase) -> Any:  # noqa: F811
+    return SimpleNamespace(
+        env="test",
+        workspaces_enabled=True,
+        audit_log_enabled=True,
+        auth_issuer=JWT_ISSUER,
+        identity_hash_key=SecretStr(_KEY_A),
+        postgres_migration_dsn=SecretStr(db.migrator_dsn),
+    )
+
+
+async def test_the_command_ends_role_sharing_only_with_confirm(
+    role_db: RoleDatabase,  # noqa: F811
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    await _knowledge_db(role_db)
+    await _setup(role_db, knowledge=True, identity_hash_key=_KEY_A)
+    await _rows(
+        role_db.migrator_dsn,
+        "WITH made AS (INSERT INTO knowledge.bases (kb_id, name, owner_key, profile_id)"
+        " VALUES (gen_random_uuid(), 'plans', repeat('a', 64), 1) RETURNING kb_id)"
+        " INSERT INTO knowledge.grants (kb_id, subject_type, subject, access, granted_by)"
+        " SELECT kb_id, 'role', 'finance', 'read', repeat('a', 64) FROM made RETURNING 1",
+    )
+    settings = _cli_settings(role_db)
+    parsed = Namespace(
+        action="create", name="Acme", owner_subject="alice", owner_name="Alice", confirm=False
+    )
+    with pytest.raises(SystemExit):
+        await asyncio.to_thread(cli._workspace, settings, parsed)
+    assert "role finance" in capsys.readouterr().err
+    assert await _count(role_db) == 0
+    parsed.confirm = True
+    await asyncio.to_thread(cli._workspace, settings, parsed)
+    assert "role finance" in capsys.readouterr().out
+    assert await _count(role_db) == 1
 
 
 async def test_the_command_reaches_the_audit_log(
@@ -178,14 +216,7 @@ async def test_the_command_reaches_the_audit_log(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     await _setup(role_db, identity_hash_key=_KEY_A)
-    settings: Any = SimpleNamespace(
-        env="test",
-        workspaces_enabled=True,
-        audit_log_enabled=True,
-        auth_issuer=JWT_ISSUER,
-        identity_hash_key=SecretStr(_KEY_A),
-        postgres_migration_dsn=SecretStr(role_db.migrator_dsn),
-    )
+    settings = _cli_settings(role_db)
     parsed = Namespace(
         action="create", name="Acme", owner_subject="alice", owner_name="Alice", confirm=False
     )

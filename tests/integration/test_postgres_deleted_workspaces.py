@@ -10,6 +10,7 @@ from typing import Any
 import psycopg
 import pytest
 import structlog.testing
+from pg_harness import until_blocked
 from psycopg.rows import dict_row
 from test_postgres_knowledge_api import api  # noqa: F401
 from test_postgres_removed_members import _keep, _kept, _left, left  # noqa: F401
@@ -23,6 +24,7 @@ from test_postgres_roles import (  # noqa: F401
     roles,
 )
 from test_postgres_workspace_knowledge import _key, client  # noqa: F401
+from test_postgres_workspace_status import _asked
 from tests.conftest import ACME, GLOBEX
 
 from neuron_agent.api import main as api_main
@@ -36,16 +38,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
 
 _COMPANY = "SELECT name, status, deleted_at IS NOT NULL FROM neuron_workspaces WHERE"
 _COMPANY += " workspace_id = %s"
-
-
-async def _asked(db: RoleDatabase, days: int) -> None:  # noqa: F811
-    await _rows(
-        db.migrator_dsn,
-        "UPDATE neuron_workspaces SET status = 'deleting',"
-        " deletion_requested_at = now() - make_interval(days => %s) WHERE workspace_id = %s"
-        " RETURNING 1",
-        (days, ACME),
-    )
 
 
 async def _upload(key: str, kb_id: uuid.UUID, data: bytes) -> None:
@@ -190,8 +182,8 @@ async def test_a_company_resumed_during_the_run_keeps_everything(
             (ACME,),
         )
         job = asyncio.create_task(cli._prune(3650))
-        done, _ = await asyncio.wait({job}, timeout=1)
-        assert not done  # still due in the list it read, so it waits for the company's row
+        # Still due in the list it read, so it waits for the company's row.
+        await until_blocked(left.migrator_dsn, job)
         await conn.commit()
     await job
     assert await _kept(left) == before

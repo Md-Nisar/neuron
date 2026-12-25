@@ -11,6 +11,7 @@ import httpx
 import psycopg
 import pytest
 import structlog.testing
+from pg_harness import until_blocked
 from test_postgres_knowledge_api import _Connections
 from test_postgres_roles import RoleDatabase, _denied, _rows, _setup, role_db, roles  # noqa: F401
 from test_postgres_workspace_knowledge import _in, _key
@@ -260,8 +261,7 @@ async def test_a_role_change_waits_for_one_that_is_under_way(
     async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn) as other:
         await other.execute(_DEMOTED)
         late = asyncio.create_task(store.set_role(place, _id("mia"), "admin"))
-        await asyncio.sleep(0.3)
-        assert not late.done()
+        await until_blocked(role_db.migrator_dsn, late)
         await other.commit()
         with pytest.raises(WorkspaceRoleError):
             await late

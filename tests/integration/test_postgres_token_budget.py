@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -24,6 +23,7 @@ from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from pg_harness import AppProcess
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
+from tests.conftest import ACME
 
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import (
@@ -40,6 +40,7 @@ from neuron_agent.persistence.retention import prune_threads
 from neuron_agent.persistence.token_budget import PostgresTokenBudget
 from neuron_agent.schemas.agent import AgentAnswer, AgentRequest
 from neuron_agent.security.auth import Principal
+from neuron_agent.security.run_guard import RunLease
 from neuron_agent.security.usage_budget import (
     BudgetDecision,
     BudgetReservation,
@@ -50,8 +51,6 @@ from neuron_agent.security.workspaces import WorkspaceMembership
 from neuron_agent.services.agent_service import AgentService
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
-
-ACME = uuid.UUID("0a000000-0000-4000-8000-00000000000a")
 
 
 # --- helpers ---------------------------------------------------------------------------
@@ -474,6 +473,40 @@ async def test_one_budget_spans_replicas_and_a_denied_run_calls_no_model(
             assert agent.calls == calls
 
 
+def member(name: str) -> Principal:
+    place = WorkspaceMembership(ACME, "member", name)
+    expires = datetime.now(UTC) + timedelta(hours=1)
+    return Principal("issuer", name, frozenset(), None, expires, workspace=place)
+
+
+@pytest.mark.parametrize("step", ["settle", "release"])
+async def test_a_run_cancelled_while_it_ends_holds_nothing_of_its_companys_limits(
+    database: str, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    """The member's own is given back first; a cancel in between must not skip the company's."""
+
+    async def cancelled(*_: object) -> None:
+        raise asyncio.CancelledError
+
+    async with replica(database, monkeypatch, UsageAgent()) as service:
+        if step == "settle":
+            monkeypatch.setattr(service._token_budget, "settle", cancelled)
+        else:
+
+            async def claim(**_: object) -> RunLease:
+                return RunLease(cancelled)
+
+            monkeypatch.setattr(service._run_guard, "claim", claim)
+        run = await service.prepare(
+            AgentRequest(message="x"), streaming=False, principal=member("alice")
+        )
+        tokens, runs = await service.workspace_usage(ACME)
+        assert (tokens > 0, runs) == (True, 1)
+        with pytest.raises(asyncio.CancelledError):
+            await run.lease.release()
+        assert await service.workspace_usage(ACME) == (0, 0)
+
+
 async def test_a_companys_limits_span_replicas_and_members(
     database: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -481,11 +514,6 @@ async def test_a_companys_limits_span_replicas_and_members(
     agent = UsageAgent()
     limits = {"workspace_token_budget": 850, "workspace_max_concurrent_runs": 1}
     company = f"workspace:{ACME}"
-
-    def member(name: str) -> Principal:
-        place = WorkspaceMembership(ACME, "member", name)
-        expires = datetime.now(UTC) + timedelta(hours=1)
-        return Principal("issuer", name, frozenset(), None, expires, workspace=place)
 
     async with replica(database, monkeypatch, agent, **limits) as one:
         async with replica(database, monkeypatch, agent, **limits) as two:
