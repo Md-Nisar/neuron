@@ -20,8 +20,10 @@ from neuron_agent.observability.audit import audit
 from neuron_agent.persistence.migrations import DEFAULT_LOCK_TIMEOUT_MS, _set_lock_timeout
 
 DELETION_WAIT_DAYS = 30
+# `clock_timestamp()`: `now()` is when the transaction began, before it waited for the lock, so
+# the retention job could have started deleting meanwhile.
 _READ = (
-    "SELECT status, deletion_requested_at <= now() - make_interval(days => %s) AS due,"
+    "SELECT status, deletion_requested_at <= clock_timestamp() - make_interval(days => %s) AS due,"
     " EXISTS (SELECT 1 FROM neuron_workspace_members m WHERE m.workspace_id = w.workspace_id"
     " AND m.role = 'owner' AND m.removed_at IS NULL) AS owned"
     " FROM neuron_workspaces w WHERE workspace_id = %s"

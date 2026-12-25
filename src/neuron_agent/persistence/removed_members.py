@@ -5,8 +5,9 @@
 
 Private chats, memories and unshared knowledge bases go; shared bases passed to an owner when the
 member was removed. Each person's data goes in one transaction that holds their row, so someone
-coming back waits for it, and a failure deletes nothing of theirs. The row stays, so every run
-looks again at everyone who left. What is stored decides, not which features are switched on.
+coming back waits for it, and a failure deletes nothing of theirs. The row stays without their
+name, so every run looks again at everyone who left. What is stored decides, not which features
+are switched on.
 """
 
 from __future__ import annotations
@@ -43,6 +44,11 @@ _STILL_DUE = _DUE.replace("ORDER BY removed_at", "AND member_key = %s FOR UPDATE
 _CHATS = (
     "SELECT DISTINCT thread_id FROM checkpoints"
     " WHERE checkpoint_ns = '' AND metadata->>'owner' = %s"
+)
+# An invitation they sent points at the row, and its key is how someone coming back is known.
+_FORGET_NAME = (
+    "UPDATE neuron_workspace_members SET display_name = 'former member', updated_at = now()"
+    " WHERE member_key = %s AND display_name <> 'former member'"
 )
 _ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
 # The worker's reconcile job queues the purge of every tombstoned base that has none.
@@ -107,6 +113,7 @@ async def _delete(
         bases = await (await conn.execute(_BASES, (workspace_id, key))).fetchall()
         await conn.execute(_DOCUMENTS, ([row["kb_id"] for row in bases],))
         deleted["knowledge_base"] = len(bases)
+    await conn.execute(_FORGET_NAME, (key,))
     return deleted
 
 

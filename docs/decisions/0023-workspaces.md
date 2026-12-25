@@ -103,7 +103,7 @@ grant counts only for members of the base's own workspace, and `APP_KNOWLEDGE_SH
 
 Today's role sharing between users has no company to live in. It works exactly as now until the first
 company exists. From then on a role grant on a personal base gives nobody access, because role names could clash
-between companies. The command that creates the first company lists the grants that will stop and asks to confirm.
+between companies, and such a base takes no new role. The command that creates the first company lists the grants that will stop and asks to confirm.
 
 Whoever administers a base may share it with everyone: its owner, a role with an `admin` grant, and once it is
 shared, the company's owners and admins.
@@ -128,7 +128,8 @@ still relies on.
   | Bases they own that are shared with roles or the workspace | Pass, with their owner grant, to an Owner in the same transaction: the remover if an Owner, else the longest-serving Owner |
   | Uploads to other people's bases | Stay |
 
-  Leaving by choice follows the same table. The retention job deletes what is due after 30 days.
+  Leaving by choice follows the same table. The retention job deletes what is due after 30 days,
+  and the person's name with it. Their row stays, so that someone who comes back is known again.
 
 - **Deleting a company** needs an owner, its typed name and a 30-day wait. Personal workspaces are untouched.
   Its row stays without its name: once a company has existed, decision 8's sharing by role must not come back.

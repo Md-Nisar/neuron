@@ -111,6 +111,8 @@ async def test_what_a_leaver_kept_private_goes_after_30_days(left: RoleDatabase)
         "memories": rest,
         "bases": rest | {bob},
     }
+    query = "SELECT member_key FROM neuron_workspace_members WHERE display_name = 'former member'"
+    assert await _rows(left.migrator_dsn, query) == [(bob,)]
     query = "SELECT kb_id FROM knowledge.documents WHERE status = 'deleting'"
     assert await _rows(left.migrator_dsn, query) == [(diaries[bob],)]
     query = "SELECT kb_id FROM knowledge.bases WHERE deleted_at IS NOT NULL"
@@ -160,6 +162,21 @@ async def test_a_failure_deletes_nothing_of_that_person_and_is_reported(
     }
     await _superuser(left, "DROP TRIGGER fail ON knowledge.bases")
     await cli._prune(3650)  # the next run finishes it
+    assert not any((await _kept(left)).values())
+
+
+async def test_a_failure_of_the_chat_clean_up_does_not_stop_it(
+    left: RoleDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _keep(left, _key("bob", ACME))
+    await _left(left, "bob", 31)
+
+    async def broken(*args: object, **kwargs: object) -> None:
+        raise PersistenceError("one chat could not be deleted")
+
+    monkeypatch.setattr(cli, "prune_threads", broken)
+    with pytest.raises(PersistenceError, match="one chat"):
+        await cli._prune(3650)
     assert not any((await _kept(left)).values())
 
 

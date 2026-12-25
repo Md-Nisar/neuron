@@ -145,11 +145,14 @@ async def test_no_tool_reaches_another_workspace(
     rls: bool,
 ) -> None:
     _, db = client
+    owner, intruder = _key("alice", home), _key("alice", place)  # one person, two workspaces
+    if home is None:  # a personal base gets a role only before the first company
+        target = await _base(db, owner)
     await _companies(db)
+    if home is not None:
+        target = await _base(db, owner)
     if not rls:  # the queries' own filter must be enough
         await _superuser(db, "ALTER TABLE knowledge.bases DISABLE ROW LEVEL SECURITY")
-    owner, intruder = _key("alice", home), _key("alice", place)  # one person, two workspaces
-    target = await _base(db, owner)
     memory = MemoryStore(InMemoryStore(), id_key=b"k" * 32, max_items=5, max_chars=100)
     note = (await memory.remember(owner, _PASSAGE)).id
 
@@ -206,9 +209,11 @@ async def test_one_connection_serves_workspaces_in_turn_and_carries_nothing_over
     client: tuple[JwtApi, RoleDatabase],  # noqa: F811
 ) -> None:
     _, db = client
-    await _companies(db)
     keys = {place: _key("alice", place) for place in _PLACES}
-    made = {place: (await _base(db, key)).kb for place, key in keys.items()}
+    # A personal base gets a role only before the first company.
+    made = {None: (await _base(db, keys[None])).kb}
+    await _companies(db)
+    made |= {place: (await _base(db, key)).kb for place, key in keys.items() if place}
 
     settings = api_main.knowledge._settings.model_copy(
         update={

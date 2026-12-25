@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from argparse import Namespace
 from collections.abc import Callable
@@ -196,3 +197,26 @@ async def test_the_app_role_cannot_reopen_close_or_backdate_a_company(
         db.app_dsn,
         f"UPDATE neuron_workspaces SET {change} WHERE workspace_id = '{ACME}'",  # noqa: S608  # nosec B608
     )
+
+
+async def test_a_deletion_that_came_due_while_resume_waited_is_not_undone(
+    acme: tuple[JwtApi, RoleDatabase],  # noqa: F811
+) -> None:
+    """The retention job may have started: `now()` is still the time before the wait."""
+    _, db = acme
+    await _rows(
+        db.migrator_dsn,
+        "UPDATE neuron_workspaces SET status = 'deleting', deletion_requested_at = now()"
+        " - make_interval(days => 30) + interval '1 second' WHERE workspace_id = %s RETURNING 1",
+        (ACME,),
+    )
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as job:
+        await job.execute(
+            "SELECT 1 FROM neuron_workspaces WHERE workspace_id = %s FOR UPDATE", (ACME,)
+        )
+        resume = asyncio.create_task(_change(db, "resume"))
+        await asyncio.sleep(1.5)
+        assert not resume.done()
+        await job.commit()
+    with pytest.raises(WorkspaceStatusError, match="30 days"):
+        await resume
