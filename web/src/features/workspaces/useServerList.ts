@@ -5,7 +5,7 @@ import { workspaceErrorText } from "./messages";
 /**
  * A list the server holds, and changes to it. Loads and changes go one after another, and each
  * ends by reading the list again, also after a refusal: what was to change may be gone. A new
- * `version` reads it again too.
+ * `version` reads it again too, and so does coming back to the page: someone may have joined.
  */
 export function useServerList<T>(load: () => Promise<T[]>, version = 0) {
   const [items, setItems] = useState<T[] | null>(null);
@@ -37,6 +37,15 @@ export function useServerList<T>(load: () => Promise<T[]>, version = 0) {
     // `load` asks for the same list for as long as the page shows this company.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
+
+  useEffect(() => {
+    const again = () => void change();
+    window.addEventListener("focus", again);
+    return () => {
+      window.removeEventListener("focus", again);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return { items, error, change };
 }

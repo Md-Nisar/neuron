@@ -10,6 +10,7 @@ import type { DataDeps } from "@/features/data/api";
 import { SELECT } from "@/features/knowledge/BaseDialogs";
 
 import { changeRole, listMembers, removeMember, type WorkspaceRole } from "./api";
+import { LoadError } from "./LoadError";
 import { ROLE_TEXT } from "./messages";
 import { useServerList } from "./useServerList";
 
@@ -31,11 +32,7 @@ const ROLE_WARNING: Record<WorkspaceRole, string> = {
  * The people of a company, for its owners and admins. The server decides what is allowed; this
  * only leaves out what it would refuse.
  */
-export function MembersSection({
-  deps,
-  role,
-  onChanged,
-}: Readonly<{ deps: DataDeps; role: WorkspaceRole; onChanged?: () => void }>) {
+export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: WorkspaceRole }>) {
   const { items: members, error, change } = useServerList(() => listMembers(deps));
   const [confirming, setConfirming] = useState<{ id: string; role: WorkspaceRole | null } | null>(
     null,
@@ -59,7 +56,16 @@ export function MembersSection({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {error !== null && (
+        {members === null && error !== null && (
+          <LoadError
+            text={error}
+            onRetry={() => {
+              heading.current?.focus(); // the button is about to go
+              void change();
+            }}
+          />
+        )}
+        {members !== null && error !== null && (
           <p role="alert" className="mb-3 text-sm text-destructive">
             {error}
           </p>
@@ -138,7 +144,7 @@ export function MembersSection({
                           confirming.role === null
                             ? removeMember(deps, person.member_id)
                             : changeRole(deps, person.member_id, confirming.role),
-                        ).then(onChanged);
+                        );
                       }}
                     >
                       {confirming.role === null ? "Remove" : `Make ${confirming.role}`}

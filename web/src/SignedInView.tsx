@@ -1,4 +1,5 @@
 import {
+  Building2,
   Library,
   LogOut,
   Menu,
@@ -7,7 +8,6 @@ import {
   Moon,
   ShieldCheck,
   Sun,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -44,11 +44,11 @@ export interface SignedInViewProps {
   maxChars: number;
 }
 
-type View = "chat" | "knowledge" | "data" | "people";
+type View = "chat" | "knowledge" | "data" | "company";
 const TITLES: Record<Exclude<View, "chat">, string> = {
   knowledge: "Knowledge",
   data: "Your data",
-  people: "People",
+  company: "Company",
 };
 
 const THEME: Record<ThemeChoice, { label: string; icon: ReactNode }> = {
@@ -460,13 +460,13 @@ function WorkspaceView({
           </NavButton>
           {workspace !== null && (
             <NavButton
-              active={view === "people"}
-              icon={<Users />}
+              active={view === "company"}
+              icon={<Building2 />}
               onClick={() => {
-                show("people");
+                show("company");
               }}
             >
-              People
+              Company
             </NavButton>
           )}
         </nav>
@@ -551,7 +551,7 @@ function WorkspaceView({
                   onErased={auth.signOut}
                   workspace={switcher === false ? undefined : (workspace?.name ?? "Personal")}
                 />
-              ) : view === "people" && workspace !== null ? (
+              ) : view === "company" && workspace !== null ? (
                 <MembersScreen deps={dataDeps} workspace={workspace} onLeft={onLeft} />
               ) : (
                 <KnowledgeScreen deps={dataDeps} />

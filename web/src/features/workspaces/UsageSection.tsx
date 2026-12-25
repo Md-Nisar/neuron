@@ -1,5 +1,5 @@
 import { Gauge } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -7,6 +7,7 @@ import type { DataDeps } from "@/features/data/api";
 import { formatSize } from "@/features/knowledge/format";
 
 import { getUsage, type Usage, type UsageOfLimit } from "./api";
+import { LoadError } from "./LoadError";
 import { workspaceErrorText } from "./messages";
 
 const number = (value: number): string => value.toLocaleString();
@@ -18,6 +19,9 @@ const windowText = (seconds: number): string => `${number(Math.ceil(seconds / 60
 export function UsageSection({ deps }: Readonly<{ deps: DataDeps }>) {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [tries, setTries] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let stale = false;
@@ -32,7 +36,7 @@ export function UsageSection({ deps }: Readonly<{ deps: DataDeps }>) {
     return () => {
       stale = true;
     };
-  }, [deps]);
+  }, [deps, tries]);
 
   const rows: [string, UsageOfLimit | null, (value: number) => string][] =
     usage === null
@@ -47,19 +51,29 @@ export function UsageSection({ deps }: Readonly<{ deps: DataDeps }>) {
   return (
     <Card asSection aria-labelledby="usage-heading" className="gap-4">
       <CardHeader>
-        <h2 id="usage-heading" className="flex items-center gap-2 font-semibold">
+        <h2
+          id="usage-heading"
+          ref={heading}
+          tabIndex={-1}
+          className="flex items-center gap-2 font-semibold outline-none"
+        >
           <Gauge aria-hidden="true" className="size-4 text-muted-foreground" />
           Usage
         </h2>
         <CardDescription>
-          Totals for the whole company when this page was opened, not broken down by person.
+          Totals for the whole company when this tab was opened, not broken down by person.
         </CardDescription>
       </CardHeader>
       <CardContent>
         {error !== null && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
+          <LoadError
+            text={error}
+            onRetry={() => {
+              heading.current?.focus(); // the button is about to go
+              setError(null);
+              setTries((n) => n + 1);
+            }}
+          />
         )}
         {usage === null && error === null && (
           <div>

@@ -178,9 +178,10 @@ else sees it. The page always opens in the personal workspace, and nothing about
 - **Losing access** (`404 workspace_not_found`) moves the person to their personal workspace with a notice.
 - On small screens the company's name is shown beside the menu button. "Your data" names the
   workspace it covers, because export and erase cover only that one.
-- **People** (only in a company) shows the person's role and lets them leave. Owners and admins also
-  see everyone in the company, change roles, remove people, and make or cancel invitation links. The
-  page offers only what the person's role allows; the server decides.
+- **Company** (only in a company) shows the person's role and lets them leave. For owners and admins
+  it has tabs: People (change roles, remove people), Invitations, Usage and Settings (leave; for
+  owners also export and deletion). The page offers only what the person's role allows; the server
+  decides. Its lists load again when the person comes back to the browser tab.
 - **Invitation links** are `<origin>/#join=<token>`: browsers do not send the part after `#` to any
   server. The link survives signing in, does nothing until the person gives a name and confirms, and
   leaves the address bar once used or dismissed. `e2e/workspaces.spec.ts` runs the whole flow.
