@@ -117,6 +117,24 @@ describe("a company's people", () => {
     expect(screen.getByText("Nobody here has that name.")).toBeInTheDocument();
   });
 
+  it.each([
+    ["Olga", "О\u006cga"], // a Cyrillic first letter
+    ["Bill Li", "Bi11 Ii"],
+    ["José", "jose."],
+    ["Ann", "\uff21nn"], // full width
+  ])("tells people whose names look alike apart: %s and %s", async (one, other) => {
+    setup("owner", [
+      person(1, one, "member"),
+      person(2, other, "member"),
+      person(3, "Zoe", "member"),
+    ]);
+    const names = (await screen.findAllByRole("button", { name: /^Remove / })).map(
+      (button) => button.getAttribute("aria-label") ?? "",
+    );
+    expect(names.filter((name) => name.includes(", joined "))).toHaveLength(2);
+    expect(names).toContain("Remove Zoe");
+  });
+
   it("tells two people with one name apart by when they joined", async () => {
     const first = { ...person(1, "Sam", "member"), joined_at: "2026-12-01T10:00:00Z" };
     const second = { ...person(2, "sam", "member"), joined_at: "2026-12-01T11:30:00Z" };

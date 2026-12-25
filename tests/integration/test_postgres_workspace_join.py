@@ -151,6 +151,39 @@ async def test_someone_who_left_comes_back_to_their_own_data_with_the_links_role
     ]
 
 
+async def test_a_removed_member_cannot_come_back_with_a_link_from_before(
+    ask: Ask,  # noqa: F811
+    call: Call,  # noqa: F811
+    join: Join,
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    kept = _link(call)  # a colleague's link, which stays open
+    assert ask("olga", "mia", "gone").status_code == 204
+    before = await _people(role_db)
+    with structlog.testing.capture_logs() as logs:
+        assert _answer(join("mia", kept)) == _GONE
+    assert await _people(role_db) == before
+    assert "workspace_invitation_refused" in [e["event"] for e in logs]
+    assert join("nia", kept).status_code == 200  # it was not used up
+    assert join("mia", _link(call)).status_code == 200
+
+
+async def test_a_link_made_while_a_removal_waits_does_not_undo_it(
+    ask: Ask,  # noqa: F811
+    call: Call,  # noqa: F811
+    join: Join,
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn) as conn:
+        await conn.execute("SELECT 1 FROM neuron_workspace_members WHERE role = 'owner' FOR SHARE")
+        removal = asyncio.create_task(asyncio.to_thread(ask, "olga", "mia", "gone"))
+        await until_blocked(role_db.migrator_dsn, removal)
+        token = _link(call, "adam")
+        await conn.commit()
+    assert (await removal).status_code == 204
+    assert _answer(join("mia", token)) == _GONE
+
+
 async def test_two_people_cannot_use_one_link_at_the_same_moment(
     call: Call,  # noqa: F811
     role_db: RoleDatabase,  # noqa: F811

@@ -26,7 +26,7 @@ export function workspaceErrorText(error: unknown): string {
       case "workspace_invitation_not_found":
         return "That link no longer works. If you have just joined, reload the page; otherwise ask for a new link.";
       case "workspace_too_many_invitations":
-        return "This company has too many open links. Cancel some that nobody will use first.";
+        return "This company has too many open links. Cancel some that nobody will use, or try again tomorrow.";
       case "workspace_not_found":
         return "You no longer have access to this company.";
     }
