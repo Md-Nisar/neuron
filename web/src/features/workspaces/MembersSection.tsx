@@ -26,8 +26,8 @@ const GRANTABLE: Record<WorkspaceRole, readonly WorkspaceRole[]> = {
 export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: WorkspaceRole }>) {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const busy = useRef(false);
+  const [confirming, setConfirming] = useState<{ id: string; owner: boolean } | null>(null);
+  const queue = useRef(Promise.resolve());
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -47,10 +47,12 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** One change at a time; the list then shows what the server holds. */
-  async function change(action: () => Promise<undefined>): Promise<void> {
-    if (busy.current) return;
-    busy.current = true;
+  /** Changes go one after another; the list then shows what the server holds. */
+  function change(action: () => Promise<undefined>): void {
+    queue.current = queue.current.then(() => run(action));
+  }
+
+  async function run(action: () => Promise<undefined>): Promise<void> {
     let refused: string | null = null;
     try {
       await action();
@@ -63,7 +65,6 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
       refused ??= workspaceErrorText(failure);
     }
     setError(refused);
-    busy.current = false;
   }
 
   return (
@@ -105,7 +106,7 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
                   {person.you && " (you)"}
                 </span>
                 {!manageable && <Badge variant="secondary">{ROLE_TEXT[person.role].label}</Badge>}
-                {manageable && confirming !== person.member_id && (
+                {manageable && confirming?.id !== person.member_id && (
                   <>
                     <select
                       aria-label={`Role of ${name}`}
@@ -113,7 +114,9 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
                       value={person.role}
                       onChange={(event) => {
                         const next = event.target.value as WorkspaceRole;
-                        void change(() => changeRole(deps, person.member_id, next));
+                        // It cannot be taken back alone: a new owner may remove whoever made them.
+                        if (next === "owner") setConfirming({ id: person.member_id, owner: true });
+                        else change(() => changeRole(deps, person.member_id, next));
                       }}
                     >
                       {GRANTABLE[role].map((option) => (
@@ -129,32 +132,42 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
                       aria-label={`Remove ${name}`}
                       className="hover:text-destructive"
                       onClick={() => {
-                        setConfirming(person.member_id);
+                        setConfirming({ id: person.member_id, owner: false });
                       }}
                     >
                       <UserMinus />
                     </Button>
                   </>
                 )}
-                {manageable && confirming === person.member_id && (
+                {manageable && confirming?.id === person.member_id && (
                   <>
                     <p className="w-full text-xs text-muted-foreground sm:w-auto">
-                      Shared knowledge bases pass to an owner. The rest is deleted after 30 days.
+                      {confirming.owner
+                        ? "An owner can do everything, including removing you."
+                        : "Knowledge bases they shared pass to an owner, and what they added to colleagues' stays. Their private data here is deleted after 30 days."}
                     </p>
                     <Button
                       type="button"
                       autoFocus
                       variant="destructive"
                       size="xs"
-                      aria-label={`Confirm removing ${name}`}
+                      aria-label={
+                        confirming.owner
+                          ? `Confirm making ${name} an owner`
+                          : `Confirm removing ${name}`
+                      }
                       onClick={() => {
                         setConfirming(null);
                         // The row and its buttons are about to go: keep focus in the section.
                         heading.current?.focus();
-                        void change(() => removeMember(deps, person.member_id));
+                        change(() =>
+                          confirming.owner
+                            ? changeRole(deps, person.member_id, "owner")
+                            : removeMember(deps, person.member_id),
+                        );
                       }}
                     >
-                      Remove
+                      {confirming.owner ? "Make owner" : "Remove"}
                     </Button>
                     <Button
                       type="button"

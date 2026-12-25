@@ -12,8 +12,9 @@ Needs Node from `.nvmrc` and the npm in `package.json` (`packageManager`). Run f
     make web-dev       # open http://localhost:5173 (the one origin the dev Keycloak allows; 127.0.0.1 is refused)
     make web           # format check, lint, typecheck, test, build, npm audit
     make web-e2e       # browser end to end (Chromium); one-time: npx playwright install chromium
-    npm --prefix web run e2e:knowledge  # the knowledge flow: needs Postgres, `setup` and the worker
-                                        # (the CI job `web-e2e-knowledge` shows the steps)
+    npm --prefix web run e2e:knowledge  # knowledge and companies: needs Postgres, `setup` and the worker
+                                        # (the CI job `web-e2e-knowledge` shows the steps);
+                                        # use a throwaway database: it leaves a company behind
 
 Rules for this directory:
 
@@ -177,6 +178,12 @@ else sees it. The page always opens in the personal workspace, and nothing about
 - **Losing access** (`404 workspace_not_found`) moves the person to their personal workspace with a notice.
 - On small screens the company's name is shown beside the menu button. "Your data" names the
   workspace it covers, because export and erase cover only that one.
+- **People** (only in a company) shows the person's role and lets them leave. Owners and admins also
+  see everyone in the company, change roles, remove people, and make or cancel invitation links. The
+  page offers only what the person's role allows; the server decides.
+- **Invitation links** are `<origin>/#join=<token>`: browsers do not send the part after `#` to any
+  server. The link survives signing in, does nothing until the person gives a name and confirms, and
+  leaves the address bar once used or dismissed. `e2e/workspaces.spec.ts` runs the whole flow.
 
 ## Knowledge (`src/features/knowledge`, in development)
 

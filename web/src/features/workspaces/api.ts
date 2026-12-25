@@ -132,12 +132,15 @@ export function listInvitations(deps: DataDeps): Promise<Invitation[]> {
 }
 
 /** Resolves with the new link's token, which the server never shows again. */
-export function invite(deps: DataDeps, role: InvitedRole): Promise<string> {
+export function invite(deps: DataDeps, role: InvitedRole): Promise<{ id: string; token: string }> {
   return call(deps, {
     path: INVITATIONS,
     method: "POST",
     body: { role },
-    parse: (body) => str(record(body), "token"),
+    parse: (body) => {
+      const made = record(body);
+      return { id: str(made, "invitation_id"), token: str(made, "token") };
+    },
   });
 }
 

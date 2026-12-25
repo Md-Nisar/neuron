@@ -13,19 +13,25 @@ export const KNOWLEDGE_ENV = {
   APP_KNOWLEDGE_EMBEDDING_PROVIDER: "fake",
   // The one role the sharing test grants; any other role is refused.
   APP_KNOWLEDGE_SHARING_ROLES: '["e2e-team"]',
+  APP_WORKSPACES_ENABLED: "true",
 };
 
 const servers = Array.isArray(base.webServer) ? base.webServer : [];
+const isApi = (server: { url?: string }) => server.url?.endsWith("/health/live") === true;
+
+/** The API's settings, which the operator's commands need too. */
+export const API_ENV = { ...servers.find(isApi)?.env, ...KNOWLEDGE_ENV };
 
 export default defineConfig({
   ...base,
-  // The default config leaves this spec out; this one runs only it.
+  // The default config leaves this spec out; this one runs only it and the
+  // companies' flow.
   testIgnore: [],
-  testMatch: /knowledge\.spec\.ts/,
+  testMatch: /(knowledge|workspaces)\.spec\.ts/,
   webServer: servers.map((server) =>
-    server.url?.endsWith("/health/live") === true
+    isApi(server)
       ? // The API's own logs (stdout) show in CI when the flow fails.
-        { ...server, env: { ...server.env, ...KNOWLEDGE_ENV }, stdout: "pipe" as const }
+        { ...server, env: API_ENV, stdout: "pipe" as const }
       : server,
   ),
 });

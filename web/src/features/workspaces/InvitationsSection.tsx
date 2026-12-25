@@ -23,10 +23,10 @@ import { ROLE_TEXT, workspaceErrorText } from "./messages";
 export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
   const [open, setOpen] = useState<Invitation[]>([]);
   const [role, setRole] = useState<InvitedRole>("member");
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const busy = useRef(false);
+  const queue = useRef(Promise.resolve());
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -46,18 +46,18 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** One change at a time; the list then shows what the server holds. */
-  async function change(action: () => Promise<void>): Promise<void> {
-    if (busy.current) return;
-    busy.current = true;
+  /** Changes go one after another; the list then shows what the server holds. */
+  function change(action: () => Promise<void>): void {
+    queue.current = queue.current.then(() => run(action));
+  }
+
+  async function run(action: () => Promise<void>): Promise<void> {
     setError(null);
     try {
       await action();
       setOpen(await listInvitations(deps));
     } catch (failure) {
       setError(workspaceErrorText(failure));
-    } finally {
-      busy.current = false;
     }
   }
 
@@ -97,10 +97,10 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            void change(async () => {
-              const token = await invite(deps, role);
+            change(async () => {
+              const made = await invite(deps, role);
               setCopied(false);
-              setLink(joinLink(window.location.origin, token));
+              setLink({ id: made.id, url: joinLink(window.location.origin, made.token) });
             });
           }}
         >
@@ -128,12 +128,12 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
               <Input
                 readOnly
                 aria-label="Invitation link"
-                value={link}
+                value={link.url}
                 onFocus={(event) => {
                   event.target.select();
                 }}
               />
-              <Button type="button" variant="outline" onClick={() => void copy(link)}>
+              <Button type="button" variant="outline" onClick={() => void copy(link.url)}>
                 {copied ? <Check /> : <Copy />}
                 {copied ? "Copied" : "Copy"}
               </Button>
@@ -156,10 +156,10 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
                   size="xs"
                   aria-label={`Cancel the ${what}, until ${until}`}
                   onClick={() => {
-                    // The row is about to go, and the link on show may be the one cancelled.
+                    // The row is about to go.
                     heading.current?.focus();
-                    setLink(null);
-                    void change(async () => {
+                    setLink((shown) => (shown?.id === one.invitation_id ? null : shown));
+                    change(async () => {
                       await revokeInvitation(deps, one.invitation_id);
                     });
                   }}

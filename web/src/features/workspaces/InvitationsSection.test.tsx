@@ -64,7 +64,7 @@ describe("inviting people", () => {
     expect(await navigator.clipboard.readText()).toBe(url.href);
   });
 
-  it("cancels a link, and stops showing the one just made", async () => {
+  it("keeps showing a new link when another is cancelled, and hides it when it is", async () => {
     const { user, sent } = setup([invitation("one", "member")]);
     await user.click(screen.getByRole("button", { name: "Create link" }));
     await screen.findByRole("textbox", { name: "Invitation link" });
@@ -76,6 +76,8 @@ describe("inviting people", () => {
       expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     });
     expect(sent.at(-1)).toEqual(["DELETE", "/v1/workspace/invitations/one", null]);
+    expect(screen.getByRole("textbox", { name: "Invitation link" })).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: /^Cancel the Member link/ }));
     expect(screen.queryByRole("textbox", { name: "Invitation link" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Invite people" })).toHaveFocus();
   });
