@@ -77,9 +77,11 @@ describe("a company's people", () => {
     expect(view.container.textContent).not.toContain("\u202E");
   });
 
-  it("changes a role and shows what the server then holds", async () => {
+  it("changes a role only once it is confirmed, and shows what the server then holds", async () => {
     const { user, sent } = setup("owner", [{ ...olga, you: true }, mia]);
     await user.selectOptions(await screen.findByRole("combobox", { name: "Role of Mia" }), "admin");
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Confirm making Mia an admin" }));
     await waitFor(() => {
       expect(screen.getByRole("combobox", { name: "Role of Mia" })).toHaveValue("admin");
     });
@@ -116,20 +118,24 @@ describe("a company's people", () => {
   });
 
   it("sends a change made while another is being saved", async () => {
-    const { user, sent } = setup("owner", [{ ...olga, you: true }, adam, mia]);
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Role of Mia" }), "admin");
-    fireEvent.change(screen.getByRole("combobox", { name: "Role of Mia" }), {
-      target: { value: "admin" },
-    });
-    fireEvent.change(screen.getByRole("combobox", { name: "Role of Adam" }), {
-      target: { value: "member" },
-    });
-    await waitFor(() => {
-      expect(sent.at(-1)).toEqual({
-        method: "PATCH",
-        id: adam.member_id,
-        body: { role: "member" },
+    const { sent } = setup("owner", [{ ...olga, you: true }, adam, mia]);
+    await screen.findByText("Mia");
+    for (const [name, role, article] of [
+      ["Mia", "admin", "an"],
+      ["Adam", "member", "a"],
+    ] as const) {
+      fireEvent.change(screen.getByRole("combobox", { name: `Role of ${name}` }), {
+        target: { value: role },
       });
+      fireEvent.click(
+        screen.getByRole("button", { name: `Confirm making ${name} ${article} ${role}` }),
+      );
+    }
+    await waitFor(() => {
+      expect(sent).toEqual([
+        { method: "PATCH", id: mia.member_id, body: { role: "admin" } },
+        { method: "PATCH", id: adam.member_id, body: { role: "member" } },
+      ]);
     });
   });
 
@@ -137,12 +143,13 @@ describe("a company's people", () => {
     [403, "workspace_role_insufficient", "Your role in this company doesn't allow that."],
     [409, "workspace_last_owner", "A company needs at least one owner."],
     [404, "workspace_member_not_found", "That person is no longer in this company."],
-    [403, "insufficient_scope", "You do not have permission to manage people."],
+    [403, "insufficient_scope", "Your sign-in does not have permission to do that."],
     [503, "persistence_unavailable", /./],
   ])("says why a change was refused (%i %s), and keeps the list", async (status, code, text) => {
     const { user, state } = setup("owner", [mia]);
     state.refuse = jsonResponse(status, { detail: code });
     await user.selectOptions(await screen.findByRole("combobox", { name: "Role of Mia" }), "admin");
+    await user.click(screen.getByRole("button", { name: "Confirm making Mia an admin" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
     expect(screen.getByRole("combobox", { name: "Role of Mia" })).toHaveValue("member");
   });
@@ -159,6 +166,6 @@ describe("a company's people", () => {
         role="admin"
       />,
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent("do not have permission");
+    expect(await screen.findByRole("alert")).toHaveTextContent("does not have permission");
   });
 });

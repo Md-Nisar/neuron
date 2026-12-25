@@ -25,6 +25,7 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
   const [role, setRole] = useState<InvitedRole>("member");
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [making, setMaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const queue = useRef(Promise.resolve());
   const heading = useRef<HTMLHeadingElement>(null);
@@ -52,13 +53,18 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
   }
 
   async function run(action: () => Promise<void>): Promise<void> {
-    setError(null);
+    let refused: string | null = null;
     try {
       await action();
-      setOpen(await listInvitations(deps));
     } catch (failure) {
-      setError(workspaceErrorText(failure));
+      refused = workspaceErrorText(failure);
     }
+    try {
+      setOpen(await listInvitations(deps)); // also after a refusal: the link may be gone
+    } catch (failure) {
+      refused ??= workspaceErrorText(failure);
+    }
+    setError(refused);
   }
 
   async function copy(text: string): Promise<void> {
@@ -97,10 +103,15 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
+            setMaking(true); // a second click would make a second link, and hide the first
             change(async () => {
-              const made = await invite(deps, role);
-              setCopied(false);
-              setLink({ id: made.id, url: joinLink(window.location.origin, made.token) });
+              try {
+                const made = await invite(deps, role);
+                setCopied(false);
+                setLink({ id: made.id, url: joinLink(window.location.origin, made.token) });
+              } finally {
+                setMaking(false);
+              }
             });
           }}
         >
@@ -117,7 +128,7 @@ export function InvitationsSection({ deps }: Readonly<{ deps: DataDeps }>) {
               <option value="admin">{ROLE_TEXT.admin.label}</option>
             </select>
           </label>
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" disabled={making}>
             Create link
           </Button>
         </form>

@@ -20,14 +20,14 @@ function setup(
     access = "owner",
   }: { company?: string; workspace?: string; access?: "owner" | "admin" } = {},
 ) {
-  const fetch = vi.fn<typeof globalThis.fetch>((_, init) =>
-    Promise.resolve(
-      init?.method === "PUT"
-        ? ((reply && jsonResponse(reply.status, reply.body)) ??
-            jsonResponse(200, JSON.parse(init.body as string)))
-        : jsonResponse(200, { grants, ...(workspace === undefined ? {} : { workspace }) }),
-    ),
-  );
+  let stored: unknown = { grants, ...(workspace === undefined ? {} : { workspace }) };
+  const fetch = vi.fn<typeof globalThis.fetch>((_, init) => {
+    if (init?.method === "PUT") {
+      if (reply !== undefined) return Promise.resolve(jsonResponse(reply.status, reply.body));
+      stored = JSON.parse(init.body as string);
+    }
+    return Promise.resolve(jsonResponse(200, stored));
+  });
   const user = userEvent.setup();
   const view = render(
     <GrantsPanel
@@ -190,6 +190,42 @@ describe("sharing a knowledge base", () => {
     await waitFor(() => {
       expect(bodies()).toEqual([{ grants: [], workspace: null }]);
     });
+  });
+
+  it("does not give back a role that someone else removed meanwhile", async () => {
+    const { user, fetch, bodies } = setup([{ role: "contractors", access: "read" }], undefined, {
+      company: "Acme",
+    });
+    const everyone = await screen.findByRole("combobox", { name: /^Everyone in Acme/ });
+    fetch.mockResolvedValueOnce(jsonResponse(200, { grants: [], workspace: null }));
+    await user.selectOptions(everyone, "read");
+    await waitFor(() => {
+      expect(bodies()).toEqual([{ grants: [], workspace: "read" }]);
+    });
+  });
+
+  it("changes one role without giving back another that was removed meanwhile", async () => {
+    const legal: Grant = { role: "legal", access: "read" };
+    const { user, fetch, sent } = setup([{ role: "contractors", access: "read" }, legal]);
+    const access = await screen.findByRole("combobox", { name: "Access for legal" });
+    fetch.mockResolvedValueOnce(jsonResponse(200, { grants: [legal] }));
+    await user.selectOptions(access, "write");
+    await waitFor(() => {
+      expect(sent()).toEqual([[{ role: "legal", access: "write" }]]);
+    });
+  });
+
+  it("says when a role can no longer be shared with", async () => {
+    const { user } = setup(
+      [{ role: "old", access: "read" }],
+      { status: 422, body: { detail: "knowledge_role_not_shareable" } },
+      { company: "Acme" },
+    );
+    await user.selectOptions(
+      await screen.findByRole("combobox", { name: /^Everyone in Acme/ }),
+      "read",
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("one of these roles");
   });
 
   it("does not touch it when a role changes", async () => {

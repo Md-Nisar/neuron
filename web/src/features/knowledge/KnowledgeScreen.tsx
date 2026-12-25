@@ -257,7 +257,7 @@ export function KnowledgeScreen({ deps }: Readonly<{ deps: DataDeps }>) {
             </h1>
             <p className="max-w-prose text-sm text-muted-foreground">
               Upload documents so the assistant can answer from them. Only you can see them, unless
-              you share a knowledge base with a role.
+              you share the knowledge base.
             </p>
           </div>
           <Button

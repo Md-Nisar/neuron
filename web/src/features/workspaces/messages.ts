@@ -24,11 +24,11 @@ export function workspaceErrorText(error: unknown): string {
       case "workspace_member_not_found":
         return "That person is no longer in this company.";
       case "workspace_invitation_not_found":
-        return "That link no longer works. Ask for a new one.";
+        return "That link no longer works. If you have just joined, reload the page; otherwise ask for a new link.";
       case "workspace_not_found":
         return "You no longer have access to this company.";
     }
-    if (error.kind === "forbidden") return "You do not have permission to manage people.";
+    if (error.kind === "forbidden") return "Your sign-in does not have permission to do that.";
   }
   return dataErrorText(error);
 }

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ const RUN = "5a7f2c10-1b2c-4d3e-8f90-a1b2c3d4e5f6";
 /** The API of someone with a personal workspace and one company, each with its own data. */
 function setup(
   workspaces: unknown = [{ workspace_id: ACME, name: "Acme\u202E Ltd", role: "member" }],
+  list: Response | Promise<Response> | null = null,
 ) {
   const personal = fakeApi({
     memories: [memory(1, "likes tea")],
@@ -29,6 +30,7 @@ function setup(
     leave: null as Promise<Response> | null,
     lastOwner: false,
     deletions: [] as unknown[],
+    list: null as Response | Promise<Response> | null, // the next answer to the list of companies
     deletion: jsonResponse(202, { deletes_after: "2027-01-23T10:00:00Z" }),
   };
   const stream = controlledStream();
@@ -37,6 +39,11 @@ function setup(
     const url = new URL(input instanceof URL ? input.href : (input as string));
     const workspace = new Headers(init?.headers).get("X-Workspace-Id");
     seen.push({ path: url.pathname, workspace, signal: init?.signal ?? null });
+    if (url.pathname === "/v1/me/workspaces" && state.list !== null) {
+      const once = state.list;
+      state.list = null;
+      return Promise.resolve(once);
+    }
     if (url.pathname === "/v1/me/workspaces") {
       return Promise.resolve(
         workspaces === null
@@ -68,7 +75,8 @@ function setup(
     return (workspace === ACME ? company : personal).fetch(input, init);
   });
   vi.stubGlobal("fetch", fetchMock);
-  const view = render(
+  if (list !== null) state.list = list;
+  const page = () => (
     <SignedInView
       auth={{
         displayName: "alice",
@@ -78,9 +86,14 @@ function setup(
       }}
       apiUrl="http://127.0.0.1:8000"
       maxChars={12_000}
-    />,
+    />
   );
-  return { view, seen, state, stream, user: userEvent.setup() };
+  const view = render(page());
+  /** A new access token: the app renders with new functions, and asks for the list again. */
+  const renew = () => {
+    view.rerender(page());
+  };
+  return { view, seen, state, stream, renew, user: userEvent.setup() };
 }
 
 function deferred() {
@@ -108,6 +121,50 @@ describe("switching workspace", () => {
       expect(seen.every((call) => call.workspace === null)).toBe(true);
     },
   );
+
+  it("waits for Enter when a key chose the company in a closed list", async () => {
+    const { seen, user } = setup();
+    const list = await switcher();
+    list.focus();
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    fireEvent.change(list, { target: { value: ACME } });
+    expect(screen.getByText("Press Enter to switch.")).toBeInTheDocument();
+    expect(seen.every((call) => call.workspace === null)).toBe(true);
+    fireEvent.blur(list);
+    expect(list).toHaveValue("");
+
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    fireEvent.change(list, { target: { value: ACME } });
+    await user.type(list, "{Enter}", { skipClick: true });
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+  });
+
+  it("says so when the companies cannot be loaded, and asks again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup(undefined, jsonResponse(503, { detail: "persistence_unavailable" }));
+      expect(await screen.findByText(/companies could not be loaded/)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(await switcher()).toBeInTheDocument();
+      expect(screen.queryByText(/companies could not be loaded/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes up a new role, without losing the page, when the list is read again", async () => {
+    const { state, renew, user } = setup();
+    await user.selectOptions(await switcher(), ACME);
+    await user.type(await screen.findByRole("textbox", { name: "Message" }), "half a thought");
+    state.list = jsonResponse(200, {
+      workspaces: [{ workspace_id: ACME, name: "Acme", role: "admin" }],
+    });
+    renew();
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    expect(await screen.findByText(/Your role: Admin/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Chat" }));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("half a thought");
+  });
 
   it("shows where you are, and sends every request there", async () => {
     const { view, seen, user } = setup();

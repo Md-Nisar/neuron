@@ -19,6 +19,13 @@ const GRANTABLE: Record<WorkspaceRole, readonly WorkspaceRole[]> = {
   member: [],
 };
 
+/** What to know before giving someone this role. */
+const ROLE_WARNING: Record<WorkspaceRole, string> = {
+  owner: "An owner can do everything, including removing you.",
+  admin: "An admin can manage people, invitation links and shared knowledge bases.",
+  member: "A member can't manage people. Invitation links they sent stop working.",
+};
+
 /**
  * The people of a company, for its owners and admins. The server decides what is allowed; this
  * only leaves out what it would refuse.
@@ -26,7 +33,9 @@ const GRANTABLE: Record<WorkspaceRole, readonly WorkspaceRole[]> = {
 export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: WorkspaceRole }>) {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<{ id: string; owner: boolean } | null>(null);
+  const [confirming, setConfirming] = useState<{ id: string; role: WorkspaceRole | null } | null>(
+    null,
+  );
   const queue = useRef(Promise.resolve());
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -113,10 +122,9 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
                       className={SELECT}
                       value={person.role}
                       onChange={(event) => {
+                        // Asked first: some browsers choose at every arrow key.
                         const next = event.target.value as WorkspaceRole;
-                        // It cannot be taken back alone: a new owner may remove whoever made them.
-                        if (next === "owner") setConfirming({ id: person.member_id, owner: true });
-                        else change(() => changeRole(deps, person.member_id, next));
+                        setConfirming({ id: person.member_id, role: next });
                       }}
                     >
                       {GRANTABLE[role].map((option) => (
@@ -132,7 +140,7 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
                       aria-label={`Remove ${name}`}
                       className="hover:text-destructive"
                       onClick={() => {
-                        setConfirming({ id: person.member_id, owner: false });
+                        setConfirming({ id: person.member_id, role: null });
                       }}
                     >
                       <UserMinus />
@@ -142,32 +150,32 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
                 {manageable && confirming?.id === person.member_id && (
                   <>
                     <p className="w-full text-xs text-muted-foreground sm:w-auto">
-                      {confirming.owner
-                        ? "An owner can do everything, including removing you."
+                      {confirming.role !== null
+                        ? ROLE_WARNING[confirming.role]
                         : "Knowledge bases they shared pass to an owner, and what they added to colleagues' stays. Their private data here is deleted after 30 days."}
                     </p>
                     <Button
                       type="button"
                       autoFocus
-                      variant="destructive"
+                      variant={confirming.role === "admin" ? "default" : "destructive"}
                       size="xs"
                       aria-label={
-                        confirming.owner
-                          ? `Confirm making ${name} an owner`
-                          : `Confirm removing ${name}`
+                        confirming.role === null
+                          ? `Confirm removing ${name}`
+                          : `Confirm making ${name} ${confirming.role === "member" ? "a" : "an"} ${confirming.role}`
                       }
                       onClick={() => {
                         setConfirming(null);
                         // The row and its buttons are about to go: keep focus in the section.
                         heading.current?.focus();
                         change(() =>
-                          confirming.owner
-                            ? changeRole(deps, person.member_id, "owner")
-                            : removeMember(deps, person.member_id),
+                          confirming.role === null
+                            ? removeMember(deps, person.member_id)
+                            : changeRole(deps, person.member_id, confirming.role),
                         );
                       }}
                     >
-                      {confirming.owner ? "Make owner" : "Remove"}
+                      {confirming.role === null ? "Remove" : `Make ${confirming.role}`}
                     </Button>
                     <Button
                       type="button"

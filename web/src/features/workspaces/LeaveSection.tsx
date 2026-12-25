@@ -64,7 +64,9 @@ export function LeaveSection({ deps, onLeft }: Readonly<{ deps: DataDeps; onLeft
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => {
+              onClick={(event) => {
+                // This button is about to go: keep focus on the one before it.
+                (event.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
                 setConfirming(false);
               }}
             >
