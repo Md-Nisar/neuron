@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Owners and admins can see their company's totals beside its limits: `GET /v1/workspace/usage`, and on the company's page in the web app (#921). It shows no names or content.
+
 A company has its own token budget and cap on runs in flight, beside each member's (`APP_WORKSPACE_TOKEN_BUDGET`, `APP_WORKSPACE_MAX_CONCURRENT_RUNS`; #920), so one company cannot use up what the others need. Refusals are `429 workspace_quota_exceeded` and `429 workspace_too_many_concurrent_runs`. Its knowledge bases have a storage and a document limit too (`APP_WORKSPACE_MAX_BYTES`, `APP_WORKSPACE_MAX_DOCUMENTS`; `413 workspace_byte_quota_exceeded`, `413 workspace_document_quota_exceeded`; migrations 47 and 48).
 
 The web app has a workspace switcher for people who are in a company, and `GET /v1/me/workspaces` lists the companies you are in (#917). Its People page shows your role and lets you leave; owners and admins manage people and invitation links there, and opening a link asks for a name before joining (#918).

@@ -50,6 +50,10 @@ class TokenBudget(Protocol):
         """Replace the reservation with `actual_tokens`. Idempotent; never raises."""
         ...
 
+    async def used(self, key: str) -> int:
+        """What counts against the budget now, reservations of running work included."""
+        ...
+
 
 class _Event:
     __slots__ = ("expired", "time", "tokens")
@@ -111,6 +115,11 @@ class InMemoryRollingTokenBudget:
             events.append(_Event(now, actual))
         if not events:
             self._events.pop(reservation.key, None)
+
+    async def used(self, key: str) -> int:
+        events = self._events.get(key, deque())
+        self._expire(events, self._clock())
+        return sum(event.tokens for event in events)
 
     def _expire(self, events: deque[_Event], now: float) -> None:
         while events and now - events[0].time >= self._window_seconds:

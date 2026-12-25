@@ -161,10 +161,13 @@ class PostgresWorkspaces:
             cursor = await conn.execute(_MINE, (owner_key,))
             return [Workspace(**row) for row in await cursor.fetchall()]
 
+    def require_admin(self, place: WorkspaceMembership, action: str) -> None:
+        if _RANK[place.role] < _RANK["admin"]:
+            raise _denied(place, action)
+
     async def members(self, place: WorkspaceMembership) -> list[WorkspaceMember]:
         """The company's active members, for its owners and admins."""
-        if _RANK[place.role] < _RANK["admin"]:
-            raise _denied(place, "workspaces:list_members")
+        self.require_admin(place, "workspaces:list_members")
         async with self._connection() as conn:
             cursor = await conn.execute(_MEMBERS, (place.member_key, place.workspace_id))
             return [WorkspaceMember(**row) for row in await cursor.fetchall()]

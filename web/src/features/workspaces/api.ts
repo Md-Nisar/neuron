@@ -1,5 +1,5 @@
 import { call, type DataDeps } from "@/features/data/api";
-import { list, record, str } from "@/features/data/parse";
+import { count, list, record, str } from "@/features/data/parse";
 import { SAFE_ID } from "@/lib/stream";
 
 /** The workspaces a person can work in (ADR 0023): personal (`null`), or a company of theirs. */
@@ -146,6 +146,40 @@ export function invite(deps: DataDeps, role: InvitedRole): Promise<{ id: string;
 
 export function revokeInvitation(deps: DataDeps, id: string): Promise<undefined> {
   return call(deps, { path: `${INVITATIONS}/${encodeURIComponent(id)}`, method: "DELETE" });
+}
+
+export interface UsageOfLimit {
+  used: number;
+  limit: number;
+}
+
+/** A company's totals beside its limits. Documents and bytes are null while knowledge is off. */
+export interface Usage {
+  tokens: UsageOfLimit;
+  windowSeconds: number;
+  runs: UsageOfLimit;
+  documents: UsageOfLimit | null;
+  bytes: UsageOfLimit | null;
+}
+
+function parseLimit(value: unknown): UsageOfLimit {
+  const found = record(value);
+  return { used: count(found, "used"), limit: count(found, "limit") };
+}
+
+export function parseUsage(body: unknown): Usage {
+  const found = record(body);
+  return {
+    tokens: parseLimit(found.tokens),
+    windowSeconds: count(found, "token_window_seconds"),
+    runs: parseLimit(found.runs),
+    documents: found.documents === null ? null : parseLimit(found.documents),
+    bytes: found.bytes === null ? null : parseLimit(found.bytes),
+  };
+}
+
+export function getUsage(deps: DataDeps): Promise<Usage> {
+  return call(deps, { path: "/v1/workspace/usage", method: "GET", parse: parseUsage });
 }
 
 const JOIN = "#join=";

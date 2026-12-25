@@ -546,3 +546,10 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 `GET /v1/me/workspaces`  
 - **Scope Required:** `workspaces:read`. It needs no `X-Workspace-Id`.  
 - **Response (`200 OK`):** `workspaces`, each with `workspace_id`, `name` and the caller's `role`. Suspended companies are left out, and the list is empty while workspaces are off.
+
+### 9.7 Usage
+`GET /v1/workspace/usage`  
+- **Scope Required:** `workspaces:read`  
+- **Access Required:** Company `owner` or `admin`.  
+- **Response:** `200 OK` with `tokens`, `runs`, `documents` and `bytes`, each `{"used": 42, "limit": 1000000}`, and `token_window_seconds`. Totals only: no names, titles or content, and nobody's own share. Running work counts with the tokens it reserved, and a deleted document until its purge. `documents` and `bytes` are `null` while knowledge is off.  
+- **Errors:** as in 9.1.
