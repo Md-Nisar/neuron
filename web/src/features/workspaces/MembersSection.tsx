@@ -1,5 +1,5 @@
 import { UserMinus, Users } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,9 @@ import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 import { SELECT } from "@/features/knowledge/BaseDialogs";
 
-import { changeRole, listMembers, removeMember, type Member, type WorkspaceRole } from "./api";
-import { ROLE_TEXT, workspaceErrorText } from "./messages";
+import { changeRole, listMembers, removeMember, type WorkspaceRole } from "./api";
+import { ROLE_TEXT } from "./messages";
+import { useServerList } from "./useServerList";
 
 /** The roles someone may give: nobody grants one above their own (ADR 0023, decision 6). */
 const GRANTABLE: Record<WorkspaceRole, readonly WorkspaceRole[]> = {
@@ -30,51 +31,16 @@ const ROLE_WARNING: Record<WorkspaceRole, string> = {
  * The people of a company, for its owners and admins. The server decides what is allowed; this
  * only leaves out what it would refuse.
  */
-export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: WorkspaceRole }>) {
-  const [members, setMembers] = useState<Member[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function MembersSection({
+  deps,
+  role,
+  onChanged,
+}: Readonly<{ deps: DataDeps; role: WorkspaceRole; onChanged?: () => void }>) {
+  const { items: members, error, change } = useServerList(() => listMembers(deps));
   const [confirming, setConfirming] = useState<{ id: string; role: WorkspaceRole | null } | null>(
     null,
   );
-  const queue = useRef(Promise.resolve());
   const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    listMembers(deps).then(
-      (found) => {
-        if (mounted) setMembers(found);
-      },
-      (failure: unknown) => {
-        if (mounted) setError(workspaceErrorText(failure));
-      },
-    );
-    return () => {
-      mounted = false;
-    };
-    // `deps` is stable for as long as the page shows this company.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /** Changes go one after another; the list then shows what the server holds. */
-  function change(action: () => Promise<undefined>): void {
-    queue.current = queue.current.then(() => run(action));
-  }
-
-  async function run(action: () => Promise<undefined>): Promise<void> {
-    let refused: string | null = null;
-    try {
-      await action();
-    } catch (failure) {
-      refused = workspaceErrorText(failure);
-    }
-    try {
-      setMembers(await listMembers(deps));
-    } catch (failure) {
-      refused ??= workspaceErrorText(failure);
-    }
-    setError(refused);
-  }
 
   return (
     <Card asSection aria-labelledby="members-heading" className="gap-4">
@@ -168,11 +134,11 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
                         setConfirming(null);
                         // The row and its buttons are about to go: keep focus in the section.
                         heading.current?.focus();
-                        change(() =>
+                        void change(() =>
                           confirming.role === null
                             ? removeMember(deps, person.member_id)
                             : changeRole(deps, person.member_id, confirming.role),
-                        );
+                        ).then(onChanged);
                       }}
                     >
                       {confirming.role === null ? "Remove" : `Make ${confirming.role}`}
