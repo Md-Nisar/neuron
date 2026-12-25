@@ -283,6 +283,17 @@ _USAGE = (
     " AS ingesting FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
     " WHERE d.uploaded_by = %s"
 )
+# The same for the company the transaction is in, whoever uploaded (ADR 0023; WS-04.01).
+# With no company set, or '' left by an earlier transaction, it is NULL and takes no lock.
+_COMPANY_LOCK = (
+    "SELECT pg_advisory_xact_lock(hashtextextended("
+    "'knowledge.workspace:' || nullif(current_setting('neuron.workspace_id', true), ''), 0))"
+)
+_COMPANY_USAGE = (
+    "SELECT count(*) AS documents, coalesce(sum(d.size_bytes), 0) AS bytes"
+    " FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
+    " WHERE b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
+)
 _UPLOAD_STATUS = {"file_too_large": 413, "empty_file": 422}
 
 # Erasure (RAG-07.01): every live base of the owner and its documents are tombstoned, as one
@@ -624,7 +635,7 @@ class KnowledgeBases:
         ) is not None:
             return existing
         async with self._transaction(owner_key) as conn:
-            await self._check_quota(conn, owner_key, len(data))
+            await self._check_quota(conn, owner_key, len(data), final=False)
         assert self._blobs is not None  # nosec B101 - wired with knowledge on
         blobs = self._blobs()
         blob = await blobs.put(_once(data), max_bytes=limits.max_bytes)
@@ -636,7 +647,7 @@ class KnowledgeBases:
                     _ADVISORY_LOCK_SQL,
                     (f"knowledge.documents:{owner_key}",),
                 )
-                await self._check_quota(conn, owner_key, blob.size)
+                await self._check_quota(conn, owner_key, blob.size, final=True)
                 allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
                 cursor = await conn.execute(
                     _INSERT_DOCUMENT,
@@ -705,7 +716,7 @@ class KnowledgeBases:
             params = {"kb": kb_id, "kbs": [*allowed.write], "ref": url}
             if (row := await (await conn.execute(_BY_URL, params)).fetchone()) is not None:
                 return _accepted(row)
-            await self._check_quota(conn, owner_key, 0)
+            await self._check_quota(conn, owner_key, 0, final=True)
             cursor = await conn.execute(
                 _INSERT_DOCUMENT,
                 {
@@ -742,9 +753,9 @@ class KnowledgeBases:
         return _accepted({"doc_id": doc_id, "kb_id": kb_id, "status": "queued"})
 
     async def _check_quota(
-        self, conn: psycopg.AsyncConnection[Any], owner_key: str, size: int
+        self, conn: psycopg.AsyncConnection[Any], owner_key: str, size: int, *, final: bool
     ) -> None:
-        """Refuse an upload of `size` bytes that would take the owner past a quota."""
+        """Refuse an upload of `size` bytes that would take them, or their company, past a quota."""
         cursor = await conn.execute(_USAGE, (owner_key,))
         usage = await cursor.fetchone()
         assert usage is not None  # nosec B101 - an aggregate always returns a row
@@ -757,6 +768,18 @@ class KnowledgeBases:
             raise UploadRefusedError("page_quota_exceeded", 413)
         if usage["ingesting"] >= settings.knowledge_max_ingesting_per_user:
             raise IngestionConcurrencyError("too many documents being ingested")
+        if not settings.workspaces_enabled:
+            return
+        if final:  # until the transaction ends, so colleagues cannot pass a limit together
+            await conn.execute(_COMPANY_LOCK)
+        # Counts nothing in a personal workspace.
+        usage = await (await conn.execute(_COMPANY_USAGE)).fetchone()
+        assert usage is not None  # nosec B101 - as above
+        if usage["documents"] >= settings.workspace_max_documents:
+            raise UploadRefusedError("workspace_document_quota_exceeded", 413)
+        # A web page's size is not known yet: it needs some room left.
+        if usage["bytes"] + max(size, 1) > settings.workspace_max_bytes:
+            raise UploadRefusedError("workspace_byte_quota_exceeded", 413)
 
     async def _existing(
         self,

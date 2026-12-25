@@ -41,6 +41,8 @@ The following table summarizes all enforced functional boundaries, operational q
 | **User Storage** | Max stored file bytes per user | `APP_KNOWLEDGE_MAX_BYTES_PER_USER` | 1,000,000,000 bytes (1 GB)| Upload rejected with HTTP `413 byte_quota_exceeded`. |
 | **User Doc Cap** | Max documents per user | `APP_KNOWLEDGE_MAX_DOCUMENTS_PER_USER`| 1,000 documents | Upload rejected with HTTP `413 document_quota_exceeded`. |
 | **User Page Cap** | Max parsed pages per user | `APP_KNOWLEDGE_MAX_PAGES_PER_USER` | 20,000 pages | Upload rejected with HTTP `413 page_quota_exceeded`. |
+| **Company Storage** | Max stored file bytes per company | `APP_WORKSPACE_MAX_BYTES` | 10,000,000,000 bytes (10 GB) | Upload rejected with HTTP `413 workspace_byte_quota_exceeded`. |
+| **Company Doc Cap** | Max documents per company | `APP_WORKSPACE_MAX_DOCUMENTS` | 10,000 documents | Upload rejected with HTTP `413 workspace_document_quota_exceeded`. |
 | **Active Ingestion**| Max in-flight ingesting documents | `APP_KNOWLEDGE_MAX_INGESTING_PER_USER`| 5 documents | Upload rejected with HTTP `429 ingestion_concurrency_exceeded`. |
 | **Rerank Candidates**| Candidate pool sent to reranker | `src/neuron_agent/knowledge/retrieval.py` | 40 candidates | Fused top 40 candidates evaluated by cross-encoder. |
 | **Rerank Timeout** | Per-request reranker deadline | `APP_KNOWLEDGE_RERANKER_TIMEOUT_SECONDS` | 6.0 seconds (0.5–30.0s) | On timeout, falls back to RRF order; `reranked: false`. |

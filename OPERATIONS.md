@@ -453,6 +453,9 @@ python -m neuron_agent.persistence.cli workspace create \
 over the same window) and a cap on runs in flight (`APP_WORKSPACE_MAX_CONCURRENT_RUNS`). The stricter
 refuses. They are the same for every company, and use the ledger and lease tables of the users' limits
 under the key `workspace:<id>`. A run in a company therefore costs two more short transactions.
+Its knowledge bases together hold at most `APP_WORKSPACE_MAX_BYTES` and `APP_WORKSPACE_MAX_DOCUMENTS`,
+whoever uploaded; a deleted document counts until its purge. Web pages are sized after they
+are fetched, so pages already queued can take a company a little past its bytes, as for a user.
 
 #### Tamper-evident audit log
 
