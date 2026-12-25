@@ -21,6 +21,8 @@ export const MAX_GRANTS = 50;
 const LEVELS = Object.keys(ACCESS_TEXT) as GrantAccess[];
 
 function grantErrorText(error: unknown): string {
+  if (error instanceof ApiError && error.code === "knowledge_role_not_shareable")
+    return "This service doesn't allow sharing with one of these roles. Remove it, then try again.";
   if (error instanceof ApiError && error.kind === "invalid_request")
     return `That role can't be used. Use 1 to ${String(ROLE_MAX_CHARS)} visible characters.`;
   return knowledgeErrorText(error);
@@ -75,13 +77,19 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base.kb_id]);
 
-  /** One change at a time. Resolves true once the server stored the new list. */
-  async function save(next: Grant[], workspace?: WorkspaceAccess | null): Promise<boolean> {
+  /**
+   * One change at a time, made to the roles as they are now: someone else may have changed them
+   * since this page opened. Resolves true once the server stored the new list.
+   */
+  async function save(
+    change: (now: Grant[]) => Grant[],
+    workspace?: WorkspaceAccess | null,
+  ): Promise<boolean> {
     if (busy.current) return false;
     busy.current = true;
     try {
       const stored = await saveGrants(deps, base.kb_id, {
-        grants: next,
+        grants: change((await getGrants(deps, base.kb_id)).grants),
         ...(workspace === undefined ? {} : { workspace }),
       });
       setGrants(stored.grants);
@@ -105,9 +113,11 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
       setError(problem);
       return;
     }
-    void save([...grants, { role: wanted, access }]).then((stored) => {
-      if (stored) setRole("");
-    });
+    void save((now) => [...now.filter((g) => g.role !== wanted), { role: wanted, access }]).then(
+      (stored) => {
+        if (stored) setRole("");
+      },
+    );
   }
 
   return (
@@ -158,7 +168,8 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
               // A company admin may have this page only through it.
               const own = base.access !== "owner" && level === "none";
               setStopping(own);
-              if (!own) void save(grants, level === "none" ? null : (level as WorkspaceAccess));
+              if (!own)
+                void save((now) => now, level === "none" ? null : (level as WorkspaceAccess));
             }}
           >
             <option value="none">No access</option>
@@ -178,7 +189,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
             onClick={() => {
               setStopping(false);
               heading.current?.focus();
-              void save(grants, null);
+              void save((now) => now, null);
             }}
           >
             Stop sharing with everyone
@@ -221,8 +232,8 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
                 value={grant.access}
                 onChange={(event) => {
                   const level = event.target.value as GrantAccess;
-                  void save(
-                    grants.map((g) => (g.role === grant.role ? { ...g, access: level } : g)),
+                  void save((now) =>
+                    now.map((g) => (g.role === grant.role ? { ...g, access: level } : g)),
                   );
                 }}
               >
@@ -239,7 +250,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
                 aria-label={`Stop sharing with ${label}`}
                 className="hover:text-destructive"
                 onClick={() => {
-                  void save(grants.filter((g) => g.role !== grant.role)).then((stored) => {
+                  void save((now) => now.filter((g) => g.role !== grant.role)).then((stored) => {
                     // The row and its button are gone: keep focus in the section.
                     if (stored) heading.current?.focus();
                   });

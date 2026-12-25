@@ -63,7 +63,12 @@ test("an owner invites a colleague, shares a knowledge base and removes them", a
   createCompany(company, `olga${run}`);
   await page.goto("/");
   await signIn(page, `olga${run}`);
-  await workspaces(page).selectOption({ label: company });
+  // By keyboard: an arrow only chooses, and Enter switches.
+  await workspaces(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByText("Press Enter to switch.")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(`Workspace: ${company}`)).toBeAttached();
   await expect(workspaces(page)).toBeFocused();
 
   await open(page, "Knowledge");

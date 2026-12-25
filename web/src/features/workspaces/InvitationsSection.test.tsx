@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -41,7 +41,7 @@ function setup(open: Invitation[] = [], refuse?: Response) {
       deps={{ apiUrl: "http://api", getAccessToken: () => "t", onSessionEnded: vi.fn(), fetch }}
     />,
   );
-  return { sent, view, user: userEvent.setup() };
+  return { state, sent, view, user: userEvent.setup() };
 }
 
 describe("inviting people", () => {
@@ -80,6 +80,28 @@ describe("inviting people", () => {
     await user.click(within(list).getByRole("button", { name: /^Cancel the Member link/ }));
     expect(screen.queryByRole("textbox", { name: "Invitation link" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Invite people" })).toHaveFocus();
+  });
+
+  it("makes one link for a double click", async () => {
+    const { sent } = setup([]);
+    const button = screen.getByRole("button", { name: "Create link" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByRole("textbox", { name: "Invitation link" });
+    expect(sent.filter(([method]) => method === "POST")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Create link" })).toBeEnabled();
+  });
+
+  it("drops a link that had already stopped working", async () => {
+    const { user, state } = setup(
+      [invitation("one", "member")],
+      jsonResponse(404, { detail: "workspace_invitation_not_found" }),
+    );
+    const cancel = await screen.findByRole("button", { name: /^Cancel the Member link/ });
+    state.open = [];
+    await user.click(cancel);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Cancel the Member link/ })).toBeNull();
   });
 
   it("says why a link was refused, and shows none", async () => {

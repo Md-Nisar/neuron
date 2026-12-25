@@ -34,6 +34,7 @@ import { JoinDialog } from "@/features/workspaces/JoinDialog";
 import { MembersScreen } from "@/features/workspaces/MembersScreen";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import type { UseAuth } from "@/lib/auth";
+import { ApiError } from "@/lib/request";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +84,9 @@ function NavButton({
   );
 }
 
+/** How long to wait before asking again for the companies, after a failure that may pass. */
+const LIST_RETRY_MS = 5_000;
+
 /**
  * Everything that exists only while someone is signed in. It is unmounted on sign-out, so one
  * person's messages and conversation list never survive into the next person's session. Nor do one
@@ -90,10 +94,11 @@ function NavButton({
  */
 export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewProps>) {
   const { getAccessToken, sessionEnded } = auth;
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [listed, setWorkspaces] = useState<Workspace[] | null>(null);
+  const [listFailed, setListFailed] = useState(false);
   const [current, setCurrent] = useState<Workspace | null>(null);
   const [switched, setSwitched] = useState(false);
-  const [lost, setLost] = useState<Workspace | null>(null);
+  const [lost, setLost] = useState<string | null>(null);
   const [invitation, setInvitation] = useState(() => joinToken(window.location.hash));
 
   // A link opened while the app is already on screen changes only the fragment.
@@ -116,28 +121,62 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
 
   useEffect(() => {
     let mounted = true;
-    listWorkspaces({ apiUrl, getAccessToken, onSessionEnded: sessionEnded }).then(
-      (found) => {
-        if (mounted) setWorkspaces(found);
-      },
-      () => {
-        // Without the list (an older server, or a token without the scope) there is one workspace.
-      },
-    );
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = (): void => {
+      listWorkspaces({ apiUrl, getAccessToken, onSessionEnded: sessionEnded }).then(
+        (found) => {
+          if (!mounted) return;
+          setListFailed(false);
+          setWorkspaces(found);
+          // Their role may have changed. A company that is gone says so at the next request.
+          setCurrent(
+            (now) => found.find((place) => place.workspace_id === now?.workspace_id) ?? now,
+          );
+        },
+        (failure: unknown) => {
+          // An older server, or a token without the scope: there is only the personal workspace.
+          const passing =
+            failure instanceof ApiError &&
+            ["network", "rate_limited", "unavailable", "server_error"].includes(failure.kind);
+          if (!mounted || !passing) return;
+          setListFailed(true);
+          retry = setTimeout(
+            load,
+            Math.max(LIST_RETRY_MS, (failure.retryAfterSeconds ?? 0) * 1000),
+          );
+        },
+      );
+    };
+    load();
     return () => {
       mounted = false;
+      clearTimeout(retry);
     };
   }, [apiUrl, getAccessToken, sessionEnded]);
 
+  /** Forget a company, and go home if the person is still in it: they may have switched since. */
+  const forget = useCallback((id: string) => {
+    setWorkspaces((all) => all?.filter((place) => place.workspace_id !== id) ?? null);
+    setCurrent((now) => (now?.workspace_id === id ? null : now));
+  }, []);
+
+  // By ID and name, so that a new role does not replace what the page is using.
+  const currentId = current?.workspace_id;
+  const currentName = current?.name ?? "";
   const currentFetch = useMemo(() => {
-    if (current === null) return undefined;
-    return fetchIn(current.workspace_id, () => {
-      setLost(current);
-      setWorkspaces((all) => all.filter((place) => place.workspace_id !== current.workspace_id));
-      // A late answer must not move someone who has switched since.
-      setCurrent((now) => (now === current ? null : now));
+    if (currentId === undefined) return undefined;
+    return fetchIn(currentId, () => {
+      setLost(currentName);
+      forget(currentId);
     });
-  }, [current]);
+  }, [currentId, currentName, forget]);
+
+  // A list asked for before the person joined does not have the company they are in.
+  const workspaces = listed ?? [];
+  const places =
+    current === null || workspaces.some((place) => place.workspace_id === currentId)
+      ? workspaces
+      : [...workspaces, current];
 
   return (
     <>
@@ -149,7 +188,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
           onJoined={(joined) => {
             closeInvitation(invitation);
             setWorkspaces((all) => [
-              ...all.filter((place) => place.workspace_id !== joined.workspace_id),
+              ...(all ?? []).filter((place) => place.workspace_id !== joined.workspace_id),
               joined,
             ]);
             setCurrent(joined);
@@ -173,23 +212,28 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
         workspace={current}
         switched={switched}
         onLeft={() => {
-          setWorkspaces((all) => all.filter((place) => place !== current));
-          // As for a late "gone": someone who has switched since stays there.
-          setCurrent((now) => (now === current ? null : now));
+          if (currentId !== undefined) forget(currentId);
           setSwitched(true);
         }}
         notice={
-          lost !== null && (
-            <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
-              You no longer have access to {displaySafe(lost.name)}.{" "}
-              {current === null && "You are in your personal workspace."}
-            </p>
-          )
+          <>
+            {lost !== null && (
+              <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
+                You no longer have access to {displaySafe(lost)}.{" "}
+                {current === null && "You are in your personal workspace."}
+              </p>
+            )}
+            {listFailed && listed === null && current === null && (
+              <p role="status" className="border-b bg-muted px-4 py-2 text-sm">
+                Your companies could not be loaded yet. You are in your personal workspace.
+              </p>
+            )}
+          </>
         }
         switcher={
-          workspaces.length > 0 && (
+          places.length > 0 && (
             <WorkspaceSwitcher
-              workspaces={workspaces}
+              workspaces={places}
               current={current}
               focus={switched}
               onSwitch={(next) => {
@@ -328,9 +372,9 @@ function WorkspaceView({
         <Menu />
       </Button>
       {/* The sidebar, which shows it otherwise, is closed on small screens. */}
-      {workspace !== null && (
+      {switcher !== false && (
         <span className="min-w-0 truncate text-xs text-muted-foreground md:hidden">
-          {displaySafe(workspace.name)}
+          {workspace === null ? "Personal" : displaySafe(workspace.name)}
         </span>
       )}
     </>
