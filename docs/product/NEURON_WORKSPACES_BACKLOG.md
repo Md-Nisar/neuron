@@ -50,7 +50,7 @@ First useful release: E00 to E04.
 - Covers forged and stale workspace IDs, role-name clashes, caches, jobs, files, memory, tools, logs and invitations.
 - Each threat names its control and the story that tests it.
 
-**WS-00.03 Keycloak spike** (S). As a developer, I want the real `organization` claim, so that E05 rests on evidence.
+**WS-00.03 Keycloak spike** (S). *Done: [`KEYCLOAK_ORGANIZATION_CLAIM.md`](../research/multi-tenancy/KEYCLOAK_ORGANIZATION_CLAIM.md).* As a developer, I want the real `organization` claim, so that E05 rests on evidence.
 - Records the claim for zero, one and two organizations from the pinned Keycloak, and whether it has a stable ID.
 
 ## WS-E01 Foundation
