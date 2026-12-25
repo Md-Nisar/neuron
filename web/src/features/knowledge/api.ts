@@ -14,6 +14,8 @@ import {
   type Language,
   type Passage,
   type Processing,
+  type Sharing,
+  type WorkspaceAccess,
 } from "./parse";
 
 /** The knowledge routes (RAG-03), with the same token handling as every other API call. */
@@ -139,16 +141,23 @@ export function getPassage(deps: DataDeps, docId: string, chunkId: string): Prom
 }
 
 /** A base's role grants; only its owner and `admin` roles may read them. */
-export function getGrants(deps: DataDeps, kbId: string): Promise<Grant[]> {
+export function getGrants(deps: DataDeps, kbId: string): Promise<Sharing> {
   return call(deps, { path: `${base(kbId)}/grants`, method: "GET", parse: parseGrants });
 }
 
-/** Replace every role grant of a base: a role left out loses its access from its next request. */
-export function setGrants(deps: DataDeps, kbId: string, grants: Grant[]): Promise<Grant[]> {
+/**
+ * Replace every role grant of a base: a role left out loses its access from its next request.
+ * `workspace` changes what everyone in its company may do; left out, that stays.
+ */
+export function setGrants(
+  deps: DataDeps,
+  kbId: string,
+  sharing: { grants: Grant[]; workspace?: WorkspaceAccess | null },
+): Promise<Sharing> {
   return call(deps, {
     path: `${base(kbId)}/grants`,
     method: "PUT",
-    body: { grants },
+    body: sharing,
     parse: parseGrants,
   });
 }

@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/request";
 import { getGrants, setGrants as saveGrants } from "./api";
 import { SELECT } from "./BaseDialogs";
 import { ACCESS_TEXT, knowledgeErrorText } from "./messages";
-import type { Grant, GrantAccess, KnowledgeBase } from "./parse";
+import type { Grant, GrantAccess, KnowledgeBase, WorkspaceAccess } from "./parse";
 
 /** The server's bounds (`schemas/knowledge.py`): role length and grants per base. */
 export const ROLE_MAX_CHARS = 200;
@@ -42,10 +42,12 @@ function grantProblem(wanted: string, grants: readonly Grant[]): string | null {
 
 /**
  * Who a base is shared with (RAG-09.03), for its owner and `admin` roles. Each change is saved
- * at once as the whole list; a removed role loses its access from its next request.
+ * at once as the whole list; a removed role loses its access from its next request. In a company
+ * a base can also be shared with everyone there (ADR 0023).
  */
 export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: KnowledgeBase }>) {
   const [grants, setGrants] = useState<Grant[] | null>(null);
+  const [everyone, setEveryone] = useState<WorkspaceAccess | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [role, setRole] = useState("");
   const [access, setAccess] = useState<GrantAccess>("read");
@@ -57,7 +59,9 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
     let mounted = true;
     getGrants(deps, base.kb_id).then(
       (found) => {
-        if (mounted) setGrants(found);
+        if (!mounted) return;
+        setGrants(found.grants);
+        setEveryone(found.workspace);
       },
       (failure: unknown) => {
         if (mounted) setError(knowledgeErrorText(failure));
@@ -71,11 +75,16 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
   }, [base.kb_id]);
 
   /** One change at a time. Resolves true once the server stored the new list. */
-  async function save(next: Grant[]): Promise<boolean> {
+  async function save(next: Grant[], workspace?: WorkspaceAccess | null): Promise<boolean> {
     if (busy.current) return false;
     busy.current = true;
     try {
-      setGrants(await saveGrants(deps, base.kb_id, next));
+      const stored = await saveGrants(deps, base.kb_id, {
+        grants: next,
+        ...(workspace === undefined ? {} : { workspace }),
+      });
+      setGrants(stored.grants);
+      setEveryone(stored.workspace);
       setError(null);
       return true;
     } catch (failure) {
@@ -135,7 +144,31 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
           <Skeleton className="h-10 w-full" />
         </div>
       )}
-      {grants?.length === 0 && (
+      {grants !== null && deps.company !== undefined && (
+        <label className="flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2.5 text-sm">
+          <span className="min-w-0 flex-1 truncate font-medium">
+            Everyone in {displaySafe(deps.company)}
+          </span>
+          <select
+            className={SELECT}
+            value={everyone ?? "none"}
+            onChange={(event) => {
+              const level = event.target.value;
+              void save(grants, level === "none" ? null : (level as WorkspaceAccess));
+            }}
+          >
+            <option value="none">No access</option>
+            <option value="read">{ACCESS_TEXT.read.label}</option>
+            <option value="write">{ACCESS_TEXT.write.label}</option>
+          </select>
+        </label>
+      )}
+      {everyone !== null && (
+        <p className="text-sm text-muted-foreground">
+          The company&apos;s owners and admins can also manage this knowledge base.
+        </p>
+      )}
+      {grants?.length === 0 && everyone === null && (
         <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
           Not shared with any role. Only you can use it.
         </p>
