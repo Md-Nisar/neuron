@@ -177,7 +177,9 @@ async def test_run_cancelled_at_the_graceful_timeout_charges_usage_and_frees_its
         await run
 
     assert cancelled is True
-    assert charged == [42]
+    # At least the whole reservation: its last model call never reported what it used.
+    [tokens] = charged
+    assert tokens >= service._settings.max_output_tokens
     assert await guard.is_thread_active(thread_id) is False
     assert guard._active_runs_by_owner == {}  # type: ignore[attr-defined]
     assert service._in_flight == 0

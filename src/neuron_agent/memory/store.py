@@ -171,8 +171,14 @@ class MemoryStore:
         """
         if self._ttl is None:
             return 0
+        # All of them first: purging the last note of one would move the pages.
+        namespaces: list[tuple[str, ...]] = []
+        while page := await self._store.alist_namespaces(
+            prefix=(_ROOT,), max_depth=2, limit=_PAGE, offset=len(namespaces)
+        ):
+            namespaces += page
         removed = 0
-        for namespace in await self._store.alist_namespaces(prefix=(_ROOT,), max_depth=2):
+        for namespace in namespaces:
             _, purged = await self._scan_and_cleanup(namespace)
             removed += purged
         return removed

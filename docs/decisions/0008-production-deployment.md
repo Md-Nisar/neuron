@@ -438,8 +438,9 @@ task still deletes its lease.
   Admission **reserves** `APP_MAX_OUTPUT_TOKENS` plus a prompt estimate before the run
   and fails when the window plus the reservation exceeds the budget; the run
   **settles** the reservation to the real usage in a `finally` on every path (success,
-  error, cancellation, timeout, client disconnect), with partial usage, or the
-  estimate when the provider omits usage. Charges are one atomic `INSERT … ON CONFLICT
+  error, cancellation, timeout, client disconnect), or to the whole reservation when
+  the provider omits usage. A run that was cut off (cancelled, out of time, client gone)
+  is charged at least its reservation, since its last model call never reported (#999). Charges are one atomic `INSERT … ON CONFLICT
   DO UPDATE SET tokens = <table>.tokens + EXCLUDED.tokens`. If the ledger write fails
   after the answer exists, the answer is delivered, a metric counts the failure, and
   the next admission for that owner fails closed until the store answers. The
@@ -461,8 +462,8 @@ task still deletes its lease.
   The budget is enforced **at admission and settled afterwards**: nothing stops a run
   mid-way, so a run can overshoot by its real cost (iterations, history, tool output;
   `APP_MAX_HISTORY_TOKENS` bounds each model call, not the number of calls), and the
-  excess is charged at settlement. A run that reports no usage (cancelled, timed out, or
-  a provider that omits usage) keeps its whole reservation; only a run that never reached
+  excess is charged at settlement. A run that reports no usage (a provider that omits it)
+  or is cut off (cancelled, timed out) keeps at least its whole reservation; only a run that never reached
   the model gives it back. Each reservation has an id recorded with its settlement in
   one transaction (`neuron_token_settlements`), so a settlement retried after an
   ambiguous `COMMIT` is applied once. A reserve cancelled after its commit leaves its

@@ -15,6 +15,7 @@ from neuron_agent.errors.base import CapacityError, RunTimeoutError, ThreadBusyE
 from neuron_agent.graphs import main_graph
 from neuron_agent.schemas.agent import AgentAnswer, AgentRequest
 from neuron_agent.security.run_guard import InMemoryRunGuard, RunClaimDenied, RunGuard, RunLease
+from neuron_agent.services import agent_service
 from neuron_agent.services.agent_service import AgentService
 from neuron_agent.services.streaming import StreamEvent
 
@@ -98,6 +99,47 @@ async def test_closing_the_stream_cancels_the_run_and_keeps_history(gated: Gated
     gated.gate.set()
     retried = await service.invoke(AgentRequest(message="again", thread_id=thread_id))
     assert await _messages(service, thread_id) == ["first", "answer 1", "again", retried.answer]
+
+
+async def test_a_run_too_slow_to_stop_is_still_charged(monkeypatch: pytest.MonkeyPatch) -> None:
+    stopped = asyncio.Event()
+
+    class Stubborn(GatedAgent):
+        async def ainvoke(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+            try:
+                return await super().ainvoke(*args, **kwargs)
+            finally:
+                with anyio.CancelScope(shield=True):
+                    await asyncio.sleep(0.5)
+                stopped.set()
+
+    agent = Stubborn()
+    monkeypatch.setattr(main_graph, "build_agent", lambda settings: agent)
+    monkeypatch.setattr(agent_service, "_CANCEL_GRACE_SECONDS", 0.05)
+    service = _service()
+    charged: list[int] = []
+    settle = service._token_budget.settle
+
+    async def recording(reservation: Any, actual_tokens: int) -> None:
+        if not reservation.settled:
+            charged.append(actual_tokens)
+        await settle(reservation, actual_tokens)
+
+    monkeypatch.setattr(service._token_budget, "settle", recording)
+    run = await service.prepare(AgentRequest(message="slow"), streaming=True)
+    stream = service.stream(run)
+    await anext(stream)
+    pending = asyncio.ensure_future(anext(stream))
+    await agent.started.wait()
+    pending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+    assert not stopped.is_set()
+
+    [tokens] = charged
+    assert tokens >= service._settings.max_output_tokens
+    assert _idle(service)
+    await asyncio.wait_for(stopped.wait(), 5)
 
 
 async def test_stream_timeout_emits_one_error_and_releases_resources(gated: GatedAgent) -> None:
