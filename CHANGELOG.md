@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A company's owner can export its member list and shared knowledge bases: `GET /v1/workspace/export` (#923). Nobody's chats, memories or unshared bases are in it.
+
 30 days after that request, `make prune-threads` and the worker delete everything of the company (#922, `OPERATIONS.md`).
 
 A company's owner can ask for its deletion: `POST /v1/workspace/deletion` with the company's name. It closes at once, and an operator can undo it for 30 days (#922, migrations 50 and 51). The web app offers it to owners on the company's page.

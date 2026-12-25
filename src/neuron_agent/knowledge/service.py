@@ -359,6 +359,13 @@ _STORED = (
     " WHERE d.uploaded_by = %(owner)s"
     " AND (b.workspace_id IS NULL OR d.deleted_at IS NOT NULL)) AS stored"
 )
+# The company's bases that are shared: everyone else's stay out of its export.
+_SHARED = (
+    "SELECT b.kb_id FROM knowledge.bases b WHERE b.deleted_at IS NULL"
+    " AND b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
+    " AND (b.workspace_access IS NOT NULL OR EXISTS (SELECT 1 FROM knowledge.grants g"
+    " WHERE g.kb_id = b.kb_id AND g.subject_type = 'role'))"
+)
 _EXPORT_DOCUMENTS = _DOCUMENT_COLUMNS + _DOCUMENT_FILTER + " ORDER BY d.created_at, d.doc_id"
 
 
@@ -928,14 +935,34 @@ class KnowledgeBases:
         """
         async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key)
-            kbs = [*allowed.owned]
-            cursor = await conn.execute(_LIST, (kbs,))
-            bases = await cursor.fetchall()
-            cursor = await conn.execute(_EXPORT_DOCUMENTS, {"kbs": kbs})
-            documents = [KnowledgeDocument(**row) for row in await cursor.fetchall()]
+            return await self._exported(conn, allowed, allowed.owned)
+
+    async def export_company(
+        self, member_key: str, roles: frozenset[str]
+    ) -> tuple[builtins.list[ExportedKnowledgeBase], int]:
+        """The company's shared bases the caller can read, as in `export`, and how many are shared
+        only with roles they do not have. Nobody's unshared base counts (ADR 0023 decision 7)."""
+        async with self._transaction(member_key) as conn:
+            allowed = await KnowledgeAuthorization.allowed_kbs(conn, member_key, roles)
+            cursor = await conn.execute(_SHARED)
+            shared = {row["kb_id"] for row in await cursor.fetchall()}
+            bases = await self._exported(conn, allowed, allowed.read & shared)
+        return bases, len(shared - allowed.read)
+
+    @staticmethod
+    async def _exported(
+        conn: psycopg.AsyncConnection[Any], allowed: AllowedKbs, chosen: frozenset[uuid.UUID]
+    ) -> builtins.list[ExportedKnowledgeBase]:
+        kbs = [*chosen]
+        cursor = await conn.execute(_LIST, (kbs,))
+        bases = await cursor.fetchall()
+        cursor = await conn.execute(_EXPORT_DOCUMENTS, {"kbs": kbs})
+        documents: dict[uuid.UUID, builtins.list[KnowledgeDocument]] = {kb: [] for kb in kbs}
+        for row in await cursor.fetchall():
+            documents[row["kb_id"]].append(KnowledgeDocument(**row))
         return [
             ExportedKnowledgeBase(
-                **base, access="owner", documents=[d for d in documents if d.kb_id == base["kb_id"]]
+                **base, access=_access(allowed, base["kb_id"]), documents=documents[base["kb_id"]]
             )
             for base in bases
         ]

@@ -561,3 +561,11 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 - **Request Body:** `{"name": "Acme"}`, the company's name, to confirm.  
 - **Response:** `202 Accepted` with `deletes_after`, 30 days ahead. The company closes at once: from then on every request in it, the owner's too, gets `404 workspace_not_found`. Until `deletes_after` an operator can undo it (`OPERATIONS.md`). Personal workspaces are untouched.  
 - **Errors:** as in 9.1, and `409 workspace_name_mismatch`. Emits `workspace_deletion_requested`.
+
+### 9.9 Export the Company
+`GET /v1/workspace/export`  
+- **Scope Required:** `workspaces:read`, and `knowledge:read` while knowledge is on.  
+- **Access Required:** Company `owner`.  
+- **Response (`200 OK`):** `workspace_id`, `exported_at`, `members` (as in 9.1) and `knowledge_bases`: the shared bases the owner can read, each with its documents' details. File contents are not in it; each file downloads through its own route. `knowledge_bases_not_included` counts bases shared only with roles the owner does not have. Both are `null` while knowledge is off, although bases may be stored.  
+- **Never included:** anyone's chats, memories or unshared bases.  
+- **Errors:** as in 9.1, and `403 authorization_error`. Emits `workspace_exported`.

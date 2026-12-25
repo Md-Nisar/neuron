@@ -178,6 +178,10 @@ class PostgresWorkspaces:
         if _RANK[place.role] < _RANK["admin"]:
             raise _denied(place, action)
 
+    def require_owner(self, place: WorkspaceMembership, action: str) -> None:
+        if place.role != "owner":
+            raise _denied(place, action)
+
     async def members(self, place: WorkspaceMembership) -> list[WorkspaceMember]:
         """The company's active members, for its owners and admins."""
         self.require_admin(place, "workspaces:list_members")
