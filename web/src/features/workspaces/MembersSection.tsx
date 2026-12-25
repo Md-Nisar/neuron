@@ -4,14 +4,19 @@ import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableCell, TableHead } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 import { SELECT } from "@/features/knowledge/BaseDialogs";
+import { formatDate, formatDateTime } from "@/features/knowledge/format";
 
-import { changeRole, listMembers, removeMember, type WorkspaceRole } from "./api";
+import { changeRole, listMembers, removeMember, type Member, type WorkspaceRole } from "./api";
 import { LoadError } from "./LoadError";
 import { ROLE_TEXT } from "./messages";
+import { PAGE_ROWS, usePages } from "./Pager";
 import { useServerList } from "./useServerList";
 
 /** The roles someone may give: nobody grants one above their own (ADR 0023, decision 6). */
@@ -28,6 +33,132 @@ const ROLE_WARNING: Record<WorkspaceRole, string> = {
   member: "A member can't manage people. Invitation links they sent stop working.",
 };
 
+const shownName = (person: Member) => displaySafe(person.display_name).toLowerCase();
+const sameName = (one: Member, other: Member) => shownName(one) === shownName(other);
+
+const RANK: Record<WorkspaceRole, number> = { owner: 0, admin: 1, member: 2 };
+const byRoleThenName = (one: Member, other: Member) =>
+  RANK[one.role] - RANK[other.role] ||
+  shownName(one).localeCompare(shownName(other), undefined, { numeric: true });
+
+/** One person; `shared` when someone else has the same name, so that they can be told apart. */
+function PersonRow({
+  person,
+  shared,
+  grantable,
+  confirming,
+  onAsk,
+  onCancel,
+  onConfirm,
+}: Readonly<{
+  person: Member;
+  shared: boolean | undefined;
+  grantable: readonly WorkspaceRole[];
+  /** What was asked for and waits for a second click: a role, or null to remove them. */
+  confirming: { role: WorkspaceRole | null } | null;
+  onAsk: (role: WorkspaceRole | null) => void;
+  onCancel: () => void;
+  onConfirm: (role: WorkspaceRole | null) => void;
+}>) {
+  const joined = (shared === true ? formatDateTime : formatDate)(person.joined_at);
+  const shownAs = displaySafe(person.display_name);
+  const name = shared === true ? `${shownAs}, joined ${joined}` : shownAs;
+  const manageable = !person.you && grantable.includes(person.role);
+  const nameAndDate = (
+    <>
+      {shownAs}
+      {person.you && " (you)"}
+      <span className="block text-xs text-muted-foreground sm:hidden">Joined {joined}</span>
+    </>
+  );
+  if (confirming !== null) {
+    const { role } = confirming;
+    return (
+      <tr>
+        <TableCell colSpan={4} className="[overflow-wrap:anywhere]">
+          {nameAndDate}
+          <p className="mt-1 text-xs text-muted-foreground">
+            {role !== null
+              ? ROLE_WARNING[role]
+              : "Knowledge bases they shared pass to an owner, and what they added to colleagues' stays. Their private data here is deleted after 30 days."}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              type="button"
+              autoFocus
+              variant={role === "admin" ? "default" : "destructive"}
+              size="xs"
+              aria-label={
+                role === null
+                  ? `Confirm removing ${name}`
+                  : `Confirm making ${name} ${role === "member" ? "a" : "an"} ${role}`
+              }
+              onClick={() => {
+                onConfirm(role);
+              }}
+            >
+              {role === null ? "Remove" : `Make ${role}`}
+            </Button>
+            <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+        </TableCell>
+      </tr>
+    );
+  }
+  return (
+    <tr>
+      <TableCell className="w-full [overflow-wrap:anywhere]">{nameAndDate}</TableCell>
+      <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
+        {joined}
+      </TableCell>
+      <TableCell>
+        {manageable ? (
+          <select
+            aria-label={`Role of ${name}`}
+            className={SELECT}
+            value={person.role}
+            onChange={(event) => {
+              // Asked first: some browsers choose at every arrow key.
+              onAsk(event.target.value as WorkspaceRole);
+            }}
+          >
+            {grantable.map((option) => (
+              <option key={option} value={option}>
+                {ROLE_TEXT[option].label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Badge variant="secondary">{ROLE_TEXT[person.role].label}</Badge>
+        )}
+      </TableCell>
+      <TableCell className="pl-0 text-right">
+        {manageable && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Remove ${name}`}
+                className="hover:text-destructive"
+                onClick={() => {
+                  onAsk(null);
+                }}
+              >
+                <UserMinus />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Remove</TooltipContent>
+          </Tooltip>
+        )}
+      </TableCell>
+    </tr>
+  );
+}
+
 /**
  * The people of a company, for its owners and admins. The server decides what is allowed; this
  * only leaves out what it would refuse.
@@ -37,6 +168,12 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
   const [confirming, setConfirming] = useState<{ id: string; role: WorkspaceRole | null } | null>(
     null,
   );
+  const [search, setSearch] = useState("");
+  const wanted = search.trim().toLowerCase();
+  const found = (members ?? [])
+    .filter((person) => shownName(person).includes(wanted))
+    .sort(byRoleThenName);
+  const { shown, pager, setPage } = usePages(found, "Pages of people");
   const heading = useRef<HTMLHeadingElement>(null);
 
   return (
@@ -76,96 +213,65 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
             <Skeleton className="h-14 w-full" />
           </div>
         )}
-        <ul aria-label="People in this company" className="divide-y rounded-lg border empty:hidden">
-          {members?.map((person) => {
-            const name = displaySafe(person.display_name);
-            const manageable = !person.you && GRANTABLE[role].includes(person.role);
-            return (
-              <li key={person.member_id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {name}
-                  {person.you && " (you)"}
-                </span>
-                {!manageable && <Badge variant="secondary">{ROLE_TEXT[person.role].label}</Badge>}
-                {manageable && confirming?.id !== person.member_id && (
-                  <>
-                    <select
-                      aria-label={`Role of ${name}`}
-                      className={SELECT}
-                      value={person.role}
-                      onChange={(event) => {
-                        // Asked first: some browsers choose at every arrow key.
-                        const next = event.target.value as WorkspaceRole;
-                        setConfirming({ id: person.member_id, role: next });
-                      }}
-                    >
-                      {GRANTABLE[role].map((option) => (
-                        <option key={option} value={option}>
-                          {ROLE_TEXT[option].label}
-                        </option>
-                      ))}
-                    </select>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      aria-label={`Remove ${name}`}
-                      className="hover:text-destructive"
-                      onClick={() => {
-                        setConfirming({ id: person.member_id, role: null });
-                      }}
-                    >
-                      <UserMinus />
-                    </Button>
-                  </>
-                )}
-                {manageable && confirming?.id === person.member_id && (
-                  <>
-                    <p className="w-full text-xs text-muted-foreground sm:w-auto">
-                      {confirming.role !== null
-                        ? ROLE_WARNING[confirming.role]
-                        : "Knowledge bases they shared pass to an owner, and what they added to colleagues' stays. Their private data here is deleted after 30 days."}
-                    </p>
-                    <Button
-                      type="button"
-                      autoFocus
-                      variant={confirming.role === "admin" ? "default" : "destructive"}
-                      size="xs"
-                      aria-label={
-                        confirming.role === null
-                          ? `Confirm removing ${name}`
-                          : `Confirm making ${name} ${confirming.role === "member" ? "a" : "an"} ${confirming.role}`
-                      }
-                      onClick={() => {
-                        setConfirming(null);
-                        // The row and its buttons are about to go: keep focus in the section.
-                        heading.current?.focus();
-                        void change(() =>
-                          confirming.role === null
-                            ? removeMember(deps, person.member_id)
-                            : changeRole(deps, person.member_id, confirming.role),
-                        );
-                      }}
-                    >
-                      {confirming.role === null ? "Remove" : `Make ${confirming.role}`}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => {
-                        setConfirming(null);
-                        heading.current?.focus();
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        {members !== null && members.length > PAGE_ROWS && (
+          <Input
+            type="search"
+            aria-label="Search people"
+            placeholder="Search by name"
+            className="mb-3"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(0);
+            }}
+          />
+        )}
+        {members !== null && members.length > 0 && found.length === 0 && (
+          <p className="text-sm text-muted-foreground">Nobody here has that name.</p>
+        )}
+        {shown.length > 0 && (
+          <Table aria-label="People in this company">
+            <thead className="border-b bg-muted/40">
+              <tr>
+                <TableHead>Name</TableHead>
+                <TableHead className="hidden sm:table-cell">Joined</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {shown.map((person) => (
+                <PersonRow
+                  key={person.member_id}
+                  person={person}
+                  shared={members?.some((other) => other !== person && sameName(other, person))}
+                  grantable={GRANTABLE[role]}
+                  confirming={confirming?.id === person.member_id ? confirming : null}
+                  onAsk={(next) => {
+                    setConfirming({ id: person.member_id, role: next });
+                  }}
+                  onCancel={() => {
+                    setConfirming(null);
+                    heading.current?.focus();
+                  }}
+                  onConfirm={(next) => {
+                    setConfirming(null);
+                    // The row and its buttons are about to go: keep focus in the section.
+                    heading.current?.focus();
+                    void change(() =>
+                      next === null
+                        ? removeMember(deps, person.member_id)
+                        : changeRole(deps, person.member_id, next),
+                    );
+                  }}
+                />
+              ))}
+            </tbody>
+          </Table>
+        )}
+        {pager}
       </CardContent>
     </Card>
   );
