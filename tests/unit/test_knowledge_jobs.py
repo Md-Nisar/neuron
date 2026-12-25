@@ -135,6 +135,8 @@ def test_every_task_is_registered_by_name() -> None:
             jobs.Task.REINDEX_SWAP,
             jobs.Task.PURGE_RETIRED,
         }
+        # So that ingestions waiting in the queue cannot hold up maintenance.
+        assert app.tasks[task.value].priority == (jobs.URGENT if periodic else 0)
         assert app.tasks[task.value].retry_strategy == (None if periodic else worker.RETRY)
     # The periodic tasks are not retried: the next run replaces a failed one.
     assert {(p.task.name, p.cron) for p in app.periodic_registry.periodic_tasks.values()} == {

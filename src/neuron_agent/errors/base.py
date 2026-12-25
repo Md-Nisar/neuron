@@ -220,6 +220,12 @@ class KnowledgeBaseLimitError(AppError):
     context = ErrorContext(code="knowledge_base_limit_reached", http_status=409)
 
 
+class KnowledgeReindexRunningError(AppError):
+    """A self-hosted base cannot be added while all bases are re-indexed for a hosted model."""
+
+    context = ErrorContext(code="knowledge_reindex_running", http_status=409, retryable=True)
+
+
 class ExportTooLargeError(AppError):
     """A user export page exceeds the configured response-size cap."""
 

@@ -94,6 +94,11 @@ class Principal:
     # membership; None is the personal workspace (ADR 0023).
     workspace: WorkspaceMembership | None = None
 
+    @property
+    def person(self) -> str:
+        """Who this is, the same in every workspace. Kept in memory only: it needs no key."""
+        return hashlib.sha256(f"{self.issuer}\x1f{self.subject}".encode()).hexdigest()
+
 
 def principal_owner_key(principal: Principal, identity_hash_key: str) -> str:
     """Derive the non-reversible key of a verified person, whichever workspace they work in.

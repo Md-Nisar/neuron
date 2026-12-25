@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+
+import psycopg
 import pytest
 import structlog
 from test_postgres_knowledge_ingest import setup  # noqa: F401
@@ -96,6 +99,23 @@ async def test_start_refuses_a_hosted_model_a_base_or_the_policy_forbids(
     await _ready_base(db, ingestor, processing=processing)
     with pytest.raises(reindex.ReindexError, match=message):
         await reindex.start(db.migrator_dsn, _NEW, "hosted", policy)
+    assert await _statuses(db) == [(1, "active")]
+
+
+async def test_start_waits_for_a_self_hosted_base_being_added(
+    setup: tuple[RoleDatabase, Ingestor],  # noqa: F811
+) -> None:
+    db, ingestor = setup
+    base = await _ready_base(db, ingestor, processing="hosted")
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as adding:
+        await adding.execute(
+            "UPDATE knowledge.bases SET processing = 'self_hosted' WHERE kb_id = %s", (base,)
+        )
+        start = asyncio.create_task(reindex.start(db.migrator_dsn, _NEW, "hosted", "allow_hosted"))
+        await asyncio.sleep(0.5)
+        assert not start.done()
+    with pytest.raises(reindex.ReindexError, match="self-hosted only"):
+        await start
     assert await _statuses(db) == [(1, "active")]
 
 

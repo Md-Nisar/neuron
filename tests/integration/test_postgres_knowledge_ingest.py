@@ -450,3 +450,28 @@ async def test_a_base_language_sets_the_text_search_config_of_its_chunks(
     found = {row[0]: row[1:] for row in rows}
     assert found[docs["german"]] == ("german", True)
     assert found[docs["simple"]] == ("simple", False)
+
+
+async def test_a_document_deleted_while_it_is_parsed_is_not_embedded(
+    setup: tuple[RoleDatabase, Ingestor], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, ingestor = setup
+    doc = await _document(db, ingestor)
+    parse = Ingestor._parse
+
+    async def deleted_meanwhile(self: Ingestor, *args: Any) -> Any:
+        parsed = await parse(self, *args)
+        async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
+            await conn.execute("UPDATE knowledge.documents SET deleted_at = now()")
+        return parsed
+
+    monkeypatch.setattr(Ingestor, "_parse", deleted_meanwhile)
+    embedded: list[Any] = []
+
+    async def embed(*args: Any) -> list[list[float]]:
+        embedded.append(args)
+        return []
+
+    monkeypatch.setattr("neuron_agent.knowledge.ingest.embed_passages", embed)
+    assert await ingestor.ingest(doc) == "skipped"
+    assert embedded == []

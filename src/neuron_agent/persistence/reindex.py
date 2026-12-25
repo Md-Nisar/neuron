@@ -101,6 +101,8 @@ async def start(
             if _identity(active[0]) == target:
                 raise ReindexError("the re-index model is the active model already")
             if locality == "hosted":
+                # Wait for bases being added, and keep out others until the profile is stored.
+                await conn.execute("LOCK TABLE knowledge.bases IN SHARE MODE")
                 await _refuse_hosted(conn, policy)
             if building:
                 new = int(building[0]["profile_id"])

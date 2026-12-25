@@ -61,6 +61,11 @@ class AuthorizationContext:
         return self.principal.roles if self.principal is not None else frozenset()
 
     @property
+    def person(self) -> str | None:
+        """`Principal.person`; None without a verified principal."""
+        return self.principal.person if self.principal is not None else None
+
+    @property
     def workspace(self) -> WorkspaceMembership | None:
         """The verified company this run works in; None is the personal workspace (ADR 0023)."""
         return self.principal.workspace if self.principal is not None else None

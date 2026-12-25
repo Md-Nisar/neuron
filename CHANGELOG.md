@@ -7,6 +7,7 @@ After a security audit of the workspace and knowledge code:
 - The knowledge worker reads very long text and CSV files in far less memory. A text file of more than 2,000,000 lines is refused as `too_many_blocks`.
 - A web page counts as the largest file allowed until it is stored, so pages being added cannot pass a storage limit. Its file is deleted at once when the page is refused, and an encoding that web pages do not use is `unsupported_encoding`.
 - `query_table` refuses one `instr`, `replace` or `trim` call that would compare too much text, so its 5-second limit holds.
+- The ingestion worker takes deletions first, then documents of whoever has the fewest waiting. A `self_hosted` knowledge base cannot be added while a re-index to a hosted model runs (`409 knowledge_reindex_running`), and one user's refused searches no longer pause reranking for everyone.
 
 Company workspaces, after a review of the whole feature:
 

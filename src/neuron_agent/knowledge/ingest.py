@@ -199,7 +199,9 @@ class Ingestor:
             chunks, parsed, tables = await self._parse(row, doc_id)
             span.set_attribute(semconv.NEURON_KNOWLEDGE_CHUNKS, len(chunks))
             async with await self.connect() as conn:
-                await self._set(conn, doc_id, "embedding")
+                if not await self._set(conn, doc_id, "embedding"):
+                    log.info(_SKIPPED, doc_id=str(doc_id))  # deleted while it was parsed
+                    return "skipped"
             with _stage("embed"):
                 passages = [_passage(c) for c in chunks]
                 vectors = {pid: await embed_passages(m, passages) for pid, m in models.items()}
@@ -323,9 +325,10 @@ class Ingestor:
 
     async def _set(
         self, conn: psycopg.AsyncConnection[dict[str, Any]], doc_id: uuid.UUID, status: str
-    ) -> None:
+    ) -> bool:
+        """Set a live document's status; False if it is tombstoned."""
         async with conn.transaction():
-            await conn.execute(_STATUS, (status, None, doc_id))
+            return (await conn.execute(_STATUS, (status, None, doc_id))).rowcount == 1
 
     async def fail(self, doc_id: uuid.UUID, code: str) -> str:
         """Record a failure the task could not classify (its last attempt raised)."""

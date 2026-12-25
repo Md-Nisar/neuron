@@ -448,7 +448,12 @@ def knowledge_specs(
             raise ToolException(_REPEATED)
         try:
             result = await retriever().search(
-                owner, query, k=limit, kb_ids=kb_ids, roles=_roles(runtime)
+                owner,
+                query,
+                k=limit,
+                kb_ids=kb_ids,
+                roles=_roles(runtime),
+                person=runtime.context.person,
             )
         except AppError:  # an embedding failure too
             raise ToolException(_UNAVAILABLE) from None

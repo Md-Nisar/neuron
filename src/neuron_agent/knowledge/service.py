@@ -38,6 +38,7 @@ from neuron_agent.errors.base import (
     KnowledgeDisabledError,
     KnowledgeDocumentNotFoundError,
     KnowledgePersonalRolesOffError,
+    KnowledgeReindexRunningError,
     KnowledgeRoleNotShareableError,
     PersistenceError,
     UploadRefusedError,
@@ -99,6 +100,7 @@ _CREATE = (
     " FROM knowledge.index_profiles WHERE status = 'active'"
     " RETURNING kb_id, name, processing, ts_config::text AS language, created_at"
 )
+_BUILDING = "SELECT 1 FROM knowledge.index_profiles WHERE status = 'building'"
 _OWNER_GRANT = (
     "INSERT INTO knowledge.grants (kb_id, subject_type, subject, access, granted_by)"
     " VALUES (%s, 'owner', %s, 'admin', %s)"
@@ -291,6 +293,10 @@ _BYTES = (
     " coalesce(sum(CASE WHEN d.blob_key IS NULL AND d.deleted_at IS NULL"
     " AND d.status IN ('queued', 'parsing') THEN %(page)s ELSE d.size_bytes END), 0) AS bytes"
 )
+_INGESTING = (
+    " count(*) FILTER (WHERE d.status IN ('queued', 'parsing', 'embedding')"
+    " AND d.deleted_at IS NULL AND b.deleted_at IS NULL) AS ingesting"
+)
 # What the uploader holds (ADR 0014 requirement 7; RAG-02.05). Bytes, documents and pages count
 # every row until the purge deletes it, since its file is still stored; documents being ingested
 # count while their base is live, as the worker skips the rest.
@@ -298,9 +304,9 @@ _USAGE = (
     "SELECT count(*) AS documents,"  # noqa: S608  # nosec B608 - constants only
     + _BYTES
     + ","
-    " coalesce(sum(d.page_count), 0) AS pages, count(*) FILTER (WHERE d.status IN"
-    " ('queued', 'parsing', 'embedding') AND d.deleted_at IS NULL AND b.deleted_at IS NULL)"
-    " AS ingesting FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
+    " coalesce(sum(d.page_count), 0) AS pages,"
+    + _INGESTING
+    + " FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
     " WHERE d.uploaded_by = %(owner)s"
 )
 # The same for the company the transaction is in, whoever uploaded (ADR 0023; WS-04.01).
@@ -312,6 +318,8 @@ _COMPANY_LOCK = (
 _COMPANY_USAGE = (
     "SELECT count(*) AS documents,"  # noqa: S608  # nosec B608 - constants only
     + _BYTES
+    + ","
+    + _INGESTING
     + " FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
     " WHERE b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
 )
@@ -493,9 +501,20 @@ class KnowledgeBases:
             created = await cursor.fetchone()
             assert created is not None  # nosec B101
             await conn.execute(_OWNER_GRANT, (created["kb_id"], owner_key, owner_key))
+            # After the insert, which waits for a `reindex start` that has the table locked.
+            if processing == "self_hosted" and await self._hosted_reindex(conn):
+                raise KnowledgeReindexRunningError("a re-index to a hosted model is running")
         base = KnowledgeBase(**created, access="owner")
         self._audit("knowledge_base_created", owner_key, _WRITE, base.kb_id)
         return base
+
+    async def _hosted_reindex(self, conn: psycopg.AsyncConnection[Any]) -> bool:
+        """Whether every base is being re-indexed for a hosted model. A self-hosted base added
+        meanwhile may not go there, which would end the re-index for everyone."""
+        target = self._settings.knowledge_reindex_settings()
+        if target and target.knowledge_embedding_locality_effective == "self_hosted":
+            return False
+        return await (await conn.execute(_BUILDING)).fetchone() is not None
 
     async def rename(
         self, owner_key: str, kb_id: uuid.UUID, name: str, roles: frozenset[str] = frozenset()
@@ -686,7 +705,7 @@ class KnowledgeBases:
                     _ADVISORY_LOCK_SQL,
                     (f"knowledge.documents:{owner_key}",),
                 )
-                await self._check_quota(conn, owner_key, blob.size, final=True)
+                waiting = await self._check_quota(conn, owner_key, blob.size, final=True)
                 allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
                 cursor = await conn.execute(
                     _INSERT_DOCUMENT,
@@ -706,7 +725,9 @@ class KnowledgeBases:
                     },
                 )
                 if await cursor.fetchone() is not None:
-                    await jobs.defer(conn, jobs.Task.INGEST_DOCUMENT, doc_id=doc_id)
+                    await jobs.defer(
+                        conn, jobs.Task.INGEST_DOCUMENT, waiting=waiting, doc_id=doc_id
+                    )
                     queued = True
         finally:
             if not queued:
@@ -755,7 +776,7 @@ class KnowledgeBases:
             params = {"kb": kb_id, "kbs": [*allowed.write], "ref": url}
             if (row := await (await conn.execute(_BY_URL, params)).fetchone()) is not None:
                 return _accepted(row)
-            await self._check_quota(
+            waiting = await self._check_quota(
                 conn, owner_key, self._settings.knowledge_parse_max_bytes, final=True
             )
             cursor = await conn.execute(
@@ -775,7 +796,7 @@ class KnowledgeBases:
             )
             inserted = await cursor.fetchone() is not None
             if inserted:
-                await jobs.defer(conn, jobs.Task.INGEST_DOCUMENT, doc_id=doc_id)
+                await jobs.defer(conn, jobs.Task.INGEST_DOCUMENT, waiting=waiting, doc_id=doc_id)
         if not inserted:  # lost a race on the same key or URL, or the base was deleted meanwhile
             if (
                 replay := await self.check_upload(owner_key, kb_id, idempotency_key, roles)
@@ -802,8 +823,11 @@ class KnowledgeBases:
 
     async def _check_quota(
         self, conn: psycopg.AsyncConnection[Any], owner_key: str, size: int, *, final: bool
-    ) -> None:
-        """Refuse an upload of `size` bytes that would take them, or their company, past a quota."""
+    ) -> int:
+        """Refuse an upload of `size` bytes that would take them, or their company, past a quota.
+
+        Returns how many documents they, or their company, have being ingested already.
+        """
         settings = self._settings
         page = settings.knowledge_parse_max_bytes
         cursor = await conn.execute(_USAGE, {"owner": owner_key, "page": page})
@@ -817,8 +841,9 @@ class KnowledgeBases:
             raise UploadRefusedError("page_quota_exceeded", 413)
         if usage["ingesting"] >= settings.knowledge_max_ingesting_per_user:
             raise IngestionConcurrencyError("too many documents being ingested")
+        waiting = int(usage["ingesting"])
         if not settings.workspaces_enabled:
-            return
+            return waiting
         if final:  # until the transaction ends, so colleagues cannot pass a limit together
             await conn.execute(_COMPANY_LOCK)
         # Counts nothing in a personal workspace.
@@ -828,6 +853,7 @@ class KnowledgeBases:
             raise UploadRefusedError("workspace_document_quota_exceeded", 413)
         if usage["bytes"] + size > settings.workspace_max_bytes:
             raise UploadRefusedError("workspace_byte_quota_exceeded", 413)
+        return max(waiting, int(usage["ingesting"]))
 
     async def _existing(
         self,
