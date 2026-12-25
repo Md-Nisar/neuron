@@ -125,6 +125,42 @@ class KnowledgeDocumentNotFoundError(AppError):
     context = ErrorContext(code="knowledge_document_not_found", http_status=404)
 
 
+class WorkspaceRequiredError(AppError):
+    """A company route was called without `X-Workspace-Id`: a personal workspace has no members."""
+
+    context = ErrorContext(code="workspace_required", http_status=400)
+
+
+class WorkspaceRoleError(AppError):
+    """The caller's role in the company does not allow this (ADR 0023 decision 6)."""
+
+    context = ErrorContext(code="workspace_role_insufficient", http_status=403)
+
+
+class WorkspaceMemberNotFoundError(AppError):
+    """No active member of this company has that ID; one of another company is the same."""
+
+    context = ErrorContext(code="workspace_member_not_found", http_status=404)
+
+
+class WorkspaceInvitationNotFoundError(AppError):
+    """No usable invitation: unknown, used, expired, revoked or another company's look the same."""
+
+    context = ErrorContext(code="workspace_invitation_not_found", http_status=404)
+
+
+class WorkspaceAlreadyMemberError(AppError):
+    """The person is already in the company; a link never changes their role."""
+
+    context = ErrorContext(code="workspace_already_member", http_status=409)
+
+
+class WorkspaceLastOwnerError(AppError):
+    """The change would leave the company without an owner."""
+
+    context = ErrorContext(code="workspace_last_owner", http_status=409)
+
+
 class IdempotencyKeyReusedError(AppError):
     """The caller already used this `Idempotency-Key` for another base or a deleted document."""
 

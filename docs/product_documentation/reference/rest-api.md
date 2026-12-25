@@ -359,10 +359,11 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
         "role": "support",
         "access": "read"
       }
-    ]
+    ],
+    "workspace": null
   }
   ```
-  Grants are sorted alphabetically by role. The base owner's own implicit access is not listed.
+  Grants are sorted alphabetically by role. The base owner's own implicit access is not listed. `workspace` is what everyone in the base's company may do: `"read"`, `"write"`, or `null` when it is not shared with everyone (ADR 0023).
 
 ### 8.6 Replace Knowledge Grants
 `PUT /v1/knowledge/bases/{kb_id}/grants`  
@@ -386,6 +387,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
   - Replaces all role grants on the base atomically. Any role omitted loses access immediately on the next request.
   - Maximum 50 grants. Each role name must appear once, 1–200 characters without control characters or outer whitespace.
   - `access`: `"read"`, `"write"`, or `"admin"`.
+  - `workspace` (optional): `"read"` or `"write"` shares the base with everyone in its company, whose owners and admins may then also administer it; `null` stops that; left out, nothing changes. A personal base answers `400 workspace_required`. Emits `knowledge_workspace_access_changed`.
 - **Response (`200 OK`, `KnowledgeGrants`):** Updated grants list.  
 - **Errors:** `403 knowledge_access_denied` for non-admin members; `404 knowledge_base_not_found` for non-visible bases. Emits `knowledge_grant_changed` audit event.
 
@@ -494,3 +496,53 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
     "complete": true
   }
   ```
+
+---
+
+## 9. Company Workspaces
+
+Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
+
+### 9.1 List Members
+`GET /v1/workspace/members`  
+- **Scope Required:** `workspaces:read`  
+- **Access Required:** Company `owner` or `admin`.  
+- **Response (`200 OK`):** `members`, each with `member_id`, `display_name`, `role` (`owner`, `admin` or `member`), `joined_at` and `you`.  
+- **Errors:** `400 workspace_required` without the header; `403 workspace_role_insufficient`; `404 workspace_not_found`.
+
+### 9.2 Change a Member's Role
+`PATCH /v1/workspace/members/{member_id}`  
+- **Scope Required:** `workspaces:manage`  
+- **Access Required:** Company `owner`, or `admin` for people who are not owners. Nobody can give a role above their own.  
+- **Request Body:** `{"role": "admin"}`  
+- **Response:** `204 No Content`. It counts from the person's next request. Emits `workspace_member_role_changed`.  
+- **Errors:** as above, and `404 workspace_member_not_found`; `409 workspace_last_owner` when the company would have no owner.
+
+### 9.3 Remove a Member, or Leave
+`DELETE /v1/workspace/members/{member_id}` · `DELETE /v1/workspace/members/me`  
+- **Scope Required:** `workspaces:manage`  
+- **Access Required:** To remove someone, as in 9.2. Every member may leave.  
+- **Response:** `204 No Content`. Access ends at the person's next request, and at the next tool call of a run in progress.  
+- **What they leave:** knowledge bases they shared pass to the owner who removed them, or else to the longest-serving owner, and count toward that owner's limit of bases. Uploads to other people's bases stay. Private chats, memories and unshared bases stay out of everyone's reach and are deleted by `make prune-threads` after 30 days; a chat that was idle too long goes sooner, as for everyone.  
+- **Errors:** as in 9.2. Emits `workspace_member_removed`, and `knowledge_base_handed_over` for each base.
+
+### 9.4 Invitation Links
+`POST /v1/workspace/invitations` · `GET /v1/workspace/invitations` · `DELETE /v1/workspace/invitations/{invitation_id}`  
+- **Scope Required:** `workspaces:manage`; `workspaces:read` to list.  
+- **Access Required:** Company `owner` or `admin`.  
+- **Request Body (`POST`):** `{"role": "member"}` or `"admin"`, never `owner`.  
+- **Response:** `POST` returns `201` with `invitation_id`, `token`, `role` and `expires_at`. The token is shown this once; Neuron stores only its hash and sends no email. `GET` lists the links that can still be used, without tokens. `DELETE` returns `204`.  
+- **When a link ends:** when used, revoked, after 24 hours, or when its sender leaves, is removed or gets a lower role.  
+- **Errors:** as in 9.1, and `404 workspace_invitation_not_found`. Emits `workspace_invitation_created` and `workspace_invitation_revoked`.
+
+### 9.5 Join With a Link
+`POST /v1/workspace/invitations/accept`  
+- **Scope Required:** `workspaces:manage`. It needs a login, but not `X-Workspace-Id`.  
+- **Request Body:** `{"token": "...", "display_name": "Nia"}`. Colleagues see the name; nothing is taken from the login.  
+- **Response (`200 OK`):** `workspace_id`, `name` and `role`. Someone who left within 30 days finds what they kept private again.  
+- **Errors:** `404 workspace_invitation_not_found`, the same for a wrong, used, expired or revoked link, one whose sender lost their role, and a suspended company; `409 workspace_already_member`, which leaves the link unused. Emits `workspace_invitation_used` or `workspace_invitation_refused`.
+
+### 9.6 List My Companies
+`GET /v1/me/workspaces`  
+- **Scope Required:** `workspaces:read`. It needs no `X-Workspace-Id`.  
+- **Response (`200 OK`):** `workspaces`, each with `workspace_id`, `name` and the caller's `role`. Suspended companies are left out, and the list is empty while workspaces are off.

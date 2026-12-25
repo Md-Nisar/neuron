@@ -1,7 +1,7 @@
 # Copyright 2026 Md Nisar Ahmed
 # SPDX-License-Identifier: Apache-2.0
 
-"""Who belongs to which company (ADR 0023; migration 40).
+"""Who belongs to which company, and what each may do there (ADR 0023; migration 40).
 
 `membership` runs on every request that names a company and nothing is cached, so removing a
 member or suspending a company counts from the next request. A database failure is a
@@ -11,15 +11,37 @@ member or suspending a company counts from the next request. A database failure 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import secrets
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
+import psycopg
 import structlog
 from psycopg_pool import AsyncConnectionPool
 
-from neuron_agent.errors.base import PersistenceError
-from neuron_agent.security.workspaces import WorkspaceMembership
+from neuron_agent.errors.base import (
+    AppError,
+    PersistenceError,
+    WorkspaceAlreadyMemberError,
+    WorkspaceInvitationNotFoundError,
+    WorkspaceLastOwnerError,
+    WorkspaceMemberNotFoundError,
+    WorkspaceRoleError,
+)
+from neuron_agent.observability.audit import audit
+from neuron_agent.observability.logging import bind_workspace
+from neuron_agent.schemas.workspaces import (
+    InvitedRole,
+    Workspace,
+    WorkspaceInvitation,
+    WorkspaceInvitationCreated,
+    WorkspaceJoined,
+    WorkspaceMember,
+)
+from neuron_agent.security.workspaces import WorkspaceMembership, WorkspaceRole
 
 logger = structlog.get_logger(__name__)
 
@@ -30,6 +52,93 @@ _MEMBERSHIP = (
     " WHERE m.workspace_id = %s AND m.owner_key = %s"
     " AND m.removed_at IS NULL AND w.status = 'active'"
 )
+_MINE = (
+    "SELECT w.workspace_id, w.name, m.role FROM neuron_workspace_members m"
+    " JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.owner_key = %s AND m.removed_at IS NULL AND w.status = 'active'"
+    " ORDER BY lower(w.name), w.workspace_id"
+)
+_MEMBERS = (
+    "SELECT member_id, display_name, role, joined_at, member_key = %s AS you"
+    " FROM neuron_workspace_members WHERE workspace_id = %s AND removed_at IS NULL"
+    " ORDER BY joined_at, member_id"
+)
+# The caller's row and the target's, locked in one order: neither role changes before the commit.
+_PAIR = (
+    "SELECT m.member_id, m.member_key, m.role FROM neuron_workspace_members m"
+    " JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.workspace_id = %s AND w.status = 'active' AND m.removed_at IS NULL"
+    " AND (m.member_key = %s OR m.member_id = %s)"
+    " ORDER BY m.member_key FOR UPDATE OF m"
+)
+# Also every owner, one of whom takes over what the member shared, longest-serving first.
+_LEAVING = (
+    "SELECT m.member_id, m.member_key, m.role, m.joined_at FROM neuron_workspace_members m"
+    " JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.workspace_id = %s AND w.status = 'active' AND m.removed_at IS NULL"
+    " AND (m.member_key = %s OR m.member_id = %s OR m.role = 'owner')"
+    " ORDER BY m.member_key FOR UPDATE OF m"
+)
+_REMOVE = (
+    "UPDATE neuron_workspace_members SET removed_at = now(), updated_at = now()"
+    " WHERE workspace_id = %s AND member_id = %s"
+)
+_SET_ROLE = (
+    "UPDATE neuron_workspace_members SET role = %s, updated_at = now()"
+    " WHERE workspace_id = %s AND member_id = %s"
+)
+# The caller's row, held: a removal or demotion waits, and then revokes what this adds.
+_SENDER = (
+    "SELECT m.role FROM neuron_workspace_members m JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE m.member_key = %s AND m.removed_at IS NULL AND w.status = 'active' FOR SHARE OF m"
+)
+_INVITE = (
+    "INSERT INTO neuron_workspace_invitations"
+    " (invitation_id, workspace_id, token_hash, role, sent_by) VALUES (%s, %s, %s, %s, %s)"
+    " RETURNING expires_at"
+)
+_INVITATIONS = (
+    "SELECT i.invitation_id, i.role, m.display_name AS invited_by, i.created_at, i.expires_at"
+    " FROM neuron_workspace_invitations i JOIN neuron_workspace_members m"
+    " ON m.member_key = i.sent_by WHERE i.workspace_id = %s"
+    " AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()"
+    " ORDER BY i.created_at, i.invitation_id"
+)
+_REVOKE = (
+    "UPDATE neuron_workspace_invitations SET revoked_at = now()"
+    " WHERE workspace_id = %s AND invitation_id = %s"
+    " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING 1"
+)
+_INVITED = (
+    "SELECT i.invitation_id, i.workspace_id, i.role, i.sent_by, w.name"
+    " FROM neuron_workspace_invitations i JOIN neuron_workspaces w USING (workspace_id)"
+    " WHERE i.token_hash = %s"
+)
+_USE = (
+    "UPDATE neuron_workspace_invitations SET used_at = now() WHERE invitation_id = %s"
+    " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING 1"
+)
+_JOINED = (
+    "SELECT 1 FROM neuron_workspace_members"
+    " WHERE workspace_id = %s AND owner_key = %s AND removed_at IS NULL"
+)
+# Someone who left comes back to their row, whose key finds what they kept; an active member's row
+# is never touched.
+_JOIN = (
+    "INSERT INTO neuron_workspace_members AS m"
+    " (workspace_id, owner_key, member_key, role, display_name) VALUES (%s, %s, %s, %s, %s)"
+    " ON CONFLICT (workspace_id, owner_key) DO UPDATE SET role = excluded.role,"
+    " display_name = excluded.display_name, joined_at = now(), updated_at = now(),"
+    " removed_at = NULL WHERE m.removed_at IS NOT NULL RETURNING 1"
+)
+# An invitation is only as good as its sender (ADR 0023 decision 9).
+_REVOKE_SENT = (
+    "UPDATE neuron_workspace_invitations SET revoked_at = now()"
+    " WHERE sent_by = %s AND used_at IS NULL AND revoked_at IS NULL"
+)
+# Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
+HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
+_RANK: dict[WorkspaceRole, int] = {"member": 0, "admin": 1, "owner": 2}
 
 
 class PostgresWorkspaces:
@@ -40,16 +149,254 @@ class PostgresWorkspaces:
         self, workspace_id: uuid.UUID, owner_key: str
     ) -> WorkspaceMembership | None:
         """The person's place in an active company, or None: unknown, suspended or not theirs."""
+        async with self._connection() as conn:
+            row = await (await conn.execute(_MEMBERSHIP, (workspace_id, owner_key))).fetchone()
+        if row is None:
+            return None
+        return WorkspaceMembership(workspace_id, row["role"], row["member_key"])
+
+    async def mine(self, owner_key: str) -> list[Workspace]:
+        """The active companies a person is in."""
+        async with self._connection() as conn:
+            cursor = await conn.execute(_MINE, (owner_key,))
+            return [Workspace(**row) for row in await cursor.fetchall()]
+
+    async def members(self, place: WorkspaceMembership) -> list[WorkspaceMember]:
+        """The company's active members, for its owners and admins."""
+        if _RANK[place.role] < _RANK["admin"]:
+            raise _denied(place, "workspaces:list_members")
+        async with self._connection() as conn:
+            cursor = await conn.execute(_MEMBERS, (place.member_key, place.workspace_id))
+            return [WorkspaceMember(**row) for row in await cursor.fetchall()]
+
+    async def set_role(
+        self, place: WorkspaceMembership, member_id: uuid.UUID, role: WorkspaceRole
+    ) -> None:
+        """Change a member's role. An admin changes admins and members, never an owner, and nobody
+        grants a role above their own. The caller's role is read again here, under a lock."""
+        action = "workspaces:change_role"
+        async with self._connection() as conn, conn.transaction():
+            cursor = await conn.execute(_PAIR, (place.workspace_id, place.member_key, member_id))
+            rows = await cursor.fetchall()
+            mine = next((row for row in rows if row["member_key"] == place.member_key), None)
+            target = next((row for row in rows if row["member_id"] == member_id), None)
+            if mine is None or _RANK[mine["role"]] < _RANK["admin"]:
+                raise _denied(place, action)
+            if target is None:
+                raise WorkspaceMemberNotFoundError("no such member")
+            if _RANK[mine["role"]] < max(_RANK[target["role"]], _RANK[role]):
+                raise _denied(place, action, target["member_key"])
+            if target["role"] == role:
+                return
+            await conn.execute(_SET_ROLE, (role, place.workspace_id, member_id))
+            if _RANK[role] < _RANK[target["role"]]:
+                await conn.execute(_REVOKE_SENT, (target["member_key"],))
+        audit(
+            "workspace_member_role_changed",
+            outcome="allowed",
+            actor=place.member_key[:12],
+            action=action,
+            resource_type="workspace_member",
+            resource_id=target["member_key"][:12],
+            role=role,
+        )
+
+    async def remove(
+        self, place: WorkspaceMembership, member_id: uuid.UUID | None, hand_over: HandOver
+    ) -> None:
+        """End a membership: the caller's own with None, else someone's whose role is not above
+        the caller's. Their row stays: it holds the only key to their private data (ADR 0023)."""
+        action = "workspaces:remove_member" if member_id else "workspaces:leave"
+        async with self._connection() as conn, conn.transaction():
+            cursor = await conn.execute(_LEAVING, (place.workspace_id, place.member_key, member_id))
+            rows = await cursor.fetchall()
+            mine = next((row for row in rows if row["member_key"] == place.member_key), None)
+            if mine is None:
+                raise _denied(place, action)
+            if member_id is None:
+                target = mine
+            else:
+                if _RANK[mine["role"]] < _RANK["admin"]:
+                    raise _denied(place, action)
+                found = next((row for row in rows if row["member_id"] == member_id), None)
+                if found is None:
+                    raise WorkspaceMemberNotFoundError("no such member")
+                target = found
+            if _RANK[mine["role"]] < _RANK[target["role"]]:
+                raise _denied(place, action, target["member_key"])
+            owners = [row for row in rows if row["role"] == "owner" and row is not target]
+            if not owners:
+                raise WorkspaceLastOwnerError("a company must keep an owner")
+            heir = mine if mine in owners else min(owners, key=lambda row: row["joined_at"])
+            await conn.execute(_REMOVE, (place.workspace_id, target["member_id"]))
+            await conn.execute(_REVOKE_SENT, (target["member_key"],))
+            bases = await hand_over(
+                conn, place.workspace_id, target["member_key"], heir["member_key"]
+            )
+        audit(
+            "workspace_member_removed",
+            outcome="allowed",
+            actor=place.member_key[:12],
+            action=action,
+            resource_type="workspace_member",
+            resource_id=target["member_key"][:12],
+            count=len(bases),  # shared bases passed to an owner, one event each below
+        )
+        for kb_id in bases:
+            audit(
+                "knowledge_base_handed_over",
+                outcome="allowed",
+                actor=place.member_key[:12],
+                action=action,
+                resource_type="knowledge_base",
+                resource_id=str(kb_id),
+            )
+
+    async def invite(
+        self, place: WorkspaceMembership, role: InvitedRole
+    ) -> WorkspaceInvitationCreated:
+        """Make a link's token, valid once and for 24 hours. It is returned here and never again:
+        only its hash is stored."""
+        action = "workspaces:invite"
+        invitation_id, token = uuid.uuid4(), secrets.token_urlsafe(32)
+        async with self._connection() as conn, conn.transaction():
+            await self._manage(conn, place, action)
+            cursor = await conn.execute(
+                _INVITE,
+                (invitation_id, place.workspace_id, _hash(token), role, place.member_key),
+            )
+            [row] = await cursor.fetchall()
+        _audit_invitation("created", place, action, invitation_id, role=role)
+        return WorkspaceInvitationCreated(
+            invitation_id=invitation_id, token=token, role=role, expires_at=row["expires_at"]
+        )
+
+    async def invitations(self, place: WorkspaceMembership) -> list[WorkspaceInvitation]:
+        """The company's links that can still be used, for its owners and admins."""
+        if _RANK[place.role] < _RANK["admin"]:
+            raise _denied(place, "workspaces:list_invitations")
+        async with self._connection() as conn:
+            cursor = await conn.execute(_INVITATIONS, (place.workspace_id,))
+            return [WorkspaceInvitation(**row) for row in await cursor.fetchall()]
+
+    async def revoke_invitation(self, place: WorkspaceMembership, invitation_id: uuid.UUID) -> None:
+        action = "workspaces:revoke_invitation"
+        async with self._connection() as conn, conn.transaction():
+            await self._manage(conn, place, action)
+            cursor = await conn.execute(_REVOKE, (place.workspace_id, invitation_id))
+            if await cursor.fetchone() is None:
+                raise WorkspaceInvitationNotFoundError("no such open invitation")
+        _audit_invitation("revoked", place, action, invitation_id)
+
+    async def join(
+        self, token: str, owner_key: str, key_in: Callable[[uuid.UUID], str], display_name: str
+    ) -> WorkspaceJoined:
+        """Use a link, once. `key_in` gives the person's member key in the company it names."""
+        async with self._connection() as conn, conn.transaction():
+            link = await (await conn.execute(_INVITED, (_hash(token),))).fetchone()
+            # The link's company, whatever the header named, also for a refusal.
+            bind_workspace(link["workspace_id"] if link else None)
+            if link is None or not await self._use(conn, link["invitation_id"], link["sent_by"]):
+                audit(
+                    "workspace_invitation_refused",
+                    outcome="denied",
+                    actor=owner_key[:12],
+                    action="workspaces:join",
+                    resource_type="workspace_invitation",
+                    resource_id=str(link["invitation_id"]) if link else None,
+                    reason="workspace_invitation_not_found",
+                )
+                raise WorkspaceInvitationNotFoundError("no usable invitation")
+            workspace_id, role = link["workspace_id"], link["role"]
+            member = key_in(workspace_id)
+            # Read first: `_JOIN` would lock an active member's row, which can deadlock.
+            joined = await conn.execute(_JOINED, (workspace_id, owner_key))
+            if await joined.fetchone() is None:
+                values = (workspace_id, owner_key, member, role, display_name)
+                joined = await conn.execute(_JOIN, values)
+                added = await joined.fetchone() is not None
+            else:
+                added = False
+            if not added:
+                raise WorkspaceAlreadyMemberError("already a member")  # the link stays unused
+        _audit_invitation(
+            "used",
+            WorkspaceMembership(workspace_id, role, member),
+            "workspaces:join",
+            link["invitation_id"],
+            role=role,
+        )
+        return WorkspaceJoined(workspace_id=workspace_id, name=link["name"], role=role)
+
+    @staticmethod
+    async def _use(
+        conn: psycopg.AsyncConnection[Any], invitation_id: uuid.UUID, sent_by: str
+    ) -> bool:
+        """Whether the link was still good, and its sender still an owner or admin."""
+        sender = await (await conn.execute(_SENDER, (sent_by,))).fetchone()
+        if sender is None or _RANK[sender["role"]] < _RANK["admin"]:
+            return False
+        return await (await conn.execute(_USE, (invitation_id,))).fetchone() is not None
+
+    @staticmethod
+    async def _manage(
+        conn: psycopg.AsyncConnection[Any], place: WorkspaceMembership, action: str
+    ) -> None:
+        """Refuse a caller who is no longer an owner or admin, and hold their role."""
+        row = await (await conn.execute(_SENDER, (place.member_key,))).fetchone()
+        if row is None or _RANK[row["role"]] < _RANK["admin"]:
+            raise _denied(place, action)
+
+    @asynccontextmanager
+    async def _connection(self) -> AsyncIterator[psycopg.AsyncConnection[Any]]:
         try:
             pool = self._pool()
             if pool is None:
                 raise RuntimeError("no database pool")
             async with asyncio.timeout(_TIMEOUT_SECONDS), pool.connection() as conn:
-                cursor = await conn.execute(_MEMBERSHIP, (workspace_id, owner_key))
-                row = await cursor.fetchone()
+                yield conn
+        except AppError:
+            raise
         except Exception as exc:  # noqa: BLE001 - psycopg, OS and timeout failures fail closed
+            if (
+                isinstance(exc, psycopg.errors.CheckViolation)
+                and exc.diag.constraint_name == "neuron_workspace_last_owner"
+            ):
+                raise WorkspaceLastOwnerError("a company must keep an owner") from exc
             logger.warning("workspace_db_unavailable", error_type=type(exc).__name__)
-            raise PersistenceError("workspace membership unavailable") from exc
-        if row is None:
-            return None
-        return WorkspaceMembership(workspace_id, row["role"], row["member_key"])
+            raise PersistenceError("workspace database unavailable") from exc
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _audit_invitation(
+    what: str,
+    place: WorkspaceMembership,
+    action: str,
+    invitation_id: uuid.UUID,
+    role: str | None = None,
+) -> None:
+    audit(
+        f"workspace_invitation_{what}",
+        outcome="allowed",
+        actor=place.member_key[:12],
+        action=action,
+        resource_type="workspace_invitation",
+        resource_id=str(invitation_id),
+        role=role,
+    )
+
+
+def _denied(place: WorkspaceMembership, action: str, target: str | None = None) -> AppError:
+    audit(
+        "authorization_denied",
+        outcome="denied",
+        actor=place.member_key[:12],
+        action=action,
+        resource_type="workspace_member" if target else "workspace",
+        resource_id=target[:12] if target else str(place.workspace_id),
+        reason="workspace_role_insufficient",
+    )
+    return WorkspaceRoleError("the caller's role does not allow this")

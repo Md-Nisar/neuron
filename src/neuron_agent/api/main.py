@@ -56,6 +56,8 @@ from neuron_agent.errors.base import (
     ShuttingDownError,
     UploadBusyError,
     UploadRefusedError,
+    WorkspaceInvitationNotFoundError,
+    WorkspaceRequiredError,
 )
 from neuron_agent.knowledge.blobs import build_blob_store
 from neuron_agent.knowledge.parsing import DOCX, MARKDOWN, PDF, PPTX, TEXT, XLSX
@@ -116,6 +118,16 @@ from neuron_agent.schemas.knowledge import (
     WebPageAdd,
     document_title,
 )
+from neuron_agent.schemas.workspaces import (
+    WorkspaceInvitationCreate,
+    WorkspaceInvitationCreated,
+    WorkspaceInvitationsResponse,
+    WorkspaceJoin,
+    WorkspaceJoined,
+    WorkspaceMembersResponse,
+    WorkspaceMemberUpdate,
+    WorkspacesResponse,
+)
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
     Principal,
@@ -123,11 +135,13 @@ from neuron_agent.security.auth import (
     check_ip_limits,
     get_shared_token_verifier,
     ip_rate_key,
+    member_key,
     persistence_unavailable,
+    principal_owner_key,
     require_permission,
 )
 from neuron_agent.security.input_policy import validate_safe_url
-from neuron_agent.security.workspaces import WORKSPACE_HEADER
+from neuron_agent.security.workspaces import WORKSPACE_HEADER, WorkspaceMembership
 from neuron_agent.services.agent_service import AgentService, PreparedRun
 
 settings = get_settings()
@@ -220,7 +234,13 @@ workspaces: PostgresWorkspaces = PostgresWorkspaces(lambda: persistence.pool)
 ip_pre_limiter = build_ip_pre_limiter(settings)
 
 
-_RATE_LIMITED_PREFIXES = ("/v1/agent/", "/v1/threads/", "/v1/me/", "/v1/knowledge/")
+_RATE_LIMITED_PREFIXES = (
+    "/v1/agent/",
+    "/v1/threads/",
+    "/v1/me/",
+    "/v1/knowledge/",
+    "/v1/workspace/",
+)
 _DOCS_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
 # The API only returns JSON and SSE; nothing may load, run or frame its responses.
 _CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'"
@@ -1268,12 +1288,11 @@ async def get_knowledge_grants(
     """The base's role grants (RAG-09.03), for its owner or an `admin` role; else `403`, or
     `404` for a base the caller cannot see."""
     try:
-        grants = await knowledge.grants(
+        return await knowledge.grants(
             _knowledge_owner(principal, user_id), kb_id, _roles(principal)
         )
     except AppError as exc:
         raise _http_error("knowledge_grants_get_failed", exc) from exc
-    return KnowledgeGrants(grants=grants)
 
 
 @app.put("/v1/knowledge/bases/{kb_id}/grants", response_model=KnowledgeGrants)
@@ -1286,12 +1305,147 @@ async def put_knowledge_grants(
     """Replace the base's role grants; a role left out loses its access from the next request.
     Each change is audited (`knowledge_grant_changed`) with the role and access level."""
     try:
-        grants = await knowledge.set_grants(
-            _knowledge_owner(principal, user_id), kb_id, body.grants, _roles(principal)
+        return await knowledge.set_grants(
+            _knowledge_owner(principal, user_id),
+            kb_id,
+            body.grants,
+            _roles(principal),
+            workspace=(body.workspace or "none") if "workspace" in body.model_fields_set else None,
         )
     except AppError as exc:
         raise _http_error("knowledge_grants_put_failed", exc) from exc
-    return KnowledgeGrants(grants=grants)
+
+
+@app.get("/v1/me/workspaces", response_model=WorkspacesResponse)
+async def list_my_workspaces(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspacesResponse:
+    """The companies the caller is in, whichever one the request names: what a client offers to
+    switch between. None while workspaces are off."""
+    if principal is None or settings.identity_hash_key is None or not settings.workspaces_enabled:
+        return WorkspacesResponse(workspaces=[])
+    try:
+        key = principal_owner_key(principal, settings.identity_hash_key.get_secret_value())
+        return WorkspacesResponse(workspaces=await workspaces.mine(key))
+    except AppError as exc:
+        raise _http_error("workspaces_list_failed", exc) from exc
+
+
+def _workspace(principal: Principal | None) -> WorkspaceMembership:
+    """The company this request works in; a personal workspace has no members to manage."""
+    if principal is None or principal.workspace is None:
+        raise WorkspaceRequiredError("X-Workspace-Id is required")
+    return principal.workspace
+
+
+@app.get("/v1/workspace/members", response_model=WorkspaceMembersResponse)
+async def list_workspace_members(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceMembersResponse:
+    """The company's members, for its owners and admins (ADR 0023; WS-03.02)."""
+    try:
+        return WorkspaceMembersResponse(members=await workspaces.members(_workspace(principal)))
+    except AppError as exc:
+        raise _http_error("workspace_members_list_failed", exc) from exc
+
+
+@app.patch("/v1/workspace/members/{member_id}", status_code=204)
+async def change_workspace_member_role(
+    member_id: uuid.UUID,
+    body: WorkspaceMemberUpdate,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    """Change a member's role; nobody grants a role above their own, and an owner always stays."""
+    try:
+        await workspaces.set_role(_workspace(principal), member_id, body.role)
+    except AppError as exc:
+        raise _http_error("workspace_member_role_failed", exc) from exc
+    return Response(status_code=204)
+
+
+@app.delete("/v1/workspace/members/me", status_code=204)
+async def leave_workspace(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    """Leave the company; its last owner cannot."""
+    return await _remove_member(principal, None)
+
+
+@app.delete("/v1/workspace/members/{member_id}", status_code=204)
+async def remove_workspace_member(
+    member_id: uuid.UUID,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    """Remove someone whose role is not above the caller's, from their next request."""
+    return await _remove_member(principal, member_id)
+
+
+async def _remove_member(principal: Principal | None, member_id: uuid.UUID | None) -> Response:
+    try:
+        await workspaces.remove(_workspace(principal), member_id, knowledge.hand_over)
+    except AppError as exc:
+        raise _http_error("workspace_member_remove_failed", exc) from exc
+    return Response(status_code=204)
+
+
+@app.post("/v1/workspace/invitations", response_model=WorkspaceInvitationCreated, status_code=201)
+async def create_workspace_invitation(
+    body: WorkspaceInvitationCreate,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> WorkspaceInvitationCreated:
+    """Make a link that lets one person join as admin or member (ADR 0023; WS-03.03)."""
+    try:
+        return await workspaces.invite(_workspace(principal), body.role)
+    except AppError as exc:
+        raise _http_error("workspace_invitation_create_failed", exc) from exc
+
+
+@app.post("/v1/workspace/invitations/accept", response_model=WorkspaceJoined)
+async def accept_workspace_invitation(
+    body: WorkspaceJoin,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> WorkspaceJoined:
+    """Join the company a link names. It needs no `X-Workspace-Id`; the token is in the body, so
+    that no access log or browser history holds it."""
+    try:
+        if principal is None or settings.identity_hash_key is None:
+            raise AuthenticationError("an identified caller is required")
+        if not settings.workspaces_enabled:
+            raise WorkspaceInvitationNotFoundError("workspaces are off")
+        key = settings.identity_hash_key.get_secret_value()
+        return await workspaces.join(
+            body.token,
+            principal_owner_key(principal, key),
+            lambda workspace_id: member_key(principal, workspace_id, key),
+            body.display_name,
+        )
+    except AppError as exc:
+        raise _http_error("workspace_join_failed", exc) from exc
+
+
+@app.get("/v1/workspace/invitations", response_model=WorkspaceInvitationsResponse)
+async def list_workspace_invitations(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceInvitationsResponse:
+    """The links that can still be used, without their tokens."""
+    try:
+        return WorkspaceInvitationsResponse(
+            invitations=await workspaces.invitations(_workspace(principal))
+        )
+    except AppError as exc:
+        raise _http_error("workspace_invitations_list_failed", exc) from exc
+
+
+@app.delete("/v1/workspace/invitations/{invitation_id}", status_code=204)
+async def revoke_workspace_invitation(
+    invitation_id: uuid.UUID,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> Response:
+    try:
+        await workspaces.revoke_invitation(_workspace(principal), invitation_id)
+    except AppError as exc:
+        raise _http_error("workspace_invitation_revoke_failed", exc) from exc
+    return Response(status_code=204)
 
 
 _IdempotencyKey = Header(

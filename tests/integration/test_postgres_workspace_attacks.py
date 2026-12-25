@@ -67,7 +67,21 @@ def test_every_route_has_an_attack() -> None:
         (method, path) for method, path, _ in [*_route_requests(*ids), *_requests("{kb_id}")]
     }
     # Takes no ID: `test_export_and_erase_cover_only_the_workspace_they_run_in` runs it.
-    assert attacked | {("DELETE", "/v1/me/knowledge")} == declared
+    attacked.add(("DELETE", "/v1/me/knowledge"))
+    # `test_postgres_workspace_members.py` attacks these with another company's member.
+    attacked |= {
+        ("GET", "/v1/workspace/members"),
+        ("PATCH", "/v1/workspace/members/{member_id}"),
+        ("DELETE", "/v1/workspace/members/{member_id}"),
+        ("DELETE", "/v1/workspace/members/me"),
+        ("GET", "/v1/me/workspaces"),
+        # And `test_postgres_workspace_invitations.py` these.
+        ("GET", "/v1/workspace/invitations"),
+        ("POST", "/v1/workspace/invitations"),
+        ("POST", "/v1/workspace/invitations/accept"),
+        ("DELETE", "/v1/workspace/invitations/{invitation_id}"),
+    }
+    assert attacked == declared
 
 
 async def _base(db: RoleDatabase, key: str) -> SimpleNamespace:  # noqa: F811

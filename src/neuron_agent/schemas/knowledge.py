@@ -91,11 +91,15 @@ class KnowledgeGrant(BaseModel):
 class KnowledgeGrants(BaseModel):
     """`GET` and `PUT /v1/knowledge/bases/{kb_id}/grants`: every role grant of the base. A `PUT`
     replaces them all; a role left out loses its access. The owner's own access is not listed and
-    cannot be changed."""
+    cannot be changed.
+
+    `workspace` is what everyone in the base's company may do (ADR 0023): null for nothing. A `PUT`
+    without it leaves it as it is, so a client that does not know it cannot undo it."""
 
     model_config = ConfigDict(extra="forbid")
 
     grants: list[KnowledgeGrant] = Field(max_length=MAX_ROLE_GRANTS)
+    workspace: Literal["read", "write"] | None = None
 
     @field_validator("grants")
     @classmethod

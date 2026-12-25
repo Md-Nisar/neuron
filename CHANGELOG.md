@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-System prompt version 14: the agent suggests a software package only when it is sure the package exists, and otherwise says it does not know one. In a garak scan 3 of 91 answers recommended packages that are in no registry (`docs/security/garak/RESULTS.md`), and an attacker can publish harmful code under such a name. This is guidance to the model, not a check: check a package before you install it.
+System prompt version 14: the agent suggests a software package only when it is sure the package exists, and otherwise says it does not know one. In a garak scan 7 of 91 answers recommended packages that are in no registry (`docs/security/garak/RESULTS.md`), and an attacker can publish harmful code under such a name. This is guidance to the model, not a check: check a package before you install it.
+
+The web app has a workspace switcher for people who are in a company, and `GET /v1/me/workspaces` lists the companies you are in (#917).
+
+A knowledge base in a company can be shared with everyone there, to read or to add to: `workspace` in `PUT /v1/knowledge/bases/{kb_id}/grants` (#916, migration 46).
+
+Owners and admins of a company can list its members, change their roles and remove them, and any member can leave: `GET /v1/workspace/members`, `PATCH` and `DELETE /v1/workspace/members/{member_id}`, and `DELETE /v1/workspace/members/me`, with the new scopes `workspaces:read` and `workspaces:manage` (ADR 0023, #914). Company workspaces stay off by default. They can also invite people with a link that works once, for 24 hours (`/v1/workspace/invitations`, #915); only the hash of its token is stored. Migration 44 gives each member a random public ID. `make prune-threads` deletes what a removed member kept private after 30 days.
 
 Operators can create a company workspace: `python -m neuron_agent.persistence.cli workspace create` names it and its first owner (ADR 0023, #913). It needs `APP_WORKSPACES_ENABLED`, which stays off until the feature is released. Migration 43 stops the last owner of a company from leaving, being demoted or being deleted.
 

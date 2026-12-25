@@ -28,6 +28,7 @@ _MEMBER = (
     " FROM neuron_workspace_members m JOIN neuron_workspaces w USING (workspace_id)"
     " WHERE m.member_key = %s"
 )
+_HOLD_MEMBER = "SELECT 1 FROM neuron_workspace_members WHERE member_key = %s FOR SHARE"
 _ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
 # Only bases of the workspace the transaction is in, though RLS alone would add the personal ones.
 # An owner grant counts only on a base that owner owns; a role grant on any live base there. A
@@ -40,6 +41,13 @@ _ALLOWED = (
     "(g.subject_type = 'owner' AND g.subject = %(owner)s AND b.owner_key = %(owner)s)"
     " OR (g.subject_type = 'role' AND g.subject = ANY(%(roles)s::text[])"
     " AND (b.workspace_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM neuron_workspaces))))"
+    # Shared with everyone in the company, which its owners and admins also administer.
+    " UNION ALL SELECT b.kb_id, CASE WHEN m.role = 'member' THEN b.workspace_access"
+    " ELSE 'admin' END, 'workspace' FROM knowledge.bases b"
+    " JOIN neuron_workspace_members m USING (workspace_id)"
+    " WHERE b.deleted_at IS NULL AND b.workspace_access IS NOT NULL"
+    " AND b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
+    " AND m.member_key = %(owner)s AND m.removed_at IS NULL"
 )
 _WRITE = frozenset({"write", "admin"})
 
@@ -65,6 +73,14 @@ async def enter_workspace(conn: psycopg.AsyncConnection[Any], owner_key: str) ->
     if not row["active"]:
         raise KnowledgeBaseNotFoundError("the caller is no longer in this workspace")
     await conn.execute(_ENTER, (str(row["workspace_id"]),))
+
+
+async def hold_membership(conn: psycopg.AsyncConnection[Any], owner_key: str) -> None:
+    """Enter the workspace again with the membership held to the end of the transaction, so that a
+    removal comes wholly before or after it. Call it before locking a base, as a removal locks
+    the member and then their bases."""
+    await conn.execute(_HOLD_MEMBER, (owner_key,))
+    await enter_workspace(conn, owner_key)
 
 
 class KnowledgeAuthorization:

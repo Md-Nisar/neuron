@@ -40,12 +40,14 @@ from neuron_agent.errors.base import (
     KnowledgeRoleNotShareableError,
     PersistenceError,
     UploadRefusedError,
+    WorkspaceRequiredError,
 )
 from neuron_agent.knowledge import jobs
 from neuron_agent.knowledge.authorization import (
     AllowedKbs,
     KnowledgeAuthorization,
     enter_workspace,
+    hold_membership,
 )
 from neuron_agent.knowledge.blobs import BlobStore
 from neuron_agent.knowledge.parsing import HTML, Limits, ParseError, accepted_type
@@ -61,6 +63,7 @@ from neuron_agent.schemas.knowledge import (
     KnowledgeDocument,
     KnowledgeErasureResponse,
     KnowledgeGrant,
+    KnowledgeGrants,
     KnowledgeLanguage,
 )
 
@@ -106,6 +109,15 @@ _TOMBSTONE = (
 _ROLE_GRANTS = (
     "SELECT subject AS role, access FROM knowledge.grants"
     " WHERE kb_id = %s AND subject_type = 'role' ORDER BY subject"
+)
+_WORKSPACE_ACCESS = "SELECT workspace_id, workspace_access FROM knowledge.bases WHERE kb_id = %s"
+_SHARE_WITH_WORKSPACE = "UPDATE knowledge.bases SET workspace_access = %s WHERE kb_id = %s"
+# False without the knowledge tables, or while setup skips their migrations (knowledge off since
+# before companies existed). Only an unreleased build could have made company bases before this
+# column; they wait until knowledge is on again.
+_HOLDS_COMPANIES = (
+    "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('knowledge.bases')"
+    " AND attname = 'workspace_access' AND NOT attisdropped"
 )
 # NO KEY: serialises grant edits and the base's delete without holding off uploads to it.
 _LOCK_BASE = (
@@ -276,6 +288,17 @@ _UPLOAD_STATUS = {"file_too_large": 413, "empty_file": 422}
 # Erasure (RAG-07.01): every live base of the owner and its documents are tombstoned, as one
 # delete does; the purge queued for each removes rows, chunks, embeddings, grants and files.
 # Its own statement, so the next one sees the grants an edit it waited for committed.
+_HAND_OVER = (
+    "UPDATE knowledge.bases b SET owner_key = %s"
+    " WHERE b.workspace_id = %s AND b.owner_key = %s AND b.deleted_at IS NULL"
+    " AND (b.workspace_access IS NOT NULL OR EXISTS (SELECT 1 FROM knowledge.grants g"
+    " WHERE g.kb_id = b.kb_id AND g.subject_type = 'role'))"
+    " RETURNING b.kb_id"
+)
+_HAND_OVER_GRANT = (
+    "UPDATE knowledge.grants SET subject = %s"
+    " WHERE kb_id = ANY(%s) AND subject_type = 'owner' AND subject = %s"
+)
 _LOCK_OWNED = (
     "SELECT kb_id FROM knowledge.bases WHERE owner_key = %s AND deleted_at IS NULL"
     " ORDER BY kb_id FOR NO KEY UPDATE"
@@ -284,8 +307,9 @@ _LOCK_OWNED = (
 # erase keeps them (ADR 0023 decision 10).
 _ERASE_BASES = (
     "UPDATE knowledge.bases b SET deleted_at = now()"
-    " WHERE owner_key = %s AND deleted_at IS NULL AND (workspace_id IS NULL OR NOT EXISTS"
-    " (SELECT 1 FROM knowledge.grants g WHERE g.kb_id = b.kb_id AND g.subject_type = 'role'))"
+    " WHERE owner_key = %s AND deleted_at IS NULL AND (workspace_id IS NULL OR"
+    " (workspace_access IS NULL AND NOT EXISTS (SELECT 1 FROM knowledge.grants g"
+    " WHERE g.kb_id = b.kb_id AND g.subject_type = 'role')))"
     " RETURNING kb_id"
 )
 _ERASE_DOCUMENTS = (
@@ -342,6 +366,14 @@ def _access(allowed: AllowedKbs, kb_id: uuid.UUID) -> Literal["owner", "admin", 
     if kb_id in allowed.admin:
         return "admin"
     return "write" if kb_id in allowed.write else "read"
+
+
+async def _workspace_access(
+    conn: psycopg.AsyncConnection[Any], kb_id: uuid.UUID
+) -> tuple[uuid.UUID | None, Literal["read", "write"] | None]:
+    """The base's company, and what everyone there may do with it."""
+    [row] = await (await conn.execute(_WORKSPACE_ACCESS, (kb_id,))).fetchall()
+    return row["workspace_id"], row["workspace_access"]
 
 
 def _accepted(row: dict[str, Any]) -> DocumentAccepted:
@@ -436,13 +468,15 @@ class KnowledgeBases:
 
     async def grants(
         self, owner_key: str, kb_id: uuid.UUID, roles: frozenset[str] = frozenset()
-    ) -> builtins.list[KnowledgeGrant]:
-        """A base's role grants, for those who administer it."""
+    ) -> KnowledgeGrants:
+        """Who a base is shared with, for those who administer it."""
         async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
             _require(allowed, kb_id, allowed.admin)
             cursor = await conn.execute(_ROLE_GRANTS, (kb_id,))
-            return [KnowledgeGrant(**row) for row in await cursor.fetchall()]
+            grants = [KnowledgeGrant(**row) for row in await cursor.fetchall()]
+            _, everyone = await _workspace_access(conn, kb_id)
+        return KnowledgeGrants(grants=grants, workspace=everyone)
 
     async def set_grants(
         self,
@@ -450,10 +484,15 @@ class KnowledgeBases:
         kb_id: uuid.UUID,
         grants: Sequence[KnowledgeGrant],
         roles: frozenset[str] = frozenset(),
-    ) -> builtins.list[KnowledgeGrant]:
-        """Replace a base's role grants; each change is audited with its role and access level
-        (`none` for a revoke). The change counts from the next request (`allowed_kbs`)."""
+        workspace: Literal["read", "write", "none"] | None = None,
+    ) -> KnowledgeGrants:
+        """Replace a base's role grants, and what everyone in its company may do unless
+        `workspace` is None. Each change is audited with its role and access level (`none` for a
+        revoke) and counts from the next request (`allowed_kbs`)."""
         async with self._transaction(owner_key) as conn:
+            if self._settings.workspaces_enabled:
+                # Else a member being removed could share a base `hand_over` has passed by.
+                await hold_membership(conn, owner_key)
             # Locked before the access check, so an edit that revoked the caller's admin access
             # while this one waited is seen.
             await conn.execute(_LOCK_BASE, (kb_id,))
@@ -461,6 +500,13 @@ class KnowledgeBases:
             _require(allowed, kb_id, allowed.admin)
             if any(g.role not in self._settings.knowledge_sharing_roles for g in grants):
                 raise KnowledgeRoleNotShareableError("the role is not in the sharing list")
+            place, everyone = await _workspace_access(conn, kb_id)
+            if workspace in ("read", "write") and place is None:
+                raise WorkspaceRequiredError("a personal base has no company to share with")
+            shared = workspace is not None and workspace != (everyone or "none")
+            if shared:
+                everyone = None if workspace == "none" else workspace
+                await conn.execute(_SHARE_WITH_WORKSPACE, (everyone, kb_id))
             cursor = await conn.execute(_ROLE_GRANTS, (kb_id,))
             before = {row["role"]: row["access"] for row in await cursor.fetchall()}
             after = {grant.role: grant.access for grant in grants}
@@ -475,7 +521,14 @@ class KnowledgeBases:
             self._audit(
                 "knowledge_grant_changed", owner_key, _ADMIN, kb_id, role=role, access=access
             )
-        return [KnowledgeGrant(role=r, access=a) for r, a in sorted(after.items())]
+        if shared:
+            self._audit(
+                "knowledge_workspace_access_changed", owner_key, _ADMIN, kb_id, access=workspace
+            )
+        return KnowledgeGrants(
+            grants=[KnowledgeGrant(role=r, access=a) for r, a in sorted(after.items())],
+            workspace=everyone,
+        )
 
     async def delete(
         self, owner_key: str, kb_id: uuid.UUID, roles: frozenset[str] = frozenset()
@@ -899,6 +952,26 @@ class KnowledgeBases:
             erased_document_count=documents,
             purge_pending=stored is not None and bool(stored["stored"]),
         )
+
+    @staticmethod
+    async def hand_over(
+        conn: psycopg.AsyncConnection[Any], workspace_id: uuid.UUID, leaver: str, heir: str
+    ) -> builtins.list[uuid.UUID]:
+        """Pass a leaving member's shared bases, with the owner grant, to `heir`; both are member
+        keys (ADR 0023 decision 9). Runs in the transaction that removes the member. Unshared
+        bases stay theirs until the clean-up. Also done while knowledge is switched off, as the
+        bases are still stored; tables that never had companies' bases have nothing to pass on."""
+        if await (await conn.execute(_HOLDS_COMPANIES)).fetchone() is None:
+            return []
+        await conn.execute(
+            "SELECT set_config('neuron.workspace_id', %s, true)", (str(workspace_id),)
+        )
+        # Every base of theirs is locked before the grants are read, so a grant being made is seen.
+        await conn.execute(_LOCK_OWNED, (leaver,))
+        rows = await (await conn.execute(_HAND_OVER, (heir, workspace_id, leaver))).fetchall()
+        bases = [row["kb_id"] for row in rows]
+        await conn.execute(_HAND_OVER_GRANT, (heir, bases, leaver))
+        return bases
 
     async def find_tables(
         self,

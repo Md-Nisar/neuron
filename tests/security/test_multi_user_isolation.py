@@ -19,11 +19,21 @@ import pytest
 import structlog.testing
 from fastapi.routing import APIRoute
 from langchain_core.messages import HumanMessage
-from tests.conftest import JWT_ISSUER, HistoryEchoAgent, JwtApi, JwtClock, bearer
+from tests.conftest import (
+    _IDENTITY_KEY,
+    ACME,
+    JWT_ISSUER,
+    HistoryEchoAgent,
+    JwtApi,
+    JwtClock,
+    bearer,
+    enable_workspaces,
+    workspace_person,
+)
 
 from neuron_agent.api import main as api_main
 from neuron_agent.schemas.agent import AgentRequest
-from neuron_agent.security.auth import Principal
+from neuron_agent.security.auth import Principal, member_key, principal_owner_key
 
 _MARKER = "alice-secret-7f3c"  # conversation content that must never cross users
 _APPROVAL_ID = "0123456789abcdef0123456789abcdef"  # nothing is pending under this ID
@@ -91,6 +101,8 @@ def test_matrix_covers_every_v1_route() -> None:
         for route in api_main.app.routes
         if isinstance(route, APIRoute)
         and route.path.startswith("/v1/")
+        # Need Postgres and a company: `test_postgres_workspace_members.py`.
+        and not route.path.startswith(("/v1/workspace/", "/v1/me/workspaces"))
         and not route.path.startswith("/v1/knowledge/")
         and route.path != "/v1/me/knowledge"
         for method in route.methods
@@ -158,6 +170,37 @@ def test_other_user_cannot_reach_owned_thread_on_any_route(
     history = _history(jwt_api, thread_id, alice)
     assert history.status_code == 200
     assert _MARKER in history.text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("role", ["admin", "owner"])
+async def test_an_admin_cannot_reach_a_members_private_chats(
+    jwt_api: JwtApi, make_token: Callable[..., str], monkeypatch: pytest.MonkeyPatch, role: Any
+) -> None:
+    """In the same company, whatever their role (ADR 0023 decision 7)."""
+    company = enable_workspaces(monkeypatch, jwt_api.settings)
+    boss_key = member_key(workspace_person("boss"), ACME, _IDENTITY_KEY)
+    company.rows[ACME, principal_owner_key(workspace_person("boss"), _IDENTITY_KEY)] = boss_key
+    company.roles[boss_key] = role
+    alice = bearer(make_token("alice")) | {"X-Workspace-Id": str(ACME)}
+    boss = bearer(make_token("boss")) | {"X-Workspace-Id": str(ACME)}
+    post = jwt_api.client.post
+    chat = post("/v1/agent/invoke", json={"message": f"remember {_MARKER}"}, headers=alice)
+    thread_id = chat.json()["thread_id"]
+    memory = jwt_api.service._memory
+    assert memory is not None
+    alice_key = member_key(workspace_person("alice"), ACME, _IDENTITY_KEY)
+    note = await memory.remember(alice_key, f"likes {_MARKER}")
+    for method, path, body in _route_requests(thread_id, memory_id=note.id):
+        response = jwt_api.client.request(method, path, json=body, headers=boss)
+        assert _MARKER not in response.text, (method, path)
+        assert response.status_code == (404 if thread_id in path or body else 200) or (
+            "/memories/" in path and response.status_code == 404
+        ), (method, path)
+        assert response.status_code == 404 or thread_id not in response.text, (method, path)
+    history = jwt_api.client.get(f"/v1/threads/{thread_id}/messages", headers=alice)
+    assert _MARKER in history.text  # nor did their erase-all touch it
+    assert [kept.id for kept in await memory.list(alice_key)] == [note.id]
 
 
 def test_owner_reaches_own_thread_on_every_route(

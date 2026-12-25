@@ -130,6 +130,6 @@ Sharing knowledge bases introduces potential privilege escalation and access-con
    - Role grants (`read`, `write`, `admin`) can never authorize deleting the knowledge base (`DELETE /v1/knowledge/bases/{id}`), generating a user data export, or executing bulk account erasure.
    - Those actions strictly require `subject_type = 'owner'`, preventing malicious collaborators from deleting shared corporate repositories.
 4. **Immediate Revocation Without Caching:**
-   - SQL queries evaluate `AllowedKbs` inside the statement transaction directly against `knowledge.grants`. Revoking a role grant takes effect instantly on the next incoming request without caching lag.
+   - SQL queries evaluate `AllowedKbs` inside the statement transaction directly against `knowledge.grants` and, for a base shared with its whole company, the caller's own membership (ADR 0023). Revoking access takes effect instantly on the next incoming request without caching lag.
 5. **Re-Indexing Processing Locality Guard:**
    - When migrating embedding models via `reindex start`, the system inspects all live knowledge bases. If any base requires `processing = 'self_hosted'` or if the deployment policy is `self_hosted_only`, initiating a re-index with a hosted model is strictly refused.

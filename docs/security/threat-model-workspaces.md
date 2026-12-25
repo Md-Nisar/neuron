@@ -27,15 +27,15 @@ leaked invitation link; a document that carries instructions for the model.
 | T9 | Memory or cache answers for another workspace | Both are filed under the member key | WS-02.03 |
 | T10 | Prompt injection asks a tool for another company's data | Tools take the workspace from trusted context only; the model has no such argument | WS-02.02, WS-02.06 |
 | T11 | Company data leaves through MCP, the Data Gateway or Agent Server | Refused in company workspaces | WS-02.05 |
-| T12 | An admin reads members' private chats | No route or role allows it, and tests prove it | WS-03.02 |
-| T13 | A member makes themselves admin | Nobody grants above their own role; token permission also needed; audited | WS-03.02 |
-| T14 | A removed member keeps access | Checked at each request and at each tool call | WS-02.03, WS-03.02 |
-| T15 | Invitation link guessed, leaked or reused | Random, hashed, used once, 24 hours, revocable, rate limited, never Owner | WS-03.03 |
-| T21 | A removed admin rejoins with an unused link, or a link changes a member's role | Links die with the sender's role, checked again on use; never change an existing member | WS-03.03 |
+| T12 | An admin reads members' private chats | No route or role allows it. Test: `test_an_admin_cannot_reach_a_members_private_chats` | WS-03.02 |
+| T13 | A member makes themselves admin | Nobody grants above their own role; token permission also needed; audited. Test: `test_who_may_give_which_role` | WS-03.02 |
+| T14 | A removed member keeps access | Checked at each request and at each tool call. Tests: `test_who_may_remove_whom`, `test_a_run_in_progress_loses_the_company_at_its_next_call` | WS-02.03, WS-03.02 |
+| T15 | Invitation link guessed, leaked or reused | Random, hashed, used once, 24 hours, revocable, rate limited, never Owner. Tests: `test_postgres_workspace_invitations.py`, `test_postgres_workspace_join.py` | WS-03.03 |
+| T21 | A removed admin rejoins with an unused link, or a link changes a member's role | Links die with the sender's role, checked again on use; never change an existing member. Tests: `test_links_end_with_their_senders_role`, `test_a_link_never_changes_a_member_and_stays_usable` | WS-03.03 |
 | T22 | A purge or re-index job cannot see company bases and leaves or loses their data | All-rows policy for the worker role; each job tested with company data | WS-02.02 |
 | T23 | A client left in company mode saves to the personal workspace | An ID is never ignored: 404 when the feature is off or access is gone | WS-01.03 |
 | T25 | Code forgets the workspace and files company work as personal | One required caller object, no default key | WS-01.03 |
-| T26 | A removed member's data can no longer be found to delete | Member key kept until the purge has succeeded | WS-03.02 |
+| T26 | A removed member's data can no longer be found to delete | Member key kept, and looked at again by every run. Test: `test_what_a_leaver_kept_private_goes_after_30_days` | WS-03.02 |
 | T24 | Rotating the identity key orphans every member | Refused while a company exists | WS-01.02 |
 | T16 | A user acts in the wrong workspace by mistake | Current workspace always visible; screen cleared on switching | WS-03.05 |
 | T17 | One company uses all the capacity | Limits per workspace beside limits per user | WS-04.01 |

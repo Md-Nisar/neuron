@@ -53,7 +53,8 @@ async def test_the_owner_shares_and_revokes_and_every_change_is_audited(
         assert changed.status_code == 200
 
     assert shared.json() == {
-        "grants": [{"role": "finance", "access": "read"}, {"role": "legal", "access": "read"}]
+        "grants": [{"role": "finance", "access": "read"}, {"role": "legal", "access": "read"}],
+        "workspace": None,
     }
     assert _get(client, alice, base["kb_id"]).json() == changed.json()
     # The revoke counts from bob's next request.
@@ -107,7 +108,7 @@ async def test_only_the_owner_or_an_admin_role_manages_grants(
     # An admin role can drop every grant, its own too, but never the owner's access.
     assert _put(client, bob, kb, []).status_code == 200
     assert _get(client, bob, kb).status_code == 404
-    assert _get(client, alice, kb).json() == {"grants": []}
+    assert _get(client, alice, kb).json() == {"grants": [], "workspace": None}
     # A deleted base has no grants to edit.
     assert (
         client.client.delete(f"/v1/knowledge/bases/{kb}", headers=bearer(alice)).status_code == 202
@@ -141,7 +142,8 @@ async def test_an_invalid_grant_list_is_422_and_changes_nothing(
     _put(client, alice, base["kb_id"], [{"role": "legal", "access": "read"}])
     assert _put(client, alice, base["kb_id"], grants).status_code == 422
     assert _get(client, alice, base["kb_id"]).json() == {
-        "grants": [{"role": "legal", "access": "read"}]
+        "grants": [{"role": "legal", "access": "read"}],
+        "workspace": None,
     }
 
 
@@ -184,7 +186,7 @@ async def test_a_role_outside_the_sharing_list_shares_nothing(
     refused = _put(client, mallory, base["kb_id"], [{"role": "neuron-user", "access": "read"}])
     assert refused.status_code == 422
     assert refused.json() == {"detail": "knowledge_role_not_shareable"}
-    assert _get(client, mallory, base["kb_id"]).json() == {"grants": []}
+    assert _get(client, mallory, base["kb_id"]).json() == {"grants": [], "workspace": None}
 
     await _grant(db, base["kb_id"], "neuron-user", "read")
     alice = make_token("alice", scopes=_SCOPES, roles=["neuron-user"])
