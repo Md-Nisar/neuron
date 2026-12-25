@@ -37,7 +37,7 @@ from neuron_agent.knowledge.parsing import (
     PlainTextParser,
 )
 from neuron_agent.knowledge.providers import EmbeddingProvider, FakeEmbeddings
-from neuron_agent.knowledge.service import KnowledgeBases
+from neuron_agent.knowledge.service import SAMPLE_CHARS, KnowledgeBases
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
 
@@ -279,11 +279,15 @@ async def test_only_readers_of_its_base_find_or_load_a_stored_table(
     base = await service.create(_OWNER, "Sales", "hosted")
     with_csv = Ingestor(**{**ingestor.__dict__, "parsers": (CsvParser(),)})
     doc = await _document(db, with_csv, "region,units\nNorth,3\nWest,5\n", mime_type=CSV)
+    long = await _document(db, with_csv, "note\n" + "é" * 500 + "\n", mime_type=CSV)
     move = "UPDATE knowledge.documents SET kb_id = %s WHERE doc_id = %s"
     async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
         await conn.execute(move, (base.kb_id, doc))
-    assert await with_csv.ingest(doc) == "ready"
+        await conn.execute(move, (base.kb_id, long))
+    assert [await with_csv.ingest(d) for d in (doc, long)] == ["ready", "ready"]
 
+    [cut] = await service.find_tables(_OWNER, ["note"])
+    assert cut.sample == [["é" * SAMPLE_CHARS]]  # a cell may be long: cut before it is read
     [found] = await service.find_tables(_OWNER, ["units"])
     assert (found.doc_id, found.position, found.name, found.row_count) == (doc, 0, "Table 1", 2)
     assert found.sample == [["North", 3], ["West", 5]]
@@ -316,7 +320,7 @@ async def test_only_readers_of_its_base_find_or_load_a_stored_table(
     ):
         async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as c:
             await c.execute(change, (key,))
-            assert await service.find_tables(_OWNER, []) == []
+            assert await service.find_tables(_OWNER, ["units"]) == []
             with pytest.raises(KnowledgeDocumentNotFoundError):
                 await service.table(_OWNER, doc, 0)
             await c.execute(undo, (key,))

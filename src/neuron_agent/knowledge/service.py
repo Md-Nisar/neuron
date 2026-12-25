@@ -195,6 +195,7 @@ _TABLE_FILTER = (
 )
 # Up to 10 tables, the most query words in their title, name or column names first, then newest.
 # The sample decompresses a table's rows, so only the 10 chosen tables are sampled.
+SAMPLE_CHARS = 60  # of a sample cell in `find_tables`
 _FIND_TABLES = (
     "WITH ranked AS ("  # noqa: S608  # nosec B608 - constants only
     " SELECT t.doc_id, t.position, d.title, t.name, t.columns, t.row_count, d.updated_at,"
@@ -205,7 +206,12 @@ _FIND_TABLES = (
     " WHERE coalesce(array_length(%(words)s::text[], 1), 0) = 0 OR hits > 0"
     " ORDER BY hits DESC, updated_at DESC, doc_id, position LIMIT 10)"
     " SELECT doc_id, position, title, name, columns, row_count,"
-    " jsonb_path_query_array(rows, '$[0 to 2]') AS sample FROM chosen"
+    # Cut here: a cell may hold 128 KiB, and up to 3,000 are decoded on the event loop.
+    " coalesce((SELECT jsonb_agg((SELECT jsonb_agg(CASE WHEN jsonb_typeof(c) = 'string'"
+    " THEN to_jsonb(left(c #>> '{}', %(chars)s)) ELSE c END ORDER BY i)"
+    " FROM jsonb_array_elements(r) WITH ORDINALITY cells(c, i)) ORDER BY n)"
+    " FROM jsonb_array_elements(jsonb_path_query_array(rows, '$[0 to 2]'))"
+    " WITH ORDINALITY sampled(r, n)), '[]') AS sample FROM chosen"
     " ORDER BY hits DESC, updated_at DESC, doc_id, position"
 )
 # The rows come as text and are decoded in a worker thread: up to 200k cells, too slow for the loop.
@@ -1070,7 +1076,9 @@ class KnowledgeBases:
             kbs = await self._readable(conn, owner_key, roles, kb_ids)
             await conn.execute(_SCOPE, (",".join(map(str, kbs)),))
             rows = await (
-                await conn.execute(_FIND_TABLES, {"kbs": kbs, "words": [*words]})
+                await conn.execute(
+                    _FIND_TABLES, {"kbs": kbs, "words": [*words], "chars": SAMPLE_CHARS}
+                )
             ).fetchall()
         return [FoundTable(**row) for row in rows]
 

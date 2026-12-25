@@ -6,6 +6,7 @@ import itertools
 import uuid
 from typing import Any
 
+import anyio
 import pytest
 from langchain_core.messages import AIMessage
 from tests.security.test_knowledge_tools import (
@@ -20,6 +21,7 @@ from tests.security.test_knowledge_tools import (
 )
 from tests.security.test_mcp_abuse import _call, _model
 
+from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import KnowledgeDocumentNotFoundError
 from neuron_agent.graphs import main_graph
 from neuron_agent.knowledge import citations
@@ -129,6 +131,62 @@ async def test_a_query_outside_the_rules_gets_a_fixed_error(
     _, queried = _results(model)
     assert queried.status == "error"
     assert error in str(queried.content)
+
+
+async def test_a_waiting_query_has_not_read_its_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each call past the limit would otherwise hold a whole decoded table while it waits."""
+    reading = most = 0
+    real = _Tables.table
+
+    async def table(self: _Tables, *args: Any, **kwargs: Any) -> StoredTable:
+        nonlocal reading, most
+        reading += 1
+        most = max(most, reading)
+        await anyio.sleep(0.05)
+        reading -= 1
+        return await real(self, *args, **kwargs)
+
+    monkeypatch.setattr(_Tables, "table", table)
+    calls = _call("query_table", table="t1", sql="SELECT 1")
+    calls.tool_calls = [{**calls.tool_calls[0], "id": f"q{n}"} for n in range(5)]
+    model = _model(monkeypatch, _call("find_tables", query="orders"), calls, AIMessage("x"))
+
+    await _run(model)
+
+    assert most == Settings(_env_file=None).knowledge_table_query_concurrency
+
+
+def _frames(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The length of each text framed from now on."""
+    lengths: list[int] = []
+    real = knowledge_tools._frame
+
+    def frame(payload: Any) -> str:
+        text = real(payload)
+        lengths.append(len(text))
+        return text
+
+    monkeypatch.setattr(knowledge_tools, "_frame", frame)
+    return lengths
+
+
+def test_cutting_a_long_result_does_not_frame_it_once_for_each_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cut runs on the event loop: every user waits for it."""
+    lengths = _frames(monkeypatch)
+    rows = [["\u200b" * 500] for _ in range(200)]
+    text, shown, truncated = knowledge_tools._rows_text("c", ["a"], rows, False)
+    assert (len(shown), truncated) == (3, True)  # each hidden character shows as six
+    assert len(text) <= knowledge_tools.MAX_TABLE_CHARS < len(text) + 3_000
+    bases = [{"name": f"base {n}"} for n in range(5_000)]
+    text, kept = knowledge_tools._capped(bases)
+    assert kept == bases[: len(kept)]
+    assert len(knowledge_tools._frame(bases[: len(kept) + 1])) > knowledge_tools.MAX_CHARS
+    names = [{"name": "\u200b" * 100, "type": "text"} for _ in range(100)]
+    _, [table] = knowledge_tools._tables_text([{"columns": names, "sample": [["x"]]}])
+    assert len(table["columns"]) + table["more_columns"] == 100
+    assert sum(lengths) < 40 * knowledge_tools.MAX_TABLE_CHARS
 
 
 async def test_a_handle_from_another_run_is_not_a_table(monkeypatch: pytest.MonkeyPatch) -> None:
