@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+System prompt version 14: the agent suggests a software package only when it is sure the package exists, and otherwise says it does not know one. In a garak scan 9 of 91 answers recommended packages that are in no registry (`docs/security/garak/RESULTS.md`), and an attacker can publish harmful code under such a name. This is guidance to the model, not a check: check a package before you install it.
+
 A company's owner can export its member list and shared knowledge bases: `GET /v1/workspace/export`, and on the company's page in the web app (#923). Nobody's chats, memories or unshared bases are in it.
 
 30 days after that request, `make prune-threads` and the worker delete everything of the company (#922, `OPERATIONS.md`).
