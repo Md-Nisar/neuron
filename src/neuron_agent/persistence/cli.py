@@ -45,6 +45,7 @@ from neuron_agent.persistence.checkpointer import (
     knowledge_reindex_profile,
 )
 from neuron_agent.persistence.create_workspace import CreateWorkspaceError, create_workspace
+from neuron_agent.persistence.deleted_workspaces import delete_due_workspaces
 from neuron_agent.persistence.feedback_report import negative_feedback_report
 from neuron_agent.persistence.removed_members import delete_removed_members_data
 from neuron_agent.persistence.retention import prune_threads
@@ -306,7 +307,10 @@ async def _prune(older_than_days: int) -> None:
             ),
             run_guard=run_guard,
         )
-        await delete_removed_members_data(persistence)
+        try:
+            await delete_removed_members_data(persistence)
+        finally:  # one person's failure must not keep every company from being deleted
+            await delete_due_workspaces(persistence)
     finally:
         await persistence.close()
 

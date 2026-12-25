@@ -101,6 +101,19 @@ async def _delete(
     """Delete one person's private data; how much of each kind."""
     if await (await conn.execute(_STILL_DUE, (KEPT_DAYS, key))).fetchone() is None:
         return {}
+    deleted = await delete_private_data(conn, key, tables["memories"])
+    if tables["bases"]:
+        await conn.execute(_ENTER, (str(workspace_id),))
+        bases = await (await conn.execute(_BASES, (workspace_id, key))).fetchall()
+        await conn.execute(_DOCUMENTS, ([row["kb_id"] for row in bases],))
+        deleted["knowledge_base"] = len(bases)
+    return deleted
+
+
+async def delete_private_data(
+    conn: psycopg.AsyncConnection[Any], key: str, memories: bool
+) -> dict[str, int]:
+    """Delete one member's chats, titles, ratings and memories; how many chats and memories."""
     # No run can be using their chats: their access ended 30 days ago.
     chats = await (await conn.execute(_CHATS, (key,))).fetchall()
     saver = AsyncPostgresSaver(conn)
@@ -109,13 +122,8 @@ async def _delete(
     await conn.execute("DELETE FROM neuron_thread_meta WHERE owner_key = %s", (key,))
     await conn.execute("DELETE FROM neuron_feedback WHERE owner_key = %s", (key,))
     deleted = {"thread": len(chats)}
-    if tables["memories"]:
+    if memories:
         # LangGraph's row for the `("memories", key)` namespace of `memory/store.py`.
         cursor = await conn.execute("DELETE FROM store WHERE prefix = %s", (f"memories.{key}",))
         deleted["memory"] = cursor.rowcount
-    if tables["bases"]:
-        await conn.execute(_ENTER, (str(workspace_id),))
-        bases = await (await conn.execute(_BASES, (workspace_id, key))).fetchall()
-        await conn.execute(_DOCUMENTS, ([row["kb_id"] for row in bases],))
-        deleted["knowledge_base"] = len(bases)
     return deleted
