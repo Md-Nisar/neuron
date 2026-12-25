@@ -75,7 +75,9 @@ Use the project skills instead of re-deriving the checklist: `add-tool` for a ne
 
 For web UI work, the `modern-web-guidance` skill's helper runs as `npx -y modern-web-guidance@1.0.5`, never `@latest` (`web/README.md`).
 
-To run a garak scan, use the `nvidia-garak-scan` skill (`docs/security/garak/README.md`).
+To attack Neuron with garak, use the `nvidia-garak-attack` skill (`docs/security/garak/README.md`).
+
+For a deep security audit of the source, use the `cloudflare-security-audit` skill (`docs/security/cloudflare-audit/README.md`).
 
 Framework upgrades (LangChain/LangGraph major/minor bumps): re-check upstream docs, update `uv.lock`, run all quality gates, and add regression tests for graph state and structured-output behavior before merging (`AGENTS.md`).
 

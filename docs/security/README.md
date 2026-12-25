@@ -8,6 +8,7 @@ what was found. The controls themselves are in [`SECURITY.md`](../../SECURITY.md
 | [`threat-model.md`](threat-model.md) | Each OWASP LLM and agentic risk, mapped to a control, a test or a known gap |
 | [`threat-model-workspaces.md`](threat-model-workspaces.md) | Attacks across workspaces, for ADR 0023, each with the test of its control |
 | [`garak/`](garak/README.md) | Attacks a running Neuron with known prompt attacks. [Results](garak/RESULTS.md) |
+| [`cloudflare-audit/`](cloudflare-audit/README.md) | Agents read the source for logic mistakes. [Results](cloudflare-audit/RESULTS.md) |
 | [`security-review-2026-10-30.md`](security-review-2026-10-30.md) | A manual review. Later ones: [`audit/security/`](../../audit/security/), [`qa/security_report.md`](../../qa/security_report.md) |
 
 ## What runs, and when
@@ -26,7 +27,8 @@ what was found. The controls themselves are in [`SECURITY.md`](../../SECURITY.md
 
 | When | Run |
 |---|---|
-| Before a release | garak |
+| Before a release | garak, Cloudflare audit |
+| After a large feature | Cloudflare audit, on that part |
 | A new or upgraded chat model | garak, on that model, before switching to it |
 | A change to the system prompt, or to how untrusted text is marked | garak |
 | A new kind of attack in the news, or a doubt | garak, with the probes that match it |
