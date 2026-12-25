@@ -117,6 +117,24 @@ async def test_a_company_has_at_most_100_open_links(
     assert call("olga", "POST", json={}).status_code == 201
 
 
+async def test_a_company_makes_at_most_500_links_a_day_whatever_became_of_them(
+    call: Call,
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
+        await conn.execute(
+            "INSERT INTO neuron_workspace_invitations"
+            " (invitation_id, workspace_id, token_hash, role, sent_by, created_at, revoked_at)"
+            " SELECT gen_random_uuid(), %s, md5(n::text) || md5(n::text), 'member', %s,"
+            " now() - CASE WHEN n = 1 THEN interval '25 hours' ELSE interval '1 hour' END, now()"
+            " FROM generate_series(1, 500) n",
+            (ACME, _key("olga", ACME)),
+        )
+    assert call("adam", "POST", json={}).status_code == 201
+    full = call("olga", "POST", json={})
+    assert (full.status_code, full.json()["detail"]) == (409, "workspace_too_many_invitations")
+
+
 @pytest.mark.parametrize("role", ["owner", "", None])
 async def test_a_link_never_makes_an_owner(
     call: Call,

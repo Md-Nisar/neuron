@@ -34,7 +34,42 @@ const ROLE_WARNING: Record<WorkspaceRole, string> = {
 };
 
 const shownName = (person: Member) => displaySafe(person.display_name).toLowerCase();
-const sameName = (one: Member, other: Member) => shownName(one) === shownName(other);
+
+/** Letters that look like a Latin one (the Cyrillic and Greek ones, and l, i and 1). */
+const LOOKS_LIKE = new Map(
+  [
+    ["аα", "a"],
+    ["вβ", "b"],
+    ["сϲ", "c"],
+    ["ԁ", "d"],
+    ["еε", "e"],
+    ["һнη", "h"],
+    ["іӏι1i|", "l"],
+    ["јϳ", "j"],
+    ["кκ", "k"],
+    ["мμ", "m"],
+    ["пո", "n"],
+    ["оοσ0", "o"],
+    ["рρ", "p"],
+    ["ԛ", "q"],
+    ["ѕ", "s"],
+    ["тτ", "t"],
+    ["υս", "u"],
+    ["ν", "v"],
+    ["ԝω", "w"],
+    ["хχ", "x"],
+    ["уγү", "y"],
+  ].flatMap(([letters = "", latin]) => Array.from(letters, (letter) => [letter, latin] as const)),
+);
+/** What a name looks like: two names that read alike give one answer, so both get told apart. */
+const looks = (person: Member) =>
+  Array.from(
+    displaySafe(person.display_name).normalize("NFKD").toLowerCase(),
+    (letter) => LOOKS_LIKE.get(letter) ?? letter,
+  )
+    .join("")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+const sameName = (one: Member, other: Member) => looks(one) === looks(other);
 
 const RANK: Record<WorkspaceRole, number> = { owner: 0, admin: 1, member: 2 };
 const byRoleThenName = (one: Member, other: Member) =>
@@ -46,7 +81,7 @@ function confirmLabel(name: string, role: WorkspaceRole | null): string {
   return `Confirm making ${name} ${role === "member" ? "a" : "an"} ${role}`;
 }
 
-/** One person; `shared` when someone else has the same name, so that they can be told apart. */
+/** One person; `shared` when someone else's name looks the same, so that they can be told apart. */
 function PersonRow({
   person,
   shared,

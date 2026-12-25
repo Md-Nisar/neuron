@@ -83,8 +83,10 @@ _LEAVING = (
     " AND (m.member_key = %s OR m.member_id = %s OR m.role = 'owner')"
     " ORDER BY m.member_key FOR UPDATE OF m"
 )
+# The time of the change, not of the transaction's start, which can wait for a row: a link made
+# during that wait must count as made before.
 _REMOVE = (
-    "UPDATE neuron_workspace_members SET removed_at = now(), updated_at = now()"
+    "UPDATE neuron_workspace_members SET removed_at = clock_timestamp(), updated_at = now()"
     " WHERE workspace_id = %s AND member_id = %s"
 )
 _SET_ROLE = (
@@ -114,7 +116,7 @@ _REVOKE = (
     " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING 1"
 )
 _INVITED = (
-    "SELECT i.invitation_id, i.workspace_id, i.role, i.sent_by, w.name"
+    "SELECT i.invitation_id, i.workspace_id, i.role, i.sent_by, i.created_at, w.name"
     " FROM neuron_workspace_invitations i JOIN neuron_workspaces w USING (workspace_id)"
     " WHERE i.token_hash = %s"
 )
@@ -123,30 +125,33 @@ _USE = (
     " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING 1"
 )
 _JOINED = (
-    "SELECT 1 FROM neuron_workspace_members"
-    " WHERE workspace_id = %s AND owner_key = %s AND removed_at IS NULL"
+    "SELECT removed_at FROM neuron_workspace_members WHERE workspace_id = %s AND owner_key = %s"
 )
-# Someone who left comes back to their row, whose key finds what they kept; an active member's row
-# is never touched.
+# Someone who left before the link was made comes back to their row, whose key finds what they
+# kept; an active member's row is never touched.
 _JOIN = (
     "INSERT INTO neuron_workspace_members AS m"
     " (workspace_id, owner_key, member_key, role, display_name) VALUES (%s, %s, %s, %s, %s)"
     " ON CONFLICT (workspace_id, owner_key) DO UPDATE SET role = excluded.role,"
     " display_name = excluded.display_name, joined_at = now(), updated_at = now(),"
-    " removed_at = NULL WHERE m.removed_at IS NOT NULL RETURNING 1"
+    " removed_at = NULL WHERE m.removed_at < %s RETURNING 1"
 )
 # An invitation is only as good as its sender (ADR 0023 decision 9).
 _REVOKE_SENT = (
     "UPDATE neuron_workspace_invitations SET revoked_at = now()"
     " WHERE sent_by = %s AND used_at IS NULL AND revoked_at IS NULL"
 )
-# So that a script cannot fill the table or the list. Links made at the same moment can pass it by
-# a few, which harms nothing.
+# So that a script cannot fill the list, or the table by revoking each link it makes: rows of ended
+# links stay. A link lasts 24 hours, so an open one always counts for both.
 _MAX_OPEN_INVITATIONS = 100
-_OPEN = (
-    "SELECT count(*) AS n FROM neuron_workspace_invitations WHERE workspace_id = %s"
-    " AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()"
+_MAX_INVITATIONS_A_DAY = 500
+_LINKS = (
+    "SELECT count(*) AS day, count(*) FILTER (WHERE used_at IS NULL AND revoked_at IS NULL"
+    " AND expires_at > now()) AS open FROM neuron_workspace_invitations"
+    " WHERE workspace_id = %s AND created_at > now() - interval '24 hours'"
 )
+# One company's links are made one at a time, until the commit, so none can pass a limit together.
+_INVITING = "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"
 # After the caller's row, the order in which the last-owner trigger takes them too.
 _NAMED = (
     "SELECT name FROM neuron_workspaces WHERE workspace_id = %s AND status = 'active'"
@@ -323,8 +328,9 @@ class PostgresWorkspaces:
         invitation_id, token = uuid.uuid4(), secrets.token_urlsafe(32)
         async with self._connection() as conn, conn.transaction():
             await self._manage(conn, place, action)
-            [links] = await (await conn.execute(_OPEN, (place.workspace_id,))).fetchall()
-            if links["n"] >= _MAX_OPEN_INVITATIONS:
+            await conn.execute(_INVITING, (f"neuron.invitations:{place.workspace_id}",))
+            [links] = await (await conn.execute(_LINKS, (place.workspace_id,))).fetchall()
+            if links["open"] >= _MAX_OPEN_INVITATIONS or links["day"] >= _MAX_INVITATIONS_A_DAY:
                 raise WorkspaceTooManyInvitationsError("too many open invitations")
             cursor = await conn.execute(
                 _INVITE,
@@ -360,7 +366,18 @@ class PostgresWorkspaces:
             link = await (await conn.execute(_INVITED, (_hash(token),))).fetchone()
             # The link's company, whatever the header named, also for a refusal.
             bind_workspace(link["workspace_id"] if link else None)
-            if link is None or not await self._use(conn, link["invitation_id"], link["sent_by"]):
+            joined = None
+            if link is not None:
+                # Read first: `_JOIN` would lock an active member's row, which can deadlock.
+                cursor = await conn.execute(_JOINED, (link["workspace_id"], owner_key))
+                joined = await cursor.fetchone()
+            removed_at = joined["removed_at"] if joined else None
+            if (
+                link is None
+                # Whoever was removed needs a new link: one from before is not leave to return.
+                or (removed_at is not None and removed_at >= link["created_at"])
+                or not await self._use(conn, link["invitation_id"], link["sent_by"])
+            ):
                 audit(
                     "workspace_invitation_refused",
                     outcome="denied",
@@ -374,15 +391,11 @@ class PostgresWorkspaces:
                 raise WorkspaceInvitationNotFoundError("no usable invitation")
             workspace_id, role = link["workspace_id"], link["role"]
             member = key_in(workspace_id)
-            # Read first: `_JOIN` would lock an active member's row, which can deadlock.
-            joined = await conn.execute(_JOINED, (workspace_id, owner_key))
-            if await joined.fetchone() is None:
-                values = (workspace_id, owner_key, member, role, display_name)
-                joined = await conn.execute(_JOIN, values)
-                added = await joined.fetchone() is not None
-            else:
-                added = False
-            if not added:
+            added = None
+            if joined is None or removed_at is not None:
+                values = (workspace_id, owner_key, member, role, display_name, link["created_at"])
+                added = await (await conn.execute(_JOIN, values)).fetchone()
+            if added is None:
                 raise WorkspaceAlreadyMemberError("already a member")  # the link stays unused
         self._audit_invitation(
             "used",

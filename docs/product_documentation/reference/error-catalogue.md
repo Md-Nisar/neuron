@@ -64,7 +64,7 @@ Neuron Agent implements a centralized, typed error taxonomy rooted in `AppError`
 | `workspace_invitation_not_found` | 404 | No | Yes | No | The link is wrong, used, expired or revoked, or its sender lost their role. | Ask for a new link. |
 | `workspace_already_member` | 409 | No | Yes | No | The caller is already in the company. The link stays unused. | Select the company. |
 | `workspace_last_owner` | 409 | No | Yes | No | The change would leave the company without an owner. | Make someone else an owner first. |
-| `workspace_too_many_invitations` | 409 | No | Yes | No | The company has 100 open invitation links. | Cancel links nobody will use, or wait until they expire. |
+| `workspace_too_many_invitations` | 409 | No | Yes | No | The company has 100 open invitation links, or made 500 in the last 24 hours. | Cancel links nobody will use, or wait until they expire. |
 | `knowledge_personal_role_sharing_off` | 422 | No | Yes | No | A role was added to a personal base after the first company was created. | Share it inside a company instead. |
 | `workspace_name_mismatch` | 409 | No | Yes | No | The name typed to delete a company is not its name. | Type the company's name as shown. |
 | `workspace_quota_exceeded` | 429 | Yes | Yes | No | The company's members together spent `APP_WORKSPACE_TOKEN_BUDGET`. | Back off; inspect `Retry-After` header. |
