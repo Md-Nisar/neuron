@@ -1190,6 +1190,7 @@ Assumptions to confirm in the Render account: the PITR window of the chosen plan
   4. Cancel every invitation link, as one used or cancelled since then works again: `UPDATE neuron_workspace_invitations SET revoked_at = now() WHERE used_at IS NULL AND revoked_at IS NULL;`.
   5. Repeat what ended someone's access and was not undone later. **Only the last event counts:** skip a removal followed by that person's `workspace_invitation_used`, and a suspension or deletion request followed by `workspace_resumed`. Repeating one of those would close a live company or delete a member's data after 30 days. Use the app and not SQL, as a removal also cancels links and hands over shared bases:
      - `workspace_member_removed` and `workspace_member_role_changed`: an owner or admin of the company.
+     - `workspace_invitation_used` by someone who is in the company now: an owner or admin gives them the `role` of that event, unless a later `workspace_member_role_changed` names another. They were removed and joined again, and the restored database has their old role, which may be higher.
      - `knowledge_grant_changed` and `knowledge_workspace_access_changed` with access `none` or `read` (`read` may replace `write`): someone who may administer that base. That is its owner; a company's owners and admins may only if it is shared with everyone there.
      - `workspace_deletion_requested`: an owner of the company. Its 30 days start again.
      - Last, because nobody can enter a suspended company: `workspace_suspended`, with `workspace suspend --id <ID>`.

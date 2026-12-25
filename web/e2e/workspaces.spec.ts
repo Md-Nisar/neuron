@@ -11,13 +11,19 @@ import { API_ENV } from "../playwright.knowledge.config";
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const ROOT = resolve(import.meta.dirname, "../..");
 
-/** The operator's command: nobody can create a company from the app. */
-function createCompany(name: string, owner: string): void {
-  const command = ["-m", "neuron_agent.persistence.cli", "workspace", "create", "--name", name];
-  execFileSync(".venv/bin/python", [...command, "--owner-subject", owner, "--owner-name", "Olga"], {
-    cwd: ROOT,
-    env: { ...process.env, ...API_ENV },
-  });
+/** The operator's commands: nobody can create a company, or open a closed one, from the app. */
+function operator(...args: string[]): string {
+  const command = ["-m", "neuron_agent.persistence.cli", "workspace", ...args];
+  const env = { ...process.env, ...API_ENV };
+  return execFileSync(".venv/bin/python", command, { cwd: ROOT, env, encoding: "utf8" });
+}
+
+/** A new company; returns its ID. */
+function createCompany(name: string, owner: string): string {
+  const people = ["--owner-subject", owner, "--owner-name", "Olga"];
+  const id = /workspace created: (\S+)/.exec(operator("create", "--name", name, ...people))?.[1];
+  if (id === undefined) throw new Error("no company ID printed");
+  return id;
 }
 
 async function signIn(page: Page, user: string): Promise<void> {
@@ -36,6 +42,46 @@ async function personAt(browser: Browser, url: string, user: string): Promise<Pa
 
 const open = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const workspaces = (page: Page) => page.getByRole("combobox", { name: "Workspace" });
+
+const enter = (page: Page, company: string) => workspaces(page).selectOption({ label: company });
+
+/** A new invitation link, made on the People page. */
+async function invite(page: Page, role: "member" | "admin" = "member"): Promise<string> {
+  const field = page.getByRole("textbox", { name: "Invitation link" });
+  const before = (await field.isVisible()) ? await field.inputValue() : "";
+  await page.getByLabel("Joins as").selectOption(role);
+  await page.getByRole("button", { name: "Create link" }).click();
+  await expect(field).not.toHaveValue(before);
+  return field.inputValue();
+}
+
+/** Someone new joins through a link, in a browser of their own. */
+async function joined(browser: Browser, link: string, user: string, name: string): Promise<Page> {
+  const page = await personAt(browser, link, user);
+  await page.getByLabel(/Your name/).fill(name);
+  await page.getByRole("button", { name: "Join" }).click();
+  await expect(page.getByText(/^Workspace: /)).toBeAttached();
+  return page;
+}
+
+async function newBase(page: Page, name: string): Promise<void> {
+  await open(page, "Knowledge");
+  await page.getByRole("button", { name: "New knowledge base" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("region", { name: `Documents in ${name}` })).toBeVisible();
+}
+
+/** Asks the scripted model, which searches knowledge for what follows `search:`. */
+async function ask(page: Page, text: string, answer: string): Promise<void> {
+  await open(page, "Chat");
+  const composer = page.getByRole("textbox", { name: "Message" });
+  await composer.fill(text);
+  await composer.press("Enter");
+  await expect(page.getByRole("log", { name: "Messages" }).getByText(answer).last()).toBeVisible({
+    timeout: 30_000,
+  });
+}
 
 /** axe on the page's main area, in a real browser, so colour contrast is checked too. */
 async function violations(page: Page): Promise<string[]> {
@@ -114,4 +160,210 @@ test("an owner invites a colleague, shares a knowledge base and removes them", a
   await expect(mia.getByRole("button", { name: "New knowledge base" })).toBeVisible();
   await expect(mia.getByText(/No knowledge bases yet/)).toBeVisible();
   await expect(mia.getByText("Handbook")).toBeHidden();
+});
+
+test("one person's workspaces share nothing, and another company cannot use their IDs", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const run = Date.now().toString(36);
+  const [acme, globex] = [`Acme ${run}`, `Globex ${run}`];
+  createCompany(acme, `ada${run}`);
+  createCompany(globex, `ada${run}`);
+  const rival = createCompany(`Rival ${run}`, `rex${run}`);
+  await page.goto("/");
+  await signIn(page, `ada${run}`);
+
+  const places = ["Personal", acme, globex];
+  for (const place of places) {
+    await enter(page, place);
+    await newBase(page, `Notes of ${place}`);
+    await ask(page, `search: hello ${place}`, "Your documents do not say.");
+  }
+  for (const place of places) {
+    await enter(page, place);
+    await expect(page.locator("aside").getByText(/search: hello/)).toHaveText([
+      `search: hello ${place}`,
+    ]);
+    await open(page, "Knowledge");
+    const bases = page.getByRole("list", { name: "Your knowledge bases" });
+    await expect(bases.getByText(/^Notes of/)).toHaveText([`Notes of ${place}`]);
+  }
+
+  // The same requests by another company's owner, with the real IDs: nothing is there.
+  const api = "http://127.0.0.1:8000";
+  const headersOf = async (who: Page) => {
+    const sent = who.waitForRequest((r) => r.url().includes("/v1/knowledge/bases"));
+    await open(who, "Knowledge");
+    return (await sent).headers();
+  };
+  await open(page, "Chat"); // Knowledge is open already, and would ask for nothing
+  const mine = await headersOf(page);
+  const own = {
+    Authorization: mine["authorization"] ?? "",
+    "X-Workspace-Id": mine["x-workspace-id"] ?? "",
+  };
+  const rex = await personAt(browser, "/", `rex${run}`);
+  const { authorization = "" } = await headersOf(rex);
+  const { bases } = (await (
+    await request.get(`${api}/v1/knowledge/bases`, { headers: own })
+  ).json()) as { bases: { kb_id: string }[] };
+  const { threads } = (await (
+    await request.get(`${api}/v1/me/threads`, { headers: own })
+  ).json()) as { threads: { thread_id: string }[] };
+  const paths = [
+    `/v1/knowledge/bases/${bases[0]?.kb_id ?? ""}/documents`,
+    `/v1/threads/${threads[0]?.thread_id ?? ""}/messages`,
+  ];
+  for (const path of paths) {
+    const as = async (headers: Record<string, string>) =>
+      (await request.get(api + path, { headers })).status();
+    expect(await as(own)).toBe(200);
+    expect(await as({ Authorization: authorization })).toBe(404);
+    expect(await as({ Authorization: authorization, "X-Workspace-Id": rival })).toBe(404);
+    expect(await as({ ...own, Authorization: authorization })).toBe(404);
+    // Nor for the same person from another workspace.
+    expect(await as({ Authorization: own.Authorization })).toBe(404);
+  }
+});
+
+test("roles decide who manages people, and a company keeps an owner", async ({ page, browser }) => {
+  const run = Date.now().toString(36);
+  const company = `Roles ${run}`;
+  createCompany(company, `olga${run}`);
+  await page.goto("/");
+  await signIn(page, `olga${run}`);
+  await enter(page, company);
+  await open(page, "People");
+  const adam = await joined(browser, await invite(page, "admin"), `adam${run}`, "Adam");
+  const max = await joined(browser, await invite(page), `max${run}`, "Max");
+
+  // An admin manages members, not owners, and names no owner. A member manages nobody.
+  await open(adam, "People");
+  await expect(adam.getByLabel("Role of Max").getByRole("option")).toHaveText(["Admin", "Member"]);
+  await expect(adam.getByLabel("Role of Olga")).toHaveCount(0);
+  await expect(adam.getByRole("button", { name: "Remove Olga" })).toHaveCount(0);
+  await open(max, "People");
+  await expect(max.getByText("Your role: Member")).toBeVisible();
+  await expect(max.getByRole("button", { name: "Create link" })).toHaveCount(0);
+
+  // The only owner stays until there is another.
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm leaving" }).click();
+  await expect(page.getByText(/needs at least one owner/)).toBeVisible();
+
+  // A cancelled link is dead, and so is one whose sender lost the role.
+  const cancelled = await invite(page);
+  await page.getByRole("button", { name: /^Cancel the Member link from Olga/ }).click();
+  await expect(page.getByRole("button", { name: /^Cancel the Member link/ })).toHaveCount(0);
+  const orphaned = await invite(adam);
+  await open(page, "Chat"); // The list on this page is from before they joined.
+  await open(page, "People");
+  await page.getByLabel("Role of Adam").selectOption("member");
+  await page.getByRole("button", { name: "Confirm making Adam a member" }).click();
+  await expect(page.getByLabel("Role of Adam")).toHaveValue("member");
+  for (const [i, link] of [cancelled, orphaned].entries()) {
+    const late = await personAt(browser, link, `late${String(i)}${run}`);
+    await late.getByLabel(/Your name/).fill("Late");
+    await late.getByRole("button", { name: "Join" }).click();
+    await expect(late.getByText(/no longer works/)).toBeVisible();
+  }
+
+  // Adam's page is still the admin's: the server refuses what the new role may not do.
+  await adam.getByRole("button", { name: "Create link" }).click();
+  await expect(adam.getByText("Your role in this company doesn't allow that.")).toBeVisible();
+
+  await page.getByLabel("Role of Max").selectOption("owner");
+  await page.getByRole("button", { name: "Confirm making Max an owner" }).click();
+  await expect(page.getByLabel("Role of Max")).toHaveValue("owner");
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm leaving" }).click();
+  await expect(workspaces(page)).toBeHidden();
+});
+
+test("a colleague asks about shared knowledge until sharing stops", async ({ page, browser }) => {
+  const run = Date.now().toString(36);
+  const company = `Shared ${run}`;
+  createCompany(company, `olga${run}`);
+  await page.goto("/");
+  await signIn(page, `olga${run}`);
+  await enter(page, company);
+  await open(page, "People");
+  const mia = await joined(browser, await invite(page), `mia${run}`, "Mia");
+
+  await newBase(mia, "Policies");
+  await mia.getByLabel("Upload files").setInputFiles({
+    name: "leave.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Leave policy\n\nEveryone gets 25 days of paid leave a year.\n"),
+  });
+  const row = mia.getByRole("listitem").filter({ hasText: "leave.txt" });
+  await expect(row.getByText("Ready")).toBeVisible({ timeout: 60_000 });
+
+  // Private: not even the owner's assistant finds it.
+  await ask(page, "search: paid leave", "Your documents do not say.");
+  await mia.getByRole("tab", { name: "Sharing" }).click();
+  const everyone = mia.getByRole("combobox", { name: `Everyone in ${company}` });
+  await everyone.selectOption("read");
+  await expect(mia.getByText(/owners and admins can also manage/)).toBeVisible();
+  await ask(page, "search: paid leave", "From your documents.");
+  const sources = page.getByRole("list", { name: "Sources" });
+  await expect(sources.getByRole("button").first()).toContainText("leave.txt");
+
+  // In her own workspace the same person finds nothing of it.
+  await enter(page, "Personal");
+  await ask(page, "search: paid leave", "Your documents do not say.");
+  await enter(page, company);
+
+  await everyone.selectOption("none");
+  await expect(mia.getByText(/owners and admins can also manage/)).toBeHidden();
+  await ask(page, "search: paid leave", "Your documents do not say.");
+
+  // Shared again, it stays with the company when Mia leaves.
+  await everyone.selectOption("read");
+  await expect(mia.getByText(/owners and admins can also manage/)).toBeVisible();
+  await open(mia, "People");
+  await mia.getByRole("button", { name: "Leave", exact: true }).click();
+  await mia.getByRole("button", { name: "Confirm leaving" }).click();
+  await expect(workspaces(mia)).toBeHidden();
+  await open(page, "Knowledge");
+  await expect(page.getByRole("button", { name: "Actions for Policies" })).toBeVisible();
+});
+
+test("an owner closes the company, and the operator brings it back", async ({ page, browser }) => {
+  const run = Date.now().toString(36);
+  const company = `Closing ${run}`;
+  const id = createCompany(company, `olga${run}`);
+  await page.goto("/");
+  await signIn(page, `olga${run}`);
+  await enter(page, company);
+  await newBase(page, "Plans");
+  await open(page, "People");
+  const mia = await joined(browser, await invite(page), `mia${run}`, "Mia");
+
+  const remove = page.getByRole("button", { name: "Delete this company" });
+  await page.getByLabel(/to confirm$/).fill(company.slice(0, -1));
+  await expect(remove).toBeDisabled();
+  await page.getByLabel(/to confirm$/).fill(company);
+  await remove.click();
+  await expect(workspaces(page)).toBeHidden();
+  await open(mia, "Knowledge");
+  await expect(mia.getByText(`You no longer have access to ${company}.`)).toBeVisible();
+
+  operator("resume", "--id", id);
+  const again = await personAt(browser, "/", `olga${run}`);
+  await enter(again, company);
+  await open(again, "Knowledge");
+  await expect(again.getByText("Plans")).toBeVisible();
+  await open(again, "People");
+  await expect(again.getByRole("button", { name: "Remove Mia" })).toBeVisible();
+
+  // Nothing of a company outlives a sign-out in the same browser.
+  await again.getByRole("button", { name: "Sign out" }).click();
+  await signIn(again, `next${run}`);
+  await open(again, "Knowledge");
+  await expect(again.getByText(/No knowledge bases yet/)).toBeVisible();
+  await expect(again.getByText("Plans")).toHaveCount(0);
+  await expect(workspaces(again)).toHaveCount(0);
 });
