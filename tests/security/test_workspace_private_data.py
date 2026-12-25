@@ -241,8 +241,8 @@ def test_logs_and_audit_events_name_only_the_verified_workspace(
     fake = enable_workspaces(monkeypatch, jwt_api.settings)
     token = make_token("alice", scopes="agent:invoke threads:read")  # none to delete with
     requests = (
-        ("POST", "/v1/agent/invoke", {"message": "hi"}, 200),
-        ("POST", "/v1/agent/stream", {"message": "hi"}, 200),
+        ("POST", "/v1/agent/invoke", {"message": _MARKER}, 200),
+        ("POST", "/v1/agent/stream", {"message": _MARKER}, 200),
         ("DELETE", f"/v1/threads/{uuid.uuid4()}", None, 403),
     )
 
@@ -256,6 +256,7 @@ def test_logs_and_audit_events_name_only_the_verified_workspace(
                     method, path, json=body, headers=_in(place, token)
                 )
                 assert response.status_code == (status or expected)
+        assert _MARKER not in f"{logs}{events}"
         return {(line["event"], line.get("workspace_id")) for line in logs} | {
             (f"audit table: {event['event']}", event["workspace_id"]) for event in events
         }

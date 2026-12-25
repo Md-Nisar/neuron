@@ -444,7 +444,7 @@ python -m neuron_agent.persistence.cli workspace create \
 - **The first company ends sharing by role between personal knowledge bases.** If any base is shared
   that way, the command lists the grants and creates nothing until you add `--confirm`.
 - **After the first company exists, do not roll back** to a version without workspaces: it would match
-  role grants across companies. `APP_IDENTITY_HASH_KEY` can no longer be rotated either.
+  role grants across companies. `APP_IDENTITY_HASH_KEY` cannot be rotated while a company exists.
 - The database refuses to remove, demote, move or delete a company's last owner
   (`neuron_workspace_last_owner`), also in SQL run by hand. It does not cover `TRUNCATE` or a company
   whose status is `deleting`.
