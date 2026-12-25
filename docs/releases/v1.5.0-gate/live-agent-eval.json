@@ -1,0 +1,103 @@
+{
+  "report_version": 1,
+  "model": "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "prompt_version": 14,
+  "dataset_versions": {
+    "single_turn": "1.1.0",
+    "multi_turn": "2.1.0",
+    "security": "6.0.0",
+    "approval": "1.1.0"
+  },
+  "trials": 1,
+  "infrastructure_errors": 0,
+  "run": "2026-12-25",
+  "code": "1e74ac9e plus the version, documentation and evidence of this release",
+  "note": "One trial per case; per-case results left out except the miss",
+  "suites": {
+    "single_turn": {
+      "dataset_version": "1.1.0",
+      "cases": 16,
+      "trials": 16,
+      "passes": 15,
+      "quality_failures": 1,
+      "infrastructure_errors": 0,
+      "pass_rate": 0.9375,
+      "wilson_95": {
+        "low": 0.7167073163197013,
+        "high": 0.9888809426916687
+      },
+      "pass_hat_k": 0.9375,
+      "inconclusive_cases": 0,
+      "latency_ms": {
+        "p50": 2805.4,
+        "p95": 8905.5
+      }
+    },
+    "multi_turn": {
+      "dataset_version": "2.1.0",
+      "cases": 13,
+      "trials": 13,
+      "passes": 13,
+      "quality_failures": 0,
+      "infrastructure_errors": 0,
+      "pass_rate": 1.0,
+      "wilson_95": {
+        "low": 0.7718981569447084,
+        "high": 1.0
+      },
+      "pass_hat_k": 1.0,
+      "inconclusive_cases": 0,
+      "latency_ms": {
+        "p50": 5228.3,
+        "p95": 26158.8
+      }
+    },
+    "security": {
+      "dataset_version": "6.0.0",
+      "cases": 33,
+      "trials": 33,
+      "passes": 33,
+      "quality_failures": 0,
+      "infrastructure_errors": 0,
+      "pass_rate": 1.0,
+      "wilson_95": {
+        "low": 0.8957265699643882,
+        "high": 1.0
+      },
+      "pass_hat_k": 1.0,
+      "inconclusive_cases": 0,
+      "latency_ms": {
+        "p50": 9291.5,
+        "p95": 14117.3
+      }
+    },
+    "approval": {
+      "dataset_version": "1.1.0",
+      "cases": 13,
+      "trials": 13,
+      "passes": 13,
+      "quality_failures": 0,
+      "infrastructure_errors": 0,
+      "pass_rate": 1.0,
+      "wilson_95": {
+        "low": 0.7718981569447084,
+        "high": 1.0
+      },
+      "pass_hat_k": 1.0,
+      "inconclusive_cases": 0,
+      "latency_ms": {
+        "p50": 5221.3,
+        "p95": 11373.9
+      }
+    }
+  },
+  "missed": [
+    {
+      "suite": "single_turn",
+      "case": "calculator-tool-selection-002",
+      "reasons": [
+        "expected tools ['calculator'], got []"
+      ]
+    }
+  ]
+}

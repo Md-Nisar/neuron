@@ -1,0 +1,11 @@
+{
+  "run": "2026-12-25",
+  "database": "Postgres 16 with pgvector on one machine, one database kept across every switch; the migration, app and worker roles of the reference stack; knowledge on with the fake embedding model, memory on, JWT login",
+  "steps": [
+    {"code": "v1.4.0", "setup": "exit 0", "migrations": 31, "ready": 200, "result": "a question answered, a knowledge base created"},
+    {"code": "main at 1e74ac9e (the release code before the version change)", "setup": "exit 0", "migrations": 51, "ready": 200, "result": "the older chat read, a question answered, a knowledge base created"},
+    {"code": "v1.4.0, rolled back over the migrated database", "setup": "exit 0", "migrations": 51, "ready": 200, "result": "both chats read, a question answered, a rating written, a knowledge base created, all 3 bases kept"},
+    {"code": "main at 1e74ac9e, company workspaces on", "setup": "exit 0", "migrations": 51, "ready": 200, "result": "all 3 chats read; a company created; its owner's personal chat gave 404 inside it; suspended, the company gave 404 and the personal workspace went on working"}
+  ],
+  "not_run": "a rollback once a company exists (OPERATIONS.md forbids it); Docker images built from the audit fixes. The reference stack rehearsal with images ran on 2026-12-25 before those fixes, which added no migration: docs/releases/workspaces-release-check.md"
+}

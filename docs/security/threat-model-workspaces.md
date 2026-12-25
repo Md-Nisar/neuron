@@ -1,6 +1,6 @@
 # Threat model: workspaces
 
-Status: **built, off by default** (`APP_WORKSPACES_ENABLED`), rechecked 2026-12-25 for WS-04.05. For
+Status: **released in v1.5.0, off by default** (`APP_WORKSPACES_ENABLED`), rechecked 2026-12-25 for WS-04.05. For
 [ADR 0023](../decisions/0023-workspaces.md); extends [`threat-model.md`](threat-model.md). Each control names the
 tests that cover it, except T20, which is an operator's rule.
 

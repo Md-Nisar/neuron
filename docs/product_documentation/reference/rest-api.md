@@ -508,7 +508,7 @@ Every request here, and in sections 7 and 8, covers **only the workspace it runs
 
 ## 9. Company Workspaces
 
-Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
+Off by default: set `APP_WORKSPACES_ENABLED` (ADR 0023). The routes need `X-Workspace-Id`, and the caller's role in that company as well as the scope must allow the action.
 
 ### 9.1 List Members
 `GET /v1/workspace/members`  
