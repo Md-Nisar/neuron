@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 import structlog.testing
+from tests.conftest import ACME, GLOBEX, jwt_settings, workspace_person
 
-from conftest import ACME, GLOBEX, jwt_settings, workspace_person
 from neuron_agent.errors.base import (
     PersistenceError,
     QuotaExceededError,
