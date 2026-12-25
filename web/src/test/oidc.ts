@@ -96,6 +96,7 @@ export class FakeProvider {
         aud: CONFIG.clientId,
         nonce: this.nonce,
         exp: Math.floor(Date.now() / 1000) + 300,
+        sub: "alice-id",
         preferred_username: "alice",
         ...this.idClaims,
       }),
