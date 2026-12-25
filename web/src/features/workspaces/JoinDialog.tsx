@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -36,23 +36,26 @@ export function JoinDialog({
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+
+  function refuseName(): void {
+    setError(BAD_NAME);
+    field.current?.focus();
+  }
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (busy) return;
     if (name.trim() === "") {
-      setError(BAD_NAME);
+      refuseName();
       return;
     }
     setBusy(true);
     try {
       onJoined(await join(deps, token, name.trim()));
     } catch (failure) {
-      setError(
-        failure instanceof ApiError && failure.kind === "invalid_request"
-          ? BAD_NAME
-          : workspaceErrorText(failure),
-      );
+      if (failure instanceof ApiError && failure.kind === "invalid_request") refuseName();
+      else setError(workspaceErrorText(failure));
       setBusy(false);
     }
   }
@@ -79,13 +82,16 @@ export function JoinDialog({
             </label>
             <Input
               id="join-name"
+              ref={field}
               autoFocus
+              required
               autoComplete="name"
               value={name}
-              aria-invalid={error !== null}
-              aria-describedby={error === null ? undefined : "join-error"}
+              aria-invalid={error === BAD_NAME}
+              aria-describedby={error === BAD_NAME ? "join-error" : undefined}
               onChange={(event) => {
                 setName(event.target.value);
+                if (error === BAD_NAME) setError(null);
               }}
             />
           </div>

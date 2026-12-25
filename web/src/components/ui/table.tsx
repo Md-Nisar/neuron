@@ -21,6 +21,11 @@ export function TableHead({ className, ...props }: ComponentProps<"th">) {
   );
 }
 
+/** The cell that names its row. */
+export function TableRowHead({ className, ...props }: ComponentProps<"th">) {
+  return <th scope="row" className={cn("px-3 py-2.5 font-normal sm:px-4", className)} {...props} />;
+}
+
 export function TableCell({ className, ...props }: ComponentProps<"td">) {
   return <td className={cn("px-3 py-2.5 sm:px-4", className)} {...props} />;
 }

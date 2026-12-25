@@ -136,3 +136,15 @@ it.each(["People", "Invitations", "Usage"])("offers to load %s again", async (na
   const heading = name === "Invitations" ? "Invite people" : name;
   expect(screen.getByRole("heading", { name: heading })).toHaveFocus();
 });
+
+it("loads a tab when it is chosen, not when arrow keys pass it", async () => {
+  const { fetch } = show("admin", () => jsonResponse(200, { members: [], invitations: [] }));
+  const asked = () => fetch.mock.calls.map(([url]) => (url as URL).pathname);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "People" }));
+  await user.keyboard("{ArrowRight}{ArrowRight}");
+  expect(screen.getByRole("tab", { name: "Usage" })).toHaveFocus();
+  expect(asked()).not.toContain("/v1/workspace/usage");
+  await user.keyboard("{Enter}");
+  expect(asked()).toContain("/v1/workspace/usage");
+});

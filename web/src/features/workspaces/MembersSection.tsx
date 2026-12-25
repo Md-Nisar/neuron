@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableCell, TableHead } from "@/components/ui/table";
+import { Table, TableCell, TableHead, TableRowHead } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
@@ -40,6 +40,11 @@ const RANK: Record<WorkspaceRole, number> = { owner: 0, admin: 1, member: 2 };
 const byRoleThenName = (one: Member, other: Member) =>
   RANK[one.role] - RANK[other.role] ||
   shownName(one).localeCompare(shownName(other), undefined, { numeric: true });
+
+function confirmLabel(name: string, role: WorkspaceRole | null): string {
+  if (role === null) return `Confirm removing ${name}`;
+  return `Confirm making ${name} ${role === "member" ? "a" : "an"} ${role}`;
+}
 
 /** One person; `shared` when someone else has the same name, so that they can be told apart. */
 function PersonRow({
@@ -88,11 +93,7 @@ function PersonRow({
               autoFocus
               variant={role === "admin" ? "default" : "destructive"}
               size="xs"
-              aria-label={
-                role === null
-                  ? `Confirm removing ${name}`
-                  : `Confirm making ${name} ${role === "member" ? "a" : "an"} ${role}`
-              }
+              aria-label={confirmLabel(name, role)}
               onClick={() => {
                 onConfirm(role);
               }}
@@ -109,7 +110,7 @@ function PersonRow({
   }
   return (
     <tr>
-      <TableCell className="w-full [overflow-wrap:anywhere]">{nameAndDate}</TableCell>
+      <TableRowHead className="w-full [overflow-wrap:anywhere]">{nameAndDate}</TableRowHead>
       <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
         {joined}
       </TableCell>
@@ -214,21 +215,28 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
           </div>
         )}
         {members !== null && members.length > PAGE_ROWS && (
-          <Input
-            type="search"
-            aria-label="Search people"
-            placeholder="Search by name"
-            className="mb-3"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(0);
-            }}
-          />
+          <search className="mb-3 block">
+            <Input
+              type="search"
+              aria-label="Search people"
+              placeholder="Search by name"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(0);
+              }}
+            />
+          </search>
         )}
-        {members !== null && members.length > 0 && found.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nobody here has that name.</p>
-        )}
+        <p role="status" className="text-sm text-muted-foreground empty:hidden">
+          {members !== null &&
+            members.length > 0 &&
+            found.length === 0 &&
+            "Nobody here has that name."}
+        </p>
         {shown.length > 0 && (
           <Table aria-label="People in this company">
             <thead className="border-b bg-muted/40">

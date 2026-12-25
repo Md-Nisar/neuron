@@ -58,6 +58,9 @@ export function DeleteSection({
             id="delete-confirm"
             type="text"
             autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={typed}
             onChange={(event) => {
               setTyped(event.target.value);

@@ -28,16 +28,19 @@ export function InvitationsSection({
   const { shown, pager } = usePages(open ?? [], "Pages of links");
   const [role, setRole] = useState<InvitedRole>("member");
   const [link, setLink] = useState<{ id: string; url: string } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
+  const linkField = useRef<HTMLInputElement>(null);
   const [making, setMaking] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   async function copy(text: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
+      setCopied("yes");
     } catch {
-      // Clipboard blocked: the link can still be selected by hand.
+      // Clipboard blocked: leave the link selected, to be copied by hand.
+      setCopied("failed");
+      linkField.current?.focus();
     }
   }
 
@@ -81,7 +84,7 @@ export function InvitationsSection({
             void change(async () => {
               try {
                 const made = await invite(deps, role);
-                setCopied(false);
+                setCopied("no");
                 setLink({ id: made.id, url: joinLink(window.location.origin, made.token) });
               } finally {
                 setMaking(false);
@@ -107,10 +110,15 @@ export function InvitationsSection({
           </Button>
         </form>
         {link !== null && (
-          <div role="status" className="space-y-2 rounded-lg border bg-muted/30 p-3">
-            <p className="text-sm">Copy it now: it is not shown again.</p>
+          <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+            <p role="status" className="text-sm">
+              {copied === "yes" && "Copied. "}
+              {copied === "failed" && "It could not be copied. Copy the selected text yourself. "}
+              {copied !== "failed" && "Copy it now: it is not shown again."}
+            </p>
             <div className="flex gap-2">
               <Input
+                ref={linkField}
                 readOnly
                 aria-label="Invitation link"
                 value={link.url}
@@ -119,8 +127,8 @@ export function InvitationsSection({
                 }}
               />
               <Button type="button" variant="outline" onClick={() => void copy(link.url)}>
-                {copied ? <Check /> : <Copy />}
-                {copied ? "Copied" : "Copy"}
+                {copied === "yes" ? <Check /> : <Copy />}
+                {copied === "yes" ? "Copied" : "Copy"}
               </Button>
             </div>
           </div>

@@ -573,7 +573,7 @@ function WorkspaceView({
           >
             {initial === "" ? "?" : initial}
           </span>
-          <p className="min-w-0 flex-1 truncate text-sm" title={auth.displayName ?? undefined}>
+          <p className="line-clamp-2 min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
             Signed in{auth.displayName === null ? "" : ` as ${auth.displayName}`}.
           </p>
           <Tooltip>

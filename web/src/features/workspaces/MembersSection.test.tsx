@@ -83,6 +83,7 @@ describe("a company's people", () => {
     const zoe = { ...person(1, "Zoe", "admin"), member_id: "zoe" };
     const { view, user } = setup("owner", [...many.slice(1), zoe]);
     await screen.findByText("Person 7");
+    expect(screen.getAllByRole("rowheader")).toHaveLength(10);
     expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Name",
       "Joined",
