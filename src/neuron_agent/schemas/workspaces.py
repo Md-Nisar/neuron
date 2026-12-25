@@ -36,6 +36,35 @@ class WorkspaceMemberUpdate(BaseModel):
 
 
 InvitedRole = Literal["admin", "member"]
+
+
+class WorkspaceInvitationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: InvitedRole = "member"
+
+
+class WorkspaceInvitationCreated(BaseModel):
+    """`token` is shown this once: whoever has it and can sign in may join."""
+
+    invitation_id: uuid.UUID
+    token: str = Field(repr=False)
+    role: InvitedRole
+    expires_at: datetime
+
+
+class WorkspaceInvitation(BaseModel):
+    invitation_id: uuid.UUID
+    role: InvitedRole
+    invited_by: str
+    created_at: datetime
+    expires_at: datetime
+
+
+class WorkspaceInvitationsResponse(BaseModel):
+    invitations: list[WorkspaceInvitation]
+
+
 # Hangul fillers and the blank Braille pattern: letters and symbols that show nothing.
 _BLANK = "\u115f\u1160\u3164\uffa0\u2800"
 

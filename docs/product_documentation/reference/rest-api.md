@@ -523,3 +523,12 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 - **Response:** `204 No Content`. Access ends at the person's next request, and at the next tool call of a run in progress.  
 - **What they leave:** knowledge bases they shared pass to the owner who removed them, or else to the longest-serving owner, and count toward that owner's limit of bases. Uploads to other people's bases stay. Private chats, memories and unshared bases stay out of everyone's reach and are deleted by `make prune-threads` after 30 days; a chat that was idle too long goes sooner, as for everyone.  
 - **Errors:** as in 9.2. Emits `workspace_member_removed`, and `knowledge_base_handed_over` for each base.
+
+### 9.4 Invitation Links
+`POST /v1/workspace/invitations` · `GET /v1/workspace/invitations` · `DELETE /v1/workspace/invitations/{invitation_id}`  
+- **Scope Required:** `workspaces:manage`; `workspaces:read` to list.  
+- **Access Required:** Company `owner` or `admin`.  
+- **Request Body (`POST`):** `{"role": "member"}` or `"admin"`, never `owner`.  
+- **Response:** `POST` returns `201` with `invitation_id`, `token`, `role` and `expires_at`. The token is shown this once; Neuron stores only its hash and sends no email. `GET` lists the links that can still be used, without tokens. `DELETE` returns `204`.  
+- **When a link ends:** when used, revoked, after 24 hours, or when its sender leaves, is removed or gets a lower role.  
+- **Errors:** as in 9.1, and `404 workspace_invitation_not_found`. Emits `workspace_invitation_created` and `workspace_invitation_revoked`.
