@@ -359,10 +359,11 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
         "role": "support",
         "access": "read"
       }
-    ]
+    ],
+    "workspace": null
   }
   ```
-  Grants are sorted alphabetically by role. The base owner's own implicit access is not listed.
+  Grants are sorted alphabetically by role. The base owner's own implicit access is not listed. `workspace` is what everyone in the base's company may do: `"read"`, `"write"`, or `null` when it is not shared with everyone (ADR 0023).
 
 ### 8.6 Replace Knowledge Grants
 `PUT /v1/knowledge/bases/{kb_id}/grants`  
@@ -386,6 +387,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
   - Replaces all role grants on the base atomically. Any role omitted loses access immediately on the next request.
   - Maximum 50 grants. Each role name must appear once, 1–200 characters without control characters or outer whitespace.
   - `access`: `"read"`, `"write"`, or `"admin"`.
+  - `workspace` (optional): `"read"` or `"write"` shares the base with everyone in its company, whose owners and admins may then also administer it; `null` stops that; left out, nothing changes. A personal base answers `400 workspace_required`. Emits `knowledge_workspace_access_changed`.
 - **Response (`200 OK`, `KnowledgeGrants`):** Updated grants list.  
 - **Errors:** `403 knowledge_access_denied` for non-admin members; `404 knowledge_base_not_found` for non-visible bases. Emits `knowledge_grant_changed` audit event.
 

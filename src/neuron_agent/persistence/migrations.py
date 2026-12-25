@@ -982,6 +982,19 @@ CREATE INDEX neuron_workspace_invitations_company_idx
     ON neuron_workspace_invitations (workspace_id)
 """,
     ),
+    Migration(
+        version=46,
+        name="bases_workspace_access",
+        # What everyone in a base's own company may do with it (ADR 0023 decision 8; WS-03.04);
+        # NULL is not shared with everyone. Not a new kind of grant, whose allowed values an
+        # older version still relies on. A personal base cannot have it.
+        sql="""
+ALTER TABLE knowledge.bases ADD COLUMN IF NOT EXISTS workspace_access text
+    CHECK (workspace_access IS NULL
+        OR (workspace_access IN ('read', 'write') AND workspace_id IS NOT NULL))
+""",
+        feature="knowledge",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"

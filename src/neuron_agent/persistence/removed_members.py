@@ -29,7 +29,10 @@ KEPT_DAYS = 30
 _TABLES = (
     "SELECT to_regclass('neuron_workspace_members') IS NOT NULL AS members,"
     " to_regclass('store') IS NOT NULL AS memories,"
-    " to_regclass('knowledge.bases') IS NOT NULL AS bases"
+    # Older tables, whose migrations wait while knowledge is off, hold no company's base
+    # (an unreleased build's do, and wait until knowledge is on again).
+    " EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('knowledge.bases')"
+    " AND attname = 'workspace_access' AND NOT attisdropped) AS bases"
 )
 _DUE = (
     "SELECT workspace_id, member_key FROM neuron_workspace_members"
@@ -45,7 +48,8 @@ _ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
 # The worker's reconcile job queues the purge of every tombstoned base that has none.
 _BASES = (
     "UPDATE knowledge.bases b SET deleted_at = now()"
-    " WHERE b.workspace_id = %s AND b.owner_key = %s AND b.deleted_at IS NULL AND NOT EXISTS"
+    " WHERE b.workspace_id = %s AND b.owner_key = %s AND b.deleted_at IS NULL"
+    " AND b.workspace_access IS NULL AND NOT EXISTS"
     " (SELECT 1 FROM knowledge.grants g WHERE g.kb_id = b.kb_id AND g.subject_type = 'role')"
     " RETURNING b.kb_id"
 )

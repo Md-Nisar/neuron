@@ -195,5 +195,6 @@ Neuron enforces multi-tenant knowledge sharing through dynamic SQL authorization
      OR (g.subject_type = 'role' AND g.subject = ANY(%(roles)s::text[]))
    )
    ```
+   In a company workspace the query also finds the bases shared with everyone there (`bases.workspace_access`, ADR 0023 decision 8), through the caller's own membership row.
 2. **Immediate Revocation:** Because `AllowedKbs` is evaluated dynamically inside the statement transaction and is never cached, revoking a role grant in `knowledge.grants` takes effect immediately on the very next HTTP request.
 3. **Strict Owner Invariants:** Role grants (`read`, `write`, `admin`) can never authorize deleting the knowledge base, exporting user data, or triggering bulk account erasure. Those operations strictly require `subject_type = 'owner'`.
