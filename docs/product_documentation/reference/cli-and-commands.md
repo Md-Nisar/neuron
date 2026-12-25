@@ -92,8 +92,11 @@ uv run python -m neuron_agent.persistence.cli [COMMAND] [OPTIONS]
 
 | Command | Action / Options | Role Required | Description |
 | :--- | :--- | :--- | :--- |
-| `setup` | `[--rotate-identity-key]` | `APP_POSTGRES_MIGRATION_DSN` | Applies all pending migrations up to version 29, builds profile HNSW indexes, drops retired indexes, and configures database roles. `--rotate-identity-key` updates the stored identity check value. |
-| `prune` | `[--older-than-days N]` | `APP_POSTGRES_DSN` | Deletes inactive conversation threads older than `N` days (defaults to `APP_THREAD_RETENTION_DAYS`). |
+| `setup` | `[--rotate-identity-key]` | `APP_POSTGRES_MIGRATION_DSN` | Applies all pending migrations (51 as of WS-E04), builds profile HNSW indexes, drops retired indexes, and configures database roles. `--rotate-identity-key` updates the stored identity check value. |
+| `prune` | `[--older-than-days N]` | `APP_POSTGRES_DSN` | Deletes inactive conversation threads older than `N` days (defaults to `APP_THREAD_RETENTION_DAYS`), the private data of people who left a company over 30 days ago, and companies whose deletion was asked for 30 days ago. |
+| `workspace` | `create --name N --owner-subject SUB --owner-name N [--confirm]` | `APP_POSTGRES_MIGRATION_DSN` | Creates a company and its first owner. `--confirm` accepts that personal bases stop being shared by role. Needs `APP_WORKSPACES_ENABLED`, as do the rows below (`OPERATIONS.md`, "Creating a company workspace"). |
+| `workspace` | `suspend --id ID`, `resume --id ID` | `APP_POSTGRES_MIGRATION_DSN` | Closes a company at once, or opens it again; `resume` also undoes a deletion within its 30 days. |
+| `workspace` | `set-owner --id ID --member-id ID` | `APP_POSTGRES_MIGRATION_DSN` | Makes a member an owner when the company's only one is gone. |
 | `reindex` | `start` | `APP_POSTGRES_MIGRATION_DSN` | Initiates background re-indexing to the target model specified in `APP_KNOWLEDGE_REINDEX_EMBEDDING_*`. Builds HNSW index concurrently and queues `reindex_kb` jobs. |
 | `reindex` | `status` | `APP_POSTGRES_MIGRATION_DSN` | Reports progress of the currently building profile: covered chunks, total chunks, bases, and in-flight queue jobs. |
 | `reindex` | `cancel` | `APP_POSTGRES_MIGRATION_DSN` | Aborts an active re-index, marking the building profile as `retired`. Active search remains unaffected. |
@@ -128,7 +131,7 @@ Neuron uses a top-level `Makefile` to standardize development, quality gates, an
 | `make api` | Runs Uvicorn API server | Starts `neuron-api` on `127.0.0.1:8000`. |
 | `make up` | `docker compose up --build -d` | Starts the full local Docker Compose stack (API, Keycloak, Postgres, Worker, Web). |
 | `make down` | `docker compose down` | Stops the local Docker Compose stack. |
-| `make db-setup` | `persistence.cli setup` | Runs database migrations up to version 29. |
+| `make db-setup` | `persistence.cli setup` | Runs all pending database migrations. |
 | `make prune-threads`| `persistence.cli prune` | Prunes expired threads past retention threshold, and what people who left a company over 30 days ago left behind. |
 
 ---

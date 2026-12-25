@@ -184,6 +184,9 @@ curl -s "http://127.0.0.1:8000/v1/me/export?limit=10&offset=0&message_limit=50&m
 ---
 
 ### 5.3 Bulk Erasure of User Data (GDPR Right to Be Forgotten)
+> [!IMPORTANT]
+> With company workspaces (ADR 0023), an export or erase covers only the workspace of the request: the company in `X-Workspace-Id`, or the personal workspace without it. Repeat it in each.
+
 Permanently and irreversibly erase all threads, checkpoints, titles, ratings, and memory notes belonging to the caller:
 
 ```bash
