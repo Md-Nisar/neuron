@@ -10,6 +10,7 @@ import { SELECT } from "@/features/knowledge/BaseDialogs";
 import { formatDateTime } from "@/features/knowledge/format";
 
 import { invite, joinLink, listInvitations, revokeInvitation, type InvitedRole } from "./api";
+import { LoadError } from "./LoadError";
 import { ROLE_TEXT } from "./messages";
 import { useServerList } from "./useServerList";
 
@@ -55,7 +56,16 @@ export function InvitationsSection({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error !== null && (
+        {open === null && error !== null && (
+          <LoadError
+            text={error}
+            onRetry={() => {
+              heading.current?.focus(); // the button is about to go
+              void change();
+            }}
+          />
+        )}
+        {open !== null && error !== null && (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
@@ -112,6 +122,7 @@ export function InvitationsSection({
             </div>
           </div>
         )}
+        {open?.length === 0 && <p className="text-sm text-muted-foreground">No open links.</p>}
         <ul aria-label="Links not used yet" className="divide-y rounded-lg border empty:hidden">
           {open?.map((one) => {
             const what = `${ROLE_TEXT[one.role].label} link from ${displaySafe(one.invited_by)}`;

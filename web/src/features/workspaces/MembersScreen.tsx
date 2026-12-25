@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 
@@ -12,12 +13,13 @@ import { MembersSection } from "./MembersSection";
 import { ROLE_TEXT } from "./messages";
 import { UsageSection } from "./UsageSection";
 
-/** A company's page: its people and usage, for owners and admins, and the way out for everyone. */
+/** A company's page: tabs for its owners and admins, and the way out for everyone. */
 export function MembersScreen({
   deps,
   workspace,
   onLeft,
 }: Readonly<{ deps: DataDeps; workspace: Workspace; onLeft: () => void }>) {
+  const [tab, setTab] = useState("people");
   const [peopleVersion, setPeopleVersion] = useState(0);
   return (
     <section
@@ -31,23 +33,40 @@ export function MembersScreen({
           read your private chats, memories or unshared knowledge bases.
         </p>
       </div>
-      {workspace.role !== "member" && (
-        <>
-          <MembersSection
-            deps={deps}
-            role={workspace.role}
-            onChanged={() => {
-              setPeopleVersion((version) => version + 1);
-            }}
-          />
-          <InvitationsSection deps={deps} version={peopleVersion} />
-          <UsageSection deps={deps} />
-        </>
-      )}
-      {workspace.role === "owner" && <CompanyExportSection deps={deps} />}
-      <LeaveSection deps={deps} onLeft={onLeft} />
-      {workspace.role === "owner" && (
-        <DeleteSection deps={deps} workspace={workspace} onDeleted={onLeft} />
+      {workspace.role === "member" ? (
+        <LeaveSection deps={deps} onLeft={onLeft} />
+      ) : (
+        <Tabs
+          value={tab}
+          onValueChange={(next) => {
+            setTab(next);
+            setPeopleVersion((version) => version + 1);
+          }}
+        >
+          <TabsList aria-label="Company sections">
+            <TabsTrigger value="people">People</TabsTrigger>
+            <TabsTrigger value="invitations">Invitations</TabsTrigger>
+            <TabsTrigger value="usage">Usage</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
+          </TabsList>
+          <TabsContent value="people">
+            <MembersSection deps={deps} role={workspace.role} />
+          </TabsContent>
+          {/* Kept while another tab shows: a new link cannot be shown again. */}
+          <TabsContent value="invitations" forceMount hidden={tab !== "invitations"}>
+            <InvitationsSection deps={deps} version={peopleVersion} />
+          </TabsContent>
+          <TabsContent value="usage">
+            <UsageSection deps={deps} />
+          </TabsContent>
+          <TabsContent value="settings" className="space-y-6">
+            {workspace.role === "owner" && <CompanyExportSection deps={deps} />}
+            <LeaveSection deps={deps} onLeft={onLeft} />
+            {workspace.role === "owner" && (
+              <DeleteSection deps={deps} workspace={workspace} onDeleted={onLeft} />
+            )}
+          </TabsContent>
+        </Tabs>
       )}
     </section>
   );

@@ -222,7 +222,7 @@ describe("switching workspace", () => {
       workspaces: [{ workspace_id: ACME, name: "Acme", role: "admin" }],
     });
     renew();
-    await user.click(await screen.findByRole("button", { name: "People" }));
+    await user.click(await screen.findByRole("button", { name: "Company" }));
     expect(await screen.findByText(/Your role: Admin/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Chat" }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("half a thought");
@@ -346,9 +346,9 @@ describe("switching workspace", () => {
   it("shows a company's page only there; a plain member sees no list but may leave", async () => {
     const { view, seen, state, user } = setup();
     await switcher();
-    expect(screen.queryByRole("button", { name: "People" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Company" })).toBeNull();
     await user.selectOptions(await switcher(), ACME);
-    await user.click(await screen.findByRole("button", { name: "People" }));
+    await user.click(await screen.findByRole("button", { name: "Company" }));
     expect(screen.getByText(/Your role: Member/)).toBeInTheDocument();
     expect(await accessibilityViolations(view.container)).toEqual([]);
 
@@ -366,7 +366,8 @@ describe("switching workspace", () => {
     const { state, user } = setup([{ workspace_id: ACME, name: "Acme", role: "owner" }]);
     state.lastOwner = true;
     await user.selectOptions(await switcher(), ACME);
-    await user.click(await screen.findByRole("button", { name: "People" }));
+    await user.click(await screen.findByRole("button", { name: "Company" }));
+    await user.click(screen.getByRole("tab", { name: "Settings" }));
     await user.click(screen.getByRole("button", { name: "Leave" }));
     await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
     expect(await screen.findByText(/A company needs at least one owner/)).toBeInTheDocument();
@@ -378,7 +379,8 @@ describe("switching workspace", () => {
     const name = "Acme\u202E Ltd";
     const { view, state, user } = setup([{ workspace_id: ACME, name, role: "owner" }]);
     await user.selectOptions(await switcher(), ACME);
-    await user.click(await screen.findByRole("button", { name: "People" }));
+    await user.click(await screen.findByRole("button", { name: "Company" }));
+    await user.click(screen.getByRole("tab", { name: "Settings" }));
     expect(await accessibilityViolations(view.container)).toEqual([]);
     const button = screen.getByRole("button", { name: "Delete this company" });
     const box = screen.getByRole("textbox", { name: /to confirm/ });
@@ -404,7 +406,8 @@ describe("switching workspace", () => {
   it("offers deletion to owners only", async () => {
     const { user } = setup([{ workspace_id: ACME, name: "Acme", role: "admin" }]);
     await user.selectOptions(await switcher(), ACME);
-    await user.click(await screen.findByRole("button", { name: "People" }));
+    await user.click(await screen.findByRole("button", { name: "Company" }));
+    await user.click(screen.getByRole("tab", { name: "Settings" }));
     expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete this company" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Download company data" })).toBeNull();
@@ -488,7 +491,7 @@ describe("switching workspace", () => {
       { workspace_id: other, name: "Bolt", role: "member" },
     ]);
     await user.selectOptions(await switcher(), ACME);
-    await user.click(await screen.findByRole("button", { name: "People" }));
+    await user.click(await screen.findByRole("button", { name: "Company" }));
     const answer = deferred();
     state.leave = answer.promise;
     await user.click(screen.getByRole("button", { name: "Leave" }));

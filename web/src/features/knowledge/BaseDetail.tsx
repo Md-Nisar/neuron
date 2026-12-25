@@ -1,9 +1,9 @@
 import { ArrowLeft, Library } from "lucide-react";
-import { Tabs } from "radix-ui";
 import { useEffect, useRef } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 
@@ -13,9 +13,6 @@ import { formatDate, formatDateTime } from "./format";
 import { GrantsPanel } from "./GrantsPanel";
 import { ACCESS_TEXT, languageLabel, PROCESSING_TEXT } from "./messages";
 import type { KnowledgeBase } from "./parse";
-
-const TAB =
-  "-mb-px border-b-2 border-transparent px-1 pb-2.5 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:border-foreground data-[state=active]:text-foreground";
 
 /** One knowledge base's page: what it is, its documents and, for its admins, who it is shared with. */
 export function BaseDetail({
@@ -81,26 +78,20 @@ export function BaseDetail({
         <BaseMenu base={base} actions={{ ...actions, onOpen: () => heading.current?.focus() }} />
       </header>
 
-      <Tabs.Root defaultValue="documents" className="space-y-5">
-        <Tabs.List aria-label={`${name} sections`} className="flex gap-5 border-b">
-          <Tabs.Trigger value="documents" className={TAB}>
-            Documents
-          </Tabs.Trigger>
-          {admin && (
-            <Tabs.Trigger value="sharing" className={TAB}>
-              Sharing
-            </Tabs.Trigger>
-          )}
-        </Tabs.List>
-        <Tabs.Content value="documents" className="outline-none">
+      <Tabs defaultValue="documents">
+        <TabsList aria-label={`${name} sections`}>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          {admin && <TabsTrigger value="sharing">Sharing</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="documents">
           <DocumentsPanel deps={deps} base={base} onTotal={onDocumentCount} />
-        </Tabs.Content>
+        </TabsContent>
         {admin && (
-          <Tabs.Content value="sharing" className="outline-none">
+          <TabsContent value="sharing">
             <GrantsPanel deps={deps} base={base} />
-          </Tabs.Content>
+          </TabsContent>
         )}
-      </Tabs.Root>
+      </Tabs>
     </section>
   );
 }

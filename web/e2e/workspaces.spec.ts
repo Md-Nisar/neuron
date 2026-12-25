@@ -45,8 +45,12 @@ const workspaces = (page: Page) => page.getByRole("combobox", { name: "Workspace
 
 const enter = (page: Page, company: string) => workspaces(page).selectOption({ label: company });
 
-/** A new invitation link, made on the People page. */
+/** One part of the company's page. */
+const tab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
+
+/** A new invitation link, made on the company's page. */
 async function invite(page: Page, role: "member" | "admin" = "member"): Promise<string> {
+  await tab(page, "Invitations");
   const field = page.getByRole("textbox", { name: "Invitation link" });
   const before = (await field.isVisible()) ? await field.inputValue() : "";
   await page.getByLabel("Joins as").selectOption(role);
@@ -126,7 +130,8 @@ test("an owner invites a colleague, shares a knowledge base and removes them", a
   await expect(page.getByText(/owners and admins can also manage/)).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
-  await open(page, "People");
+  await open(page, "Company");
+  await tab(page, "Invitations");
   await page.getByRole("button", { name: "Create link" }).click();
   const link = await page.getByRole("textbox", { name: "Invitation link" }).inputValue();
   expect(await violations(page)).toEqual([]);
@@ -147,7 +152,7 @@ test("an owner invites a colleague, shares a knowledge base and removes them", a
 
   // Out at once, back in the personal workspace, with nothing of the company left on screen.
   await open(page, "Chat");
-  await open(page, "People");
+  await open(page, "Company");
   await page.getByRole("button", { name: "Remove Mia" }).click();
   await page.getByRole("button", { name: "Confirm removing Mia" }).click();
   await expect(page.getByRole("button", { name: "Remove Mia" })).toBeHidden();
@@ -235,20 +240,21 @@ test("roles decide who manages people, and a company keeps an owner", async ({ p
   await page.goto("/");
   await signIn(page, `olga${run}`);
   await enter(page, company);
-  await open(page, "People");
+  await open(page, "Company");
   const adam = await joined(browser, await invite(page, "admin"), `adam${run}`, "Adam");
   const max = await joined(browser, await invite(page), `max${run}`, "Max");
 
   // An admin manages members, not owners, and names no owner. A member manages nobody.
-  await open(adam, "People");
+  await open(adam, "Company");
   await expect(adam.getByLabel("Role of Max").getByRole("option")).toHaveText(["Admin", "Member"]);
   await expect(adam.getByLabel("Role of Olga")).toHaveCount(0);
   await expect(adam.getByRole("button", { name: "Remove Olga" })).toHaveCount(0);
-  await open(max, "People");
+  await open(max, "Company");
   await expect(max.getByText("Your role: Member")).toBeVisible();
   await expect(max.getByRole("button", { name: "Create link" })).toHaveCount(0);
 
   // The only owner stays until there is another.
+  await tab(page, "Settings");
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "Confirm leaving" }).click();
   await expect(page.getByText(/needs at least one owner/)).toBeVisible();
@@ -258,8 +264,7 @@ test("roles decide who manages people, and a company keeps an owner", async ({ p
   await page.getByRole("button", { name: /^Cancel the Member link from Olga/ }).click();
   await expect(page.getByRole("button", { name: /^Cancel the Member link/ })).toHaveCount(0);
   const orphaned = await invite(adam);
-  await open(page, "Chat"); // The list on this page is from before they joined.
-  await open(page, "People");
+  await tab(page, "People");
   await page.getByLabel("Role of Adam").selectOption("member");
   await page.getByRole("button", { name: "Confirm making Adam a member" }).click();
   await expect(page.getByLabel("Role of Adam")).toHaveValue("member");
@@ -277,6 +282,7 @@ test("roles decide who manages people, and a company keeps an owner", async ({ p
   await page.getByLabel("Role of Max").selectOption("owner");
   await page.getByRole("button", { name: "Confirm making Max an owner" }).click();
   await expect(page.getByLabel("Role of Max")).toHaveValue("owner");
+  await tab(page, "Settings");
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "Confirm leaving" }).click();
   await expect(workspaces(page)).toBeHidden();
@@ -289,7 +295,7 @@ test("a colleague asks about shared knowledge until sharing stops", async ({ pag
   await page.goto("/");
   await signIn(page, `olga${run}`);
   await enter(page, company);
-  await open(page, "People");
+  await open(page, "Company");
   const mia = await joined(browser, await invite(page), `mia${run}`, "Mia");
 
   await newBase(mia, "Policies");
@@ -323,7 +329,7 @@ test("a colleague asks about shared knowledge until sharing stops", async ({ pag
   // Shared again, it stays with the company when Mia leaves.
   await everyone.selectOption("read");
   await expect(mia.getByText(/owners and admins can also manage/)).toBeVisible();
-  await open(mia, "People");
+  await open(mia, "Company");
   await mia.getByRole("button", { name: "Leave", exact: true }).click();
   await mia.getByRole("button", { name: "Confirm leaving" }).click();
   await expect(workspaces(mia)).toBeHidden();
@@ -339,9 +345,10 @@ test("an owner closes the company, and the operator brings it back", async ({ pa
   await signIn(page, `olga${run}`);
   await enter(page, company);
   await newBase(page, "Plans");
-  await open(page, "People");
+  await open(page, "Company");
   const mia = await joined(browser, await invite(page), `mia${run}`, "Mia");
 
+  await tab(page, "Settings");
   const remove = page.getByRole("button", { name: "Delete this company" });
   await page.getByLabel(/to confirm$/).fill(company.slice(0, -1));
   await expect(remove).toBeDisabled();
@@ -356,7 +363,7 @@ test("an owner closes the company, and the operator brings it back", async ({ pa
   await enter(again, company);
   await open(again, "Knowledge");
   await expect(again.getByText("Plans")).toBeVisible();
-  await open(again, "People");
+  await open(again, "Company");
   await expect(again.getByRole("button", { name: "Remove Mia" })).toBeVisible();
 
   // Nothing of a company outlives a sign-out in the same browser.
