@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-A company's owner can export its member list and shared knowledge bases: `GET /v1/workspace/export` (#923). Nobody's chats, memories or unshared bases are in it.
+A company's owner can export its member list and shared knowledge bases: `GET /v1/workspace/export`, and on the company's page in the web app (#923). Nobody's chats, memories or unshared bases are in it.
 
 30 days after that request, `make prune-threads` and the worker delete everything of the company (#922, `OPERATIONS.md`).
 

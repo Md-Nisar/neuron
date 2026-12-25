@@ -192,6 +192,25 @@ export function getUsage(deps: DataDeps): Promise<Usage> {
   return call(deps, { path: "/v1/workspace/usage", method: "GET", parse: parseUsage });
 }
 
+/** `notIncluded` is null when knowledge is off, so no knowledge base is in the export. */
+export interface CompanyExport {
+  data: unknown;
+  notIncluded: number | null;
+}
+
+function parseCompanyExport(body: unknown): CompanyExport {
+  const found = record(body);
+  list(found, "members");
+  if (found.knowledge_bases === null) return { data: body, notIncluded: null };
+  list(found, "knowledge_bases");
+  return { data: body, notIncluded: count(found, "knowledge_bases_not_included") };
+}
+
+/** The company's people and shared knowledge. The file holds it as sent; none of it is shown. */
+export function exportWorkspace(deps: DataDeps): Promise<CompanyExport> {
+  return call(deps, { path: "/v1/workspace/export", method: "GET", parse: parseCompanyExport });
+}
+
 const JOIN = "#join=";
 
 /** The token is in the fragment, which browsers do not send to any server. */
