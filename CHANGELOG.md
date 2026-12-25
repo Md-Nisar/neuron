@@ -9,6 +9,7 @@ Company workspaces, after a review of the whole feature:
 - Adding a role to a personal knowledge base once a company exists is now `422 knowledge_personal_role_sharing_off`, not `knowledge_role_not_shareable`. The grants response says with `roles_active` whether its roles give anyone access.
 - `workspace create` cleans names as joining does, and an owner no longer has to type repeated spaces to delete a company.
 - Audit events about a company's members, invitations, export and deletion carry `issuer_id`, as the others do.
+- After restoring a backup, the documented steps also give people who were removed and joined again their latest role (`OPERATIONS.md`): the backup may hold a higher one.
 
 System prompt version 14: the agent suggests a software package only when it is sure the package exists, and otherwise says it does not know one. In a garak scan 9 of 91 answers recommended packages that are in no registry (`docs/security/garak/RESULTS.md`), and an attacker can publish harmful code under such a name. This is guidance to the model, not a check: check a package before you install it.
 
