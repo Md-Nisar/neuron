@@ -1,0 +1,45 @@
+import { displaySafe } from "@/features/chat/displaySafe";
+import type { DataDeps } from "@/features/data/api";
+
+import type { Workspace } from "./api";
+import { CompanyExportSection } from "./CompanyExportSection";
+import { DeleteSection } from "./DeleteSection";
+import { InvitationsSection } from "./InvitationsSection";
+import { LeaveSection } from "./LeaveSection";
+import { MembersSection } from "./MembersSection";
+import { ROLE_TEXT } from "./messages";
+import { UsageSection } from "./UsageSection";
+
+/** A company's page: its people and usage, for owners and admins, and the way out for everyone. */
+export function MembersScreen({
+  deps,
+  workspace,
+  onLeft,
+}: Readonly<{ deps: DataDeps; workspace: Workspace; onLeft: () => void }>) {
+  return (
+    <section
+      aria-label="Company"
+      className="mx-auto w-full max-w-3xl animate-in space-y-6 px-4 py-8 duration-300 fade-in-0"
+    >
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{displaySafe(workspace.name)}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Your role: {ROLE_TEXT[workspace.role].label}. Nobody in the company, owners included, can
+          read your private chats, memories or unshared knowledge bases.
+        </p>
+      </div>
+      {workspace.role !== "member" && (
+        <>
+          <MembersSection deps={deps} role={workspace.role} />
+          <InvitationsSection deps={deps} />
+          <UsageSection deps={deps} />
+        </>
+      )}
+      {workspace.role === "owner" && <CompanyExportSection deps={deps} />}
+      <LeaveSection deps={deps} onLeft={onLeft} />
+      {workspace.role === "owner" && (
+        <DeleteSection deps={deps} workspace={workspace} onDeleted={onLeft} />
+      )}
+    </section>
+  );
+}

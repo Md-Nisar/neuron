@@ -26,6 +26,8 @@ class BudgetReservation:
     tokens: int
     handle: object = None
     settled: bool = False
+    # The same run's reservation from its company's budget (ADR 0023; WS-04.01).
+    workspace: BudgetReservation | None = None
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,10 @@ class TokenBudget(Protocol):
 
     async def settle(self, reservation: BudgetReservation, actual_tokens: int) -> None:
         """Replace the reservation with `actual_tokens`. Idempotent; never raises."""
+        ...
+
+    async def used(self, key: str) -> int:
+        """What counts against the budget now, reservations of running work included."""
         ...
 
 
@@ -109,6 +115,11 @@ class InMemoryRollingTokenBudget:
             events.append(_Event(now, actual))
         if not events:
             self._events.pop(reservation.key, None)
+
+    async def used(self, key: str) -> int:
+        events = self._events.get(key, deque())
+        self._expire(events, self._clock())
+        return sum(event.tokens for event in events)
 
     def _expire(self, events: deque[_Event], now: float) -> None:
         while events and now - events[0].time >= self._window_seconds:

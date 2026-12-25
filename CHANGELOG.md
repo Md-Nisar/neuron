@@ -4,7 +4,19 @@
 
 System prompt version 14: the agent suggests a software package only when it is sure the package exists, and otherwise says it does not know one. In a garak scan 9 of 91 answers recommended packages that are in no registry (`docs/security/garak/RESULTS.md`), and an attacker can publish harmful code under such a name. This is guidance to the model, not a check: check a package before you install it.
 
-The web app has a workspace switcher for people who are in a company, and `GET /v1/me/workspaces` lists the companies you are in (#917).
+A company's owner can export its member list and shared knowledge bases: `GET /v1/workspace/export`, and on the company's page in the web app (#923). Nobody's chats, memories or unshared bases are in it.
+
+30 days after that request, `make prune-threads` and the worker delete everything of the company (#922, `OPERATIONS.md`).
+
+A company's owner can ask for its deletion: `POST /v1/workspace/deletion` with the company's name. It closes at once, and an operator can undo it for 30 days (#922, migrations 50 and 51). The web app offers it to owners on the company's page.
+
+Operators can close a company and open it again: `python -m neuron_agent.persistence.cli workspace suspend|resume --id ID` (#922, migration 49).
+
+Owners and admins can see their company's totals beside its limits: `GET /v1/workspace/usage`, and on the company's page in the web app (#921). It shows no names or content.
+
+A company has its own token budget and cap on runs in flight, beside each member's (`APP_WORKSPACE_TOKEN_BUDGET`, `APP_WORKSPACE_MAX_CONCURRENT_RUNS`; #920), so one company cannot use up what the others need. Refusals are `429 workspace_quota_exceeded` and `429 workspace_too_many_concurrent_runs`. Its knowledge bases have a storage and a document limit too (`APP_WORKSPACE_MAX_BYTES`, `APP_WORKSPACE_MAX_DOCUMENTS`; `413 workspace_byte_quota_exceeded`, `413 workspace_document_quota_exceeded`; migrations 47 and 48).
+
+The web app has a workspace switcher for people who are in a company, and `GET /v1/me/workspaces` lists the companies you are in (#917). Its People page shows your role and lets you leave; owners and admins manage people and invitation links there, and opening a link asks for a name before joining (#918).
 
 A knowledge base in a company can be shared with everyone there, to read or to add to: `workspace` in `PUT /v1/knowledge/bases/{kb_id}/grants` (#916, migration 46).
 

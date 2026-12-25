@@ -1,10 +1,11 @@
 import type { KnowledgeDocument } from "./parse";
 
-/** A byte count as people read it: B, KB or MB. */
+/** A byte count as people read it: B, KB, MB or GB. */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${String(bytes)} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 ** 3) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 const DAY = 86_400_000;

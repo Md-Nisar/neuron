@@ -111,6 +111,7 @@ _ROLE_GRANTS = (
     " WHERE kb_id = %s AND subject_type = 'role' ORDER BY subject"
 )
 _WORKSPACE_ACCESS = "SELECT workspace_id, workspace_access FROM knowledge.bases WHERE kb_id = %s"
+_ANY_COMPANY = "SELECT 1 FROM neuron_workspaces LIMIT 1"
 _SHARE_WITH_WORKSPACE = "UPDATE knowledge.bases SET workspace_access = %s WHERE kb_id = %s"
 # False without the knowledge tables, or while setup skips their migrations (knowledge off since
 # before companies existed). Only an unreleased build could have made company bases before this
@@ -283,6 +284,17 @@ _USAGE = (
     " AS ingesting FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
     " WHERE d.uploaded_by = %s"
 )
+# The same for the company the transaction is in, whoever uploaded (ADR 0023; WS-04.01).
+# With no company set, or '' left by an earlier transaction, it is NULL and takes no lock.
+_COMPANY_LOCK = (
+    "SELECT pg_advisory_xact_lock(hashtextextended("
+    "'knowledge.workspace:' || nullif(current_setting('neuron.workspace_id', true), ''), 0))"
+)
+_COMPANY_USAGE = (
+    "SELECT count(*) AS documents, coalesce(sum(d.size_bytes), 0) AS bytes"
+    " FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
+    " WHERE b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
+)
 _UPLOAD_STATUS = {"file_too_large": 413, "empty_file": 422}
 
 # Erasure (RAG-07.01): every live base of the owner and its documents are tombstoned, as one
@@ -347,6 +359,13 @@ _STORED = (
     " OR EXISTS (SELECT 1 FROM knowledge.documents d JOIN knowledge.bases b USING (kb_id)"
     " WHERE d.uploaded_by = %(owner)s"
     " AND (b.workspace_id IS NULL OR d.deleted_at IS NOT NULL)) AS stored"
+)
+# The company's bases that are shared: everyone else's stay out of its export.
+_SHARED = (
+    "SELECT b.kb_id FROM knowledge.bases b WHERE b.deleted_at IS NULL"
+    " AND b.workspace_id = nullif(current_setting('neuron.workspace_id', true), '')::uuid"
+    " AND (b.workspace_access IS NOT NULL OR EXISTS (SELECT 1 FROM knowledge.grants g"
+    " WHERE g.kb_id = b.kb_id AND g.subject_type = 'role'))"
 )
 _EXPORT_DOCUMENTS = _DOCUMENT_COLUMNS + _DOCUMENT_FILTER + " ORDER BY d.created_at, d.doc_id"
 
@@ -512,6 +531,11 @@ class KnowledgeBases:
             after = {grant.role: grant.access for grant in grants}
             changes = [(role, "none") for role in sorted(before.keys() - after.keys())]
             changes += [(r, a) for r, a in sorted(after.items()) if before.get(r) != a]
+            if place is None and any(access != "none" for _, access in changes):
+                # A new role would give nobody access (`_ALLOWED` in `authorization.py`).
+                cursor = await conn.execute(_ANY_COMPANY)
+                if await cursor.fetchone() is not None:
+                    raise KnowledgeRoleNotShareableError("roles of a personal base do not count")
             for role, access in changes:
                 if access == "none":
                     await conn.execute(_REVOKE, (kb_id, role))
@@ -624,7 +648,7 @@ class KnowledgeBases:
         ) is not None:
             return existing
         async with self._transaction(owner_key) as conn:
-            await self._check_quota(conn, owner_key, len(data))
+            await self._check_quota(conn, owner_key, len(data), final=False)
         assert self._blobs is not None  # nosec B101 - wired with knowledge on
         blobs = self._blobs()
         blob = await blobs.put(_once(data), max_bytes=limits.max_bytes)
@@ -636,7 +660,7 @@ class KnowledgeBases:
                     _ADVISORY_LOCK_SQL,
                     (f"knowledge.documents:{owner_key}",),
                 )
-                await self._check_quota(conn, owner_key, blob.size)
+                await self._check_quota(conn, owner_key, blob.size, final=True)
                 allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)
                 cursor = await conn.execute(
                     _INSERT_DOCUMENT,
@@ -705,7 +729,7 @@ class KnowledgeBases:
             params = {"kb": kb_id, "kbs": [*allowed.write], "ref": url}
             if (row := await (await conn.execute(_BY_URL, params)).fetchone()) is not None:
                 return _accepted(row)
-            await self._check_quota(conn, owner_key, 0)
+            await self._check_quota(conn, owner_key, 0, final=True)
             cursor = await conn.execute(
                 _INSERT_DOCUMENT,
                 {
@@ -741,10 +765,17 @@ class KnowledgeBases:
         )
         return _accepted({"doc_id": doc_id, "kb_id": kb_id, "status": "queued"})
 
+    async def company_usage(self, member_key: str) -> tuple[int, int]:
+        """The documents and stored bytes that count against the member's company."""
+        async with self._transaction(member_key) as conn:
+            usage = await (await conn.execute(_COMPANY_USAGE)).fetchone()
+        assert usage is not None  # nosec B101 - an aggregate always returns a row
+        return int(usage["documents"]), int(usage["bytes"])
+
     async def _check_quota(
-        self, conn: psycopg.AsyncConnection[Any], owner_key: str, size: int
+        self, conn: psycopg.AsyncConnection[Any], owner_key: str, size: int, *, final: bool
     ) -> None:
-        """Refuse an upload of `size` bytes that would take the owner past a quota."""
+        """Refuse an upload of `size` bytes that would take them, or their company, past a quota."""
         cursor = await conn.execute(_USAGE, (owner_key,))
         usage = await cursor.fetchone()
         assert usage is not None  # nosec B101 - an aggregate always returns a row
@@ -757,6 +788,18 @@ class KnowledgeBases:
             raise UploadRefusedError("page_quota_exceeded", 413)
         if usage["ingesting"] >= settings.knowledge_max_ingesting_per_user:
             raise IngestionConcurrencyError("too many documents being ingested")
+        if not settings.workspaces_enabled:
+            return
+        if final:  # until the transaction ends, so colleagues cannot pass a limit together
+            await conn.execute(_COMPANY_LOCK)
+        # Counts nothing in a personal workspace.
+        usage = await (await conn.execute(_COMPANY_USAGE)).fetchone()
+        assert usage is not None  # nosec B101 - as above
+        if usage["documents"] >= settings.workspace_max_documents:
+            raise UploadRefusedError("workspace_document_quota_exceeded", 413)
+        # A web page's size is not known yet: it needs some room left.
+        if usage["bytes"] + max(size, 1) > settings.workspace_max_bytes:
+            raise UploadRefusedError("workspace_byte_quota_exceeded", 413)
 
     async def _existing(
         self,
@@ -898,14 +941,34 @@ class KnowledgeBases:
         """
         async with self._transaction(owner_key) as conn:
             allowed = await KnowledgeAuthorization.allowed_kbs(conn, owner_key)
-            kbs = [*allowed.owned]
-            cursor = await conn.execute(_LIST, (kbs,))
-            bases = await cursor.fetchall()
-            cursor = await conn.execute(_EXPORT_DOCUMENTS, {"kbs": kbs})
-            documents = [KnowledgeDocument(**row) for row in await cursor.fetchall()]
+            return await self._exported(conn, allowed, allowed.owned)
+
+    async def export_company(
+        self, member_key: str, roles: frozenset[str]
+    ) -> tuple[builtins.list[ExportedKnowledgeBase], int]:
+        """The company's shared bases the caller can read, as in `export`, and how many are shared
+        only with roles they do not have. Nobody's unshared base counts (ADR 0023 decision 7)."""
+        async with self._transaction(member_key) as conn:
+            allowed = await KnowledgeAuthorization.allowed_kbs(conn, member_key, roles)
+            cursor = await conn.execute(_SHARED)
+            shared = {row["kb_id"] for row in await cursor.fetchall()}
+            bases = await self._exported(conn, allowed, allowed.read & shared)
+        return bases, len(shared - allowed.read)
+
+    @staticmethod
+    async def _exported(
+        conn: psycopg.AsyncConnection[Any], allowed: AllowedKbs, chosen: frozenset[uuid.UUID]
+    ) -> builtins.list[ExportedKnowledgeBase]:
+        kbs = [*chosen]
+        cursor = await conn.execute(_LIST, (kbs,))
+        bases = await cursor.fetchall()
+        cursor = await conn.execute(_EXPORT_DOCUMENTS, {"kbs": kbs})
+        documents: dict[uuid.UUID, builtins.list[KnowledgeDocument]] = {kb: [] for kb in kbs}
+        for row in await cursor.fetchall():
+            documents[row["kb_id"]].append(KnowledgeDocument(**row))
         return [
             ExportedKnowledgeBase(
-                **base, access="owner", documents=[d for d in documents if d.kb_id == base["kb_id"]]
+                **base, access=_access(allowed, base["kb_id"]), documents=documents[base["kb_id"]]
             )
             for base in bases
         ]

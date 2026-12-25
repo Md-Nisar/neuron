@@ -5,8 +5,9 @@
 
 Private chats, memories and unshared knowledge bases go; shared bases passed to an owner when the
 member was removed. Each person's data goes in one transaction that holds their row, so someone
-coming back waits for it, and a failure deletes nothing of theirs. The row stays, so every run
-looks again at everyone who left. What is stored decides, not which features are switched on.
+coming back waits for it, and a failure deletes nothing of theirs. The row stays without their
+name, so every run looks again at everyone who left. What is stored decides, not which features
+are switched on.
 """
 
 from __future__ import annotations
@@ -43,6 +44,11 @@ _STILL_DUE = _DUE.replace("ORDER BY removed_at", "AND member_key = %s FOR UPDATE
 _CHATS = (
     "SELECT DISTINCT thread_id FROM checkpoints"
     " WHERE checkpoint_ns = '' AND metadata->>'owner' = %s"
+)
+# An invitation they sent points at the row, and its key is how someone coming back is known.
+_FORGET_NAME = (
+    "UPDATE neuron_workspace_members SET display_name = 'former member', updated_at = now()"
+    " WHERE member_key = %s AND display_name <> 'former member'"
 )
 _ENTER = "SELECT set_config('neuron.workspace_id', %s, true)"
 # The worker's reconcile job queues the purge of every tombstoned base that has none.
@@ -101,6 +107,20 @@ async def _delete(
     """Delete one person's private data; how much of each kind."""
     if await (await conn.execute(_STILL_DUE, (KEPT_DAYS, key))).fetchone() is None:
         return {}
+    deleted = await delete_private_data(conn, key, tables["memories"])
+    if tables["bases"]:
+        await conn.execute(_ENTER, (str(workspace_id),))
+        bases = await (await conn.execute(_BASES, (workspace_id, key))).fetchall()
+        await conn.execute(_DOCUMENTS, ([row["kb_id"] for row in bases],))
+        deleted["knowledge_base"] = len(bases)
+    await conn.execute(_FORGET_NAME, (key,))
+    return deleted
+
+
+async def delete_private_data(
+    conn: psycopg.AsyncConnection[Any], key: str, memories: bool
+) -> dict[str, int]:
+    """Delete one member's chats, titles, ratings and memories; how many chats and memories."""
     # No run can be using their chats: their access ended 30 days ago.
     chats = await (await conn.execute(_CHATS, (key,))).fetchall()
     saver = AsyncPostgresSaver(conn)
@@ -109,13 +129,8 @@ async def _delete(
     await conn.execute("DELETE FROM neuron_thread_meta WHERE owner_key = %s", (key,))
     await conn.execute("DELETE FROM neuron_feedback WHERE owner_key = %s", (key,))
     deleted = {"thread": len(chats)}
-    if tables["memories"]:
+    if memories:
         # LangGraph's row for the `("memories", key)` namespace of `memory/store.py`.
         cursor = await conn.execute("DELETE FROM store WHERE prefix = %s", (f"memories.{key}",))
         deleted["memory"] = cursor.rowcount
-    if tables["bases"]:
-        await conn.execute(_ENTER, (str(workspace_id),))
-        bases = await (await conn.execute(_BASES, (workspace_id, key))).fetchall()
-        await conn.execute(_DOCUMENTS, ([row["kb_id"] for row in bases],))
-        deleted["knowledge_base"] = len(bases)
     return deleted

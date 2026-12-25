@@ -7,6 +7,7 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -28,9 +29,12 @@ import { useChat } from "@/features/chat/useChat";
 import { DataScreen } from "@/features/data/DataScreen";
 import { KnowledgeScreen } from "@/features/knowledge/KnowledgeScreen";
 import { ThreadList } from "@/features/threads/ThreadList";
-import { fetchIn, listWorkspaces, type Workspace } from "@/features/workspaces/api";
+import { fetchIn, listWorkspaces, type Workspace, joinToken } from "@/features/workspaces/api";
+import { JoinDialog } from "@/features/workspaces/JoinDialog";
+import { MembersScreen } from "@/features/workspaces/MembersScreen";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import type { UseAuth } from "@/lib/auth";
+import { ApiError } from "@/lib/request";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -40,8 +44,12 @@ export interface SignedInViewProps {
   maxChars: number;
 }
 
-type View = "chat" | "knowledge" | "data";
-const TITLES: Record<Exclude<View, "chat">, string> = { knowledge: "Knowledge", data: "Your data" };
+type View = "chat" | "knowledge" | "data" | "people";
+const TITLES: Record<Exclude<View, "chat">, string> = {
+  knowledge: "Knowledge",
+  data: "Your data",
+  people: "People",
+};
 
 const THEME: Record<ThemeChoice, { label: string; icon: ReactNode }> = {
   system: { label: "Theme: system", icon: <Monitor /> },
@@ -76,6 +84,9 @@ function NavButton({
   );
 }
 
+/** How long to wait before asking again for the companies, after a failure that may pass. */
+const LIST_RETRY_MS = 5_000;
+
 /**
  * Everything that exists only while someone is signed in. It is unmounted on sign-out, so one
  * person's messages and conversation list never survive into the next person's session. Nor do one
@@ -83,38 +94,112 @@ function NavButton({
  */
 export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewProps>) {
   const { getAccessToken, sessionEnded } = auth;
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [listed, setWorkspaces] = useState<Workspace[] | null>(null);
+  const [listFailed, setListFailed] = useState(false);
   const [current, setCurrent] = useState<Workspace | null>(null);
   const [switched, setSwitched] = useState(false);
-  const [lost, setLost] = useState<Workspace | null>(null);
+  const [lost, setLost] = useState<string | null>(null);
+  const [invitation, setInvitation] = useState(() => joinToken(window.location.hash));
+
+  // A link opened while the app is already on screen changes only the fragment.
+  useEffect(() => {
+    const onHash = () => {
+      setInvitation(joinToken(window.location.hash));
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, []);
+
+  /** Also takes the token out of the address bar and this history entry. */
+  function closeInvitation(token: string): void {
+    if (joinToken(window.location.hash) !== token) return; // another link was opened meanwhile
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setInvitation(null);
+  }
 
   useEffect(() => {
     let mounted = true;
-    listWorkspaces({ apiUrl, getAccessToken, onSessionEnded: sessionEnded }).then(
-      (found) => {
-        if (mounted) setWorkspaces(found);
-      },
-      () => {
-        // Without the list (an older server, or a token without the scope) there is one workspace.
-      },
-    );
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = (): void => {
+      listWorkspaces({ apiUrl, getAccessToken, onSessionEnded: sessionEnded }).then(
+        (found) => {
+          if (!mounted) return;
+          setListFailed(false);
+          setWorkspaces(found);
+          // Their role may have changed. A company that is gone says so at the next request.
+          setCurrent(
+            (now) => found.find((place) => place.workspace_id === now?.workspace_id) ?? now,
+          );
+        },
+        (failure: unknown) => {
+          // An older server, or a token without the scope: there is only the personal workspace.
+          const passing =
+            failure instanceof ApiError &&
+            ["network", "rate_limited", "unavailable", "server_error"].includes(failure.kind);
+          if (!mounted || !passing) return;
+          setListFailed(true);
+          retry = setTimeout(
+            load,
+            Math.max(LIST_RETRY_MS, (failure.retryAfterSeconds ?? 0) * 1000),
+          );
+        },
+      );
+    };
+    load();
     return () => {
       mounted = false;
+      clearTimeout(retry);
     };
   }, [apiUrl, getAccessToken, sessionEnded]);
 
+  /** Forget a company, and go home if the person is still in it: they may have switched since. */
+  const forget = useCallback((id: string) => {
+    setWorkspaces((all) => all?.filter((place) => place.workspace_id !== id) ?? null);
+    setCurrent((now) => (now?.workspace_id === id ? null : now));
+  }, []);
+
+  // By ID and name, so that a new role does not replace what the page is using.
+  const currentId = current?.workspace_id;
+  const currentName = current?.name ?? "";
   const currentFetch = useMemo(() => {
-    if (current === null) return undefined;
-    return fetchIn(current.workspace_id, () => {
-      setLost(current);
-      setWorkspaces((all) => all.filter((place) => place.workspace_id !== current.workspace_id));
-      // A late answer must not move someone who has switched since.
-      setCurrent((now) => (now === current ? null : now));
+    if (currentId === undefined) return undefined;
+    return fetchIn(currentId, () => {
+      setLost(currentName);
+      forget(currentId);
     });
-  }, [current]);
+  }, [currentId, currentName, forget]);
+
+  // A list asked for before the person joined does not have the company they are in.
+  const workspaces = listed ?? [];
+  const places =
+    current === null || workspaces.some((place) => place.workspace_id === currentId)
+      ? workspaces
+      : [...workspaces, current];
 
   return (
     <>
+      {invitation !== null && (
+        <JoinDialog
+          key={invitation}
+          deps={{ apiUrl, getAccessToken, onSessionEnded: sessionEnded }}
+          token={invitation}
+          onJoined={(joined) => {
+            closeInvitation(invitation);
+            setWorkspaces((all) => [
+              ...(all ?? []).filter((place) => place.workspace_id !== joined.workspace_id),
+              joined,
+            ]);
+            setCurrent(joined);
+            setSwitched(true);
+            setLost(null);
+          }}
+          onClose={() => {
+            closeInvitation(invitation);
+          }}
+        />
+      )}
       <p role="status" className="sr-only">
         {switched && `Workspace: ${current === null ? "Personal" : displaySafe(current.name)}`}
       </p>
@@ -126,18 +211,29 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
         fetch={currentFetch}
         workspace={current}
         switched={switched}
+        onLeft={() => {
+          if (currentId !== undefined) forget(currentId);
+          setSwitched(true);
+        }}
         notice={
-          lost !== null && (
-            <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
-              You no longer have access to {displaySafe(lost.name)}.{" "}
-              {current === null && "You are in your personal workspace."}
-            </p>
-          )
+          <>
+            {lost !== null && (
+              <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
+                You no longer have access to {displaySafe(lost)}.{" "}
+                {current === null && "You are in your personal workspace."}
+              </p>
+            )}
+            {listFailed && listed === null && current === null && (
+              <p role="status" className="border-b bg-muted px-4 py-2 text-sm">
+                Your companies could not be loaded yet. You are in your personal workspace.
+              </p>
+            )}
+          </>
         }
         switcher={
-          workspaces.length > 0 && (
+          places.length > 0 && (
             <WorkspaceSwitcher
-              workspaces={workspaces}
+              workspaces={places}
               current={current}
               focus={switched}
               onSwitch={(next) => {
@@ -159,6 +255,8 @@ interface WorkspaceViewProps extends SignedInViewProps {
   workspace: Workspace | null;
   /** The person has just come here from another workspace. */
   switched: boolean;
+  /** The person left the company. */
+  onLeft: () => void;
   switcher: ReactNode;
   notice: ReactNode;
 }
@@ -170,6 +268,7 @@ function WorkspaceView({
   fetch,
   workspace,
   switched,
+  onLeft,
   switcher,
   notice,
 }: Readonly<WorkspaceViewProps>) {
@@ -187,9 +286,14 @@ function WorkspaceView({
   const wasRunning = useRef(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
-  // The switcher took focus unless it is in the closed drawer (small screens).
+  const main = useRef<HTMLElement>(null);
+
+  // The switcher took focus unless it is in the closed drawer (small screens) or, with no company
+  // left, not there.
   useEffect(() => {
-    if (switched && document.activeElement === document.body) menuButton.current?.focus();
+    for (const place of [menuButton, main]) {
+      if (switched && document.activeElement === document.body) place.current?.focus();
+    }
   }, [switched]);
 
   // Dynamic page title per active view (WCAG 2.4.2).
@@ -218,6 +322,7 @@ function WorkspaceView({
     };
   }, [drawer]);
 
+  const company = workspace?.name;
   // Stable while a reply streams, so the memoized conversation list and messages do not render
   // again for every token.
   const dataDeps = useMemo(
@@ -226,8 +331,9 @@ function WorkspaceView({
       getAccessToken: auth.getAccessToken,
       onSessionEnded: auth.sessionEnded,
       fetch,
+      company,
     }),
-    [apiUrl, auth.getAccessToken, auth.sessionEnded, fetch],
+    [apiUrl, auth.getAccessToken, auth.sessionEnded, fetch, company],
   );
   const latestChat = useRef(chat);
   useLayoutEffect(() => {
@@ -266,9 +372,9 @@ function WorkspaceView({
         <Menu />
       </Button>
       {/* The sidebar, which shows it otherwise, is closed on small screens. */}
-      {workspace !== null && (
+      {switcher !== false && (
         <span className="min-w-0 truncate text-xs text-muted-foreground md:hidden">
-          {displaySafe(workspace.name)}
+          {workspace === null ? "Personal" : displaySafe(workspace.name)}
         </span>
       )}
     </>
@@ -349,6 +455,17 @@ function WorkspaceView({
           >
             Your data
           </NavButton>
+          {workspace !== null && (
+            <NavButton
+              active={view === "people"}
+              icon={<Users />}
+              onClick={() => {
+                show("people");
+              }}
+            >
+              People
+            </NavButton>
+          )}
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 [scrollbar-width:thin]">
           <ThreadList
@@ -402,8 +519,10 @@ function WorkspaceView({
       </aside>
       <main
         id="main-content"
+        ref={main}
+        tabIndex={-1}
         inert={drawer ? true : undefined}
-        className="flex min-w-0 flex-1 flex-col"
+        className="flex min-w-0 flex-1 flex-col outline-none"
       >
         {notice}
         {/* The chat stays mounted (hidden) so a conversation in progress survives a visit to "Your data". */}
@@ -429,6 +548,8 @@ function WorkspaceView({
                   onErased={auth.signOut}
                   workspace={switcher === false ? undefined : (workspace?.name ?? "Personal")}
                 />
+              ) : view === "people" && workspace !== null ? (
+                <MembersScreen deps={dataDeps} workspace={workspace} onLeft={onLeft} />
               ) : (
                 <KnowledgeScreen deps={dataDeps} />
               )}

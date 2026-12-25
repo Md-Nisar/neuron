@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import asyncio
 import time
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -25,22 +26,32 @@ from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 
 from neuron_agent.config.settings import Settings
-from neuron_agent.errors.base import PersistenceError, QuotaExceededError, RunTimeoutError
+from neuron_agent.errors.base import (
+    PersistenceError,
+    QuotaExceededError,
+    RunTimeoutError,
+    WorkspaceQuotaExceededError,
+    WorkspaceRunsExceededError,
+)
 from neuron_agent.graphs import main_graph
 from neuron_agent.observability import metrics, semconv
 from neuron_agent.persistence.checkpointer import build_persistence
 from neuron_agent.persistence.retention import prune_threads
 from neuron_agent.persistence.token_budget import PostgresTokenBudget
 from neuron_agent.schemas.agent import AgentAnswer, AgentRequest
+from neuron_agent.security.auth import Principal
 from neuron_agent.security.usage_budget import (
     BudgetDecision,
     BudgetReservation,
     InMemoryRollingTokenBudget,
     TokenBudget,
 )
+from neuron_agent.security.workspaces import WorkspaceMembership
 from neuron_agent.services.agent_service import AgentService
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
+
+ACME = uuid.UUID("0a000000-0000-4000-8000-00000000000a")
 
 
 # --- helpers ---------------------------------------------------------------------------
@@ -461,6 +472,39 @@ async def test_one_budget_spans_replicas_and_a_denied_run_calls_no_model(
                 await two.invoke(AgentRequest(message="blocked"))
             assert denied.value.retry_after_seconds > 0
             assert agent.calls == calls
+
+
+async def test_a_companys_limits_span_replicas_and_members(
+    database: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0023, WS-04.01: beside each member's own, in the same ledger and lease table."""
+    agent = UsageAgent()
+    limits = {"workspace_token_budget": 850, "workspace_max_concurrent_runs": 1}
+    company = f"workspace:{ACME}"
+
+    def member(name: str) -> Principal:
+        place = WorkspaceMembership(ACME, "member", name)
+        expires = datetime.now(UTC) + timedelta(hours=1)
+        return Principal("issuer", name, frozenset(), None, expires, workspace=place)
+
+    async with replica(database, monkeypatch, agent, **limits) as one:
+        async with replica(database, monkeypatch, agent, **limits) as two:
+            run = await one.prepare(
+                AgentRequest(message="x"), streaming=True, principal=member("alice")
+            )
+            assert await total(database, company) == 101
+            with pytest.raises(WorkspaceRunsExceededError):
+                await two.invoke(AgentRequest(message="x"), principal=member("bob"))
+            await run.lease.release()
+            assert await rows(database, "SELECT 1 FROM neuron_run_leases") == []
+            await _settled(database, 0)
+
+            agent.usage = 800
+            await one.invoke(AgentRequest(message="x"), principal=member("alice"))
+            assert await total(database, company) == 800
+            with pytest.raises(WorkspaceQuotaExceededError):
+                await two.invoke(AgentRequest(message="x"), principal=member("bob"))
+            assert await total(database) == 1_600  # nothing of bob's stays charged
 
 
 # --- fail closed -------------------------------------------------------------------------

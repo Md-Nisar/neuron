@@ -10,6 +10,7 @@ python -m neuron_agent.persistence.cli feedback-report
 python -m neuron_agent.persistence.cli audit-log verify [--anchor SEQ:HASH]
 python -m neuron_agent.persistence.cli audit-log prune --older-than-days N
 python -m neuron_agent.persistence.cli workspace create --name N --owner-subject S --owner-name N
+python -m neuron_agent.persistence.cli workspace suspend|resume --id ID
 
 All are operator-only: there is no HTTP route for any (SECURITY.md). `setup` and `reindex`
 connect as the migrator role (`APP_POSTGRES_MIGRATION_DSN`) and `prune` as the app role
@@ -17,7 +18,7 @@ connect as the migrator role (`APP_POSTGRES_MIGRATION_DSN`) and `prune` as the a
 `APP_KNOWLEDGE_REINDEX_EMBEDDING_*` model (RAG-09.04, ADR 0014). `feedback-report` connects as
 the app role and prints, as JSON, the chunk IDs cited by thumbs-down answers (RAG-09.07).
 `audit-log` connects as the migrator role, the log's owner (ADR 0021), and so does `workspace`,
-which creates a company (ADR 0023). With `APP_AUDIT_LOG_ENABLED`,
+which creates, suspends or resumes a company (ADR 0023). With `APP_AUDIT_LOG_ENABLED`,
 all commands but `audit-log` write their own audit events to it.
 """
 
@@ -39,15 +40,21 @@ from neuron_agent.config.settings import Settings, get_settings
 from neuron_agent.observability.logging import configure_logging
 from neuron_agent.persistence import audit_log, migrations, reindex
 from neuron_agent.persistence.checkpointer import (
+    Persistence,
     build_persistence,
     knowledge_profile,
     knowledge_reindex_profile,
 )
 from neuron_agent.persistence.create_workspace import CreateWorkspaceError, create_workspace
+from neuron_agent.persistence.deleted_workspaces import delete_due_workspaces
 from neuron_agent.persistence.feedback_report import negative_feedback_report
 from neuron_agent.persistence.removed_members import delete_removed_members_data
 from neuron_agent.persistence.retention import prune_threads
 from neuron_agent.persistence.startup_checks import StartupCheckError
+from neuron_agent.persistence.workspace_status import (
+    WorkspaceStatusError,
+    change_workspace_status,
+)
 
 
 class SetupError(Exception):
@@ -77,7 +84,8 @@ def _describe(exc: Exception) -> str:
         | migrations.LockWaitTimeout
         | migrations.IdentityKeyMismatch
         | reindex.ReindexError
-        | CreateWorkspaceError,
+        | CreateWorkspaceError
+        | WorkspaceStatusError,
     ):
         return str(exc)
     if isinstance(exc, StartupCheckError):
@@ -232,16 +240,25 @@ async def _create_workspace(
         )
 
 
+async def _change_workspace_status(dsn: str, args: argparse.Namespace) -> None:
+    async with await _connect(dsn) as conn:
+        await change_workspace_status(conn, args.id, args.action)
+
+
 def _workspace(settings: Settings, args: argparse.Namespace) -> None:
     try:
         if not settings.workspaces_enabled:
             raise SetupError("company workspaces are off: set APP_WORKSPACES_ENABLED")
         dsn = _migration_dsn(settings)
+        if args.action != "create":
+            asyncio.run(_recorded(settings, dsn, _change_workspace_status(dsn, args)))
+            print(f"workspace {args.action}: done")
+            return
         created, ending = asyncio.run(
             _recorded(settings, dsn, _create_workspace(settings, dsn, args))
         )
     except Exception as exc:
-        print(f"workspace create failed: {_describe(exc)}", file=sys.stderr)
+        print(f"workspace {args.action} failed: {_describe(exc)}", file=sys.stderr)
         raise SystemExit(1) from None
     print(f"workspace created: {created}")
     if ending:
@@ -252,48 +269,60 @@ async def _prune(older_than_days: int) -> None:
     settings = get_settings()
     persistence = build_persistence(settings)
     await persistence.open()
+    # One step's failure must not keep the others from deleting what is due; it is still raised.
     try:
-        if persistence.store is not None and settings.memory_ttl_days:
-            from neuron_agent.memory.store import MemoryStore, memory_id_key
-
-            await MemoryStore(
-                persistence.store,
-                id_key=memory_id_key(settings),
-                max_items=settings.memory_max_items,
-                max_chars=settings.memory_max_chars,
-                ttl_days=settings.memory_ttl_days,
-            ).purge_expired()
-        run_guard = None
-        if persistence.pool is not None and settings.limits_backend == "postgres":
-            from neuron_agent.persistence.run_guard import PostgresRunGuard
-
-            run_guard = PostgresRunGuard(
-                persistence.pool,
-                max_concurrent_streams=settings.max_concurrent_streams,
-                max_concurrent_runs_per_user=settings.max_concurrent_runs_per_user,
-                run_timeout_seconds=settings.run_timeout_seconds,
-            )
-        await prune_threads(
-            persistence,
-            older_than=timedelta(days=older_than_days),
-            delete_leases=settings.limits_backend == "postgres",
-            ledger_window_seconds=(
-                settings.user_token_budget_window_seconds
-                if settings.limits_backend == "postgres"
-                else None
-            ),
-            rate_bucket_idle_seconds=(
-                settings.rate_limit_burst
-                * settings.rate_limit_window_seconds
-                / settings.rate_limit_requests_per_window
-                if settings.limits_backend == "postgres"
-                else None
-            ),
-            run_guard=run_guard,
-        )
-        await delete_removed_members_data(persistence)
+        await _prune_expired(settings, persistence, older_than_days)
     finally:
-        await persistence.close()
+        try:
+            await delete_removed_members_data(persistence)
+        finally:
+            try:
+                await delete_due_workspaces(persistence)
+            finally:
+                await persistence.close()
+
+
+async def _prune_expired(
+    settings: Settings, persistence: Persistence, older_than_days: int
+) -> None:
+    if persistence.store is not None and settings.memory_ttl_days:
+        from neuron_agent.memory.store import MemoryStore, memory_id_key
+
+        await MemoryStore(
+            persistence.store,
+            id_key=memory_id_key(settings),
+            max_items=settings.memory_max_items,
+            max_chars=settings.memory_max_chars,
+            ttl_days=settings.memory_ttl_days,
+        ).purge_expired()
+    run_guard = None
+    if persistence.pool is not None and settings.limits_backend == "postgres":
+        from neuron_agent.persistence.run_guard import PostgresRunGuard
+
+        run_guard = PostgresRunGuard(
+            persistence.pool,
+            max_concurrent_streams=settings.max_concurrent_streams,
+            max_concurrent_runs_per_user=settings.max_concurrent_runs_per_user,
+            run_timeout_seconds=settings.run_timeout_seconds,
+        )
+    await prune_threads(
+        persistence,
+        older_than=timedelta(days=older_than_days),
+        delete_leases=settings.limits_backend == "postgres",
+        ledger_window_seconds=(
+            settings.user_token_budget_window_seconds
+            if settings.limits_backend == "postgres"
+            else None
+        ),
+        rate_bucket_idle_seconds=(
+            settings.rate_limit_burst
+            * settings.rate_limit_window_seconds
+            / settings.rate_limit_requests_per_window
+            if settings.limits_backend == "postgres"
+            else None
+        ),
+        run_guard=run_guard,
+    )
 
 
 def _print_feedback_report(settings: Settings) -> None:
@@ -328,19 +357,22 @@ def _check_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) 
     if pruning_log and args.older_than_days is None:
         parser.error("audit-log prune needs --older-than-days")
     actions = {"reindex": {"start", "status", "cancel"}, "audit-log": {"verify", "prune"}}
-    actions |= {"workspace": {"create"}}
+    actions |= {"workspace": {"create", "suspend", "resume"}}
     if args.action not in actions.get(args.command, {None}):
         parser.error(
-            "reindex needs start, status or cancel, audit-log verify or prune, workspace create;"
-            " the other commands take none"
+            "reindex needs start, status or cancel, audit-log verify or prune,"
+            " workspace create, suspend or resume; the other commands take none"
         )
     if args.anchor is not None and (args.command, args.action) != ("audit-log", "verify"):
         parser.error("--anchor applies to audit-log verify only")
     named = [args.name, args.owner_subject, args.owner_name]
-    if args.command == "workspace" and None in named:
+    creating = args.action == "create"
+    if creating and None in named:
         parser.error("workspace create needs --name, --owner-subject and --owner-name")
-    if args.command != "workspace" and (args.confirm or named != [None] * 3):
-        parser.error("--name, --owner-subject, --owner-name and --confirm are for workspace only")
+    if not creating and (args.confirm or named != [None] * 3):
+        parser.error("--name, --owner-subject, --owner-name and --confirm are for create only")
+    if (args.id is None) == (args.action in {"suspend", "resume"}):
+        parser.error("--id goes with workspace suspend and resume, which need it")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -353,13 +385,14 @@ def main(argv: list[str] | None = None) -> None:
         " reindex: move the knowledge index to a new embedding model;"
         " feedback-report: chunk IDs cited by thumbs-down answers;"
         " audit-log: check or shorten the tamper-evident audit log;"
-        " workspace: create a company",
+        " workspace: create, suspend or resume a company",
     )
     parser.add_argument(
         "action",
         nargs="?",
-        choices=["start", "status", "cancel", "verify", "prune", "create"],
-        help="reindex: start, status or cancel; audit-log: verify or prune; workspace: create",
+        choices=["start", "status", "cancel", "verify", "prune", "create", "suspend", "resume"],
+        help="reindex: start, status or cancel; audit-log: verify or prune;"
+        " workspace: create, suspend or resume",
     )
     parser.add_argument(
         "--older-than-days",
@@ -379,6 +412,7 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help="audit-log verify: SEQ:HASH from an earlier verify or an audit_log_anchor log line",
     )
+    parser.add_argument("--id", type=uuid.UUID, help="workspace suspend, resume: the company's ID")
     parser.add_argument("--name", help="workspace create: the company's name")
     parser.add_argument(
         "--owner-subject", help="workspace create: the first owner's `sub` at the login provider"

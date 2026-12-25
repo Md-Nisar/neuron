@@ -148,3 +148,48 @@ async def test_the_swap_waits_for_an_ingestion_write_that_holds_the_profiles(
         await writer.commit()
     assert await asyncio.wait_for(swap, 10) is True
     assert await _statuses(db) == [(1, "retired"), (2, "active")]
+
+
+async def test_the_swap_waits_for_a_change_of_sharing(
+    setup: tuple[RoleDatabase, Ingestor],  # noqa: F811
+) -> None:
+    """It locks the base's row and only then writes it: neither may end in a deadlock."""
+    db, ingestor = setup
+    kb = await _ready_base(db, ingestor)
+    await _new_profile(db)
+    reindexer = _reindexer(ingestor, _Other(1024))
+    assert await reindexer.reindex_base(kb) == 1
+    await _new_profile(db, "building")
+    await _migrator(
+        db, "UPDATE knowledge.index_profiles SET status = 'active' WHERE profile_id = 1"
+    )
+    await _migrator(db, "UPDATE knowledge.bases SET profile_id = 1")
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as sharer:
+        await sharer.execute(
+            "SELECT 1 FROM knowledge.bases WHERE kb_id = %s FOR NO KEY UPDATE", (kb,)
+        )
+        swap = asyncio.create_task(reindexer.swap())
+        await asyncio.sleep(0.5)
+        assert not swap.done()
+        await sharer.execute("UPDATE knowledge.bases SET name = 'new' WHERE kb_id = %s", (kb,))
+        await sharer.commit()
+    assert await asyncio.wait_for(swap, 10) is True
+
+
+async def test_the_swap_waits_for_a_new_base(
+    setup: tuple[RoleDatabase, Ingestor],  # noqa: F811
+) -> None:
+    """Its foreign key locks the profile after the table: the swap must not hold it by then."""
+    db, ingestor = setup
+    await _ready_base(db, ingestor)
+    await _new_profile(db)
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as creator:
+        await creator.execute("LOCK TABLE knowledge.bases IN ROW EXCLUSIVE MODE")  # an INSERT's
+        swap = asyncio.create_task(_reindexer(ingestor, _Other(1024)).swap())
+        await asyncio.sleep(0.5)
+        assert not swap.done()
+        await creator.execute(
+            "SELECT 1 FROM knowledge.index_profiles WHERE status = 'active' FOR KEY SHARE"
+        )
+        await creator.commit()
+    assert await asyncio.wait_for(swap, 10) is False  # the first base is not covered yet

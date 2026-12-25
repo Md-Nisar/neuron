@@ -1,6 +1,8 @@
-"""The operator's `workspace create` command line (WS-03.01): checked before any database."""
+"""The operator's `workspace` command line (WS-03.01, WS-04.03): checked before any database."""
 
 from __future__ import annotations
+
+import uuid
 
 import pytest
 
@@ -18,6 +20,10 @@ _CREATE = ["workspace", "create", "--name", "Acme", "--owner-subject", "s1", "--
         ["workspace", "verify", *_CREATE[2:]],
         ["setup", "--name", "Acme"],
         ["setup", "--confirm"],
+        ["workspace", "suspend"],
+        ["workspace", "resume", "--id", "acme"],
+        ["workspace", "suspend", "--id", str(uuid.uuid4()), "--name", "Acme"],
+        [*_CREATE, "--id", str(uuid.uuid4())],
     ],
 )
 def test_the_options_go_with_the_command(argv: list[str]) -> None:

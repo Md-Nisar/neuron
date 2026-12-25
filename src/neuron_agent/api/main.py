@@ -23,6 +23,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import FrameType
 from typing import Annotated, Any
 from urllib.parse import quote, urlsplit
@@ -47,6 +48,7 @@ from neuron_agent.config.settings import Settings, get_settings
 from neuron_agent.errors.base import (
     AppError,
     AuthenticationError,
+    AuthorizationError,
     ConcurrentRunsExceededError,
     DownloadBusyError,
     IngestionConcurrencyError,
@@ -103,6 +105,7 @@ from neuron_agent.schemas.agent import (
 from neuron_agent.schemas.knowledge import (
     TITLE_MAX,
     DocumentAccepted,
+    ExportedKnowledgeBase,
     KnowledgeBase,
     KnowledgeBaseCreate,
     KnowledgeBasesResponse,
@@ -119,6 +122,10 @@ from neuron_agent.schemas.knowledge import (
     document_title,
 )
 from neuron_agent.schemas.workspaces import (
+    UsageOfLimit,
+    WorkspaceDeletion,
+    WorkspaceDeletionRequest,
+    WorkspaceExport,
     WorkspaceInvitationCreate,
     WorkspaceInvitationCreated,
     WorkspaceInvitationsResponse,
@@ -127,6 +134,7 @@ from neuron_agent.schemas.workspaces import (
     WorkspaceMembersResponse,
     WorkspaceMemberUpdate,
     WorkspacesResponse,
+    WorkspaceUsage,
 )
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
@@ -1386,6 +1394,92 @@ async def _remove_member(principal: Principal | None, member_id: uuid.UUID | Non
     except AppError as exc:
         raise _http_error("workspace_member_remove_failed", exc) from exc
     return Response(status_code=204)
+
+
+@app.get("/v1/workspace/usage", response_model=WorkspaceUsage)
+async def get_workspace_usage(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceUsage:
+    """The company's totals beside its limits, for its owners and admins (ADR 0023; WS-04.02)."""
+    try:
+        place = _workspace(principal)
+        workspaces.require_admin(place, "workspaces:read_usage")
+        tokens, runs = await service.workspace_usage(place.workspace_id)
+        stored = None
+        if settings.knowledge_enabled:
+            stored = await knowledge.company_usage(place.member_key)
+    except AppError as exc:
+        raise _http_error("workspace_usage_failed", exc) from exc
+    documents = size = None
+    if stored is not None:
+        documents = UsageOfLimit(used=stored[0], limit=settings.workspace_max_documents)
+        size = UsageOfLimit(used=stored[1], limit=settings.workspace_max_bytes)
+    return WorkspaceUsage(
+        tokens=UsageOfLimit(used=tokens, limit=settings.workspace_token_budget),
+        token_window_seconds=settings.user_token_budget_window_seconds,
+        runs=UsageOfLimit(used=runs, limit=settings.workspace_max_concurrent_runs),
+        documents=documents,
+        bytes=size,
+    )
+
+
+@app.get("/v1/workspace/export", response_model=WorkspaceExport)
+async def export_workspace(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> WorkspaceExport:
+    """The company's members and shared knowledge, for an owner (ADR 0023; WS-04.04)."""
+    action = "workspaces:export"
+    try:
+        place = _workspace(principal)
+        workspaces.require_owner(place, action)
+        bases: list[ExportedKnowledgeBase] | None = None
+        left_out = None
+        if settings.knowledge_enabled:
+            if principal is None or "knowledge:read" not in principal.scopes:
+                audit(
+                    "authorization_denied",
+                    outcome="denied",
+                    actor=place.member_key[:12],
+                    action="knowledge:read",
+                    resource_type="workspace",
+                    resource_id=str(place.workspace_id),
+                    reason="insufficient_scope",
+                )
+                raise AuthorizationError("the token must allow reading knowledge too")
+            bases, left_out = await knowledge.export_company(place.member_key, _roles(principal))
+        members = await workspaces.members(place)
+    except AppError as exc:
+        raise _http_error("workspace_export_failed", exc) from exc
+    audit(
+        "workspace_exported",
+        outcome="allowed",
+        actor=place.member_key[:12],
+        action=action,
+        resource_type="workspace",
+        resource_id=str(place.workspace_id),
+        count=len(bases or []),
+    )
+    return WorkspaceExport(
+        workspace_id=place.workspace_id,
+        exported_at=datetime.now(UTC),
+        members=members,
+        knowledge_bases=bases,
+        knowledge_bases_not_included=left_out,
+    )
+
+
+@app.post("/v1/workspace/deletion", response_model=WorkspaceDeletion, status_code=202)
+async def request_workspace_deletion(
+    body: WorkspaceDeletionRequest,
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:manage"))] = None,
+) -> WorkspaceDeletion:
+    """Close the company now and delete its data after 30 days (ADR 0023; WS-04.03)."""
+    try:
+        return WorkspaceDeletion(
+            deletes_after=await workspaces.request_deletion(_workspace(principal), body.name)
+        )
+    except AppError as exc:
+        raise _http_error("workspace_deletion_request_failed", exc) from exc
 
 
 @app.post("/v1/workspace/invitations", response_model=WorkspaceInvitationCreated, status_code=201)

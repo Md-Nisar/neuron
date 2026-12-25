@@ -155,6 +155,12 @@ class WorkspaceAlreadyMemberError(AppError):
     context = ErrorContext(code="workspace_already_member", http_status=409)
 
 
+class WorkspaceNameMismatchError(AppError):
+    """The name typed to confirm a company's deletion is not its name."""
+
+    context = ErrorContext(code="workspace_name_mismatch", http_status=409)
+
+
 class WorkspaceLastOwnerError(AppError):
     """The change would leave the company without an owner."""
 
@@ -227,6 +233,20 @@ class QuotaExceededError(AppError):
     def __init__(self, retry_after_seconds: int) -> None:
         super().__init__("user token budget exceeded")
         self.retry_after_seconds = max(1, retry_after_seconds)
+
+
+class WorkspaceRunsExceededError(ConcurrentRunsExceededError):
+    """The company has as many runs in flight as it may have (ADR 0023; WS-04.01)."""
+
+    context = ErrorContext(
+        code="workspace_too_many_concurrent_runs", http_status=429, retryable=True
+    )
+
+
+class WorkspaceQuotaExceededError(QuotaExceededError):
+    """The company's members together spent its rolling token budget."""
+
+    context = ErrorContext(code="workspace_quota_exceeded", http_status=429, retryable=True)
 
 
 class RunTimeoutError(AppError):

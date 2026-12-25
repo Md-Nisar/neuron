@@ -47,6 +47,8 @@ from neuron_agent.errors.base import (
     ShuttingDownError,
     ThreadBusyError,
     ThreadNotFoundError,
+    WorkspaceQuotaExceededError,
+    WorkspaceRunsExceededError,
 )
 from neuron_agent.graphs.main_graph import build_graph
 from neuron_agent.knowledge.retrieval import Retriever
@@ -100,7 +102,7 @@ from neuron_agent.security.output_policy import (
     block_images,
 )
 from neuron_agent.security.run_guard import RunClaimDenied, RunDenialReason, RunGuard, RunLease
-from neuron_agent.security.usage_budget import BudgetReservation, TokenBudget
+from neuron_agent.security.usage_budget import BudgetDecision, BudgetReservation, TokenBudget
 from neuron_agent.security.workspaces import Workspaces
 from neuron_agent.services.streaming import AnswerTokenExtractor, StreamEvent, tool_call_names
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
@@ -119,6 +121,12 @@ logger = structlog.get_logger(__name__)
 def estimate_prompt_tokens(message: str) -> int:
     """A deliberately high token estimate of the user message (UTF-8 bytes / 3, at least 1)."""
     return max(1, -(-len(message.encode()) // 3))
+
+
+def _company_key(principal: Principal | None) -> str | None:
+    """What a company's own limits are counted under; None in a personal workspace."""
+    workspace = principal.workspace if principal is not None else None
+    return None if workspace is None else f"workspace:{workspace.workspace_id}"
 
 
 class StopSignal(Protocol):
@@ -174,6 +182,9 @@ class AgentService:
         self._persistence = persistence or build_persistence(settings)
         self._token_budget = token_budget or build_token_budget(settings, self._persistence)
         self._run_guard = run_guard or build_run_guard(settings, self._persistence)
+        # A company's own limits, beside each member's (ADR 0023; WS-04.01).
+        self._workspace_budget = build_token_budget(settings, self._persistence, workspace=True)
+        self._workspace_runs = build_run_guard(settings, self._persistence, workspace=True)
         # Data rights only (export, erase); the API's own instance serves the knowledge routes.
         self._knowledge = KnowledgeBases(settings, lambda: self._persistence.pool)
         self._graph: Any | None = None
@@ -336,6 +347,7 @@ class AgentService:
         budget_key = owner_key or "anonymous"
         reservation = await self._reserve_budget(
             budget_key,
+            principal,
             self._settings.max_output_tokens
             + estimate_prompt_tokens(with_pasted_text(message, pasted_text)),
         )
@@ -347,12 +359,14 @@ class AgentService:
                 thread_id = await self._resolve_thread(request.thread_id, owner_key)
             bind_correlation_context(request_id=None, thread_id=thread_id)
             lease = self._count_in_flight(
-                await self._claim(thread_id, streaming=streaming, owner_key=budget_key),
+                await self._claim(
+                    thread_id, streaming=streaming, owner_key=budget_key, principal=principal
+                ),
                 reservation,
             )
         except BaseException:
             # No run will happen: give the reservation back (shielded, never raises).
-            await self._token_budget.settle(reservation, 0)
+            await self._settle(reservation, 0)
             raise
         owner_state = (
             {"owner_key": owner_key}
@@ -418,28 +432,65 @@ class AgentService:
                 run_id=run.run_id,
             )
 
-    async def _reserve_budget(self, budget_key: str, tokens: int) -> BudgetReservation:
-        """Reserve `tokens` of the owner's budget, or raise `QuotaExceededError`."""
+    async def _reserve_budget(
+        self, budget_key: str, principal: Principal | None, tokens: int
+    ) -> BudgetReservation:
+        """Reserve `tokens` of the owner's budget and, in a company, of the company's, or raise
+        `QuotaExceededError`."""
         decision = await self._token_budget.reserve(budget_key, tokens)
         if not decision.allowed or decision.reservation is None:
-            metrics.record_policy_block("token_budget")
-            logger.warning(
-                "user_limit_exceeded",
-                limit_type="token_budget",
-                owner_key_prefix=budget_key[:12],
-                retry_after=decision.retry_after_seconds,
-            )
-            audit(
-                "limit_exceeded",
-                outcome="denied",
-                actor=budget_key[:12] if self._settings.auth_mode == "jwt" else None,
-                issuer_id=self._settings.auth_issuer_id,
-                action=_AGENT_INVOKE,
-                resource_type="agent",
-                reason="token_budget",
-            )
+            self._refuse_budget(budget_key, "token_budget", decision)
             raise QuotaExceededError(decision.retry_after_seconds)
-        return decision.reservation
+        reservation, company = decision.reservation, _company_key(principal)
+        if company is None:
+            return reservation
+        try:
+            decision = await self._workspace_budget.reserve(company, tokens)
+        except BaseException:
+            await self._settle(reservation, 0)
+            raise
+        if not decision.allowed or decision.reservation is None:
+            await self._settle(reservation, 0)
+            self._refuse_budget(budget_key, "workspace_token_budget", decision)
+            raise WorkspaceQuotaExceededError(decision.retry_after_seconds)
+        reservation.workspace = decision.reservation
+        return reservation
+
+    def _refuse_budget(self, budget_key: str, limit: str, decision: BudgetDecision) -> None:
+        metrics.record_policy_block(limit)
+        logger.warning(
+            "user_limit_exceeded",
+            limit_type=limit,
+            owner_key_prefix=budget_key[:12],
+            retry_after=decision.retry_after_seconds,
+        )
+        audit(
+            "limit_exceeded",
+            outcome="denied",
+            actor=budget_key[:12] if self._settings.auth_mode == "jwt" else None,
+            issuer_id=self._settings.auth_issuer_id,
+            action=_AGENT_INVOKE,
+            resource_type="agent",
+            reason=limit,
+        )
+
+    async def _settle(self, reservation: BudgetReservation, tokens: int | None) -> None:
+        """Charge a run's `tokens`, or its whole reservation if None, wherever it was reserved."""
+        company = reservation.workspace
+        try:
+            await self._token_budget.settle(
+                reservation, reservation.tokens if tokens is None else tokens
+            )
+        finally:  # a caller cancelled in between must still settle the company's
+            if company is not None:
+                await self._workspace_budget.settle(
+                    company, company.tokens if tokens is None else tokens
+                )
+
+    async def workspace_usage(self, workspace_id: uuid.UUID) -> tuple[int, int]:
+        """The tokens and runs that count against a company's limits now."""
+        key = f"workspace:{workspace_id}"
+        return await self._workspace_budget.used(key), await self._workspace_runs.runs_of(key)
 
     def _can_pause(self) -> bool:
         """Whether a run on this service can wait for an approval."""
@@ -573,14 +624,18 @@ class AgentService:
         # Cheap refusals first: nothing is reserved or claimed for an approval that isn't there.
         await self._matching_interrupt(thread_id, owner_key, approval_id)
         budget_key = owner_key or "anonymous"
-        reservation = await self._reserve_budget(budget_key, self._settings.max_output_tokens)
+        reservation = await self._reserve_budget(
+            budget_key, principal, self._settings.max_output_tokens
+        )
         try:
             lease = self._count_in_flight(
-                await self._claim(thread_id, streaming=streaming, owner_key=budget_key),
+                await self._claim(
+                    thread_id, streaming=streaming, owner_key=budget_key, principal=principal
+                ),
                 reservation,
             )
         except BaseException:
-            await self._token_budget.settle(reservation, 0)
+            await self._settle(reservation, 0)
             raise
         try:
             # Again, now that no other decision can run: a decision is single-use.
@@ -863,10 +918,13 @@ class AgentService:
             # (APP_MAX_OUTPUT_TOKENS per model call, APP_MAX_AGENT_ITERATIONS calls).
             queue.put_nowait(None)
 
-    async def _claim(self, thread_id: str, *, streaming: bool, owner_key: str) -> RunLease:
-        """Claim the thread (reject-on-busy) and, for streams, a concurrency slot."""
+    async def _claim(
+        self, thread_id: str, *, streaming: bool, owner_key: str, principal: Principal | None
+    ) -> RunLease:
+        """Claim the thread (reject-on-busy), a run of the owner's and, in a company, one of the
+        company's; for streams, also a concurrency slot."""
         try:
-            return await self._run_guard.claim(
+            lease = await self._run_guard.claim(
                 thread_id=thread_id,
                 owner_key=owner_key,
                 streaming=streaming,
@@ -874,6 +932,27 @@ class AgentService:
             )
         except RunClaimDenied as denied:
             raise self._denial(denied.reason, owner_key) from None
+        company = _company_key(principal)
+        if company is None:
+            return lease
+        try:
+            shared = await self._workspace_runs.claim(
+                thread_id=thread_id, owner_key=company, streaming=False, guard_thread=False
+            )
+        except RunClaimDenied:
+            await lease.release()
+            raise self._denial("workspace_concurrent_runs", owner_key) from None
+        except BaseException:
+            await lease.release()
+            raise
+
+        async def release() -> None:
+            try:
+                await lease.release()
+            finally:
+                await shared.release()
+
+        return RunLease(release)
 
     def _count_in_flight(self, lease: RunLease, reservation: BudgetReservation) -> RunLease:
         """Count the run until its lease is released, for the `service_draining` log.
@@ -888,11 +967,13 @@ class AgentService:
                 await lease.release()
             finally:
                 self._in_flight -= 1
-                await self._token_budget.settle(reservation, 0)
+                await self._settle(reservation, 0)
 
         return RunLease(release)
 
-    def _denial(self, reason: RunDenialReason, owner_key: str) -> AppError:
+    def _denial(
+        self, reason: RunDenialReason | Literal["workspace_concurrent_runs"], owner_key: str
+    ) -> AppError:
         """Record a refused claim and return the error to raise for it."""
         if reason == "thread_busy":
             logger.info("agent_thread_busy")
@@ -905,7 +986,7 @@ class AgentService:
         else:
             logger.warning(
                 "user_limit_exceeded",
-                limit_type="concurrent_runs",
+                limit_type=reason,
                 owner_key_prefix=owner_key[:12],
             )
         audit(
@@ -919,15 +1000,15 @@ class AgentService:
         )
         if reason == "concurrent_streams":
             return CapacityError("too many concurrent streams")
+        if reason == "workspace_concurrent_runs":
+            return WorkspaceRunsExceededError("too many concurrent runs in the company")
         return ConcurrentRunsExceededError("too many concurrent runs")
 
     async def _finish_usage(self, run: PreparedRun) -> None:
         usage = run.authorization.usage or TokenUsageAccumulator()
         # A run that reported no usage may still have spent tokens (cancelled, timed out, or a
         # provider that omits usage): keep the whole reservation rather than guess low.
-        await self._token_budget.settle(
-            run.budget_reservation, usage.total_tokens or run.budget_reservation.tokens
-        )
+        await self._settle(run.budget_reservation, usage.total_tokens or None)
         logger.info(
             "model_token_usage",
             request_id=run.request_id,

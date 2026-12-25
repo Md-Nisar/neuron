@@ -102,11 +102,13 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "neuron_audit_log": frozenset(),
     "neuron_audit_head": frozenset(),
     # Companies and their members (ADR 0023): read on every request. The app role may also
-    # add, change and remove members (`table_grant_statements`), and nothing else.
+    # add, change and remove members and carry out a company's deletion
+    # (`table_grant_statements`), and nothing else.
     "neuron_workspaces": frozenset({"SELECT"}),
-    "neuron_workspace_members": frozenset({"SELECT"}),
+    "neuron_workspace_members": frozenset({"SELECT", "DELETE"}),
     # Invitation links (WS-03.03): made by the app role, which may then only use or revoke them.
-    "neuron_workspace_invitations": frozenset({"SELECT"}),
+    # The retention job deletes both with their company.
+    "neuron_workspace_invitations": frozenset({"SELECT", "DELETE"}),
     "neuron_migrations": frozenset(),
     "checkpoint_migrations": frozenset(),
     # LangGraph's `AsyncPostgresStore` tables, created only when memory is enabled (ADR 0009).
@@ -121,6 +123,8 @@ _IDENTITY_FUNCTION = "neuron_identity_status"
 # How the app role adds to the audit log, which it cannot otherwise reach (migration 39).
 AUDIT_LOG_TABLE = "neuron_audit_log"
 _AUDIT_FUNCTION = "neuron_audit_append"
+# In `table_grant_statements`'s `present` once migration 49 has added them to `neuron_workspaces`.
+_DELETION_COLUMNS = "neuron_workspaces.deleted_at"
 # The full-text candidate search the app role runs instead of querying chunks (migration 33).
 # The `kb_scope` filter is the policy's own expression; `$1`..`$4` are its arguments.
 SEARCH_TEXT_SIGNATURE = "knowledge.search_text(uuid[], regconfig, text, integer)"
@@ -995,6 +999,107 @@ ALTER TABLE knowledge.bases ADD COLUMN IF NOT EXISTS workspace_access text
 """,
         feature="knowledge",
     ),
+    # A company's storage is counted at each upload (WS-04.01), deleted documents included, which
+    # no other index on `kb_id` covers.
+    Migration(
+        version=47,
+        name="documents_kb_size_idx",
+        sql="CREATE INDEX CONCURRENTLY IF NOT EXISTS documents_kb_size_idx"
+        " ON knowledge.documents (kb_id) INCLUDE (size_bytes)",
+        concurrent=True,
+        index="knowledge.documents_kb_size_idx",
+        feature="knowledge",
+    ),
+    Migration(
+        version=48,
+        name="bases_workspace_idx",
+        sql="CREATE INDEX CONCURRENTLY IF NOT EXISTS bases_workspace_idx"
+        " ON knowledge.bases (workspace_id) WHERE workspace_id IS NOT NULL",
+        concurrent=True,
+        index="knowledge.bases_workspace_idx",
+        feature="knowledge",
+    ),
+    Migration(
+        version=49,
+        name="workspace_deletion",
+        # When an owner asked for the company's deletion, and when it was finished (WS-04.03). The
+        # row stays for good, without its name: once a company has existed, sharing by role
+        # between personal bases must not come back (ADR 0023 decision 8).
+        sql="""
+ALTER TABLE neuron_workspaces ADD COLUMN IF NOT EXISTS deletion_requested_at timestamptz;
+ALTER TABLE neuron_workspaces ADD COLUMN IF NOT EXISTS deleted_at timestamptz
+""",
+    ),
+    Migration(
+        version=50,
+        name="workspace_status_guard",
+        # What the app role may do to a company's row (WS-04.03), beside its column rights: start a
+        # deletion now, and finish one whose 30 days are over. It cannot reopen a company an
+        # operator suspended, undo or backdate a deletion, or rename a company. Whoever owns the
+        # table (the operator's commands and the last-owner trigger) is exempt.
+        sql="""
+DO $do$
+BEGIN
+    EXECUTE format($f$
+CREATE OR REPLACE FUNCTION %1$I.neuron_workspace_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $body$
+BEGIN
+    IF pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'USAGE')
+        OR (OLD.status = 'active' AND NEW.status = 'deleting' AND NEW.name = OLD.name
+            AND NEW.deletion_requested_at = now() AND NEW.deleted_at IS NULL)
+        OR (OLD.status = 'deleting' AND NEW.status = 'deleting' AND OLD.deleted_at IS NULL
+            AND NEW.deletion_requested_at = OLD.deletion_requested_at
+            AND OLD.deletion_requested_at <= now() - interval '30 days'
+            AND NEW.deleted_at = now() AND NEW.name = 'deleted')
+    THEN
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'permission denied to change a company this way'
+        USING ERRCODE = 'insufficient_privilege';
+END
+$body$
+$f$, current_schema());
+END
+$do$;
+CREATE TRIGGER neuron_workspace_guard BEFORE UPDATE ON neuron_workspaces
+    FOR EACH ROW EXECUTE FUNCTION neuron_workspace_guard()
+""",
+    ),
+    Migration(
+        version=51,
+        name="workspace_delete_guard",
+        # The app role may delete members and invitations (WS-04.03) only once their company's 30
+        # days are over. A member's row holds the only key to their private data, so losing it
+        # early would strand that data.
+        sql="""
+DO $do$
+BEGIN
+    EXECUTE format($f$
+CREATE OR REPLACE FUNCTION %1$I.neuron_workspace_delete_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $body$
+BEGIN
+    IF pg_has_role(current_user, (SELECT relowner FROM pg_class WHERE oid = TG_RELID), 'USAGE')
+        OR EXISTS (
+            SELECT 1 FROM %1$I.neuron_workspaces w
+            WHERE w.workspace_id = OLD.workspace_id AND w.status = 'deleting'
+            AND w.deletion_requested_at <= now() - interval '30 days')
+    THEN
+        RETURN OLD;
+    END IF;
+    RAISE EXCEPTION 'permission denied to delete this before its company'
+        USING ERRCODE = 'insufficient_privilege';
+END
+$body$
+$f$, current_schema());
+END
+$do$;
+CREATE TRIGGER neuron_workspace_member_delete_guard BEFORE DELETE ON neuron_workspace_members
+    FOR EACH ROW EXECUTE FUNCTION neuron_workspace_delete_guard();
+CREATE TRIGGER neuron_workspace_invitation_delete_guard
+    BEFORE DELETE ON neuron_workspace_invitations
+    FOR EACH ROW EXECUTE FUNCTION neuron_workspace_delete_guard()
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
@@ -1417,17 +1522,24 @@ def table_grant_statements(
             sql.SQL("REVOKE INSERT, UPDATE, DELETE ON {} FROM {}").format(workspaces, role)
         )
         # After the REVOKE, which takes column rights back too.
+        members = sql.Identifier(schema, "neuron_workspace_members")
+        statements.append(sql.SQL("GRANT DELETE ON {} TO {}").format(members, role))
         statements.append(
             sql.SQL(
                 "GRANT INSERT (workspace_id, owner_key, member_key, role, display_name),"
                 " UPDATE (role, display_name, joined_at, updated_at, removed_at) ON {} TO {}"
-            ).format(sql.Identifier(schema, "neuron_workspace_members"), role)
+            ).format(members, role)
+        )
+    if present is None or _DELETION_COLUMNS in present:
+        statements.append(
+            sql.SQL(
+                "GRANT UPDATE (status, deletion_requested_at, deleted_at, name, updated_at)"
+                " ON {} TO {}"
+            ).format(sql.Identifier(schema, "neuron_workspaces"), role)
         )
     if invitations is not None:
-        statements.append(sql.SQL("GRANT SELECT ON {} TO {}").format(invitations, role))
-        statements.append(
-            sql.SQL("REVOKE INSERT, UPDATE, DELETE ON {} FROM {}").format(invitations, role)
-        )
+        statements.append(sql.SQL("GRANT SELECT, DELETE ON {} TO {}").format(invitations, role))
+        statements.append(sql.SQL("REVOKE INSERT, UPDATE ON {} FROM {}").format(invitations, role))
         # Not `expires_at`: how long a link lasts is the table's default.
         statements.append(
             sql.SQL(
@@ -1452,6 +1564,13 @@ async def _grant(conn: psycopg.AsyncConnection[dict[str, object]], role: _AppRol
             present.add(_IDENTITY_FUNCTION)
         if await _function(conn, _audit_signature(conn, role.schema)):
             present.add(_AUDIT_FUNCTION)
+        cursor = await conn.execute(
+            "SELECT 1 FROM pg_attribute WHERE attname = 'deleted_at'"
+            " AND attrelid = to_regclass(format('%%I.neuron_workspaces', %s::text))",
+            (role.schema,),
+        )
+        if await cursor.fetchone():
+            present.add(_DELETION_COLUMNS)
         cursor = await conn.execute(
             "SELECT tablename::text AS name FROM pg_tables WHERE schemaname = %s",
             (KNOWLEDGE_SCHEMA,),
@@ -1649,7 +1768,9 @@ async def _check_identity(
                 " rotating it orphans existing threads (OPERATIONS.md), so pass"
                 " --rotate-identity-key to replace the stored check value"
             )
-        cursor = await conn.execute("SELECT EXISTS (SELECT 1 FROM neuron_workspaces) AS found")
+        cursor = await conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM neuron_workspace_members) AS found"
+        )
         row = await cursor.fetchone()
         if row is None or row["found"]:
             raise IdentityKeyMismatch(

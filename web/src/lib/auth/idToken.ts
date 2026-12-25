@@ -28,6 +28,8 @@ function decodePayload(token: string): Record<string, unknown> {
 }
 
 export interface IdentityClaims {
+  /** Who signed in, at this provider. Only to notice that it changed; never shown or kept. */
+  subject: string;
   /** A display name for the UI. Untrusted text: render it as text, bounded. */
   displayName: string | null;
 }
@@ -48,7 +50,10 @@ export function checkIdToken(
   const audience = claims["aud"];
   const audiences = typeof audience === "string" ? [audience] : audience;
   const exp = claims["exp"];
+  const subject = claims["sub"];
   if (
+    typeof subject !== "string" ||
+    subject === "" ||
     claims["iss"] !== config.issuer ||
     !Array.isArray(audiences) ||
     !audiences.includes(config.clientId) ||
@@ -60,5 +65,8 @@ export function checkIdToken(
     throw new IdTokenError();
   }
   const name = claims["preferred_username"] ?? claims["name"];
-  return { displayName: typeof name === "string" && name !== "" ? name.slice(0, 64) : null };
+  return {
+    subject,
+    displayName: typeof name === "string" && name !== "" ? name.slice(0, 64) : null,
+  };
 }

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,19 +13,37 @@ const RUN = "5a7f2c10-1b2c-4d3e-8f90-a1b2c3d4e5f6";
 /** The API of someone with a personal workspace and one company, each with its own data. */
 function setup(
   workspaces: unknown = [{ workspace_id: ACME, name: "Acme\u202E Ltd", role: "member" }],
+  list: Response | Promise<Response> | null = null,
 ) {
   const personal = fakeApi({
     memories: [memory(1, "likes tea")],
     threads: [{ ...thread(1, 2), title: "holiday plans" }],
   });
   const company = fakeApi({ memories: [], threads: [{ ...thread(2, 2), title: "budget" }] });
-  const state: { gone: boolean; wait: Promise<Response> | null } = { gone: false, wait: null };
+  const state = {
+    gone: false,
+    wait: null as Promise<Response> | null,
+    left: 0,
+    joins: [] as unknown[],
+    join: jsonResponse(200, { workspace_id: ACME, name: "Acme", role: "member" }) as
+      Response | Promise<Response>,
+    leave: null as Promise<Response> | null,
+    lastOwner: false,
+    deletions: [] as unknown[],
+    list: null as Response | Promise<Response> | null, // the next answer to the list of companies
+    deletion: jsonResponse(202, { deletes_after: "2027-01-23T10:00:00Z" }),
+  };
   const stream = controlledStream();
   const seen: { path: string; workspace: string | null; signal: AbortSignal | null }[] = [];
   const fetchMock = vi.fn<typeof fetch>((input, init) => {
     const url = new URL(input instanceof URL ? input.href : (input as string));
     const workspace = new Headers(init?.headers).get("X-Workspace-Id");
     seen.push({ path: url.pathname, workspace, signal: init?.signal ?? null });
+    if (url.pathname === "/v1/me/workspaces" && state.list !== null) {
+      const once = state.list;
+      state.list = null;
+      return Promise.resolve(once);
+    }
     if (url.pathname === "/v1/me/workspaces") {
       return Promise.resolve(
         workspaces === null
@@ -33,14 +51,32 @@ function setup(
           : jsonResponse(200, { workspaces }),
       );
     }
+    if (url.pathname === "/v1/workspace/invitations/accept") {
+      state.joins.push(JSON.parse(init?.body as string));
+      return Promise.resolve(state.join);
+    }
     if (workspace !== null && state.wait !== null) return state.wait;
     if (workspace !== null && state.gone)
       return Promise.resolve(jsonResponse(404, { detail: "workspace_not_found" }));
+    if (url.pathname === "/v1/workspace/members/me") {
+      if (state.lastOwner)
+        return Promise.resolve(jsonResponse(409, { detail: "workspace_last_owner" }));
+      if (state.leave !== null) return state.leave;
+      state.left += 1;
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    if (url.pathname === "/v1/workspace/deletion") {
+      state.deletions.push([workspace, JSON.parse(init?.body as string)]);
+      return Promise.resolve(state.deletion);
+    }
+    if (url.pathname === "/v1/workspace/members")
+      return Promise.resolve(jsonResponse(200, { members: [] }));
     if (url.pathname === "/v1/agent/stream") return Promise.resolve(sseResponse(stream.stream));
     return (workspace === ACME ? company : personal).fetch(input, init);
   });
   vi.stubGlobal("fetch", fetchMock);
-  const view = render(
+  if (list !== null) state.list = list;
+  const page = () => (
     <SignedInView
       auth={{
         displayName: "alice",
@@ -50,9 +86,14 @@ function setup(
       }}
       apiUrl="http://127.0.0.1:8000"
       maxChars={12_000}
-    />,
+    />
   );
-  return { view, seen, state, stream, user: userEvent.setup() };
+  const view = render(page());
+  /** A new access token: the app renders with new functions, and asks for the list again. */
+  const renew = () => {
+    view.rerender(page());
+  };
+  return { view, seen, state, stream, renew, user: userEvent.setup() };
 }
 
 function deferred() {
@@ -66,6 +107,7 @@ function deferred() {
 const switcher = () => screen.findByRole("combobox", { name: "Workspace" });
 
 afterEach(() => {
+  window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
 
@@ -79,6 +121,50 @@ describe("switching workspace", () => {
       expect(seen.every((call) => call.workspace === null)).toBe(true);
     },
   );
+
+  it("waits for Enter when a key chose the company in a closed list", async () => {
+    const { seen, user } = setup();
+    const list = await switcher();
+    list.focus();
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    fireEvent.change(list, { target: { value: ACME } });
+    expect(screen.getByText("Press Enter to switch.")).toBeInTheDocument();
+    expect(seen.every((call) => call.workspace === null)).toBe(true);
+    fireEvent.blur(list);
+    expect(list).toHaveValue("");
+
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    fireEvent.change(list, { target: { value: ACME } });
+    await user.type(list, "{Enter}", { skipClick: true });
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+  });
+
+  it("says so when the companies cannot be loaded, and asks again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup(undefined, jsonResponse(503, { detail: "persistence_unavailable" }));
+      expect(await screen.findByText(/companies could not be loaded/)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(await switcher()).toBeInTheDocument();
+      expect(screen.queryByText(/companies could not be loaded/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes up a new role, without losing the page, when the list is read again", async () => {
+    const { state, renew, user } = setup();
+    await user.selectOptions(await switcher(), ACME);
+    await user.type(await screen.findByRole("textbox", { name: "Message" }), "half a thought");
+    state.list = jsonResponse(200, {
+      workspaces: [{ workspace_id: ACME, name: "Acme", role: "admin" }],
+    });
+    renew();
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    expect(await screen.findByText(/Your role: Admin/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Chat" }));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("half a thought");
+  });
 
   it("shows where you are, and sends every request there", async () => {
     const { view, seen, user } = setup();
@@ -171,6 +257,15 @@ describe("switching workspace", () => {
     expect(await switcher()).toHaveValue(other);
   });
 
+  it("says what the company keeps when a person erases their data there", async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: "Your data" }));
+    expect(screen.queryByText(/stay with the company/)).toBeNull();
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "Your data" }));
+    expect(screen.getByText(/bases you shared here.*stay with the company/)).toBeInTheDocument();
+  });
+
   it("goes back to the personal workspace, and says so, when access ends", async () => {
     const { state, user } = setup();
     await user.selectOptions(await switcher(), ACME);
@@ -184,5 +279,163 @@ describe("switching workspace", () => {
     expect(await screen.findByText("holiday plans")).toBeInTheDocument();
     expect(screen.queryByText("budget")).toBeNull();
     expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+  });
+
+  it("shows a company's page only there; a plain member sees no list but may leave", async () => {
+    const { view, seen, state, user } = setup();
+    await switcher();
+    expect(screen.queryByRole("button", { name: "People" })).toBeNull();
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    expect(screen.getByText(/Your role: Member/)).toBeInTheDocument();
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+    expect(state.left).toBe(0);
+    await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+    expect(state.left).toBe(1);
+    expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+    expect(screen.queryByText(/You no longer have access/)).toBeNull();
+    expect(seen.some((call) => call.path === "/v1/workspace/members")).toBe(false);
+  });
+
+  it("says why the last owner cannot leave", async () => {
+    const { state, user } = setup([{ workspace_id: ACME, name: "Acme", role: "owner" }]);
+    state.lastOwner = true;
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+    await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
+    expect(await screen.findByText(/A company needs at least one owner/)).toBeInTheDocument();
+    expect(await switcher()).toHaveValue(ACME);
+  });
+
+  it("lets an owner close the company by typing its name, and takes them home", async () => {
+    // The name holds a hidden character, shown and typed as a marker; the server gets the name.
+    const name = "Acme\u202E Ltd";
+    const { view, state, user } = setup([{ workspace_id: ACME, name, role: "owner" }]);
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    const button = screen.getByRole("button", { name: "Delete this company" });
+    const box = screen.getByRole("textbox", { name: /to confirm/ });
+    await user.type(box, "Acme");
+    expect(button).toBeDisabled();
+    await user.type(box, "[[U+202E] Ltd");
+    state.deletion = jsonResponse(503, { detail: "persistence_error" });
+    await user.click(button);
+    const card = screen.getByRole("region", { name: "Delete this company" });
+    expect(await within(card).findByRole("alert")).toBeInTheDocument();
+    expect(await switcher()).toHaveValue(ACME);
+
+    state.deletion = jsonResponse(202, { deletes_after: "2027-01-23T10:00:00Z" });
+    await user.click(button);
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+    expect(state.deletions).toEqual([
+      [ACME, { name }],
+      [ACME, { name }],
+    ]);
+    expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+  });
+
+  it("offers deletion to owners only", async () => {
+    const { user } = setup([{ workspace_id: ACME, name: "Acme", role: "admin" }]);
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete this company" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download company data" })).toBeNull();
+  });
+
+  it("joins with a link only after the person confirms, then goes there", async () => {
+    window.history.replaceState(null, "", "/#join=abc-DEF_123");
+    const { view, seen, state, user } = setup([]);
+    const dialog = await screen.findByRole("dialog", { name: "Join a company" });
+    expect(await accessibilityViolations(view.baseElement)).toEqual([]);
+    expect(state.joins).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Join" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Use 1 to 100");
+    expect(state.joins).toEqual([]);
+
+    await user.type(within(dialog).getByLabelText(/Your name/), " Mia ");
+    await user.click(within(dialog).getByRole("button", { name: "Join" }));
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    expect(state.joins).toEqual([{ token: "abc-DEF_123", display_name: "Mia" }]);
+    expect(await switcher()).toHaveValue(ACME);
+    expect(window.location.hash).toBe("");
+    // The token is in the body only.
+    expect(seen.some((call) => call.path.includes("abc-DEF_123"))).toBe(false);
+  });
+
+  it.each([
+    [404, "workspace_invitation_not_found", /no longer works/],
+    [409, "workspace_already_member", /already in this company/],
+    [422, "invalid", /Use 1 to 100/],
+  ])("says why a link was refused (%i), and stays put", async (status, detail, text) => {
+    window.history.replaceState(null, "", "/#join=abc");
+    const { state, user } = setup([]);
+    state.join = jsonResponse(status, { detail });
+    await user.type(await screen.findByLabelText(/Your name/), "Mia");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.location.hash).toBe("");
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+  });
+
+  it("notices a link opened while the app is on screen, and ignores other fragments", async () => {
+    setup([]);
+    await screen.findByText("holiday plans");
+    for (const hash of ["#other", "#join=", "#join=<b>"]) {
+      act(() => {
+        window.location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
+    act(() => {
+      window.location.hash = "#join=abc";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(screen.getByRole("dialog", { name: "Join a company" })).toBeInTheDocument();
+  });
+
+  it("keeps a second link that is opened while the first is being used", async () => {
+    window.history.replaceState(null, "", "/#join=first");
+    const { state, user } = setup([]);
+    const answer = deferred();
+    state.join = answer.promise;
+    await user.type(await screen.findByLabelText(/Your name/), "Mia");
+    await user.click(screen.getByRole("button", { name: "Join" }));
+    act(() => {
+      window.location.hash = "#join=second";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    answer.resolve(jsonResponse(200, { workspace_id: ACME, name: "Acme", role: "member" }));
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Join a company" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#join=second");
+  });
+
+  it("stays where a person switched to when their leaving is confirmed late", async () => {
+    const other = "0b000000-0000-4000-8000-00000000000b";
+    const { state, user } = setup([
+      { workspace_id: ACME, name: "Acme", role: "member" },
+      { workspace_id: other, name: "Bolt", role: "member" },
+    ]);
+    await user.selectOptions(await switcher(), ACME);
+    await user.click(await screen.findByRole("button", { name: "People" }));
+    const answer = deferred();
+    state.leave = answer.promise;
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+    await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
+    await user.selectOptions(await switcher(), other);
+    answer.resolve(new Response(null, { status: 204 }));
+    await waitFor(() => {
+      expect(screen.queryByRole("option", { name: "Acme" })).toBeNull();
+    });
+    expect(await switcher()).toHaveValue(other);
   });
 });

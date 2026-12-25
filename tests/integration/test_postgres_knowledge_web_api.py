@@ -82,7 +82,7 @@ async def test_a_page_added_by_another_writer_meanwhile_is_returned_not_duplicat
     theirs = uuid.uuid4()
     check_quota = KnowledgeBases._check_quota
 
-    async def race(self: KnowledgeBases, conn: Any, owner_key: str, size: int) -> None:
+    async def race(self: KnowledgeBases, *args: Any, **final: bool) -> None:
         async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as c:
             await c.execute(
                 "INSERT INTO knowledge.documents (doc_id, kb_id, uploaded_by, title, mime_type,"
@@ -90,7 +90,7 @@ async def test_a_page_added_by_another_writer_meanwhile_is_returned_not_duplicat
                 " 'text/html', 0, 'web', %s, 'queued')",
                 (theirs, kb_id, "b" * 64, _URL),
             )
-        await check_quota(self, conn, owner_key, size)
+        await check_quota(self, *args, **final)
 
     monkeypatch.setattr(KnowledgeBases, "_check_quota", race)
     response = _add(client, alice, kb_id)

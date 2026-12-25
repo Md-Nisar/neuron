@@ -351,7 +351,7 @@ are in seconds. Instruments:
 | `neuron.feedback` | counter | `neuron.feedback.score`: `up`, `down`; `neuron.feedback.reason`: a fixed reason or `none` |
 | `neuron.memory.operations` | counter | `neuron.memory.operation`: `remember`, `list`, `forget`, `erase`; `neuron.outcome`: `success`, `error` |
 | `neuron.model.fallbacks` | counter | `neuron.fallback.from`, `neuron.fallback.to`: the configured model ids switched from and to |
-| `neuron.agent.policy.blocks` | counter | `neuron.rule`: `empty_message`, `message_too_long`, `control_characters`, `token_budget`, `concurrent_runs`, `concurrent_streams`, `request_rate`, `insufficient_scope`, `unknown_tool` |
+| `neuron.agent.policy.blocks` | counter | `neuron.rule`: `empty_message`, `message_too_long`, `control_characters`, `token_budget`, `concurrent_runs`, `workspace_token_budget`, `workspace_concurrent_runs`, `concurrent_streams`, `request_rate`, `insufficient_scope`, `unknown_tool` |
 | `neuron.citations.rejected` | counter, `{citation}` | none. `cite_id`s an answer listed that no knowledge tool returned in its run (made up, or copied from a passage); they are dropped from the answer (log `citations_rejected`) |
 | `neuron.knowledge.search.duration` | histogram | `neuron.knowledge.search.mode` (`hybrid`, `dense`, `fts`), `neuron.outcome` (`success`, `error`), `error.type`. The embedding call and the database queries of one search; a hybrid search whose provider is down still succeeds, on full text (log `knowledge_search_dense_skipped`) |
 | `neuron.knowledge.search.degraded` | counter, `{search}` | `neuron.outcome` (`dense_skipped`: a hybrid search ran on full text only; `rerank_skipped`: the fused order was kept), `error.type` (the stable code, e.g. `embedding_provider_unavailable`, `rerank_timeout`, `rerank_circuit_open`, `processing_locality_forbidden`). Searches that succeeded without a step they were configured for (logs `knowledge_search_dense_skipped`, `knowledge_rerank_skipped`) |
@@ -439,15 +439,40 @@ python -m neuron_agent.persistence.cli workspace create \
 
 - It prints the new workspace's ID, which the owner's client sends as `X-Workspace-Id`.
 - **Copy `sub` exactly from the login provider, and check `APP_AUTH_ISSUER`.** Neuron cannot check
-  either: a wrong one makes a company its owner cannot enter. To recover, set that company's `status`
-  to `suspended` by hand and create it again.
+  either: a wrong one makes a company its owner cannot enter. To recover, create it again and delete the
+  wrong one: as the migration role, `UPDATE neuron_workspaces SET status = 'deleting',
+  deletion_requested_at = now() - interval '30 days' WHERE workspace_id = '<wrong ID>';`, then
+  `make prune-threads`. Check the ID twice: this skips the 30-day wait.
 - **The first company ends sharing by role between personal knowledge bases.** If any base is shared
   that way, the command lists the grants and creates nothing until you add `--confirm`.
 - **After the first company exists, do not roll back** to a version without workspaces: it would match
-  role grants across companies. `APP_IDENTITY_HASH_KEY` can no longer be rotated either.
+  role grants across companies. `APP_IDENTITY_HASH_KEY` cannot be rotated while a company exists.
 - The database refuses to remove, demote, move or delete a company's last owner
   (`neuron_workspace_last_owner`), also in SQL run by hand. It does not cover `TRUNCATE` or a company
-  whose status is `deleting`: before you set one back to `active`, check that it has an owner.
+  whose status is `deleting`.
+
+**Suspend and resume.** `workspace suspend --id <workspace ID>` closes a company at once: every request
+in it gets `404 workspace_not_found`, owners included, and a run in progress loses it at its next tool
+call. Nothing is deleted, but the 30 days for members already removed keep running.
+`workspace resume --id <workspace ID>` opens it again. It also undoes a deletion an owner asked for,
+within 30 days and only while the company has an owner.
+
+**Deletion.** 30 days after the owner's request, `make prune-threads` deletes every member's chats, memories
+and ratings and marks the company's knowledge bases as deleted. The worker (`neuron-worker`) removes those with
+their files, so it must be running; until it has, prune logs `workspace_deletion_waits_for_the_worker`. The
+next prune then deletes the invitations and members and writes `workspace_deleted`. What stays: the audit log,
+the company's row (its ID and dates, no name), counters without content until they expire within the budget
+window, and backups. **A backup holds the company's data until the backup expires**, so tell the customer your
+backup retention. After restoring one made before the deletion finished, run prune again; if it was made before
+the request, the company is active again and an owner must ask once more.
+
+**Limits.** Beside each member's own limits, a company has a token budget (`APP_WORKSPACE_TOKEN_BUDGET`,
+over the same window) and a cap on runs in flight (`APP_WORKSPACE_MAX_CONCURRENT_RUNS`). The stricter
+refuses. They are the same for every company, and use the ledger and lease tables of the users' limits
+under the key `workspace:<id>`. A run in a company therefore costs two more short transactions.
+Its knowledge bases together hold at most `APP_WORKSPACE_MAX_BYTES` and `APP_WORKSPACE_MAX_DOCUMENTS`,
+whoever uploaded; a deleted document counts until its purge. Web pages are sized after they
+are fetched, so pages already queued can take a company a little past its bytes, as for a user.
 
 #### Tamper-evident audit log
 
@@ -655,6 +680,7 @@ Suggested alerts:
 | `503 authentication_unavailable` | the IdP's JWKS can't be fetched | IdP outage |
 | `429 quota_exceeded` | the principal's rolling token budget is spent | Quota exhaustion |
 | `429 too_many_concurrent_runs` | the principal already has `APP_MAX_CONCURRENT_RUNS_PER_USER` runs | Quota exhaustion |
+| `429 workspace_quota_exceeded`, `429 workspace_too_many_concurrent_runs` | the company's members together reached its limit | Quota exhaustion |
 | `429 rate_limited` | request rate, or failed authentications per IP | Quota exhaustion |
 
 - **401/authentication failure spike:** query `logger="neuron_agent.audit" AND event="auth_failed"`
@@ -680,7 +706,8 @@ Suggested alerts:
   the IdP's JWKS before Neuron.
 - **Quota exhaustion (`429`):** query `event="limit_exceeded"` grouped by `reason` and `actor`.
   `token_budget` is `quota_exceeded`, the per-principal rolling budget; `concurrent_runs` is
-  `too_many_concurrent_runs`; `request_rate` and `authentication_attempts` are
+  `too_many_concurrent_runs`; `workspace_token_budget` and `workspace_concurrent_runs` are a
+  company's (group by `workspace_id`); `request_rate` and `authentication_attempts` are
   `rate_limited`; `concurrent_streams` is the process-wide stream cap (`503 too_many_streams`).
   One `actor` dominating points at a single client looping or retrying without honouring
   `Retry-After`. Check legitimate
@@ -915,7 +942,7 @@ The headers are tested as a policy (`tests/unit/test_web_headers.py`), together 
   - It's idempotent and logs `thread_prune_job_completed` with a count and emits the `threads_pruned` audit record.
   - On Postgres it selects stale threads with one aggregate query over root-namespace checkpoints.
   - A thread that gets a new turn while the job runs is kept: each listed thread's latest checkpoint is read again just before its delete (`retention_prune_skipped_active`, counted as `skipped_active` in `thread_prune_job_completed`). With `APP_LIMITS_BACKEND=postgres` the job also holds the thread for the delete, and skips one with a run in flight (`retention_prune_skipped_busy`); with `memory` the job is a separate process that cannot see runs, so a run that starts between that read and the delete can still lose its thread.
-- **People who left a company.** The same job deletes the private chats, memories and unshared knowledge bases of anyone removed more than 30 days ago (ADR 0023), whatever `APP_THREAD_RETENTION_DAYS` says, and records `removed_member_data_deleted`. The worker purges the bases' files. If one person's clean-up fails, nothing of theirs is deleted, the others go on, the command exits with 1, and the next run tries again.
+- **People who left a company.** The same job deletes the private chats, memories and unshared knowledge bases of anyone removed more than 30 days ago (ADR 0023), and their name in the company, whatever `APP_THREAD_RETENTION_DAYS` says, and records `removed_member_data_deleted`. The worker purges the bases' files. If one person's clean-up fails, nothing of theirs is deleted, the others go on, the command exits with 1, and the next run tries again.
 - **User deletion requests.** Handle them with `DELETE /v1/threads/{thread_id}` (`204`). It returns `409 thread_busy` while a run is in flight; retry after it finishes.
 - **Backups.** Database backups keep deleted threads until the backups expire. Size backup retention against your data-retention policy.
 
@@ -1135,7 +1162,7 @@ Each secret, with a maximum age (a rule for the owner to adjust). Rotate sooner 
 Assumptions to confirm in the Render account: the PITR window of the chosen plan, that backups are encrypted and keyed by Render, and the plan's backup retention. Record them here when known: window ____, encryption ____, retention ____.
 
 - **Relation to retention.** A backup keeps threads that `APP_THREAD_RETENTION_DAYS` or a user's erasure later deleted, until the backup expires; size backup retention against the data-retention policy.
-- **Replaying erasures after a restore.** After restoring to a point in time, re-apply every erasure made after that point: the audit log records each erasure (`thread_deleted`, `user_data_erased`; see "Conversation Retention and Deletion") with the actor and time; re-run each one, then `python -m neuron_agent.persistence.cli prune`. Do not return the restored database to service before the replay.
+- **Replaying erasures after a restore.** After restoring to a point in time, re-apply every erasure made after that point: the audit log records each erasure (`thread_deleted`, `user_data_erased`; see "Conversation Retention and Deletion") with the actor and time; re-run each one. For companies, also re-apply what ended someone's access: `workspace_member_removed`, `workspace_member_role_changed`, `workspace_suspended`, `workspace_deletion_requested`, and `knowledge_grant_changed` and `knowledge_workspace_access_changed` with access `none`. An owner or admin repeats these in the app, not in SQL: a removal also cancels links and hands over shared bases. Cancel every invitation link too, as one used or cancelled since then works again: `UPDATE neuron_workspace_invitations SET revoked_at = now() WHERE used_at IS NULL AND revoked_at IS NULL;`. Then `python -m neuron_agent.persistence.cli prune`. Do not return the restored database to service before the replay.
 - **Restore to a new database** (the production database is not overwritten):
   1. Start the restore to a new Render Postgres instance from the Dashboard (point in time or latest backup). Keep `ipAllowList: []`.
   2. Create the roles with `roles.sql` and run `setup` as the migrator (it adds grants and is idempotent); the identity key must be the same value as production or every thread is orphaned.

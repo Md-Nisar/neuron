@@ -196,6 +196,11 @@ class Reindexer:
         async with await self.connect() as conn, conn.transaction():
             if await (await conn.execute(_BUILDING)).fetchone() is None:
                 return False  # nothing to swap: no lock taken
+            # The bases before the profiles, as a new base's foreign key takes them. They are listed
+            # below: one created meanwhile would be neither checked nor moved. Uploads and every
+            # change of a base wait for this transaction. Not the weaker `SHARE`: a change of
+            # sharing locks its row before it writes, and would deadlock.
+            await conn.execute("LOCK TABLE knowledge.bases IN EXCLUSIVE MODE")
             # Every profile in use, in id order as ingestion and the job lock them (after their
             # document), so neither deadlocks with this; while held, neither can commit.
             locked = await (await conn.execute(PROFILES + " FOR UPDATE")).fetchall()
@@ -203,9 +208,6 @@ class Reindexer:
             if not building:
                 return False  # cancelled or swapped meanwhile
             new = building[0]["profile_id"]
-            # Before the bases are listed: a base created meanwhile would be neither checked
-            # nor moved. Creates, renames and deletes wait for this transaction.
-            await conn.execute("LOCK TABLE knowledge.bases IN SHARE MODE")
             cursor = await conn.execute(
                 "SELECT kb_id FROM knowledge.bases WHERE deleted_at IS NULL"
             )

@@ -163,6 +163,19 @@ describe("callback", () => {
     expect(session.getSnapshot()).toMatchObject({ status: "error", error: "no_transaction" });
   });
 
+  it.each([
+    ["the provider refuses", 0, { error: "access_denied" }],
+    ["it took too long", 11 * 60_000, {}],
+  ])("keeps the address the person asked for when %s", async (_name, later, extra) => {
+    const h = harness();
+    await h.login(h.make(), "/#join=abc");
+    const session = h.make({ now: () => Date.now() + later });
+    await session.init(h.provider.callbackUrl(extra));
+
+    expect(status(session)).toBe("error");
+    expect(h.urls.at(-1)).toBe("/#join=abc");
+  });
+
   it("rejects a response that names a different issuer (mix-up)", async () => {
     const h = harness();
     await h.login(h.make());
@@ -222,6 +235,16 @@ describe("callback", () => {
     await h.make().init(callback);
 
     expect(h.urls.at(-1)).toBe(expected);
+  });
+
+  it("has the address back before it says signed in, for a page that reads it", async () => {
+    const h = harness();
+    const { callback } = await h.login(h.make(), "/#join=abc");
+    const session = h.make();
+    const seen: unknown[] = [];
+    session.subscribe(() => seen.push([session.getSnapshot().status, h.urls.at(-1)]));
+    await session.init(callback);
+    expect(seen).toEqual([["signed_in", "/#join=abc"]]);
   });
 });
 
@@ -345,6 +368,46 @@ describe("expiry and silent renew", () => {
       expect(status(session)).toBe("expired");
     });
 
+    expect(session.getAccessToken()).toBeNull();
+  });
+
+  it("asks for a new sign-in when a renewal finds someone else signed in", async () => {
+    const provider: { current?: FakeProvider } = {};
+    const runFrame = (url: string): Promise<string> => {
+      provider.current?.authorize(url);
+      return Promise.resolve(provider.current?.callbackUrl() ?? "");
+    };
+    const { h, session } = await signedIn({ runFrame });
+    provider.current = h.provider;
+    h.provider.idClaims = { sub: "ben-id", preferred_username: "ben" };
+    h.timers.at(-1)?.callback();
+    await vi.waitFor(() => {
+      expect(status(session)).toBe("expired");
+    });
+
+    expect(session.getAccessToken()).toBeNull();
+  });
+
+  it("does not sign back in someone who signed out while a renewal was under way", async () => {
+    let answer!: (url: string) => void;
+    let asked = "";
+    const runFrame = (url: string): Promise<string> => {
+      asked = url;
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    };
+    const { h, session } = await signedIn({ runFrame });
+    h.timers.at(-1)?.callback();
+    await vi.waitFor(() => {
+      expect(asked).not.toBe("");
+    });
+    h.provider.authorize(asked);
+    await session.signOut();
+    answer(h.provider.callbackUrl());
+
+    await new Promise((done) => setTimeout(done, 20)); // the renewal ends, changing nothing
+    expect(status(session)).toBe("signed_out");
     expect(session.getAccessToken()).toBeNull();
   });
 

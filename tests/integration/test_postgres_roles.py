@@ -341,8 +341,8 @@ async def test_grants_are_exactly_the_documented_dml(role_db: RoleDatabase) -> N
         "neuron_audit_log": set(),
         "neuron_audit_head": set(),
         "neuron_workspaces": {"SELECT"},
-        "neuron_workspace_members": {"SELECT"},
-        "neuron_workspace_invitations": {"SELECT"},
+        "neuron_workspace_members": {"SELECT", "DELETE"},
+        "neuron_workspace_invitations": {"SELECT", "DELETE"},
         "neuron_migrations": set(),
         "checkpoint_migrations": set(),
     }
@@ -442,8 +442,11 @@ async def test_the_identity_key_cannot_be_rotated_while_a_company_exists(
     await _setup(role_db, identity_hash_key=_KEY_A)
     async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
         await conn.execute(
-            "INSERT INTO neuron_workspaces (workspace_id, name, status)"
-            " VALUES (gen_random_uuid(), 'Acme', 'suspended')"
+            "WITH company AS (INSERT INTO neuron_workspaces (workspace_id, name, status)"
+            " VALUES (gen_random_uuid(), 'Acme', 'suspended') RETURNING workspace_id)"
+            " INSERT INTO neuron_workspace_members"
+            " (workspace_id, owner_key, member_key, role, display_name)"
+            " SELECT workspace_id, repeat('a', 64), repeat('b', 64), 'owner', 'A' FROM company"
         )
     with pytest.raises(IdentityKeyMismatch, match="company workspace"):
         await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)

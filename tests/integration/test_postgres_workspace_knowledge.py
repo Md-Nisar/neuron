@@ -121,11 +121,14 @@ async def test_a_base_is_an_unknown_id_in_its_owners_other_workspaces(
     place: uuid.UUID | None,
 ) -> None:
     http, db = client
-    await _companies(db)
+    if home is not None:
+        await _companies(db)
     # The role is granted too, so neither kind of grant reaches across.
     alice = make_token("alice", scopes=_SCOPES, roles=["finance"])
     kb = _create(http, _in(home, alice))["kb_id"]
     _share(http, _in(home, alice), kb)
+    if home is None:  # a personal base gets a role only before the first company
+        await _companies(db)
     [chunk] = await _seed(db, kb, ["quarterly budget"])
     doc = await _document(db, kb)
     stored = "SELECT workspace_id, owner_key FROM knowledge.bases WHERE kb_id = %s"
@@ -176,6 +179,12 @@ async def test_a_personal_base_is_shared_by_role_until_the_first_company_exists(
     await _companies(db)
     assert _bases(http, bob) == []
     assert _bases(http, alice) == [kb]  # still its owner's
+    # A role is no longer added, as it would give nobody access; the old one can be taken off.
+    grants = f"/v1/knowledge/bases/{kb}/grants"
+    for role, access, status in (("finance", "write", 422), (None, None, 200)):
+        body = {"grants": [{"role": role, "access": access}] if role else []}
+        answer = http.client.put(grants, headers=alice, json=body)
+        assert answer.status_code == status, answer.text
 
 
 @pytest.mark.parametrize(
@@ -251,12 +260,15 @@ async def test_only_a_companys_erase_keeps_what_the_caller_shared(
 ) -> None:
     """ADR 0023 decision 10: in a company, shared bases and uploads to colleagues' bases stay."""
     _, db = client
-    await _companies(db)
+    if place is not None:
+        await _companies(db)
     alice, bob = _key("alice", place), _key("bob", place)
     service = api_main.knowledge
     shared, private = [(await service.create(alice, n, "self_hosted")).kb_id for n in "sp"]
     bobs = (await service.create(bob, "bob's", "self_hosted")).kb_id
     await service.set_grants(alice, shared, [KnowledgeGrant(role="finance", access="write")])
+    if place is None:  # a personal base gets a role only before the first company
+        await _companies(db)
     docs = {
         name: await _upload(db, kb, uploader)
         for name, kb, uploader in (
@@ -389,6 +401,8 @@ async def test_what_a_leaver_shared_passes_to_an_owner(
     assert await _rows(db.migrator_dsn, grants, (shared,)) == [(_key(heir, ACME),)]
     passed = [e["resource_id"] for e in logs if e["event"] == "knowledge_base_handed_over"]
     assert passed == [str(shared)]
+    [event] = [e for e in logs if e["event"] == "knowledge_base_handed_over"]
+    assert event["reason"] == f"new_owner:{_key(heir, ACME)[:12]}"
 
 
 async def test_removal_waits_for_a_share_under_way_and_passes_the_base_on(

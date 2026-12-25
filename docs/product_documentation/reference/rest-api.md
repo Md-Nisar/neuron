@@ -254,7 +254,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 ### 6.3 Bulk Erase User Data
 `DELETE /v1/me/threads`  
 - **Scope Required:** `data:erase`  
-- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, and memory notes.  
+- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, and memory notes, and the caller's knowledge as in 8.14.  
 - **Response (`200 OK`, `UserDataErasureResponse`):**
   ```json
   {
@@ -390,6 +390,8 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
   - `workspace` (optional): `"read"` or `"write"` shares the base with everyone in its company, whose owners and admins may then also administer it; `null` stops that; left out, nothing changes. A personal base answers `400 workspace_required`. Emits `knowledge_workspace_access_changed`.
 - **Response (`200 OK`, `KnowledgeGrants`):** Updated grants list.  
 - **Errors:** `403 knowledge_access_denied` for non-admin members; `404 knowledge_base_not_found` for non-visible bases. Emits `knowledge_grant_changed` audit event.
+- **Error:** `422 knowledge_role_not_shareable` for a role outside `APP_KNOWLEDGE_SHARING_ROLES`, or a new role on a personal base once a company exists: it would give nobody access.
+
 
 ### 8.7 Upload Document
 `POST /v1/knowledge/bases/{kb_id}/documents`  
@@ -486,7 +488,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 ### 8.14 Erase All Knowledge
 `DELETE /v1/me/knowledge`  
 - **Scope Required:** `data:erase`  
-- **Description:** Tombstones all of the caller's knowledge bases and documents (including their uploads to bases shared with them) and queues their asynchronous purge.  
+- **Description:** Tombstones all of the caller's knowledge bases and documents (including their uploads to bases shared with them) and queues their asynchronous purge. In a company (`X-Workspace-Id`), only the caller's unshared bases: shared ones, and uploads to colleagues' bases, stay with the company.  
 - **Response (`200 OK`, `KnowledgeErasureResponse`):**
   ```json
   {
@@ -546,3 +548,26 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 `GET /v1/me/workspaces`  
 - **Scope Required:** `workspaces:read`. It needs no `X-Workspace-Id`.  
 - **Response (`200 OK`):** `workspaces`, each with `workspace_id`, `name` and the caller's `role`. Suspended companies are left out, and the list is empty while workspaces are off.
+
+### 9.7 Usage
+`GET /v1/workspace/usage`  
+- **Scope Required:** `workspaces:read`  
+- **Access Required:** Company `owner` or `admin`.  
+- **Response:** `200 OK` with `tokens`, `runs`, `documents` and `bytes`, each `{"used": 42, "limit": 1000000}`, and `token_window_seconds`. Totals only: no names, titles or content, and nobody's own share. Running work counts with the tokens it reserved, and a deleted document until its purge. `documents` and `bytes` are `null` while knowledge is off.  
+- **Errors:** as in 9.1.
+
+### 9.8 Delete the Company
+`POST /v1/workspace/deletion`  
+- **Scope Required:** `workspaces:manage`  
+- **Access Required:** Company `owner`.  
+- **Request Body:** `{"name": "Acme"}`, the company's name, to confirm.  
+- **Response:** `202 Accepted` with `deletes_after`, 30 days ahead. The company closes at once: from then on every request in it, the owner's too, gets `404 workspace_not_found`. Until `deletes_after` an operator can undo it (`OPERATIONS.md`). Personal workspaces are untouched.  
+- **Errors:** as in 9.1, and `409 workspace_name_mismatch`. Emits `workspace_deletion_requested`.
+
+### 9.9 Export the Company
+`GET /v1/workspace/export`  
+- **Scope Required:** `workspaces:read`, and `knowledge:read` while knowledge is on.  
+- **Access Required:** Company `owner`.  
+- **Response (`200 OK`):** `workspace_id`, `exported_at`, `members` (as in 9.1) and `knowledge_bases`: the shared bases the owner can read, each with its documents' details. File contents are not in it; each file downloads through its own route. `knowledge_bases_not_included` counts bases shared only with roles the owner does not have. Both are `null` while knowledge is off, although bases may be stored.  
+- **Never included:** anyone's chats, memories or unshared bases.  
+- **Errors:** as in 9.1, and `403 authorization_error`. Emits `workspace_exported`.

@@ -128,6 +128,8 @@ export function downloadText(
   }, 0);
 }
 
-export function exportFilename(now: Date = new Date()): string {
-  return `neuron-export-${now.toISOString().slice(0, 10)}.json`;
+/** `company` names the file, as an export goes on after switching to another workspace. */
+export function exportFilename(company?: string, now: Date = new Date()): string {
+  const place = company?.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  return `neuron-export-${place === undefined ? "" : `${place || "company"}-`}${now.toISOString().slice(0, 10)}.json`;
 }

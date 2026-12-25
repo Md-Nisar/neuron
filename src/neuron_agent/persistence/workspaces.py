@@ -16,6 +16,7 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 import psycopg
@@ -29,10 +30,12 @@ from neuron_agent.errors.base import (
     WorkspaceInvitationNotFoundError,
     WorkspaceLastOwnerError,
     WorkspaceMemberNotFoundError,
+    WorkspaceNameMismatchError,
     WorkspaceRoleError,
 )
 from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_workspace
+from neuron_agent.persistence.workspace_status import DELETION_WAIT_DAYS
 from neuron_agent.schemas.workspaces import (
     InvitedRole,
     Workspace,
@@ -136,6 +139,16 @@ _REVOKE_SENT = (
     "UPDATE neuron_workspace_invitations SET revoked_at = now()"
     " WHERE sent_by = %s AND used_at IS NULL AND revoked_at IS NULL"
 )
+# After the caller's row, the order in which the last-owner trigger takes them too.
+_NAMED = (
+    "SELECT name FROM neuron_workspaces WHERE workspace_id = %s AND status = 'active'"
+    " FOR NO KEY UPDATE"
+)
+_DELETE = (
+    "UPDATE neuron_workspaces SET status = 'deleting', deletion_requested_at = now(),"
+    " updated_at = now() WHERE workspace_id = %s"
+    " RETURNING deletion_requested_at + make_interval(days => %s) AS deletes_after"
+)
 # Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
 HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
 _RANK: dict[WorkspaceRole, int] = {"member": 0, "admin": 1, "owner": 2}
@@ -161,10 +174,17 @@ class PostgresWorkspaces:
             cursor = await conn.execute(_MINE, (owner_key,))
             return [Workspace(**row) for row in await cursor.fetchall()]
 
+    def require_admin(self, place: WorkspaceMembership, action: str) -> None:
+        if _RANK[place.role] < _RANK["admin"]:
+            raise _denied(place, action)
+
+    def require_owner(self, place: WorkspaceMembership, action: str) -> None:
+        if place.role != "owner":
+            raise _denied(place, action)
+
     async def members(self, place: WorkspaceMembership) -> list[WorkspaceMember]:
         """The company's active members, for its owners and admins."""
-        if _RANK[place.role] < _RANK["admin"]:
-            raise _denied(place, "workspaces:list_members")
+        self.require_admin(place, "workspaces:list_members")
         async with self._connection() as conn:
             cursor = await conn.execute(_MEMBERS, (place.member_key, place.workspace_id))
             return [WorkspaceMember(**row) for row in await cursor.fetchall()]
@@ -250,7 +270,35 @@ class PostgresWorkspaces:
                 action=action,
                 resource_type="knowledge_base",
                 resource_id=str(kb_id),
+                reason=f"new_owner:{heir['member_key'][:12]}",
             )
+
+    async def request_deletion(self, place: WorkspaceMembership, name: str) -> datetime:
+        """Close the company to everyone and start the wait before its data is deleted. Only an
+        operator can undo it (`workspace resume`), so an owner types its name first."""
+        action = "workspaces:delete"
+        async with self._connection() as conn, conn.transaction():
+            sender = await (await conn.execute(_SENDER, (place.member_key,))).fetchone()
+            if sender is None or sender["role"] != "owner":
+                raise _denied(place, action)
+            company = await (await conn.execute(_NAMED, (place.workspace_id,))).fetchone()
+            if company is None:
+                raise _denied(place, action)
+            if name.strip() != company["name"].strip():
+                raise WorkspaceNameMismatchError("the typed name is not the company's")
+            cursor = await conn.execute(_DELETE, (place.workspace_id, DELETION_WAIT_DAYS))
+            row = await cursor.fetchone()
+            assert row is not None  # nosec B101 - the row is locked above
+        audit(
+            "workspace_deletion_requested",
+            outcome="allowed",
+            actor=place.member_key[:12],
+            action=action,
+            resource_type="workspace",
+            resource_id=str(place.workspace_id),
+        )
+        deletes_after: datetime = row["deletes_after"]
+        return deletes_after
 
     async def invite(
         self, place: WorkspaceMembership, role: InvitedRole

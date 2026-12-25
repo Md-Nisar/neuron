@@ -12,6 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from neuron_agent.schemas.knowledge import ExportedKnowledgeBase
 from neuron_agent.security.workspaces import WorkspaceRole
 
 
@@ -45,6 +46,46 @@ class WorkspaceMemberUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     role: WorkspaceRole
+
+
+class UsageOfLimit(BaseModel):
+    used: int
+    limit: int
+
+
+class WorkspaceUsage(BaseModel):
+    """A company's totals: no names, titles or content, and nobody's own share."""
+
+    tokens: UsageOfLimit
+    token_window_seconds: int
+    runs: UsageOfLimit
+    documents: UsageOfLimit | None  # None: knowledge is off
+    bytes: UsageOfLimit | None
+
+
+class WorkspaceExport(BaseModel):
+    """The company's people and shared knowledge, without file contents or anything private."""
+
+    workspace_id: uuid.UUID
+    exported_at: datetime
+    members: list[WorkspaceMember]
+    knowledge_bases: list[ExportedKnowledgeBase] | None  # None: knowledge is off
+    # Shared only with roles the caller does not have; their owners can share them with everyone.
+    knowledge_bases_not_included: int | None
+
+
+class WorkspaceDeletionRequest(BaseModel):
+    """`name` is the company's name, typed by an owner to confirm."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=400)
+
+
+class WorkspaceDeletion(BaseModel):
+    """The company is closed already; its data is deleted after `deletes_after`."""
+
+    deletes_after: datetime
 
 
 InvitedRole = Literal["admin", "member"]
