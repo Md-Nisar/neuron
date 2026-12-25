@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { KeySafeSelect } from "@/components/ui/key-safe-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { displaySafe } from "@/features/chat/displaySafe";
 import { characterCount } from "@/features/chat/limits";
@@ -140,7 +141,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
         </h2>
         <p className="text-sm text-muted-foreground">
           {rolesActive
-            ? "People whose sign-in carries one of these roles get the access shown. A change counts from their next request."
+            ? `Share it with ${deps.company === undefined ? "" : "everyone in the company, or with "}a role that people's sign-in carries. A change counts from their next request.`
             : `${ROLES_OFF} Only you can use it: roles still listed give nobody access.`}
         </p>
       </div>
@@ -170,11 +171,12 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
           <span className="min-w-0 flex-1 truncate font-medium">
             Everyone in {displaySafe(deps.company)}
           </span>
-          <select
+          <KeySafeSelect
             className={SELECT}
             value={everyone ?? "none"}
-            onChange={(event) => {
-              const level = event.target.value;
+            hint="Press Enter to save."
+            hintClassName="w-full text-right"
+            onChoose={(level) => {
               // A company admin may have this page only through it.
               const own = base.access !== "owner" && level === "none";
               setStopping(own);
@@ -185,7 +187,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
             <option value="none">No access</option>
             <option value="read">{ACCESS_TEXT.read.label}</option>
             <option value="write">{ACCESS_TEXT.write.label}</option>
-          </select>
+          </KeySafeSelect>
         </label>
       )}
       {stopping && grants !== null && (
@@ -238,14 +240,16 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
             <li key={grant.role} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
               <span className="min-w-0 flex-1 truncate text-sm">{label}</span>
               {rolesActive && (
-                <select
+                <KeySafeSelect
                   aria-label={`Access for ${label}`}
                   className={SELECT}
                   value={grant.access}
-                  onChange={(event) => {
-                    const level = event.target.value as GrantAccess;
+                  hint="Press Enter to save."
+                  onChoose={(level) => {
                     void save((now) =>
-                      now.map((g) => (g.role === grant.role ? { ...g, access: level } : g)),
+                      now.map((g) =>
+                        g.role === grant.role ? { ...g, access: level as GrantAccess } : g,
+                      ),
                     );
                   }}
                 >
@@ -254,7 +258,7 @@ export function GrantsPanel({ deps, base }: Readonly<{ deps: DataDeps; base: Kno
                       {ACCESS_TEXT[level].label}
                     </option>
                   ))}
-                </select>
+                </KeySafeSelect>
               )}
               <Button
                 type="button"
