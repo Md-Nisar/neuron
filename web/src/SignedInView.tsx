@@ -29,7 +29,8 @@ import { useChat } from "@/features/chat/useChat";
 import { DataScreen } from "@/features/data/DataScreen";
 import { KnowledgeScreen } from "@/features/knowledge/KnowledgeScreen";
 import { ThreadList } from "@/features/threads/ThreadList";
-import { fetchIn, listWorkspaces, type Workspace } from "@/features/workspaces/api";
+import { fetchIn, listWorkspaces, type Workspace, joinToken } from "@/features/workspaces/api";
+import { JoinDialog } from "@/features/workspaces/JoinDialog";
 import { MembersScreen } from "@/features/workspaces/MembersScreen";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import type { UseAuth } from "@/lib/auth";
@@ -93,6 +94,24 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
   const [current, setCurrent] = useState<Workspace | null>(null);
   const [switched, setSwitched] = useState(false);
   const [lost, setLost] = useState<Workspace | null>(null);
+  const [invitation, setInvitation] = useState(() => joinToken(window.location.hash));
+
+  // A link opened while the app is already on screen changes only the fragment.
+  useEffect(() => {
+    const onHash = () => {
+      setInvitation(joinToken(window.location.hash));
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, []);
+
+  /** Also takes the token out of the address bar and this history entry. */
+  function closeInvitation(): void {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setInvitation(null);
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -121,6 +140,24 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
 
   return (
     <>
+      {invitation !== null && (
+        <JoinDialog
+          key={invitation}
+          deps={{ apiUrl, getAccessToken, onSessionEnded: sessionEnded }}
+          token={invitation}
+          onJoined={(joined) => {
+            closeInvitation();
+            setWorkspaces((all) => [
+              ...all.filter((place) => place.workspace_id !== joined.workspace_id),
+              joined,
+            ]);
+            setCurrent(joined);
+            setSwitched(true);
+            setLost(null);
+          }}
+          onClose={closeInvitation}
+        />
+      )}
       <p role="status" className="sr-only">
         {switched && `Workspace: ${current === null ? "Personal" : displaySafe(current.name)}`}
       </p>

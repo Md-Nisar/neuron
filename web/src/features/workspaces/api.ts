@@ -17,14 +17,16 @@ function parseRole(value: string): WorkspaceRole {
   throw new TypeError("unknown role");
 }
 
+function parseWorkspace(body: unknown): Workspace {
+  const found = record(body);
+  const id = str(found, "workspace_id");
+  // It becomes a header value.
+  if (!SAFE_ID.test(id)) throw new TypeError("unsafe workspace id");
+  return { workspace_id: id, name: str(found, "name"), role: parseRole(str(found, "role")) };
+}
+
 export function parseWorkspaces(body: unknown): Workspace[] {
-  return list(record(body), "workspaces").map((item) => {
-    const found = record(item);
-    const id = str(found, "workspace_id");
-    // It becomes a header value.
-    if (!SAFE_ID.test(id)) throw new TypeError("unsafe workspace id");
-    return { workspace_id: id, name: str(found, "name"), role: parseRole(str(found, "role")) };
-  });
+  return list(record(body), "workspaces").map(parseWorkspace);
 }
 
 export function listWorkspaces(deps: DataDeps): Promise<Workspace[]> {
@@ -148,3 +150,19 @@ const JOIN = "#join=";
 /** The token is in the fragment, which browsers do not send to any server. */
 export const joinLink = (origin: string, token: string): string =>
   `${origin}/${JOIN}${encodeURIComponent(token)}`;
+
+/** The invitation token in the page's address, or null. */
+export function joinToken(hash: string): string | null {
+  const token = hash.startsWith(JOIN) ? hash.slice(JOIN.length) : "";
+  return /^[\w-]{1,100}$/.test(token) ? token : null;
+}
+
+/** Use a link, once. `displayName` is what colleagues will see. */
+export function join(deps: DataDeps, token: string, displayName: string): Promise<Workspace> {
+  return call(deps, {
+    path: `${INVITATIONS}/accept`,
+    method: "POST",
+    body: { token, display_name: displayName },
+    parse: parseWorkspace,
+  });
+}

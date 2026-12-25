@@ -67,7 +67,8 @@ const SIGNED_OUT: AuthSnapshot = { status: "signed_out", displayName: null, erro
  *
  * The access token lives in a private field only: never in storage, a cookie, the URL or a
  * log. The refresh token the provider may return is never read. `sessionStorage` carries just
- * the one-time transaction (state, nonce, PKCE verifier) across the full-page redirect; it is
+ * the one-time transaction (state, nonce, PKCE verifier, and the address to come back to, which
+ * may be an invitation link) across the full-page redirect; it is
  * deleted the moment the callback arrives, whether or not it succeeds, and expires after 10
  * minutes, so a replayed callback finds nothing.
  */
@@ -152,8 +153,10 @@ export class AuthSession {
     this.#replaceUrl(url.origin + url.pathname);
     try {
       const transaction = this.#takeTransaction();
-      const returnTo = await this.#complete(url.searchParams, transaction);
-      this.#replaceUrl(returnTo);
+      // Before the page shows, so that it sees the address the person asked for.
+      await this.#complete(url.searchParams, transaction, () => {
+        this.#replaceUrl(transaction.returnTo);
+      });
     } catch (error) {
       this.#fail(error);
     }
@@ -291,7 +294,11 @@ export class AuthSession {
     return t as Transaction;
   }
 
-  async #complete(params: URLSearchParams, transaction: Transaction): Promise<string> {
+  async #complete(
+    params: URLSearchParams,
+    transaction: Transaction,
+    beforeSignedIn?: () => void,
+  ): Promise<void> {
     if (params.get("state") !== transaction.state) throw new AuthError("state_mismatch");
     // RFC 9207: a response that names a different issuer is a mix-up attack.
     const issuer = params.get("iss");
@@ -366,8 +373,8 @@ export class AuthSession {
       () => void this.#expiring(),
       Math.max(0, seconds - EXPIRY_MARGIN_SECONDS) * 1000,
     );
+    beforeSignedIn?.();
     this.#set({ status: "signed_in", displayName: identity.displayName, error: null });
-    return transaction.returnTo;
   }
 
   async #expiring(): Promise<void> {

@@ -223,6 +223,16 @@ describe("callback", () => {
 
     expect(h.urls.at(-1)).toBe(expected);
   });
+
+  it("has the address back before it says signed in, for a page that reads it", async () => {
+    const h = harness();
+    const { callback } = await h.login(h.make(), "/#join=abc");
+    const session = h.make();
+    const seen: unknown[] = [];
+    session.subscribe(() => seen.push([session.getSnapshot().status, h.urls.at(-1)]));
+    await session.init(callback);
+    expect(seen).toEqual([["signed_in", "/#join=abc"]]);
+  });
 });
 
 describe("token validation", () => {
