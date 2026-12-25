@@ -213,7 +213,7 @@ The web application (`web/`, ADR 0010) puts model output, tool output and the us
 Not covered, by design or by limit:
 
 - **Script that runs on the app's origin can read the token in memory** and call the API as the user. The controls above exist to stop such script running; none of them helps once it does.
-- **`sessionStorage` holds the sign-in transaction** (state, nonce, PKCE verifier) for up to ten minutes across the redirect. It is deleted when the callback arrives.
+- **`sessionStorage` holds the sign-in transaction** (state, nonce, PKCE verifier) for up to ten minutes across the redirect. It is deleted when the callback arrives. It also holds the ID of the company the tab was last in, until sign-out; the page uses it only if the server still lists that company for the person.
 - **No Trusted Types.** `require-trusted-types-for 'script'` is not set because it could not be tried in a real browser here.
 - **One browser, one machine.** The CSP is tested as a policy and the source is checked against it, and a Playwright run (Chromium, the local Keycloak, `docs/releases/v0.9.0-gate/browser/`) loaded the built page under the headers: an injected inline script was blocked and silent renew worked. Other browsers, a hosted origin, and a provider on another site (third-party cookie blocking) are not tested (`web/README.md`).
 

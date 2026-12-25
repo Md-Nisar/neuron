@@ -3,6 +3,7 @@ import { CircleAlert, LoaderCircle, LogIn } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { joinToken } from "@/features/workspaces/api";
 import { useAuth, type AuthErrorCode } from "@/lib/auth";
 
 import { SignedInView } from "./SignedInView";
@@ -39,6 +40,7 @@ export function App({ apiUrl, maxChars }: Readonly<AppProps>) {
   if (auth.status === "signed_in") {
     return <SignedInView auth={auth} apiUrl={apiUrl} maxChars={maxChars} />;
   }
+  const invited = joinToken(window.location.hash) !== null;
   return (
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden p-4">
       {/* A soft brand glow behind the card. */}
@@ -51,7 +53,9 @@ export function App({ apiUrl, maxChars }: Readonly<AppProps>) {
           <Logo className="size-12 rounded-xl" />
           <h1 className="mt-5 text-3xl font-semibold tracking-tight">neuron</h1>
           <p className="mt-2 text-sm text-balance text-muted-foreground">
-            Your AI assistant. Sign in to pick up your conversations where you left off.
+            {invited
+              ? "You opened an invitation to a company. Sign in to see it and choose whether to join."
+              : "Your AI assistant. Sign in to pick up your conversations where you left off."}
           </p>
         </div>
         <div className="mt-8 space-y-4">

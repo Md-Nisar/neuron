@@ -33,28 +33,54 @@ export function listWorkspaces(deps: DataDeps): Promise<Workspace[]> {
   return call(deps, { path: "/v1/me/workspaces", method: "GET", parse: parseWorkspaces });
 }
 
-async function isGone(response: Response): Promise<boolean> {
-  if (response.status !== 404) return false;
+/** The code of a refusal, or null. The response stays readable for the caller. */
+async function codeOf(response: Response): Promise<unknown> {
   try {
-    const body = (await response.clone().json()) as { detail?: unknown } | null;
-    return body?.detail === "workspace_not_found";
+    return ((await response.clone().json()) as { detail?: unknown } | null)?.detail;
   } catch {
-    return false;
+    return null;
   }
 }
 
 /**
  * A `fetch` that does every request in one company, so no call can forget to. `onGone` runs when
- * the server says the person is no longer in it, or it is suspended.
+ * the server says the person is no longer in it, or it is suspended; `onRole` when their role
+ * does not allow the request, as it may have changed since the page asked for it.
  */
-export function fetchIn(workspaceId: string, onGone: () => void): typeof fetch {
+export function fetchIn(
+  workspaceId: string,
+  onGone: () => void,
+  onRole?: () => void,
+): typeof fetch {
   return async (input, init) => {
     const headers = new Headers(init?.headers);
     headers.set("X-Workspace-Id", workspaceId);
     const response = await globalThis.fetch(input, { ...init, headers });
-    if (await isGone(response)) onGone();
+    if (response.status === 404 && (await codeOf(response)) === "workspace_not_found") onGone();
+    if (response.status === 403 && (await codeOf(response)) === "workspace_role_insufficient")
+      onRole?.();
     return response;
   };
+}
+
+/** The company this browser tab was last in, so that a reload opens it again. Only its ID. */
+const LAST_KEY = "neuron.workspace";
+
+export function lastWorkspace(): string | null {
+  try {
+    return sessionStorage.getItem(LAST_KEY);
+  } catch {
+    return null; // blocked storage: a reload opens the personal workspace
+  }
+}
+
+export function rememberWorkspace(id: string | null): void {
+  try {
+    if (id === null) sessionStorage.removeItem(LAST_KEY);
+    else sessionStorage.setItem(LAST_KEY, id);
+  } catch {
+    // As above.
+  }
 }
 
 /** One person in the company. The id is random: not a login. */

@@ -54,6 +54,13 @@ describe("App", () => {
     expect(signIn).toHaveBeenCalledOnce();
   });
 
+  it("says why to sign in when an invitation link was opened", () => {
+    window.history.replaceState(null, "", "/#join=abc");
+    view({ ...base, status: "signed_out" });
+    expect(screen.getByText(/You opened an invitation to a company\./)).toBeInTheDocument();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("shows the user and offers sign-out when signed in", async () => {
     const { signOut } = view({ status: "signed_in", displayName: "alice", error: null });
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));

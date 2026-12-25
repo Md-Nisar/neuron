@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SignedInView } from "@/SignedInView";
+import { rememberWorkspace } from "@/features/workspaces/api";
 import { accessibilityViolations } from "@/test/axe";
 import { fakeApi, memory, thread } from "@/test/dataApi";
 import { controlledStream, frame, jsonResponse, sseResponse } from "@/test/sse";
@@ -22,6 +23,7 @@ function setup(
   const company = fakeApi({ memories: [], threads: [{ ...thread(2, 2), title: "budget" }] });
   const state = {
     gone: false,
+    demoted: false,
     wait: null as Promise<Response> | null,
     left: 0,
     joins: [] as unknown[],
@@ -58,6 +60,8 @@ function setup(
     if (workspace !== null && state.wait !== null) return state.wait;
     if (workspace !== null && state.gone)
       return Promise.resolve(jsonResponse(404, { detail: "workspace_not_found" }));
+    if (workspace !== null && state.demoted && url.pathname.startsWith("/v1/workspace/"))
+      return Promise.resolve(jsonResponse(403, { detail: "workspace_role_insufficient" }));
     if (url.pathname === "/v1/workspace/members/me") {
       if (state.lastOwner)
         return Promise.resolve(jsonResponse(409, { detail: "workspace_last_owner" }));
@@ -107,6 +111,7 @@ function deferred() {
 const switcher = () => screen.findByRole("combobox", { name: "Workspace" });
 
 afterEach(() => {
+  sessionStorage.clear();
   window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
 });
@@ -228,6 +233,59 @@ describe("switching workspace", () => {
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("half a thought");
   });
 
+  it("takes up a lower role, and says so, as soon as the server refuses the old one", async () => {
+    const { state, seen, user } = setup([{ workspace_id: ACME, name: "Acme", role: "admin" }]);
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    state.demoted = true;
+    state.list = jsonResponse(200, {
+      workspaces: [{ workspace_id: ACME, name: "Acme", role: "member" }],
+    });
+    await user.click(screen.getByRole("button", { name: "Company" }));
+    expect(await screen.findByText("Your role in Acme is now Member.")).toBeInTheDocument();
+    expect(screen.getByText(/Your role: Member/)).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(seen.filter((call) => call.path === "/v1/me/workspaces")).toHaveLength(2);
+  });
+
+  it("opens the company again after a reload, and shows nothing of another place first", async () => {
+    const first = setup();
+    await first.user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    first.view.unmount();
+
+    const list = deferred();
+    const { seen } = setup(undefined, list.promise);
+    expect(screen.getByText("Opening your company…")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    list.resolve(
+      jsonResponse(200, { workspaces: [{ workspace_id: ACME, name: "Acme", role: "member" }] }),
+    );
+    expect(await screen.findByText("budget")).toBeInTheDocument();
+    expect(await switcher()).toHaveValue(ACME);
+    expect(seen.filter((c) => c.path === "/v1/me/threads").every((c) => c.workspace === ACME)).toBe(
+      true,
+    );
+    expect(document.title).toBe("Acme | neuron");
+  });
+
+  it("opens the personal workspace when the last company is not theirs, or after sign-out", async () => {
+    rememberWorkspace("0b000000-0000-4000-8000-00000000000b");
+    const { user } = setup();
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+    expect(sessionStorage).toHaveLength(0);
+    await user.selectOptions(await switcher(), ACME);
+    expect(sessionStorage).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("does not wait for ever for the list after a reload", async () => {
+    rememberWorkspace(ACME);
+    setup(undefined, jsonResponse(503, { detail: "persistence_unavailable" }));
+    expect(await screen.findByText("holiday plans")).toBeInTheDocument();
+  });
+
   it("shows where you are, and sends every request there", async () => {
     const { view, seen, user } = setup();
     expect(await switcher()).toHaveValue("");
@@ -259,7 +317,7 @@ describe("switching workspace", () => {
     expect(seen.at(-1)?.workspace).toBeNull();
   });
 
-  it("clears the chat and the draft, and stops a reply that is still arriving", async () => {
+  it("clears the chat, keeps the draft where it was written, and stops a reply still arriving", async () => {
     const { seen, stream, user } = setup();
     const box = () => screen.getByRole("textbox", { name: "Message" });
     await switcher();
@@ -282,6 +340,14 @@ describe("switching workspace", () => {
       expect(screen.queryByText(text)).toBeNull();
     expect(box()).toHaveValue("");
     expect(seen.find((call) => call.path === "/v1/agent/stream")?.signal?.aborted).toBe(true);
+
+    await user.type(box(), "for Acme");
+    await user.selectOptions(await switcher(), "");
+    await screen.findByText("holiday plans");
+    expect(box()).toHaveValue("half a thought");
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    expect(box()).toHaveValue("for Acme");
   });
 
   it("sends a question asked in a company to that company", async () => {

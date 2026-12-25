@@ -29,9 +29,17 @@ import { useChat } from "@/features/chat/useChat";
 import { DataScreen } from "@/features/data/DataScreen";
 import { KnowledgeScreen } from "@/features/knowledge/KnowledgeScreen";
 import { ThreadList } from "@/features/threads/ThreadList";
-import { fetchIn, listWorkspaces, type Workspace, joinToken } from "@/features/workspaces/api";
+import {
+  fetchIn,
+  joinToken,
+  lastWorkspace,
+  listWorkspaces,
+  rememberWorkspace,
+  type Workspace,
+} from "@/features/workspaces/api";
 import { JoinDialog } from "@/features/workspaces/JoinDialog";
 import { MembersScreen } from "@/features/workspaces/MembersScreen";
+import { ROLE_TEXT } from "@/features/workspaces/messages";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import type { UseAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/request";
@@ -87,6 +95,9 @@ function NavButton({
 /** How long to wait before asking again for the companies, after a failure that may pass. */
 const LIST_RETRY_MS = 5_000;
 
+/** How long a reload waits for the list before it opens the personal workspace instead. */
+const REOPEN_MS = 5_000;
+
 /**
  * Everything that exists only while someone is signed in. It is unmounted on sign-out, so one
  * person's messages and conversation list never survive into the next person's session. Nor do one
@@ -119,7 +130,26 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
     setInvitation(null);
   }
 
-  const [joins, setJoins] = useState(0);
+  // After a reload, the company to open again. Nothing is shown until it is known whether the
+  // person is still in it, so that nothing is typed into the wrong workspace.
+  const [reopening, setReopening] = useState(lastWorkspace);
+  useEffect(() => {
+    if (reopening === null) return;
+    const giveUp = setTimeout(() => {
+      setReopening(null);
+    }, REOPEN_MS);
+    return () => {
+      clearTimeout(giveUp);
+    };
+  }, [reopening]);
+
+  const latest = useRef({ current, reopening });
+  useLayoutEffect(() => {
+    latest.current = { current, reopening };
+  });
+
+  const [reloads, setReloads] = useState(0);
+  const [newRole, setNewRole] = useState<Workspace | null>(null);
   useEffect(() => {
     let mounted = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -129,6 +159,14 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
           if (!mounted) return;
           setListFailed(false);
           setWorkspaces(found);
+          const { current: before, reopening: last } = latest.current;
+          setReopening(null);
+          const now = found.find((place) => place.workspace_id === (before?.workspace_id ?? last));
+          if (before === null && last !== null) {
+            if (now === undefined) rememberWorkspace(null);
+            else setCurrent(now);
+          }
+          if (before !== null && now !== undefined && now.role !== before.role) setNewRole(now);
           // Their role may have changed. A company that is gone says so at the next request.
           setCurrent(
             (now) => found.find((place) => place.workspace_id === now?.workspace_id) ?? now,
@@ -139,7 +177,9 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
           const passing =
             failure instanceof ApiError &&
             ["network", "rate_limited", "unavailable", "server_error"].includes(failure.kind);
-          if (!mounted || !passing) return;
+          if (!mounted) return;
+          setReopening(null);
+          if (!passing) return;
           setListFailed(true);
           retry = setTimeout(
             load,
@@ -154,27 +194,51 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
       clearTimeout(retry);
     };
     // After a join too, so that an answer asked for before it is dropped.
-  }, [apiUrl, getAccessToken, sessionEnded, joins]);
+  }, [apiUrl, getAccessToken, sessionEnded, reloads]);
+
+  /** Go to a workspace the person chose. */
+  function enter(next: Workspace | null): void {
+    setCurrent(next);
+    rememberWorkspace(next?.workspace_id ?? null);
+    setSwitched(true);
+    setLost(null);
+    setNewRole(null);
+  }
+
+  // Half-written messages by workspace, so that a look elsewhere does not lose one.
+  const [drafts] = useState(() => new Map<string, string>());
 
   /** Forget a company, and go home if the person is still in it: they may have switched since. */
-  const forget = useCallback((id: string) => {
-    setWorkspaces((all) => all?.filter((place) => place.workspace_id !== id) ?? null);
-    setCurrent((now) => (now?.workspace_id === id ? null : now));
-  }, []);
+  const forget = useCallback(
+    (id: string) => {
+      setWorkspaces((all) => all?.filter((place) => place.workspace_id !== id) ?? null);
+      setCurrent((now) => (now?.workspace_id === id ? null : now));
+      if (lastWorkspace() === id) rememberWorkspace(null);
+      drafts.delete(id);
+    },
+    [drafts],
+  );
 
   // By ID and name, so that a new role does not replace what the page is using.
   const currentId = current?.workspace_id;
   const currentName = current?.name ?? "";
   const currentFetch = useMemo(() => {
     if (currentId === undefined) return undefined;
-    return fetchIn(currentId, () => {
-      setLost(currentName);
-      forget(currentId);
-    });
+    return fetchIn(
+      currentId,
+      () => {
+        setLost(currentName);
+        forget(currentId);
+      },
+      () => {
+        setReloads((n) => n + 1);
+      },
+    );
   }, [currentId, currentName, forget]);
 
   // A company that is gone from the list stays until the next request says so.
   const workspaces = listed ?? [];
+  const place = currentId ?? "personal";
   const places =
     current === null || workspaces.some((place) => place.workspace_id === currentId)
       ? workspaces
@@ -193,10 +257,8 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
               ...(all ?? []).filter((place) => place.workspace_id !== joined.workspace_id),
               joined,
             ]);
-            setCurrent(joined);
-            setJoins((n) => n + 1);
-            setSwitched(true);
-            setLost(null);
+            enter(joined);
+            setReloads((n) => n + 1);
           }}
           onClose={() => {
             closeInvitation(invitation);
@@ -206,48 +268,65 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
       <p role="status" className="sr-only">
         {switched && `Workspace: ${current === null ? "Personal" : displaySafe(current.name)}`}
       </p>
-      <WorkspaceView
-        key={current?.workspace_id ?? "personal"}
-        auth={auth}
-        apiUrl={apiUrl}
-        maxChars={maxChars}
-        fetch={currentFetch}
-        workspace={current}
-        switched={switched}
-        onLeft={() => {
-          if (currentId !== undefined) forget(currentId);
-          setSwitched(true);
-        }}
-        notice={
-          <>
-            {lost !== null && (
-              <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
-                You no longer have access to {displaySafe(lost)}.{" "}
-                {current === null && "You are in your personal workspace."}
-              </p>
-            )}
-            {listFailed && listed === null && current === null && (
-              <p role="status" className="border-b bg-muted px-4 py-2 text-sm">
-                Your companies could not be loaded yet. You are in your personal workspace.
-              </p>
-            )}
-          </>
-        }
-        switcher={
-          places.length > 0 && (
-            <WorkspaceSwitcher
-              workspaces={places}
-              current={current}
-              focus={switched}
-              onSwitch={(next) => {
-                setCurrent(next);
-                setSwitched(true);
-                setLost(null);
-              }}
-            />
-          )
-        }
-      />
+      {reopening !== null ? (
+        <main className="flex h-dvh items-center justify-center text-sm text-muted-foreground">
+          <p role="status">Opening your company…</p>
+        </main>
+      ) : (
+        <WorkspaceView
+          key={place}
+          auth={{
+            ...auth,
+            signOut: () => {
+              rememberWorkspace(null);
+              auth.signOut();
+            },
+          }}
+          draft={drafts.get(place) ?? ""}
+          onDraft={(text) => {
+            drafts.set(place, text);
+          }}
+          apiUrl={apiUrl}
+          maxChars={maxChars}
+          fetch={currentFetch}
+          workspace={current}
+          switched={switched}
+          onLeft={() => {
+            if (currentId !== undefined) forget(currentId);
+            setSwitched(true);
+          }}
+          notice={
+            <>
+              {lost !== null && (
+                <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
+                  You no longer have access to {displaySafe(lost)}.{" "}
+                  {current === null && "You are in your personal workspace."}
+                </p>
+              )}
+              {newRole !== null && newRole.workspace_id === currentId && (
+                <p role="status" className="border-b bg-muted px-4 py-2 text-sm">
+                  Your role in {displaySafe(newRole.name)} is now {ROLE_TEXT[newRole.role].label}.
+                </p>
+              )}
+              {listFailed && listed === null && current === null && (
+                <p role="status" className="border-b bg-muted px-4 py-2 text-sm">
+                  Your companies could not be loaded yet. You are in your personal workspace.
+                </p>
+              )}
+            </>
+          }
+          switcher={
+            places.length > 0 && (
+              <WorkspaceSwitcher
+                workspaces={places}
+                current={current}
+                focus={switched}
+                onSwitch={enter}
+              />
+            )
+          }
+        />
+      )}
     </>
   );
 }
@@ -260,6 +339,9 @@ interface WorkspaceViewProps extends SignedInViewProps {
   switched: boolean;
   /** The person left the company. */
   onLeft: () => void;
+  /** The message they were writing here, and where to keep it. */
+  draft: string;
+  onDraft: (text: string) => void;
   switcher: ReactNode;
   notice: ReactNode;
 }
@@ -272,6 +354,8 @@ function WorkspaceView({
   workspace,
   switched,
   onLeft,
+  draft,
+  onDraft,
   switcher,
   notice,
 }: Readonly<WorkspaceViewProps>) {
@@ -299,10 +383,12 @@ function WorkspaceView({
     }
   }, [switched]);
 
-  // Dynamic page title per active view (WCAG 2.4.2).
+  // Dynamic page title per active view and company (WCAG 2.4.2).
+  const companyName = workspace === null ? null : displaySafe(workspace.name);
   useEffect(() => {
-    document.title = view === "chat" ? "neuron" : `${TITLES[view]} | neuron`;
-  }, [view]);
+    const parts = [view === "chat" ? null : TITLES[view], companyName, "neuron"];
+    document.title = parts.filter((part) => part !== null).join(" | ");
+  }, [view, companyName]);
 
   // A finished reply may have created or touched a conversation: reload the list.
   useEffect(() => {
@@ -412,7 +498,7 @@ function WorkspaceView({
       >
         <div className="flex h-14 items-center gap-2.5 px-4">
           <Logo />
-          <h1 className="text-lg font-semibold tracking-tight">neuron</h1>
+          <p className="text-lg font-semibold tracking-tight">neuron</p>
           {drawer && (
             <Button
               type="button"
@@ -487,7 +573,7 @@ function WorkspaceView({
           >
             {initial === "" ? "?" : initial}
           </span>
-          <p className="min-w-0 flex-1 truncate text-sm">
+          <p className="min-w-0 flex-1 truncate text-sm" title={auth.displayName ?? undefined}>
             Signed in{auth.displayName === null ? "" : ` as ${auth.displayName}`}.
           </p>
           <Tooltip>
@@ -530,9 +616,12 @@ function WorkspaceView({
         {notice}
         {/* The chat stays mounted (hidden) so a conversation in progress survives a visit to "Your data". */}
         <div hidden={view !== "chat"} className="min-h-0 flex-1">
+          <h1 className="sr-only">Chat</h1>
           <ChatView
             chat={chat}
             maxChars={maxChars}
+            savedDraft={draft}
+            onDraft={onDraft}
             feedback={dataDeps}
             toolbarStart={view === "chat" ? menu : null}
             active={view === "chat"}

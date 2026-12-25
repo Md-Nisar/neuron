@@ -67,9 +67,9 @@ export function ApprovalCard({
           <ShieldAlert className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 ref={heading} tabIndex={-1} className="font-semibold outline-offset-2">
+          <h2 ref={heading} tabIndex={-1} className="font-semibold outline-offset-2">
             Approval needed
-          </h3>
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             neuron wants to run {actions.length === 1 ? "this tool" : "these tools"}. Nothing runs
             unless you approve.

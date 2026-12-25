@@ -275,9 +275,13 @@ test("roles decide who manages people, and a company keeps an owner", async ({ p
     await expect(late.getByText(/no longer works/)).toBeVisible();
   }
 
-  // Adam's page is still the admin's: the server refuses what the new role may not do.
+  // Adam's page is still the admin's: the server refuses, and the page takes up the new role.
   await adam.getByRole("button", { name: "Create link" }).click();
-  await expect(adam.getByText("Your role in this company doesn't allow that.")).toBeVisible();
+  await expect(adam.getByText(/^Your role in .+ is now Member\.$/)).toBeVisible();
+  await expect(adam.getByRole("button", { name: "Create link" })).toBeHidden();
+  await adam.reload(); // signing in again after a reload opens the same company
+  await signIn(adam, `adam${run}`);
+  await expect(workspaces(adam).locator("option:checked")).toHaveText(company);
 
   await page.getByLabel("Role of Max").selectOption("owner");
   await page.getByRole("button", { name: "Confirm making Max an owner" }).click();
