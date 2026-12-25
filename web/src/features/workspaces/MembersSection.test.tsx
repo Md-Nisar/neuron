@@ -75,6 +75,61 @@ describe("a company's people", () => {
     expect(options("Role of Mia")).toEqual(["Admin", "Member"]);
   });
 
+  it("shows ten people at a time under column headers, and finds one by name", async () => {
+    const many = Array.from({ length: 23 }, (_, n) => ({
+      ...person(1, `Person ${String(n)}`, "member"),
+      member_id: `m${String(n)}`,
+    }));
+    const zoe = { ...person(1, "Zoe", "admin"), member_id: "zoe" };
+    const { view, user } = setup("owner", [...many.slice(1), zoe]);
+    await screen.findByText("Person 7");
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Name",
+      "Joined",
+      "Role",
+      "Actions",
+    ]);
+    const names = () => screen.getAllByRole("button", { name: /^Remove / }).length;
+    const next = screen.getByRole("button", { name: "Next" });
+    expect(names()).toBe(10);
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    await user.click(next);
+    await user.click(next);
+    expect(screen.getByText("21–23 of 23")).toBeInTheDocument();
+    expect(names()).toBe(3);
+    expect(next).toHaveFocus();
+    await user.click(next);
+    expect(screen.getByText("21–23 of 23")).toBeInTheDocument();
+
+    // Listed by role, then name.
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    await user.click(screen.getByRole("button", { name: "Previous" }));
+    const listed = screen.getAllByRole("button", { name: /^Remove / });
+    expect(listed[0]).toHaveAccessibleName("Remove Zoe");
+    expect(listed[1]).toHaveAccessibleName("Remove Person 1");
+
+    const search = screen.getByRole("searchbox", { name: "Search people" });
+    await user.type(search, " person 7 ");
+    expect(screen.getByRole("button", { name: "Remove Person 7" })).toBeInTheDocument();
+    expect(names()).toBe(1);
+    await user.type(search, "x");
+    expect(screen.getByText("Nobody here has that name.")).toBeInTheDocument();
+  });
+
+  it("tells two people with one name apart by when they joined", async () => {
+    const first = { ...person(1, "Sam", "member"), joined_at: "2026-12-01T10:00:00Z" };
+    const second = { ...person(2, "sam", "member"), joined_at: "2026-12-01T11:30:00Z" };
+    const { user, sent } = setup("owner", [first, second, mia]);
+    const remove = await screen.findAllByRole("button", { name: /^Remove sam, joined .*2026/i });
+    expect(new Set(remove.map((button) => button.getAttribute("aria-label"))).size).toBe(2);
+    expect(screen.getByRole("button", { name: "Remove Mia" })).toBeInTheDocument();
+    await user.click(remove[1] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: /^Confirm removing sam, joined/ }));
+    await waitFor(() => {
+      expect(sent).toEqual([{ method: "DELETE", id: second.member_id, body: null }]);
+    });
+  });
+
   it("shows a name as text, with hidden characters marked", async () => {
     const { view } = setup("owner", [person(4, "<img src=x>\u202Eeve", "member")]);
     expect(await screen.findByText(/<img src=x>/)).toBeInTheDocument();
