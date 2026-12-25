@@ -341,8 +341,8 @@ async def test_grants_are_exactly_the_documented_dml(role_db: RoleDatabase) -> N
         "neuron_audit_log": set(),
         "neuron_audit_head": set(),
         "neuron_workspaces": {"SELECT"},
-        "neuron_workspace_members": {"SELECT"},
-        "neuron_workspace_invitations": {"SELECT"},
+        "neuron_workspace_members": {"SELECT", "DELETE"},
+        "neuron_workspace_invitations": {"SELECT", "DELETE"},
         "neuron_migrations": set(),
         "checkpoint_migrations": set(),
     }

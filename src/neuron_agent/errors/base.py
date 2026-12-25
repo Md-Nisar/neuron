@@ -155,6 +155,12 @@ class WorkspaceAlreadyMemberError(AppError):
     context = ErrorContext(code="workspace_already_member", http_status=409)
 
 
+class WorkspaceNameMismatchError(AppError):
+    """The name typed to confirm a company's deletion is not its name."""
+
+    context = ErrorContext(code="workspace_name_mismatch", http_status=409)
+
+
 class WorkspaceLastOwnerError(AppError):
     """The change would leave the company without an owner."""
 

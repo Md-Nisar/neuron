@@ -1,9 +1,11 @@
-"""Suspending a company and bringing it back (ADR 0023; WS-04.03)."""
+"""Suspending a company, asking for its deletion, and bringing it back (ADR 0023; WS-04.03)."""
 
 from __future__ import annotations
 
 import uuid
 from argparse import Namespace
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import psycopg
@@ -11,7 +13,7 @@ import pytest
 import structlog.testing
 from psycopg.rows import dict_row
 from test_postgres_knowledge_api import api  # noqa: F401
-from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
+from test_postgres_roles import RoleDatabase, _denied, _rows, role_db, roles  # noqa: F401
 from test_postgres_workspace_knowledge import _bases, _create, _in, _key, client  # noqa: F401
 from test_postgres_workspace_sharing import Headers, acme, signed_in  # noqa: F401
 from tests.conftest import ACME, GLOBEX, JwtApi
@@ -28,10 +30,9 @@ async def _change(
     db: RoleDatabase,  # noqa: F811
     action: Literal["suspend", "resume"],
     company: uuid.UUID = ACME,
-    dsn: str | None = None,
 ) -> None:
     async with await psycopg.AsyncConnection.connect(
-        dsn or db.migrator_dsn, autocommit=True, row_factory=dict_row
+        db.migrator_dsn, autocommit=True, row_factory=dict_row
     ) as conn:
         await change_workspace_status(conn, company, action)
 
@@ -100,7 +101,7 @@ async def test_a_deletion_can_be_undone_only_while_it_waits_and_an_owner_is_left
     assert _bases(http, signed_in("alice")) == []
 
 
-async def test_it_refuses_what_changes_nothing_and_the_app_role(
+async def test_it_refuses_what_changes_nothing(
     acme: tuple[JwtApi, RoleDatabase],  # noqa: F811
 ) -> None:
     _, db = acme
@@ -108,5 +109,90 @@ async def test_it_refuses_what_changes_nothing_and_the_app_role(
         await _change(db, "suspend", uuid.uuid4())
     with pytest.raises(WorkspaceStatusError, match="already active"):
         await _change(db, "resume")
-    with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        await _change(db, "suspend", dsn=db.app_dsn)
+
+
+async def test_an_owner_closes_the_company_with_its_typed_name(
+    acme: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    signed_in: Headers,  # noqa: F811
+    make_token: Callable[..., str],
+) -> None:
+    http, db = acme
+    path = "/v1/workspace/deletion"
+    scopes = "knowledge:read workspaces:manage"
+    owner, admin = (_in(ACME, make_token(who, scopes=scopes)) for who in ("alice", "bob"))
+    await _rows(
+        db.migrator_dsn,
+        "UPDATE neuron_workspace_members SET role = 'admin' WHERE member_key = %s RETURNING 1",
+        (_key("bob", ACME),),
+    )
+    for headers, code in (
+        (admin, "workspace_role_insufficient"),
+        (signed_in("alice"), "authorization_error"),  # the token's scopes must allow it too
+    ):
+        refused = http.client.post(path, json={"name": "c"}, headers=headers)
+        assert (refused.status_code, refused.json()["detail"]) == (403, code)
+    outsider = _in(ACME, make_token("mallory", scopes=scopes))
+    assert http.client.post(path, json={"name": "c"}, headers=outsider).status_code == 404
+    for typed in ("C", ""):
+        wrong = http.client.post(path, json={"name": typed}, headers=owner)
+        assert (wrong.status_code, wrong.json()["detail"]) == (409, "workspace_name_mismatch")
+    assert _bases(http, owner) == []  # still open
+
+    with structlog.testing.capture_logs() as logs:
+        asked = http.client.post(path, json={"name": " c "}, headers=owner)
+    assert asked.status_code == 202
+    wait = datetime.fromisoformat(asked.json()["deletes_after"]) - datetime.now(UTC)
+    assert timedelta(days=29, hours=23) < wait <= timedelta(days=30)
+    assert "workspace_deletion_requested" in [line["event"] for line in logs if line.get("audit")]
+    for who in ("alice", "bob"):
+        closed = http.client.get("/v1/knowledge/bases", headers=signed_in(who))
+        assert (closed.status_code, closed.json()) == (404, {"detail": "workspace_not_found"})
+    status = "SELECT status FROM neuron_workspaces WHERE workspace_id = %s"
+    assert await _rows(db.migrator_dsn, status, (ACME,)) == [("deleting",)]
+    # Only the named company, and an operator can undo it.
+    for headers in (signed_in("alice", GLOBEX), signed_in("alice", None)):
+        assert http.client.get("/v1/knowledge/bases", headers=headers).status_code == 200
+    await _change(db, "resume")
+    assert _bases(http, owner) == []
+
+
+async def test_the_app_role_may_write_only_a_companys_deletion(
+    acme: tuple[JwtApi, RoleDatabase],  # noqa: F811
+) -> None:
+    _, db = acme
+    assert await _rows(
+        db.migrator_dsn,
+        "SELECT attname::text FROM pg_attribute WHERE attrelid = 'neuron_workspaces'::regclass"
+        " AND attnum > 0 AND has_column_privilege(%s, attrelid, attnum, 'UPDATE') ORDER BY 1",
+        (db.roles.app,),
+    ) == [(c,) for c in ("deleted_at", "deletion_requested_at", "name", "status", "updated_at")]
+
+
+@pytest.mark.parametrize(
+    ("before", "change"),
+    [
+        ("suspended", "status = 'active'"),
+        ("suspended", "status = 'deleting', deletion_requested_at = now()"),
+        ("active", "status = 'suspended'"),
+        ("active", "name = 'x'"),
+        ("active", "status = 'deleting', deletion_requested_at = now() - interval '31 days'"),
+        ("active", "status = 'deleting'"),
+        ("deleting", "status = 'active', deletion_requested_at = NULL"),
+        ("deleting", "deletion_requested_at = now() - interval '31 days'"),
+        ("deleting", "deleted_at = now(), name = 'deleted'"),  # only 29 days have passed
+    ],
+)
+async def test_the_app_role_cannot_reopen_close_or_backdate_a_company(
+    acme: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    before: str,
+    change: str,
+) -> None:
+    _, db = acme
+    if before == "suspended":
+        await _change(db, "suspend")
+    elif before == "deleting":
+        await _asked(db, 29)
+    assert "permission denied to change" in await _denied(
+        db.app_dsn,
+        f"UPDATE neuron_workspaces SET {change} WHERE workspace_id = '{ACME}'",  # noqa: S608  # nosec B608
+    )

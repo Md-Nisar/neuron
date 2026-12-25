@@ -553,3 +553,11 @@ Not released: `APP_WORKSPACES_ENABLED` is off by default (ADR 0023). The routes 
 - **Access Required:** Company `owner` or `admin`.  
 - **Response:** `200 OK` with `tokens`, `runs`, `documents` and `bytes`, each `{"used": 42, "limit": 1000000}`, and `token_window_seconds`. Totals only: no names, titles or content, and nobody's own share. Running work counts with the tokens it reserved, and a deleted document until its purge. `documents` and `bytes` are `null` while knowledge is off.  
 - **Errors:** as in 9.1.
+
+### 9.8 Delete the Company
+`POST /v1/workspace/deletion`  
+- **Scope Required:** `workspaces:manage`  
+- **Access Required:** Company `owner`.  
+- **Request Body:** `{"name": "Acme"}`, the company's name, to confirm.  
+- **Response:** `202 Accepted` with `deletes_after`, 30 days ahead. The company closes at once: from then on every request in it, the owner's too, gets `404 workspace_not_found`. Until `deletes_after` an operator can undo it (`OPERATIONS.md`). Personal workspaces are untouched.  
+- **Errors:** as in 9.1, and `409 workspace_name_mismatch`. Emits `workspace_deletion_requested`.

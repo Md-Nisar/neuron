@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A company's owner can ask for its deletion: `POST /v1/workspace/deletion` with the company's name. It closes at once, and an operator can undo it for 30 days (#922, migrations 50 and 51).
+
 Operators can close a company and open it again: `python -m neuron_agent.persistence.cli workspace suspend|resume --id ID` (#922, migration 49).
 
 Owners and admins can see their company's totals beside its limits: `GET /v1/workspace/usage`, and on the company's page in the web app (#921). It shows no names or content.
