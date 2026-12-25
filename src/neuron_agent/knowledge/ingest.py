@@ -19,6 +19,9 @@ only; chunk text and exception messages are never logged or stored.
 
 from __future__ import annotations
 
+import codecs
+import contextlib
+import re
 import struct
 import time
 import uuid
@@ -63,6 +66,12 @@ Fetch = Callable[[str, int], Awaitable[FetchedResponse]]
 FETCH_TIMEOUT_SECONDS = 30.0
 # What a fetched page may be: stored and parsed as HTML.
 _PAGE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+# The encodings web pages use, by Python's own name. Python knows others a page never needs, and one
+# of them (`punycode`) takes hours on a large page.
+_PAGE_ENCODINGS = re.compile(
+    r"utf-8|utf-16(-[bl]e)?|ascii|iso8859-\d+|cp(125\d|866|874|932|949|950)|koi8-[ru]"
+    r"|mac-(roman|cyrillic)|shift_jis|euc_(jp|kr)|iso2022_jp|gb2312|tis-620|gbk|gb18030|big5(hkscs)?"
+)
 # A server that may answer on a later attempt; every other fetch error is final.
 _RETRYABLE_FETCH = frozenset({"fetch_timeout", "fetch_failed"})
 
@@ -257,30 +266,37 @@ class Ingestor:
         """Fetch a web page, store it and record its file on the row; False if tombstoned.
 
         Only a row without a file gets here, and the schema allows that for a web page with a
-        URL only. A page already in the base is refused like a second upload of a file. A
-        file stored for a page that is then refused is left to the hourly blob sweep.
+        URL only. A page already in the base is refused like a second upload of a file, and the
+        file stored for it is deleted, since no quota would count it.
         """
         with _stage("download"):
-            data = _page_bytes(await self.fetch(row["source_ref"], self.limits.max_bytes))
+            page = await self.fetch(row["source_ref"], self.limits.max_bytes)
+            data = await anyio.to_thread.run_sync(_page_bytes, page)
             if len(data) > self.limits.max_bytes:  # re-encoding can grow a page
                 raise _RefusedError("fetch_too_large")
             blob = await self.blobs.put(_once(data), max_bytes=self.limits.max_bytes)
-            async with await self.connect() as conn, conn.transaction():
-                if not await lock_document(conn, doc_id):
-                    return False
-                try:
-                    async with conn.transaction():
-                        cursor = await conn.execute(
-                            _FETCHED, (blob.key, blob.sha256, blob.size, doc_id)
-                        )
-                except psycopg.errors.UniqueViolation:
-                    raise _RefusedError("duplicate_content") from None
-                if cursor.rowcount == 0:  # another run stored the page first: ingest its copy
-                    stored = await (await conn.execute(_FILE, (doc_id,))).fetchone()
-                    assert stored is not None  # nosec B101 - the row is locked
-                    blob_key, sha256 = stored["blob_key"], stored["sha256"]
-                else:
-                    blob_key, sha256 = blob.key, blob.sha256
+            kept = False
+            try:
+                async with await self.connect() as conn, conn.transaction():
+                    if not await lock_document(conn, doc_id):
+                        return False
+                    try:
+                        async with conn.transaction():
+                            cursor = await conn.execute(
+                                _FETCHED, (blob.key, blob.sha256, blob.size, doc_id)
+                            )
+                    except psycopg.errors.UniqueViolation:
+                        raise _RefusedError("duplicate_content") from None
+                    if cursor.rowcount == 0:  # another run stored the page first: ingest its copy
+                        stored = await (await conn.execute(_FILE, (doc_id,))).fetchone()
+                        assert stored is not None  # nosec B101 - the row is locked
+                        blob_key, sha256 = stored["blob_key"], stored["sha256"]
+                    else:
+                        blob_key, sha256, kept = blob.key, blob.sha256, True
+            finally:
+                if not kept:
+                    with anyio.CancelScope(shield=True), contextlib.suppress(Exception):
+                        await self.blobs.delete(blob.key)
         row.update(blob_key=blob_key, sha256=sha256)
         return True
 
@@ -442,9 +458,12 @@ def _page_bytes(page: FetchedResponse) -> bytes:
     if header.get_content_type() not in _PAGE_TYPES:
         raise _RefusedError("unsupported_type")
     try:
-        text = page.body.decode(header.get_content_charset() or "utf-8", errors="replace")
-    except LookupError:
+        encoding = codecs.lookup(header.get_content_charset() or "utf-8").name
+    except (LookupError, ValueError):
         raise _RefusedError("unsupported_encoding") from None
+    if not _PAGE_ENCODINGS.fullmatch(encoding):
+        raise _RefusedError("unsupported_encoding")
+    text = page.body.decode(encoding, errors="replace")
     return text.encode("utf-8")
 
 

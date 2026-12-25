@@ -5,13 +5,16 @@ from __future__ import annotations
 import io
 import json
 import time
+import tracemalloc
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from neuron_agent.knowledge import parsing
+from neuron_agent.knowledge.chunking import chunk_document
 from neuron_agent.knowledge.parsing import (
     CSV,
     DOCX,
@@ -22,6 +25,7 @@ from neuron_agent.knowledge.parsing import (
     Block,
     CsvParser,
     Limits,
+    ParsedDocument,
     ParseError,
     PlainTextParser,
     accepted_type,
@@ -481,6 +485,34 @@ async def test_short_rows_past_the_caps_are_not_padded() -> None:
     block = await _csv(wide + b"\n" + b"1\n" * 1000)
     assert block.rows is None
     assert block.text == " | ".join(["c"] * 1000) + "\n1" * 1000
+
+
+def _peak_mb(run: Callable[[], object]) -> float:
+    tracemalloc.start()
+    try:
+        run()
+        return tracemalloc.get_traced_memory()[1] / 1e6
+    finally:
+        tracemalloc.stop()
+
+
+def test_a_file_of_tiny_rows_or_lines_does_not_take_many_times_its_size() -> None:
+    """A list of every row, line or word is some 50 to 100 bytes for each two bytes of the file."""
+    limits = Limits(max_bytes=10_000_000, max_pages=1_000, max_page_chars=10_000)
+    table = b"a\n" * 1_000_000
+    assert _peak_mb(lambda: CsvParser()._parse(table, limits)) < 40
+    words = ParsedDocument(parser_version="t", blocks=(Block(kind="text", text="a " * 1_000_000),))
+    assert _peak_mb(lambda: chunk_document(words, 400)) < 40
+
+
+async def test_a_text_of_too_many_lines_is_refused_before_it_is_split(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(parsing, "_MAX_LINES", 10)
+    assert (await PlainTextParser().parse(b"a\n" * 10, TEXT, _LIMITS)).blocks
+    with pytest.raises(ParseError) as caught:
+        await PlainTextParser().parse(b"a\n" * 11, TEXT, _LIMITS)
+    assert caught.value.code == "too_many_blocks"
 
 
 @pytest.mark.parametrize(

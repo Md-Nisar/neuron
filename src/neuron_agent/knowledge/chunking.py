@@ -118,7 +118,8 @@ def _pieces(text: str, budget: int, *, repeat_header: bool = False) -> Iterator[
 def _split(text: str, budget: int, patterns: tuple[re.Pattern[str], ...]) -> Iterator[str]:
     """Greedy: whole units of the first pattern while they fit, finer ones for a unit that does
     not, and single characters last (one character is at most 4 bytes, below any budget)."""
-    units = patterns[0].findall(text) if patterns else list(text)
+    # One at a time: a list of every word of a 50 MB block takes gigabytes.
+    units = (m[0] for m in patterns[0].finditer(text)) if patterns else iter(text)
     current: list[str] = []
     size = 0
     for unit in units:

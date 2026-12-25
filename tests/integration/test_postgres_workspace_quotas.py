@@ -104,15 +104,17 @@ async def test_a_web_page_counts_and_the_members_own_limit_still_holds(
     with pytest.raises(UploadRefusedError) as company:
         await add(2)
     assert company.value.context.code == "workspace_document_quota_exceeded"
-    # A page's size is not known until it is fetched, so a full company takes none.
+    # A page's size is not known until it is fetched, so it needs room for the largest one.
     await _rows(
-        acme[1].migrator_dsn, "UPDATE knowledge.documents SET size_bytes = 5000 RETURNING 1"
+        acme[1].migrator_dsn,
+        "UPDATE knowledge.documents SET size_bytes = 5000, status = 'failed' RETURNING 1",
     )
-    limit(workspace_max_documents=9, workspace_max_bytes=5000)
+    room = 5000 + api_main.knowledge._settings.knowledge_parse_max_bytes
+    limit(workspace_max_documents=9, workspace_max_bytes=room - 1)
     with pytest.raises(UploadRefusedError) as full:
         await add(2)
     assert full.value.context.code == "workspace_byte_quota_exceeded"
-    limit(workspace_max_bytes=5001)
+    limit(workspace_max_bytes=room)
     await add(3)
     limit(workspace_max_documents=9, knowledge_max_documents_per_user=1)
     with pytest.raises(UploadRefusedError) as own:

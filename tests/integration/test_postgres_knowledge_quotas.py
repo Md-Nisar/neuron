@@ -13,6 +13,7 @@ from typing import Any
 import anyio
 import pytest
 from test_postgres_knowledge_api import _PDF, _blobs, _create, _jobs, _upload, api  # noqa: F401
+from test_postgres_knowledge_web_api import _add
 from test_postgres_roles import RoleDatabase, _rows, role_db, roles  # noqa: F401
 from tests.conftest import JwtApi, bearer
 
@@ -73,6 +74,30 @@ async def test_an_upload_past_the_byte_quota_is_refused_before_it_is_stored(
     # Per owner: Bob is not charged for Alice's files.
     bob = make_token("bob", scopes=_SCOPES)
     assert _upload(client, bob, _create(client, bob)["kb_id"], _pdf(3)).status_code == 202
+
+
+async def test_a_web_page_counts_as_the_largest_one_until_it_is_stored(
+    api: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, db = api
+    largest = api_main.knowledge._settings.knowledge_parse_max_bytes
+    _quota(monkeypatch, bytes=2 * largest)
+    alice = make_token("alice", scopes=_SCOPES)
+    base = _create(client, alice)
+    first, _, third = [_add(client, alice, base["kb_id"], f"https://a.example/{n}") for n in "123"]
+    assert first.status_code == 202, first.text
+    assert (third.status_code, third.json()) == (413, {"detail": "byte_quota_exceeded"})
+    # Once stored, a page counts as what it is.
+    await _rows(
+        db.migrator_dsn,
+        "UPDATE knowledge.documents SET status = 'ready', blob_key = %s, sha256 = %s,"
+        " size_bytes = 10, fetched_at = now() WHERE doc_id = %s RETURNING 1",
+        ("k" * 32, "a" * 64, first.json()["doc_id"]),
+    )
+    _quota(monkeypatch, bytes=2 * largest + 10)
+    assert _add(client, alice, base["kb_id"], "https://a.example/3").status_code == 202
 
 
 async def test_document_and_page_quotas_count_what_the_owner_holds(

@@ -353,6 +353,8 @@ def validate_output(raw: object, limits: Limits) -> ParsedDocument:
 # Linear: no backtracking tail. Trailing `#`s and spaces are stripped with str.rstrip.
 _HEADING = re.compile(r"(#{1,6})[ \t]+(\S.*)")
 _FENCE = re.compile(r"(```|~~~)")
+# Lines are split into a list: more than these take gigabytes, and pass the chunk cap anyway.
+_MAX_LINES = 2_000_000
 
 
 class PlainTextParser:
@@ -437,22 +439,30 @@ class CsvParser:
             raise ParseError("media_type_mismatch") from None
         header = text.split("\n", 1)[0]
         delimiter = max(",;\t|", key=header.count)
+        # The rows are kept only while they fit a table: past that only their text is, since a
+        # list of 25 million short rows takes gigabytes.
+        rows: list[list[str]] | None = []
+        joined = io.StringIO()
+        width = count = 0
         try:
-            rows = [
-                [cell.strip() for cell in row]
-                for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
-                if any(cell.strip() for cell in row)
-            ]
+            for raw in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter):
+                row = [cell.strip() for cell in raw]
+                if not any(row):
+                    continue
+                width, count = max(width, len(row)), count + 1
+                joined.write(" | ".join(row) + "\n")
+                # Rows x width: a wide header over many short rows would pad to that.
+                if width > MAX_TABLE_COLUMNS or count * width > MAX_TABLE_CELLS:
+                    rows = None
+                elif rows is not None:
+                    rows.append(row)
         except csv.Error:
             raise ParseError("parser_failed") from None
-        if not rows:
+        if not count:
             raise ParseError("no_text")
-        width = max(len(row) for row in rows)
-        # Checked before padding: a wide header over many short rows would pad to rows x width.
-        grid = None
-        if width <= MAX_TABLE_COLUMNS and len(rows) * width <= MAX_TABLE_CELLS:
-            grid = tuple(tuple(row + [""] * (width - len(row))) for row in rows)
-        block = {"kind": "table", "text": table_text(grid or rows), "rows": grid}
+        grid = rows and tuple(tuple(row + [""] * (width - len(row))) for row in rows)
+        body = table_text(grid) if grid else joined.getvalue().strip()
+        block = {"kind": "table", "text": body, "rows": grid}
         return validate_output({"parser_version": self.version, "blocks": [block]}, limits)
 
 
@@ -485,6 +495,8 @@ def _code(opening: str, lines: Iterator[str]) -> Iterator[dict[str, object]]:
 
 
 def _blocks(page: str, *, markdown: bool) -> Iterator[dict[str, object]]:
+    if page.count("\n") > _MAX_LINES:
+        raise ParseError("too_many_blocks")
     paragraph: list[str] = []
     lines = iter(page.split("\n"))
     for line in lines:
