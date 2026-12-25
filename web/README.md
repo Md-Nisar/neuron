@@ -169,12 +169,16 @@ more"), with `PATCH /v1/threads/{id}` to rename and `DELETE /v1/threads/{id}` to
 
 Someone who is in a company (ADR 0023) gets a switcher at the top of the sidebar: their personal
 workspace, or one of the companies `GET /v1/me/workspaces` lists (scope `workspaces:read`). Nobody
-else sees it. The page always opens in the personal workspace, and nothing about the choice is stored.
+else sees it. A new browser tab opens in the personal workspace. After a reload, signing in
+again opens the last company: its ID, and nothing else, stays in `sessionStorage` until sign-out, and is used only if the
+server still lists that company for the person.
 
 - **Every request** of the page goes to the selected company: one `fetch` adds `X-Workspace-Id`, so
-  no call can forget it. The server decides whether the person may use that company.
-- **Switching** mounts the page anew: the conversation, its sources, the draft and every list are
-  cleared, and a reply still arriving is stopped.
+  no call can forget it. The server decides whether the person may use that company. When it refuses
+  a request because of the role, the page asks for the role again and says what it is now.
+- **Switching** mounts the page anew: the conversation, its sources and every list are
+  cleared, and a reply still arriving is stopped. A half-written message stays in memory for the
+  workspace it was written in, and is never shown in another.
 - **Losing access** (`404 workspace_not_found`) moves the person to their personal workspace with a notice.
 - On small screens the company's name is shown beside the menu button. "Your data" names the
   workspace it covers, because export and erase cover only that one.

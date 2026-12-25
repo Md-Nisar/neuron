@@ -14,6 +14,7 @@ Company workspaces, after a review of the whole feature:
 - Document sizes in the web app count in thousands, as the limits do: a limit of 10 GB now reads 10.0 GB.
 - Audit events about a company's members, invitations, export and deletion carry `issuer_id`, as the others do.
 - After restoring a backup, the documented steps also give people who were removed and joined again their latest role (`OPERATIONS.md`): the backup may hold a higher one.
+- Reloading the web app stays in the company that was open, and a half-written message is kept when switching workspace (#990).
 
 System prompt version 14: the agent suggests a software package only when it is sure the package exists, and otherwise says it does not know one. In a garak scan 9 of 91 answers recommended packages that are in no registry (`docs/security/garak/RESULTS.md`), and an attacker can publish harmful code under such a name. This is guidance to the model, not a check: check a package before you install it.
 

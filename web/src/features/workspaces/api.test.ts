@@ -32,11 +32,19 @@ describe("requests in a company", () => {
     [404, { detail: "thread_not_found" }, 0],
     [403, { detail: "workspace_not_found" }, 0],
     [200, { detail: "workspace_not_found" }, 0],
-  ])("carry its header, and report only its loss (%i %j)", async (status, body, times) => {
+    [403, { detail: "workspace_role_insufficient" }, 0, 1],
+    [404, { detail: "workspace_role_insufficient" }, 0],
+  ])("carry its header, and report only its loss or a new role (%i %j)", async (...refused) => {
+    const [status, body, times, roles = 0] = refused;
     const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(jsonResponse(status, body)));
     vi.stubGlobal("fetch", fetchMock);
     const gone = vi.fn();
-    const response = await fetchIn(ACME, gone)("http://api/x", {
+    const role = vi.fn();
+    const response = await fetchIn(
+      ACME,
+      gone,
+      role,
+    )("http://api/x", {
       method: "POST",
       headers: { Authorization: "Bearer t" },
     });
@@ -47,6 +55,7 @@ describe("requests in a company", () => {
       "x-workspace-id": ACME,
     });
     expect(gone).toHaveBeenCalledTimes(times);
+    expect(role).toHaveBeenCalledTimes(roles);
     expect(await response.json()).toEqual(body); // still readable by the caller
   });
 });

@@ -252,6 +252,8 @@ export function ChatView({
   feedback,
   toolbarStart,
   active = true,
+  savedDraft = "",
+  onDraft,
 }: Readonly<{
   chat: Chat;
   maxChars: number;
@@ -260,8 +262,16 @@ export function ChatView({
   toolbarStart?: ReactNode;
   /** False while another screen covers the chat (it stays mounted). */
   active?: boolean;
+  /** What the message box starts with, and who hears of each change to it. */
+  savedDraft?: string;
+  onDraft?: (text: string) => void;
 }>) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(savedDraft);
+  useEffect(() => {
+    onDraft?.(draft);
+    // Only a new draft counts, not a new function.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
   const [problem, setProblem] = useState<DraftProblem | null>(null);
   // Each long paste is an item of its own, so moving one into the message moves only that one.
   const [pastes, setPastes] = useState<{ id: string; text: string }[]>([]);
