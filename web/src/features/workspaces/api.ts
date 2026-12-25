@@ -95,3 +95,56 @@ export function removeMember(deps: DataDeps, id: string): Promise<undefined> {
 export function leaveWorkspace(deps: DataDeps): Promise<undefined> {
   return call(deps, { path: member("me"), method: "DELETE" });
 }
+
+export type InvitedRole = "admin" | "member";
+
+export interface Invitation {
+  invitation_id: string;
+  role: InvitedRole;
+  invited_by: string;
+  expires_at: string;
+}
+
+function parseInvitedRole(value: string): InvitedRole {
+  if (value === "admin" || value === "member") return value;
+  throw new TypeError("unknown role");
+}
+
+export function parseInvitations(body: unknown): Invitation[] {
+  return list(record(body), "invitations").map((item) => {
+    const found = record(item);
+    return {
+      invitation_id: str(found, "invitation_id"),
+      role: parseInvitedRole(str(found, "role")),
+      invited_by: str(found, "invited_by"),
+      expires_at: str(found, "expires_at"),
+    };
+  });
+}
+
+const INVITATIONS = "/v1/workspace/invitations";
+
+/** The company's links that can still be used, without their tokens. */
+export function listInvitations(deps: DataDeps): Promise<Invitation[]> {
+  return call(deps, { path: INVITATIONS, method: "GET", parse: parseInvitations });
+}
+
+/** Resolves with the new link's token, which the server never shows again. */
+export function invite(deps: DataDeps, role: InvitedRole): Promise<string> {
+  return call(deps, {
+    path: INVITATIONS,
+    method: "POST",
+    body: { role },
+    parse: (body) => str(record(body), "token"),
+  });
+}
+
+export function revokeInvitation(deps: DataDeps, id: string): Promise<undefined> {
+  return call(deps, { path: `${INVITATIONS}/${encodeURIComponent(id)}`, method: "DELETE" });
+}
+
+const JOIN = "#join=";
+
+/** The token is in the fragment, which browsers do not send to any server. */
+export const joinLink = (origin: string, token: string): string =>
+  `${origin}/${JOIN}${encodeURIComponent(token)}`;
