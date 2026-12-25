@@ -15,6 +15,8 @@ export function knowledgeErrorText(error: unknown): string {
         return "That document no longer exists.";
       case "knowledge_base_limit_reached":
         return "You have reached the limit of knowledge bases. Delete one to create another.";
+      case "knowledge_reindex_running":
+        return "A knowledge base that stays on this service can't be added while search is being updated. Try again later.";
       case "knowledge_access_denied":
         return "Your access to this knowledge base doesn't allow that.";
     }

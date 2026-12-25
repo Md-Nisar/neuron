@@ -51,7 +51,14 @@ class _Retriever:
         pass
 
     async def search(
-        self, owner: str, query: str, *, k: int, kb_ids: Any = None, roles: Any = None
+        self,
+        owner: str,
+        query: str,
+        *,
+        k: int,
+        kb_ids: Any = None,
+        roles: Any = None,
+        person: Any = None,
     ) -> SearchResult:
         _calls.append(("search", owner, query, k, kb_ids))
         if query == "down":

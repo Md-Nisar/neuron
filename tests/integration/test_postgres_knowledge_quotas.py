@@ -5,12 +5,14 @@ A refused upload stores no file, no row and no job, so the owner's usage is unch
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
 import anyio
+import psycopg
 import pytest
 from test_postgres_knowledge_api import _PDF, _blobs, _create, _jobs, _upload, api  # noqa: F401
 from test_postgres_knowledge_web_api import _add
@@ -210,3 +212,69 @@ async def test_concurrent_uploads_cannot_pass_a_quota_together(
     assert sorted(outcomes) == ["accepted", "document_quota_exceeded"]
     assert await _stored(db) == (1, 1)
     assert len(_blobs(tmp_path)) == 1  # the refused upload's file was deleted
+
+
+async def test_the_queue_takes_deletions_first_then_whoever_has_least_waiting(
+    api: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    make_token: Callable[..., str],
+) -> None:
+    client, db = api
+    alice, bob = make_token("alice", scopes=_SCOPES), make_token("bob", scopes=_SCOPES)
+    first, second = _create(client, alice)["kb_id"], _create(client, bob)["kb_id"]
+    docs = [_upload(client, alice, first, _pdf(n)).json()["doc_id"] for n in (1, 2, 3)]
+    _upload(client, bob, second, _pdf(4))
+    client.client.delete(f"/v1/knowledge/documents/{docs[0]}", headers=bearer(alice))
+    # The order in which Procrastinate hands out jobs: Bob waits behind one of Alice's, not three.
+    queued = await _rows(
+        db.migrator_dsn,
+        "SELECT j.task_name, d.kb_id::text, j.priority FROM knowledge.procrastinate_jobs j"
+        " JOIN knowledge.documents d ON d.doc_id::text = j.args->>'doc_id'"
+        " ORDER BY j.priority DESC, j.id",
+    )
+    assert queued == [
+        ("purge_document", first, 1),
+        ("ingest_document", first, 0),
+        ("ingest_document", second, 0),
+        ("ingest_document", first, -1),
+        ("ingest_document", first, -2),
+    ]
+
+
+async def test_a_self_hosted_base_waits_for_a_reindex_to_a_hosted_model(
+    api: tuple[JwtApi, RoleDatabase],  # noqa: F811
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, db = api
+    headers = bearer(make_token("alice", scopes=_SCOPES))
+
+    def create(processing: str) -> tuple[int, Any]:
+        body = {"name": processing, "processing": processing}
+        response = client.client.post("/v1/knowledge/bases", json=body, headers=headers)
+        return response.status_code, response.json().get("detail")
+
+    assert create("self_hosted") == (201, None)
+    # One that arrives while `reindex start` works waits for it, then sees its profile.
+    async with await psycopg.AsyncConnection.connect(db.migrator_dsn) as start:
+        await start.execute("LOCK TABLE knowledge.bases IN SHARE MODE")
+        waiting = asyncio.create_task(asyncio.to_thread(create, "self_hosted"))
+        await asyncio.sleep(0.3)
+        assert not waiting.done()
+        await start.execute(
+            "INSERT INTO knowledge.index_profiles (profile_id, provider, model, dimensions,"
+            " chunker, status) VALUES (2, 'nvidia', 'new', 1024, 'neuron-headings-v1', 'building')"
+        )
+    assert await waiting == (409, "knowledge_reindex_running")
+    assert create("self_hosted") == (409, "knowledge_reindex_running")
+    assert create("hosted") == (201, None)
+    # A self-hosted model may read such a base, so nothing has to wait.
+    knowledge = api_main.knowledge
+    local = {
+        "knowledge_reindex_embedding_provider": "openai_compatible",
+        "knowledge_reindex_embedding_model": "m",
+        "knowledge_reindex_embedding_dimensions": 8,
+        "knowledge_reindex_embedding_base_url": "http://embed:8080/v1",
+        "knowledge_reindex_embedding_locality": "self_hosted",
+    }
+    monkeypatch.setattr(knowledge, "_settings", knowledge._settings.model_copy(update=local))
+    assert create("self_hosted") == (201, None)

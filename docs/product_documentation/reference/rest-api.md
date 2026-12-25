@@ -329,7 +329,7 @@ Every request here, and in sections 7 and 8, covers **only the workspace it runs
   - `processing` (choice, default `"hosted"`): `"hosted"` or `"self_hosted"`.
   - `language` (choice, default `"simple"`): One of 29 PostgreSQL full-text search configurations (`simple`, `english`, `german`, `french`, `spanish`, `hindi`, etc.). Fixed at creation; cannot be changed on rename.
 - **Response (`201 Created`, `KnowledgeBase`):** Returns created knowledge base object with `access="owner"`.  
-- **Error:** `409 knowledge_base_limit_reached` (max 20 bases per user).
+- **Errors:** `409 knowledge_base_limit_reached` (max 20 bases per user); `409 knowledge_reindex_running` (a `self_hosted` base, while all bases are re-indexed for a hosted model; try again later).
 
 ### 8.3 Rename Knowledge Base
 `PATCH /v1/knowledge/bases/{kb_id}`  

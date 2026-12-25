@@ -26,7 +26,7 @@ import unicodedata
 import uuid
 from collections.abc import AsyncIterator, Callable, Collection, Iterator, Sequence
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, get_args
 
@@ -62,7 +62,8 @@ _ANY_WORDS_MAX = 32
 RERANK_CANDIDATES = 40
 # A reranker that keeps failing or timing out costs every search its full timeout for nothing.
 # After this many failures in a row the retriever keeps the RRF order for the cooldown, then lets
-# one search try again (half-open); a success closes the circuit.
+# one search try again (half-open); a success closes the circuit. One user's failures stop only
+# their own reranking, as their input may be the cause: everyone's stops once two users' fail.
 _RERANK_BREAKER_FAILURES = 3
 _RERANK_BREAKER_COOLDOWN_SECONDS = 30.0
 
@@ -209,6 +210,51 @@ def ann_query(profile_id: int, dimensions: int) -> sql.Composed:
     return _ANN.format(dims=sql.Literal(dimensions), profile=sql.Literal(profile_id))
 
 
+@dataclass
+class _Circuit:
+    failures: int = 0
+    people: set[str] = field(default_factory=set)
+    open_until: float = 0.0  # 0 while closed
+    probing: bool = False
+
+    def fail(self, person: str, users: int) -> None:
+        self.failures += 1
+        self.people.add(person)
+        if self.failures >= _RERANK_BREAKER_FAILURES and len(self.people) >= users:
+            self.open_until = time.monotonic() + _RERANK_BREAKER_COOLDOWN_SECONDS
+
+
+class _Breaker:
+    """The reranker's circuits: one for everyone, and one for each user with recent failures."""
+
+    def __init__(self) -> None:
+        self._all = _Circuit()
+        self._own: dict[str, _Circuit] = {}
+
+    def enter(self, person: str) -> list[_Circuit] | None:
+        """None while a circuit is open to this user; else the half-open ones this search tries."""
+        now = time.monotonic()
+        tripped = [c for c in (self._all, self._own.get(person)) if c and c.open_until]
+        if any(now < c.open_until or c.probing for c in tripped):
+            return None
+        for circuit in tripped:
+            circuit.probing = True
+        return tripped
+
+    def leave(self, person: str, probed: list[_Circuit], failed: bool | None) -> None:
+        """Count how a search ended; `None` if it says nothing about the provider."""
+        for circuit in probed:
+            circuit.probing = False
+        if failed:
+            own = self._own.setdefault(person, _Circuit())
+            if not own.open_until:  # someone whose searches keep failing says nothing about others'
+                self._all.fail(person, users=2)
+            own.fail(person, users=1)
+        elif failed is not None:
+            self._all = _Circuit()
+            self._own.clear()
+
+
 class Retriever:
     def __init__(
         self,
@@ -224,9 +270,7 @@ class Retriever:
         self._reranker = reranker
         # The re-index model (RAG-09.04): it embeds queries once its profile is the active one.
         self._reindex = reindex
-        self._rerank_failures = 0
-        self._rerank_open_until = 0.0
-        self._rerank_probing = False
+        self._reranking = _Breaker()
 
     async def aclose(self) -> None:
         """Close the reranker's HTTP client, if it keeps one."""
@@ -258,10 +302,12 @@ class Retriever:
         kb_ids: Collection[uuid.UUID] | None = None,
         mode: SearchMode | None = None,
         roles: frozenset[str] = frozenset(),
+        person: str | None = None,
     ) -> SearchResult:
         """The `k` best passages for `query` in the caller's readable bases, or only those of
         them in `kb_ids`: any other id there is ignored, as an unknown one is.
 
+        `person` is `Principal.person`: the same in each company, unlike `owner_key`.
         Callers validate input first; out-of-range values are a programming error here.
         """
         if not 1 <= k <= MAX_K or not query.strip() or len(query) > MAX_QUERY_CHARS:
@@ -277,7 +323,9 @@ class Retriever:
         # Ids, counts and timings only: the query, passages and titles never reach telemetry.
         with telemetry.start_span(semconv.KNOWLEDGE_SEARCH_SPAN, attributes=attributes) as span:
             try:
-                result, searched = await self._search(owner_key, roles, query, k, kb_ids, mode)
+                result, searched = await self._search(
+                    owner_key, person or owner_key, roles, query, k, kb_ids, mode
+                )
             except Exception as exc:
                 code = exc.context.code if isinstance(exc, AppError) else type(exc).__name__
                 telemetry.record_error(span, code)
@@ -306,6 +354,7 @@ class Retriever:
     async def _search(
         self,
         owner_key: str,
+        person: str,
         roles: frozenset[str],
         query: str,
         k: int,
@@ -380,7 +429,7 @@ class Retriever:
         # After the transaction: no connection is held during the reranker's call.
         if self._reranker is not None and passages:
             with _stage("rerank"):
-                passages, reranked = await self._rerank(query, bases, passages, k)
+                passages, reranked = await self._rerank(person, query, bases, passages, k)
         else:
             passages, reranked = passages[:k], False
         audit(
@@ -395,7 +444,12 @@ class Retriever:
         return SearchResult(passages, path, reranked), [row["kb_id"] for row in bases]
 
     async def _rerank(
-        self, query: str, bases: Sequence[dict[str, Any]], passages: list[Passage], k: int
+        self,
+        person: str,
+        query: str,
+        bases: Sequence[dict[str, Any]],
+        passages: list[Passage],
+        k: int,
     ) -> tuple[list[Passage], bool]:
         """The best `k` passages by the reranker, or by RRF if there is none or it fails.
 
@@ -404,14 +458,11 @@ class Retriever:
         """
         if self._reranker is None or not passages:
             return passages[:k], False
-        probing = False
-        if self._rerank_failures >= _RERANK_BREAKER_FAILURES:
-            if time.monotonic() < self._rerank_open_until or self._rerank_probing:
-                _rerank_skipped("rerank_circuit_open")
-                return passages[:k], False
-            # Half-open: this one search tries the reranker, the others keep the RRF order; a
-            # failure reopens the circuit for another cooldown.
-            self._rerank_probing = probing = True
+        probed = self._reranking.enter(person)
+        if probed is None:
+            _rerank_skipped("rerank_circuit_open")
+            return passages[:k], False
+        failed: bool | None = None
         processing = {row["kb_id"]: row["processing"] for row in bases}
         try:
             for kb_id in {passage.kb_id for passage in passages}:
@@ -425,30 +476,21 @@ class Retriever:
             ]
             async with asyncio.timeout(self._settings.knowledge_reranker_timeout_seconds):
                 order = await self._reranker.rerank(query, texts)
+            failed = False
         except (EmbeddingError, RerankError) as exc:
             _rerank_skipped(exc.code)
-            self._rerank_failed(exc)
+            # Neither a policy refusal nor the provider refusing one input is a provider failure:
+            # it says nothing about the next search.
+            if isinstance(exc, RerankError) and exc.code != "rerank_input_refused":
+                failed = True
             return passages[:k], False
         except TimeoutError:
             _rerank_skipped("rerank_timeout")
-            self._rerank_failed(None)
+            failed = True
             return passages[:k], False
         finally:
-            if probing:
-                self._rerank_probing = False
-        self._rerank_failures = 0
+            self._reranking.leave(person, probed, failed)
         return [dataclasses.replace(passages[i], score=score) for i, score in order[:k]], True
-
-    def _rerank_failed(self, exc: EmbeddingError | RerankError | None) -> None:
-        """Count a provider failure toward opening the circuit. A policy refusal is not one, nor
-        is the provider refusing one input, which says nothing about the next search."""
-        if isinstance(exc, EmbeddingError) or (
-            isinstance(exc, RerankError) and exc.code == "rerank_input_refused"
-        ):
-            return
-        self._rerank_failures += 1
-        if self._rerank_failures >= _RERANK_BREAKER_FAILURES:
-            self._rerank_open_until = time.monotonic() + _RERANK_BREAKER_COOLDOWN_SECONDS
 
     @staticmethod
     async def _bases(

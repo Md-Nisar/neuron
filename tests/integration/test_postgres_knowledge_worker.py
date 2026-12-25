@@ -260,6 +260,23 @@ async def _age_events(stack: _Stack, job: int, seconds: int, sql: str = "") -> N
             await conn.execute(sql, (job,))
 
 
+async def test_a_document_passed_over_for_an_hour_moves_up(stack: _Stack) -> None:
+    async def queue() -> int:
+        async with (
+            await psycopg.AsyncConnection.connect(stack.role_db.app_dsn) as conn,
+            conn.transaction(),
+        ):
+            return await jobs.defer(conn, jobs.Task.INGEST_DOCUMENT, waiting=3, doc_id=uuid.uuid4())
+
+    overdue, recent = await queue(), await queue()
+    await _age_events(stack, overdue, 3700)
+    await neuron_worker.sweep(stack.worker_dsn, 3)
+    rows = await _rows(
+        stack.role_db.migrator_dsn, "SELECT id, priority FROM knowledge.procrastinate_jobs"
+    )
+    assert sorted(rows) == [(overdue, 0), (recent, -3)]
+
+
 async def test_queue_age_is_the_wait_of_the_oldest_runnable_job(stack: _Stack) -> None:
     assert await neuron_worker.oldest_queued_seconds(stack.worker_dsn) == 0
     waiting = await stack.defer_sleep(1)

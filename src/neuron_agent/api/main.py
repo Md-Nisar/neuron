@@ -1737,6 +1737,7 @@ async def search_knowledge(
             k=body.limit,
             kb_ids=body.kb_ids,
             roles=_roles(principal),
+            person=principal.person if principal is not None else None,
         )
     except AppError as exc:
         raise _http_error("knowledge_search_failed", exc) from exc

@@ -38,7 +38,7 @@ from neuron_agent.config.settings import Settings, get_settings
 from neuron_agent.knowledge.blobs import build_blob_store
 from neuron_agent.knowledge.docling_serve import DoclingServeParser
 from neuron_agent.knowledge.ingest import Connect, Ingestor, connector
-from neuron_agent.knowledge.jobs import QUEUE, Task
+from neuron_agent.knowledge.jobs import QUEUE, URGENT, Task
 from neuron_agent.knowledge.parsing import (
     CsvParser,
     DocumentParser,
@@ -105,6 +105,17 @@ CROSS JOIN LATERAL (
 ) e
 WHERE j.queue_name = %s AND j.status = 'todo'
     AND (j.scheduled_at IS NULL OR j.scheduled_at <= now())
+"""
+
+
+# A document queued behind others because its owner had more waiting (`jobs.defer`) is not passed
+# over for ever: after an hour it counts as if they had none, and it is older than the others.
+_OVERDUE = """
+UPDATE procrastinate_jobs j SET priority = 0
+WHERE j.queue_name = %s AND j.status = 'todo' AND j.priority < 0 AND EXISTS (
+    SELECT 1 FROM procrastinate_events e
+    WHERE e.job_id = j.id AND e.type = 'deferred' AND e.at < now() - interval '1 hour'
+)
 """
 
 
@@ -280,7 +291,7 @@ def build_app(
         (Task.REINDEX_SWAP, REINDEX_SWAP_CRON, reindex_swap),
         (Task.PURGE_RETIRED, PURGE_RETIRED_CRON, purge_retired_embeddings),
     ):
-        app.periodic(cron=cron)(app.task(name=name.value, queue=QUEUE)(periodic))
+        app.periodic(cron=cron)(app.task(name=name.value, queue=QUEUE, priority=URGENT)(periodic))
     return app
 
 
@@ -364,6 +375,7 @@ async def sweep(dsn: str, stalled_seconds: float) -> int:
         )
         if not (row := await cursor.fetchone()) or not row["locked"]:
             return 0  # another worker is sweeping
+        await conn.execute(_OVERDUE, (QUEUE,))
         cursor = await conn.execute(
             queries["select_stalled_jobs_by_heartbeat"],
             {"seconds_since_heartbeat": stalled_seconds, "queue": QUEUE, "task_name": None},

@@ -314,7 +314,7 @@ async def test_ingestor_releases_db_connection_across_external_io() -> None:
             )
         if "FOR UPDATE OF d" in query:
             return _FakeCursor(fetchone={"kb_id": kb_id})
-        return _FakeCursor()
+        return _FakeCursor(rowcount=1)
 
     class _TrackedConn(_ScriptedConn):
         async def __aenter__(self) -> _ScriptedConn:

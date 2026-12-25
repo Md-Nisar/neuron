@@ -39,16 +39,25 @@ class Task(StrEnum):
     PURGE_RETIRED = "purge_retired_embeddings"
 
 
+# Jobs of a higher priority run first. Deletions go before every ingestion; an ingestion goes after
+# as many places as its uploader or company already has waiting, so one of them cannot keep the
+# worker from everyone else.
+URGENT = 1
+
 # Procrastinate's `procrastinate_job_to_defer_v1`: queue, task, priority, lock, queueing lock,
 # arguments, scheduled time.
 _DEFER = (
-    "SELECT knowledge.procrastinate_defer_jobs_v1(ARRAY[ROW(%s, %s, 0, NULL, NULL, %s, NULL)"
+    "SELECT knowledge.procrastinate_defer_jobs_v1(ARRAY[ROW(%s, %s, %s, NULL, NULL, %s, NULL)"
     "::knowledge.procrastinate_job_to_defer_v1])"
 )
 
 
-async def defer(conn: psycopg.AsyncConnection[Any], task: Task, **ids: uuid.UUID) -> int:
+async def defer(
+    conn: psycopg.AsyncConnection[Any], task: Task, *, waiting: int = 0, **ids: uuid.UUID
+) -> int:
     """Queue `task` with `ids` as its arguments and return the job id.
+
+    `waiting` is how many documents the job's owner already has being ingested.
 
     Refuses anything but UUID arguments, and a connection that is not inside a transaction: the
     caller writes the row the job is about and defers the job in that same transaction.
@@ -59,7 +68,13 @@ async def defer(conn: psycopg.AsyncConnection[Any], task: Task, **ids: uuid.UUID
         raise ValueError("defer runs inside the transaction that writes the job's row")
     async with conn.cursor(row_factory=tuple_row) as cursor:
         await cursor.execute(
-            _DEFER, (QUEUE, task.value, Jsonb({name: str(value) for name, value in ids.items()}))
+            _DEFER,
+            (
+                QUEUE,
+                task.value,
+                URGENT if task in (Task.PURGE_DOCUMENT, Task.PURGE_KNOWLEDGE_BASE) else -waiting,
+                Jsonb({name: str(value) for name, value in ids.items()}),
+            ),
         )
         row = await cursor.fetchone()
     assert row is not None  # nosec B101

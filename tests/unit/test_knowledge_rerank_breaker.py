@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 import anyio
 import pytest
@@ -15,6 +16,8 @@ from neuron_agent.knowledge import retrieval
 from neuron_agent.knowledge.reranking import RerankError
 from neuron_agent.knowledge.retrieval import Passage, Retriever
 from neuron_agent.observability import metrics, semconv
+from neuron_agent.security.auth import Principal
+from neuron_agent.security.workspaces import WorkspaceMembership
 
 pytestmark = pytest.mark.anyio
 
@@ -41,9 +44,11 @@ def _passages(kb: uuid.UUID) -> list[Passage]:
     ]
 
 
-async def _search(retriever: Retriever, kb: uuid.UUID) -> tuple[list[Passage], bool]:
+async def _search(
+    retriever: Retriever, kb: uuid.UUID, owner: str = "alice"
+) -> tuple[list[Passage], bool]:
     bases = [{"kb_id": kb, "processing": "hosted"}]
-    return await retriever._rerank("q", bases, _passages(kb), 2)
+    return await retriever._rerank(owner, "q", bases, _passages(kb), 2)
 
 
 def _retriever(reranker: _Reranker) -> Retriever:
@@ -76,6 +81,53 @@ async def test_three_failures_open_the_circuit_and_the_cooldown_ends_it(
     assert (await _search(retriever, kb))[1] is True
     assert (await _search(retriever, kb))[1] is True
     assert reranker.calls == 5
+
+
+async def test_one_users_failures_stop_only_their_own_reranking() -> None:
+    kb = uuid.uuid4()
+    reranker = _Reranker([RerankError("rerank_failed")] * 3)
+    retriever = _retriever(reranker)
+    for _ in range(4):
+        assert (await _search(retriever, kb, "mallory"))[1] is False
+    assert reranker.calls == 3
+    assert (await _search(retriever, kb, "alice"))[1] is True
+
+
+async def test_someone_whose_searches_keep_failing_cannot_keep_it_off_for_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [1000.0]
+    monkeypatch.setattr(retrieval.time, "monotonic", lambda: now[0])
+    kb = uuid.uuid4()
+    reranker = _Reranker([RerankError("rerank_failed")] * 5)
+    retriever = _retriever(reranker)
+    for owner in ("mallory", "mallory", "alice", "mallory"):
+        await _search(retriever, kb, owner)  # off for everyone after the third
+    now[0] += retrieval._RERANK_BREAKER_COOLDOWN_SECONDS + 1
+    await _search(retriever, kb, "mallory")
+    now[0] += retrieval._RERANK_BREAKER_COOLDOWN_SECONDS + 1
+    await _search(retriever, kb, "mallory")
+    assert reranker.calls == 5
+    assert (await _search(retriever, kb, "bob"))[1] is True
+
+
+def test_a_person_is_one_person_in_every_company() -> None:
+    def principal(workspace: WorkspaceMembership | None) -> Principal:
+        return Principal(
+            "https://i", "s", frozenset(), None, datetime.now(UTC), workspace=workspace
+        )
+
+    member = WorkspaceMembership(uuid.uuid4(), "owner", "m" * 64)
+    assert principal(None).person == principal(member).person
+
+
+async def test_failures_of_two_users_stop_everyones_reranking() -> None:
+    kb = uuid.uuid4()
+    reranker = _Reranker([RerankError("rerank_failed")] * 3)
+    retriever = _retriever(reranker)
+    for owner in ("alice", "bob", "alice", "carol"):
+        assert (await _search(retriever, kb, owner))[1] is False
+    assert reranker.calls == 3
 
 
 async def test_a_failed_probe_reopens_the_circuit_for_another_cooldown(
@@ -166,8 +218,7 @@ async def test_every_skipped_rerank_is_counted_with_its_code(
     retriever = _retriever(reranker)
     await _search(retriever, kb)
     await _search(retriever, kb)
-    retriever._rerank_failures = 3  # open the circuit
-    retriever._rerank_open_until = 2000.0
+    retriever._reranking._all.open_until = 2000.0
     await _search(retriever, kb)
     assert degraded == [
         ("rerank_skipped", "rerank_unavailable"),
