@@ -171,7 +171,8 @@ class RequestSecurity:
 
     The app hands over a provider through `app.state.request_security`, so `security/` never
     imports `api/`. The provider is called per request and reads the app's current objects.
-    `ip_pre_limiter` is the bounded in-memory limiter in front of a shared `ip_limiter`.
+    `ip_pre_limiter` and `principal_pre_limiter` are the bounded in-memory limiters in front of
+    the shared ones (None when those are themselves in memory).
     """
 
     settings: Settings
@@ -179,20 +180,29 @@ class RequestSecurity:
     ip_limiter: RateLimiter
     principal_limiter: RateLimiter
     ip_pre_limiter: RateLimiter | None
+    principal_pre_limiter: RateLimiter | None
     is_rate_limited: Callable[[Request], bool]
     client_ip: Callable[[Request], str]
     log_prefix: Callable[[str], str]
     # None while company workspaces are off (ADR 0023).
     workspaces: Workspaces | None = None
 
+    async def check_ip(self, key: str) -> RateLimitDecision:
+        return await _check_limits(self.ip_pre_limiter, self.ip_limiter, key)
 
-async def check_ip_limits(security: RequestSecurity, ip_key: str) -> RateLimitDecision:
+    async def check_principal(self, key: str) -> RateLimitDecision:
+        return await _check_limits(self.principal_pre_limiter, self.principal_limiter, key)
+
+
+async def _check_limits(
+    first: RateLimiter | None, shared: RateLimiter, key: str
+) -> RateLimitDecision:
     """Pre-limit first, so a flood is shed in memory; only then the shared limiter."""
-    if security.ip_pre_limiter is not None:
-        decision = await security.ip_pre_limiter.check(ip_key)
+    if first is not None:
+        decision = await first.check(key)
         if not decision.allowed:
             return decision
-    return await security.ip_limiter.check(ip_key)
+    return await shared.check(key)
 
 
 def persistence_unavailable(
@@ -564,7 +574,7 @@ async def require_principal(
     except (AuthenticationError, AuthenticationUnavailableError) as exc:
         if ip_key is not None and isinstance(exc, AuthenticationError):
             try:
-                decision = await check_ip_limits(security, ip_key)
+                decision = await security.check_ip(ip_key)
             except PersistenceError as failure:
                 raise persistence_unavailable(failure) from failure
             if not decision.allowed:
@@ -681,7 +691,7 @@ def require_permission(permission: str) -> Any:
                 )
             owner_key = principal_owner_key(principal, identity_hash_key.get_secret_value())
             try:
-                decision = await security.principal_limiter.check(f"principal:{owner_key}")
+                decision = await security.check_principal(f"principal:{owner_key}")
             except PersistenceError as failure:
                 raise persistence_unavailable(failure) from failure
             if not decision.allowed:

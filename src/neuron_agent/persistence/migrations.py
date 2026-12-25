@@ -1296,6 +1296,7 @@ async def run_setup(
             await _verify_role(conn, target, required=require_app_role)
             if await _verify_grants(conn, target, required=require_app_role):
                 logger.info("app_role_grants_applied", app_role=target.name)
+            await _warn_of_other_roles(conn, target)
         return applied
     finally:
         await conn.close()  # also releases the session advisory lock
@@ -1696,6 +1697,26 @@ async def _function_ok(
     )
     row = await cursor.fetchone()
     return bool(row and row["ok"])
+
+
+async def _warn_of_other_roles(
+    conn: psycopg.AsyncConnection[dict[str, object]], role: _AppRole
+) -> None:
+    """Name any other role with rights on these tables, such as the one configured before.
+
+    Only a warning: replicas may still use the old role, and a reporting role may be meant.
+    """
+    cursor = await conn.execute(
+        "SELECT DISTINCT a.grantee::regrole::text AS name FROM pg_class c"
+        " JOIN pg_namespace n ON n.oid = c.relnamespace, aclexplode(c.relacl) a"
+        " WHERE (n.nspname = %s OR n.nspname = %s AND c.relname = ANY(%s))"
+        " AND a.grantee NOT IN (0, c.relowner)"
+        " AND a.grantee NOT IN (SELECT oid FROM pg_roles WHERE rolname = ANY(%s))"
+        " ORDER BY name",
+        (KNOWLEDGE_SCHEMA, role.schema, list(_APP_PRIVILEGES), [role.name, role.worker]),
+    )
+    if names := [str(row["name"]) for row in await cursor.fetchall()]:
+        logger.warning("other_roles_hold_table_privileges", roles=names)
 
 
 async def _table_privileges(

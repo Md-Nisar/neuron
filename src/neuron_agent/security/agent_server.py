@@ -69,7 +69,10 @@ async def authenticate(
     if any(name.lower() == _WORKSPACE_HEADER for name in headers or ()):
         # Agent Server has no company workspaces (ADR 0023): refuse, never work personally instead.
         raise _http_error(403, "Company workspaces are not supported here")
-    if settings.auth_mode == "none" and settings.env == "development":
+    # Only when chosen: a deployment that sets nothing must not serve everyone as one user.
+    if settings.env == "development" and settings.auth_mode == "none":
+        if settings.unauthenticated_by_default:
+            raise _http_error(401, "Set APP_AUTH_MODE=none to use this without authentication")
         return {
             "identity": "studio:development",
             "is_authenticated": True,

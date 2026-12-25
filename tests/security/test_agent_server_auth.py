@@ -96,8 +96,14 @@ async def test_invalid_token_is_rejected(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 async def test_development_studio_access_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
-    development = SimpleNamespace(auth_mode="none", env="development")
-    monkeypatch.setattr(agent_server, "settings", development)
+    monkeypatch.delenv("APP_AUTH_MODE", raising=False)
+    monkeypatch.setattr(agent_server, "settings", Settings(_env_file=None, env="development"))
+    with pytest.raises(agent_server.Auth.exceptions.HTTPException) as error:
+        await agent_server.authenticate(None)  # nobody chose to have no authentication
+    assert error.value.status_code == 401
+
+    chosen = Settings(_env_file=None, env="development", auth_mode="none")
+    monkeypatch.setattr(agent_server, "settings", chosen)
     user = await agent_server.authenticate(None)
 
     assert user["identity"] == "studio:development"
@@ -163,6 +169,8 @@ def test_langgraph_json_registers_custom_auth() -> None:
 
     assert config["graphs"]["main"] == "neuron_agent.graphs.main_graph:graph"
     assert config["auth"]["path"] == "neuron_agent.security.agent_server:auth"
+    # A caller could otherwise have the server post a finished run to a private address.
+    assert config["http"]["disable_webhooks"] is True
 
 
 # --- run authorization inside the graph (found by the v0.4.0 release gate, #63) ------

@@ -1090,6 +1090,11 @@ class Settings(BaseSettings):
             raise ValueError("APP_FLINT_URL must use https in production")
         return self
 
+    @property
+    def unauthenticated_by_default(self) -> bool:
+        """Nobody chose `APP_AUTH_MODE=none`: a server must refuse to serve everyone."""
+        return self.auth_mode == "none" and "auth_mode" not in self.model_fields_set
+
     @model_validator(mode="after")
     def validate_authentication(self) -> Settings:
         """Require a complete and safe JWT configuration outside local mode."""

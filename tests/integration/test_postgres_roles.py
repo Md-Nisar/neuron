@@ -560,6 +560,24 @@ async def test_production_setup_verifies_the_role_and_the_privilege_matrix(
     assert not any(entry["event"] == "app_role_grants_applied" for entry in logs)
 
 
+async def test_setup_names_a_former_role_that_still_has_rights(role_db: RoleDatabase) -> None:
+    async def warned() -> list[Any]:
+        with structlog.testing.capture_logs() as logs:
+            await _setup(role_db, require_app_role=True)
+        return [e["roles"] for e in logs if e["event"] == "other_roles_hold_table_privileges"]
+
+    assert await warned() == []
+    former = f"former_{role_db.name}"[:60]
+    await _admin(role_db, f"CREATE ROLE {former}")
+    try:
+        await _admin(role_db, f"GRANT SELECT ON checkpoints TO {former}")  # nosec B608
+        assert await warned() == [[former]]
+    finally:
+        await _admin(role_db, f"DROP OWNED BY {former}")
+        await _admin(role_db, f"DROP ROLE {former}")
+    assert await warned() == []
+
+
 @pytest.mark.parametrize("table", ["neuron_workspaces", "neuron_workspace_members"])
 async def test_setup_verifies_the_app_role_cannot_change_companies(
     role_db: RoleDatabase, table: str

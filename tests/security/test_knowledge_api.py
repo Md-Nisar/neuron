@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from typing import Any
 
 import anyio
 import pytest
@@ -282,6 +283,65 @@ async def test_a_download_that_is_never_read_frees_its_slot(
 
     await response({"type": "http"}, None, stalled_send)  # type: ignore[arg-type]
     assert released == [True]
+
+
+@pytest.mark.anyio
+async def test_a_download_read_byte_by_byte_frees_its_slot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api_main, "_TRANSFER_START_SECONDS", 0.1)
+    monkeypatch.setattr(api_main, "_TRANSFER_MIN_BYTES_PER_SECOND", 100_000_000)
+    released: list[bool] = []
+    parts = 0
+
+    async def slow_send(message: object) -> None:
+        nonlocal parts
+        parts += 1
+        await anyio.sleep(0.02)
+
+    response = api_main._ReleasingResponse(
+        bytes(50 * 65_536), on_close=lambda: released.append(True)
+    )
+    await response({"type": "http"}, None, slow_send)  # type: ignore[arg-type]
+    assert released == [True]
+    assert parts < 30
+
+
+@pytest.mark.anyio
+async def test_a_download_is_sent_whole_in_parts() -> None:
+    sent: list[dict[str, Any]] = []
+
+    async def send(message: Any) -> None:
+        sent.append(message)
+
+    data = bytes(range(256)) * 600
+    response = api_main._ReleasingResponse(data, on_close=lambda: None)
+    await response({"type": "http"}, None, send)  # type: ignore[arg-type]
+    assert sent[0]["type"] == "http.response.start"
+    assert b"".join(message["body"] for message in sent[1:]) == data
+    assert [message["more_body"] for message in sent[1:]] == [True, True, False]
+
+
+@pytest.mark.anyio
+async def test_a_transfer_gets_more_time_as_bytes_move_but_never_more_than_its_limit() -> None:
+    pace = api_main._Pace(300)
+    start = anyio.current_time()
+    assert pace.scope.deadline == pytest.approx(start + 15, abs=1)
+    pace.moved(16_384 * 60)
+    assert pace.scope.deadline == pytest.approx(start + 75, abs=1)
+    pace.moved(50_000_000)
+    assert pace.scope.deadline == pytest.approx(start + 300, abs=1)
+
+
+def test_two_owners_cannot_hold_every_transfer_slot() -> None:
+    slots = api_main._MemorySlots(lambda: 4, UploadBusyError)
+    slots.acquire("alice")
+    slots.acquire("alice")
+    slots.acquire("bob")
+    with pytest.raises(UploadBusyError):
+        slots.acquire("bob")
+    slots.acquire("carol")
+    assert slots.in_flight == 4
 
 
 def test_one_owner_cannot_hold_every_transfer_slot() -> None:

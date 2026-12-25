@@ -19,6 +19,7 @@ import pytest
 import structlog
 import uvicorn
 from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -270,3 +271,17 @@ def test_untrusted_peer_is_keyed_by_the_peer_and_a_forged_header_leaks_nowhere(
         seen.append(span.name)
         seen.extend(f"{key}={value}" for key, value in (span.attributes or {}).items())
     assert not [text for text in seen if FORGED in text]
+
+
+@pytest.mark.parametrize("env", ["development", "test"])
+def test_the_app_itself_refuses_no_authentication_unless_chosen(
+    clean_env: pytest.MonkeyPatch, env: str
+) -> None:
+    """`uvicorn neuron_agent.api.main:app` never runs `main()`, which has the other checks."""
+    clean_env.delenv("APP_AUTH_MODE", raising=False)
+    clean_env.setattr(api_main, "settings", _settings(env=env))
+    with pytest.raises(RuntimeError, match="APP_AUTH_MODE"), TestClient(api_main.app):
+        pass
+    clean_env.setattr(api_main, "settings", _settings(env=env, auth_mode="none"))
+    with TestClient(api_main.app) as client:
+        assert client.get("/health/live").status_code == 200

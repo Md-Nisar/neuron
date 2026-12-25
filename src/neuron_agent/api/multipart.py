@@ -10,6 +10,7 @@ name is returned only to default the title: it never reaches a path, a key or a 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -88,9 +89,16 @@ class _Collector:
             raise UploadError("upload_invalid", 422)
 
 
-async def read_upload(request: Request, *, max_file_bytes: int, max_body_bytes: int) -> Upload:
+async def read_upload(
+    request: Request,
+    *,
+    max_file_bytes: int,
+    max_body_bytes: int,
+    moved: Callable[[int], None] = lambda _: None,
+) -> Upload:
     """The form's file and title, or `UploadError`: 413 past `max_file_bytes` of file or
-    `max_body_bytes` of body, 415 when the body is not multipart, 422 for any other form."""
+    `max_body_bytes` of body, 415 when the body is not multipart, 422 for any other form.
+    `moved` hears how many bytes have arrived."""
     kind, options = parse_options_header(request.headers.get("content-type"))
     boundary = options.get(b"boundary")
     if kind != b"multipart/form-data" or not boundary:
@@ -104,6 +112,7 @@ async def read_upload(request: Request, *, max_file_bytes: int, max_body_bytes: 
             if received > max_body_bytes:
                 raise UploadError("file_too_large", 413)
             parser.write(chunk)
+            moved(received)
         parser.finalize()
     except UploadError:
         raise

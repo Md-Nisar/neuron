@@ -8,6 +8,9 @@
   "auth": {
     "path": "neuron_agent.security.agent_server:auth"
   },
+  "http": {
+    "disable_webhooks": true
+  },
   "env": ".env",
   "image_distro": "wolfi"
 }

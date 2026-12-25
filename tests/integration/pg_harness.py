@@ -69,6 +69,7 @@ class AppProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith(_FOREIGN)}
         env.update(
             APP_ENV="test",
+            APP_AUTH_MODE="none",
             APP_CHECKPOINTER="postgres",
             APP_LIMITS_BACKEND="postgres",
             APP_POSTGRES_DSN=dsn,

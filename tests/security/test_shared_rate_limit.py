@@ -164,6 +164,25 @@ def test_an_unauthenticated_flood_is_stopped_by_the_pre_limit_before_the_shared_
     assert invoked == []
 
 
+def test_a_signed_in_flood_is_stopped_before_the_shared_limiter(
+    monkeypatch: pytest.MonkeyPatch, invoked: list[object]
+) -> None:
+    _jwt(monkeypatch)
+    shared = Recording(burst=1000)
+    monkeypatch.setattr(api_main, "principal_rate_limiter", shared)
+    monkeypatch.setattr(
+        api_main,
+        "principal_pre_limiter",
+        InMemoryTokenBucketRateLimiter(capacity=3, requests_per_window=1, window_seconds=3600),
+    )
+    headers = {"Authorization": "Bearer t"}
+    with TestClient(api_main.app) as client:
+        answers = [client.post("/v1/agent/invoke", json=BODY, headers=headers) for _ in range(20)]
+    assert [answer.status_code for answer in answers] == [200] * 3 + [429] * 17
+    assert int(answers[-1].headers["retry-after"]) > 0
+    assert len(shared.keys) == 3
+
+
 def test_a_flood_without_authentication_configured_is_also_pre_limited(
     monkeypatch: pytest.MonkeyPatch, invoked: list[object]
 ) -> None:
