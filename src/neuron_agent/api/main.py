@@ -84,7 +84,7 @@ from neuron_agent.observability.telemetry import (
     record_correlation_id,
 )
 from neuron_agent.persistence.checkpointer import build_persistence
-from neuron_agent.persistence.guards import build_ip_pre_limiter, build_rate_limiter
+from neuron_agent.persistence.guards import build_pre_limiter, build_rate_limiter
 from neuron_agent.persistence.workspaces import PostgresWorkspaces
 from neuron_agent.schemas.agent import (
     AgentRequest,
@@ -141,7 +141,6 @@ from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import (
     Principal,
     RequestSecurity,
-    check_ip_limits,
     get_shared_token_verifier,
     ip_rate_key,
     member_key,
@@ -211,6 +210,12 @@ async def _watch_readiness() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log_startup_configuration(settings)
+    if settings.unauthenticated_by_default:
+        # Here and not only in `main()`: another server, such as `uvicorn`, never runs that.
+        raise RuntimeError(
+            "Refusing to serve without authentication by default: set APP_AUTH_MODE=jwt, or "
+            "APP_AUTH_MODE=none on a machine that only you can reach."
+        )
     if (registry := await build_registry(settings)) is not None:
         service.use_registry(registry)
     await service.startup()
@@ -242,7 +247,9 @@ workspaces: PostgresWorkspaces = PostgresWorkspaces(
 )
 # In front of a shared `ip_rate_limiter`, so an unauthenticated flood is shed without a
 # database write per request (None when the limiter is itself in memory).
-ip_pre_limiter = build_ip_pre_limiter(settings)
+ip_pre_limiter = build_pre_limiter(settings)
+# The same for signed-in callers, whose flood would otherwise hold the shared limiter's few slots.
+principal_pre_limiter = build_pre_limiter(settings)
 
 
 _RATE_LIMITED_PREFIXES = (
@@ -289,14 +296,37 @@ _UPLOAD_OVERHEAD_BYTES = 65_536
 _UPLOAD_READ_SECONDS = 300
 # The same budget for sending a download, so a slow reader cannot keep its slot.
 _DOWNLOAD_SEND_SECONDS = 300
+# A transfer must also keep up this rate after a start, so that one sent byte by byte frees its
+# slot long before that.
+_TRANSFER_START_SECONDS = 15
+_TRANSFER_MIN_BYTES_PER_SECOND = 16_384
+# Every other body is small (`APP_MAX_REQUEST_BODY_BYTES`, at most 1 MB) and is read before the
+# caller is known.
+_BODY_READ_SECONDS = 30
+
+
+class _Pace:
+    """The time a transfer has left: more as bytes move, at most `seconds` in all."""
+
+    def __init__(self, seconds: float) -> None:
+        self._started = anyio.current_time()
+        self._last = self._started + seconds
+        self.scope = anyio.CancelScope()
+        self.moved(0)
+
+    def moved(self, total: int) -> None:
+        """`total` bytes have moved so far."""
+        earned = _TRANSFER_START_SECONDS + total / _TRANSFER_MIN_BYTES_PER_SECOND
+        self.scope.deadline = min(self._last, self._started + earned)
 
 
 def upload_body_limit() -> int:
     return settings.knowledge_parse_max_bytes + _UPLOAD_OVERHEAD_BYTES
 
 
-# One owner may hold this many of a process's upload or download slots, so a single
-# account cannot take every slot and turn every other tenant's request into a `429`.
+# One owner may hold this many of a process's upload or download slots, and never the last one
+# beside another, so two accounts cannot take every slot and turn every other tenant's request
+# into a `429`.
 _SLOTS_PER_OWNER = 2
 
 
@@ -311,10 +341,12 @@ class _MemorySlots:
         self._by_owner: dict[str, int] = {}
 
     def acquire(self, owner_key: str) -> None:
-        if self.in_flight >= self._limit() or self._by_owner.get(owner_key, 0) >= _SLOTS_PER_OWNER:
+        limit, held = self._limit(), self._by_owner.get(owner_key, 0)
+        free = limit - self.in_flight
+        if free < 1 or held >= _SLOTS_PER_OWNER or (held and free == 1):
             raise self._busy("too many transfers in progress")
         self.in_flight += 1
-        self._by_owner[owner_key] = self._by_owner.get(owner_key, 0) + 1
+        self._by_owner[owner_key] = held + 1
 
     def release(self, owner_key: str) -> None:
         self.in_flight -= 1
@@ -336,19 +368,35 @@ _upload_slots = _MemorySlots(lambda: settings.knowledge_upload_concurrency, Uplo
 _download_slots = _MemorySlots(lambda: settings.knowledge_download_concurrency, DownloadBusyError)
 
 
+_DOWNLOAD_PART_BYTES = 65_536
+
+
 class _ReleasingResponse(Response):
     """A `Response` that runs `on_close` however sending ends: Starlette skips `background`
     when sending fails, and a download slot must be held until the body has been sent. A
-    body not sent within `_DOWNLOAD_SEND_SECONDS` is abandoned, so a slow reader frees it."""
+    body not sent within `_DOWNLOAD_SEND_SECONDS`, or sent too slowly (`_Pace`), is abandoned,
+    so a slow reader frees it."""
 
     def __init__(self, *args: Any, on_close: Callable[[], None], **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._on_close = on_close
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        pace = _Pace(_DOWNLOAD_SEND_SECONDS)
+
+        async def in_parts(message: Message) -> None:
+            """The body in parts, because a server waits for a slow reader between them."""
+            body = message.get("body", b"")
+            for start in range(0, len(body) or 1, _DOWNLOAD_PART_BYTES):
+                end = start + _DOWNLOAD_PART_BYTES
+                if body:
+                    message = {**message, "body": body[start:end], "more_body": end < len(body)}
+                await send(message)
+                pace.moved(end)
+
         try:
-            with anyio.move_on_after(_DOWNLOAD_SEND_SECONDS):
-                await super().__call__(scope, receive, send)
+            with pace.scope:
+                await super().__call__(scope, receive, in_parts)
         finally:
             self._on_close()
 
@@ -397,8 +445,15 @@ class _RequestBodyLimitMiddleware:
         body = bytearray()
         first: Message | None = None
         disconnected: Message | None = None
+        deadline = anyio.current_time() + _BODY_READ_SECONDS
         while True:
-            message = await receive()
+            message = None
+            with anyio.CancelScope(deadline=deadline):
+                message = await receive()
+            if message is None:
+                logger.warning("agent_request_body_timeout", received=len(body))
+                await self._reject(scope, receive, send, 408, "request_timeout")
+                return
             if "body" not in message:  # a disconnect, not body data
                 disconnected = message
                 break
@@ -452,7 +507,7 @@ class _RateLimitMiddleware:
             ip_key = ip_rate_key(_client_ip(request), key.get_secret_value() if key else None)
             response: Response | None = None
             try:
-                decision = await check_ip_limits(_request_security(), ip_key)
+                decision = await _request_security().check_ip(ip_key)
             except PersistenceError as exc:
                 failure = persistence_unavailable(exc)
                 response = JSONResponse(
@@ -760,6 +815,7 @@ def _request_security() -> RequestSecurity:
         ip_limiter=ip_rate_limiter,
         principal_limiter=principal_rate_limiter,
         ip_pre_limiter=ip_pre_limiter,
+        principal_pre_limiter=principal_pre_limiter,
         is_rate_limited=lambda request: (
             settings.rate_limit_enabled
             and _route_path(request.scope).startswith(_RATE_LIMITED_PREFIXES)
@@ -1594,14 +1650,16 @@ async def upload_knowledge_document(
         if replay is not None:
             return replay
         with _upload_slots.take(_slot_key(principal, user_id)):
-            # A slow body would hold the slot: the whole body must arrive within the deadline.
-            with anyio.move_on_after(_UPLOAD_READ_SECONDS) as deadline:
+            # A slow body would hold the slot: the body must keep arriving, within the deadline.
+            pace = _Pace(_UPLOAD_READ_SECONDS)
+            with pace.scope:
                 upload = await read_upload(
                     request,
+                    moved=pace.moved,
                     max_file_bytes=settings.knowledge_parse_max_bytes,
                     max_body_bytes=upload_body_limit(),
                 )
-            if deadline.cancelled_caught:
+            if pace.scope.cancelled_caught:
                 raise UploadRefusedError("upload_timeout", 408)
             try:
                 title = document_title(upload.title, upload.filename)

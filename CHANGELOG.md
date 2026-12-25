@@ -10,6 +10,10 @@ After a security audit of the workspace and knowledge code:
 - The ingestion worker takes deletions first, then documents of whoever has the fewest waiting. A `self_hosted` knowledge base cannot be added while a re-index to a hosted model runs (`409 knowledge_reindex_running`), and one user's refused searches no longer pause reranking for everyone.
 - Someone who left a company or was removed can only come back with an invitation link made after that. A company can make 500 links in 24 hours, beside its limit of 100 open ones. The people list shows the joining time of names that only look alike too.
 - A run that is cancelled, times out or loses its client is charged at least its reserved tokens. An approval works once even if its run was cut off: the thread then goes on with a new message. A title or rating stored while its thread is being deleted goes too, and the daily clean-up of expired notes reaches every user.
+- An upload or download that moves too slowly is ended (`408 upload_timeout`), and the last free transfer slot goes only to someone who holds none. Any other request body has 30 seconds to arrive (`408 request_timeout`).
+- **The API does not start, and Agent Server answers `401`, when nobody has set `APP_AUTH_MODE`.** Set `jwt`, or `none` on your own machine (`.env.example` does).
+- Agent Server no longer calls a run's `webhook` (`langgraph.json`).
+- `setup` warns when another database role, such as the one configured before, still has rights on Neuron's tables (`other_roles_hold_table_privileges`, `OPERATIONS.md`).
 
 Company workspaces, after a review of the whole feature:
 

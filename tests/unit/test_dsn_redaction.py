@@ -7,6 +7,8 @@ import sys
 from collections.abc import Iterator
 
 import pytest
+from psycopg import OperationalError, ProgrammingError, connect
+from psycopg.conninfo import conninfo_to_dict
 from psycopg_pool import PoolTimeout
 from pydantic import SecretStr
 
@@ -55,6 +57,27 @@ def _settings(dsn: str) -> Settings:
         postgres_pool_timeout_seconds=1,
         openai_api_key=None,
     )
+
+
+@pytest.mark.parametrize("password", ["pw-%zz-204", "pw@%zz-204", "pw/%zz-204", "pw 204"])
+def test_a_password_that_libpq_quotes_on_its_own_is_redacted(password: str) -> None:
+    dsn = f"postgresql://neuron:{password}@localhost/neuron"
+    with pytest.raises(ProgrammingError) as error:
+        conninfo_to_dict(dsn)
+    assert "204" in str(error.value)
+    assert "204" not in DsnRedactionFilter(dsn).redact(str(error.value))
+
+
+@pytest.mark.parametrize(
+    "userinfo",
+    ["neuron:first@second-204", "neuron:first@second%2D204", "neuron@tenant:12,second-204"],
+)
+def test_a_password_that_spills_into_the_host_is_redacted(userinfo: str) -> None:
+    dsn = f"postgresql://{userinfo}@127.0.0.1:1/neuron"
+    with pytest.raises(OperationalError) as error:
+        connect(dsn, connect_timeout=2)
+    assert "second-204" in str(error.value)
+    assert "second-204" not in DsnRedactionFilter(dsn).redact(str(error.value))
 
 
 async def test_failed_pool_connect_never_logs_the_password(captured: _Capture) -> None:

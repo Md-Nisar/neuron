@@ -494,8 +494,8 @@ task still deletes its lease.
   statement that waited on a row lock can withhold tokens but never grant extra; about one
   write in 64 deletes up to 200 idle rows, and the retention job deletes the rest (with a
   one-hour floor); the pre-limit exists only with the Postgres backend (the memory limiter
-  is itself bounded) and runs for `AUTH_MODE=none` requests and failed authentication, not
-  for verified callers; the app does not start with the Postgres backend and rate limiting
+  is itself bounded) and runs for `AUTH_MODE=none` requests, failed authentication and, on its
+  own, verified callers; the app does not start with the Postgres backend and rate limiting
   enabled unless `APP_IDENTITY_HASH_KEY` is set; `security/auth.py` receives the limiters
   through `app.state.request_security` instead of importing `api/main.py`.
   - **Proxy.** IP keys are only as good as `APP_TRUSTED_PROXIES` on Render

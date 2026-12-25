@@ -20,6 +20,7 @@ _LOGGERS = ("psycopg", "psycopg.pool")
 _REDACTED = "***"
 # Fallbacks for a string `conninfo_to_dict` cannot parse: `://user:password@` and `password=...`.
 _URI_PASSWORD = re.compile(r"(://[^/\s:@]*:)[^\s]*(@)")
+_URI_USERINFO = re.compile(r"://[^/\s:]*:(.*)@", re.DOTALL)
 _KEYWORD_PASSWORD = re.compile(r"(password\s*=\s*)('(?:[^'\\]|\\.)*'|\S+)", re.IGNORECASE)
 
 
@@ -33,8 +34,16 @@ class DsnRedactionFilter(logging.Filter):
             secrets.add(dsn)
             try:
                 password = psycopg.conninfo.conninfo_to_dict(dsn).get("password")
-            except Exception:  # an unparsable DSN is covered by the regex fallbacks below
+            except Exception as exc:  # the regex fallbacks below cover most of an unparsable DSN
                 password = None
+                # libpq quotes the part it cannot read, which may be the password on its own.
+                secrets.update(re.findall(r'"(.*)"', str(exc), re.DOTALL))
+            if raw := _URI_USERINFO.search(dsn):
+                # An `@`, `/` or `?` left as it is moves the rest of the password into the host or
+                # port, which the driver then names in its error.
+                for part in re.split("[@/?:,]", raw[1]):
+                    if len(part) > 2:
+                        secrets.update({part, unquote(part)})
             if password:
                 text = str(password)
                 secrets.update({text, quote(text, safe=""), unquote(text)})

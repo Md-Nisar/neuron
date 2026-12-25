@@ -35,6 +35,7 @@ from pydantic import Field
 
 # Must run before importing neuron_agent: settings and the exported graph build at import.
 os.environ.setdefault("APP_ENV", "test")
+os.environ.setdefault("APP_AUTH_MODE", "none")
 # Developer shells and `.env` may hold provider credentials. Unit tests must never turn
 # those into live LLM calls, so the model is pinned and every key is blanked: an empty
 # environment variable overrides `.env` and means "no key". Only the live suites get the

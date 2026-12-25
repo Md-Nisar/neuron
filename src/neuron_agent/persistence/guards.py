@@ -47,8 +47,8 @@ def build_rate_limiter(settings: Settings, persistence: Persistence | None = Non
     )
 
 
-def build_ip_pre_limiter(settings: Settings) -> RateLimiter | None:
-    """The bounded in-memory IP limiter that runs in front of a shared one (None otherwise)."""
+def build_pre_limiter(settings: Settings) -> RateLimiter | None:
+    """The bounded in-memory limiter that runs in front of a shared one (None otherwise)."""
     if settings.limits_backend != "postgres":
         return None
     return InMemoryTokenBucketRateLimiter(

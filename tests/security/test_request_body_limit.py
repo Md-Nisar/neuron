@@ -6,6 +6,7 @@ import json
 from collections.abc import Callable, Iterator
 from typing import Any
 
+import anyio
 import pytest
 import structlog.testing
 from tests.conftest import JwtApi, bearer
@@ -194,3 +195,28 @@ async def test_non_numeric_content_length_is_a_400(api: JwtApi, value: bytes) ->
 
     assert status == 400
     assert consumed == 0
+
+
+@pytest.mark.anyio
+async def test_a_body_that_never_ends_is_refused_after_a_while(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(api_main, "_BODY_READ_SECONDS", 0.1)
+    sent: list[dict[str, Any]] = []
+
+    async def app(*_: Any) -> None:
+        raise AssertionError("the app must not be reached")
+
+    async def receive() -> dict[str, Any]:
+        await anyio.sleep(0.01)  # one byte at a time, for ever
+        return {"type": "http.request", "body": b"x", "more_body": True}
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    with anyio.fail_after(5):
+        await api_main._RequestBodyLimitMiddleware(app)(
+            {"type": "http", "headers": []}, receive, send
+        )
+    assert sent[0]["status"] == 408
+    assert json.loads(sent[1]["body"]) == {"detail": "request_timeout"}
