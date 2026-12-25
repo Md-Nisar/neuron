@@ -119,6 +119,13 @@ class KnowledgeRoleNotShareableError(AppError):
     context = ErrorContext(code="knowledge_role_not_shareable", http_status=422)
 
 
+class KnowledgePersonalRolesOffError(AppError):
+    """A role was added to a personal base after the first company was created: it would give nobody
+    access (ADR 0023 decision 8)."""
+
+    context = ErrorContext(code="knowledge_personal_role_sharing_off", http_status=422)
+
+
 class KnowledgeDocumentNotFoundError(AppError):
     """The caller has no live document with this ID (missing, deleted or someone else's)."""
 
@@ -147,6 +154,12 @@ class WorkspaceInvitationNotFoundError(AppError):
     """No usable invitation: unknown, used, expired, revoked or another company's look the same."""
 
     context = ErrorContext(code="workspace_invitation_not_found", http_status=404)
+
+
+class WorkspaceTooManyInvitationsError(AppError):
+    """The company already has as many open invitations as it may have."""
+
+    context = ErrorContext(code="workspace_too_many_invitations", http_status=409)
 
 
 class WorkspaceAlreadyMemberError(AppError):

@@ -71,6 +71,7 @@ async def test_a_link_is_shown_once_and_only_its_hash_is_stored(
     assert token not in str(logs)
     [event] = [e for e in logs if e["event"] == "workspace_invitation_created"]
     assert (event["actor"], event["role"]) == (_key("adam", ACME)[:12], "admin")
+    assert event["issuer_id"] == "idp"
 
 
 async def test_only_owners_and_admins_of_that_company_manage_links(call: Call) -> None:
@@ -92,6 +93,27 @@ async def test_only_owners_and_admins_of_that_company_manage_links(call: Call) -
         "workspace_invitation_not_found",
     )
     assert len(_open(call)) == 1
+
+
+async def test_a_company_has_at_most_100_open_links(
+    call: Call,
+    role_db: RoleDatabase,  # noqa: F811
+) -> None:
+    async with await psycopg.AsyncConnection.connect(role_db.migrator_dsn, autocommit=True) as conn:
+        await conn.execute(
+            "INSERT INTO neuron_workspace_invitations"
+            " (invitation_id, workspace_id, token_hash, role, sent_by)"
+            " SELECT gen_random_uuid(), %s, md5(n::text) || md5(n::text), 'member', %s"
+            " FROM generate_series(1, 99) n",
+            (ACME, _key("olga", ACME)),
+        )
+    last = call("adam", "POST", json={})
+    assert last.status_code == 201
+    full = call("olga", "POST", json={})
+    assert (full.status_code, full.json()["detail"]) == (409, "workspace_too_many_invitations")
+    assert call("gus", "POST", json={}, place=GLOBEX).status_code == 201
+    assert call("adam", "DELETE", f"/{last.json()['invitation_id']}").status_code == 204
+    assert call("olga", "POST", json={}).status_code == 201
 
 
 @pytest.mark.parametrize("role", ["owner", "", None])

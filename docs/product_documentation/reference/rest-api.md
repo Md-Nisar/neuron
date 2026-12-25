@@ -388,9 +388,10 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
   - Maximum 50 grants. Each role name must appear once, 1–200 characters without control characters or outer whitespace.
   - `access`: `"read"`, `"write"`, or `"admin"`.
   - `workspace` (optional): `"read"` or `"write"` shares the base with everyone in its company, whose owners and admins may then also administer it; `null` stops that; left out, nothing changes. A personal base answers `400 workspace_required`. Emits `knowledge_workspace_access_changed`.
-- **Response (`200 OK`, `KnowledgeGrants`):** Updated grants list.  
+- **Response (`200 OK`, `KnowledgeSharing`):** Updated grants list, as `GET` returns it. `roles_active` is `false` on a personal base once a company exists: its role grants then give nobody access. Leave it out of a `PUT`.  
 - **Errors:** `403 knowledge_access_denied` for non-admin members; `404 knowledge_base_not_found` for non-visible bases. Emits `knowledge_grant_changed` audit event.
-- **Error:** `422 knowledge_role_not_shareable` for a role outside `APP_KNOWLEDGE_SHARING_ROLES`, or a new role on a personal base once a company exists: it would give nobody access.
+- **Error:** `422 knowledge_role_not_shareable` for a role outside `APP_KNOWLEDGE_SHARING_ROLES`.
+- **Error:** `422 knowledge_personal_role_sharing_off` for a new role on a personal base once a company exists: it would give nobody access.
 
 
 ### 8.7 Upload Document

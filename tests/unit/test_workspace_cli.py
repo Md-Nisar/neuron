@@ -24,6 +24,9 @@ _CREATE = ["workspace", "create", "--name", "Acme", "--owner-subject", "s1", "--
         ["workspace", "resume", "--id", "acme"],
         ["workspace", "suspend", "--id", str(uuid.uuid4()), "--name", "Acme"],
         [*_CREATE, "--id", str(uuid.uuid4())],
+        ["workspace", "set-owner", "--id", str(uuid.uuid4())],
+        ["workspace", "set-owner", "--member-id", str(uuid.uuid4())],
+        ["workspace", "suspend", "--id", str(uuid.uuid4()), "--member-id", str(uuid.uuid4())],
     ],
 )
 def test_the_options_go_with_the_command(argv: list[str]) -> None:

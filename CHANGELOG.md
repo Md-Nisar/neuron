@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Company workspaces, after a review of the whole feature:
+
+- Operators can name an owner for a company whose only owner is gone: `workspace set-owner --id ID --member-id ID` (`OPERATIONS.md`).
+- A company has at most 100 open invitation links (`409 workspace_too_many_invitations`).
+- Adding a role to a personal knowledge base once a company exists is now `422 knowledge_personal_role_sharing_off`, not `knowledge_role_not_shareable`. The grants response says with `roles_active` whether its roles give anyone access.
+- `workspace create` cleans names as joining does, and an owner no longer has to type repeated spaces to delete a company.
+- Audit events about a company's members, invitations, export and deletion carry `issuer_id`, as the others do.
+
 A company's owner can export its member list and shared knowledge bases: `GET /v1/workspace/export`, and on the company's page in the web app (#923). Nobody's chats, memories or unshared bases are in it.
 
 30 days after that request, `make prune-threads` and the worker delete everything of the company (#922, `OPERATIONS.md`).

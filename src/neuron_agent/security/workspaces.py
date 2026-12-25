@@ -13,6 +13,9 @@ WORKSPACE_HEADER = "X-Workspace-Id"
 
 WorkspaceRole = Literal["owner", "admin", "member"]
 
+# Puts the rest of a transaction in a company, whose ID the filters and row-level security read.
+ENTER_WORKSPACE = "SELECT set_config('neuron.workspace_id', %s, true)"
+
 
 @dataclass(frozen=True)
 class WorkspaceMembership:

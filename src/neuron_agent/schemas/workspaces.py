@@ -122,6 +122,17 @@ class WorkspaceInvitationsResponse(BaseModel):
 _BLANK = "\u115f\u1160\u3164\uffa0\u2800"
 
 
+def clean_name(value: str) -> str:
+    """A person's or company's name as it is stored; a `ValueError` says what is wrong with it."""
+    # As for a chat's title: nothing hidden that could make one name look like another.
+    if any(unicodedata.category(c)[0] == "C" or c in _BLANK for c in value):
+        raise ValueError("the name has a control or invisible character")
+    name = " ".join(value.split())
+    if len(name) > 100 or not any(c.isalnum() for c in name):
+        raise ValueError("the name must be 1 to 100 characters, with a letter or number")
+    return name
+
+
 class WorkspaceJoin(BaseModel):
     """`display_name` is what colleagues see; nothing is taken from the login."""
 
@@ -132,14 +143,8 @@ class WorkspaceJoin(BaseModel):
 
     @field_validator("display_name")
     @classmethod
-    def _clean_name(cls, value: str) -> str:
-        # As for a chat's title: nothing hidden that could make one person look like another.
-        if any(unicodedata.category(c)[0] == "C" or c in _BLANK for c in value):
-            raise ValueError("the name has a control or invisible character")
-        name = " ".join(value.split())
-        if len(name) > 100 or not any(c.isalnum() for c in name):
-            raise ValueError("the name must be 1 to 100 characters, with a letter or number")
-        return name
+    def _clean(cls, value: str) -> str:
+        return clean_name(value)
 
 
 class WorkspaceJoined(BaseModel):

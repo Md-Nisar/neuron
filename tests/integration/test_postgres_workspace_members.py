@@ -58,7 +58,7 @@ async def ask(
             "UPDATE neuron_workspace_members SET removed_at = now() WHERE display_name = 'rex'"
         )
     connections: Any = _Connections(role_db.app_dsn)
-    monkeypatch.setattr(api_main, "workspaces", PostgresWorkspaces(lambda: connections))
+    monkeypatch.setattr(api_main, "workspaces", PostgresWorkspaces(lambda: connections, "idp"))
     on = jwt_api.settings.model_copy(update={"workspaces_enabled": True})
     monkeypatch.setattr(api_main, "settings", on)
 

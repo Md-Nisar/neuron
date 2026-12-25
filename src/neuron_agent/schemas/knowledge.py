@@ -109,6 +109,13 @@ class KnowledgeGrants(BaseModel):
         return value
 
 
+class KnowledgeSharing(KnowledgeGrants):
+    """`roles_active` is false on a personal base once a company exists: its role grants then give
+    nobody access (ADR 0023 decision 8)."""
+
+    roles_active: bool
+
+
 class KnowledgeBase(BaseModel):
     kb_id: uuid.UUID
     name: str

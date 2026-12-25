@@ -54,6 +54,7 @@ from neuron_agent.persistence.startup_checks import StartupCheckError
 from neuron_agent.persistence.workspace_status import (
     WorkspaceStatusError,
     change_workspace_status,
+    set_owner,
 )
 
 
@@ -242,7 +243,10 @@ async def _create_workspace(
 
 async def _change_workspace_status(dsn: str, args: argparse.Namespace) -> None:
     async with await _connect(dsn) as conn:
-        await change_workspace_status(conn, args.id, args.action)
+        if args.action == "set-owner":
+            await set_owner(conn, args.id, args.member_id)
+        else:
+            await change_workspace_status(conn, args.id, args.action)
 
 
 def _workspace(settings: Settings, args: argparse.Namespace) -> None:
@@ -357,11 +361,11 @@ def _check_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) 
     if pruning_log and args.older_than_days is None:
         parser.error("audit-log prune needs --older-than-days")
     actions = {"reindex": {"start", "status", "cancel"}, "audit-log": {"verify", "prune"}}
-    actions |= {"workspace": {"create", "suspend", "resume"}}
+    actions |= {"workspace": {"create", "suspend", "resume", "set-owner"}}
     if args.action not in actions.get(args.command, {None}):
         parser.error(
             "reindex needs start, status or cancel, audit-log verify or prune,"
-            " workspace create, suspend or resume; the other commands take none"
+            " workspace create, suspend, resume or set-owner; the other commands take none"
         )
     if args.anchor is not None and (args.command, args.action) != ("audit-log", "verify"):
         parser.error("--anchor applies to audit-log verify only")
@@ -371,8 +375,10 @@ def _check_arguments(parser: argparse.ArgumentParser, args: argparse.Namespace) 
         parser.error("workspace create needs --name, --owner-subject and --owner-name")
     if not creating and (args.confirm or named != [None] * 3):
         parser.error("--name, --owner-subject, --owner-name and --confirm are for create only")
-    if (args.id is None) == (args.action in {"suspend", "resume"}):
-        parser.error("--id goes with workspace suspend and resume, which need it")
+    if (args.id is None) == (args.action in {"suspend", "resume", "set-owner"}):
+        parser.error("--id goes with workspace suspend, resume and set-owner, which need it")
+    if (args.member_id is None) == (args.action == "set-owner"):
+        parser.error("--member-id goes with workspace set-owner, which needs it")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -385,14 +391,17 @@ def main(argv: list[str] | None = None) -> None:
         " reindex: move the knowledge index to a new embedding model;"
         " feedback-report: chunk IDs cited by thumbs-down answers;"
         " audit-log: check or shorten the tamper-evident audit log;"
-        " workspace: create, suspend or resume a company",
+        " workspace: create, suspend or resume a company, or name an owner",
     )
     parser.add_argument(
         "action",
         nargs="?",
-        choices=["start", "status", "cancel", "verify", "prune", "create", "suspend", "resume"],
+        choices=[
+            *("start", "status", "cancel", "verify", "prune"),
+            *("create", "suspend", "resume", "set-owner"),
+        ],
         help="reindex: start, status or cancel; audit-log: verify or prune;"
-        " workspace: create, suspend or resume",
+        " workspace: create, suspend, resume or set-owner",
     )
     parser.add_argument(
         "--older-than-days",
@@ -412,7 +421,12 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help="audit-log verify: SEQ:HASH from an earlier verify or an audit_log_anchor log line",
     )
-    parser.add_argument("--id", type=uuid.UUID, help="workspace suspend, resume: the company's ID")
+    parser.add_argument(
+        "--id", type=uuid.UUID, help="workspace suspend, resume, set-owner: the company's ID"
+    )
+    parser.add_argument(
+        "--member-id", type=uuid.UUID, help="workspace set-owner: the `member_id` of the new owner"
+    )
     parser.add_argument("--name", help="workspace create: the company's name")
     parser.add_argument(
         "--owner-subject", help="workspace create: the first owner's `sub` at the login provider"
