@@ -7,6 +7,7 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  Users,
   X,
 } from "lucide-react";
 import {
@@ -29,6 +30,7 @@ import { DataScreen } from "@/features/data/DataScreen";
 import { KnowledgeScreen } from "@/features/knowledge/KnowledgeScreen";
 import { ThreadList } from "@/features/threads/ThreadList";
 import { fetchIn, listWorkspaces, type Workspace } from "@/features/workspaces/api";
+import { MembersScreen } from "@/features/workspaces/MembersScreen";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
 import type { UseAuth } from "@/lib/auth";
 import { useTheme, type ThemeChoice } from "@/lib/theme";
@@ -40,8 +42,12 @@ export interface SignedInViewProps {
   maxChars: number;
 }
 
-type View = "chat" | "knowledge" | "data";
-const TITLES: Record<Exclude<View, "chat">, string> = { knowledge: "Knowledge", data: "Your data" };
+type View = "chat" | "knowledge" | "data" | "people";
+const TITLES: Record<Exclude<View, "chat">, string> = {
+  knowledge: "Knowledge",
+  data: "Your data",
+  people: "People",
+};
 
 const THEME: Record<ThemeChoice, { label: string; icon: ReactNode }> = {
   system: { label: "Theme: system", icon: <Monitor /> },
@@ -126,6 +132,11 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
         fetch={currentFetch}
         workspace={current}
         switched={switched}
+        onLeft={() => {
+          setWorkspaces((all) => all.filter((place) => place !== current));
+          setCurrent(null);
+          setSwitched(true);
+        }}
         notice={
           lost !== null && (
             <p role="alert" className="border-b bg-muted px-4 py-2 text-sm">
@@ -159,6 +170,8 @@ interface WorkspaceViewProps extends SignedInViewProps {
   workspace: Workspace | null;
   /** The person has just come here from another workspace. */
   switched: boolean;
+  /** The person left the company. */
+  onLeft: () => void;
   switcher: ReactNode;
   notice: ReactNode;
 }
@@ -170,6 +183,7 @@ function WorkspaceView({
   fetch,
   workspace,
   switched,
+  onLeft,
   switcher,
   notice,
 }: Readonly<WorkspaceViewProps>) {
@@ -356,6 +370,17 @@ function WorkspaceView({
           >
             Your data
           </NavButton>
+          {workspace !== null && (
+            <NavButton
+              active={view === "people"}
+              icon={<Users />}
+              onClick={() => {
+                show("people");
+              }}
+            >
+              People
+            </NavButton>
+          )}
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 [scrollbar-width:thin]">
           <ThreadList
@@ -438,6 +463,8 @@ function WorkspaceView({
                   onErased={auth.signOut}
                   workspace={switcher === false ? undefined : (workspace?.name ?? "Personal")}
                 />
+              ) : view === "people" && workspace !== null ? (
+                <MembersScreen deps={dataDeps} workspace={workspace} onLeft={onLeft} />
               ) : (
                 <KnowledgeScreen deps={dataDeps} />
               )}
