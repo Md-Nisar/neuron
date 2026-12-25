@@ -270,6 +270,7 @@ class PostgresWorkspaces:
                 action=action,
                 resource_type="knowledge_base",
                 resource_id=str(kb_id),
+                reason=f"new_owner:{heir['member_key'][:12]}",
             )
 
     async def request_deletion(self, place: WorkspaceMembership, name: str) -> datetime:

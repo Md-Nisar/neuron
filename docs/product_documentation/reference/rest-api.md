@@ -254,7 +254,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 ### 6.3 Bulk Erase User Data
 `DELETE /v1/me/threads`  
 - **Scope Required:** `data:erase`  
-- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, and memory notes.  
+- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, and memory notes, and the caller's knowledge as in 8.14.  
 - **Response (`200 OK`, `UserDataErasureResponse`):**
   ```json
   {
@@ -390,6 +390,8 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
   - `workspace` (optional): `"read"` or `"write"` shares the base with everyone in its company, whose owners and admins may then also administer it; `null` stops that; left out, nothing changes. A personal base answers `400 workspace_required`. Emits `knowledge_workspace_access_changed`.
 - **Response (`200 OK`, `KnowledgeGrants`):** Updated grants list.  
 - **Errors:** `403 knowledge_access_denied` for non-admin members; `404 knowledge_base_not_found` for non-visible bases. Emits `knowledge_grant_changed` audit event.
+- **Error:** `422 knowledge_role_not_shareable` for a role outside `APP_KNOWLEDGE_SHARING_ROLES`, or a new role on a personal base once a company exists: it would give nobody access.
+
 
 ### 8.7 Upload Document
 `POST /v1/knowledge/bases/{kb_id}/documents`  
@@ -486,7 +488,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
 ### 8.14 Erase All Knowledge
 `DELETE /v1/me/knowledge`  
 - **Scope Required:** `data:erase`  
-- **Description:** Tombstones all of the caller's knowledge bases and documents (including their uploads to bases shared with them) and queues their asynchronous purge.  
+- **Description:** Tombstones all of the caller's knowledge bases and documents (including their uploads to bases shared with them) and queues their asynchronous purge. In a company (`X-Workspace-Id`), only the caller's unshared bases: shared ones, and uploads to colleagues' bases, stay with the company.  
 - **Response (`200 OK`, `KnowledgeErasureResponse`):**
   ```json
   {

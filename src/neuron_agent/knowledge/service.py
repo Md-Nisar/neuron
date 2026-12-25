@@ -111,6 +111,7 @@ _ROLE_GRANTS = (
     " WHERE kb_id = %s AND subject_type = 'role' ORDER BY subject"
 )
 _WORKSPACE_ACCESS = "SELECT workspace_id, workspace_access FROM knowledge.bases WHERE kb_id = %s"
+_ANY_COMPANY = "SELECT 1 FROM neuron_workspaces LIMIT 1"
 _SHARE_WITH_WORKSPACE = "UPDATE knowledge.bases SET workspace_access = %s WHERE kb_id = %s"
 # False without the knowledge tables, or while setup skips their migrations (knowledge off since
 # before companies existed). Only an unreleased build could have made company bases before this
@@ -530,6 +531,11 @@ class KnowledgeBases:
             after = {grant.role: grant.access for grant in grants}
             changes = [(role, "none") for role in sorted(before.keys() - after.keys())]
             changes += [(r, a) for r, a in sorted(after.items()) if before.get(r) != a]
+            if place is None and any(access != "none" for _, access in changes):
+                # A new role would give nobody access (`_ALLOWED` in `authorization.py`).
+                cursor = await conn.execute(_ANY_COMPANY)
+                if await cursor.fetchone() is not None:
+                    raise KnowledgeRoleNotShareableError("roles of a personal base do not count")
             for role, access in changes:
                 if access == "none":
                     await conn.execute(_REVOKE, (kb_id, role))

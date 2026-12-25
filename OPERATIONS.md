@@ -439,8 +439,10 @@ python -m neuron_agent.persistence.cli workspace create \
 
 - It prints the new workspace's ID, which the owner's client sends as `X-Workspace-Id`.
 - **Copy `sub` exactly from the login provider, and check `APP_AUTH_ISSUER`.** Neuron cannot check
-  either: a wrong one makes a company its owner cannot enter. To recover, suspend that company and
-  create it again.
+  either: a wrong one makes a company its owner cannot enter. To recover, create it again and delete the
+  wrong one: as the migration role, `UPDATE neuron_workspaces SET status = 'deleting',
+  deletion_requested_at = now() - interval '30 days' WHERE workspace_id = '<wrong ID>';`, then
+  `make prune-threads`. Check the ID twice: this skips the 30-day wait.
 - **The first company ends sharing by role between personal knowledge bases.** If any base is shared
   that way, the command lists the grants and creates nothing until you add `--confirm`.
 - **After the first company exists, do not roll back** to a version without workspaces: it would match
@@ -940,7 +942,7 @@ The headers are tested as a policy (`tests/unit/test_web_headers.py`), together 
   - It's idempotent and logs `thread_prune_job_completed` with a count and emits the `threads_pruned` audit record.
   - On Postgres it selects stale threads with one aggregate query over root-namespace checkpoints.
   - A thread that gets a new turn while the job runs is kept: each listed thread's latest checkpoint is read again just before its delete (`retention_prune_skipped_active`, counted as `skipped_active` in `thread_prune_job_completed`). With `APP_LIMITS_BACKEND=postgres` the job also holds the thread for the delete, and skips one with a run in flight (`retention_prune_skipped_busy`); with `memory` the job is a separate process that cannot see runs, so a run that starts between that read and the delete can still lose its thread.
-- **People who left a company.** The same job deletes the private chats, memories and unshared knowledge bases of anyone removed more than 30 days ago (ADR 0023), whatever `APP_THREAD_RETENTION_DAYS` says, and records `removed_member_data_deleted`. The worker purges the bases' files. If one person's clean-up fails, nothing of theirs is deleted, the others go on, the command exits with 1, and the next run tries again.
+- **People who left a company.** The same job deletes the private chats, memories and unshared knowledge bases of anyone removed more than 30 days ago (ADR 0023), and their name in the company, whatever `APP_THREAD_RETENTION_DAYS` says, and records `removed_member_data_deleted`. The worker purges the bases' files. If one person's clean-up fails, nothing of theirs is deleted, the others go on, the command exits with 1, and the next run tries again.
 - **User deletion requests.** Handle them with `DELETE /v1/threads/{thread_id}` (`204`). It returns `409 thread_busy` while a run is in flight; retry after it finishes.
 - **Backups.** Database backups keep deleted threads until the backups expire. Size backup retention against your data-retention policy.
 
@@ -1160,7 +1162,7 @@ Each secret, with a maximum age (a rule for the owner to adjust). Rotate sooner 
 Assumptions to confirm in the Render account: the PITR window of the chosen plan, that backups are encrypted and keyed by Render, and the plan's backup retention. Record them here when known: window ____, encryption ____, retention ____.
 
 - **Relation to retention.** A backup keeps threads that `APP_THREAD_RETENTION_DAYS` or a user's erasure later deleted, until the backup expires; size backup retention against the data-retention policy.
-- **Replaying erasures after a restore.** After restoring to a point in time, re-apply every erasure made after that point: the audit log records each erasure (`thread_deleted`, `user_data_erased`; see "Conversation Retention and Deletion") with the actor and time; re-run each one, then `python -m neuron_agent.persistence.cli prune`. Do not return the restored database to service before the replay.
+- **Replaying erasures after a restore.** After restoring to a point in time, re-apply every erasure made after that point: the audit log records each erasure (`thread_deleted`, `user_data_erased`; see "Conversation Retention and Deletion") with the actor and time; re-run each one. For companies, also re-apply what ended someone's access: `workspace_member_removed`, `workspace_member_role_changed`, `workspace_suspended`, `workspace_deletion_requested`, and `knowledge_grant_changed` and `knowledge_workspace_access_changed` with access `none`. An owner or admin repeats these in the app, not in SQL: a removal also cancels links and hands over shared bases. Cancel every invitation link too, as one used or cancelled since then works again: `UPDATE neuron_workspace_invitations SET revoked_at = now() WHERE used_at IS NULL AND revoked_at IS NULL;`. Then `python -m neuron_agent.persistence.cli prune`. Do not return the restored database to service before the replay.
 - **Restore to a new database** (the production database is not overwritten):
   1. Start the restore to a new Render Postgres instance from the Dashboard (point in time or latest backup). Keep `ipAllowList: []`.
   2. Create the roles with `roles.sql` and run `setup` as the migrator (it adds grants and is idempotent); the identity key must be the same value as production or every thread is orphaned.

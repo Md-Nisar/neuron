@@ -40,6 +40,7 @@ from neuron_agent.config.settings import Settings, get_settings
 from neuron_agent.observability.logging import configure_logging
 from neuron_agent.persistence import audit_log, migrations, reindex
 from neuron_agent.persistence.checkpointer import (
+    Persistence,
     build_persistence,
     knowledge_profile,
     knowledge_reindex_profile,
@@ -268,51 +269,60 @@ async def _prune(older_than_days: int) -> None:
     settings = get_settings()
     persistence = build_persistence(settings)
     await persistence.open()
+    # One step's failure must not keep the others from deleting what is due; it is still raised.
     try:
-        if persistence.store is not None and settings.memory_ttl_days:
-            from neuron_agent.memory.store import MemoryStore, memory_id_key
-
-            await MemoryStore(
-                persistence.store,
-                id_key=memory_id_key(settings),
-                max_items=settings.memory_max_items,
-                max_chars=settings.memory_max_chars,
-                ttl_days=settings.memory_ttl_days,
-            ).purge_expired()
-        run_guard = None
-        if persistence.pool is not None and settings.limits_backend == "postgres":
-            from neuron_agent.persistence.run_guard import PostgresRunGuard
-
-            run_guard = PostgresRunGuard(
-                persistence.pool,
-                max_concurrent_streams=settings.max_concurrent_streams,
-                max_concurrent_runs_per_user=settings.max_concurrent_runs_per_user,
-                run_timeout_seconds=settings.run_timeout_seconds,
-            )
-        await prune_threads(
-            persistence,
-            older_than=timedelta(days=older_than_days),
-            delete_leases=settings.limits_backend == "postgres",
-            ledger_window_seconds=(
-                settings.user_token_budget_window_seconds
-                if settings.limits_backend == "postgres"
-                else None
-            ),
-            rate_bucket_idle_seconds=(
-                settings.rate_limit_burst
-                * settings.rate_limit_window_seconds
-                / settings.rate_limit_requests_per_window
-                if settings.limits_backend == "postgres"
-                else None
-            ),
-            run_guard=run_guard,
-        )
+        await _prune_expired(settings, persistence, older_than_days)
+    finally:
         try:
             await delete_removed_members_data(persistence)
-        finally:  # one person's failure must not keep every company from being deleted
-            await delete_due_workspaces(persistence)
-    finally:
-        await persistence.close()
+        finally:
+            try:
+                await delete_due_workspaces(persistence)
+            finally:
+                await persistence.close()
+
+
+async def _prune_expired(
+    settings: Settings, persistence: Persistence, older_than_days: int
+) -> None:
+    if persistence.store is not None and settings.memory_ttl_days:
+        from neuron_agent.memory.store import MemoryStore, memory_id_key
+
+        await MemoryStore(
+            persistence.store,
+            id_key=memory_id_key(settings),
+            max_items=settings.memory_max_items,
+            max_chars=settings.memory_max_chars,
+            ttl_days=settings.memory_ttl_days,
+        ).purge_expired()
+    run_guard = None
+    if persistence.pool is not None and settings.limits_backend == "postgres":
+        from neuron_agent.persistence.run_guard import PostgresRunGuard
+
+        run_guard = PostgresRunGuard(
+            persistence.pool,
+            max_concurrent_streams=settings.max_concurrent_streams,
+            max_concurrent_runs_per_user=settings.max_concurrent_runs_per_user,
+            run_timeout_seconds=settings.run_timeout_seconds,
+        )
+    await prune_threads(
+        persistence,
+        older_than=timedelta(days=older_than_days),
+        delete_leases=settings.limits_backend == "postgres",
+        ledger_window_seconds=(
+            settings.user_token_budget_window_seconds
+            if settings.limits_backend == "postgres"
+            else None
+        ),
+        rate_bucket_idle_seconds=(
+            settings.rate_limit_burst
+            * settings.rate_limit_window_seconds
+            / settings.rate_limit_requests_per_window
+            if settings.limits_backend == "postgres"
+            else None
+        ),
+        run_guard=run_guard,
+    )
 
 
 def _print_feedback_report(settings: Settings) -> None:
