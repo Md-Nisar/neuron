@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+import tracemalloc
 
 import pytest
 
@@ -108,6 +109,64 @@ def test_a_long_like_or_glob_pattern_is_too_large() -> None:
     assert run_query(COLUMNS, ROWS, "SELECT region LIKE '%th' FROM data").rows[0] == (1,)
     assert _code(f"SELECT region LIKE '{pattern}' FROM data") == "query_too_large"  # noqa: S608
     assert _code(f"SELECT region GLOB '{pattern.replace('%', '*')}' FROM data") == "query_too_large"  # noqa: S608, E501
+
+
+LONG = "(SELECT group_concat(region, '') FROM data)"  # 199,000 characters of 'a'
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        f"instr({LONG}, substr({LONG}, 1, 99000) || 'b')",
+        f"replace({LONG}, substr({LONG}, 1, 99000) || 'b', '')",
+        f"trim({LONG}, replace(substr({LONG}, 1, 15000), 'a', 'c') || 'a')",
+        f"ltrim({LONG}, replace(substr({LONG}, 1, 15000), 'a', 'c') || 'a')",
+        f"rtrim({LONG}, replace(substr({LONG}, 1, 15000), 'a', 'c') || 'a')",
+    ],
+)
+def test_one_long_call_is_refused_not_run(call: str) -> None:
+    # Nothing stops SQLite inside a call, and each of these compares billions of characters.
+    rows = [("a" * 199, i, 0.0) for i in range(1_000)]
+    started = time.monotonic()
+    with pytest.raises(TableQueryError) as caught:
+        run_query(COLUMNS, rows, f"SELECT {call} IS NULL")
+    assert caught.value.code == "query_too_large"
+    assert time.monotonic() - started < 2
+
+
+def test_a_long_replacement_builds_no_huge_string() -> None:
+    rows = [("a" * 199, i, 0.0) for i in range(1_000)]
+    tracemalloc.start()
+    try:
+        with pytest.raises(TableQueryError) as caught:
+            run_query(COLUMNS, rows, f"SELECT length(replace(substr({LONG}, 1, 300), 'a', {LONG}))")  # noqa: S608, E501
+        assert tracemalloc.get_traced_memory()[1] < 20_000_000  # the result would be 60 MB
+    finally:
+        tracemalloc.stop()
+    assert caught.value.code == "query_too_large"
+
+
+def test_many_slow_calls_stop_at_the_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(table_engine, "TIMEOUT_SECONDS", 0.2)
+    rows = [("a" * 199, i, 0.0) for i in range(1_000)]
+    # Under the pattern cap, each LIKE still takes tens of milliseconds on a long string.
+    pattern = "%" + "a" * 90 + "b"
+    sql = f"WITH t AS MATERIALIZED (SELECT {LONG} AS s) SELECT sum(s || units LIKE '{pattern}') FROM t, data"  # noqa: S608, E501
+    started = time.monotonic()
+    with pytest.raises(TableQueryError) as caught:
+        run_query(COLUMNS, rows, sql)
+    assert caught.value.code == "query_timeout"
+    assert time.monotonic() - started < 3
+
+
+def test_the_bounded_functions_answer_as_sqlite_does() -> None:
+    sql = (
+        "SELECT instr('North', 'r'), instr('é€x', 'x'), instr(NULL, 'a'), replace(2.0, '.', ','),"
+        " replace(units, 3, 'x'), trim('xxaxx', 'x'), ltrim('xxa', 'x'), rtrim('axx', 'x'),"
+        " trim('  a ') FROM data LIMIT 1"
+    )
+    expected = (3, 3, None, "2,0", "x", "a", "a", "a", "a")
+    assert run_query(COLUMNS, ROWS, sql).rows == (expected,)
 
 
 def test_the_heap_is_capped_for_the_process() -> None:

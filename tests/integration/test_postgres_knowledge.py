@@ -85,7 +85,7 @@ async def test_the_allowed_bases_and_owner_queries_can_use_an_index(dsn: str) ->
 async def test_find_tables_samples_only_the_tables_it_returns(dsn: str) -> None:  # noqa: F811
     """The sample decompresses a table's rows: it is taken after the top 10 are chosen."""
     await run_setup(dsn, knowledge=True, knowledge_profile=KnowledgeProfile())
-    params = {"kbs": [uuid.uuid4()], "words": ["units"]}
+    params = {"kbs": [uuid.uuid4()], "words": ["units"], "chars": 60}
     async with await psycopg.AsyncConnection.connect(dsn, cursor_factory=AsyncClientCursor) as conn:
         [[plan]] = await (
             await conn.execute("EXPLAIN (VERBOSE, FORMAT JSON) " + _FIND_TABLES, params)
@@ -97,7 +97,7 @@ async def test_find_tables_samples_only_the_tables_it_returns(dsn: str) -> None:
 
     [limit] = limits(plan[0]["Plan"])
     assert "jsonb_path_query_array" not in json.dumps(limit)
-    assert "jsonb_path_query_array" in json.dumps(plan[0]["Plan"]["Output"])
+    assert "jsonb_path_query_array" in json.dumps(plan)  # a sub-plan of the output
 
 
 async def test_without_knowledge_setup_is_as_in_v1_0_0(dsn: str) -> None:  # noqa: F811

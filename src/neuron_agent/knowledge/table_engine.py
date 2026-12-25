@@ -13,7 +13,8 @@ SQLite itself enforces the rules, so no second parser can read the SQL different
   one statement per call;
 - a progress handler stops a query after `TIMEOUT_SECONDS`; SQLite's heap is capped at
   `HEAP_LIMIT_BYTES` for the whole process (nothing else in Neuron uses SQLite), temporary
-  storage included; `setlimit` caps the SQL text, strings, columns, LIKE and GLOB patterns
+  storage included; one `instr`, `replace` or `trim` call may compare only so much, as nothing
+  stops SQLite inside a call; `setlimit` caps the SQL text, strings, columns, LIKE and GLOB patterns
   and attached databases;
 - results are converted a row at a time and cut at `MAX_ROWS` rows and `MAX_RESULT_CHARS`.
 
@@ -26,8 +27,9 @@ from __future__ import annotations
 import math
 import sqlite3
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from neuron_agent.knowledge.parsing import MAX_TABLE_COLUMNS
 from neuron_agent.knowledge.tables import Value
@@ -40,7 +42,11 @@ MAX_VALUE_CHARS = 1_000
 MAX_RESULT_CHARS = 100_000
 _MAX_STRING_BYTES = 200_000  # above a CSV field's 128 KiB
 _MAX_PATTERN_CHARS = 100
-_PROGRESS_STEPS = 10_000  # virtual machine steps between deadline checks
+_PROGRESS_STEPS = 100  # virtual machine steps between deadline checks
+# SQLite compares the argument in second place at every position of the first, all in one step,
+# which the deadline cannot interrupt. A call past this many comparisons is refused.
+_MAX_COMPARISONS = 20_000_000
+_COMPARING = {"instr": 2, "replace": 3, "trim": 2, "ltrim": 2, "rtrim": 2}
 _TYPES = {"integer": "INTEGER", "real": "REAL", "text": "TEXT"}
 # Aggregates, window functions, arithmetic, strings and dates. Not `printf`/`format`,
 # `randomblob`, `zeroblob`, `load_extension` or anything that reads SQLite's own state.
@@ -80,6 +86,7 @@ def run_query(
     if len(sql) > MAX_SQL_CHARS:
         raise TableQueryError("query_too_large")
     conn = sqlite3.connect(":memory:", autocommit=True)
+    plain = sqlite3.connect(":memory:", autocommit=True)
     deadline = time.monotonic() + TIMEOUT_SECONDS
     try:
         try:
@@ -87,6 +94,9 @@ def run_query(
         except (sqlite3.Error, KeyError):  # stored data SQLite will not take: never the model's
             raise TableQueryError("query_failed", "the table could not be loaded") from None
         conn.set_progress_handler(lambda: int(time.monotonic() > deadline), _PROGRESS_STEPS)
+        plain.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, _MAX_STRING_BYTES)
+        for name, count in _COMPARING.items():
+            conn.create_function(name, count, _bounded(plain, name, count), deterministic=True)
         conn.set_authorizer(_authorize)
         cursor = conn.execute(sql)
         if cursor.description is None:  # not a query (REINDEX with no index needs no grant)
@@ -110,7 +120,20 @@ def run_query(
         raise TableQueryError("query_too_large") from None
     finally:
         conn.close()
+        plain.close()
     return QueryResult(names, tuple(out), truncated)
+
+
+def _bounded(plain: sqlite3.Connection, name: str, count: int) -> Callable[..., Any]:
+    """SQLite's own function, on a connection that still has it, unless the call is too long."""
+    sql = f"SELECT {name}({', '.join('?' * count)})"  # noqa: S608  # nosec B608 - constants only
+
+    def call(*values: Any) -> Any:
+        if len(str(values[0])) * len(str(values[1])) > _MAX_COMPARISONS:
+            raise ValueError(name)
+        return plain.execute(sql, values).fetchone()[0]
+
+    return call
 
 
 def _load(
@@ -155,7 +178,15 @@ def _error(exc: sqlite3.DatabaseError, deadline: float) -> TableQueryError:
         return TableQueryError("query_refused")
     if message == "interrupted" and time.monotonic() > deadline:
         return TableQueryError("query_timeout")
-    too_large = ("too big", "too long", "too many columns", "too complex", "out of memory")
+    # The last is what SQLite says when `_bounded` refuses a call.
+    too_large = (
+        "too big",
+        "too long",
+        "too many columns",
+        "too complex",
+        "out of memory",
+        "user-defined function",
+    )
     if any(s in message for s in too_large):
         return TableQueryError("query_too_large")
     return TableQueryError("query_failed", message[:200])

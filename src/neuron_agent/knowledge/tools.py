@@ -42,7 +42,7 @@ from neuron_agent.knowledge.providers import (
 )
 from neuron_agent.knowledge.reranking import create_reranker
 from neuron_agent.knowledge.retrieval import Retriever
-from neuron_agent.knowledge.service import KnowledgeBases
+from neuron_agent.knowledge.service import SAMPLE_CHARS, KnowledgeBases
 from neuron_agent.knowledge.table_engine import MAX_SQL_CHARS, TableQueryError, run_query
 from neuron_agent.schemas.agent import (
     MAX_RESULT_CELL_CHARS,
@@ -81,7 +81,6 @@ _INVALID = "Error: the request is invalid. Check the arguments and their limits.
 MAX_TABLE_FINDS = 5
 MAX_TABLE_QUERIES = 10
 MAX_TABLE_CHARS = 12_000
-_SAMPLE_CHARS = 60
 _WORDS = re.compile(r"[^\W_]{2,}")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _NO_TABLE = "Error: there is no such table. Use a table handle from find_tables in this answer."
@@ -200,31 +199,43 @@ def _frame(payload: Any) -> str:
     Japanese passage costs five to eleven times the tokens and fills the cap. Hidden characters
     stay escaped, so the model sees them as text."""
     text = frame(_PREAMBLE, "knowledge", payload, ensure_ascii=False)
-    return _HIDDEN.sub(lambda match: json.dumps(match[0])[1:-1], text)
+    return _HIDDEN.sub(lambda match: _escaped(match[0]), text)
+
+
+@functools.lru_cache(maxsize=1024)
+def _escaped(character: str) -> str:
+    return json.dumps(character)[1:-1]
+
+
+def _most(count: int, fits: Callable[[int], bool]) -> int:
+    """The largest `n` up to `count` for which `fits(n)`, 0 if none. Tries 1, 2, 4, ... and then
+    halves the gap, so the work follows what fits and not `count`: this runs on the event loop."""
+    low, high = 0, 1
+    while high <= count and fits(high):
+        low, high = high, high * 2
+    high = min(high, count + 1)
+    while high - low > 1:
+        middle = (low + high) // 2
+        if fits(middle):
+            low = middle
+        else:
+            high = middle
+    return low
 
 
 def _capped(items: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
     """The framed block, within `MAX_CHARS`: later items are dropped first, then the text of
-    the one left is shortened via binary search so escaped characters keep the longest valid
-    prefix."""
-    items = [dict(item) for item in items]
-    while True:
-        text = _frame(items)
-        if len(text) <= MAX_CHARS:
-            return text, items
-        if len(items) > 1 or not items[0].get("text"):
-            items.pop()  # one item whose other fields are too long is dropped too
-        else:
-            raw = items[0]["text"]
-            lo, hi = 0, len(raw)
-            while lo < hi:
-                mid = (lo + hi + 1) // 2
-                items[0]["text"] = raw[:mid]
-                if len(_frame(items)) <= MAX_CHARS:
-                    lo = mid
-                else:
-                    hi = mid - 1
-            items[0]["text"] = raw[:lo]  # if even no text fits, the next pass drops the item
+    the one left is shortened to the longest prefix that fits once escaped."""
+    kept = items[: _most(len(items), lambda n: len(_frame(items[:n])) <= MAX_CHARS)]
+    if not kept and items and (raw := items[0].get("text")):
+
+        def cut(n: int) -> list[dict[str, Any]]:
+            return [{**items[0], "text": raw[:n]}]
+
+        kept = cut(_most(len(raw), lambda n: len(_frame(cut(n))) <= MAX_CHARS))
+        if len(_frame(kept)) > MAX_CHARS:  # its other fields are too long
+            kept = []
+    return _frame(kept), kept
 
 
 def _minted(
@@ -285,18 +296,23 @@ def _handles(messages: Sequence[Any]) -> dict[str, dict[str, Any]]:
 def _tables_text(items: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
     """The framed tables within `MAX_TABLE_CHARS`: later tables go first, then the last one's
     sample rows, then its last columns, counted in `more_columns`."""
-    items = [dict(item) for item in items]
-    while (text := _frame(items)) and len(text) > MAX_TABLE_CHARS:
-        if len(items) > 1:
-            items.pop()
-        elif items[0].get("sample"):
-            items[0]["sample"] = []
-        elif len(items[0]["columns"]) > 1:  # 100 names of 100 characters can pass the cap
-            items[0]["columns"] = items[0]["columns"][:-1]
-            items[0]["more_columns"] = items[0].get("more_columns", 0) + 1
-        else:
-            break
-    return text, items
+
+    def fits(shown: list[dict[str, Any]]) -> bool:
+        return len(_frame(shown)) <= MAX_TABLE_CHARS
+
+    kept = items[: _most(len(items), lambda n: fits(items[:n]))]
+    if not kept and items:
+        first = {**items[0], "sample": []}
+        columns = first["columns"]
+
+        def cut(n: int) -> list[dict[str, Any]]:
+            if n == len(columns):
+                return [first]
+            return [{**first, "columns": columns[:n], "more_columns": len(columns) - n}]
+
+        # 100 names of 100 characters can pass the cap.
+        kept = cut(max(1, _most(len(columns), lambda n: fits(cut(n)))))
+    return _frame(kept), kept
 
 
 def _rows_text(
@@ -304,12 +320,13 @@ def _rows_text(
 ) -> tuple[str, list[list[Any]], bool]:
     """The framed result within `MAX_TABLE_CHARS`, dropping rows from the end; the rows it shows
     and whether any were cut."""
-    while True:
-        result = {"cite_id": cite_id, "columns": columns, "rows": rows, "truncated": truncated}
-        text = _frame(result)
-        if len(text) <= MAX_TABLE_CHARS or not rows:
-            return text, rows, truncated
-        rows, truncated = rows[:-1], True
+
+    def text(n: int) -> str:
+        cut = truncated or n < len(rows)
+        return _frame({"cite_id": cite_id, "columns": columns, "rows": rows[:n], "truncated": cut})
+
+    n = _most(len(rows), lambda n: len(text(n)) <= MAX_TABLE_CHARS)
+    return text(n), rows[:n], truncated or n < len(rows)
 
 
 def _cited_result(
@@ -519,7 +536,7 @@ def knowledge_specs(
                     "columns": t.columns,
                     "row_count": t.row_count,
                     "sample": [
-                        [v[:_SAMPLE_CHARS] if isinstance(v, str) else v for v in row]
+                        [v[:SAMPLE_CHARS] if isinstance(v, str) else v for v in row]
                         for row in t.sample
                     ],
                 }
@@ -545,22 +562,20 @@ def knowledge_specs(
         if ref is None:
             raise ToolException(_NO_TABLE)
         try:
-            stored = await bases.table(
-                owner,
-                uuid.UUID(ref["doc_id"]),
-                ref["position"],
-                kb_ids=_scope(runtime),
-                roles=_roles(runtime),
-            )
+            async with queries:  # before the rows are read: a waiting call holds no table
+                stored = await bases.table(
+                    owner,
+                    uuid.UUID(ref["doc_id"]),
+                    ref["position"],
+                    kb_ids=_scope(runtime),
+                    roles=_roles(runtime),
+                )
+                columns = [(c["name"], c["type"]) for c in stored.columns]
+                result = await anyio.to_thread.run_sync(run_query, columns, stored.rows, sql)
         except KnowledgeDocumentNotFoundError:
             raise ToolException(_NO_TABLE) from None
         except AppError:
             raise ToolException(_UNAVAILABLE) from None
-        columns = [(c["name"], c["type"]) for c in stored.columns]
-        try:
-            result = await anyio.to_thread.run_sync(
-                run_query, columns, stored.rows, sql, limiter=queries
-            )
         except TableQueryError as exc:
             raise ToolException(_query_error(exc)) from None
         # The result cites the table's document and sheet, with no passage or page (ADR 0014).
