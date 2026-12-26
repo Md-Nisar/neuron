@@ -1,7 +1,7 @@
 # Both bases are pinned by digest (the multi-arch index digest); the tag stays in the FROM line
 # and in the comment so Dependabot can bump tag and digest together.
 # ghcr.io/astral-sh/uv:0.13.13-python3.13-trixie-slim
-FROM ghcr.io/astral-sh/uv:0.13.13-python3.13-trixie-slim@sha256:9e39bc6371dd6bbbff46f98f7228ad4aa0ba50a4082055908b4344f205c49e00 AS builder
+FROM ghcr.io/astral-sh/uv:0.14.0-python3.13-trixie-slim@sha256:c6596cb2d83b5631eadfed47fc0e764ff04410627982464a773739d93a8a23a6 AS builder
 # UV_COMPILE_BYTECODE: the runtime cannot write bytecode (PYTHONDONTWRITEBYTECODE, a read-only
 # venv), so it is compiled here once instead of on every start of every process.
 ENV UV_PYTHON_DOWNLOADS=never \
