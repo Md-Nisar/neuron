@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+## 1.5.0
+
+"Company workspaces" (ADR 0023). One Neuron can now serve companies beside single users. A company has members with the roles owner, admin and member, invitation links, knowledge bases shared with everyone in it, its own limits and usage page, an export, and deletion after 30 days. Chats and unshared bases stay private to each person. It is off by default (`APP_WORKSPACES_ENABLED`), and with it off Neuron serves single users as before. The workspace and knowledge code went through a security audit, and its findings are fixed (`docs/security/cloudflare-audit/RESULTS.md`). The release also holds everything merged since 1.4.0: faster search, sources and charts for answers from tables, and pasted text treated as untrusted. The Data Gateway is included but stays experimental and off by default. The `/v1` API and stream protocol version 1 stay compatible except for the upgrade notes below. Like 1.0.0 to 1.4.0, this release was verified locally, without a production environment. Verification: `docs/releases/v1.5.0-release-verification.md`.
+
+Upgrade note: **set `APP_AUTH_MODE`.** The API no longer starts without it: `jwt`, or `none` on your own machine.
+
+Upgrade note: run `setup` before the new API and worker start. It applies migrations 32 to 51 (with knowledge on). Migration 32 fails if a base holds two live documents for the same web page: delete one and run `setup` again.
+
+Upgrade note: you can go back to 1.4.0 only until the first company is created (`OPERATIONS.md`, "Rollback"). An older version ignores companies and would mix their data with personal data.
+
+Upgrade note: in staging and production, the API and the worker refuse to start with a password or key from the Compose files (they contain `local-only`).
+
+Upgrade note: list the roles that knowledge bases are shared with in `APP_KNOWLEDGE_SHARING_ROLES`. Until then such shares give no access.
+
+Upgrade note: start-up refuses `APP_FALLBACK_MODELS` unless `APP_REQUEST_TIMEOUT_SECONDS` x (`APP_PROVIDER_MAX_RETRIES` + 1) is under `APP_RUN_TIMEOUT_SECONDS`.
+
+Upgrade note: images in `answer` arrive as plain text, so a client can no longer show them. Agent Server no longer calls a run's `webhook`.
+
+Upgrade note: `APP_MAX_OUTPUT_TOKENS` defaults to 4000 instead of 2000, so each run reserves more of a user's token budget.
+
+Upgrade note: to use companies, turn on `APP_WORKSPACES_ENABLED`, give people the scopes `workspaces:read` and `workspaces:manage`, and create each company with `workspace create` (`OPERATIONS.md`, "Creating a company workspace").
+
+Known issues:
+- **No production environment exists**, as for 1.0.0 to 1.4.0: no hosted deployment, staging run or production-model run.
+- NVIDIA's free tier, on 2026-12-25, no longer gave this project's account the reference chat model `nvidia/nemotron-3-ultra-550b-a55b` (`404`), so the nightly eval fails before it starts (#850). `nvidia/nemotron-3.5-super-vl-120b-a12b` answers. The default embedding model `nvidia/nemotron-3.5-embed-1b` did not reply; while it is down, new documents wait or fail and search uses words only.
+- An instruction hidden in text that someone pastes can still steer an answer (`docs/security/garak/RESULTS.md`).
+- Companies have no billing, single sign-on or user provisioning (WS-E05 and WS-E06 wait for a customer).
+- Known issues of 1.4.0 that are not listed below as fixed are unchanged.
+
+Changes:
+
 After a security audit of the workspace and knowledge code:
 
 - The knowledge worker reads very long text and CSV files in far less memory. A text file of more than 2,000,000 lines is refused as `too_many_blocks`.
@@ -50,7 +81,7 @@ A knowledge base in a company can be shared with everyone there, to read or to a
 
 Owners and admins of a company can list its members, change their roles and remove them, and any member can leave: `GET /v1/workspace/members`, `PATCH` and `DELETE /v1/workspace/members/{member_id}`, and `DELETE /v1/workspace/members/me`, with the new scopes `workspaces:read` and `workspaces:manage` (ADR 0023, #914). Company workspaces stay off by default. They can also invite people with a link that works once, for 24 hours (`/v1/workspace/invitations`, #915); only the hash of its token is stored. Migration 44 gives each member a random public ID. `make prune-threads` deletes what a removed member kept private after 30 days.
 
-Operators can create a company workspace: `python -m neuron_agent.persistence.cli workspace create` names it and its first owner (ADR 0023, #913). It needs `APP_WORKSPACES_ENABLED`, which stays off until the feature is released. Migration 43 stops the last owner of a company from leaving, being demoted or being deleted.
+Operators can create a company workspace: `python -m neuron_agent.persistence.cli workspace create` names it and its first owner (ADR 0023, #913). It needs `APP_WORKSPACES_ENABLED`, which is off by default. Migration 43 stops the last owner of a company from leaving, being demoted or being deleted.
 
 Knowledge search works better outside English, faster on larger bases, and still finds something when the embedding provider is down (`docs/releases/rag-performance-review.md`):
 

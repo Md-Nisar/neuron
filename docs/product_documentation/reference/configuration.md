@@ -78,7 +78,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_MAX_CONCURRENT_RUNS_PER_USER` | integer ($\ge 1$) | `2` | Maximum concurrent active runs per owner before returning `429 too_many_concurrent_runs`. |
 | `APP_USER_TOKEN_BUDGET` | integer ($\ge 1$) | `100000` | Rolling provider token allowance per user within budget window. |
 | `APP_USER_TOKEN_BUDGET_WINDOW_SECONDS`| integer ($\ge 1$) | `3600` | Duration of the token budget windows, a user's and a company's (default 1 hour). |
-| `APP_WORKSPACES_ENABLED` | boolean | `false` | Company workspaces (ADR 0023, not released). Refused at start-up unless `APP_CHECKPOINTER=postgres`, `APP_AUTH_MODE=jwt` and `APP_CHECKPOINTER_SETUP_ON_STARTUP=false`; the database user must be the least-privilege `APP_POSTGRES_APP_ROLE`, in every environment. |
+| `APP_WORKSPACES_ENABLED` | boolean | `false` | Company workspaces (ADR 0023). Refused at start-up unless `APP_CHECKPOINTER=postgres`, `APP_AUTH_MODE=jwt` and `APP_CHECKPOINTER_SETUP_ON_STARTUP=false`; the database user must be the least-privilege `APP_POSTGRES_APP_ROLE`, in every environment. |
 | `APP_WORKSPACE_TOKEN_BUDGET` | integer ($\ge 1$) | `1000000` | Rolling token allowance of each company (ADR 0023), beside each member's own; the stricter refuses. |
 | `APP_WORKSPACE_MAX_CONCURRENT_RUNS` | integer ($\ge 1$) | `20` | Active runs of each company before returning `429 workspace_too_many_concurrent_runs`. |
 | `APP_WORKSPACE_MAX_BYTES` | integer ($\ge 1024$) | `10000000000` | Stored file bytes in each company's knowledge bases (10 GB). |

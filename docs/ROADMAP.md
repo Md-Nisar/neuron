@@ -14,6 +14,7 @@
 | **v1.2.0** | Retrieval quality and sharing | ✅ Released 2026-11-13 without a production environment: reranking, role-shared knowledge bases, re-index to a new model, nightly retrieval gate, knowledge load baseline ([record](releases/v1.2.0-release-verification.md)) |
 | **v1.3.0** | Web pages | ✅ Released 2026-11-16 without a production environment: web pages as knowledge sources, self-hosted chat model ([record](releases/v1.3.0-release-verification.md)) |
 | **v1.4.0** | Questions about tables | ✅ Released 2026-11-17 without a production environment: CSV uploads, stored tables, `find_tables` and `query_table`, the `nemotron-3.5-rerank-8b` reranker ([record](releases/v1.4.0-release-verification.md)) |
+| **v1.5.0** | Company workspaces | ✅ Released 2026-12-26 without a production environment: companies with members, invitation links, roles, shared knowledge bases, limits, export and deletion, off by default; security audit fixes ([record](releases/v1.5.0-release-verification.md), [ADR 0023](decisions/0023-workspaces.md)) |
 
 v0.5.0 is designed in [ADR 0007](decisions/0007-evaluation-and-observability.md) and tracked by the issues labelled `v0.5.0`.
 

@@ -4,8 +4,8 @@
 
 Accepted (2026-12-24, #926). The owner approved the direction and decisions D1 to D5 of the
 [workspaces backlog](../product/NEURON_WORKSPACES_BACKLOG.md) and left the remaining choices to the
-implementer. **The owner has not yet reviewed this text.** Built (WS-E01 to
-WS-E04), not released, off by default; WS-E05 and WS-E06 wait for a customer. Amends ADR 0006 and ADR 0014 (see "Amendments").
+implementer. **The owner has not yet reviewed this text.** Released in v1.5.0
+(WS-E01 to WS-E04), off by default; WS-E05 and WS-E06 wait for a customer. Amends ADR 0006 and ADR 0014 (see "Amendments").
 
 ## Context
 
