@@ -75,6 +75,32 @@ describe("chatReducer", () => {
     expect(state.threadId).toBe("t1");
   });
 
+  it("does not count a tool call that waits for a decision as a step that ran", () => {
+    const run = fold([
+      started,
+      { type: "tool_call", data: { name: "search_knowledge" } },
+      { type: "tool_call", data: { name: "remember" } },
+      {
+        type: "approval_required",
+        data: {
+          request_id: "r",
+          thread_id: "t1",
+          approval: {
+            approval_id: "a1",
+            actions: [{ name: "remember", args: { text: "tea" } }],
+            allowed_decisions: ["approve", "reject"],
+          },
+        },
+      },
+    ]);
+    const state = chatReducer(sent(), { type: "progress", assistantId: "a", run });
+
+    expect(state.messages[1]).toMatchObject({
+      status: "needs_approval",
+      toolCalls: ["search_knowledge"],
+    });
+  });
+
   it("keeps the partial answer when the run fails", () => {
     const run = fold([
       started,
@@ -157,6 +183,7 @@ describe("attach_approval", () => {
   it("gives a waiting message its card, once", () => {
     const once = attach(opened("pending"));
     expect(once.messages[0]?.approval?.state).toBe("pending");
+    expect(once.messages[0]?.skipped).toEqual([]);
     const other = { ...payload, approval: { ...payload.approval, approval_id: "a2" } };
     const twice = chatReducer(once, { type: "attach_approval", messageId: "m1", payload: other });
     expect(twice.messages[0]?.approval?.payload.approval.approval_id).toBe("a1");

@@ -136,6 +136,16 @@ function setApproval(
   );
 }
 
+/** The announced tool calls less the ones that wait for a decision: those have not run. */
+function withoutWaiting(run: RunState): string[] {
+  const calls = [...run.toolCalls];
+  for (const { name } of run.approval?.approval.actions ?? []) {
+    const at = calls.lastIndexOf(name);
+    if (at !== -1) calls.splice(at, 1);
+  }
+  return calls;
+}
+
 function statusOf(run: RunState): MessageStatus {
   switch (run.status) {
     case "completed":
@@ -173,7 +183,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         messages: update(state.messages, action.assistantId, (message) => ({
           ...message,
           text: displayText(run),
-          toolCalls: run.toolCalls,
+          toolCalls: withoutWaiting(run),
           runId: run.ids?.runId ?? message.runId,
           citations: run.final?.citations ?? [],
           grounded: run.final?.grounded ?? null,
@@ -253,12 +263,17 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         earlierHidden: action.earlierHidden,
       };
     case "attach_approval":
-      // Only a message still waiting on a decision takes a card, and only once.
+      // Only a message still waiting on a decision takes a card, and only once. The card then
+      // says what waits, so the "waiting" lines go: they would still say so after the decision.
       return {
         ...state,
         messages: update(state.messages, action.messageId, (message) =>
           message.approval === null && message.skipped.some((tool) => tool.why === "pending")
-            ? { ...message, approval: { payload: action.payload, state: "pending", failure: null } }
+            ? {
+                ...message,
+                skipped: message.skipped.filter((tool) => tool.why !== "pending"),
+                approval: { payload: action.payload, state: "pending", failure: null },
+              }
             : message,
         ),
       };
