@@ -223,29 +223,45 @@ describe("switching workspace", () => {
     const { state, renew, user } = setup();
     await user.selectOptions(await switcher(), ACME);
     await user.type(await screen.findByRole("textbox", { name: "Message" }), "half a thought");
-    state.list = jsonResponse(200, {
-      workspaces: [{ workspace_id: ACME, name: "Acme", role: "admin" }],
-    });
+    const asAdmin = () =>
+      jsonResponse(200, { workspaces: [{ workspace_id: ACME, name: "Acme", role: "admin" }] });
+    state.list = asAdmin();
     renew();
+    await screen.findByText("Your role in Acme is now Admin.");
+    state.list = asAdmin(); // read again as the Company page opens
     await user.click(await screen.findByRole("button", { name: "Company" }));
     expect(await screen.findByRole("tab", { name: "People" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Chat" }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("half a thought");
   });
 
+  it("takes up a new role, and says so, when the person opens the Company page", async () => {
+    const { state, user } = setup();
+    await user.selectOptions(await switcher(), ACME);
+    await screen.findByText("budget");
+    state.list = jsonResponse(200, {
+      workspaces: [{ workspace_id: ACME, name: "Acme", role: "admin" }],
+    });
+    await user.click(screen.getByRole("button", { name: "Company" }));
+    expect(await screen.findByRole("tab", { name: "People" })).toBeInTheDocument();
+    expect(screen.getByText("Your role in Acme is now Admin.")).toBeInTheDocument();
+  });
+
   it("takes up a lower role, and says so, as soon as the server refuses the old one", async () => {
     const { state, seen, user } = setup([{ workspace_id: ACME, name: "Acme", role: "admin" }]);
     await user.selectOptions(await switcher(), ACME);
-    await screen.findByText("budget");
+    await user.click(await screen.findByRole("button", { name: "Company" }));
+    await screen.findByRole("tab", { name: "Invitations" });
     state.demoted = true;
     state.list = jsonResponse(200, {
       workspaces: [{ workspace_id: ACME, name: "Acme", role: "member" }],
     });
-    await user.click(screen.getByRole("button", { name: "Company" }));
+    await user.click(screen.getByRole("tab", { name: "Invitations" }));
     expect(await screen.findByText("Your role in Acme is now Member.")).toBeInTheDocument();
     expect(screen.getByText(/Your role: Member/)).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(seen.filter((call) => call.path === "/v1/me/workspaces")).toHaveLength(2);
+    // At sign-in, on opening the Company page, and after the refusal.
+    expect(seen.filter((call) => call.path === "/v1/me/workspaces")).toHaveLength(3);
   });
 
   it("opens the company again after a reload, and shows nothing of another place first", async () => {

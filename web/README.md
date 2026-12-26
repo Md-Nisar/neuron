@@ -175,7 +175,8 @@ server still lists that company for the person.
 
 - **Every request** of the page goes to the selected company: one `fetch` adds `X-Workspace-Id`, so
   no call can forget it. The server decides whether the person may use that company. When it refuses
-  a request because of the role, the page asks for the role again and says what it is now.
+  a request because of the role, or the person opens **Company**, the page asks for the role again and
+  says if it changed.
 - **Switching** mounts the page anew: the conversation, its sources and every list are
   cleared, and a reply still arriving is stopped. A half-written message stays in memory for the
   workspace it was written in, and is never shown in another.

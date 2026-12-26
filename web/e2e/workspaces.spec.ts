@@ -311,7 +311,8 @@ test("a colleague asks about shared knowledge until sharing stops", async ({ pag
   const row = mia.getByRole("listitem").filter({ hasText: "leave.txt" });
   await expect(row.getByText("Ready")).toBeVisible({ timeout: 60_000 });
 
-  // Private: not even the owner's assistant finds it.
+  // Private: not even the owner's assistant finds it. With no base at all it would not search.
+  await newBase(page, "Own notes");
   await ask(page, "search: paid leave", "Your documents do not say.");
   await mia.getByRole("tab", { name: "Sharing" }).click();
   const everyone = mia.getByRole("combobox", { name: `Everyone in ${company}` });
@@ -323,6 +324,7 @@ test("a colleague asks about shared knowledge until sharing stops", async ({ pag
 
   // In her own workspace the same person finds nothing of it.
   await enter(page, "Personal");
+  await newBase(page, "Own notes");
   await ask(page, "search: paid leave", "Your documents do not say.");
   await enter(page, company);
 
