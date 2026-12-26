@@ -29,8 +29,9 @@ export function MembersScreen({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{displaySafe(workspace.name)}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Your role: {ROLE_TEXT[workspace.role].label}. Nobody in the company, owners included, can
-          read your private chats, memories or unshared knowledge bases.
+          {/* Owners and admins see their role in the list of people. */}
+          {workspace.role === "member" && `Your role: ${ROLE_TEXT.member.label}. `}
+          Nobody else here can read your chats, memories or unshared knowledge bases.
         </p>
       </div>
       {workspace.role === "member" ? (

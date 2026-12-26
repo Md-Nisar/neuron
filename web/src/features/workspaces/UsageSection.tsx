@@ -1,7 +1,5 @@
-import { Gauge } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DataDeps } from "@/features/data/api";
 import { formatSize } from "@/features/knowledge/format";
@@ -49,63 +47,54 @@ export function UsageSection({ deps }: Readonly<{ deps: DataDeps }>) {
         ];
 
   return (
-    <Card asSection aria-labelledby="usage-heading" className="gap-4">
-      <CardHeader>
-        <h2
-          id="usage-heading"
-          ref={heading}
-          tabIndex={-1}
-          className="flex items-center gap-2 font-semibold outline-none"
-        >
-          <Gauge aria-hidden="true" className="size-4 text-muted-foreground" />
-          Usage
-        </h2>
-        <CardDescription>
-          Totals for the whole company when this tab was opened, not broken down by person.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {error !== null && (
-          <LoadError
-            text={error}
-            onRetry={() => {
-              heading.current?.focus(); // the button is about to go
-              setError(null);
-              setTries((n) => n + 1);
-            }}
-          />
-        )}
-        {usage === null && error === null && (
-          <div>
-            <p className="sr-only">Loading…</p>
-            <Skeleton className="h-14 w-full" />
-          </div>
-        )}
-        <ul aria-label="Company totals" className="space-y-3 empty:hidden">
-          {rows.map(
-            ([label, item, text]) =>
-              item !== null && (
-                <li key={label} className="text-sm">
-                  <p className="flex flex-wrap justify-between gap-x-4">
-                    <span>{label}: </span>
-                    <span className="text-muted-foreground tabular-nums">
-                      {text(item.used)} of {text(item.limit)}
-                    </span>
-                  </p>
+    <section aria-labelledby="usage-heading">
+      {/* The open tab says the same to people who see it. */}
+      <h2 id="usage-heading" ref={heading} tabIndex={-1} className="sr-only">
+        Usage
+      </h2>
+      {error !== null && (
+        <LoadError
+          text={error}
+          onRetry={() => {
+            heading.current?.focus(); // the button is about to go
+            setError(null);
+            setTries((n) => n + 1);
+          }}
+        />
+      )}
+      {usage === null && error === null && (
+        <div>
+          <p className="sr-only">Loading…</p>
+          <Skeleton className="h-40 w-full" />
+        </div>
+      )}
+      <ul aria-label="Company totals" className="space-y-5 empty:hidden">
+        {rows.map(
+          ([label, item, text]) =>
+            item !== null && (
+              <li key={label} className="text-sm">
+                <p className="flex flex-wrap justify-between gap-x-4">
+                  <span>
+                    {label}
+                    <span className="sr-only">: </span>
+                  </span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {text(item.used)} of {text(item.limit)}
+                  </span>
+                </p>
+                <div
+                  aria-hidden="true"
+                  className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
+                >
                   <div
-                    aria-hidden="true"
-                    className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
-                  >
-                    <div
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: `${String(Math.min(100, (100 * item.used) / item.limit))}%` }}
-                    />
-                  </div>
-                </li>
-              ),
-          )}
-        </ul>
-      </CardContent>
-    </Card>
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${String(Math.min(100, (100 * item.used) / item.limit))}%` }}
+                  />
+                </div>
+              </li>
+            ),
+        )}
+      </ul>
+    </section>
   );
 }

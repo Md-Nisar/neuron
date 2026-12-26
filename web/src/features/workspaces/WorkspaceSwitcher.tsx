@@ -1,4 +1,3 @@
-import { Building2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { KeySafeSelect } from "@/components/ui/key-safe-select";
@@ -31,7 +30,6 @@ export function WorkspaceSwitcher({
 
   return (
     <label className="flex flex-wrap items-center gap-2 px-4 pb-3">
-      <Building2 aria-hidden="true" className="size-4 shrink-0" />
       <span className="sr-only">Workspace</span>
       <KeySafeSelect
         ref={select}

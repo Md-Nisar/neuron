@@ -63,7 +63,7 @@ async function invite(page: Page, role: "member" | "admin" = "member"): Promise<
 async function joined(browser: Browser, link: string, user: string, name: string): Promise<Page> {
   const page = await personAt(browser, link, user);
   await page.getByLabel(/Your name/).fill(name);
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Join company" }).click();
   await expect(page.getByText(/^Workspace: /)).toBeAttached();
   return page;
 }
@@ -139,7 +139,7 @@ test("an owner invites a colleague, shares a knowledge base and removes them", a
   // The link survives signing in, and works once.
   const mia = await personAt(browser, link, `mia${run}`);
   await mia.getByLabel(/Your name/).fill("Mia");
-  await mia.getByRole("button", { name: "Join" }).click();
+  await mia.getByRole("button", { name: "Join company" }).click();
   await expect(workspaces(mia).locator("option:checked")).toHaveText(company);
   expect(new URL(mia.url()).hash).toBe("");
   await open(mia, "Knowledge");
@@ -147,7 +147,7 @@ test("an owner invites a colleague, shares a knowledge base and removes them", a
 
   const late = await personAt(browser, link, `eve${run}`);
   await late.getByLabel(/Your name/).fill("Eve");
-  await late.getByRole("button", { name: "Join" }).click();
+  await late.getByRole("button", { name: "Join company" }).click();
   await expect(late.getByText(/no longer works/)).toBeVisible();
 
   // Out at once, back in the personal workspace, with nothing of the company left on screen.
@@ -255,7 +255,7 @@ test("roles decide who manages people, and a company keeps an owner", async ({ p
 
   // The only owner stays until there is another.
   await tab(page, "Settings");
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "Leave company" }).click();
   await page.getByRole("button", { name: "Confirm leaving" }).click();
   await expect(page.getByText(/needs at least one owner/)).toBeVisible();
 
@@ -271,7 +271,7 @@ test("roles decide who manages people, and a company keeps an owner", async ({ p
   for (const [i, link] of [cancelled, orphaned].entries()) {
     const late = await personAt(browser, link, `late${String(i)}${run}`);
     await late.getByLabel(/Your name/).fill("Late");
-    await late.getByRole("button", { name: "Join" }).click();
+    await late.getByRole("button", { name: "Join company" }).click();
     await expect(late.getByText(/no longer works/)).toBeVisible();
   }
 
@@ -287,7 +287,7 @@ test("roles decide who manages people, and a company keeps an owner", async ({ p
   await page.getByRole("button", { name: "Confirm making Max an owner" }).click();
   await expect(page.getByLabel("Role of Max")).toHaveValue("owner");
   await tab(page, "Settings");
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "Leave company" }).click();
   await page.getByRole("button", { name: "Confirm leaving" }).click();
   await expect(workspaces(page)).toBeHidden();
 });
@@ -334,7 +334,7 @@ test("a colleague asks about shared knowledge until sharing stops", async ({ pag
   await everyone.selectOption("read");
   await expect(mia.getByText(/owners and admins can also manage/)).toBeVisible();
   await open(mia, "Company");
-  await mia.getByRole("button", { name: "Leave", exact: true }).click();
+  await mia.getByRole("button", { name: "Leave company" }).click();
   await mia.getByRole("button", { name: "Confirm leaving" }).click();
   await expect(workspaces(mia)).toBeHidden();
   await open(page, "Knowledge");

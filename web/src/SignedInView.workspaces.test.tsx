@@ -193,7 +193,7 @@ describe("switching workspace", () => {
     const late = deferred();
     const { user } = setup(undefined, late.promise);
     await user.type(await screen.findByLabelText(/Your name/), "Mia");
-    await user.click(screen.getByRole("button", { name: "Join" }));
+    await user.click(screen.getByRole("button", { name: "Join company" }));
     expect(await screen.findByText("budget")).toBeInTheDocument();
     late.resolve(jsonResponse(200, { workspaces: [] }));
     await user.selectOptions(await switcher(), "");
@@ -214,7 +214,7 @@ describe("switching workspace", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     await user.type(await screen.findByLabelText(/Your name/), "Mia");
-    await user.click(screen.getByRole("button", { name: "Join" }));
+    await user.click(screen.getByRole("button", { name: "Join company" }));
     expect(await screen.findByText("budget")).toBeInTheDocument();
     expect(screen.queryByText(/You no longer have access/)).toBeNull();
   });
@@ -228,7 +228,7 @@ describe("switching workspace", () => {
     });
     renew();
     await user.click(await screen.findByRole("button", { name: "Company" }));
-    expect(await screen.findByText(/Your role: Admin/)).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "People" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Chat" }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("half a thought");
   });
@@ -418,7 +418,10 @@ describe("switching workspace", () => {
     expect(screen.getByText(/Your role: Member/)).toBeInTheDocument();
     expect(await accessibilityViolations(view.container)).toEqual([]);
 
-    await user.click(screen.getByRole("button", { name: "Leave" }));
+    expect(screen.queryByText(/deleted after 30 days/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Leave company" }));
+    // What it means is said before the click that does it.
+    expect(screen.getByText(/deleted after 30 days/)).toHaveRole("status");
     expect(state.left).toBe(0);
     await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
     expect(await screen.findByText("holiday plans")).toBeInTheDocument();
@@ -434,7 +437,7 @@ describe("switching workspace", () => {
     await user.selectOptions(await switcher(), ACME);
     await user.click(await screen.findByRole("button", { name: "Company" }));
     await user.click(screen.getByRole("tab", { name: "Settings" }));
-    await user.click(screen.getByRole("button", { name: "Leave" }));
+    await user.click(screen.getByRole("button", { name: "Leave company" }));
     await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
     expect(await screen.findByText(/A company needs at least one owner/)).toBeInTheDocument();
     expect(await switcher()).toHaveValue(ACME);
@@ -474,7 +477,7 @@ describe("switching workspace", () => {
     await user.selectOptions(await switcher(), ACME);
     await user.click(await screen.findByRole("button", { name: "Company" }));
     await user.click(screen.getByRole("tab", { name: "Settings" }));
-    expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave company" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete this company" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Download company data" })).toBeNull();
   });
@@ -485,7 +488,7 @@ describe("switching workspace", () => {
     const dialog = await screen.findByRole("dialog", { name: "Join a company" });
     expect(await accessibilityViolations(view.baseElement)).toEqual([]);
     expect(state.joins).toEqual([]);
-    await user.click(within(dialog).getByRole("button", { name: "Join" }));
+    await user.click(within(dialog).getByRole("button", { name: "Join company" }));
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Use 1 to 100");
     expect(state.joins).toEqual([]);
     const field = within(dialog).getByLabelText(/Your name/);
@@ -497,7 +500,7 @@ describe("switching workspace", () => {
     await user.clear(field);
 
     await user.type(within(dialog).getByLabelText(/Your name/), " Mia ");
-    await user.click(within(dialog).getByRole("button", { name: "Join" }));
+    await user.click(within(dialog).getByRole("button", { name: "Join company" }));
     expect(await screen.findByText("budget")).toBeInTheDocument();
     expect(state.joins).toEqual([{ token: "abc-DEF_123", display_name: "Mia" }]);
     expect(await switcher()).toHaveValue(ACME);
@@ -515,7 +518,7 @@ describe("switching workspace", () => {
     const { state, user } = setup([]);
     state.join = jsonResponse(status, { detail });
     await user.type(await screen.findByLabelText(/Your name/), "Mia");
-    await user.click(screen.getByRole("button", { name: "Join" }));
+    await user.click(screen.getByRole("button", { name: "Join company" }));
     expect(await screen.findByText(text)).toBeInTheDocument();
     const refusedName = String(status === 422);
     expect(screen.getByLabelText(/Your name/)).toHaveAttribute("aria-invalid", refusedName);
@@ -548,7 +551,7 @@ describe("switching workspace", () => {
     const answer = deferred();
     state.join = answer.promise;
     await user.type(await screen.findByLabelText(/Your name/), "Mia");
-    await user.click(screen.getByRole("button", { name: "Join" }));
+    await user.click(screen.getByRole("button", { name: "Join company" }));
     act(() => {
       window.location.hash = "#join=second";
       window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -569,7 +572,7 @@ describe("switching workspace", () => {
     await user.click(await screen.findByRole("button", { name: "Company" }));
     const answer = deferred();
     state.leave = answer.promise;
-    await user.click(screen.getByRole("button", { name: "Leave" }));
+    await user.click(screen.getByRole("button", { name: "Leave company" }));
     await user.click(screen.getByRole("button", { name: "Confirm leaving" }));
     await user.selectOptions(await switcher(), other);
     answer.resolve(new Response(null, { status: 204 }));

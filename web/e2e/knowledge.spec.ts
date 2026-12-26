@@ -324,7 +324,7 @@ test(
     await page.getByRole("tab", { name: "Sharing" }).click();
 
     const sharing = page.getByRole("region", { name: "Sharing Team handbook" });
-    await expect(sharing.getByText("Not shared with any role. Only you can use it.")).toBeVisible();
+    await expect(sharing.getByText("Only you can use it.")).toBeVisible();
     await sharing.getByLabel("Role", { exact: true }).fill(role);
     await sharing.getByRole("button", { name: "Share" }).click();
     const access = sharing.getByRole("combobox", { name: `Access for ${role}` });
@@ -359,7 +359,7 @@ test(
     await expect(member.getByRole("region", { name: "Sharing Team handbook" })).toBeVisible();
 
     await sharing.getByRole("button", { name: `Stop sharing with ${role}` }).click();
-    await expect(sharing.getByText("Not shared with any role. Only you can use it.")).toBeVisible();
+    await expect(sharing.getByText("Only you can use it.")).toBeVisible();
     await member.getByRole("button", { name: "Chat" }).click();
     await member.getByRole("button", { name: "Knowledge", exact: true }).click();
     await expect(member.getByText("No knowledge bases yet")).toBeVisible();

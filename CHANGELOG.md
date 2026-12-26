@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The company pages, the invitation dialog and the sharing panel show less text and fewer boxes. What leaving a company means is shown when a person chooses to leave, before they confirm.
+
 ## 1.5.0
 
 "Company workspaces" (ADR 0023). One Neuron can now serve companies beside single users. A company has members with the roles owner, admin and member, invitation links, knowledge bases shared with everyone in it, its own limits and usage page, an export, and deletion after 30 days. Chats and unshared bases stay private to each person. It is off by default (`APP_WORKSPACES_ENABLED`), and with it off Neuron serves single users as before. The workspace and knowledge code went through a security audit, and its findings are fixed (`docs/security/cloudflare-audit/RESULTS.md`). The release also holds everything merged since 1.4.0: faster search, sources and charts for answers from tables, and pasted text treated as untrusted. The Data Gateway is included but stays experimental and off by default. The `/v1` API and stream protocol version 1 stay compatible except for the upgrade notes below. Like 1.0.0 to 1.4.0, this release was verified locally, without a production environment. Verification: `docs/releases/v1.5.0-release-verification.md`.

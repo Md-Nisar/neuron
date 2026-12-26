@@ -33,13 +33,14 @@ export function LeaveSection({ deps, onLeft }: Readonly<{ deps: DataDeps; onLeft
           Leave this company
         </h2>
         <CardDescription>
-          You lose access at once. Knowledge bases you shared here pass to an owner, and documents
-          you added to a colleague&apos;s stay with the company. Your private chats, memories and
-          unshared knowledge bases here are deleted after 30 days, unless you come back. Your
-          personal workspace stays as it is.
+          You lose access at once. Your personal workspace stays as it is.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        <p role="status" className="text-sm empty:hidden">
+          {confirming &&
+            "Knowledge bases you shared here pass to an owner, and documents you added to a colleague's stay with the company. Your private chats, memories and unshared knowledge bases here are deleted after 30 days, unless you come back."}
+        </p>
         {error !== null && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -56,7 +57,7 @@ export function LeaveSection({ deps, onLeft }: Readonly<{ deps: DataDeps; onLeft
               else setConfirming(true);
             }}
           >
-            {confirming ? "Confirm leaving" : "Leave"}
+            {confirming ? "Confirm leaving" : "Leave company"}
           </Button>
           {confirming && (
             <Button

@@ -25,7 +25,7 @@ const shown = () => screen.queryAllByRole("listitem").map((item) => item.textCon
 describe("a company's usage", () => {
   it("shows each total beside its limit", async () => {
     const { fetch, view } = setup(jsonResponse(200, USAGE));
-    expect(await screen.findByText("Tokens in the last 60 minutes:")).toBeInTheDocument();
+    expect(await screen.findByText("Tokens in the last 60 minutes")).toBeInTheDocument();
     expect(shown()).toEqual([
       `Tokens in the last 60 minutes: ${(1500).toLocaleString()} of ${(1000000).toLocaleString()}`,
       "Answers being written now: 2 of 20",
@@ -38,7 +38,7 @@ describe("a company's usage", () => {
 
   it("leaves documents out while knowledge is off", async () => {
     setup(jsonResponse(200, { ...USAGE, documents: null, bytes: null }));
-    expect(await screen.findByText("Tokens in the last 60 minutes:")).toBeInTheDocument();
+    expect(await screen.findByText("Tokens in the last 60 minutes")).toBeInTheDocument();
     expect(shown()).toHaveLength(2);
   });
 
