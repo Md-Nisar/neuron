@@ -15,6 +15,15 @@
 #   APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b
 #   APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia   # documents are sent to NVIDIA's API
 #
+# To embed documents on this machine instead, with Qwen3-Embedding 0.6B on the CPU:
+#   COMPOSE_PROFILES=embeddings               # or embeddings,pdf
+#   APP_KNOWLEDGE_EMBEDDING_PROVIDER=openai_compatible
+#   APP_KNOWLEDGE_EMBEDDING_MODEL=qwen3-embedding:0.6b
+#   APP_KNOWLEDGE_EMBEDDING_BASE_URL=http://ollama:11434/v1
+#   APP_KNOWLEDGE_EMBEDDING_LOCALITY=self_hosted
+#   APP_KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS=120
+# and fetch the model once: `docker compose exec ollama ollama pull qwen3-embedding:0.6b`.
+#
 # Text and Markdown files are parsed by the worker itself. PDF and Office files need
 # docling-serve, a 7.6 GB image. To add it, put these two lines in `.env`:
 #   COMPOSE_PROFILES=pdf
@@ -25,6 +34,15 @@
 x-neuron-image: &neuron-image
   image: neuron:local
   build: .
+
+# The same for the API (questions) and the worker (documents): their vectors must match.
+x-embedding-env: &embedding-env
+  APP_KNOWLEDGE_EMBEDDING_PROVIDER: ${APP_KNOWLEDGE_EMBEDDING_PROVIDER:-fake}
+  APP_KNOWLEDGE_EMBEDDING_MODEL: ${APP_KNOWLEDGE_EMBEDDING_MODEL:-nvidia/nemotron-3.5-embed-1b}
+  APP_KNOWLEDGE_EMBEDDING_DIMENSIONS: ${APP_KNOWLEDGE_EMBEDDING_DIMENSIONS:-1024}
+  APP_KNOWLEDGE_EMBEDDING_BASE_URL: ${APP_KNOWLEDGE_EMBEDDING_BASE_URL:-}
+  APP_KNOWLEDGE_EMBEDDING_LOCALITY: ${APP_KNOWLEDGE_EMBEDDING_LOCALITY:-hosted}
+  APP_KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS: ${APP_KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS:-30}
 
 x-api-env: &api-env
   APP_ENV: development
@@ -49,7 +67,10 @@ x-api-env: &api-env
   APP_WORKSPACE_MAX_DOCUMENTS: ${APP_WORKSPACE_MAX_DOCUMENTS:-10000}
   APP_KNOWLEDGE_ENABLED: "true"
   APP_KNOWLEDGE_BLOB_ROOT: /var/lib/neuron/knowledge-blobs
-  APP_KNOWLEDGE_EMBEDDING_PROVIDER: ${APP_KNOWLEDGE_EMBEDDING_PROVIDER:-fake}
+  <<: *embedding-env
+  # A question over documents can cost 15,000 tokens or more: the service's default of 100,000 an
+  # hour locks a person testing with a real model out after a few questions.
+  APP_USER_TOKEN_BUDGET: ${APP_USER_TOKEN_BUDGET:-1000000}
   APP_DEFAULT_MODEL: ${APP_DEFAULT_MODEL:-openai:gpt-5.4-mini}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
@@ -161,7 +182,7 @@ services:
       # Empty unless `.env` sets it with the `pdf` profile (see the top of this file): with no
       # parser, PDF and Office files fail at once instead of retrying as an outage.
       APP_KNOWLEDGE_PARSER_URL: ${APP_KNOWLEDGE_PARSER_URL:-}
-      APP_KNOWLEDGE_EMBEDDING_PROVIDER: ${APP_KNOWLEDGE_EMBEDDING_PROVIDER:-fake}
+      <<: *embedding-env
       NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
     volumes:
       - knowledge-blobs:/var/lib/neuron/knowledge-blobs
@@ -199,6 +220,18 @@ services:
       start_period: 300s
       retries: 3
 
+  # Embeddings on this machine, opt in with `--profile embeddings`: an OpenAI-compatible server on
+  # the compose network only. It holds no credential and publishes no port.
+  ollama:
+    # ollama/ollama:0.40.26 (8.7 GB)
+    image: ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+    restart: unless-stopped
+    profiles: ["embeddings"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ollama-models:/root/.ollama
+
   web:
     image: neuron-web:local
     build: ./web
@@ -216,3 +249,4 @@ networks:
 volumes:
   postgres-data:
   knowledge-blobs:
+  ollama-models:

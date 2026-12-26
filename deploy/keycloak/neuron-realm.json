@@ -140,6 +140,7 @@
   ],
   "users": [
     {
+      "id": "a11ce000-0000-4000-8000-000000000001",
       "username": "alice",
       "enabled": true,
       "emailVerified": true,
@@ -158,6 +159,7 @@
       ]
     },
     {
+      "id": "b0b00000-0000-4000-8000-000000000002",
       "username": "bob",
       "enabled": true,
       "emailVerified": true,

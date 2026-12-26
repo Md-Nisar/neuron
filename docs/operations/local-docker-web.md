@@ -31,6 +31,7 @@ key (`SECURITY.md`).
 | `worker` | none | Parses and embeds uploads; holds only its own database role |
 | `postgres` | compose network only | pgvector, with the roles of `OPERATIONS.md`, "Database roles" |
 | `setup` | none | Migrations and grants; runs once and exits |
+| `ollama` | none | Only with the `embeddings` profile: a local embedding model, on the compose network only |
 | `docling` | none | Only with the `pdf` profile: on an internal network with no route out, read-only |
 
 The credentials are throwaway development values from `docker-compose.yml`,
@@ -44,7 +45,31 @@ Compose reads `.env` next to `docker-compose.yml`. Every setting is optional.
 |---|---|
 | `NVIDIA_API_KEY` (or `OPENAI_API_KEY`) and `APP_DEFAULT_MODEL` | A real model instead of the fake development model, for example `APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b` |
 | `APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia` | Real embeddings (needs `NVIDIA_API_KEY`); document text is sent to NVIDIA's API. Changing the provider needs `down -v`, because vectors from different providers do not mix. |
+| `COMPOSE_PROFILES=embeddings` and the settings in "Embeddings on this machine" below | Real embeddings without a hosted provider, for example when NVIDIA's free tier does not answer |
+| `APP_USER_TOKEN_BUDGET` | Tokens one user may spend per hour (1,000,000 here; the service's own default is 100,000, about seven questions over documents) |
 | `COMPOSE_PROFILES=pdf` and `APP_KNOWLEDGE_PARSER_URL=http://docling:5001` | PDF and Office parsing through docling-serve. The image is 7.6 GB and takes about 2.5 minutes to start. Without it, those files fail at once with "Document processing is not set up on this service". |
+
+### Embeddings on this machine
+
+Qwen3-Embedding 0.6B runs on the CPU through Ollama (the image is 8.7 GB, the model 0.6 GB). Put
+this in `.env`:
+
+```bash
+COMPOSE_PROFILES=embeddings               # or embeddings,pdf
+APP_KNOWLEDGE_EMBEDDING_PROVIDER=openai_compatible
+APP_KNOWLEDGE_EMBEDDING_MODEL=qwen3-embedding:0.6b
+APP_KNOWLEDGE_EMBEDDING_BASE_URL=http://ollama:11434/v1
+APP_KNOWLEDGE_EMBEDDING_LOCALITY=self_hosted
+APP_KNOWLEDGE_EMBEDDING_TIMEOUT_SECONDS=120
+```
+
+Start the stack, then fetch the model once (it is kept in a volume):
+
+```bash
+docker compose exec ollama ollama pull qwen3-embedding:0.6b
+```
+
+As with any change of embedding model, a stack that already has documents needs `down -v` first.
 
 ## 4. Working on the web app
 
