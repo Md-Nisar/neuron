@@ -133,3 +133,17 @@ Sharing knowledge bases introduces potential privilege escalation and access-con
    - SQL queries evaluate `AllowedKbs` inside the statement transaction directly against `knowledge.grants` and, for a base shared with its whole company, the caller's own membership (ADR 0023). Revoking access takes effect instantly on the next incoming request without caching lag.
 5. **Re-Indexing Processing Locality Guard:**
    - When migrating embedding models via `reindex start`, the system inspects all live knowledge bases. If any base requires `processing = 'self_hosted'` or if the deployment policy is `self_hosted_only`, initiating a re-index with a hosted model is strictly refused.
+
+---
+
+### 3.6 Company Workspace Isolation (ADR 0023)
+
+One deployment can serve many companies. These controls keep them apart:
+
+1. **The server decides the workspace.** `X-Workspace-Id` only selects one. Membership is read from the database on every request and never cached, and an unknown or foreign company gets the same `404`.
+2. **A different key in every company.** A member's private data is stored under a key made for that person in that company. A chat opened in one workspace therefore does not exist in another, or for colleagues and admins.
+3. **Two layers on knowledge bases.** Every query filters on the workspace, and Row-Level Security on `knowledge.bases` repeats it. If a query forgets the filter, the database still hides other companies' bases.
+4. **Roles never cross companies.** A `finance` role in one company opens nothing in another company that uses the same name.
+5. **Unreviewed paths are closed.** MCP tools, the Data Gateway and Agent Server refuse company workspaces.
+
+This is separation inside one database: an operator with database access can read everything. Each attack and the test that covers it is in the [workspace threat model](../../security/threat-model-workspaces.md).

@@ -3,7 +3,7 @@
 > **Document ID:** DOC-SPEC-001  
 > **Diátaxis Mode:** Reference / Specification  
 > **Standard Alignment:** Structured in alignment with ISO/IEC/IEEE 26514:2022 §7.1 (System & Functional Specifications) and Diátaxis (Specification)  
-> **Product Version:** 1.2.0  
+> **Product Version:** 1.5.0  
 > **Status:** Production-Ready  
 > **Code Traceability:** `src/neuron_agent/schemas/`, `src/neuron_agent/services/agent_service.py`, `src/neuron_agent/knowledge/`
 
@@ -43,6 +43,10 @@ The following table summarizes all enforced functional boundaries, operational q
 | **User Page Cap** | Max parsed pages per user | `APP_KNOWLEDGE_MAX_PAGES_PER_USER` | 20,000 pages | Upload rejected with HTTP `413 page_quota_exceeded`. |
 | **Company Storage** | Max stored file bytes per company | `APP_WORKSPACE_MAX_BYTES` | 10,000,000,000 bytes (10 GB) | Upload rejected with HTTP `413 workspace_byte_quota_exceeded`. |
 | **Company Doc Cap** | Max documents per company | `APP_WORKSPACE_MAX_DOCUMENTS` | 10,000 documents | Upload rejected with HTTP `413 workspace_document_quota_exceeded`. |
+| **Company Token Budget** | Rolling token allowance per company | `APP_WORKSPACE_TOKEN_BUDGET` | 1,000,000 tokens | Exceeded budget returns HTTP `429 workspace_quota_exceeded` with `Retry-After`. |
+| **Company Runs** | Max parallel runs per company | `APP_WORKSPACE_MAX_CONCURRENT_RUNS` | 20 runs | Exceeded limits return HTTP `429 workspace_too_many_concurrent_runs`. |
+| **Invitation Links** | Max links per company | Fixed in code | 100 open, 500 made in 24 hours | Rejection with HTTP `409 workspace_too_many_invitations`. |
+| **Invitation Lifetime** | How long an unused link works | Fixed in code | 24 hours, one use | Afterwards HTTP `404 workspace_invitation_not_found`. |
 | **Active Ingestion**| Max in-flight ingesting documents | `APP_KNOWLEDGE_MAX_INGESTING_PER_USER`| 5 documents | Upload rejected with HTTP `429 ingestion_concurrency_exceeded`. |
 | **Rerank Candidates**| Candidate pool sent to reranker | `src/neuron_agent/knowledge/retrieval.py` | 40 candidates | Fused top 40 candidates evaluated by cross-encoder. |
 | **Rerank Timeout** | Per-request reranker deadline | `APP_KNOWLEDGE_RERANKER_TIMEOUT_SECONDS` | 6.0 seconds (0.5–30.0s) | On timeout, falls back to RRF order; `reranked: false`. |
@@ -100,3 +104,18 @@ The following table summarizes all enforced functional boundaries, operational q
 - The operator command `python -m neuron_agent.persistence.cli feedback-report` aggregates all thumbs-down answer ratings from `neuron_feedback`.
 - For each negative rating, the command locates the corresponding conversation run, resolves its validated answer citations, and reports the affected chunk UUIDs and document UUIDs.
 - Privacy Preservation: The report outputs identifiers, ratings, and timestamps only; it never extracts user queries, chunk texts, or conversational prompt contents.
+
+### 2.9 Company Workspaces (ADR 0023)
+Off by default (`APP_WORKSPACES_ENABLED`). Guide: [Work Together in a Company Workspace](../how-to/company-workspaces.md).
+
+- **Selection:** `X-Workspace-Id` names the company a request works in; without it, the request works in the caller's personal workspace. Membership is read from the database on every request. An unknown, foreign, suspended or closing company returns the same `404 workspace_not_found`.
+- **Two Checks:** An action needs both the token scope and a company role that allows it. Neither replaces the other.
+- **Roles:** `owner`, `admin`, `member`. Nobody can give a role above their own or remove someone above them. The last owner cannot leave, be removed or be demoted.
+- **Privacy:** No role can read another member's chats, memories or unshared knowledge bases.
+- **Invitations:** A link grants `admin` or `member`, never `owner`. It stops working when it is used or revoked, after 24 hours, or when its sender leaves, is removed or gets a lower role. It never changes an existing member's role.
+- **Sharing:** A base is shared with nobody, with token roles, or with everyone in its company. A role grant counts only for members of the base's own company. Once the first company exists, role grants on personal bases give nobody access.
+- **Leaving or Removal:** Access ends at the next request, and at the next tool call of a run in progress. Shared bases pass to an owner, and uploads to colleagues' bases stay. Private data is deleted after 30 days.
+- **Export and Erase:** `/v1/me/*` covers only the workspace of the request. An owner's `GET /v1/workspace/export` lists members and shared bases, never private data.
+- **Deletion:** An owner types the company's name. The company closes at once and its data is deleted after 30 days; until then an operator can undo it.
+- **Limits:** The company's limits apply beside each member's own, and the stricter one refuses.
+- **Unsupported:** MCP tools, the Data Gateway and Agent Server are refused in a company.

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The company pages, the invitation dialog and the sharing panel show less text and fewer boxes. What leaving a company means is shown when a person chooses to leave, before they confirm.
+- Documentation: a guide to company workspaces for owners, admins, members and operators (`docs/product_documentation/how-to/company-workspaces.md`), and the product documentation is brought up to 1.5.0.
 
 ## 1.5.0
 

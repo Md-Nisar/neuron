@@ -184,7 +184,7 @@ Managed by LangGraph's `AsyncPostgresSaver.setup()`:
 
 ## 3. Knowledge Schema Tables (`knowledge.*`)
 
-Created by migrations 17–29 when `APP_KNOWLEDGE_ENABLED=true`.
+Created by migrations 17–37, 41, 42 and 46–48 when `APP_KNOWLEDGE_ENABLED=true`.
 
 ### 3.1 `knowledge.index_profiles`
 Active, building, and retired embedding model configuration profiles (RAG-09.04).

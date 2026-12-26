@@ -17,6 +17,9 @@ Neuron supports external tools using the open **Model Context Protocol (MCP)** o
 3. **Human-in-the-Loop Approval:** Any tool marked as `mutating` pauses the agent run at the graph checkpoint. It cannot execute until an authorized human user explicitly approves the call.
 4. **Taint Tracking:** If an agent run ingests untrusted data (from knowledge bases or MCP results), subsequent outbound tool calls are automatically gated for human approval.
 
+> [!NOTE]
+> MCP tools work in personal workspaces only. A company workspace (ADR 0023) refuses them.
+
 ---
 
 ## 2. Step-by-Step MCP Integration

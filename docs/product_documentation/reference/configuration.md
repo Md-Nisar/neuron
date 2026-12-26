@@ -114,6 +114,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | Environment Variable | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `APP_KNOWLEDGE_ENABLED` | boolean | `false` | Enables knowledge bases, document ingestion, and RAG tools. |
+| `APP_KNOWLEDGE_SHARING_ROLES` | JSON list of strings | `[]` | Token roles that knowledge bases may be shared with. A role not listed gives no access. Empty turns sharing by role off; sharing with a whole company (ADR 0023) does not need it. |
 | `APP_KNOWLEDGE_EMBEDDING_PROVIDER` | `nvidia` \| `openai_compatible` \| `fake` | `nvidia` | Embedding model provider. |
 | `APP_KNOWLEDGE_EMBEDDING_MODEL` | string | `nvidia/nemotron-3.5-embed-1b` | Model identifier for generating embeddings. |
 | `APP_KNOWLEDGE_EMBEDDING_DIMENSIONS` | integer (1–4000) | `1024` | Vector dimension size indexed in pgvector `halfvec`. |

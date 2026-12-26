@@ -3,7 +3,7 @@
 > **Document ID:** DOC-SPEC-002  
 > **Diátaxis Mode:** Reference / Specification  
 > **Standard Alignment:** Structured in alignment with ISO/IEC/IEEE 26514:2022 §7.1 (System Specifications & Lifecycle) and Diátaxis (Specification)  
-> **Current Version:** 1.2.0  
+> **Current Version:** 1.5.0  
 > **Code Traceability:** `CHANGELOG.md`, `pyproject.toml`, `src/neuron_agent/persistence/migrations.py`
 
 ---
@@ -23,14 +23,17 @@ To achieve zero-downtime rolling deployments, all database changes adhere to the
 ## 2. Release History Summary
 
 ```
-v0.1.0 ──► v0.3.0 ──► v0.4.0 ──► v0.5.0 ──► v0.7.0 ──► v0.8.0 ──► v1.0.0 ──► v1.1.0 ──► v1.2.0
-Single      State &    JWT Auth   OpenTelemetry MCP Tools  React UI   Prod Gate  Knowledge  Retrieval &
-Agent Node  Streaming  & Scopes   & SemConv    & Approvals App SPA    Release    Engine     Role Sharing
+v0.1.0 ──► v0.3.0 ──► v0.4.0 ──► v0.5.0 ──► v0.7.0 ──► v0.8.0 ──► v1.0.0 ──► v1.1.0 ──► v1.2.0 ──► v1.3.0 ──► v1.4.0 ──► v1.5.0
+Single      State &    JWT Auth   OpenTelemetry MCP Tools  React UI   Prod Gate  Knowledge  Retrieval &  Web Pages  Tables    Company
+Agent Node  Streaming  & Scopes   & SemConv    & Approvals App SPA    Release    Engine     Role Sharing                      Workspaces
 ```
 
 | Release | Date | Architectural Significance & Major Features |
 | :--- | :--- | :--- |
-| **v1.2.0** *(Current)* | Nov 2026 | **Retrieval Quality and Sharing (RAG-E09):** Cross-encoder candidate reranking (`nvidia/llama-nemotron-rerank-vl-1b-v2`) with automatic RRF fallback; role-based knowledge base sharing (`read`, `write`, `admin` access levels via token roles `APP_AUTH_ROLES_CLAIM`, `knowledge:admin` scope); operator zero-downtime re-indexing (`neuron-reindex start\|status\|cancel`) with multi-profile background dual-embedding and atomic swap; multilingual full-text search across 29 PostgreSQL dictionary configs; nightly retrieval regression gate (`knowledge-retrieval` in `nightly-eval.yml`); knowledge load scenarios & baseline report; operator feedback report (`feedback-report`) linking negative answer ratings to cited chunks; migrations 28 & 29. |
+| **v1.5.0** *(Current)* | Dec 2026 | **Company Workspaces (ADR 0023):** Companies beside single users, off by default: members with the roles owner, admin and member, single-use invitation links, knowledge bases shared with a whole company, company limits and usage, export, and deletion after 30 days. Fixes from the first Cloudflare security audit. |
+| **v1.4.0** | Nov 2026 | **Questions About Tables (RAG-11.01):** CSV uploads, stored tables, `find_tables` and `query_table`, the `nvidia/nemotron-3.5-rerank-8b` reranker. |
+| **v1.3.0** | Nov 2026 | **Web Pages (RAG-E10):** Public web pages as knowledge sources, self-hosted OpenAI-compatible chat models. |
+| **v1.2.0** | Nov 2026 | **Retrieval Quality and Sharing (RAG-E09):** Cross-encoder candidate reranking (`nvidia/llama-nemotron-rerank-vl-1b-v2`) with automatic RRF fallback; role-based knowledge base sharing (`read`, `write`, `admin` access levels via token roles `APP_AUTH_ROLES_CLAIM`, `knowledge:admin` scope); operator zero-downtime re-indexing (`neuron-reindex start\|status\|cancel`) with multi-profile background dual-embedding and atomic swap; multilingual full-text search across 29 PostgreSQL dictionary configs; nightly retrieval regression gate (`knowledge-retrieval` in `nightly-eval.yml`); knowledge load scenarios & baseline report; operator feedback report (`feedback-report`) linking negative answer ratings to cited chunks; migrations 28 & 29. |
 | **v1.1.0** | Nov 2026 | **Knowledge Engine (RAG):** Document ingestion (PDF, DOCX, XLSX, PPTX, TXT, MD), `docling-serve` unroutable parser container, pgvector hybrid search, Procrastinate task queue, RLS on chunks/embeddings, cryptographic citation verification. |
 | **v1.0.0** | Nov 2026 | **Production Candidate General Availability:** Hardened multi-instance coordination, automated recovery drills, comprehensive end-to-end integration gates. |
 | **v0.9.0** | Oct 2026 | **Reference Stack & Load Testing:** Reference multi-replica Docker Compose stack, Locust load-testing harness, benchmark gates. |
@@ -62,7 +65,7 @@ Agent Node  Streaming  & Scopes   & SemConv    & Approvals App SPA    Release   
 In strict compliance with ISO/IEC/IEEE 26514:2022 §7.1.4 (Identification of Constraints and Limitations), the following architectural boundaries and non-verified features are formally documented:
 
 1. **No Hosted Production Deployment Environment:**  
-   As with releases 1.0.0 and 1.1.0, Neuron Agent is validated against automated test suites and a multi-container local reference stack (`docker-compose.reference.yml`). No hosted staging environment, public cloud deployment, or long-running production cluster currently exists. Releases are validated locally (`docs/releases/v1.2.0-release-verification.md`).
+   As with every release since 1.0.0, Neuron Agent is validated against automated test suites and a multi-container local reference stack (`docker-compose.reference.yml`). No hosted staging environment, public cloud deployment, or long-running production cluster currently exists. Releases are validated locally (`docs/releases/v1.5.0-release-verification.md`).
 2. **Multilingual FTS Stemming Variations:**  
    PostgreSQL built-in full-text search configurations vary in recall depending on language morphology. Evaluation on the multilingual test corpus (`tests/fixtures/knowledge/multilingual/cases.json`) demonstrated text-channel recall@5 of 1.00 for English, Spanish, and French, but 0.33 for German compound nouns with the built-in `german` configuration. Advanced BM25 ranking via `pg_textsearch` is deferred until PostgreSQL 17+ becomes the mandatory minimum version.
 3. **Anthropic Live Key Verification:**  
@@ -79,4 +82,5 @@ In strict compliance with ISO/IEC/IEEE 26514:2022 §7.1.4 (Identification of Con
    The browser test suite (`web/e2e/knowledge.spec.ts`) contains an erase-flow second-user sign-in test that can exhibit a race condition under constrained CI runner load.
 8. **Windows Typechecking with POSIX System Calls:**  
    The load-testing harness (`loadtest/knowledge.py`) inspects POSIX system limits via `os.sysconf` wrapped in a defensive exception handler. On Windows developer workstations, running `mypy loadtest` reports an `attr-defined` error because `os.sysconf` is unavailable on Windows. Running type checks against the core application code (`uv run mypy src`) passes with zero issues on Windows, and `loadtest/knowledge.py` executes without error on Windows via its exception fallback.
-
+9. **Company Workspace Limits:**  
+   MCP tools, the Data Gateway and Agent Server do not work in a company. There is no company login (SSO, SCIM) or billing, and only an operator can create a company. Companies are separated inside one database; a customer who needs their own database or encryption key needs a separate deployment.

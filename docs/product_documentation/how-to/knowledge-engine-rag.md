@@ -10,7 +10,7 @@
 
 ## 1. Overview and RAG Architecture
 
-The Neuron Knowledge Engine (v1.2.0) provides an enterprise retrieval-augmented generation (RAG) subsystem. Users can upload private documents (PDF, DOCX, XLSX, PPTX, Markdown, Text) into isolated knowledge bases. Background workers parse, chunk, embed, and index documents into PostgreSQL using hybrid vector/full-text search with optional cross-encoder candidate reranking. Bases can be shared with verified token roles (`read`, `write`, `admin`), and operators can re-index embeddings to new models without downtime.
+The Neuron Knowledge Engine provides an enterprise retrieval-augmented generation (RAG) subsystem. Users can upload private documents (PDF, DOCX, XLSX, PPTX, Markdown, Text) into isolated knowledge bases. Background workers parse, chunk, embed, and index documents into PostgreSQL using hybrid vector/full-text search with optional cross-encoder candidate reranking. Bases can be shared with verified token roles (`read`, `write`, `admin`), and operators can re-index embeddings to new models without downtime.
 
 ```mermaid
 sequenceDiagram
@@ -152,11 +152,25 @@ curl -X PUT "http://127.0.0.1:8000/v1/knowledge/bases/$KB_ID/grants" \
 ```
 
 - **Scope Required:** `knowledge:admin`.
+- **Allowed Roles:** Only roles listed in `APP_KNOWLEDGE_SHARING_ROLES`; any other gets `422 knowledge_role_not_shareable`.
 - **Access Levels:**
   - `read`: List base, search passages, receive citations, download files.
   - `write`: All `read` capabilities + upload documents and delete individual documents.
   - `admin`: All `write` capabilities + rename knowledge base and manage role grants.
 - **Ownership Invariant:** Only the original creator retains `owner` status; role grants cannot delete the base, export its data, or execute account erasure.
+
+#### In a Company Workspace (ADR 0023)
+Send the company's ID as `X-Workspace-Id`, as when the base was created. A base there can also be shared with everyone in the company, to `read` or `write`; its owners and admins may then manage it too:
+
+```bash
+curl -X PUT "http://127.0.0.1:8000/v1/knowledge/bases/$KB_ID/grants" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "X-Workspace-Id: $WORKSPACE_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"grants": [], "workspace": "read"}'
+```
+
+`grants` replaces the whole list of roles, so send the ones to keep. Once the first company exists, role grants on **personal** bases give nobody access. See [Work Together in a Company Workspace](company-workspaces.md).
 
 ---
 

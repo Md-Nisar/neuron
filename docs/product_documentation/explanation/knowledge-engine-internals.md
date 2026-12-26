@@ -10,7 +10,7 @@
 
 ## 1. Architectural Objectives
 
-The Neuron Knowledge Engine (v1.2.0) was engineered to address critical security vulnerabilities and retrieval quality limits common in naive retrieval-augmented generation (RAG) architectures:
+The Neuron Knowledge Engine was engineered to address critical security vulnerabilities and retrieval quality limits common in naive retrieval-augmented generation (RAG) architectures:
 1. **Multi-Tenant Security First:** Queries enforce authorization in SQL before vector similarity ranking occurs. Chunks and embeddings are partitioned by PostgreSQL Row-Level Security.
 2. **Deterministic Citations:** Answers cannot hallucinate citations; every citation is verified by server-side cryptographic matching against the run's tool execution artifacts.
 3. **Hybrid Search Fusion with Reranking:** Full-text lexical search (`tsvector` with per-base dictionary stemming) and dense vector similarity (`halfvec` cosine) are fused using Reciprocal Rank Fusion (RRF), followed by optional cross-encoder candidate reranking.

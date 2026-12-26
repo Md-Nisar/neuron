@@ -6,6 +6,8 @@ design is ADR 0016 ([`docs/decisions/0016-structured-data-gateway.md`](../../dec
 what it was measured to do is in the release verification record
 ([`docs/releases/data-gateway-v1-release-verification.md`](../../releases/data-gateway-v1-release-verification.md)).
 
+It works in personal workspaces only: a company workspace (ADR 0023) refuses its tools.
+
 ## For users
 
 **What it answers.** Questions about the data in a connected source, such as "How many complaints

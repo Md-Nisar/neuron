@@ -2,7 +2,7 @@
 
 > **Document ID:** DOC-OVR-001  
 > **Standard Alignment:** Structured in alignment with ISO/IEC/IEEE 26514:2022 §7.2 (Product Description & Overview) and Diátaxis (Explanation / Overview)  
-> **Product Version:** 1.2.0  
+> **Product Version:** 1.5.0  
 > **Status:** Production-Ready  
 > **Code Traceability:** `src/neuron_agent/`, `docs/decisions/`
 
@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary
 
-**Neuron Agent** is a production-hardened, enterprise-grade AI agent orchestration service built on Python 3.13+, FastAPI, LangChain, and LangGraph. Designed from inception with a "defense-in-depth" security philosophy, Neuron provides a robust, observable, and multi-tenant foundation for executing LLM workflows with bounded read-only tools, stateful conversation persistence, human-in-the-loop approvals for mutating actions, Model Context Protocol (MCP) tool integration, user-controlled memory notes, and an isolated Knowledge Engine (RAG) supporting hybrid vector/full-text search, cross-encoder candidate reranking, role-based sharing, and zero-downtime embedding reindexing.
+**Neuron Agent** is a production-hardened, enterprise-grade AI agent orchestration service built on Python 3.13+, FastAPI, LangChain, and LangGraph. Designed from inception with a "defense-in-depth" security philosophy, Neuron provides a robust, observable, and multi-tenant foundation for executing LLM workflows with bounded read-only tools, stateful conversation persistence, human-in-the-loop approvals for mutating actions, Model Context Protocol (MCP) tool integration, user-controlled memory notes, and an isolated Knowledge Engine (RAG) supporting hybrid vector/full-text search, cross-encoder candidate reranking, role-based sharing, and zero-downtime embedding reindexing. It serves single users and, with company workspaces on, companies whose members share knowledge.
 
 Unlike experimental agent frameworks that permit unbounded shell execution, arbitrary prompt injections, and ambient identity impersonation, Neuron enforces strict architectural boundaries:
 - **Zero Raw Identity Storage:** Authenticated token subjects are hashed using HMAC-SHA256 with an operator-controlled secret key (`APP_IDENTITY_HASH_KEY`).
@@ -90,7 +90,7 @@ flowchart TD
 
 ### 2.3 Authentication & Authorization
 - **OAuth 2.0 / OIDC JWT Verification:** In `APP_AUTH_MODE=jwt`, every request requires an RFC 7519 JWT bearer access token issued by a trusted identity provider (e.g., Keycloak, Auth0, Okta).
-- **Fine-Grained Scopes:** 16 distinct scopes govern execution permissions (e.g., `agent:invoke`, `agent:approve`, `threads:read`, `threads:write`, `data:erase`, `tools:calculator`, `knowledge:read`, `knowledge:write`, `knowledge:admin`).
+- **Fine-Grained Scopes:** Distinct scopes govern execution permissions (e.g., `agent:invoke`, `agent:approve`, `threads:read`, `threads:write`, `data:erase`, `tools:calculator`, `knowledge:read`, `knowledge:write`, `knowledge:admin`).
 - **HMAC Owner Key Pseudonymity:** Tenant isolation is enforced via an HMAC-SHA256 hash of the token's `(issuer, subject)` pair using `APP_IDENTITY_HASH_KEY`. Raw user IDs and emails never reach database foreign keys.
 - **Verified Token Roles:** Roles extracted from `APP_AUTH_ROLES_CLAIM` enable multi-tenant resource sharing (such as knowledge base role grants) without ambient role elevation.
 
@@ -114,7 +114,8 @@ flowchart TD
 ### 2.7 Knowledge Engine (RAG)
 - **Multi-Tenant Knowledge Bases:** Users can create isolated knowledge bases (`POST /v1/knowledge/bases`) with configurable processing locality (`hosted` vs `self_hosted`) and language dictionary configuration (`language`).
 - **Role-Based Sharing:** Bases can be shared with verified token roles (`GET`/`PUT /v1/knowledge/bases/{kb_id}/grants`) with granular `read`, `write`, or `admin` access levels. Only the creator retains `owner` status.
-- **Multi-Format Document Ingestion:** Supports PDF (with OCR), DOCX, XLSX, PPTX, TXT, and Markdown files up to 50 MB.
+- **Multi-Format Document Ingestion:** Supports PDF (with OCR), DOCX, XLSX, PPTX, CSV, TXT, and Markdown files up to 50 MB, and public `https` web pages.
+- **Questions About Tables:** `find_tables` and `query_table` answer totals, counts and averages over uploaded XLSX and CSV files with one read-only SQL query.
 - **Sandboxed Parsing:** Complex document types are parsed by `docling-serve` running in a container on an isolated internal network without internet egress.
 - **Hybrid Search Engine:** Combines full-text search (`tsvector` with language-specific stemming) and dense vector search (`pgvector` halfvec with HNSW indexing or exact scan) fused via Reciprocal Rank Fusion (RRF, $k=60$).
 - **Cross-Encoder Reranking:** Top fused candidates can be reranked via hosted cross-encoder (`APP_KNOWLEDGE_RERANKER=nvidia`, model `nemotron-3.5-rerank-8b`), improving MRR from 0.833 to 0.977 on the eval corpus, with automatic fail-safe fallback to RRF ordering.
@@ -125,6 +126,15 @@ flowchart TD
 ### 2.8 Privacy & Data Subject Rights (GDPR / CCPA)
 - **Data Export:** `GET /v1/me/export` produces a structured JSON export of conversation history, memory notes, and knowledge base metadata bounded to `APP_USER_DATA_EXPORT_MAX_BYTES` (default 5 MB).
 - **Data Erasure:** `DELETE /v1/me/threads` atomically and irreversibly erases all checkpoints, conversation metadata, feedback ratings, and memory notes. `DELETE /v1/me/knowledge` tombstones knowledge bases and purges all underlying blob files, chunks, and embeddings.
+
+### 2.9 Company Workspaces (off by default)
+- **Personal and Company Side by Side:** Everyone keeps a personal workspace, and can also belong to one or more companies. Data stays in the workspace it was made in.
+- **Three Roles:** Owner, admin and member. Owners and admins invite people with single-use links that last 24 hours, change roles and remove people.
+- **Shared Knowledge, Private Chats:** A member can share a knowledge base with everyone in the company. Nobody there, owners included, can read another member's chats, memories or unshared bases.
+- **Company Limits and Lifecycle:** Each company has its own limits and usage page. An owner can export it, or delete it with a 30-day wait.
+- **Not Yet:** MCP tools, the Data Gateway and Agent Server do not work in a company, and there is no company login (SSO) or billing. An operator creates each company.
+
+Guide: [Work Together in a Company Workspace](../how-to/company-workspaces.md).
 
 ---
 
@@ -183,7 +193,10 @@ graph TB
 
 | Release | Focus Area | Key Additions |
 | :--- | :--- | :--- |
-| **v1.2.0** *(Current)* | Retrieval Quality & Sharing | Cross-encoder candidate reranking (NVIDIA Nemotron), role-based knowledge sharing, zero-downtime index reindexing, multilingual FTS (29 languages), low-rated citation reporting, nightly retrieval eval gate. |
+| **v1.5.0** *(Current)* | Company Workspaces | Companies with members, roles, invitation links, shared knowledge bases, limits, export and deletion (off by default); security audit fixes. |
+| **v1.4.0** | Questions About Tables | CSV uploads, stored tables, `find_tables` and `query_table`, the `nemotron-3.5-rerank-8b` reranker. |
+| **v1.3.0** | Web Pages | Public web pages as knowledge sources, self-hosted OpenAI-compatible chat models. |
+| **v1.2.0** | Retrieval Quality & Sharing | Cross-encoder candidate reranking (NVIDIA Nemotron), role-based knowledge sharing, zero-downtime index reindexing, multilingual FTS (29 languages), low-rated citation reporting, nightly retrieval eval gate. |
 | **v1.1.0** | Knowledge Engine | Full RAG subsystem (`knowledge/`), multi-format ingestion, docling-serve container isolation, pgvector hybrid search, Procrastinate worker queue. |
 | **v0.9.0 – v1.0.0** | Production Candidate | Production candidate gates, automated failover drills, load-testing harness (Locust), database migration test policies. |
 | **v0.8.0** | Web Application | React 19 single-page application (`web/`), Tailwind CSS, shadcn-ui, PKCE OIDC authentication, streaming client, approval dialogs. |
