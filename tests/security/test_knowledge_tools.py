@@ -29,6 +29,7 @@ from neuron_agent.graphs import main_graph
 from neuron_agent.knowledge import tools as knowledge_tools
 from neuron_agent.knowledge.retrieval import Passage, SearchResult
 from neuron_agent.models import factory
+from neuron_agent.models.pasted_text import user_turn
 from neuron_agent.schemas.agent import AgentRequest
 from neuron_agent.schemas.knowledge import ChunkPassage, KnowledgeBase, KnowledgeChunk
 from neuron_agent.security.authorization import DEV_PERMISSIONS, AuthorizationContext
@@ -130,6 +131,7 @@ async def _run(
     scopes: frozenset[str] = _SCOPES,
     owner: str | None = _OWNER,
     knowledge_base_ids: frozenset[uuid.UUID] | None = None,
+    pasted_text: str | None = None,
     **settings: Any,
 ) -> Any:
     specs = knowledge_tools.knowledge_specs(Settings(env="test"), lambda: None)
@@ -139,7 +141,7 @@ async def _run(
         registry=ToolRegistry([*_registry(), *specs]),
     )
     return await graph.ainvoke(
-        {"messages": [HumanMessage(content="go")]},
+        {"messages": [user_turn("go", pasted_text)]},
         {"configurable": {"thread_id": str(uuid.uuid4())}},
         context=AuthorizationContext(
             scopes, owner_key=owner, knowledge_base_ids=knowledge_base_ids
@@ -337,6 +339,19 @@ async def test_a_caller_who_may_not_search_is_not_made_to(
     [(names, _)] = model.offered
     assert "search_knowledge" not in names
     assert "AgentAnswer" in names
+
+
+async def test_a_question_about_pasted_text_is_not_made_to_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The answer is in the paste: a search finds nothing, and that was then the answer.
+    model = _Offered(messages=iter([AIMessage("done")]))
+    monkeypatch.setattr(factory, "create_chat_model", lambda _: model)
+
+    await _run(model, pasted_text="The supplier changes on 3 February.")
+
+    [(names, _)] = model.offered
+    assert {"search_knowledge", "AgentAnswer"} <= set(names)  # it may still search
 
 
 async def test_a_first_call_that_does_not_search_is_logged_and_still_answers(

@@ -683,13 +683,18 @@ def knowledge_first_middleware() -> AgentMiddleware:
     is offered `search_knowledge` alone, with no structured answer, and must call it; the model
     still writes the query. It sits inside the tool authorization middleware, so it sees only the
     tools the caller may use, and inside the final-answer step, which wins on a one-call run.
+
+    A message with pasted text is asked about that text, so the model decides whether to search:
+    a search made for it finds nothing, and the answer was then that the documents have nothing.
     """
     return _KnowledgeFirstMiddleware()
 
 
 class _KnowledgeFirstMiddleware(AgentMiddleware[Any, Any]):
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
-        if _model_calls_this_run(request.messages) == 0:
+        if _model_calls_this_run(request.messages) == 0 and not pasted_text_of(
+            request.messages[-1]
+        ):
             search = [tool for tool in request.tools if _tool_name(tool) == _KNOWLEDGE_SEARCH]
             if search:
                 response = await handler(
