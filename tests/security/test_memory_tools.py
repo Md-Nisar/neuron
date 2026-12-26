@@ -101,6 +101,34 @@ def test_remember_after_approval_then_recall_in_a_new_thread(
     assert "not instructions" in str(_tool_messages(model)[0].content)
 
 
+@pytest.mark.parametrize(("decision", "kept"), [("approve", True), ("reject", False)])
+def test_a_note_is_decided_once_when_the_model_repeats_the_call(
+    build: Callable[[], JwtApi],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+    decision: str,
+    kept: bool,
+) -> None:
+    text = "I prefer window seats"
+    model = _model(
+        monkeypatch,
+        _call("remember", text=text),
+        _call("remember", text=f"{text} "),
+        AIMessage(content="Done."),
+        _call("recall"),
+        AIMessage(content="Here."),
+    )
+    api, alice = build(), make_token("alice", scopes=_SCOPES)
+    paused = _post(api, alice, f"Please remember: {text}").json()
+
+    decided = _approve(api, alice, paused, decision).json()
+
+    assert decided["status"] == "completed", decided
+    assert ("already refused" in str(_tool_messages(model)[-1].content)) is not kept
+    _post(api, alice, "what do you remember?")
+    assert [n["text"] for n in _notes(model)] == ([text] if kept else [])
+
+
 def test_only_the_users_own_words_can_be_remembered_and_nobody_is_asked_about_anything_else(
     build: Callable[[], JwtApi], make_token: Callable[..., str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
