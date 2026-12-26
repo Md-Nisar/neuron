@@ -6,8 +6,7 @@ const { I18nProvider, useI18n } = i18nBuilder
     .withThemeName<ThemeName>()
     .withCustomTranslations({
         en: {
-            welcomeMessage:
-                "Welcome to Neuron - Your gateway to seamless planning and organization.",
+            welcomeMessage: "Welcome to Neuron, your AI assistant.",
             loginAccountTitle: "Login to your account",
             registerTitle: "Register a new account",
             noAccount: "Don't have an account?",
@@ -24,7 +23,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Confirm your password"
         },
         ar: {
-            welcomeMessage: "مرحبًا بك في Neuron - بوابتك إلى التخطيط والتنظيم السلس.",
+            welcomeMessage: "مرحبًا بك في Neuron.",
             loginAccountTitle: "تسجيل الدخول إلى حسابك",
             registerTitle: "تسجيل حساب جديد",
             doRegister: "إنشاء حساب",
@@ -41,8 +40,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "أكد كلمة المرور"
         },
         ca: {
-            welcomeMessage:
-                "Benvingut a Neuron: la vostra porta d'accés a una planificació i organització perfecta.",
+            welcomeMessage: "Benvingut a Neuron.",
             loginAccountTitle: "Inicieu sessió al vostre compte",
             registerTitle: "Registrar un nou compte",
             noAccount: "No tens un compte?",
@@ -59,8 +57,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Confirmeu la vostra contrasenya"
         },
         cs: {
-            welcomeMessage:
-                "Vítejte v Neuron – vaší bráně k bezproblémovému plánování a organizaci.",
+            welcomeMessage: "Vítejte v Neuron.",
             loginAccountTitle: "Přihlaste se ke svému účtu",
             registerTitle: "Zaregistrovat nový účet",
             noAccount: "Nemáte účet?",
@@ -77,8 +74,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Potvrďte své heslo"
         },
         da: {
-            welcomeMessage:
-                "Velkommen til Neuron - din gateway til problemfri planlægning og organisering.",
+            welcomeMessage: "Velkommen til Neuron.",
             loginAccountTitle: "Log ind på din konto",
             registerTitle: "Registrer en ny konto",
             noAccount: "Har du ikke en konto?",
@@ -95,8 +91,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Bekræft din adgangskode"
         },
         de: {
-            welcomeMessage:
-                "Willkommen bei Neuron – Ihr Zugang zu nahtloser Planung und Organisation.",
+            welcomeMessage: "Willkommen bei Neuron.",
             loginAccountTitle: "In Ihrem Konto anmelden",
             registerTitle: "Neues Konto registrieren",
             noAccount: "Haben Sie noch kein Konto?",
@@ -113,8 +108,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Passwort bestätigen"
         },
         el: {
-            welcomeMessage:
-                "Καλώς ήρθατε στην Neuron - Η πύλη σας για απρόσκοπτο σχεδιασμό και οργάνωση.",
+            welcomeMessage: "Καλώς ήρθατε στην Neuron.",
             loginAccountTitle: "Σύνδεση στον λογαριασμό σας",
             registerTitle: "Εγγραφή νέου λογαριασμού",
             noAccount: "Δεν έχετε λογαριασμό;",
@@ -131,8 +125,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Επιβεβαιώστε τον κωδικό πρόσβασής σας"
         },
         es: {
-            welcomeMessage:
-                "Bienvenido a Neuron: su puerta de entrada a una planificación y organización perfectas.",
+            welcomeMessage: "Bienvenido a Neuron.",
             loginAccountTitle: "Inicie sesión en su cuenta",
             registerTitle: "Registrar una cuenta nueva",
             noAccount: "¿No tienes una cuenta?",
@@ -149,8 +142,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Confirme su contraseña"
         },
         fa: {
-            welcomeMessage:
-                "به Neuron خوش آمدید - دروازه شما برای برنامه‌ریزی و سازماندهی بدون نقص.",
+            welcomeMessage: "به Neuron خوش آمدید.",
             loginAccountTitle: "وارد حساب کاربری خود شوید",
             registerTitle: "ثبت نام حساب جدید",
             noAccount: "حساب کاربری ندارید؟",
@@ -167,8 +159,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "رمز عبور خود را تأیید کنید"
         },
         fi: {
-            welcomeMessage:
-                "Tervetuloa Neuron:iin – porttisi saumattomaan suunnitteluun ja organisointiin.",
+            welcomeMessage: "Tervetuloa Neuron:iin.",
             loginAccountTitle: "Kirjaudu tilillesi",
             registerTitle: "Rekisteröi uusi tili",
             noAccount: "Puuttuuko tili?",
@@ -185,8 +176,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Vahvista salasanasi"
         },
         fr: {
-            welcomeMessage:
-                "Bienvenue sur Neuron - Votre passerelle vers une planification et une organisation sans faille.",
+            welcomeMessage: "Bienvenue sur Neuron.",
             loginAccountTitle: "Connectez-vous à votre compte",
             registerTitle: "Créer un nouveau compte",
             doRegister: "S'inscrire",
@@ -203,8 +193,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Confirmez votre mot de passe"
         },
         hu: {
-            welcomeMessage:
-                "Üdvözöljük az Neuron-nél – Az Ön kapuja a zökkenőmentes tervezéshez és szervezéshez.",
+            welcomeMessage: "Üdvözöljük az Neuron-nél.",
             loginAccountTitle: "Jelentkezzen be fiókjába",
             registerTitle: "Új fiók regisztrálása",
             noAccount: "Nincs még fiókja?",
@@ -221,8 +210,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Erősítse meg a jelszavát"
         },
         it: {
-            welcomeMessage:
-                "Benvenuti in Neuron - Il vostro portale per una pianificazione e un'organizzazione senza interruzioni.",
+            welcomeMessage: "Benvenuti in Neuron.",
             loginAccountTitle: "Accedi al tuo account",
             registerTitle: "Registra un nuovo account",
             noAccount: "Non hai un account?",
@@ -239,7 +227,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Conferma la tua password"
         },
         ja: {
-            welcomeMessage: "Neuron へようこそ - シームレスな計画と組織化へのゲートウェイ。",
+            welcomeMessage: "Neuron へようこそ。",
             loginAccountTitle: "アカウントにログイン",
             registerTitle: "新規アカウント登録",
             noAccount: "アカウントをお持ちでないですか？",
@@ -256,8 +244,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "パスワードを確認してください"
         },
         ka: {
-            welcomeMessage:
-                "მოგესალმებით Neuron-ში - თქვენი კარიბჭე უწყვეტი დაგეგმვისა და ორგანიზებისთვის.",
+            welcomeMessage: "მოგესალმებით Neuron-ში.",
             loginAccountTitle: "შედით თქვენს ანგარიშში",
             registerTitle: "ახალი ანგარიშის რეგისტრაცია",
             noAccount: "არ გაქვთ ანგარიში?",
@@ -274,8 +261,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "დაადასტურეთ თქვენი პაროლი"
         },
         lt: {
-            welcomeMessage:
-                "Sveiki atvykę į „Neuron“ – jūsų vartai į sklandų planavimą ir organizavimą.",
+            welcomeMessage: "Sveiki atvykę į „Neuron“.",
             loginAccountTitle: "Prisijunkite prie savo paskyros",
             registerTitle: "Registruoti naują paskyrą",
             noAccount: "Neturite paskyros?",
@@ -292,8 +278,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Patvirtinkite savo slaptažodį"
         },
         lv: {
-            welcomeMessage:
-                "Laipni lūdzam Neuron — jūsu vārti uz nevainojamu plānošanu un organizēšanu.",
+            welcomeMessage: "Laipni lūdzam Neuron.",
             loginAccountTitle: "Pieteikties savā kontā",
             registerTitle: "Reģistrēt jaunu kontu",
             noAccount: "Nav konta?",
@@ -310,8 +295,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Apstipriniet savu paroli"
         },
         nl: {
-            welcomeMessage:
-                "Welkom bij Neuron - Uw toegangspoort tot naadloze planning en organisatie.",
+            welcomeMessage: "Welkom bij Neuron.",
             loginAccountTitle: "Inloggen op uw account",
             registerTitle: "Registreer een nieuw account",
             noAccount: "Heeft u nog geen account?",
@@ -328,8 +312,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Bevestig uw wachtwoord"
         },
         no: {
-            welcomeMessage:
-                "Velkommen til Neuron - din inngangsport til sømløs planlegging og organisering.",
+            welcomeMessage: "Velkommen til Neuron.",
             loginAccountTitle: "Logg inn på kontoen din",
             registerTitle: "Registrer en ny konto",
             noAccount: "Har du ikke konto?",
@@ -346,8 +329,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Bekreft passordet ditt"
         },
         pl: {
-            welcomeMessage:
-                "Witamy w Neuron — Twojej bramie do bezproblemowego planowania i organizacji.",
+            welcomeMessage: "Witamy w Neuron.",
             loginAccountTitle: "Zaloguj się do swojego konta",
             registerTitle: "Zarejestruj nowe konto",
             noAccount: "Nie masz konta?",
@@ -364,8 +346,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Potwierdź swoje hasło"
         },
         pt: {
-            welcomeMessage:
-                "Bem-vindo à Neuron - Sua porta de entrada para planejamento e organização integrados.",
+            welcomeMessage: "Bem-vindo à Neuron.",
             loginAccountTitle: "Faça login na sua conta",
             registerTitle: "Registar uma nova conta",
             noAccount: "Não tem uma conta?",
@@ -382,8 +363,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Confirme a sua palavra-passe"
         },
         "pt-BR": {
-            welcomeMessage:
-                "Bem-vindo à Neuron - Seu portal para planejamento e organização contínuos.",
+            welcomeMessage: "Bem-vindo à Neuron.",
             loginAccountTitle: "Entre na sua conta",
             registerTitle: "Cadastrar uma nova conta",
             noAccount: "Não tem uma conta?",
@@ -400,8 +380,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Confirme sua senha"
         },
         ru: {
-            welcomeMessage:
-                "Добро пожаловать в Neuron — ваш путь к эффективному планированию и организации.",
+            welcomeMessage: "Добро пожаловать в Neuron.",
             loginAccountTitle: "Войти в свой аккаунт",
             registerTitle: "Регистрация нового аккаунта",
             noAccount: "Нет аккаунта?",
@@ -418,8 +397,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Подтвердите пароль"
         },
         sk: {
-            welcomeMessage:
-                "Vitajte v Neuron – vašej bráne k bezproblémovému plánovaniu a organizácii.",
+            welcomeMessage: "Vitajte v Neuron.",
             loginAccountTitle: "Prihláste sa do svojho účtu",
             registerTitle: "Zaregistrovať nový účet",
             noAccount: "Nemáte účet?",
@@ -436,8 +414,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Potvrďte svoje heslo"
         },
         sv: {
-            welcomeMessage:
-                "Välkommen till Neuron - din inkörsport till sömlös planering och organisering.",
+            welcomeMessage: "Välkommen till Neuron.",
             loginAccountTitle: "Logga in på ditt konto",
             registerTitle: "Registrera ett nytt konto",
             noAccount: "Har du inget konto?",
@@ -454,7 +431,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Bekräfta ditt lösenord"
         },
         th: {
-            welcomeMessage: "ยินดีต้อนรับสู่ Neuron - ประตูสู่การวางแผนและจัดระเบียบที่ราบรื่น",
+            welcomeMessage: "ยินดีต้อนรับสู่ Neuron",
             loginAccountTitle: "เข้าสู่ระบบบัญชีของคุณ",
             registerTitle: "ลงทะเบียนบัญชีใหม่",
             noAccount: "ยังไม่มีบัญชีใช่ไหม?",
@@ -471,8 +448,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "ยืนยันรหัสผ่านของคุณ"
         },
         tr: {
-            welcomeMessage:
-                "Neuron'e hoş geldiniz - Kusursuz planlama ve organizasyona giden kapınız.",
+            welcomeMessage: "Neuron'e hoş geldiniz.",
             loginAccountTitle: "Hesabınıza giriş yapın",
             registerTitle: "Yeni bir hesap oluşturun",
             noAccount: "Hesabınız yok mu?",
@@ -489,8 +465,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Şifrenizi onaylayın"
         },
         uk: {
-            welcomeMessage:
-                "Ласкаво просимо до Neuron — вашого шлюзу до безперебійного планування та організації.",
+            welcomeMessage: "Ласкаво просимо до Neuron.",
             loginAccountTitle: "Увійдіть у свій акаунт",
             registerTitle: "Зареєструвати новий акаунт",
             noAccount: "Немає акаунта?",
@@ -507,7 +482,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "Підтвердьте пароль"
         },
         "zh-CN": {
-            welcomeMessage: "欢迎来到 Neuron - 开启无缝规划与组织的门户。",
+            welcomeMessage: "欢迎来到 Neuron。",
             loginAccountTitle: "登录您的账号",
             registerTitle: "注册新账号",
             noAccount: "还没有账号？",
@@ -524,7 +499,7 @@ const { I18nProvider, useI18n } = i18nBuilder
             confirmPasswordPlaceholder: "请确认密码"
         },
         "zh-TW": {
-            welcomeMessage: "歡迎來到 Neuron - 開啟無縫規劃與組織的門戶。",
+            welcomeMessage: "歡迎來到 Neuron。",
             loginAccountTitle: "登入您的帳號",
             registerTitle: "註冊新帳號",
             noAccount: "還沒有帳號？",
