@@ -451,6 +451,7 @@ describe("switching workspace", () => {
     await user.click(await screen.findByRole("button", { name: "Company" }));
     await user.click(screen.getByRole("tab", { name: "Settings" }));
     expect(await accessibilityViolations(view.container)).toEqual([]);
+    expect(screen.getByText(/Personal workspaces stay as they are/)).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Delete this company" });
     const box = screen.getByRole("textbox", { name: /to confirm/ });
     await user.type(box, "Acme");

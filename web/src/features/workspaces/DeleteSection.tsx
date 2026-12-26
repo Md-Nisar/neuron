@@ -46,6 +46,7 @@ export function DeleteSection({
         <CardDescription>
           It closes at once for everyone. After 30 days all its chats, memories, knowledge bases and
           files are deleted. Until then, only the operator of this service can bring it back.
+          Personal workspaces stay as they are.
         </CardDescription>
       </CardHeader>
       <CardContent>
