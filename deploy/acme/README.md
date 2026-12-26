@@ -57,7 +57,8 @@ into `neuron`, `postgres` or a template. Logins get no password; set one per env
 
 Hardening follows ADR 0016 decision 5 and the P0 mart: forced row-level security keyed on
 `current_user` through mapping tables only a superuser writes; one login per data role, `NOINHERIT`,
-read-only and with a 15 s statement timeout by default; `set_config` revoked from PUBLIC; a member
+read-only and with a 15 s statement timeout by default; `set_config` revoked from PUBLIC; no grant
+on the two denied columns, `complaints.zip_code` and `responses.company_public_response`; a member
 of `acme_reader` with no mapping sees no rows. `tests/integration/test_postgres_acme.py` checks it.
 
 ## The gateway's registry entry

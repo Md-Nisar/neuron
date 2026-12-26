@@ -13,7 +13,8 @@ Ported from `nl2data-ref/guard.py` with the P0 fix (#654); DG-01.06, #683. Fails
   tests whether text is a number. `LIKE`, `ILIKE` and `SIMILAR TO` were already allowed, so the
   narrow `~` keeps the change small rather than closing a channel;
 - every relation in the source's catalog: system schemas never, unqualified names never;
-- every column resolved against the catalog; untagged or `free_text` text columns denied;
+- every column resolved against the catalog, and none left out of that check; untagged or
+  `free_text` text columns denied;
   `pii` columns denied, or under the `mask` policy only counted (`COUNT`, `COUNT(DISTINCT)`),
   so their values are never returned, filtered, joined or grouped;
 - `LIMIT` set to at most `max_rows + 1`, and the SQL that runs re-emitted without comments.
@@ -131,6 +132,7 @@ class Rejection(StrEnum):
     FREE_TEXT_COLUMN = "free_text_column"
     PII_COLUMN = "pii_column"
     WHOLE_ROW = "whole_row"
+    UNCHECKED_COLUMNS = "unchecked_columns"
     INTERNAL = "internal"
 
 
@@ -278,16 +280,35 @@ def validate(sql: str, catalog: Catalog, *, max_rows: int, source_id: str = "") 
         return _reject(Rejection.PARSE, type(exc).__name__)
     if len(statements) != 1:
         return _reject(Rejection.MULTI_STATEMENT, str(len(statements)))
-    tree = statements[0]
-    if not isinstance(tree, exp.Query):
-        return _reject(Rejection.NOT_READ_QUERY, type(tree).__name__)
     try:
-        return _checked(tree, catalog, max_rows, source_id)
+        return _checked(statements[0], catalog, max_rows, source_id)
     except Exception as exc:  # noqa: BLE001 - any surprise from the parser fails closed
         return _reject(Rejection.INTERNAL, type(exc).__name__)
 
 
-def _checked(tree: exp.Query, catalog: Catalog, max_rows: int, source_id: str) -> Verdict:
+def _checked(statement: exp.Expr, catalog: Catalog, max_rows: int, source_id: str) -> Verdict:
+    counted: set[str] = set()
+    tree = _qualified(statement, catalog, counted)
+    if isinstance(tree, Verdict):
+        return tree
+    emitted = _limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False)
+    # Writing the SQL can rewrite it (a `SEMI JOIN`, a `QUALIFY`), so the text is checked too.
+    again = _qualified(sqlglot.parse_one(emitted, read=DIALECT), catalog, counted)
+    if isinstance(again, Verdict):
+        return again
+    tables = {_table_name(t) for t in tree.find_all(exp.Table) if not _is_cte_reference(t)}
+    return Verdict(
+        statement=ValidatedSql(emitted, source_id, _mac(source_id, emitted)),
+        tables=tuple(sorted(tables)),
+        counted=tuple(sorted(counted)),
+        labels=labels(tree),
+    )
+
+
+def _qualified(tree: exp.Expr, catalog: Catalog, counted: set[str]) -> exp.Query | Verdict:
+    """The statement with every name resolved, or why it was refused."""
+    if not isinstance(tree, exp.Query):
+        return _reject(Rejection.NOT_READ_QUERY, type(tree).__name__)
     refused = _check_nodes(tree) or _check_tables(tree, catalog)
     if refused:
         return refused
@@ -298,21 +319,11 @@ def _checked(tree: exp.Query, catalog: Catalog, max_rows: int, source_id: str) -
     except (OptimizeError, SqlglotError) as exc:
         return _reject(Rejection.UNKNOWN_IDENTIFIER, str(exc))
     # Checked again on the qualified tree: the names checked are the names emitted.
-    counted: set[str] = set()
-    refused = (
+    return (
         _check_whole_rows(tree)
         or _check_tables(tree, catalog)
         or _check_columns(tree, catalog, counted)
-    )
-    if refused:
-        return refused
-    emitted = _limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False)
-    tables = {_table_name(t) for t in tree.find_all(exp.Table) if not _is_cte_reference(t)}
-    return Verdict(
-        statement=ValidatedSql(emitted, source_id, _mac(source_id, emitted)),
-        tables=tuple(sorted(tables)),
-        counted=tuple(sorted(counted)),
-        labels=labels(tree),
+        or tree
     )
 
 
@@ -327,6 +338,7 @@ _AGGREGATES: dict[type[exp.Expr], str] = {
 _DATE_UNITS = frozenset({"year", "quarter", "month", "week", "day", "hour"})
 _LABEL = re.compile(r"[a-z][a-z0-9_]{0,62}")
 _MAX_DEPTH = 8
+_MAX_NAME_BYTES = 63
 
 
 def labels(tree: exp.Query) -> tuple[str | None, ...]:
@@ -352,7 +364,7 @@ def _label(node: exp.Expr, scope: Scope, depth: int) -> str | None:
         node = node.this if not isinstance(node, exp.Distinct) else node.expressions[0]
     name: str | None = None
     if isinstance(node, exp.Column):
-        source = _source_of(scope, node.table)
+        source = next(iter(_sources_of(scope, node.table)), None)
         if isinstance(source, exp.Table):
             name = node.name
         elif isinstance(source, Scope) and isinstance(source.expression, exp.Select):
@@ -384,6 +396,9 @@ def _check_nodes(tree: exp.Expr) -> Verdict | None:
         # Python and Postgres fold non-ASCII case differently (`K`, the Kelvin sign).
         if isinstance(node, exp.Identifier) and not node.quoted and not str(node.this).isascii():
             return _reject(Rejection.FORBIDDEN_NODE, "non-ASCII identifier")
+        # Postgres cuts a longer name short, so two names that differ here are one there.
+        if isinstance(node, exp.Identifier) and len(str(node.this).encode()) > _MAX_NAME_BYTES:
+            return _reject(Rejection.FORBIDDEN_NODE, "long identifier")
         if isinstance(node, exp.Join) and node.method.upper() == "NATURAL":
             return _reject(Rejection.FORBIDDEN_NODE, "natural join")
         if isinstance(node, exp.With) and node.args.get("recursive"):
@@ -411,6 +426,10 @@ def _check_tables(tree: exp.Expr, catalog: Catalog) -> Verdict | None:
             return _reject(Rejection.SYSTEM_SCHEMA, _table_name(table))
         if _table_name(table) not in catalog.tables:
             return _reject(Rejection.FORBIDDEN_TABLE, _table_name(table))
+        # `complaints AS c(a, b)` renames the table's columns, so a denied one could take an
+        # allowed one's name.
+        if table.alias_column_names:
+            return _reject(Rejection.FORBIDDEN_NODE, "column aliases")
     return None
 
 
@@ -460,49 +479,84 @@ def readable(column: Column) -> bool:
 
 
 def _check_columns(tree: exp.Expr, catalog: Catalog, counted: set[str]) -> Verdict | None:
-    for scope in traverse_scope(tree):
+    scopes = traverse_scope(tree)
+    if _has_unscoped(tree, scopes):
+        return _reject(Rejection.UNCHECKED_COLUMNS)
+    for scope in scopes:
         for column in scope.columns:
-            if _orders_by_output(column, scope):
-                continue  # `ORDER BY total` names an output column, already checked
-            source = _source_of(scope, column.table)
-            if source is None:
+            if _names_output(column):
+                continue  # `ORDER BY total`: an output column, already checked
+            sources = _sources_of(scope, column.table) if column.table else []
+            if not sources:
                 return _reject(Rejection.UNKNOWN_IDENTIFIER, column.sql(dialect=DIALECT))
-            if not isinstance(source, exp.Table):
-                continue  # a CTE or subquery: its own scope checks the base columns
-            table = catalog.tables.get(_table_name(source))
-            if table is None:
-                return _reject(Rejection.FORBIDDEN_TABLE, _table_name(source))
-            info = table.get(column.name)
-            if info is None:
-                return _reject(Rejection.UNKNOWN_IDENTIFIER, column.name)
-            if not readable(info):
-                return _reject(Rejection.FREE_TEXT_COLUMN, column.name)
-            if info.tag is Tag.PII:
-                if not (catalog.pii is PiiPolicy.MASK and _counted(column)):
-                    return _reject(Rejection.PII_COLUMN, column.name)
-                counted.add(f"{_table_name(source)}.{column.name}")
+            # Every table the name could mean, not only the nearest: sqlglot also lists names
+            # Postgres cannot see from there (`(VALUES (k.x)) AS k`, a CTE not in the FROM).
+            for source in sources:
+                if not isinstance(source, exp.Table):
+                    continue  # a CTE or subquery: its own scope checks the base columns
+                table = catalog.tables.get(_table_name(source))
+                if table is None:
+                    return _reject(Rejection.FORBIDDEN_TABLE, _table_name(source))
+                info = table.get(column.name)
+                if info is None:
+                    # Postgres reads `k.to_jsonb` as `to_jsonb(k)`, the whole row, when table `k`
+                    # has no such column. A CTE or subquery names its columns as it likes, so one
+                    # called `k` with a column `to_jsonb` must not hide that. A nearer table can.
+                    if source is sources[0] or not isinstance(sources[0], exp.Table):
+                        return _reject(Rejection.UNKNOWN_IDENTIFIER, column.name)
+                    continue
+                if not readable(info):
+                    return _reject(Rejection.FREE_TEXT_COLUMN, column.name)
+                if info.tag is Tag.PII:
+                    if not (catalog.pii is PiiPolicy.MASK and _counted(column)):
+                        return _reject(Rejection.PII_COLUMN, column.name)
+                    counted.add(f"{_table_name(source)}.{column.name}")
     return None
 
 
-def _orders_by_output(column: exp.Column, scope: Scope) -> bool:
-    """Postgres reads a bare `ORDER BY name` as an output column; anywhere else (inside an
-    expression, in `GROUP BY`) the same name is an input column and must be checked."""
-    query = scope.expression
+def _has_unscoped(tree: exp.Expr, scopes: list[Scope]) -> bool:
+    """Whether part of the statement is in no scope, so that its columns would go unchecked.
+
+    sqlglot gives none to a subquery in the LIMIT, OFFSET or ORDER BY of a set operation, nor to
+    the ORDER BY of a query in parentheses, `(SELECT ...) ORDER BY x`, where Postgres reads `x` as
+    a column of the query inside."""
+    queries = {id(scope.expression) for scope in scopes}
+    columns = {id(column) for scope in scopes for column in scope.columns}
     return (
-        not column.table
-        and isinstance(column.parent, exp.Ordered)
-        and isinstance(query, exp.Query)
-        and column.name in {s.alias_or_name for s in query.selects}
+        any(id(select) not in queries for select in tree.find_all(exp.Select))
+        or any(subquery.args.get("order") for subquery in tree.find_all(exp.Subquery))
+        or any(
+            id(column) not in columns and not _names_output(column)
+            for column in tree.find_all(exp.Column)
+        )
     )
 
 
-def _source_of(scope: Scope | None, name: str) -> exp.Expression | Scope | None:
-    while scope is not None:  # a correlated column belongs to an outer scope
+def _names_output(column: exp.Column) -> bool:
+    """Postgres reads a bare `ORDER BY name` or `DISTINCT ON (name)` as an output column; anywhere
+    else (inside an expression, in `GROUP BY`, in a window) the same name is an input column and
+    must be checked."""
+    holder, clause = column.parent, column.parent.parent if column.parent else None
+    if column.table or not (
+        isinstance(holder, exp.Ordered)
+        or (isinstance(clause, exp.Distinct) and holder is clause.args.get("on"))
+    ):
+        return False
+    query = clause.parent if clause is not None else None
+    return isinstance(query, (exp.Select, exp.SetOperation)) and column.name in {
+        s.alias_or_name for s in query.selects
+    }
+
+
+def _sources_of(scope: Scope | None, name: str) -> list[exp.Expression | Scope]:
+    """What `name` stands for in this scope and in each one around it, nearest first: a
+    correlated column belongs to an outer scope."""
+    found: list[exp.Expression | Scope] = []
+    while scope is not None:
         if name in scope.sources:
-            source: exp.Expression | Scope = scope.sources[name]
-            return source
+            found.append(scope.sources[name])
         scope = scope.parent
-    return None
+    return found
 
 
 def _counted(column: exp.Column) -> bool:

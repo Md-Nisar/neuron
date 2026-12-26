@@ -74,7 +74,10 @@ _NUMERIC_LABEL = re.compile(r"0[xX][0-9a-fA-F]*|[0-9]+")
 _EMBEDDED_IPV4 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("2002::/16"))
 
 
-_DENIED_IPV6 = (ipaddress.ip_network("3fff::/20"),)  # documentation range; not in older tables
+_DENIED_IPV6 = (
+    ipaddress.ip_network("3fff::/20"),  # documentation range; not in older tables
+    ipaddress.ip_network("fec0::/10"),  # deprecated site-local range; `is_global` is true for it
+)
 
 
 def _parse_ipv4_label_form(host: str) -> ipaddress.IPv4Address | None:

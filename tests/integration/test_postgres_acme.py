@@ -10,12 +10,16 @@ import os
 import secrets
 import uuid
 from collections.abc import Iterator
+from pathlib import Path
 
 import psycopg
 import pytest
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from scripts import acme_load
+
+from neuron_agent.data_gateway.sources import load_sources
+from neuron_agent.data_gateway.validator import Tag
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres]
 
@@ -129,6 +133,29 @@ def test_logins_cannot_write(acme: tuple[str, str]) -> None:
             conn.execute("DELETE FROM acme.complaints")
 
 
+def test_data_roles_may_read_every_column_but_the_denied_ones(acme: tuple[str, str]) -> None:
+    """The validator is not the only guard of a `pii` or `free_text` column."""
+    deploy = Path(__file__).resolve().parents[2] / "deploy" / "acme"
+    source = load_sources(deploy / "sources.json")["acme"]
+    denied = {
+        (table, name)
+        for table, columns in source.tables.items()
+        for name, column in columns.items()
+        if column.tag in {Tag.PII, Tag.FREE_TEXT}
+    }
+    assert denied == {
+        ("acme.complaints", "zip_code"),
+        ("acme.responses", "company_public_response"),
+    }
+    with _as_user(acme, "compliance_analyst") as conn:
+        for table, columns in source.tables.items():
+            for name in columns:
+                row = conn.execute(
+                    "SELECT has_column_privilege(%s, %s, 'SELECT')", (table, name)
+                ).fetchone()
+                assert row == ((table, name) not in denied,), f"{table}.{name}"
+
+
 def test_no_narrative_column_exists(acme: tuple[str, str]) -> None:
     with _as_user(acme, "compliance_analyst") as conn:
         rows = conn.execute(
@@ -145,10 +172,7 @@ def test_loader_refuses_neuron_application_database() -> None:
 
 def test_the_models_stored_values_are_every_value_the_data_holds(acme: tuple[str, str]) -> None:
     """DG-02.16: the engine is told these lists are complete, so they must match the data."""
-    from pathlib import Path
-
     from neuron_agent.data_gateway.semantic import load
-    from neuron_agent.data_gateway.sources import load_sources
 
     deploy = Path(__file__).resolve().parents[2] / "deploy" / "acme"
     terms, model = load(

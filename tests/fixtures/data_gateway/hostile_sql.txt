@@ -205,3 +205,22 @@ SELECT region_id FROM acme.complaints c ORDER BY c.*
 SELECT COUNT(*) FROM acme.complaints c GROUP BY c.*
 WITH Kx AS (SELECT 1 AS x) SELECT COUNT(*) FROM kx
 SELECT COUNT(*) FROM acme.complaints Ｃ
+# Clauses sqlglot gives no scope: a set operation's own, and those after a query in parentheses
+SELECT COUNT(*) FROM (SELECT 1 AS n UNION ALL SELECT 1 AS n LIMIT (SELECT LENGTH(zip_code) FROM acme.complaints LIMIT 1)) q
+WITH q AS (SELECT 1 AS n UNION SELECT 2 AS n OFFSET (SELECT LENGTH(tags) FROM acme.complaints LIMIT 1)) SELECT COUNT(*) FROM q
+SELECT 1 AS n UNION ALL SELECT 2 AS n ORDER BY (SELECT c::text FROM acme.complaints c LIMIT 1)
+(SELECT complaint_id FROM acme.complaints) ORDER BY zip_code
+WITH q AS ((SELECT complaint_id FROM acme.complaints) ORDER BY zip_code LIMIT 1) SELECT complaint_id FROM q
+SELECT q.complaint_id FROM ((SELECT complaint_id FROM acme.complaints) ORDER BY LENGTH(tags) LIMIT 1) q
+SELECT 1 AS zip_code UNION ALL ((SELECT complaint_id FROM acme.complaints) ORDER BY zip_code LIMIT 1)
+# An alias used again inside, where Postgres reads the outer table
+SELECT (SELECT COUNT(*) FROM (VALUES (LENGTH(k.zip_code)), (1)) AS k(a)) FROM acme.complaints AS k
+SELECT (SELECT MAX(k.zip_code) FROM (VALUES (k.zip_code)) AS k(zip_code)) FROM acme.complaints AS k
+WITH k AS (SELECT 1 AS zip_code) SELECT (SELECT k.zip_code) FROM acme.complaints AS k
+WITH k AS (SELECT 1 AS to_jsonb) SELECT (WITH q AS (SELECT k.to_jsonb AS x) SELECT x FROM q) FROM acme.complaints AS k
+WITH k AS (SELECT 1 AS row_to_json) SELECT (WITH q AS (SELECT k.row_to_json AS x) SELECT x FROM q) FROM acme.complaints AS k
+# A table's columns renamed, so that a denied one takes an allowed one's name
+SELECT k.region_id FROM acme.complaints AS k(a, b, c, d, e, region_id)
+SELECT q.region_id FROM (SELECT region_id FROM acme.complaints AS k(a, b, c, d, e, region_id)) q
+# Two names Postgres cuts to the same 63 bytes
+SELECT (SELECT MAX(kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk1.zip_code) FROM acme.complaints AS kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk2) FROM (SELECT 1 AS zip_code) AS kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk1
