@@ -71,8 +71,7 @@ export function JoinDialog({
         <DialogHeader>
           <DialogTitle>Join a company</DialogTitle>
           <DialogDescription>
-            You opened an invitation link. Join only if you were expecting it. What you do in the
-            company is kept apart from your personal workspace, which stays as it is.
+            Join only if you were expecting this invitation. Your personal workspace stays separate.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4" noValidate>
@@ -105,7 +104,7 @@ export function JoinDialog({
               Not now
             </Button>
             <Button type="submit" disabled={busy}>
-              Join
+              Join company
             </Button>
           </DialogFooter>
         </form>

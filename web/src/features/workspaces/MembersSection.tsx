@@ -1,9 +1,7 @@
-import { UserMinus, Users } from "lucide-react";
+import { UserMinus } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableCell, TableHead, TableRowHead } from "@/components/ui/table";
@@ -167,7 +165,7 @@ function PersonRow({
             ))}
           </select>
         ) : (
-          <Badge variant="secondary">{ROLE_TEXT[person.role].label}</Badge>
+          ROLE_TEXT[person.role].label
         )}
       </TableCell>
       <TableCell className="pl-0 text-right">
@@ -213,109 +211,97 @@ export function MembersSection({ deps, role }: Readonly<{ deps: DataDeps; role: 
   const heading = useRef<HTMLHeadingElement>(null);
 
   return (
-    <Card asSection aria-labelledby="members-heading" className="gap-4">
-      <CardHeader>
-        <h2
-          id="members-heading"
-          ref={heading}
-          tabIndex={-1}
-          className="flex items-center gap-2 font-semibold outline-none"
-        >
-          <Users aria-hidden="true" className="size-4 text-muted-foreground" />
-          People
-        </h2>
-        <CardDescription>
-          A new role, or a removal, counts from the person&apos;s next request.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {members === null && error !== null && (
-          <LoadError
-            text={error}
-            onRetry={() => {
-              heading.current?.focus(); // the button is about to go
-              void change();
+    <section aria-labelledby="members-heading">
+      {/* The open tab says the same to people who see it. */}
+      <h2 id="members-heading" ref={heading} tabIndex={-1} className="sr-only">
+        People
+      </h2>
+      {members === null && error !== null && (
+        <LoadError
+          text={error}
+          onRetry={() => {
+            heading.current?.focus(); // the button is about to go
+            void change();
+          }}
+        />
+      )}
+      {members !== null && error !== null && (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {members === null && error === null && (
+        <div>
+          <p className="sr-only">Loading…</p>
+          <Skeleton className="h-40 w-full" />
+        </div>
+      )}
+      {members !== null && members.length > PAGE_ROWS && (
+        <search className="mb-3 block">
+          <Input
+            type="search"
+            aria-label="Search people"
+            placeholder="Search by name"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(0);
             }}
           />
-        )}
-        {members !== null && error !== null && (
-          <p role="alert" className="mb-3 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {members === null && error === null && (
-          <div>
-            <p className="sr-only">Loading…</p>
-            <Skeleton className="h-14 w-full" />
-          </div>
-        )}
-        {members !== null && members.length > PAGE_ROWS && (
-          <search className="mb-3 block">
-            <Input
-              type="search"
-              aria-label="Search people"
-              placeholder="Search by name"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(0);
-              }}
-            />
-          </search>
-        )}
-        <p role="status" className="text-sm text-muted-foreground empty:hidden">
-          {members !== null &&
-            members.length > 0 &&
-            found.length === 0 &&
-            "Nobody here has that name."}
-        </p>
-        {shown.length > 0 && (
-          <Table aria-label="People in this company">
-            <thead className="border-b bg-muted/40">
-              <tr>
-                <TableHead>Name</TableHead>
-                <TableHead className="hidden sm:table-cell">Joined</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {shown.map((person) => (
-                <PersonRow
-                  key={person.member_id}
-                  person={person}
-                  shared={members?.some((other) => other !== person && sameName(other, person))}
-                  grantable={GRANTABLE[role]}
-                  confirming={confirming?.id === person.member_id ? confirming : null}
-                  onAsk={(next) => {
-                    setConfirming({ id: person.member_id, role: next });
-                  }}
-                  onCancel={() => {
-                    setConfirming(null);
-                    heading.current?.focus();
-                  }}
-                  onConfirm={(next) => {
-                    setConfirming(null);
-                    // The row and its buttons are about to go: keep focus in the section.
-                    heading.current?.focus();
-                    void change(() =>
-                      next === null
-                        ? removeMember(deps, person.member_id)
-                        : changeRole(deps, person.member_id, next),
-                    );
-                  }}
-                />
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {pager}
-      </CardContent>
-    </Card>
+        </search>
+      )}
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+        {members !== null &&
+          members.length > 0 &&
+          found.length === 0 &&
+          "Nobody here has that name."}
+      </p>
+      {shown.length > 0 && (
+        <Table aria-label="People in this company">
+          <thead className="border-b bg-muted/40">
+            <tr>
+              <TableHead>Name</TableHead>
+              <TableHead className="hidden sm:table-cell">Joined</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {shown.map((person) => (
+              <PersonRow
+                key={person.member_id}
+                person={person}
+                shared={members?.some((other) => other !== person && sameName(other, person))}
+                grantable={GRANTABLE[role]}
+                confirming={confirming?.id === person.member_id ? confirming : null}
+                onAsk={(next) => {
+                  setConfirming({ id: person.member_id, role: next });
+                }}
+                onCancel={() => {
+                  setConfirming(null);
+                  heading.current?.focus();
+                }}
+                onConfirm={(next) => {
+                  setConfirming(null);
+                  // The row and its buttons are about to go: keep focus in the section.
+                  heading.current?.focus();
+                  void change(() =>
+                    next === null
+                      ? removeMember(deps, person.member_id)
+                      : changeRole(deps, person.member_id, next),
+                  );
+                }}
+              />
+            ))}
+          </tbody>
+        </Table>
+      )}
+      {pager}
+    </section>
   );
 }

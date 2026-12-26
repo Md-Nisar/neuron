@@ -44,14 +44,14 @@ export function DeleteSection({
           Delete this company
         </h2>
         <CardDescription>
-          It closes at once for everyone, you included. After 30 days, everything in it is deleted:
-          its people&apos;s chats, memories and all knowledge bases with their files. Until then,
-          only the operator of this service can bring it back. Personal workspaces stay as they are.
+          It closes at once for everyone. After 30 days all its chats, memories, knowledge bases and
+          files are deleted. Until then, only the operator of this service can bring it back.
+          Personal workspaces stay as they are.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <label htmlFor="delete-confirm" className="block text-sm">
-          Type <strong className="font-mono">{shown}</strong> to confirm
+          Type <strong>{shown}</strong> to confirm
         </label>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <Input

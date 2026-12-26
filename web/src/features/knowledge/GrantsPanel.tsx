@@ -140,31 +140,15 @@ export function GrantsPanel({
 
   return (
     <section aria-labelledby="sharing-heading" className="max-w-3xl space-y-4">
-      <div className="space-y-1">
-        <h2
-          id="sharing-heading"
-          ref={heading}
-          tabIndex={-1}
-          className="truncate text-sm font-semibold outline-none"
-        >
-          Sharing {name}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {rolesActive
-            ? `Share it with ${deps.company === undefined ? "" : "everyone in the company, or with "}a role that people's sign-in carries. A change counts from their next request.`
-            : `${ROLES_OFF} Only you can use it: roles still listed give nobody access.`}
-        </p>
-      </div>
-      {rolesActive && (
-        <dl className="grid gap-2 sm:grid-cols-3">
-          {LEVELS.map((level) => (
-            <div key={level} className="rounded-lg border px-3 py-2">
-              <dt className="text-xs font-medium">{ACCESS_TEXT[level].label}</dt>
-              <dd className="text-xs text-muted-foreground">{ACCESS_TEXT[level].detail}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {/* The page and the open tab say the same to people who see them. */}
+      <h2 id="sharing-heading" ref={heading} tabIndex={-1} className="sr-only">
+        Sharing {name}
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        {rolesActive
+          ? `Share it with ${deps.company === undefined ? "" : "everyone in the company, or with "}a role that people's sign-in carries.`
+          : `${ROLES_OFF} Only you can use it: roles still listed give nobody access.`}
+      </p>
       {error !== null && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -235,9 +219,8 @@ export function GrantsPanel({
         </p>
       )}
       {grants?.length === 0 && everyone === null && rolesActive && (
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-          Not shared with any role. {base.access === "owner" ? "Only you" : "Only its owner"} can
-          use it.
+        <p className="text-sm text-muted-foreground">
+          {base.access === "owner" ? "Only you" : "Only its owner"} can use it.
         </p>
       )}
       <ul
@@ -290,10 +273,7 @@ export function GrantsPanel({
         })}
       </ul>
       {grants !== null && rolesActive && (
-        <form
-          onSubmit={add}
-          className="flex flex-wrap items-end gap-2 rounded-xl border bg-muted/30 p-4"
-        >
+        <form onSubmit={add} className="flex flex-wrap items-end gap-2">
           <div className="min-w-40 flex-1 space-y-1">
             <label className="block text-sm font-medium" htmlFor="grant-role">
               Role
@@ -326,10 +306,18 @@ export function GrantsPanel({
               ))}
             </select>
           </div>
-          <Button type="submit" size="sm">
-            Share
-          </Button>
+          <Button type="submit">Share</Button>
         </form>
+      )}
+      {rolesActive && (
+        <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-3">
+          {LEVELS.map((level) => (
+            <div key={level}>
+              <dt className="font-medium">{ACCESS_TEXT[level].label}</dt>
+              <dd className="text-muted-foreground">{ACCESS_TEXT[level].detail}</dd>
+            </div>
+          ))}
+        </dl>
       )}
     </section>
   );

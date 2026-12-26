@@ -84,19 +84,19 @@ it("shows one part at a time to an admin, without what only an owner may do", as
       : jsonResponse(200, { invitations: [] }),
   );
   expect(await screen.findByText("Mia")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Leave" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Leave company" })).toBeNull();
   expect(await accessibilityViolations(view.container)).toEqual([]);
   await user.click(screen.getByRole("tab", { name: "Invitations" }));
   expect(screen.getByText("No open links.")).toBeVisible();
   await user.click(screen.getByRole("tab", { name: "Settings" }));
-  expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Leave company" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Delete this company" })).toBeNull();
   expect(await accessibilityViolations(view.container)).toEqual([]);
 });
 
 it("shows a plain member only the way out, and asks for no list", async () => {
   const { fetch } = show("member", () => jsonResponse(403, {}));
-  expect(await screen.findByRole("button", { name: "Leave" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Leave company" })).toBeInTheDocument();
   expect(screen.queryByRole("tab")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
 });

@@ -37,9 +37,8 @@ export function CompanyExportSection({ deps }: Readonly<{ deps: DataDeps }>) {
           Export this company
         </h2>
         <CardDescription>
-          Download the list of people and the shared knowledge bases with their documents (names,
-          sizes and status, not the files) as one JSON file. Nobody&apos;s private chats, memories
-          or unshared knowledge bases are in it.
+          One JSON file with the people, the shared knowledge bases and their document names. It
+          leaves out the files themselves and everyone&apos;s private data.
         </CardDescription>
       </CardHeader>
       <CardContent>
