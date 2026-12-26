@@ -79,6 +79,11 @@ def test_a_remembered_note_waits_for_approval_and_is_stored_once_approved(user: 
 
     pending = client.get(f"/v1/threads/{thread_id}/approval").json()  # a reloaded client
     assert pending["approval"]["approval_id"] == approval_id
+    # The page shows the card on the turn that waits, so the history must have that turn.
+    asked, waiting = client.get(f"/v1/threads/{thread_id}/messages").json()["messages"]
+    assert (asked["role"], asked["content"]) == ("user", "remember: I like tea")
+    assert [(c["name"], c["status"]) for c in waiting["tool_calls"]] == [("remember", "pending")]
+    assert client.get("/v1/me/threads").json()["threads"][0]["message_count"] == 1
 
     response = client.post(
         f"/v1/threads/{thread_id}/approvals/{approval_id}/stream", json={"decision": "approve"}
@@ -87,6 +92,7 @@ def test_a_remembered_note_waits_for_approval_and_is_stored_once_approved(user: 
     assert names[-2:] == ["final", "done"]
     memories = client.get("/v1/me/memories").json()
     assert [m["text"] for m in memories["memories"]] == ["I like tea"]
+    assert client.get(f"/v1/threads/{thread_id}/messages").json()["total"] == 2  # no turn twice
 
     again = client.post(
         f"/v1/threads/{thread_id}/approvals/{approval_id}", json={"decision": "approve"}

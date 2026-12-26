@@ -87,6 +87,11 @@ async def test_a_read_grant_shares_search_and_citations_until_it_is_revoked(
     assert [b["kb_id"] for b in listed] == [base["kb_id"]]
     assert _ids(_search(client, bob, query="budget forecast")[1]) == [chunk]
     assert _status(client, bob, "GET", citation) == 200
+    # What decides whether a run is offered the knowledge tools at all.
+    readable = api_main.knowledge.any_readable
+    assert await readable("someone", frozenset({"finance"}))
+    assert not await readable("someone", frozenset({"legal"}))
+    assert await readable(await _owner_of(db, base["kb_id"]))
     # Another role sees nothing, as an unknown id.
     assert _ids(_search(client, carol, query="budget forecast")[1]) == []
     assert _status(client, carol, "GET", citation) == 404

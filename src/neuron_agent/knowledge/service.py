@@ -482,6 +482,11 @@ class KnowledgeBases:
         self._audit("knowledge_bases_read", owner_key, _READ, count=len(bases))
         return bases
 
+    async def any_readable(self, owner_key: str, roles: frozenset[str] = frozenset()) -> bool:
+        """Whether the caller can read any base, their own or shared with them."""
+        async with self._transaction(owner_key) as conn:
+            return bool((await KnowledgeAuthorization.allowed_kbs(conn, owner_key, roles)).read)
+
     async def create(
         self, owner_key: str, name: str, processing: str, language: KnowledgeLanguage = "simple"
     ) -> KnowledgeBase:

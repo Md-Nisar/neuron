@@ -22,9 +22,12 @@ from langchain_core.messages import (
     AIMessageChunk,
     BaseMessage,
     HumanMessage,
+    ToolCall,
     ToolMessage,
 )
 from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import CheckpointTuple
+from langgraph.checkpoint.serde.types import INTERRUPT
 from langgraph.types import Command, Interrupt, StateSnapshot
 from opentelemetry import trace
 from opentelemetry.trace import Span
@@ -54,10 +57,10 @@ from neuron_agent.errors.base import (
 from neuron_agent.graphs.main_graph import build_graph
 from neuron_agent.knowledge.retrieval import Retriever
 from neuron_agent.knowledge.service import KnowledgeBases
-from neuron_agent.knowledge.tools import knowledge_specs
+from neuron_agent.knowledge.tools import KNOWLEDGE_TOOL_SCOPES, knowledge_specs
 from neuron_agent.memory.store import Memory, MemoryStore, memory_id_key
 from neuron_agent.memory.tools import memory_specs
-from neuron_agent.models.pasted_text import pasted_text_of, with_pasted_text
+from neuron_agent.models.pasted_text import pasted_text_of, user_turn, with_pasted_text
 from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_correlation_context
@@ -367,6 +370,9 @@ class AgentService:
             with self._persistence_errors():
                 thread_id = await self._resolve_thread(request.thread_id, owner_key)
             bind_correlation_context(request_id=None, thread_id=thread_id)
+            authorization = await self._authorization(
+                owner_key, principal, usage, request.knowledge_base_ids
+            )
             lease = self._count_in_flight(
                 await self._claim(
                     thread_id, streaming=streaming, owner_key=budget_key, principal=principal
@@ -405,9 +411,7 @@ class AgentService:
                 "run_id": run_id,
                 **owner_state,
             },
-            authorization=self._authorization(
-                owner_key, principal, usage, request.knowledge_base_ids
-            ),
+            authorization=authorization,
             budget_key=budget_key,
             budget_reservation=reservation,
             checkpoint_owner=owner_key,
@@ -637,6 +641,9 @@ class AgentService:
             budget_key, principal, self._settings.max_output_tokens
         )
         try:
+            authorization = await self._authorization(
+                owner_key, principal, usage, knowledge_base_ids
+            )
             lease = self._count_in_flight(
                 await self._claim(
                     thread_id, streaming=streaming, owner_key=budget_key, principal=principal
@@ -678,7 +685,7 @@ class AgentService:
             thread_id=thread_id,
             run_id=run_id,
             graph_input=Command(resume={"decisions": [{"type": decision}] * actions}),
-            authorization=self._authorization(owner_key, principal, usage, knowledge_base_ids),
+            authorization=authorization,
             budget_key=budget_key,
             budget_reservation=reservation,
             checkpoint_owner=owner_key,
@@ -707,12 +714,9 @@ class AgentService:
         checkpointer = self._persistence.checkpointer
         if not interrupts or checkpointer is None:
             return interrupts
-        item = await checkpointer.aget_tuple(snapshot.config)
-        writes = (item.pending_writes if item else None) or []
-        decided = {task_id for task_id, channel, _ in writes if channel == _DECIDED}
-        return [i for i in interrupts if i.id not in decided]
+        return _not_decided(interrupts, await checkpointer.aget_tuple(snapshot.config))
 
-    def _authorization(
+    async def _authorization(
         self,
         owner_key: str | None,
         principal: Principal | None,
@@ -729,6 +733,8 @@ class AgentService:
             permissions = principal.scopes
         else:
             permissions = frozenset()
+        if await self._has_no_knowledge(owner_key, principal, permissions):
+            permissions -= frozenset(KNOWLEDGE_TOOL_SCOPES.values())
         return AuthorizationContext(
             permissions,
             principal,
@@ -738,6 +744,28 @@ class AgentService:
             owner_key=owner_key,
             knowledge_base_ids=frozenset(knowledge_base_ids) if knowledge_base_ids else None,
         )
+
+    async def _has_no_knowledge(
+        self, owner_key: str | None, principal: Principal | None, permissions: frozenset[str]
+    ) -> bool:
+        """Whether the caller can read no knowledge base at all.
+
+        A run that may search must search first and then answer from the documents
+        (`knowledge_first_middleware`), so with nothing to search, every question would cost a
+        search and end in "your documents have nothing on it". When this cannot be read the
+        tools stay, and report the outage themselves.
+        """
+        if (
+            not self._settings.knowledge_enabled
+            or owner_key is None
+            or KNOWLEDGE_TOOL_SCOPES["search_knowledge"] not in permissions
+        ):
+            return False
+        roles = principal.roles if principal is not None else frozenset()
+        try:
+            return not await self._knowledge.any_readable(owner_key, roles)
+        except AppError:
+            return False
 
     async def invoke(
         self,
@@ -1116,12 +1144,12 @@ class AgentService:
         bind_correlation_context(request_id=None, thread_id=thread_id)
         with self._persistence_errors():
             snapshot = await self._owned_snapshot(thread_id, owner_key)
-            awaiting = bool(await self._undecided(snapshot))
+            interrupts = await self._undecided(snapshot)
         turns, total = _public_thread_page(
-            snapshot.values.get("messages", []),
+            _with_waiting_turn(snapshot.values, interrupts),
             offset=offset,
             limit=limit,
-            awaiting_decision=awaiting,
+            awaiting_decision=bool(interrupts),
         )
         turns = await self._hide_unreadable_rows(turns, owner_key, principal)
         response = ThreadHistoryResponse(
@@ -1580,8 +1608,15 @@ class AgentService:
         if item is None or item.metadata.get("owner") != owner_key:
             return None
         channels = item.checkpoint.get("channel_values", {})
-        raw_messages = channels.get("messages", []) if isinstance(channels, dict) else []
-        return _public_thread_messages(raw_messages)
+        if not isinstance(channels, dict):
+            return []
+        paused = [
+            interrupt
+            for _, channel, value in item.pending_writes or []
+            if channel == INTERRUPT
+            for interrupt in value
+        ]
+        return _public_thread_messages(_with_waiting_turn(channels, _not_decided(paused, item)))
 
     async def delete_thread(
         self, thread_id: str, user_id: str | None, *, principal: Principal | None = None
@@ -1670,6 +1705,36 @@ class AgentService:
                 principal, self._settings.identity_hash_key.get_secret_value()
             )
         return _hash_identifier(user_id) if user_id else None
+
+
+def _not_decided(interrupts: list[Interrupt], item: CheckpointTuple | None) -> list[Interrupt]:
+    """The interrupts of a checkpoint without a stored decision."""
+    writes = (item.pending_writes if item else None) or []
+    decided = {task_id for task_id, channel, _ in writes if channel == _DECIDED}
+    return [i for i in interrupts if i.id not in decided]
+
+
+def _with_waiting_turn(values: Mapping[str, Any], interrupts: list[Interrupt]) -> list[Any]:
+    """The thread's stored messages and, while a run waits for a decision, that run's turn.
+
+    A turn is stored only with its answer (ADR 0005), so until the decision the user's message
+    is in `user_message` and the tool calls are in the interrupt. Without them a client that
+    opens the thread could not show, or decide, what it waits for.
+    """
+    messages = values.get("messages")
+    stored = list(messages) if isinstance(messages, list) else []
+    text = values.get("user_message")
+    if not interrupts or not isinstance(text, str) or not text:
+        return stored
+    calls: list[ToolCall] = [
+        {"name": action.name, "args": action.args, "id": f"{interrupts[0].id}-{index}"}
+        for index, action in enumerate(_approval_request(interrupts[0]).actions)
+    ]
+    return [
+        *stored,
+        user_turn(text, values.get("pasted_text")),
+        AIMessage(content="", tool_calls=calls),
+    ]
 
 
 def _approval_request(interrupt: Interrupt) -> ApprovalRequest:
