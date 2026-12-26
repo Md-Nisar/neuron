@@ -26,6 +26,9 @@
   question into SQL, validates it, and runs it read-only under the asker's own database role.
 - **Secure by design.** Sign-in through any OIDC provider, every tool allow-listed and checked on
   each call, retrieved text treated as untrusted. The model is never the security boundary.
+- **For one person or a whole company** (companies are off by default). People join a company by
+  invitation link and share knowledge bases there. Private chats stay private, from its owners too.
+  [Guide](docs/product_documentation/how-to/company-workspaces.md).
 - **Shows its work.** Answers stream as they are written, with the steps taken above them.
 
 ## See it

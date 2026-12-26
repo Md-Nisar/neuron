@@ -165,7 +165,7 @@ more"), with `PATCH /v1/threads/{id}` to rename and `DELETE /v1/threads/{id}` to
   "Waiting for approval" notice is shown and nothing can be decided. A card addressed to another
   thread is never shown. Opening is disabled while a reply streams.
 
-## Workspaces (`src/features/workspaces`, in development)
+## Workspaces (`src/features/workspaces`)
 
 Someone who is in a company (ADR 0023) gets a switcher at the top of the sidebar: their personal
 workspace, or one of the companies `GET /v1/me/workspaces` lists (scope `workspaces:read`). Nobody

@@ -30,21 +30,20 @@ make web-install
 ```
 
 ### Step 2: Configure Web Environment
-Create or edit `web/.env.local`:
+The defaults suit the local stack. To change them, create `web/.env.local`:
 
 ```bash
 # URL of the running FastAPI backend
 VITE_API_URL=http://127.0.0.1:8000
 
 # OIDC Identity Provider Issuer
-VITE_AUTH_ISSUER=http://localhost:8180/realms/neuron
+VITE_OIDC_ISSUER=http://localhost:8180/realms/neuron
 
 # OIDC Public Client ID
-VITE_AUTH_CLIENT_ID=neuron-web
-
-# Requested OAuth Scopes
-VITE_AUTH_SCOPES=openid profile email agent:invoke agent:approve threads:read threads:write feedback:write threads:delete data:erase memories:read memories:write knowledge:read knowledge:write knowledge:admin tools:calculator tools:list_knowledge_bases tools:search_knowledge tools:get_document_excerpt tools:find_tables tools:query_table
+VITE_OIDC_CLIENT_ID=neuron-web
 ```
+
+The app asks the provider only for `openid profile`. What a person may do comes from their role, through the API's `APP_AUTH_ROLE_PERMISSIONS`. Company workspaces need `workspaces:read` and `workspaces:manage` there.
 
 > [!NOTE]
 > The web application requires the backend API to be running in `APP_AUTH_MODE=jwt`. When running against an API configured with `APP_AUTH_MODE=none`, the Knowledge screen will indicate "Your session ended" because unauthenticated requests carry no user identity.
@@ -126,6 +125,7 @@ graph TD
         Chat["Chat Screen (features/chat/)"]
         KnowledgeUI["Knowledge Manager (features/knowledge/)"]
         PrivacyUI["Data Subject Controls (features/data/)"]
+        CompanyUI["Company and Workspace Switcher (features/workspaces/)"]
     end
 
     subgraph ChatComponents ["Chat Sub-Components"]
@@ -161,3 +161,4 @@ graph TD
    - **Document Deletion & Resilient Polling:** Individual documents can be deleted. Polling employs exponential backoff (2s up to 15s) and automatically handles HTTP 429/503 rate limits using server `Retry-After` headers (UX-01).
 4. **Citation Sheets (`SourceSheet`):** Clicking a source chip under an agent answer opens a drawer fetching the verified document chunk and its neighboring paragraphs from the API.
 5. **GDPR Export & Erasure Screen:** Users can download their complete data export JSON file or trigger complete account data erasure with confirmation modals.
+6. **Company Workspaces (ADR 0023):** Someone who is in a company gets a workspace switcher at the top of the sidebar and a **Company** page: People, Invitations, Usage and Settings for owners and admins, and leaving for members. Every request then carries `X-Workspace-Id`. An invitation link opens a **Join a company** dialog after sign-in. What each role can do is in [Work Together in a Company Workspace](company-workspaces.md).

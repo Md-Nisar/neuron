@@ -1,16 +1,16 @@
 # Neuron Agent — Official Product Documentation Suite
 
 > **Standard Alignment:** Structured in accordance with ISO/IEC/IEEE 26514:2022 (*Software User Documentation*) principles and Diátaxis documentation modes  
-> **Product Version:** 1.2.0  
+> **Product Version:** 1.5.0  
 > **Status:** Production-Ready & Code-Verified  
-> **Repository Baseline:** Release v1.2.0 (Commit `7e28daa`)  
+> **Repository Baseline:** Release v1.5.0 (Commit `b85b6c3`)  
 > **Documentation Custodian:** Md Nisar Ahmed (`nisar.a@entomo.co`)
 
 ---
 
 ## 1. Documentation Purpose and Scope
 
-This document suite serves as the definitive, production-grade technical and operational manual for **Neuron Agent** (version 1.2.0). Every procedure, architecture diagram, configuration parameter, API contract, database schema, and operational runbook in this suite is directly traced to, and validated against, the underlying Python service codebase (`src/neuron_agent/`), the frontend single-page application (`web/`), the automated test suite (`tests/`), and formal architectural decision records (`docs/decisions/` ADR 0001 through ADR 0014).
+This document suite serves as the definitive, production-grade technical and operational manual for **Neuron Agent** (version 1.5.0). Every procedure, architecture diagram, configuration parameter, API contract, database schema, and operational runbook in this suite is directly traced to, and validated against, the underlying Python service codebase (`src/neuron_agent/`), the frontend single-page application (`web/`), the automated test suite (`tests/`), and formal architectural decision records (`docs/decisions/` ADR 0001 through ADR 0023).
 
 ### Objectives
 1. **Adherence to International Information Design Standards:** Conforms to ISO/IEC/IEEE 26514:2022 recommendations for accuracy, completeness, clarity, conciseness, maintainability, and task-orientation.
@@ -67,13 +67,14 @@ docs/product_documentation/
 │   ├── mcp-integration-and-approvals.md             # Streamable HTTP MCP, tool pinning, human approval gates
 │   ├── memory-and-privacy.md                        # User note engine, remember/recall/forget, GDPR erase/export
 │   ├── web-application.md                           # React/Vite web UI deployment, PKCE authentication, CSP
+│   ├── company-workspaces.md                        # Companies: joining, people, sharing, leaving, set-up
 │   ├── data-gateway.md                              # Experimental database questions: users, operators, hardening
 │   └── production-operations.md                     # Deployment, health probes, Prometheus/OTel, runbooks, backup
 ├── reference/
 │   ├── rest-api.md                                  # Complete REST API reference (45 endpoints with schemas)
 │   ├── sse-protocol.md                              # Server-Sent Events (SSE) Protocol v1 specification
 │   ├── configuration.md                             # Complete APP_* settings dictionary & validation rules
-│   ├── database-schema.md                           # PostgreSQL tables, indexes, RLS policies, 29 migrations
+│   ├── database-schema.md                           # PostgreSQL tables, indexes, RLS policies, 51 migrations
 │   ├── error-catalogue.md                           # Error taxonomy, HTTP status codes, retryability, client visibility
 │   └── cli-and-commands.md                          # neuron-api, neuron-worker, neuron-mcp-pin, CLI tools, Makefile
 ├── explanation/
@@ -93,6 +94,7 @@ docs/product_documentation/
 | Audience Persona | Responsibilities & Focus | Key Documents to Read |
 | :--- | :--- | :--- |
 | **Application Developer** | Integrates backend and frontend clients with Neuron via REST API and SSE stream; configures custom tools. | [`tutorials/getting-started.md`](tutorials/getting-started.md)<br>[`reference/rest-api.md`](reference/rest-api.md)<br>[`reference/sse-protocol.md`](reference/sse-protocol.md)<br>[`how-to/mcp-integration-and-approvals.md`](how-to/mcp-integration-and-approvals.md) |
+| **Company Owner / Admin / Member** | Works with colleagues in a company workspace: invites people, shares knowledge, leaves or closes a company. | [`how-to/company-workspaces.md`](how-to/company-workspaces.md) |
 | **Site Reliability Engineer (SRE) / DevOps** | Provisions PostgreSQL, Keycloak, worker processes, and Docker/Render hosting; configures telemetry and alerts. | [`how-to/persistence-and-storage.md`](how-to/persistence-and-storage.md)<br>[`how-to/production-operations.md`](how-to/production-operations.md)<br>[`reference/configuration.md`](reference/configuration.md)<br>[`reference/cli-and-commands.md`](reference/cli-and-commands.md) |
 | **Enterprise Security Officer** | Audits trust boundaries, HMAC identity isolation, RLS rules, data retention, prompt injection controls, and tool safety. | [`explanation/security-and-threat-model.md`](explanation/security-and-threat-model.md)<br>[`how-to/authentication-and-authorization.md`](how-to/authentication-and-authorization.md)<br>[`explanation/observability-and-governance.md`](explanation/observability-and-governance.md) |
 | **Data Protection & Compliance Officer** | Verifies GDPR/CCPA data subject export and erasure rights, token budgeting, and zero-prompt-leak logging. | [`how-to/memory-and-privacy.md`](how-to/memory-and-privacy.md)<br>[`specifications/functional-specifications.md`](specifications/functional-specifications.md)<br>[`reference/database-schema.md`](reference/database-schema.md) |
@@ -111,6 +113,7 @@ Every documented topic maps directly to code implementations, architectural deci
 | **Auth & Scopes** | `src/neuron_agent/security/auth.py` | ADR 0006 | `tests/unit/test_auth.py`, `tests/security/test_principal_roles.py` |
 | **Checkpointer & Migrations** | `src/neuron_agent/persistence/` | ADR 0002, 0008, 0011, 0014 | `tests/unit/test_migrations_policy.py`, `tests/integration/test_postgres_retention.py` |
 | **Knowledge Engine (RAG)** | `src/neuron_agent/knowledge/` | ADR 0014 | `tests/unit/test_knowledge_storage.py`, `tests/security/test_knowledge_api.py`, `tests/integration/test_postgres_knowledge_reindex.py` |
+| **Company Workspaces** | `src/neuron_agent/persistence/workspaces.py` | ADR 0023 | `tests/integration/test_postgres_workspace*.py`, `web/e2e/workspaces.spec.ts` |
 | **Memory Notes** | `src/neuron_agent/memory/` | ADR 0009 | `tests/security/test_memory_api.py`, `tests/unit/test_memory_store.py` |
 | **MCP Integration** | `src/neuron_agent/tools/mcp/` | ADR 0009 | `tests/unit/test_mcp_client.py`, `tests/unit/test_mcp_wiring.py` |
 | **Approvals Workflow** | `src/neuron_agent/services/agent_service.py` | ADR 0009 | `tests/security/test_approval_api.py`, `tests/graph/test_approval_gate.py` |

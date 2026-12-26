@@ -91,13 +91,15 @@ APP_AUTH_ROLE_PERMISSIONS='{
     "agent:invoke", "agent:approve", "threads:read", "threads:write",
     "feedback:write", "threads:delete", "data:erase", "memories:read",
     "memories:write", "tools:calculator", "knowledge:read", "knowledge:write",
-    "knowledge:admin", "tools:list_knowledge_bases", "tools:search_knowledge", "tools:get_document_excerpt"
+    "knowledge:admin", "tools:list_knowledge_bases", "tools:search_knowledge", "tools:get_document_excerpt",
+    "workspaces:read", "workspaces:manage"
   ],
   "user": [
     "agent:invoke", "agent:approve", "threads:read", "threads:write",
     "feedback:write", "threads:delete", "memories:read", "memories:write",
     "tools:calculator", "knowledge:read", "knowledge:write", "knowledge:admin",
-    "tools:list_knowledge_bases", "tools:search_knowledge", "tools:get_document_excerpt"
+    "tools:list_knowledge_bases", "tools:search_knowledge", "tools:get_document_excerpt",
+    "workspaces:read", "workspaces:manage"
   ],
   "viewer": [
     "threads:read", "knowledge:read"
@@ -118,6 +120,10 @@ Neuron allows users to share resources (such as Knowledge Bases) with colleagues
    - If a token exceeds either bound, all roles are dropped for safety and an `auth_roles_dropped` audit event is emitted.
 3. **No Ambient Privileges:** Roles by themselves grant **zero** API privileges. All API endpoints require verified OAuth `scopes`. Token roles are used exclusively for evaluating resource-level access grants (e.g. `knowledge.grants`).
 4. **Zero-Leak Logging:** Verified roles are held in memory on the `Principal` object during request execution and are never recorded in application logs.
+5. **Allowed Roles Only:** Only the roles listed in `APP_KNOWLEDGE_SHARING_ROLES` can be shared with; a grant to any other role gives no access.
+
+### Company Roles Are Separate
+A company role (`owner`, `admin` or `member`, ADR 0023) is kept in Neuron's database, not in the token. An action in a company needs both the token's permission (`workspaces:read`, `workspaces:manage`) and a company role that allows it. `workspaces:manage` alone gives no power in any company, and members need it to join and leave. See [Work Together in a Company Workspace](company-workspaces.md).
 
 ---
 

@@ -30,6 +30,8 @@ v1.0.0 is the v0.9.0 candidate plus fixes, tests and the login theme, with no co
 
 v1.1.0 ("Personal Knowledge") is designed in [ADR 0014](decisions/0014-knowledge-engine.md), Accepted 2026-11-02. Released 2026-11-10 (tag `v1.1.0`). Scope: RAG-E00 to RAG-E08 in the [RAG backlog](product/NEURON_RAG_PRODUCT_BACKLOG.md); status in the [tracker](product/RAG_IMPLEMENTATION_TRACKER.md). v1.2.0 (RAG-E09, retrieval quality and sharing) was released 2026-11-13 from `97072d8`. v1.3.0 (RAG-E10's web pages and self-hosted chat model, epic #577; ADR 0014 amendment "external sources") was tagged 2026-11-16 from `2b373d3`. v1.4.0 (RAG-11.01, questions about uploaded tables; epic #593; ADR 0014 amendment "tables") was tagged 2026-11-17 from `b8a4e03`. GitHub and MCP sources and the rest of RAG-E11 and RAG-E12 have no release yet.
 
+v1.5.0 ("Company workspaces") is designed in [ADR 0023](decisions/0023-workspaces.md). Scope: WS-E00 to WS-E04 in the [workspaces backlog](product/NEURON_WORKSPACES_BACKLOG.md); how to use it is in the [guide](product_documentation/how-to/company-workspaces.md). It was tagged 2026-12-26 from `b85b6c3`. Company login (WS-E05) and billing (WS-E06) wait for a customer.
+
 ## Deferred until after v1.0.0
 
 | Item | What is left | Owner release |
