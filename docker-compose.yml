@@ -67,6 +67,8 @@ x-api-env: &api-env
   APP_WORKSPACE_MAX_DOCUMENTS: ${APP_WORKSPACE_MAX_DOCUMENTS:-10000}
   APP_KNOWLEDGE_ENABLED: "true"
   APP_KNOWLEDGE_BLOB_ROOT: /var/lib/neuron/knowledge-blobs
+  # Roles a base may be shared with, for example '["neuron-user"]'. Empty: no sharing by role.
+  APP_KNOWLEDGE_SHARING_ROLES: ${APP_KNOWLEDGE_SHARING_ROLES:-[]}
   <<: *embedding-env
   # A question over documents can cost 15,000 tokens or more: the service's default of 100,000 an
   # hour locks a person testing with a real model out after a few questions.

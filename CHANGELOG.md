@@ -5,6 +5,12 @@
 - The company pages, the invitation dialog and the sharing panel show less text and fewer boxes. What leaving a company means is shown when a person chooses to leave, before they confirm.
 - Documentation: a guide to company workspaces for owners, admins, members and operators (`docs/product_documentation/how-to/company-workspaces.md`), and the product documentation is brought up to 1.5.0.
 - Security (Data Gateway, off by default): some statements could read, or sort by, a column tagged `pii` or `free_text`, within the rows the caller may see. The SQL validator now refuses them. Acme's data roles no longer hold a grant on such columns: reload it with `make acme-load`. For your own source, grant only the columns a role may read (`docs/product_documentation/how-to/data-gateway.md`, "Database hardening").
+- A conversation that waits for an approval shows its message and its approval card when it is opened again, and is counted and exported. Before, it opened empty and could not be decided.
+- A person with no knowledge base is no longer told that their documents have nothing on every question: the knowledge tools are offered only when there is a base to read.
+- A question about pasted text is no longer answered with "your documents do not contain this": the search before every answer is not forced on a message with a paste.
+- The assistant asks once about saving a note. A model that repeats the call after the answer no longer brings the approval back, and a rejected note stays rejected.
+- Web app: a waiting tool is no longer listed as done, a used-up token budget says so in minutes, a new company role shows when the Company page is opened, upload errors name CSV and UTF-8, and the page has an icon. The sign-in page shows Neuron's name and mark.
+- Local Docker stack: `alice` and `bob` keep their data when the Keycloak container is made again, embeddings can run on the machine (Ollama, profile `embeddings`), the worker and API share every embedding setting, and `APP_KNOWLEDGE_SHARING_ROLES` and `APP_USER_TOKEN_BUDGET` can be set. A stack made before this change shows both users as new: their old data stays under the old IDs, so start over with `down -v`.
 - Security: outbound requests refuse addresses in the deprecated IPv6 site-local range `fec0::/10`.
 
 ## 1.5.0

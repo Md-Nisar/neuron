@@ -169,6 +169,7 @@ When cross-origin resource sharing is configured via `APP_CORS_ALLOWED_ORIGINS`:
     "offset": 0
   }
   ```
+- While a run waits for an approval, its message and an assistant message with the waiting tool calls are the last two messages.
 
 ### 4.2 Rename Thread
 `PATCH /v1/threads/{thread_id}`  

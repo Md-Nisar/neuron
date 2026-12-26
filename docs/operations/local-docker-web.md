@@ -43,10 +43,11 @@ Compose reads `.env` next to `docker-compose.yml`. Every setting is optional.
 
 | Set | Effect |
 |---|---|
-| `NVIDIA_API_KEY` (or `OPENAI_API_KEY`) and `APP_DEFAULT_MODEL` | A real model instead of the fake development model, for example `APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b` |
+| `NVIDIA_API_KEY` (or `OPENAI_API_KEY`) and `APP_DEFAULT_MODEL` | A real model instead of the fake development model, for example `APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3.5-lightning-30b-a3b` (which models answer depends on the account) |
 | `APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia` | Real embeddings (needs `NVIDIA_API_KEY`); document text is sent to NVIDIA's API. Changing the provider needs `down -v`, because vectors from different providers do not mix. |
 | `COMPOSE_PROFILES=embeddings` and the settings in "Embeddings on this machine" below | Real embeddings without a hosted provider, for example when NVIDIA's free tier does not answer |
 | `APP_USER_TOKEN_BUDGET` | Tokens one user may spend per hour (1,000,000 here; the service's own default is 100,000, about seven questions over documents) |
+| `APP_KNOWLEDGE_SHARING_ROLES=["neuron-user"]` | Lets a knowledge base be shared with that role in the **Sharing** tab. Empty here and by default: no role can be shared with. |
 | `COMPOSE_PROFILES=pdf` and `APP_KNOWLEDGE_PARSER_URL=http://docling:5001` | PDF and Office parsing through docling-serve. The image is 7.6 GB and takes about 2.5 minutes to start. Without it, those files fail at once with "Document processing is not set up on this service". |
 
 ### Embeddings on this machine
