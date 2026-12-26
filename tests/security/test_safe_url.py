@@ -35,6 +35,8 @@ _BLOCKED_ADDRESSES = [
     "http://[fc00::1]/",
     "http://[3fff::1]/",  # documentation range added in 2024
     "http://[3fff:fff:ffff::1]/",
+    "http://[fec0::1]/",  # deprecated site-local range
+    "http://[feff::1]/",
     "http://[::ffff:127.0.0.1]/",
     "http://[::ffff:7f00:1]/",
     "http://[::ffff:169.254.169.254]/",

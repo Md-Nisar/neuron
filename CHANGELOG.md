@@ -4,6 +4,8 @@
 
 - The company pages, the invitation dialog and the sharing panel show less text and fewer boxes. What leaving a company means is shown when a person chooses to leave, before they confirm.
 - Documentation: a guide to company workspaces for owners, admins, members and operators (`docs/product_documentation/how-to/company-workspaces.md`), and the product documentation is brought up to 1.5.0.
+- Security (Data Gateway, off by default): some statements could read, or sort by, a column tagged `pii` or `free_text`, within the rows the caller may see. The SQL validator now refuses them. Acme's data roles no longer hold a grant on such columns: reload it with `make acme-load`. For your own source, grant only the columns a role may read (`docs/product_documentation/how-to/data-gateway.md`, "Database hardening").
+- Security: outbound requests refuse addresses in the deprecated IPv6 site-local range `fec0::/10`.
 
 ## 1.5.0
 

@@ -64,7 +64,14 @@ BEGIN
                  'acme_login_complaints_lead_east, acme_login_mortgage_lead', current_database());
 END $$;
 GRANT USAGE ON SCHEMA acme, acme_admin TO acme_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA acme TO acme_reader;
+-- By column where sources.json denies one (`pii`, `free_text`): complaints.zip_code and
+-- responses.company_public_response are never granted, so the validator is not their only guard.
+GRANT SELECT ON acme.regions, acme.states, acme.companies, acme.products, acme.sub_products,
+  acme.issues TO acme_reader;
+GRANT SELECT (complaint_id, date_received, product_id, sub_product_id, issue_id, company_id,
+  state_code, region_id, tags, submitted_via) ON acme.complaints TO acme_reader;
+GRANT SELECT (complaint_id, date_sent_to_company, company_response, timely_response)
+  ON acme.responses TO acme_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA acme_admin TO acme_reader;
 
 -- Row-level security, forced, on every table. Reference tables: any mapped role sees all rows.

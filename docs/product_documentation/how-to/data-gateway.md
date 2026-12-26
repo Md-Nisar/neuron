@@ -247,6 +247,7 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
    - `free_text`: never read.
 
    An untagged text column cannot be read.
+8. Grant each data role `SELECT` on the columns it may read, not on whole tables: leave out `free_text` columns, and `pii` columns unless the source's policy is `mask`. The gateway refuses them too, so this is a second guard.
 
 ### Key rotation
 
