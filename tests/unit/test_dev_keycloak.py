@@ -33,6 +33,14 @@ def _mapper(client: dict[str, Any], kind: str) -> dict[str, Any]:
     return mapper  # type: ignore[no-any-return]
 
 
+def test_users_keep_their_id_when_the_container_is_made_again(realm: dict[str, Any]) -> None:
+    """Data belongs to the token's `sub`, so an id drawn at each import would orphan it."""
+    ids = [user.get("id") for user in realm["users"]]
+
+    assert all(ids)
+    assert len(set(ids)) == len(ids)
+
+
 def test_web_client_is_a_public_pkce_code_flow_client(realm: dict[str, Any]) -> None:
     client = _client(realm, "neuron-web")
 
