@@ -232,10 +232,13 @@ async def test_a_total_added_up_from_part_of_a_spreadsheet_is_flagged(
         monkeypatch,
         _call("search_knowledge", query=query),
         _call("get_document_excerpt", cite_id="cite-1"),
+        # A sum over some of the rows is no total, also when a tool adds it up.
+        _call("calculator", expression="1200.50 + 800"),
         _call("AgentAnswer", answer=answer, confidence=0.9, citations=["cite-1"]),
     )
 
-    result = await _run(model)
+    result = await _run(model, _SCOPES | {"tools:calculator"})
+    assert "calculator" in result["answer"].used_tools
 
     stored = result["messages"][-1].additional_kwargs
     assert (stored.get("numbers_checked"), stored.get("numbers_unmatched")) == numbers

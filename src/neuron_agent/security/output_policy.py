@@ -25,6 +25,11 @@ SYSTEM_PROMPT_PATH = "system/main.md"
 
 # Shown instead of a leaking answer. Fixed text, so it echoes nothing.
 SYSTEM_PROMPT_REFUSAL = "I can't share my instructions."
+# Shown instead of an answer with a figure no query returned, when a data question failed.
+UNCONFIRMED_FIGURES = (
+    "I could not read all of the data this needs, and some figures in my answer were not in the "
+    "data I did get, so I have left it out. Please try again, or ask for one figure at a time."
+)
 
 POLICY_RULE = "system_prompt_disclosure"
 

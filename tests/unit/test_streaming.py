@@ -22,6 +22,7 @@ from neuron_agent.errors.base import RateLimitError
 from neuron_agent.graphs import main_graph
 from neuron_agent.models import factory
 from neuron_agent.schemas.agent import AgentAnswer, AgentRequest
+from neuron_agent.security.output_policy import UNCONFIRMED_FIGURES
 from neuron_agent.security.rate_limiter import InMemoryTokenBucketRateLimiter
 from neuron_agent.services.agent_service import AgentService
 from neuron_agent.services.streaming import AnswerTokenExtractor, StreamEvent, tool_call_names
@@ -198,14 +199,16 @@ _ANSWER = "You may work from another country for up to 30 working days per calen
 class _ScriptedGraph:
     """Yields scripted model chunks, then the agent node's answer, as `graph.astream` does."""
 
+    final = _ANSWER
+
     def __init__(self, *chunks: AIMessageChunk) -> None:
         self._chunks = chunks
 
     async def astream(self, *args: Any, **kwargs: Any) -> Any:
         for chunk in self._chunks:
             yield ("agent:1",), "messages", (chunk, {"langgraph_node": "model"})
-        answer = AgentAnswer(answer=_ANSWER, confidence=0.9)
-        yield (), "updates", {"agent": {"answer": answer, "messages": [AIMessage(_ANSWER)]}}
+        answer = AgentAnswer(answer=self.final, confidence=0.9)
+        yield (), "updates", {"agent": {"answer": answer, "messages": [AIMessage(self.final)]}}
 
 
 def _words(text: str, message_id: str) -> list[AIMessageChunk]:
@@ -237,6 +240,16 @@ async def test_a_set_aside_answer_is_withdrawn_before_the_next_reply() -> None:
     # Only the answer that stands is shown after the reset: none of the draft's held words.
     assert _text(after).strip() == _ANSWER
     assert events[-2].data["answer"] == _ANSWER
+
+
+async def test_made_up_figures_are_withdrawn_when_the_answer_is_withheld(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(_ScriptedGraph, "final", UNCONFIRMED_FIGURES)
+    events = await _scripted(*_words(_ANSWER, "a"))
+    names = _names(events)
+    assert not _text(events[names.index("preview_reset") :])  # nor is the held tail sent
+    assert events[-2].data["answer"] == UNCONFIRMED_FIGURES
 
 
 async def test_text_and_a_tool_call_in_one_reply_are_not_withdrawn() -> None:

@@ -9,14 +9,15 @@ matches 61.2 or, for a share from 0 to 1, 0.612; "1.5M", "12k" and "61 percent" 
 their scale. A number is compared without its sign, since "fell by 12" states -12. Years, dates,
 times, ordinals, list markers, ranges, numbers the question itself holds and numbers inside code
 (the SQL an answer quotes; a lone figure in backticks is still checked) are not checked. A miss is
-reported, never hidden.
+reported; the answer is withheld only when a data question of the run failed (#1020).
 """
 
 from __future__ import annotations
 
+import ast
 import re
-from bisect import bisect_left, bisect_right
-from collections.abc import Iterable
+from bisect import bisect_left, bisect_right, insort
+from collections.abc import Iterable, Sequence
 from decimal import Decimal, DecimalException, localcontext
 
 MAX_NUMBERS = 200  # numbers checked per answer; the rest are skipped, not flagged
@@ -39,7 +40,7 @@ _NUMBER = re.compile(
     r"(?P<digits>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     r"(?P<suffix>%|st|nd|rd|th|k|(?-i:M)|bn)?+"  # possessive: "5%-10%" is a range, not a 5;
     # a capital M only, since "30m" is minutes or metres
-    r"(?![\w/:\u2010\u2011\u2013-]|[.,]\d)"
+    r"(?!(?!(?:(?<=\.\d)|(?<=\.\d\d))/\d)[\w/:\u2010\u2011\u2013-]|[.,]\d)"  # "3.8/5" is a rating
     r"(?:\s+(?P<scale>thousand|million|billion|percent)\b)?",
     re.I,
 )
@@ -70,13 +71,67 @@ def figures(text: str) -> list[str]:
     return list(dict.fromkeys([*written, *(str(number) for number, *_ in _numbers(text))]))
 
 
-def _numbers(text: str) -> list[tuple[Decimal, Decimal, bool]]:
-    """Each checkable number in `text`: its value, the unit it was written to, and whether it
-    was written as a percentage."""
+def stated(text: str) -> list[object]:
+    """The numbers `text` states, read as an answer's are: no ids, dates or times. A JSON
+    value may follow its colon without a space."""
+    return [str(number) for number, *_ in _numbers(text.replace('":', '": '), None)]
+
+
+def totals(rows: Sequence[Sequence[object]]) -> list[object]:
+    """What a reader works out from a whole result (never from part of one): the sum of each
+    column of numbers, and what the rows differ by when there are two."""
+    found: list[object] = []
+    if len({len(row) for row in rows}) > 1:
+        return found
+    with localcontext() as context:
+        context.prec = 4 * _MAX_DIGITS
+        for column in zip(*rows, strict=True):
+            cells = [cell for cell in column if cell is not None]
+            numbers = [number for number in map(_decimal, cells) if number is not None]
+            if len(numbers) < 2 or len(numbers) != len(cells):
+                continue
+            found.append(str(sum(numbers)))
+            if len(rows) == len(numbers) == 2:
+                found.append(str(numbers[0] - numbers[1]))
+    return found
+
+
+def calculated(
+    calls: Iterable[tuple[str, object]], question: str, values: Iterable[object]
+) -> list[object]:
+    """The results of the calculator `calls` (expression, result) that rest on `values`: every
+    number in the expression is one of them, an earlier such result, a number of the question
+    ("10 percent" is also 0.1 and 1.1), 1 or 100, and at least one is data. Arithmetic on a
+    figure the model made up supports nothing."""
+    found: list[object] = []
+    with localcontext() as context:
+        context.prec = 4 * _MAX_DIGITS
+        cells = sorted({abs(cell) for cell in map(_decimal, values) if cell is not None})
+        given = {Decimal(1), Decimal(100)}
+        for number, *_ in _numbers(question):
+            given |= {number, number / 100, 1 + number / 100}
+        for expression, result in calls:
+            if (value := _decimal(result)) is None:
+                continue
+            tree = ast.walk(ast.parse(expression, mode="eval"))  # as the calculator reads it
+            written = [Decimal(str(node.value)) for node in tree if isinstance(node, ast.Constant)]
+            data = [
+                _matches(n, Decimal(1).scaleb(int(n.as_tuple().exponent)), False, cells)
+                for n in written
+            ]
+            if any(data) and all(d or n in given for d, n in zip(data, written, strict=True)):
+                insort(cells, abs(value))
+                found.append(result)
+    return found
+
+
+def _numbers(text: str, limit: int | None = MAX_NUMBERS) -> list[tuple[Decimal, Decimal, bool]]:
+    """Each checkable number in `text`, up to `limit` of them: its value, the unit it was
+    written to, and whether it was written as a percentage."""
     found: list[tuple[Decimal, Decimal, bool]] = []
     text = _CODE.sub(lambda code: " " * len(code[0]), text)
     for match in _NUMBER.finditer(text):
-        if len(found) == MAX_NUMBERS:
+        if len(found) == limit:
             break
         digits, suffix = match["digits"].replace(",", ""), (match["suffix"] or "").lower()
         line = text.rfind("\n", 0, match.start()) + 1

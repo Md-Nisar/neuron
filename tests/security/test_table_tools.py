@@ -13,6 +13,7 @@ from tests.security.test_knowledge_tools import (
     _DOC,
     _KB,
     _OWNER,
+    _SCOPES,
     _Bases,
     _block,
     _calls,
@@ -457,3 +458,23 @@ async def test_a_query_that_quotes_the_system_prompt_is_dropped_with_its_rows(
 
     [cited] = result["messages"][-1].additional_kwargs["citations"]
     assert (cited["cite_id"], cited["result"], cited["sql"]) == ("3", None, None)
+
+
+@pytest.mark.parametrize(
+    ("answer", "expression", "unmatched"),
+    [("They earned 700.", "7 * 100", 0), ("They earned 630.", "7 * 90", 1)],
+)
+async def test_a_calculation_over_a_cited_table_is_supported_when_its_inputs_are(
+    monkeypatch: pytest.MonkeyPatch, answer: str, expression: str, unmatched: int
+) -> None:
+    model = _model(
+        monkeypatch,
+        _call("find_tables", query="orders"),
+        _call("query_table", table="t1", sql="SELECT SUM(units) FROM data WHERE region = 'North'"),
+        _call("calculator", expression=expression),
+        _call("AgentAnswer", answer=answer, confidence=0.9, citations=["3"]),
+    )
+    result = await _run(model, _SCOPES | {"tools:calculator"})
+    assert "calculator" in result["answer"].used_tools
+    stored = result["messages"][-1].additional_kwargs
+    assert (stored["numbers_checked"], stored["numbers_unmatched"]) == (1, unmatched)

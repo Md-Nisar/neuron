@@ -613,7 +613,9 @@ def knowledge_specs(
         text, shown, truncated = _rows_text(cite_id, names, rows, result.truncated)
         cited["result"] = _cited_result(names, shown, truncated)
         cited["sql"] = sql if cited["result"] else None
-        cited |= {"sheet": True, "values": [len(rows), *(cell for row in shown for cell in row)]}
+        whole = [] if truncated else number_check.totals(shown)
+        values = [len(rows), *(cell for row in shown for cell in row), *whole]
+        cited |= {"sheet": True, "values": values}
         return text, {cite_id: cited}
 
     return [
