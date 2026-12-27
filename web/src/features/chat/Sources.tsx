@@ -25,7 +25,7 @@ export function citationTitle(citation: Pick<Citation, "title">): string {
 
 /**
  * An answer's numbered sources, in the order the server kept them, and a notice when the run
- * searched knowledge but no source supports the answer. With `deps`, a chip opens its passage.
+ * searched knowledge or data but no source supports the answer. With `deps`, a chip opens its passage.
  */
 export function Sources({
   citations,
@@ -95,7 +95,7 @@ export function Sources({
       {grounded === false && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <TriangleAlert aria-hidden="true" className="size-3.5" />
-          Not grounded: no passage in your documents supports this answer.
+          Not grounded: nothing in your documents or data supports this answer.
         </p>
       )}
     </>

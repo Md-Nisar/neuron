@@ -163,7 +163,8 @@ class PreparedRun:
     checkpoint_owner: str | None
     created_thread: bool
     lease: RunLease
-    # Set for a run that creates its thread: stored as the thread's title once the run succeeds.
+    # Set for a run that creates its thread: stored as the thread's title when the run ends,
+    # failed or not, so a failed first question is still named in the list.
     title: str | None = None
 
     @property
@@ -795,7 +796,11 @@ class AgentService:
             except TimeoutError as exc:
                 cut_off = True
                 logger.warning("agent_run_timed_out")
+                await self._name_new_thread(run)
                 raise RunTimeoutError("agent run exceeded its time budget") from exc
+            except Exception:
+                await self._name_new_thread(run)
+                raise
             # While the thread is still held, as the stream does: an erase that finds the
             # thread free must find its title too, not have it written afterwards.
             self._audit_thread_created(run)
@@ -951,14 +956,17 @@ class AgentService:
         except TimeoutError:
             logger.warning("agent_run_timed_out")
             queue.put_nowait(_error_event(RunTimeoutError("agent run exceeded its time budget")))
+            await self._name_new_thread(run)
             return True
         except AppError as exc:
             queue.put_nowait(_error_event(exc))
+            await self._name_new_thread(run)
         except Exception as exc:  # noqa: BLE001
             logger.exception("agent_stream_unexpected_error", error_type=type(exc).__name__)
             queue.put_nowait(
                 StreamEvent("error", {"code": "internal_server_error", "retryable": False})
             )
+            await self._name_new_thread(run)
         else:
             if pending is not None:
                 # Text the guard still holds is the model's own, said before it asked for the tool.

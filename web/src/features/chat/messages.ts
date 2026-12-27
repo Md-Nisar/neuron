@@ -47,6 +47,14 @@ export function failureText(failure: Failure): string {
       return "The reply could not be read.";
     case "cancelled":
       return "The decision was cancelled before it was confirmed. You can try again.";
+    // The codes a run that started can end with (`errors/base.py`).
+    case "rate_limit_error":
+      return "The AI model is busy right now. Wait a minute, then try again.";
+    case "run_timeout":
+    case "provider_timeout_error":
+      return "The reply took too long. Try again, or ask for less at once.";
+    case "agent_step_limit_exceeded":
+      return "This question needed too many steps. Try asking for one part at a time.";
     case "no_result":
       return "The reply ended without an answer.";
     default:

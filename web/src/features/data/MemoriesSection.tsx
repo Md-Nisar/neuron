@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/request";
 
 import { deleteMemory, listMemories, type DataDeps } from "./api";
 import { dataErrorText } from "./messages";
@@ -18,6 +19,7 @@ export function MemoriesSection({ deps }: Readonly<{ deps: DataDeps }>) {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -56,6 +58,7 @@ export function MemoriesSection({ deps }: Readonly<{ deps: DataDeps }>) {
       },
       (failure: unknown) => {
         if (!current) return;
+        if (failure instanceof ApiError && failure.kind === "forbidden") setForbidden(true);
         setError(dataErrorText(failure));
         setLoaded(true);
       },
@@ -81,6 +84,9 @@ export function MemoriesSection({ deps }: Readonly<{ deps: DataDeps }>) {
       setError(dataErrorText(failure));
     }
   }
+
+  // The person's role does not include memories: there is nothing here for them.
+  if (forbidden) return null;
 
   return (
     <Card asSection aria-labelledby="memories-heading" className="gap-4">

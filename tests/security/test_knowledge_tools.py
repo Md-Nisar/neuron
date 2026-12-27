@@ -252,6 +252,31 @@ def test_the_schemas_have_no_identity_field_and_the_tools_taint_the_run() -> Non
         assert spec.scope in DEV_PERMISSIONS
 
 
+async def test_six_searches_in_one_turn_run_five_and_refuse_the_sixth(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Counting the whole turn refused all six, and the answer said the documents had nothing
+    (#1020, A10)."""
+    calls = [
+        {"name": "search_knowledge", "args": {"query": f"q{n}"}, "id": f"s{n}"} for n in range(6)
+    ]
+    model = _model(monkeypatch, AIMessage("", tool_calls=calls), AIMessage(content="done"))
+
+    await _run(model)
+
+    assert [m.status for m in _results(model)] == ["success"] * 5 + ["error"]
+    assert _results(model)[-1].content == knowledge_tools._TOO_MANY
+    assert len(_calls) == 5
+
+
+@pytest.mark.parametrize("call_id", ["same", None])
+def test_a_reused_or_missing_call_id_never_avoids_the_limit(call_id: str | None) -> None:
+    calls = [{"name": "search_knowledge", "args": {}, "id": "same"} for _ in range(6)]
+    messages = [AIMessage("", tool_calls=[call]) for call in calls]
+
+    assert knowledge_tools._calls(messages, "search_knowledge", call_id) == 6
+
+
 async def test_a_sixth_search_in_one_run_gets_the_limit_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -214,9 +214,9 @@ async def test_queries_per_answer_are_capped(monkeypatch: pytest.MonkeyPatch) ->
     await _run(model)
 
     queried = _results(model)[1:]
+    # Asked for in one turn, only the call past the limit is refused by it (#1020, A10).
     assert len(queried) == knowledge_tools.MAX_TABLE_QUERIES + 1
-    assert all("limit for this answer" in str(m.content) for m in queried)
-    assert [c[0] for c in _calls] == ["find_tables"]
+    assert ["limit for this answer" in str(m.content) for m in queried] == [False] * 10 + [True]
 
 
 async def test_wide_tables_stay_within_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -264,8 +264,9 @@ async def test_table_finds_per_answer_are_capped(monkeypatch: pytest.MonkeyPatch
 
     await _run(model)
 
-    assert all("limit for this answer" in str(m.content) for m in _results(model))
-    assert _calls == []
+    assert [m.status for m in _results(model)] == ["success"] * 5 + ["error"]
+    assert "limit for this answer" in str(_results(model)[-1].content)
+    assert [c[0] for c in _calls] == ["find_tables"] * 5
 
 
 async def test_an_error_detail_cannot_open_a_block(monkeypatch: pytest.MonkeyPatch) -> None:
