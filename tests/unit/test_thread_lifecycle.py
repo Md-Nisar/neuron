@@ -7,6 +7,7 @@ import re
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 import structlog
@@ -22,6 +23,7 @@ from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import (
     ApprovalNotFoundError,
     ExportTooLargeError,
+    PersistenceError,
     ThreadBusyError,
     ThreadNotFoundError,
 )
@@ -1004,3 +1006,27 @@ async def test_a_rating_stored_while_its_thread_is_deleted_goes_too(
     with pytest.raises(ThreadNotFoundError):
         await service.submit_feedback(thread_id, run_id, 1, None, "alice")
     assert feedback._rows == {}  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    ("readable", "offered"), [(True, True), (False, False), (PersistenceError("down"), True)]
+)
+async def test_knowledge_tools_are_offered_only_with_a_base_to_read(
+    monkeypatch: pytest.MonkeyPatch, readable: bool | Exception, offered: bool
+) -> None:
+    # Offered, they force a search first, and the answer is then that the documents lack it.
+    service = _service()
+    any_readable = AsyncMock(
+        side_effect=readable if isinstance(readable, Exception) else None, return_value=readable
+    )
+    monkeypatch.setattr(service._knowledge, "any_readable", any_readable)
+    monkeypatch.setattr(service._settings, "knowledge_enabled", True)
+    monkeypatch.setattr(
+        agent_service, "DEV_PERMISSIONS", frozenset({"tools:calculator", "tools:search_knowledge"})
+    )
+
+    run = await service.prepare(AgentRequest(message="18% of 2,450?", user_id="alice"))
+
+    await run.lease.release()
+    assert ("tools:search_knowledge" in run.authorization.permissions) is offered
+    assert "tools:calculator" in run.authorization.permissions

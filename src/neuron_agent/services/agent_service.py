@@ -55,7 +55,7 @@ from neuron_agent.errors.base import (
 from neuron_agent.graphs.main_graph import build_graph
 from neuron_agent.knowledge.retrieval import Retriever
 from neuron_agent.knowledge.service import KnowledgeBases
-from neuron_agent.knowledge.tools import knowledge_specs
+from neuron_agent.knowledge.tools import KNOWLEDGE_TOOL_SCOPES, knowledge_specs
 from neuron_agent.memory.store import Memory, MemoryStore, memory_id_key
 from neuron_agent.memory.tools import memory_specs
 from neuron_agent.models.pasted_text import pasted_text_of, user_turn, with_pasted_text
@@ -368,6 +368,9 @@ class AgentService:
             with self._persistence_errors():
                 thread_id = await self._resolve_thread(request.thread_id, owner_key)
             bind_correlation_context(request_id=None, thread_id=thread_id)
+            authorization = await self._authorization(
+                owner_key, principal, usage, request.knowledge_base_ids
+            )
             lease = self._count_in_flight(
                 await self._claim(
                     thread_id, streaming=streaming, owner_key=budget_key, principal=principal
@@ -406,9 +409,7 @@ class AgentService:
                 "run_id": run_id,
                 **owner_state,
             },
-            authorization=self._authorization(
-                owner_key, principal, usage, request.knowledge_base_ids
-            ),
+            authorization=authorization,
             budget_key=budget_key,
             budget_reservation=reservation,
             checkpoint_owner=owner_key,
@@ -638,6 +639,9 @@ class AgentService:
             budget_key, principal, self._settings.max_output_tokens
         )
         try:
+            authorization = await self._authorization(
+                owner_key, principal, usage, knowledge_base_ids
+            )
             lease = self._count_in_flight(
                 await self._claim(
                     thread_id, streaming=streaming, owner_key=budget_key, principal=principal
@@ -679,7 +683,7 @@ class AgentService:
             thread_id=thread_id,
             run_id=run_id,
             graph_input=Command(resume={"decisions": [{"type": decision}] * actions}),
-            authorization=self._authorization(owner_key, principal, usage, knowledge_base_ids),
+            authorization=authorization,
             budget_key=budget_key,
             budget_reservation=reservation,
             checkpoint_owner=owner_key,
@@ -713,7 +717,7 @@ class AgentService:
         decided = {task_id for task_id, channel, _ in writes if channel == _DECIDED}
         return [i for i in interrupts if i.id not in decided]
 
-    def _authorization(
+    async def _authorization(
         self,
         owner_key: str | None,
         principal: Principal | None,
@@ -730,6 +734,8 @@ class AgentService:
             permissions = principal.scopes
         else:
             permissions = frozenset()
+        if await self._has_no_knowledge(owner_key, principal, permissions):
+            permissions -= frozenset(KNOWLEDGE_TOOL_SCOPES.values())
         return AuthorizationContext(
             permissions,
             principal,
@@ -739,6 +745,28 @@ class AgentService:
             owner_key=owner_key,
             knowledge_base_ids=frozenset(knowledge_base_ids) if knowledge_base_ids else None,
         )
+
+    async def _has_no_knowledge(
+        self, owner_key: str | None, principal: Principal | None, permissions: frozenset[str]
+    ) -> bool:
+        """Whether the caller can read no knowledge base at all.
+
+        A run that may search must search first and then answer from the documents
+        (`knowledge_first_middleware`), so with nothing to search, every question would cost a
+        search and end in "your documents have nothing on it". When this cannot be read the
+        tools stay, and report the outage themselves.
+        """
+        if (
+            not self._settings.knowledge_enabled
+            or owner_key is None
+            or KNOWLEDGE_TOOL_SCOPES["search_knowledge"] not in permissions
+        ):
+            return False
+        roles = principal.roles if principal is not None else frozenset()
+        try:
+            return not await self._knowledge.any_readable(owner_key, roles)
+        except AppError:
+            return False
 
     async def invoke(
         self,

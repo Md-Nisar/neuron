@@ -24,8 +24,8 @@ def _record_contexts(api: JwtApi, monkeypatch: pytest.MonkeyPatch) -> list[Autho
     contexts: list[AuthorizationContext] = []
     build = api.service._authorization
 
-    def recording(*args: object, **kwargs: object) -> AuthorizationContext:
-        context = build(*args, **kwargs)  # type: ignore[arg-type]
+    async def recording(*args: object, **kwargs: object) -> AuthorizationContext:
+        context = await build(*args, **kwargs)  # type: ignore[arg-type]
         contexts.append(context)
         return context
 
