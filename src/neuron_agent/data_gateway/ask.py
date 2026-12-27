@@ -330,7 +330,7 @@ def ask(
         status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
         return refused(status, decision.reason, decision.clarify)
 
-    decision = _repaired(decision, engine, request, context)
+    decision = _repaired(decision, engine, request, context, record)
     if isinstance(decision, Refusal):
         status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
         return refused(status, decision.reason, decision.clarify)
@@ -381,17 +381,19 @@ _FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,39}")
 
 
 def _repaired(
-    proposal: Proposal, engine: Engine, request: AskRequest, context: Context
+    proposal: Proposal, engine: Engine, request: AskRequest, context: Context, record: Record
 ) -> Proposal | Refusal:
     """`proposal`, or the engine's second decision when the validator rejects its SQL for
     something the engine can put right (#1020, A4). Asked once; the caller checks the result
-    like any proposal. When the second try fails too, the first stands, and is refused."""
+    like any proposal. When the second try fails too, the first stands, and is refused. The
+    audit keeps the first rejection, also beside an answer."""
     verdict = validate(
         proposal.sql, context.catalog, max_rows=request.max_rows, source_id=context.source_id
     )
     repair = getattr(engine, "repair", None)
     if verdict.ok or not repairable(verdict) or repair is None:
         return proposal
+    record.rejection = verdict.reason
     # The function's name only when it is a plain name: any other detail can echo the question.
     function = verdict.detail if verdict.reason is Rejection.FUNCTION_NOT_ALLOWED else ""
     log.info(

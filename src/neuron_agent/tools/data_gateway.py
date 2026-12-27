@@ -360,10 +360,11 @@ def _advice(parsed: BaseModel) -> str:
 
 
 def _found_nothing(parsed: Envelope) -> bool:
-    """No row, or no figure in the rows but zeros and nulls, as an aggregate over none gives."""
+    """No row, or no figure in the rows but zeros and nulls, as an aggregate over none gives.
+    Not when rows were cut to fit, or for a yes or no."""
     if parsed.result is None or not parsed.result.rows:
-        return True
-    figures = [c for row in parsed.result.rows for c in row if not isinstance(c, str)]
+        return parsed.result is None or not parsed.result.truncated
+    figures = [c for row in parsed.result.rows for c in row if not isinstance(c, str | bool)]
     return bool(figures) and not any(figures)
 
 

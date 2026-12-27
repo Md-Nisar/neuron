@@ -697,7 +697,8 @@ confirmed the details on 2026-12-24.
   out: a policy may read any mapping table, and no data role sees the rows it is refused.
 - *What it changes.* The model is told not to give such a figure as a total, and an empty result
   is not reported as "none". The data citation carries the flag, so the web app shows the label
-  whatever the model writes. No figure is refused, since "my team's absences" is a right answer
+  under every answer that cites the reply, whatever the model writes. An answer that cites no
+  reply is shown as not grounded instead. No figure is refused, since "my team's absences" is a right answer
   over limited rows.
 - *Refusals.* The model gets a fixed sentence for the user instead of the reason code.
   `not_in_data` says that the record may not exist or that the person may not have access, so it
@@ -722,7 +723,9 @@ confirmed the details on 2026-12-24.
   for an unknown name, the engine is asked once more, with its SQL and the reason. The second
   proposal goes through the value checks and the validator like the first, and is the last. SQL
   rejected for a forbidden table, a denied column, a system schema, a write or a second statement
-  is refused at once, so a caller cannot probe the rules by retrying.
+  is refused at once. The validator stops at the first problem it finds, so SQL that also uses a
+  function that is not allowed can get the second try; that one is checked in full. The audit
+  row keeps the first rejection, also when the second proposal is answered.
 - *Unreadable replies.* A reply that is not the expected JSON is asked for once more.
-- *Cost.* At most three more model calls in a request, inside the same deadline (DG-02.12).
+- *Cost.* At most four more model calls in a request, inside the same deadline (DG-02.12).
 - *Log.* `data_gateway_sql_repair` records the rejection and, for a function, its name.

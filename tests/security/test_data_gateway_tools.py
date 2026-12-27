@@ -174,6 +174,13 @@ def test_nothing_found_among_the_users_rows_is_not_reported_as_none(rows: list[l
     assert "do not say that there are none" in _advice(_answer(*rows))
 
 
+def test_a_no_or_rows_cut_to_fit_are_not_reported_as_nothing_found() -> None:
+    assert "found nothing" not in _advice(_answer([False]))
+    cut = Result(columns=[], rows=[], row_count=0, truncated=True)
+    reply = _answer().model_copy(update={"result": cut})
+    assert "found nothing" not in _advice(reply)
+
+
 @pytest.mark.parametrize("reason", list(ReasonCode))
 def test_a_refusal_comes_with_words_for_the_user_and_never_its_code(reason: ReasonCode) -> None:
     """Answers showed `validation_failed`, or denied records the user may not see (A5, U5)."""

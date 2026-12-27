@@ -15,8 +15,9 @@ reported, never hidden.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable
-from decimal import ROUND_HALF_UP, Decimal, DecimalException, localcontext
+from decimal import Decimal, DecimalException, localcontext
 
 MAX_NUMBERS = 200  # numbers checked per answer; the rest are skipped, not flagged
 _MAX_DIGITS = 30  # longer digit runs are ids, not figures
@@ -49,14 +50,16 @@ _DIGITS = re.compile(r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 def check(answer: str, question: str, values: Iterable[object]) -> tuple[int, int]:
     """How many numbers in `answer` were checked against `values`, and how many matched none."""
     asked = {number for number, *_ in _numbers(question)}
-    cells = [cell for cell in map(_decimal, values) if cell is not None]
     checked = unmatched = 0
-    for number, unit, percent in _numbers(answer):
-        if number in asked:
-            continue
-        checked += 1
-        if not any(_matches(number, unit, percent, cell) for cell in cells):
-            unmatched += 1
+    with localcontext() as context:
+        context.prec = 4 * _MAX_DIGITS  # exact for every value `_decimal` lets through
+        cells = sorted({abs(cell) for cell in map(_decimal, values) if cell is not None})
+        for number, unit, percent in _numbers(answer):
+            if number in asked:
+                continue
+            checked += 1
+            if not _matches(number, unit, percent, cells):
+                unmatched += 1
     return checked, unmatched
 
 
@@ -110,19 +113,14 @@ def _is_date_or_marker(
     return line_start and marker and after[:1] in (".", ")")  # a list marker
 
 
-def _matches(number: Decimal, unit: Decimal, percent: bool, cell: Decimal) -> bool:
-    """Whether `cell` rounds to `number`; a value too large to compare matches nothing."""
-    with localcontext() as context:
-        context.prec = 2 * _MAX_DIGITS
-        try:
-            candidates = [cell, cell * 100] if percent and abs(cell) <= 1 else [cell]
-            return any(_rounded(abs(c), unit) == number for c in candidates)
-        except DecimalException:
-            return False
-
-
-def _rounded(value: Decimal, unit: Decimal) -> Decimal:
-    return (value / unit).quantize(Decimal(1), rounding=ROUND_HALF_UP) * unit
+def _matches(number: Decimal, unit: Decimal, percent: bool, cells: list[Decimal]) -> bool:
+    """Whether one of the sorted `cells` rounds, half up, to `number`; or, times 100, one from 0
+    to 1. A search, not a scan: an answer can cite tens of thousands of cells."""
+    low, high = number - unit / 2, number + unit / 2
+    if bisect_left(cells, low) < bisect_left(cells, high):
+        return True
+    top = min(bisect_left(cells, high / 100), bisect_right(cells, Decimal(1)))
+    return percent and bisect_left(cells, low / 100) < top
 
 
 def _decimal(value: object) -> Decimal | None:

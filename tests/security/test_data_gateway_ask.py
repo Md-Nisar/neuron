@@ -833,8 +833,9 @@ def test_sql_with_a_function_that_is_not_allowed_is_put_right_once(
     """`AGE(...)` ended the question with `validation_failed` (#1020, A4: A02, A04)."""
     engine, executor = Repairing(AGE, second), FakeExecutor(_by_region)
     with structlog.testing.capture_logs() as logs:
-        body, _ = _ask(engine, executor)
+        body, record = _ask(engine, executor)
     assert body["status"] == status
+    assert record.rejection is not None  # the audit shows that a rejected query was tried
     assert (body.get("reason_code") or "").startswith(reason or "")
     assert engine.told == ["function_not_allowed"]
     assert [e["function"] for e in logs if e["event"] == "data_gateway_sql_repair"] == ["age"]
