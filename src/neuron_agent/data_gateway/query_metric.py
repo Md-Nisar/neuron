@@ -134,6 +134,7 @@ def query_metric(
         executed_as=role,
         engine=(ADAPTER, VERSION),
         timing_ms=int((time.monotonic() - started) * 1000),
+        row_limited=source.row_limited(role, verdict.tables),
     )
     record.row_count = answer.result.row_count if answer.result else None
     return answer

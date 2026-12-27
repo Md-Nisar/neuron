@@ -190,6 +190,9 @@ class DataCitation(BaseModel):
     verified_query: bool
     executed_as: str
     masked_columns: list[str]
+    # The person may not see every row of the tables read, so a total here may be partial. Kept
+    # with the answer; an answer stored before this field says nothing about it.
+    row_limited: bool = False
     row_count: int
     truncated: bool
     result: DataResult | None = None

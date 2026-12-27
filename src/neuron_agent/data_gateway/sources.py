@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
@@ -78,6 +79,10 @@ class SourceConfig(BaseModel):
     # Database role -> its own login, a member of that role only (decision 5).
     logins: dict[str, str] = Field(default_factory=dict)
     tables: dict[str, dict[str, ColumnConfig]] = Field(default_factory=dict)
+    # Data role -> the tables whose every row it sees, as the data owner states it. A policy can
+    # read any mapping table, so the gateway cannot tell; an answer from a table not named here
+    # is marked as covering only the caller's rows.
+    full_view: dict[str, list[str]] = Field(default_factory=dict)
     pii: PiiPolicy = PiiPolicy.DENY
     egress: Egress = Egress.SCHEMA_ONLY
     statement_timeout_ms: int = Field(default=10_000, ge=100, le=60_000)
@@ -105,12 +110,20 @@ class SourceConfig(BaseModel):
                 raise ValueError("a connected source needs a login per data role and its tables")
         if self.auto_ontology_target_db is not None and self.egress is not Egress.SAMPLE_VALUES:
             raise ValueError('only a source with "egress": "sample_values" may use Auto Ontology')
+        if not set(self.full_view) <= set(self.logins) or any(
+            not set(tables) <= set(self.tables) for tables in self.full_view.values()
+        ):
+            raise ValueError("full_view must name data roles and tables of the source")
         scope = self.value_scope
         if scope is not None and not set(scope.columns) <= set(
             self.tables.get(scope.visible_in, {})
         ):
             raise ValueError("value_scope must name columns of a table of the source")
         return self
+
+    def row_limited(self, role: str, tables: Iterable[str]) -> bool:
+        """Whether `role` may be missing rows of one of `tables`."""
+        return not set(tables) <= set(self.full_view.get(role, ()))
 
     def catalog(self) -> Catalog:
         """The source's catalog, one per (immutable) source config, so its sqlglot schema is

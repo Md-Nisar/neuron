@@ -57,7 +57,7 @@ STORED = (
 )
 
 
-def create(admin: str, data: dict[str, list[dict]]) -> dict[str, str]:
+def create(admin: str, data: dict[str, list[dict]]) -> tuple[dict[str, str], dict[str, list[str]]]:
     with psycopg.connect(admin, autocommit=True) as conn:
         conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(DB)))
     passwords = {}
@@ -130,9 +130,23 @@ def create(admin: str, data: dict[str, list[dict]]) -> dict[str, str]:
             run(
                 f"CREATE POLICY own ON hr_admin.{table} FOR SELECT TO hr_reader USING (role_name = current_user)"
             )
+        # Which tables each role reads in full, so an answer from any other says it is partial.
+        full_view = {
+            f"hr_{name}": [
+                f"hr.{table}"
+                for table, (domain, *_) in TABLES.items()
+                if run(
+                    "SELECT EXISTS (SELECT 1 FROM hr_admin.role_domain WHERE role_name = %(r)s AND domain = %(d)s)"
+                    " OR (SELECT count(*) FROM hr_admin.role_scope WHERE role_name = %(r)s AND domain = %(d)s)"
+                    " = (SELECT count(*) FROM hr.employees)",
+                    {"r": f"hr_{name}", "d": domain},
+                ).fetchone()[0]
+            ]
+            for name in ROLES
+        }
     with psycopg.connect(make_conninfo(admin, dbname=DB), autocommit=True) as conn:
         conn.execute("ANALYZE")
-    return passwords
+    return passwords, full_view
 
 
 def model(data: dict[str, list[dict]]) -> dict:
@@ -206,7 +220,7 @@ def model(data: dict[str, list[dict]]) -> dict:
 def main() -> None:
     admin, out = sys.argv[1], Path(sys.argv[2])
     data = build()
-    passwords = create(admin, data)
+    passwords, full_view = create(admin, data)
     where = conninfo_to_dict(admin)
     (out / "secrets").mkdir(mode=0o700, exist_ok=True)
     for login, password in passwords.items():
@@ -225,6 +239,7 @@ def main() -> None:
             "sslmode": "disable",
         },
         "logins": {f"hr_{n}": f"hr_login_{n}" for n in ROLES},
+        "full_view": full_view,
         "pii": "deny",
         "egress": "schema_only",
         "tables": {

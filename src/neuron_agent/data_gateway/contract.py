@@ -221,6 +221,9 @@ class Governance(_Model):
     executed_as: str
     read_only: Literal[True] = True
     masked_columns: list[str] = Field(default_factory=list)
+    # Whether the caller's data role may be missing rows of a table the statement read, so its
+    # sums and counts may not be the whole figure. True unless the source's file says otherwise.
+    row_limited: bool = True
 
 
 class Envelope(_Response):

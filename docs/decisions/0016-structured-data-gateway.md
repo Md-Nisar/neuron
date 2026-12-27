@@ -680,3 +680,26 @@ confirmed the details on 2026-12-24.
 - *Not built:* other database engines, a screen for adding databases, a registry that changes
   without a restart, and an address check on database hosts. The hosts come from the operator's
   own file; the last one is needed as soon as anyone else can enter a host.
+
+### Amendment: partial rows are labelled (2026-12-27, #1020)
+
+**Status.** Proposed: built, and awaiting the owner's approval.
+
+- *Why.* Row-level security filters silently. In the HR evaluation a department head was given
+  their own salary as the department's salary cost, and a partner was told that a department
+  hidden from them had no low ratings.
+- *Contract C2.* `governance` carries `row_limited`: whether the caller's data role may be missing
+  rows of a table the statement read. The contract stays at version 1.1. An agent older than the
+  gateway refuses the field, so upgrade the agent first; without the field an agent takes it as
+  true.
+- *Where it comes from.* A source's `full_view` names, per data role, the tables it reads in full,
+  as the data owner states. Every other table is taken as limited. The gateway cannot work this
+  out: a policy may read any mapping table, and no data role sees the rows it is refused.
+- *What it changes.* The model is told not to give such a figure as a total, and an empty result
+  is not reported as "none". The data citation carries the flag, so the web app shows the label
+  whatever the model writes. No figure is refused, since "my team's absences" is a right answer
+  over limited rows.
+- *Refusals.* The model gets a fixed sentence for the user instead of the reason code.
+  `not_in_data` says that the record may not exist or that the person may not have access, so it
+  neither denies nor confirms a hidden one.
+- *Unchanged:* what each role may read, the validator and the reason codes in the envelope.

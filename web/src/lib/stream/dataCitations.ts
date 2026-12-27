@@ -40,6 +40,8 @@ export interface DataCitation {
   trust: "certified" | "exploratory";
   verified_query: boolean;
   executed_as: string;
+  /** The person may not see every row of the tables read, so a total may be partial. */
+  row_limited: boolean;
   row_count: number;
   truncated: boolean;
   /** Null when the server sent none: a reply with no rows, or an older server. */
@@ -143,6 +145,7 @@ function parseDataCitation(value: unknown): DataCitation {
     trust: trust as DataCitation["trust"],
     verified_query,
     executed_as: str(item, "executed_as"),
+    row_limited: item["row_limited"] === true,
     row_count: count(item["row_count"]),
     truncated,
     result,

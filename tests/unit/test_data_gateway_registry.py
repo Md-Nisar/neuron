@@ -72,6 +72,8 @@ def test_the_shipped_acme_registry_loads_with_safe_defaults() -> None:
         {"database": {**DATABASE, "sslmode": "allow"}},
         {"statement_timeout_ms": 0},
         {"egress": "everything"},
+        {"full_view": {"acme_other": []}},  # not a data role of the source
+        {"full_view": {"acme_analyst": ["acme.pay"]}},  # not a table of the source
         {"password": "in the file"},
         {"source_id": "a__b"},  # secret files are `<source_id>__<login>`
         {"logins": {"acme_analyst": "b__c"}},
@@ -81,6 +83,18 @@ def test_incomplete_or_unsafe_sources_are_refused(changes: dict[str, Any]) -> No
     connected = _connected(**changes)
     with pytest.raises(ValidationError):
         SourceConfig.model_validate(connected)
+
+
+def test_a_role_is_taken_to_miss_rows_unless_the_file_says_it_sees_them_all() -> None:
+    tables = {"acme.complaints": {"id": {"type": "int"}}, "acme.pay": {"id": {"type": "int"}}}
+    full = {"acme_analyst": ["acme.complaints"]}
+    source = SourceConfig.model_validate(_connected(tables=tables, full_view=full))
+    assert not source.row_limited("acme_analyst", ["acme.complaints"])
+    assert source.row_limited("acme_analyst", ["acme.complaints", "acme.pay"])
+    assert source.row_limited("acme_other", ["acme.complaints"])
+    assert SourceConfig.model_validate(_connected()).row_limited(
+        "acme_analyst", ["acme.complaints"]
+    )
 
 
 def test_passwords_come_only_from_secret_files(tmp_path: Path) -> None:

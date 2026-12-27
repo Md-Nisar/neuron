@@ -20,6 +20,34 @@
         "acme_complaints_lead_east": "acme_login_complaints_lead_east",
         "acme_mortgage_lead": "acme_login_mortgage_lead"
       },
+      "full_view": {
+        "acme_compliance_analyst": [
+          "acme.regions",
+          "acme.states",
+          "acme.companies",
+          "acme.products",
+          "acme.sub_products",
+          "acme.issues",
+          "acme.complaints",
+          "acme.responses"
+        ],
+        "acme_complaints_lead_east": [
+          "acme.regions",
+          "acme.states",
+          "acme.companies",
+          "acme.products",
+          "acme.sub_products",
+          "acme.issues"
+        ],
+        "acme_mortgage_lead": [
+          "acme.regions",
+          "acme.states",
+          "acme.companies",
+          "acme.products",
+          "acme.sub_products",
+          "acme.issues"
+        ]
+      },
       "pii": "deny",
       "egress": "sample_values",
       "statement_timeout_ms": 10000,
