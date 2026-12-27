@@ -44,8 +44,9 @@ services_ready() {
 }
 
 run() { # <api|worker|gateway|setup> <command...>, with only that process's settings
+  # Becomes the command, so call it in a subshell; then `$!` is the command's own number.
   local name=$1; shift
-  (cd "$REPO" && unset NVIDIA_API_KEY && . "$HR_RUN/$name.env" && exec "$@")
+  cd "$REPO" && unset NVIDIA_API_KEY && . "$HR_RUN/$name.env" && exec "$@"
 }
 
 processes() {
@@ -106,7 +107,7 @@ up() {
   uv run --no-project --quiet --with reportlab==5.2.0 --with python-docx==1.2.0 --with openpyxl==3.1.5 \
     python documents.py "$HR_RUN/docs"
   "$PY" stack.py "$HR_RUN"
-  run setup "$PY" -m neuron_agent.persistence.cli setup
+  (run setup "$PY" -m neuron_agent.persistence.cli setup)
   processes
   "$PY" onboard.py
   echo "Done. Ask questions with assess.py; see evaluation/hr_agent/README.md."
