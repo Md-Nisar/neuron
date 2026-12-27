@@ -254,6 +254,7 @@ def ask(
             executed_as=role,
             engine=_engine(record),
             timing_ms=int((time.monotonic() - started) * 1000),
+            row_limited=source.row_limited(role, verdict.tables),
         )
         record.row_count = answer.result.row_count if answer.result else None
         return answer

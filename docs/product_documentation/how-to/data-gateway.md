@@ -285,6 +285,8 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
    - `free_text`: never read.
 
    An untagged text column cannot be read.
+
+   Then list, in `full_view`, the tables each data role reads in full: `"full_view": {"hr_chro": ["hr.payslips"]}`. The gateway cannot tell from a policy that reads a mapping table, so it takes your word. An answer from any other table says that it covers only the records the person can see. Leave a table out when unsure: a role listed by mistake gets partial totals with no warning.
 8. Grant each data role `SELECT` on the columns it may read, not on whole tables: leave out `free_text` columns, and `pii` columns unless the source's policy is `mask`. The gateway refuses them too, so this is a second guard.
 
 ### Key rotation

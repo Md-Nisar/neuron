@@ -28,6 +28,7 @@
 - Web app: a waiting tool is no longer listed as done, a used-up token budget says so in minutes, a new company role shows when the Company page is opened, upload errors name CSV and UTF-8, and the page has an icon. The sign-in page shows Neuron's name and mark.
 - An assistant that asks for more knowledge searches at once than one answer may make gets the ones within the limit. Before, all of them were refused and the answer said that the documents had nothing.
 - A reply that fails says why when the AI model is busy, the reply took too long or the question needed too many steps. A conversation whose first question failed is listed under that question, not as "Untitled conversation". "Your data" leaves out Memories for a role without them.
+- Data Gateway (off by default): an answer from a table whose rows the person may not all see now says so, under the answer and to the model, so their own rows are not given as a whole total. List the tables a role reads in full in the source's new `full_view`; every other table counts as partial. Refusals are given in plain words that neither deny nor confirm a record the person may not see. A workspace's own database never says so, since everyone in it sees the same rows. Upgrade the API and the gateway together.
 
 ## 1.5.0
 

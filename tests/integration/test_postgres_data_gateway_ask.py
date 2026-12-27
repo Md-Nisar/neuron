@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import psycopg
 import pytest
+from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 from tests.integration.test_postgres_acme import acme  # noqa: F401 - the shared fixture
-from tests.integration.test_postgres_data_gateway_executor import _source
+from tests.integration.test_postgres_data_gateway_executor import _DSN, _source
 
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
@@ -15,6 +17,7 @@ from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode,
 from neuron_agent.data_gateway.engine import Context, NamedValue, Proposal
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
+from neuron_agent.data_gateway.validator import validate
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres]
 
@@ -100,6 +103,26 @@ def test_the_stored_spelling_answers_as_the_exact_value_does(
     assert exact is not None and alike is not None
     assert alike.rows == exact.rows != [[0]]
     assert answer("'student loans'", match_spelling=False).reason_code == ReasonCode.NOT_IN_DATA
+
+
+def test_a_role_said_to_see_every_row_of_a_table_does(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    """`full_view` in the shipped sources file is the owner's word: check it for Acme."""
+    database, password = acme
+    source = _source(database)
+    executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
+    with psycopg.connect(make_conninfo(_DSN, dbname=database)) as admin:
+        for table in source.tables:
+            count = f"SELECT COUNT(*) AS n FROM {table}"  # noqa: S608 - from the shipped file
+            statement = validate(count, source.catalog(), max_rows=1, source_id="acme").statement
+            assert statement is not None
+            (every,) = admin.execute(count).fetchone() or (0,)  # type: ignore[arg-type]
+            for role in source.logins:
+                seen = executor.run(statement, role=role, max_rows=1).rows[0][0]
+                # A role not named for a table may still see all of it, never the reverse.
+                assert source.row_limited(role, [table]) or seen == every, (role, table)
+    assert source.row_limited("acme_mortgage_lead", ["acme.complaints"])
 
 
 def test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows(

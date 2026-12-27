@@ -92,6 +92,7 @@ def answer(
     executed_as: str,
     engine: tuple[str, str] | None = None,
     timing_ms: int = 0,
+    row_limited: bool = True,
 ) -> Envelope:
     """An `ok` envelope for rows that ran, at most `MAX_BYTES` once serialised."""
     if verdict.statement is None:
@@ -127,7 +128,11 @@ def answer(
             verified_query=origin is Origin.VERIFIED_QUERY,
             trust=Trust.CERTIFIED if origin in _CERTIFIED else Trust.EXPLORATORY,
         ),
-        governance=Governance(executed_as=executed_as, masked_columns=list(verdict.counted)),
+        governance=Governance(
+            executed_as=executed_as,
+            masked_columns=list(verdict.counted),
+            row_limited=row_limited,
+        ),
         timing_ms=max(0, timing_ms),
     )
     return _fit(envelope)

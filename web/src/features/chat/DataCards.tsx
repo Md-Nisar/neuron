@@ -85,6 +85,12 @@ function DataCard({
         <dt>Result</dt>
         <dd>{citation.truncated ? `${rows}, truncated` : rows}</dd>
       </dl>
+      {citation.row_limited && (
+        <p className="flex items-start gap-1.5">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          Covers only the records you can see. A total here may not be the full figure.
+        </p>
+      )}
       {citation.result && <CitedResult result={citation.result} chart={citation.chart} />}
       <SqlToggle sql={citation.sql} />
     </section>
