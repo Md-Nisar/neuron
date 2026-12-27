@@ -301,6 +301,13 @@ def test_the_engine_is_told_the_functions_the_validator_allows() -> None:
     engine.repair("q", context, sql, validate(sql, TABLES, max_rows=1))
     assert "already only those the person asking may see" in prompts[-1]
 
+    told = []
+    for column in ("zip_code", "no_such_column"):  # hidden, and not there: the same words
+        sql = "SELECT zip_code FROM acme.complaints".replace("zip_code", column)
+        engine.repair("q", context, sql, validate(sql, TABLES, max_rows=1))
+        told.append(prompts[-1].replace(column, "x"))
+    assert told[0] == told[1]
+
 
 def test_search_semantics_serves_certified_terms_to_a_permitted_caller() -> None:
     client = _gateway({"acme": SemanticStore(MODEL, TABLES)})

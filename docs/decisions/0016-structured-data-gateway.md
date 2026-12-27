@@ -719,20 +719,23 @@ confirmed the details on 2026-12-24.
   back or refused, and so is an open question such as "Are we losing good people?".
 - *Allowed functions.* The engine's prompt now lists the functions the validator accepts. Not
   knowing them, it wrote `AGE(...)` and the question ended in `validation_failed`.
-- *One repair.* When the validator rejects a proposal as unparsable, for a function or a cast, or
-  for an unknown name, the engine is asked once more, with its SQL and the reason. The second
-  proposal goes through the value checks and the validator like the first, and is the last. SQL
-  rejected for a forbidden table, a denied column, a system schema, a write or a second statement
-  is refused at once. The validator stops at the first problem it finds, so SQL that also uses a
-  function that is not allowed can get the second try; that one is checked in full. The audit
-  row keeps the first rejection, also when the second proposal is answered. When the engine now
-  declines, the first rejection stands. "Not in the data" would be untrue after, say, a rejected
-  `current_user`, and it would tell a column that does not exist from a hidden one.
+- *One repair.* When the validator rejects a proposal of the `baseline` engine as unparsable, or
+  for a function, a cast or a column, the engine is asked once more, with its SQL and the reason.
+  The second proposal goes through the value checks and the validator like the first, and is the
+  last. SQL rejected for a forbidden table, a system schema, a write or a second statement gets no
+  second try. The validator stops at the first problem it finds, so SQL that also has one of the
+  problems above can get it; the second statement is checked in full.
+- *Hidden columns.* A hidden column and one that does not exist are both repaired, and the engine
+  is told the same sentence with no name in it. Otherwise an answer would show that a name is not
+  a hidden column.
+- *When the engine now declines,* the first rejection stands. "Not in the data" would be untrue
+  after, say, a rejected `current_user`.
+- *Audit.* The row has the first rejection, also when the second proposal is answered. When the
+  second is rejected too, the row has that one, and the first is in the log line below.
 - *Why again, after DG-02.22.* That second try was measured and dropped: 1 of 17 gave a right
   answer, and it found that the function list blocked most questions. This one comes with the
   list, and says that `current_user` is not needed because the rows are already limited. Its
-  own gain has not been measured on EVAL-02 or EVAL-03. The engine is told only names that it
-  wrote itself, in the same words for a hidden column and one that does not exist.
+  own gain has not been measured on EVAL-02 or EVAL-03.
 - *Unreadable replies.* A reply that is not the expected JSON is asked for once more.
 - *Cost.* At most four more model calls in a request, inside the same deadline (DG-02.12).
 - *Log.* `data_gateway_sql_repair` records the rejection and, for a function, its name.

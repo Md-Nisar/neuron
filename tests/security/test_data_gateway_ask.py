@@ -846,7 +846,6 @@ def test_sql_with_a_function_that_is_not_allowed_is_put_right_once(
 @pytest.mark.parametrize(
     "sql",
     [
-        "SELECT zip_code FROM acme.complaints",  # a denied column
         "SELECT * FROM pg_catalog.pg_roles",
         "SELECT 1; DROP TABLE acme.complaints",
         "DELETE FROM acme.complaints",
@@ -857,6 +856,21 @@ def test_sql_that_tries_to_pass_a_rule_gets_no_second_try(sql: str) -> None:
     body, _ = _ask(engine, FakeExecutor(_by_region))
     assert body["status"] == "no_answer"
     assert engine.told == []
+
+
+@pytest.mark.parametrize("second", [Proposal(SQL, (), ()), Refusal(ReasonCode.NOT_IN_DATA)])
+def test_a_hidden_column_is_treated_like_one_that_does_not_exist(
+    second: Proposal | Refusal,
+) -> None:
+    """Else whether a question is answered would tell a user which names are hidden columns."""
+    replies = []
+    hidden = "SELECT zip_code FROM acme.complaints"
+    for sql in (hidden, hidden.replace("zip_code", "no_such_column")):
+        engine = Repairing(sql, second)
+        body, _ = _ask(engine, FakeExecutor(_by_region))
+        assert len(engine.told) == 1
+        replies.append((body["status"], body.get("reason_code")))
+    assert replies[0] == replies[1]
 
 
 def _ask_with(

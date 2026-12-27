@@ -217,12 +217,16 @@ class Baseline:
 
 _MAX_REPAIR_CHARS = 4_000
 # What a model can put right once it is told. Every other rejection is a rule it tried to pass,
-# and gets no second try.
+# and gets no second try. A hidden column and one that does not exist get the same words, with no
+# name or detail, or whether a question is answered would tell them apart.
+_COLUMN = "it names a column or alias that does not exist, or that may not be used so."
 _REPAIRABLE = {
     Rejection.PARSE: "it is not one valid PostgreSQL SELECT.",
     Rejection.FUNCTION_NOT_ALLOWED: "the function {} is not in the list above.",
     Rejection.CAST_NOT_ALLOWED: "a cast to {} is not allowed.",
-    Rejection.UNKNOWN_IDENTIFIER: "it names a column or alias that does not exist: {}.",
+    Rejection.UNKNOWN_IDENTIFIER: _COLUMN,
+    Rejection.FREE_TEXT_COLUMN: _COLUMN,
+    Rejection.PII_COLUMN: _COLUMN,
 }
 # Written to find "my team"; told only that they are not allowed, a model gave the question up.
 _WHO_ASKS = frozenset({"current_user", "session_user"})

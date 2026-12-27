@@ -382,8 +382,8 @@ def _repaired(
     """`proposal`, or the engine's second one when the validator rejects its SQL for
     something the engine can put right (#1020, A4). Asked once; the caller checks the result
     like any proposal. When the engine fails or now declines, the first stands, and is refused:
-    a rejected statement does not show that the data lacks the answer. The audit keeps the first
-    rejection, also beside an answer."""
+    a rejected statement does not show that the data lacks the answer. The audit has the
+    first rejection, also beside an answer, unless the second statement is rejected too."""
     verdict = validate(
         proposal.sql, context.catalog, max_rows=request.max_rows, source_id=context.source_id
     )
