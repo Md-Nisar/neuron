@@ -688,6 +688,15 @@ clear gain in answers: 15 correct with it, 14 without.
 - *Unchanged:* an answer that cites only prose is not checked. The numbers stay in the run's tool
   messages and are not part of a citation.
 
+### Amendment: a sheet is not a page (2026-12-27, #1020)
+
+**Status.** Proposed: built, and awaiting the owner's approval.
+
+A parser reports each sheet of an XLSX file as a page, so `APP_KNOWLEDGE_PARSE_MAX_PAGE_CHARS`
+refused a sheet of about 1,200 rows. That cap no longer applies to a sheet. The document's cap
+(pages times characters a page), the block cap and the table caps still do, as for a CSV file,
+which has no pages.
+
 ## Consequences
 
 - One more process (`neuron-worker`) and one or two more containers (docling-serve; an embedding

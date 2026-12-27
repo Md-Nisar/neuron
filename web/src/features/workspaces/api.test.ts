@@ -13,7 +13,10 @@ afterEach(() => {
 
 describe("the list of companies", () => {
   it("is read field by field", () => {
-    expect(parseWorkspaces({ workspaces: [{ ...item, extra: 1 }] })).toEqual([item]);
+    expect(parseWorkspaces({ workspaces: [{ ...item, extra: 1 }] })).toEqual({
+      workspaces: [item],
+      connectedData: false,
+    });
   });
 
   it.each([

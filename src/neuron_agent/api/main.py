@@ -1393,7 +1393,11 @@ async def list_my_workspaces(
         return WorkspacesResponse(workspaces=[])
     try:
         key = principal_owner_key(principal, settings.identity_hash_key.get_secret_value())
-        return WorkspacesResponse(workspaces=await workspaces.mine(key))
+        return WorkspacesResponse(
+            workspaces=await workspaces.mine(key),
+            connected_data=settings.data_gateway_url is not None
+            and "tools:data_ask" in principal.scopes,
+        )
     except AppError as exc:
         raise _http_error("workspaces_list_failed", exc) from exc
 

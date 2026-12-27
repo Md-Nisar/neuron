@@ -127,6 +127,23 @@ describe("switching workspace", () => {
     },
   );
 
+  it("says where connected data and company documents work, to those who can use both", async () => {
+    const company = { workspace_id: ACME, name: "Acme", role: "member" };
+    const { user } = setup(
+      undefined,
+      jsonResponse(200, { workspaces: [company], connected_data: true }),
+    );
+    expect(await screen.findByText(/Connected data works here/)).toBeInTheDocument();
+    await user.selectOptions(await switcher(), "Acme");
+    expect(await screen.findByText(/Connected data works only in Personal/)).toBeInTheDocument();
+  });
+
+  it("does not mention connected data to someone who cannot use it", async () => {
+    setup();
+    await switcher();
+    expect(screen.queryByText(/Connected data/)).toBeNull();
+  });
+
   it("waits for Enter when a key chose the company in a closed list", async () => {
     const { seen, user } = setup();
     const list = await switcher();

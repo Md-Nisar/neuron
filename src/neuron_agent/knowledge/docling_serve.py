@@ -178,7 +178,9 @@ class DoclingServeParser:
         self, data: bytes, media_type: str, limits: Limits, ocr: bool, deadline: float
     ) -> ParsedDocument:
         body = await self._convert(data, media_type, limits, ocr, deadline - anyio.current_time())
-        return await anyio.to_thread.run_sync(self._normalise, body, limits, not ocr)
+        return await anyio.to_thread.run_sync(
+            self._normalise, body, limits, not ocr, media_type == XLSX
+        )
 
     async def _convert(
         self, data: bytes, media_type: str, limits: Limits, ocr: bool, seconds_left: float
@@ -229,7 +231,7 @@ class DoclingServeParser:
         return bytes(body)
 
     @staticmethod
-    def _normalise(body: bytes, limits: Limits, ocr_check: bool) -> ParsedDocument:
+    def _normalise(body: bytes, limits: Limits, ocr_check: bool, sheets: bool) -> ParsedDocument:
         try:
             reply = _Reply.model_validate_json(body)
         except ValidationError:
@@ -253,6 +255,7 @@ class DoclingServeParser:
                 "blocks": blocks,
             },
             limits,
+            sheets=sheets,
         )
         if ocr_check and _needs_ocr(parsed):
             raise _NeedsOcr

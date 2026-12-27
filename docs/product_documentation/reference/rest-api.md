@@ -553,7 +553,7 @@ Off by default: set `APP_WORKSPACES_ENABLED` (ADR 0023). The routes need `X-Work
 ### 9.6 List My Companies
 `GET /v1/me/workspaces`  
 - **Scope Required:** `workspaces:read`. It needs no `X-Workspace-Id`.  
-- **Response (`200 OK`):** `workspaces`, each with `workspace_id`, `name` and the caller's `role`. Suspended companies are left out, and the list is empty while workspaces are off.
+- **Response (`200 OK`):** `workspaces`, each with `workspace_id`, `name` and the caller's `role`. Suspended companies are left out, and the list is empty while workspaces are off. `connected_data` is whether the caller may ask about connected data, which works only in the personal workspace (ADR 0023).
 
 ### 9.7 Usage
 `GET /v1/workspace/usage`  

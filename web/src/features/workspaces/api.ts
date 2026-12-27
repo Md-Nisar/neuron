@@ -25,11 +25,21 @@ function parseWorkspace(body: unknown): Workspace {
   return { workspace_id: id, name: str(found, "name"), role: parseRole(str(found, "role")) };
 }
 
-export function parseWorkspaces(body: unknown): Workspace[] {
-  return list(record(body), "workspaces").map(parseWorkspace);
+export interface Workspaces {
+  workspaces: Workspace[];
+  /** The person may ask about connected data, which works only in their personal workspace. */
+  connectedData: boolean;
 }
 
-export function listWorkspaces(deps: DataDeps): Promise<Workspace[]> {
+export function parseWorkspaces(body: unknown): Workspaces {
+  const found = record(body);
+  return {
+    workspaces: list(found, "workspaces").map(parseWorkspace),
+    connectedData: found["connected_data"] === true, // an older server does not say
+  };
+}
+
+export function listWorkspaces(deps: DataDeps): Promise<Workspaces> {
   return call(deps, { path: "/v1/me/workspaces", method: "GET", parse: parseWorkspaces });
 }
 

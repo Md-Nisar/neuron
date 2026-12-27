@@ -17,6 +17,9 @@
 - Data Gateway: a follow-up such as "And in November?" is understood from the person's own earlier messages instead of being refused as vague. SQL that uses a function that is not allowed, or a name that does not exist, is corrected once instead of ending the question, and the SQL-writing prompt now lists the allowed functions.
 - A number in an answer that cites a spreadsheet is now checked against the rows cited, and the answer is flagged when it is not there, such as a total added up from the few rows a search returned. The agent is also told that such a passage is only part of the sheet.
 - A question that uses all its steps now ends in an answer from what was found more often: if the model's last call asks for a tool or gives a malformed answer, that call is made again, at most twice, instead of failing with `agent_step_limit_exceeded`.
+- System prompt version 15: the agent says that it cannot edit, create or send files or records, and does not offer to, names the documents and data the user can ask about when asked what it can do, does not claim a status for all items that no source gives, and explains a data refusal in plain words.
+- A large spreadsheet is no longer refused with `page_too_long` for one long sheet: only the limit for the whole document applies, as for a CSV file. When a file is over a limit, the message now says to split it.
+- Web app: under the workspace menu, people who may ask about connected data now see that it works only in Personal, and that company documents are in the company's workspace. `GET /v1/me/workspaces` gained `connected_data`.
 
 ## 1.5.0
 

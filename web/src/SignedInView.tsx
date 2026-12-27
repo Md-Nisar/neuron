@@ -106,6 +106,7 @@ const REOPEN_MS = 5_000;
 export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewProps>) {
   const { getAccessToken, sessionEnded } = auth;
   const [listed, setWorkspaces] = useState<Workspace[] | null>(null);
+  const [connectedData, setConnectedData] = useState(false);
   const [listFailed, setListFailed] = useState(false);
   const [current, setCurrent] = useState<Workspace | null>(null);
   const [switched, setSwitched] = useState(false);
@@ -155,10 +156,11 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
     let retry: ReturnType<typeof setTimeout> | undefined;
     const load = (): void => {
       listWorkspaces({ apiUrl, getAccessToken, onSessionEnded: sessionEnded }).then(
-        (found) => {
+        ({ workspaces: found, connectedData: connected }) => {
           if (!mounted) return;
           setListFailed(false);
           setWorkspaces(found);
+          setConnectedData(connected);
           const { current: before, reopening: last } = latest.current;
           setReopening(null);
           const now = found.find((place) => place.workspace_id === (before?.workspace_id ?? last));
@@ -323,6 +325,7 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
               <WorkspaceSwitcher
                 workspaces={places}
                 current={current}
+                connectedData={connectedData}
                 focus={switched}
                 onSwitch={enter}
               />

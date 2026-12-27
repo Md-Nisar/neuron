@@ -26,6 +26,8 @@ class Workspace(BaseModel):
 
 class WorkspacesResponse(BaseModel):
     workspaces: list[Workspace]
+    # The caller may ask about connected data, which works only in the personal workspace.
+    connected_data: bool = False
 
 
 class WorkspaceMember(BaseModel):
