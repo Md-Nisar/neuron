@@ -84,6 +84,16 @@ _ALLOWED_FUNCTIONS = frozenset(
     }
 )
 
+# The same allowlist as an engine is told it, in the names PostgreSQL uses (a test checks that
+# the validator takes each one).
+FUNCTIONS_TEXT = (
+    "SUM, COUNT, AVG, MIN, MAX, STDDEV, VARIANCE, PERCENTILE_CONT, PERCENTILE_DISC, COALESCE, "
+    "NULLIF, GREATEST, LEAST, ABS, ROUND, CEIL, FLOOR, POWER, SQRT, LN, EXP, MOD, SIGN, LOWER, "
+    "UPPER, TRIM, LENGTH, SUBSTRING, CONCAT, REPLACE, LEFT, RIGHT, SPLIT_PART, CURRENT_DATE, "
+    "EXTRACT, DATE_TRUNC, TO_CHAR, TO_DATE, ROW_NUMBER, RANK, DENSE_RANK, NTILE, LAG, LEAD, "
+    "FIRST_VALUE, LAST_VALUE"
+)
+
 # The characters of a pattern that tests whether text is a number: digits, `\d`, a literal
 # point, ranges, anchors, groups, quantifiers, alternation, and a sign, colon or comma.
 _NUMBER_PATTERN = re.compile(r"(?:\\[d.]|[0-9\[\]^$+*?(){},|:.\-])+")

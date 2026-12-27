@@ -20,6 +20,8 @@ through the envelope's rules (`envelope.py`).
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -32,7 +34,13 @@ import structlog
 
 from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
-from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
+from neuron_agent.data_gateway.contract import (
+    AskRequest,
+    Envelope,
+    QueryMetricRequest,
+    ReasonCode,
+    Status,
+)
 from neuron_agent.data_gateway.engine import (
     T4,
     Context,
@@ -41,6 +49,7 @@ from neuron_agent.data_gateway.engine import (
     Proposal,
     Refusal,
     abandon_budget,
+    repairable,
 )
 from neuron_agent.data_gateway.executor import (
     ExecutionBusy,
@@ -51,7 +60,7 @@ from neuron_agent.data_gateway.executor import (
 )
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, ValueScope
-from neuron_agent.data_gateway.validator import Catalog, Verdict, validate
+from neuron_agent.data_gateway.validator import Catalog, Rejection, Verdict, validate
 from neuron_agent.data_gateway.verified import Verified, match
 
 log = structlog.get_logger(__name__)
@@ -123,6 +132,18 @@ class VerdictCache:
 
 
 VERDICTS = VerdictCache()
+
+
+def users_words(request: AskRequest | QueryMetricRequest) -> str:
+    """The user's message as the check reads it: with their earlier ones, if any, so a follow-up
+    is judged on what it refers to rather than refused as vague (#1020, A3)."""
+    words = str(request.user_message)
+    if not request.earlier_messages:
+        return words
+    return (
+        f"{words}\n(The person's earlier messages in this conversation, oldest first, only to "
+        f"tell what the question refers to: {json.dumps(request.earlier_messages)})"
+    )
 
 
 def on_users_words(
@@ -260,7 +281,7 @@ def ask(
         if bound is None:
             proposal = _beside(engine, request.question, context)
         first = on_users_words(
-            str(request.user_message),
+            users_words(request),
             engine,
             context,
             passages_found=request.passages_found,
@@ -309,6 +330,11 @@ def ask(
         status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
         return refused(status, decision.reason, decision.clarify)
 
+    decision = _repaired(decision, engine, request, context)
+    if isinstance(decision, Refusal):
+        status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
+        return refused(status, decision.reason, decision.clarify)
+
     named = decision.values
     refusal = value_refusal(
         lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
@@ -349,6 +375,37 @@ def ask(
         if refusal is not None:
             return refusal
     return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+
+
+_FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,39}")
+
+
+def _repaired(
+    proposal: Proposal, engine: Engine, request: AskRequest, context: Context
+) -> Proposal | Refusal:
+    """`proposal`, or the engine's second decision when the validator rejects its SQL for
+    something the engine can put right (#1020, A4). Asked once; the caller checks the result
+    like any proposal. When the second try fails too, the first stands, and is refused."""
+    verdict = validate(
+        proposal.sql, context.catalog, max_rows=request.max_rows, source_id=context.source_id
+    )
+    repair = getattr(engine, "repair", None)
+    if verdict.ok or not repairable(verdict) or repair is None:
+        return proposal
+    # The function's name only when it is a plain name: any other detail can echo the question.
+    function = verdict.detail if verdict.reason is Rejection.FUNCTION_NOT_ALLOWED else ""
+    log.info(
+        "data_gateway_sql_repair",
+        rejection=verdict.reason,
+        function=function if _FUNCTION.fullmatch(function) else None,
+    )
+    try:
+        second: Proposal | Refusal = repair(request.question, context, proposal.sql, verdict)
+    except Exception as exc:  # noqa: BLE001 - the first proposal's refusal stands
+        log.warning("data_gateway_engine_failed", error=type(exc).__name__)
+        return proposal
+    unreadable = isinstance(second, Refusal) and second.reason is ReasonCode.INTERNAL
+    return proposal if unreadable else second
 
 
 def lookups(

@@ -2,6 +2,16 @@
   "AskRequest": {
     "additionalProperties": false,
     "properties": {
+      "earlier_messages": {
+        "items": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 3,
+        "title": "Earlier Messages",
+        "type": "array"
+      },
       "max_rows": {
         "default": 20,
         "maximum": 50,
@@ -677,6 +687,16 @@
         },
         "maxItems": 4,
         "title": "Dimensions",
+        "type": "array"
+      },
+      "earlier_messages": {
+        "items": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 3,
+        "title": "Earlier Messages",
         "type": "array"
       },
       "filters": {

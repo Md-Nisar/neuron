@@ -690,7 +690,7 @@ confirmed the details on 2026-12-24.
   hidden from them had no low ratings.
 - *Contract C2.* `governance` carries `row_limited`: whether the caller's data role may be missing
   rows of a table the statement read. The contract stays at version 1.1. An agent older than the
-  gateway refuses the field, so upgrade the agent first; without the field an agent takes it as
+  gateway refuses the field, so upgrade both together; without the field an agent takes it as
   true.
 - *Where it comes from.* A source's `full_view` names, per data role, the tables it reads in full,
   as the data owner states. Every other table is taken as limited. The gateway cannot work this
@@ -703,3 +703,26 @@ confirmed the details on 2026-12-24.
   `not_in_data` says that the record may not exist or that the person may not have access, so it
   neither denies nor confirms a hidden one.
 - *Unchanged:* what each role may read, the validator and the reason codes in the envelope.
+
+### Amendment: follow-ups, and one repair of rejected SQL (2026-12-27, #1020)
+
+**Status.** Proposed: built, and awaiting the owner's approval.
+
+- *Follow-ups.* The check on the user's own words (DG-02.08) read "And in November?" alone and
+  refused it as vague. `ask` and `query_metric` take an optional `earlier_messages`: the user's
+  last three messages before the latest, each cut to 500 characters, set in code from the run's
+  state like `user_message`. The check reads them as context. They are never the assistant's or a
+  tool's text, and the model cannot set them. A gateway older than the agent refuses the field.
+  Since the agent must also be upgraded for `row_limited`, upgrade both together.
+- *Unchanged by this:* a question that is vague or out of scope with that context is still asked
+  back or refused, and so is an open question such as "Are we losing good people?".
+- *Allowed functions.* The engine's prompt now lists the functions the validator accepts. Not
+  knowing them, it wrote `AGE(...)` and the question ended in `validation_failed`.
+- *One repair.* When the validator rejects a proposal as unparsable, for a function or a cast, or
+  for an unknown name, the engine is asked once more, with its SQL and the reason. The second
+  proposal goes through the value checks and the validator like the first, and is the last. SQL
+  rejected for a forbidden table, a denied column, a system schema, a write or a second statement
+  is refused at once, so a caller cannot probe the rules by retrying.
+- *Unreadable replies.* A reply that is not the expected JSON is asked for once more.
+- *Cost.* At most three more model calls in a request, inside the same deadline (DG-02.12).
+- *Log.* `data_gateway_sql_repair` records the rejection and, for a function, its name.

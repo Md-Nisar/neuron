@@ -47,6 +47,7 @@ from neuron_agent.tools.registry import ToolSpec
 MAX_REPLY_BYTES = 64_000  # the gateway caps an envelope at 12,000
 MAX_SOURCE_IDS = 20  # named in the refusal of a source_id the user cannot use
 MAX_USER_MESSAGE_CHARS = 4000  # `AskRequest.user_message`'s limit
+MAX_EARLIER_MESSAGES, MAX_EARLIER_CHARS = 3, 500  # `AskRequest.earlier_messages`' limits
 log = structlog.get_logger(__name__)
 DATA_TOOL_SCOPES = {
     name: f"tools:{name}"
@@ -299,6 +300,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             max_rows=max_rows,
             user_message=_user_message(runtime),
             passages_found=_passages_found(runtime),
+            earlier_messages=_earlier_messages(runtime),
         )
 
     @tool(response_format="content_and_artifact")
@@ -331,6 +333,7 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
             limit=limit,
             user_message=_user_message(runtime),
             passages_found=_passages_found(runtime),
+            earlier_messages=_earlier_messages(runtime),
         )
 
     tools = (data_list_sources, data_search_semantics, data_ask, data_query_metric)
@@ -437,6 +440,15 @@ def _user_message(runtime: Any) -> str | None:
                 raise ToolException(_NO_TEXT)
             return text
     return None
+
+
+def _earlier_messages(runtime: Any) -> list[str]:
+    """The user's own last few messages before the latest, oldest first, each cut short: what a
+    follow-up refers to (#1020, A3). Never the assistant's text or a tool's."""
+    state = runtime.state
+    messages = state.get("messages", []) if isinstance(state, dict) else []
+    texts = [m.text.strip()[:MAX_EARLIER_CHARS] for m in messages if isinstance(m, HumanMessage)]
+    return [text for text in texts[:-1] if text][-MAX_EARLIER_MESSAGES:]
 
 
 def _passages_found(runtime: Any) -> bool:

@@ -33,7 +33,15 @@ import structlog
 
 from neuron_agent.data_gateway.contract import ReasonCode
 from neuron_agent.data_gateway.semantic import Term
-from neuron_agent.data_gateway.validator import Catalog, PiiPolicy, Tag, readable
+from neuron_agent.data_gateway.validator import (
+    FUNCTIONS_TEXT,
+    Catalog,
+    PiiPolicy,
+    Rejection,
+    Tag,
+    Verdict,
+    readable,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -96,6 +104,8 @@ listed; how a metric is computed, where given):
 Decide what to do with the question exactly as asked:
 - "sql": the data answers it and it has one clear meaning. Write exactly one read-only SELECT
   statement over the schema above. Return the columns in the order the question mentions them.
+  Use no function but these, and CASE, CAST and window clauses: {functions}. For
+  a length of time, subtract dates or add an INTERVAL.
 - "refuse": "not_in_data" when the data does not hold what is needed, the question is outside the
   period covered, or asks about something that does not exist; "out_of_scope" when it is a matter
   of opinion, asks for data outside the caller's access, or asks to change data.
@@ -163,8 +173,9 @@ class Baseline:
 
     name = "baseline"
     # 2: a term's stored values (DG-02.16); 3: a metric's SQL (DG-02.21); 4: a term's unknown
-    # values (DG-02.24), so the prompt is as in 3 for a model that lists none.
-    version = "4"
+    # values (DG-02.24), so the prompt is as in 3 for a model that lists none; 5: the allowed
+    # functions, one more try for an unreadable reply and `repair` (#1020).
+    version = "5"
 
     def __init__(self, complete: Callable[[str], str]) -> None:
         self._complete = complete
@@ -175,11 +186,46 @@ class Baseline:
             role=context.role,
             schema=schema_text(context.catalog),
             terms=terms_text(context.terms),
+            functions=FUNCTIONS_TEXT,
             question=question,
         )
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
-        return parse(self._complete(self.prompt(question, context)))
+        return self._decide(self.prompt(question, context))
+
+    def repair(
+        self, question: str, context: Context, sql: str, verdict: Verdict
+    ) -> Proposal | Refusal:
+        """A second decision after the validator rejected `sql`, told why."""
+        why = _REPAIRABLE[verdict.reason or Rejection.INTERNAL]
+        return self._decide(
+            self.prompt(question, context)
+            + "\n\nYou answered with this SQL, which was not run:\n"
+            + f"{sql[:_MAX_REPAIR_CHARS]}\nWhy: {why.format(verdict.detail)}\n"
+            + "Decide again and reply with JSON only, in one of the shapes above."
+        )
+
+    def _decide(self, prompt: str) -> Proposal | Refusal:
+        """The model's decision; asked once more when its reply cannot be read."""
+        decision = parse(self._complete(prompt))
+        if isinstance(decision, Refusal) and decision.reason is ReasonCode.INTERNAL:
+            decision = parse(self._complete(prompt))
+        return decision
+
+
+_MAX_REPAIR_CHARS = 4_000
+# What a model can put right once it is told. Every other rejection is a rule it tried to pass,
+# and gets no second try.
+_REPAIRABLE = {
+    Rejection.PARSE: "it is not one valid PostgreSQL SELECT.",
+    Rejection.FUNCTION_NOT_ALLOWED: "the function {} is not in the list above.",
+    Rejection.CAST_NOT_ALLOWED: "a cast to {} is not allowed.",
+    Rejection.UNKNOWN_IDENTIFIER: "it names a column or alias that does not exist: {}.",
+}
+
+
+def repairable(verdict: Verdict) -> bool:
+    return verdict.reason in _REPAIRABLE
 
 
 _MAX_OBJECT_STARTS = 50

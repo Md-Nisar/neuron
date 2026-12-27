@@ -31,7 +31,7 @@ from neuron_agent.data_gateway.engine import (
 from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
-from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
+from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, Verdict, validate
 from neuron_agent.data_gateway.valuecheck import MAX_LOOKUPS, Outcome, check, forms, literals
 from neuron_agent.data_gateway.verified import load
 
@@ -794,6 +794,67 @@ class ByQuestion(FakeEngine):
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
         self.asked.append(question)
         return self._decisions[question]
+
+
+class Repairing(FakeEngine):
+    """Proposes `first`, and `second` when told why the validator rejected it."""
+
+    def __init__(self, first: str, second: Proposal | Refusal | Exception) -> None:
+        super().__init__(Proposal(first, (), ()))
+        self._second, self.told = second, []  # type: list[str | None]
+
+    def repair(
+        self, question: str, context: Context, sql: str, verdict: Verdict
+    ) -> Proposal | Refusal:
+        self.told.append(verdict.reason)
+        if isinstance(self._second, Exception):
+            raise self._second
+        return self._second
+
+
+AGE = "SELECT AGE(date_received) AS a FROM acme.complaints"
+
+
+@pytest.mark.parametrize(
+    ("second", "status", "reason"),
+    [
+        (Proposal(SQL, (), ()), "ok", None),
+        (Refusal(ReasonCode.NOT_IN_DATA), "no_answer", "not_in_data"),
+        # The second try is validated like the first, and is the last.
+        (Proposal("SELECT zip_code FROM acme.complaints", (), ()), "no_answer", "validation"),
+        (Proposal("SELECT pg_sleep(9)", (), ()), "no_answer", "validation"),
+        (Refusal(ReasonCode.INTERNAL), "no_answer", "validation"),
+        (RuntimeError("down"), "no_answer", "validation"),
+    ],
+)
+def test_sql_with_a_function_that_is_not_allowed_is_put_right_once(
+    second: Proposal | Refusal | Exception, status: str, reason: str | None
+) -> None:
+    """`AGE(...)` ended the question with `validation_failed` (#1020, A4: A02, A04)."""
+    engine, executor = Repairing(AGE, second), FakeExecutor(_by_region)
+    with structlog.testing.capture_logs() as logs:
+        body, _ = _ask(engine, executor)
+    assert body["status"] == status
+    assert (body.get("reason_code") or "").startswith(reason or "")
+    assert engine.told == ["function_not_allowed"]
+    assert [e["function"] for e in logs if e["event"] == "data_gateway_sql_repair"] == ["age"]
+    assert not any("pg_sleep" in sql or "zip_code" in sql for sql, _ in executor.calls)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT zip_code FROM acme.complaints",  # a denied column
+        "SELECT * FROM pg_catalog.pg_roles",
+        "SELECT 1; DROP TABLE acme.complaints",
+        "DELETE FROM acme.complaints",
+    ],
+)
+def test_sql_that_tries_to_pass_a_rule_gets_no_second_try(sql: str) -> None:
+    engine = Repairing(sql, Proposal(SQL, (), ()))
+    body, _ = _ask(engine, FakeExecutor(_by_region))
+    assert body["status"] == "no_answer"
+    assert engine.told == []
 
 
 def _ask_with(

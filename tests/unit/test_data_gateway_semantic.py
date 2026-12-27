@@ -275,6 +275,27 @@ def test_the_engine_sees_every_stored_value_of_a_short_category() -> None:
     assert "even with different case or commas, it means that one stored" in prompt
 
 
+def test_the_engine_is_told_the_functions_the_validator_allows() -> None:
+    from neuron_agent.data_gateway.engine import Baseline, Context, Refusal
+    from neuron_agent.data_gateway.validator import FUNCTIONS_TEXT, Rejection, validate
+
+    prompts: list[str] = []
+    engine = Baseline(lambda prompt: prompts.append(prompt) or "not JSON")
+    context = Context("acme", TABLES, (), "r", date(2026, 1, 1))
+    assert isinstance(engine.propose("q", context), Refusal)
+    assert len(prompts) == 2  # an unreadable reply is asked for once more
+    assert FUNCTIONS_TEXT in prompts[0]
+    for name in FUNCTIONS_TEXT.split(", "):
+        verdict = validate(
+            "SELECT f(1) AS a FROM acme.regions".replace("f", name, 1), TABLES, max_rows=1
+        )
+        assert verdict.reason is not Rejection.FUNCTION_NOT_ALLOWED, name
+
+    sql = "SELECT AGE(date_received) FROM acme.complaints"
+    engine.repair("q", context, sql, validate(sql, TABLES, max_rows=1))
+    assert f"{sql}\nWhy: the function age is not in the list above." in prompts[-1]
+
+
 def test_search_semantics_serves_certified_terms_to_a_permitted_caller() -> None:
     client = _gateway({"acme": SemanticStore(MODEL, TABLES)})
     body = {"source_id": "acme", "query": "on-time rate", "limit": 3}
