@@ -113,6 +113,9 @@ embeddings, no background jobs. Anything beyond it needs a new requirement and A
    - A new message on a thread with a pending approval is refused (`409
      approval_pending`). There is no separate expiry store: the pending state lives in the
      thread and is removed by thread retention.
+   - Amended 2026-12-26: a model may repeat a `remember` call it already has an answer to. The
+     user is not asked again in that run, and the tool saves nothing: one approval still runs the
+     tool once.
    - `call_agent` re-runs on resume, so anything it does before the agent call must be
      idempotent; tokens are counted per model call, and a test pins that a resumed run
      counts each model call once.

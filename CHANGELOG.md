@@ -4,8 +4,9 @@
 
 - The company pages, the invitation dialog and the sharing panel show less text and fewer boxes. What leaving a company means is shown when a person chooses to leave, before they confirm.
 - Documentation: a guide to company workspaces for owners, admins, members and operators (`docs/product_documentation/how-to/company-workspaces.md`), and the product documentation is brought up to 1.5.0.
-- Security (Data Gateway, off by default): some statements could read, or sort by, a column tagged `pii` or `free_text`, within the rows the caller may see. The SQL validator now refuses them. Acme's data roles no longer hold a grant on such columns: reload it with `make acme-load`. For your own source, grant only the columns a role may read (`docs/product_documentation/how-to/data-gateway.md`, "Database hardening").
 - Local Docker stack: `alice` and `bob` keep their data when the Keycloak container is made again, embeddings can run on the machine (Ollama, profile `embeddings`), every embedding setting can be set, the same for the worker and the API, and `APP_KNOWLEDGE_SHARING_ROLES` and `APP_USER_TOKEN_BUDGET` can be set. A stack made before this change shows both users as new: their old data stays under the old IDs, so start over with `down -v`.
+- Security (Data Gateway, off by default): some statements could read, or sort by, a column tagged `pii` or `free_text`, within the rows the caller may see. The SQL validator now refuses them. Acme's data roles no longer hold a grant on such columns: reload it with `make acme-load`. For your own source, grant only the columns a role may read (`docs/product_documentation/how-to/data-gateway.md`, "Database hardening").
+- The assistant asks once about saving a note. A model that repeats the call after the answer no longer brings the approval back and saves nothing more: a rejected note stays rejected, and a forgotten one stays forgotten.
 - Security: outbound requests refuse addresses in the deprecated IPv6 site-local range `fec0::/10`.
 
 ## 1.5.0

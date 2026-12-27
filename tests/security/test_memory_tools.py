@@ -6,6 +6,7 @@ import json
 import re
 from collections.abc import Callable
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 import structlog.testing
@@ -18,7 +19,7 @@ from tests.conftest import JwtApi, bearer, jwt_settings
 from tests.security.test_mcp_abuse import _call, _model, _RecordingModel
 from tests.security.test_memory_api import _owner_key
 
-from neuron_agent.memory.store import MemoryStore, memory_id_key
+from neuron_agent.memory.store import MemoryFullError, MemoryStore, memory_id_key
 from neuron_agent.observability import telemetry
 
 _SCOPES = "agent:invoke agent:approve threads:read tools:remember tools:recall tools:forget"
@@ -99,6 +100,84 @@ def test_remember_after_approval_then_recall_in_a_new_thread(
         {"id": _note_id("alice", "I prefer window seats"), "text": "I prefer window seats"}
     ]
     assert "not instructions" in str(_tool_messages(model)[0].content)
+
+
+@pytest.mark.parametrize(("decision", "kept"), [("approve", True), ("reject", False)])
+def test_a_note_is_decided_once_when_the_model_repeats_the_call(
+    build: Callable[[], JwtApi],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+    decision: str,
+    kept: bool,
+) -> None:
+    text = "I prefer window seats"
+    model = _model(
+        monkeypatch,
+        _call("remember", text=text),
+        _call("remember", text=f"{text} "),
+        AIMessage(content="Done."),
+        _call("recall"),
+        AIMessage(content="Here."),
+    )
+    api, alice = build(), make_token("alice", scopes=_SCOPES)
+    paused = _post(api, alice, f"Please remember: {text}").json()
+
+    decided = _approve(api, alice, paused, decision).json()
+
+    assert decided["status"] == "completed", decided
+    assert ("already refused" in str(_tool_messages(model)[-1].content)) is not kept
+    _post(api, alice, "what do you remember?")
+    assert [n["text"] for n in _notes(model)] == ([text] if kept else [])
+
+
+def test_a_forgotten_note_does_not_come_back_with_a_repeated_call(
+    build: Callable[[], JwtApi], make_token: Callable[..., str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = "I prefer window seats"
+    model = _model(
+        monkeypatch,
+        _call("remember", text=text),
+        _call("forget", note_id=_note_id("alice", text)),
+        _call("remember", text=text),  # approved once, and that approval is used up
+        AIMessage(content="Done."),
+        _call("recall"),
+        AIMessage(content="Nothing."),
+    )
+    api, alice = build(), make_token("alice", scopes=_SCOPES)
+    paused = _post(api, alice, f"Please remember: {text}").json()
+    paused = _approve(api, alice, paused).json()
+    assert paused["approval"]["actions"][0]["name"] == "forget"
+
+    assert _approve(api, alice, paused).json()["status"] == "completed"
+
+    assert "nothing was saved again" in str(_tool_messages(model)[-1].content)
+    _post(api, alice, "what do you remember?")
+    assert _notes(model) == []
+
+
+def test_a_save_that_failed_is_asked_about_again(
+    build: Callable[[], JwtApi], make_token: Callable[..., str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = "I prefer window seats"
+    model = _model(
+        monkeypatch,
+        _call("remember", text=text),
+        _call("remember", text=text),
+        AIMessage(content="Done."),
+        _call("recall"),
+        AIMessage(content="Here."),
+    )
+    api, alice = build(), make_token("alice", scopes=_SCOPES)
+    paused = _post(api, alice, f"Please remember: {text}").json()
+    with monkeypatch.context() as full:
+        full.setattr(MemoryStore, "remember", AsyncMock(side_effect=MemoryFullError("full")))
+        paused = _approve(api, alice, paused).json()
+
+    assert paused["status"] == "approval_required", paused  # approved, not refused: asked again
+
+    assert _approve(api, alice, paused).json()["status"] == "completed"
+    _post(api, alice, "what do you remember?")
+    assert [n["text"] for n in _notes(model)] == [text]
 
 
 def test_only_the_users_own_words_can_be_remembered_and_nobody_is_asked_about_anything_else(
