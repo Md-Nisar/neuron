@@ -121,15 +121,22 @@ def _messages(runtime: ToolRuntime[Any, Any]) -> list[Any]:
     return list(state.get("messages", [])) if isinstance(state, dict) else []
 
 
-def _calls(messages: Sequence[Any], name: str) -> int:
-    """Calls to `name` the model made in this run, the current one included. This relies on
-    the run's state holding all of its messages: no middleware trims or summarises them."""
-    return sum(
-        call["name"] == name
+def _calls(messages: Sequence[Any], name: str, call_id: str | None) -> int:
+    """Calls to `name` the model made in this run, up to and including the one with `call_id`:
+    of several made in one model turn, only those past the limit are refused. All of them count
+    without that id. A repeated id counts to its last use, so reusing one never avoids a limit.
+    This relies on the run's state holding all of its messages: no middleware trims or
+    summarises them."""
+    ids = [
+        call.get("id")
         for message in messages
         if isinstance(message, AIMessage)
         for call in message.tool_calls
-    )
+        if call["name"] == name
+    ]
+    if call_id is None or call_id not in ids:
+        return len(ids)
+    return len(ids) - ids[::-1].index(call_id)
 
 
 def _search_key(
@@ -439,7 +446,7 @@ def knowledge_specs(
         if not query.strip() or "\x00" in query:
             raise ToolException(_INVALID)
         messages = _messages(runtime)
-        if _calls(messages, "search_knowledge") > MAX_SEARCHES:
+        if _calls(messages, "search_knowledge", runtime.tool_call_id) > MAX_SEARCHES:
             raise ToolException(_TOO_MANY)
         if (scope := _scope(runtime)) is not None:
             # The model's `kb_ids` narrow the request's bases further, never widen them.
@@ -476,7 +483,7 @@ def knowledge_specs(
         `window` (0 to 2) neighbouring passages on each side; `ordinal` gives document order."""
         owner = _owner(runtime)
         messages = _messages(runtime)
-        if _calls(messages, "get_document_excerpt") > MAX_EXCERPTS:
+        if _calls(messages, "get_document_excerpt", runtime.tool_call_id) > MAX_EXCERPTS:
             raise ToolException(_TOO_MANY)
         ref = minted(messages).get(cite_id)
         if ref is None or ref["chunk_id"] is None:  # a table's has no passage to read
@@ -517,7 +524,7 @@ def knowledge_specs(
         types, its row count and sample rows."""
         owner = _owner(runtime)
         messages = _messages(runtime)
-        if _calls(messages, "find_tables") > MAX_TABLE_FINDS:
+        if _calls(messages, "find_tables", runtime.tool_call_id) > MAX_TABLE_FINDS:
             raise ToolException(_TOO_MANY)
         words = list(dict.fromkeys(w.lower() for w in _WORDS.findall(query)))[:10]
         try:
@@ -561,7 +568,7 @@ def knowledge_specs(
         At most 200 rows come back, with a cite_id for the table."""
         owner = _owner(runtime)
         messages = _messages(runtime)
-        if _calls(messages, "query_table") > MAX_TABLE_QUERIES:
+        if _calls(messages, "query_table", runtime.tool_call_id) > MAX_TABLE_QUERIES:
             raise ToolException(_TOO_MANY)
         ref = _handles(messages).get(table)
         if ref is None:

@@ -50,6 +50,18 @@ describe("memories", () => {
     expect(await screen.findByText("No memories.")).toBeInTheDocument();
   });
 
+  it("is hidden from a person whose role does not include memories", async () => {
+    setup(
+      { memories: [], threads: [] },
+      { fetch: () => Promise.resolve(jsonResponse(403, { detail: "authorization_error" })) },
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "Memories" })).toBeNull();
+    });
+    expect(screen.queryByText(/You do not have permission/)).toBeNull();
+  });
+
   it("pages with Load more", async () => {
     const memories = Array.from({ length: 60 }, (_, i) => memory(i + 1));
     const { user } = setup({ memories, threads: [] });

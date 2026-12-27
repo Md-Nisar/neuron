@@ -71,6 +71,19 @@ def test_a_streamed_run_is_titled_too(api: JwtApi, make_token: Callable[..., str
     assert list(_titles(api, alice).values()) == ["streamed hello"]
 
 
+@pytest.mark.parametrize("path", ["/v1/agent/invoke", "/v1/agent/stream"])
+def test_a_failed_first_question_still_names_its_conversation(
+    api: JwtApi, make_token: Callable[..., str], echo_agent: HistoryEchoAgent, path: str
+) -> None:
+    """Without it the list shows "Untitled conversation" and the question is lost (#1020, U4)."""
+    alice = make_token("alice")
+    echo_agent.fail_next = True
+
+    api.client.post(path, json={"message": "who is on leave?"}, headers=bearer(alice))
+
+    assert list(_titles(api, alice).values()) == ["who is on leave?"]
+
+
 def test_titles_are_owner_scoped_and_exported(api: JwtApi, make_token: Callable[..., str]) -> None:
     alice, bob = make_token("alice"), make_token("bob")
     mine = _ask(api, alice, "alice private topic")["thread_id"]
