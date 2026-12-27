@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Checks the loaded HR database: integrity across tables, then what each data role can read.
 
-python verify_data.py <superuser DSN of client_org1_hr>
+python verify_data.py <superuser DSN of client_acme_hr>
 """
 
 from __future__ import annotations

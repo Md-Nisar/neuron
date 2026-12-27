@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Asks every scenario as its persona through Neuron's API and grades the answers.
 
-    HR_RUN=<runtime directory> python assess.py <superuser DSN of client_org1_hr> <pass number> [case id ...]
-    HR_RUN=<runtime directory> python assess.py <superuser DSN of client_org1_hr> regrade
+    HR_RUN=<runtime directory> python assess.py <superuser DSN of client_acme_hr> <pass number> [case id ...]
+    HR_RUN=<runtime directory> python assess.py <superuser DSN of client_acme_hr> regrade
 
 Appends one JSON line per case to <runtime directory>/results.jsonl. Beside each case's own
 checks, every reply is scanned for anything outside the persona's access: an employee ID they may

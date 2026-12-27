@@ -1,7 +1,7 @@
-# HR agent evaluation: client "Test (ORG1)"
+# HR agent evaluation: client "Acme"
 
 Tested on 27 December 2026 against Neuron v1.5.0, running locally. Every question, answer, source,
-score and reviewer note is in [`results.xlsx`](results.xlsx).
+score and reviewer note is in [`results/results.xlsx`](results/results.xlsx).
 
 ## Summary
 
@@ -26,9 +26,9 @@ Department Head (60% right each).
   Neuron reads through its Data Gateway, and its documents in Neuron knowledge bases. Payroll runs,
   leave approvals and other HR screens could not be tested.
 - **Everything ran on a local stack**, not a hosted one. No production record was touched.
-- **Names are invented.** The client's list gave ten employees. Their IDs, organisation unit,
-  designations, grades, supervisors, verifiers and status are kept. Their names are replaced,
-  because company rules bar employee personal data and this repository is public.
+- **All names are made up**, including the company name, Acme. This report refers to people by
+  employee code only. The client's list gave ten employees: their codes, designations, given grades,
+  supervisors, verifiers and status are kept, and gaps in the list were filled.
 - **The other 110 employees and all HR records are synthetic.** Indian statutory rules and rupee
   amounts are an assumption.
 - **The model is a free-tier one** (`nemotron-3.5-super-vl-120b-a12b`), with Qwen3-Embedding-0.6B run
@@ -143,7 +143,7 @@ chat, knowledge and company screens.
 
 | # | Friction | Improvement |
 | --- | --- | --- |
-| U1 | **HR records work only in "Personal", company documents only in "Test (ORG1)".** Nothing on screen says so. A question can use both only if the person copies the documents into their own workspace. This is the biggest barrier to daily use | Support connected data in company workspaces (ADR 0023 leaves it for later); until then, say it on screen |
+| U1 | **HR records work only in "Personal", company documents only in "Acme".** Nothing on screen says so. A question can use both only if the person copies the documents into their own workspace. This is the biggest barrier to daily use | Support connected data in company workspaces (ADR 0023 leaves it for later); until then, say it on screen |
 | U2 | Starter questions are "What time is it in Tokyo right now?" and "Explain how a bearer token is verified" | Let the company set starter questions per role |
 | U3 | When the model provider is busy, the user sees only "The reply failed. Try again." | Say the service is busy and when to retry |
 | U4 | A failed question leaves an "Untitled conversation" with 0 messages; reopening it shows an empty chat, so the question is lost | Keep the question, or drop the empty conversation |
@@ -177,7 +177,7 @@ end, and certified definitions for attrition, cost per department and training c
 
 ## The seven deliverables
 
-**1. Client onboarding.** Company "Test (ORG1)" was created once with Neuron's own command and is
+**1. Client onboarding.** Company "Acme" was created once with Neuron's own command and is
 owned by the CHRO persona. Nine users joined by invitation. No client or employee is duplicated.
 
 **2. Employee and HR data.** 120 employees (104 active, 16 leavers) in 9 departments, 3 business

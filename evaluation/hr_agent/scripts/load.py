@@ -5,7 +5,7 @@
     python load.py <superuser DSN> <runtime directory>
 
 Follows docs/product_documentation/how-to/data-gateway.md, "Database hardening". It creates only
-the database `client_org1_hr` and its own roles, and refuses to run if that database exists.
+the database `client_acme_hr` and its own roles, and refuses to run if that database exists.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from spec import CAT, FREE, METRICS, PII, RELATIONSHIPS, ROLES, SELF, SOURCE_ID, TABLES
 
-DB = "client_org1_hr"
+DB = "client_acme_hr"
 KIND = {
     "text": "String",
     "integer": "Integer",

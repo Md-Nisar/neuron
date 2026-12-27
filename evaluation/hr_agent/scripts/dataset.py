@@ -14,7 +14,7 @@ import random
 from datetime import date, timedelta
 
 TODAY = date(2026, 12, 27)
-COMPANY = "Test (ORG1)"
+COMPANY = "Acme"
 # The client's list: ID -> (designation, grade, supervisor, verifier); None is its "N/A".
 SOURCE = {
     "EMP1": (None, None, None, None),

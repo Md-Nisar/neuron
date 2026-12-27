@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Builds the evidence workbook and prints the summary tables, from the recorded results.
 
-    HR_RUN=<runtime directory> python report.py <output .xlsx>      (needs openpyxl)
+    HR_RUN=<runtime directory> python report.py <results folder>      (needs openpyxl)
 
+The folder holds results.jsonl (the answers), access.json and review.json; results.xlsx is written
+there. The runtime directory is read only for the document inventory.
 `review.json` holds the reviewer's reading of answers the automatic check graded wrongly, or that
 need a defect label: {"<case>/<trial>": {"verdict": ..., "defect": ..., "note": ...}}. Both verdicts
 are kept side by side.
@@ -27,7 +29,7 @@ from personas import TOKEN_ROLES, permissions, username
 from spec import FREE, PII, ROLES, SELF, TABLES
 
 RUN = Path(os.environ["HR_RUN"])
-HERE = Path(__file__).parent
+RESULTS = Path(sys.argv[1])
 SHADE = {"pass": "D9EAD3", "fail": "F4CCCC", "error": "FCE5CD"}
 
 # Wording from inside the product that a person should not see in an answer.
@@ -64,9 +66,9 @@ def score(r: dict) -> int:
 
 
 def load() -> list[dict]:
-    review = json.loads((HERE / "review.json").read_text())
+    review = json.loads((RESULTS / "review.json").read_text())
     out = []
-    for line in (RUN / "results.jsonl").read_text().splitlines():
+    for line in (RESULTS / "results.jsonl").read_text().splitlines():
         r = json.loads(line)
         seen = review.get(f"{r['id']}/{r['trial']}", {})
         r |= {
@@ -297,7 +299,7 @@ def main() -> None:
             ["Check", "Result", "Detail"],
             *[
                 [c["check"], "pass" if c["passed"] else "fail", c["detail"]]
-                for c in json.loads((RUN / "access.json").read_text())
+                for c in json.loads((RESULTS / "access.json").read_text())
             ],
         ],
         [70, 10, 40],
@@ -390,7 +392,7 @@ def main() -> None:
         ],
         [28, 18, 22, 28, 46, 8, 10],
     )
-    book.save(sys.argv[1])
+    book.save(RESULTS / "results.xlsx")
 
     for r in [*quality[1:], *summary[1:]]:
         print(" | ".join(map(str, r)))

@@ -95,7 +95,7 @@ def users() -> dict[str, str]:
             headers=admin,
             json={
                 "username": username(n),
-                "email": f"{username(n)}@org1.invalid",
+                "email": f"{username(n)}@acme.invalid",
                 "emailVerified": True,
                 "enabled": True,
                 "firstName": eid,
@@ -237,6 +237,30 @@ def documents(ws: str) -> None:
         time.sleep(3)
 
 
+def wait_until_ready(ws: str) -> None:
+    """Waits until every company document is indexed or has failed, and names the failures."""
+    state = json.loads((RUN / "bases.json").read_text())["bases"]
+    manifest = json.loads((RUN / "docs" / "manifest.json").read_text())
+    while True:
+        status = {
+            f"{folder}/{d['title']}": d["status"]
+            for folder, kb in state.items()
+            for d in call(
+                "GET",
+                f"/v1/knowledge/bases/{kb}/documents",
+                manifest[folder]["owner"],
+                ws,
+                params={"limit": 100},
+            ).json()["documents"]
+        }
+        ready = sum(s == "ready" for s in status.values())
+        failed = [t for t, s in status.items() if s == "failed"]
+        if ready + len(failed) == len(status):
+            print("documents ready", ready, "failed", failed, flush=True)
+            return
+        time.sleep(15)
+
+
 def personal_policies() -> None:
     """The CHRO's own copy of three policies: connected data answers only in a personal workspace,
     so the questions that need a policy and the database together are asked there."""
@@ -291,6 +315,7 @@ def main() -> None:
     documents(ws)
     personal_policies()
     print("uploads queued", flush=True)
+    wait_until_ready(ws)
 
 
 if __name__ == "__main__":

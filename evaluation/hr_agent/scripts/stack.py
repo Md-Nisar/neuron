@@ -58,6 +58,7 @@ def main() -> None:
         "APP_ENV": "development",
         "APP_HOST": "127.0.0.1",
         "APP_PORT": "8000",
+        "APP_CORS_ALLOWED_ORIGINS": '["http://localhost:5173"]',  # `make web-dev`
         "APP_AUTH_MODE": "jwt",
         "APP_AUTH_ISSUER": KC,
         "APP_AUTH_AUDIENCE": "neuron-api",
