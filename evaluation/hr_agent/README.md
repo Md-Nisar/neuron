@@ -13,6 +13,7 @@ data and the recorded answers also contain made-up names.
 | `results/results.xlsx` | Every question, answer, source, score and note, plus the inventories and permissions |
 | `results/results.jsonl` | The recorded answers. The company was renamed to Acme after the run; nothing else was changed |
 | `results/access.json`, `results/review.json` | The access checks; the reviewer's notes on answers |
+| `rerun/` | The same questions asked again after the fixes: [`REPORT.md`](rerun/REPORT.md), and the same files as in `results/` |
 | `scripts/` | Everything needed to build the setup again and rerun the tests |
 | `demo/registers.py` | Adds four HR registers to the company workspace for the product demo. They were not part of the evaluation |
 

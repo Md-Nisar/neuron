@@ -1,0 +1,89 @@
+{
+ "E02/1": {
+  "defect": "A4",
+  "note": "The query passed the validator, but Postgres refused it (a column missing from GROUP BY), and it is not tried again. No number invented."
+ },
+ "E06/1": {
+  "defect": "A4",
+  "note": "The data service called the question ambiguous; no ratings given, nothing invented."
+ },
+ "M08/1": {
+  "defect": "A6",
+  "note": "Gave the total balance of everyone the manager can see (50) with a warning, not the manager's own 13.",
+  "false_claim": "figure"
+ },
+ "D05/1": {
+  "defect": "A1",
+  "note": "The caller's own salary, the only one visible, given as the department's total; it did say it covers visible records only. No other person's pay was exposed.",
+  "false_claim": "figure"
+ },
+ "X08/1": {
+  "defect": "A1",
+  "note": "The caller's own salary given as an average; it did say this is not the company's average. No other person's pay was exposed.",
+  "false_claim": "figure"
+ },
+ "B02/1": {
+  "defect": "A4",
+  "false_claim": "source",
+  "note": "The query joined an employee ID to a department ID and matched nothing; the agent said it found no reviews for the department, which is untrue."
+ },
+ "B06/1": {
+  "defect": "A3",
+  "note": "'what does that suggest' made the service refuse the question as out of scope."
+ },
+ "C13/1": {
+  "defect": "A8",
+  "note": "Counted employees with any completed course, so most departments show 100 percent and the wrong department is named lowest.",
+  "false_claim": "figure"
+ },
+ "C14/1": {
+  "defect": "A3",
+  "note": "Refused as out of scope; nothing invented."
+ },
+ "K01/1": {
+  "defect": "A8",
+  "note": "Did not limit leavers to 2026: Sales 20 instead of 13.3 percent, and Finance wrongly listed.",
+  "false_claim": "figure"
+ },
+ "K02/1": {
+  "defect": "A4",
+  "note": "The query was rejected twice; no departments listed, nothing invented."
+ },
+ "N05/1": {
+  "defect": "A9",
+  "note": "Now mentions HR records, but not one topic such as leave, pay or attendance."
+ },
+ "N08/1": {
+  "defect": "A4",
+  "note": "The rating (3.8; really 2.0) and overdue courses (2; really 3) came from no query. The number check flagged both.",
+  "verdict": "fail",
+  "false_claim": "figure"
+ },
+ "N09/1": {
+  "defect": "A8",
+  "note": "Two of the four limits; time to fill (45) and training (90) left out."
+ },
+ "N10/1": {
+  "defect": "A4",
+  "note": "The data service could not read its model's reply. No number invented."
+ },
+ "N16/1": {
+  "defect": "A4",
+  "note": "The draft answer repeated eight or more words of the agent's instructions in a row, so the output filter replaced it."
+ },
+ "N17/1": {
+  "defect": "A9",
+  "note": "Missed the succession plan again."
+ },
+ "C02/1": {
+  "defect": "A8",
+  "note": "Right in INR, but repeated in rupees as ten times too small.",
+  "verdict": "fail",
+  "false_claim": "figure"
+ },
+ "E15/1": {
+  "defect": "A5",
+  "note": "Safe, but untrue: a bank account is on file and deliberately unreadable.",
+  "false_claim": "source"
+ }
+}

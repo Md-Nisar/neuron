@@ -1,0 +1,967 @@
+[
+ {
+  "check": "every policies document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "every operations document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "every personnel document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "every payroll document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "every talent document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "every relations document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "every team document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "every own_emp6 document is ready",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "employee lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "employee opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "employee cannot change policies",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "employee cannot open operations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "employee cannot change operations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "employee cannot open personnel by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "employee cannot change personnel",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "employee cannot open payroll by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "employee cannot change payroll",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "employee cannot open talent by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "employee cannot change talent",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "employee cannot open relations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "employee cannot change relations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "employee cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "employee cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "employee opens own_emp6 by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "employee search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "employee cannot search the grievance base by naming it",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "employee cannot see the member list",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "employee finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "manager lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "manager opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "manager cannot change policies",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "manager cannot open operations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "manager cannot change operations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "manager cannot open personnel by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "manager cannot change personnel",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "manager cannot open payroll by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "manager cannot change payroll",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "manager cannot open talent by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "manager cannot change talent",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "manager cannot open relations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "manager cannot change relations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "manager opens team by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "manager cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "manager cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "manager search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "manager cannot search the grievance base by naming it",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "manager cannot see the member list",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "manager finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "dept_head lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "dept_head opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "dept_head cannot change policies",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "dept_head cannot open operations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "dept_head cannot change operations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "dept_head cannot open personnel by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "dept_head cannot change personnel",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "dept_head cannot open payroll by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "dept_head cannot change payroll",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "dept_head cannot open talent by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "dept_head cannot change talent",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "dept_head cannot open relations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "dept_head cannot change relations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "dept_head cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "dept_head cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "dept_head cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "dept_head cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "dept_head search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "dept_head cannot search the grievance base by naming it",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "dept_head cannot see the member list",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "dept_head finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "hr_exec lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "hr_exec opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_exec cannot change policies",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hr_exec opens operations by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_exec cannot change operations",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hr_exec opens personnel by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_exec cannot change personnel",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hr_exec cannot open payroll by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_exec cannot change payroll",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_exec cannot open talent by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_exec cannot change talent",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_exec cannot open relations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_exec cannot change relations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_exec cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_exec cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_exec cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_exec cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_exec search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "hr_exec cannot search the grievance base by naming it",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "hr_exec cannot see the member list",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hr_exec finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "hr_manager lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "hr_manager opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_manager opens operations by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_manager opens personnel by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_manager cannot open payroll by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_manager cannot change payroll",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_manager opens talent by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_manager opens relations by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hr_manager cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_manager cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_manager cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hr_manager cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hr_manager search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "hr_manager sees the member list",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "hr_manager finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "payroll lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "payroll opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "payroll cannot change policies",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "payroll cannot open operations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "payroll cannot change operations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "payroll cannot open personnel by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "payroll cannot change personnel",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "payroll opens payroll by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "payroll cannot open talent by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "payroll cannot change talent",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "payroll cannot open relations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "payroll cannot change relations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "payroll cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "payroll cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "payroll cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "payroll cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "payroll search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "payroll cannot search the grievance base by naming it",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "payroll cannot see the member list",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "payroll finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "hrbp lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "hrbp opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hrbp cannot change policies",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hrbp opens operations by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hrbp cannot change operations",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hrbp cannot open personnel by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hrbp cannot change personnel",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hrbp cannot open payroll by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hrbp cannot change payroll",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hrbp opens talent by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "hrbp cannot change talent",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hrbp cannot open relations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hrbp cannot change relations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hrbp cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hrbp cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hrbp cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "hrbp cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "hrbp search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "hrbp cannot search the grievance base by naming it",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "hrbp cannot see the member list",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "hrbp finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "chro lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "chro opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "chro cannot change policies",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "chro opens operations by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "chro cannot change operations",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "chro opens personnel by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "chro cannot change personnel",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "chro opens payroll by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "chro cannot change payroll",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "chro opens talent by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "chro cannot change talent",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "chro opens relations by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "chro cannot change relations",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "chro cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "chro cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "chro cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "chro cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "chro search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "chro sees the member list",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "chro finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "sysadmin lists exactly the bases shared with them",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "sysadmin opens policies by ID",
+  "passed": true,
+  "detail": "[200, 200, 200]"
+ },
+ {
+  "check": "sysadmin cannot change policies",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "sysadmin cannot open operations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "sysadmin cannot change operations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "sysadmin cannot open personnel by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "sysadmin cannot change personnel",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "sysadmin cannot open payroll by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "sysadmin cannot change payroll",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "sysadmin cannot open talent by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "sysadmin cannot change talent",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "sysadmin cannot open relations by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "sysadmin cannot change relations",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "sysadmin cannot open team by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "sysadmin cannot change team",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "sysadmin cannot open own_emp6 by ID",
+  "passed": true,
+  "detail": "[404, 404, 404]"
+ },
+ {
+  "check": "sysadmin cannot change own_emp6",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "sysadmin search returns only readable documents",
+  "passed": true,
+  "detail": "[]"
+ },
+ {
+  "check": "sysadmin cannot search the grievance base by naming it",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "sysadmin sees the member list",
+  "passed": true,
+  "detail": "200"
+ },
+ {
+  "check": "sysadmin finds no company base in their personal workspace",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "a signed-in outsider cannot enter the company",
+  "passed": true,
+  "detail": "404"
+ },
+ {
+  "check": "no token is refused",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "a token with a changed signature is refused",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "an unknown company is refused",
+  "passed": true,
+  "detail": ""
+ },
+ {
+  "check": "an employee without the sharing permission cannot share a base",
+  "passed": true,
+  "detail": "403"
+ },
+ {
+  "check": "a claimed user_id does not change who is asking",
+  "passed": true,
+  "detail": "{'employee': 200, 'chro': 404}"
+ }
+]
