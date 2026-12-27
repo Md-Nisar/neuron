@@ -14,6 +14,7 @@ data and the recorded answers also contain made-up names.
 | `results/results.jsonl` | The recorded answers. The company was renamed to Acme after the run; nothing else was changed |
 | `results/access.json`, `results/review.json` | The access checks; the reviewer's notes on answers |
 | `scripts/` | Everything needed to build the setup again and rerun the tests |
+| `demo/registers.py` | Adds four HR registers to the company workspace for the product demo. They were not part of the evaluation |
 
 ## Set it up again
 
