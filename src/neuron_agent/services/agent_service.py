@@ -22,6 +22,7 @@ from langchain_core.messages import (
     AIMessageChunk,
     BaseMessage,
     HumanMessage,
+    ToolCall,
     ToolMessage,
 )
 from langchain_core.runnables import RunnableConfig
@@ -57,7 +58,7 @@ from neuron_agent.knowledge.service import KnowledgeBases
 from neuron_agent.knowledge.tools import knowledge_specs
 from neuron_agent.memory.store import Memory, MemoryStore, memory_id_key
 from neuron_agent.memory.tools import memory_specs
-from neuron_agent.models.pasted_text import pasted_text_of, with_pasted_text
+from neuron_agent.models.pasted_text import pasted_text_of, user_turn, with_pasted_text
 from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_correlation_context
@@ -1116,12 +1117,17 @@ class AgentService:
         bind_correlation_context(request_id=None, thread_id=thread_id)
         with self._persistence_errors():
             snapshot = await self._owned_snapshot(thread_id, owner_key)
-            awaiting = bool(await self._undecided(snapshot))
+            interrupts = await self._undecided(snapshot)
         turns, total = _public_thread_page(
-            snapshot.values.get("messages", []),
+            _with_waiting_turn(
+                snapshot.values,
+                interrupts,
+                # As on the approval route: only someone who can decide a call may read it.
+                show_args=_holds(principal, "agent:approve"),
+            ),
             offset=offset,
             limit=limit,
-            awaiting_decision=awaiting,
+            awaiting_decision=bool(interrupts),
         )
         turns = await self._hide_unreadable_rows(turns, owner_key, principal)
         response = ThreadHistoryResponse(
@@ -1670,6 +1676,35 @@ class AgentService:
                 principal, self._settings.identity_hash_key.get_secret_value()
             )
         return _hash_identifier(user_id) if user_id else None
+
+
+def _with_waiting_turn(
+    values: Mapping[str, Any], interrupts: list[Interrupt], *, show_args: bool
+) -> list[Any]:
+    """The thread's stored messages and, while a run waits for a decision, that run's turn.
+
+    A turn is stored only with its answer (ADR 0005), so until the decision the user's message
+    is in `user_message` and the tool calls are in the interrupt. Without them a client that
+    opens the thread could not show, or decide, what it waits for.
+    """
+    messages = values.get("messages")
+    stored = list(messages) if isinstance(messages, list) else []
+    text = values.get("user_message")
+    if not interrupts or not isinstance(text, str) or not text:
+        return stored
+    calls: list[ToolCall] = [
+        {
+            "name": action.name,
+            "args": action.args if show_args else {},
+            "id": f"{interrupts[0].id}-{index}",
+        }
+        for index, action in enumerate(_approval_request(interrupts[0]).actions)
+    ]
+    return [
+        *stored,
+        user_turn(text, values.get("pasted_text")),
+        AIMessage(content="", tool_calls=calls),
+    ]
 
 
 def _approval_request(interrupt: Interrupt) -> ApprovalRequest:

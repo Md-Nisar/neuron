@@ -113,6 +113,10 @@ embeddings, no background jobs. Anything beyond it needs a new requirement and A
    - A new message on a thread with a pending approval is refused (`409
      approval_pending`). There is no separate expiry store: the pending state lives in the
      thread and is removed by thread retention.
+   - Amended 2026-12-26 (#278): while a run waits for a decision,
+     `GET /v1/threads/{id}/messages` also returns its user message and pending tool calls, read
+     from the paused checkpoint, so that a reopened client can show the approval. Nothing more is
+     stored, and the export and thread-summary routes still read only `messages`.
    - `call_agent` re-runs on resume, so anything it does before the agent call must be
      idempotent; tokens are counted per model call, and a test pins that a resumed run
      counts each model call once.

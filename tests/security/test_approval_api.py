@@ -157,6 +157,24 @@ def test_approve_runs_the_tool_once_and_the_approval_cannot_be_used_again(
     assert usage == [15]
 
 
+def test_history_shows_a_waiting_calls_arguments_only_to_who_can_decide_it(
+    api: Callable[..., JwtApi], make_token: Callable[..., str]
+) -> None:
+    app = api(_call("secret-note-text"))
+    owner = make_token("alice", scopes=_OWNER)
+    path = f"/v1/threads/{_ask(app, owner).json()['thread_id']}/messages"
+
+    def waiting(scopes: str) -> dict[str, Any]:
+        token = make_token("alice", scopes=scopes)
+        page = app.client.get(path, headers=bearer(token)).json()
+        [call] = page["messages"][-1]["tool_calls"]
+        return dict(call)
+
+    assert waiting(_OWNER)["summary"] == "text=secret-note-text"
+    reader = waiting("threads:read")
+    assert (reader["name"], reader["status"], reader["summary"]) == ("note_taker", "pending", "")
+
+
 def test_reject_never_runs_the_tool(
     api: Callable[..., JwtApi], make_token: Callable[..., str]
 ) -> None:

@@ -732,6 +732,41 @@ async def _paused_approval_thread(
     return response.thread_id, response.approval.approval_id
 
 
+async def test_a_thread_waiting_for_a_decision_shows_the_waiting_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A turn is stored only with its answer, so a reopened conversation was empty and its
+    # approval could not be reached.
+    service = _service()
+    thread_id, approval_id = await _paused_approval_thread(service, "alice", monkeypatch)
+
+    page = await service.get_history(thread_id, "alice", limit=100, offset=0)
+    assert [(m.role, m.content) for m in page.messages] == [
+        ("user", "test action"),
+        ("assistant", ""),
+    ]
+    assert page.total == 2
+    [call] = page.messages[1].tool_calls
+    assert (call.name, call.summary, call.status) == ("_mutating_sample", "text=hello", "pending")
+    last = await service.get_history(thread_id, "alice", limit=1, offset=1)
+    assert [m.role for m in last.messages] == ["assistant"]
+
+    # The list and the export hold finished turns only (ADR 0009 decision 6).
+    listed = await service.list_user_threads("alice", limit=10, offset=0)
+    assert [t.message_count for t in listed.threads] == [0]
+    exported = await service.export_user_data(
+        "alice", limit=10, offset=0, message_limit=10, message_offset=0
+    )
+    assert exported.threads[0].messages == []
+    with pytest.raises(ThreadNotFoundError):
+        await service.get_history(thread_id, "mallory", limit=100, offset=0)
+
+    # Once decided, a run that is cut off leaves no turn, like any failed run (ADR 0005).
+    run = await service.prepare_decision(thread_id, approval_id, "approve", user_id="alice")
+    await run.lease.release()
+    assert (await service.get_history(thread_id, "alice", limit=100, offset=0)).total == 0
+
+
 async def test_an_approval_whose_run_was_cut_off_cannot_send_the_call_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
