@@ -56,6 +56,7 @@ from neuron_agent.data_gateway.executor import (
     ExecutionFailed,
     ExecutionTimeout,
     Executor,
+    NotGrouped,
     Rows,
 )
 from neuron_agent.data_gateway.semantic import SemanticStore
@@ -246,7 +247,9 @@ def ask(
             rows = executor.run(verdict.statement, role=role, max_rows=request.max_rows)
         except ExecutionTimeout:
             return refused(Status.ERROR, ReasonCode.TIMEOUT)
-        except ExecutionFailed:
+        except ExecutionFailed as exc:
+            if isinstance(exc, NotGrouped) and record.rejection is None:
+                record.rejection = Rejection.NOT_GROUPED
             return refused(Status.ERROR, ReasonCode.INTERNAL)
         answer = envelope.answer(
             query_id=record.query_id,
@@ -330,47 +333,60 @@ def ask(
         status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
         return refused(status, decision.reason, decision.clarify)
 
-    decision = _repaired(decision, engine, request, context, record)
-    named = decision.values
-    refusal = value_refusal(
-        lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
-    )
-    if refusal is not None:
-        return refusal
-    sql = decision.sql
-    if isinstance(engine, T4):
-        try:
-            written = engine.write(request.question, context)
-        except EngineTimeout:
-            return refused(Status.ERROR, ReasonCode.TIMEOUT)
-        except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
-            log.warning("data_gateway_writer_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        if written is None:
-            return refused(Status.NO_ANSWER, ReasonCode.NOT_IN_DATA)
-        sql = written
-    verdict = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
-    if verdict.sql is not None and getattr(engine, "sees_rows", False):
-        # C7: names it wrote are replaced before anything is checked, shown or run.
-        try:
-            neutral = valuecheck.neutral_names(verdict.sql, catalog)
-        except Exception as exc:  # noqa: BLE001 - fail closed
-            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        verdict = validate(neutral, catalog, max_rows=request.max_rows, source_id=source.source_id)
-    if verdict.sql is not None:
-        checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
-
-        def literals() -> valuecheck.Outcome:
-            found = valuecheck.check_literals(checked, catalog, run)
-            if found is valuecheck.Outcome.FOUND and sees_rows:
-                found = valuecheck.check_every_literal(checked, catalog, run)  # C7
-            return found
-
-        refusal = value_refusal(literals, refused)
+    def settled(decision: Proposal) -> Envelope:
+        """The answer to one proposal, after the value checks and the validator."""
+        named = decision.values
+        refusal = value_refusal(
+            lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
+        )
         if refusal is not None:
             return refusal
-    return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+        sql = decision.sql
+        if isinstance(engine, T4):
+            try:
+                written = engine.write(request.question, context)
+            except EngineTimeout:
+                return refused(Status.ERROR, ReasonCode.TIMEOUT)
+            except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
+                log.warning("data_gateway_writer_failed", error=type(exc).__name__)
+                return refused(Status.ERROR, ReasonCode.INTERNAL)
+            if written is None:
+                return refused(Status.NO_ANSWER, ReasonCode.NOT_IN_DATA)
+            sql = written
+        verdict = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+        if verdict.sql is not None and getattr(engine, "sees_rows", False):
+            # C7: names it wrote are replaced before anything is checked, shown or run.
+            try:
+                neutral = valuecheck.neutral_names(verdict.sql, catalog)
+            except Exception as exc:  # noqa: BLE001 - fail closed
+                log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+                return refused(Status.ERROR, ReasonCode.INTERNAL)
+            verdict = validate(
+                neutral, catalog, max_rows=request.max_rows, source_id=source.source_id
+            )
+        if verdict.sql is not None:
+            checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
+
+            def literals() -> valuecheck.Outcome:
+                found = valuecheck.check_literals(checked, catalog, run)
+                if found is valuecheck.Outcome.FOUND and sees_rows:
+                    found = valuecheck.check_every_literal(checked, catalog, run)  # C7
+                return found
+
+            refusal = value_refusal(literals, refused)
+            if refusal is not None:
+                return refusal
+        return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+
+    decision = _repaired(decision, engine, request, context, record)
+    repaired = record.rejection is not None
+    reply = settled(decision)
+    if record.rejection is Rejection.NOT_GROUPED and not repaired:
+        second = _second(decision, engine, request, context, Verdict(reason=record.rejection))
+        if second is not decision:
+            record.sql_sha256 = None  # the row is about the second statement now
+            reply = settled(second)
+    return reply
 
 
 _FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,39}")
@@ -387,10 +403,19 @@ def _repaired(
     verdict = validate(
         proposal.sql, context.catalog, max_rows=request.max_rows, source_id=context.source_id
     )
-    repair = getattr(engine, "repair", None)
-    if verdict.ok or not repairable(verdict) or repair is None:
+    if verdict.ok or not repairable(verdict) or getattr(engine, "repair", None) is None:
         return proposal
     record.rejection = verdict.reason
+    return _second(proposal, engine, request, context, verdict)
+
+
+def _second(
+    proposal: Proposal, engine: Engine, request: AskRequest, context: Context, verdict: Verdict
+) -> Proposal:
+    """The engine's second proposal, told of `verdict`; `proposal` when it has none."""
+    repair = getattr(engine, "repair", None)
+    if repair is None:
+        return proposal
     # The function's name only when it is a plain name: any other detail can echo the question.
     function = verdict.detail if verdict.reason is Rejection.FUNCTION_NOT_ALLOWED else ""
     log.info(

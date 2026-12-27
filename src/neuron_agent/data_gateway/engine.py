@@ -196,7 +196,8 @@ class Baseline:
     def repair(
         self, question: str, context: Context, sql: str, verdict: Verdict
     ) -> Proposal | Refusal:
-        """A second decision after the validator rejected `sql`, told why."""
+        """A second decision after the validator, or the database for its grouping, rejected
+        `sql`, told why in a fixed sentence."""
         why = _REPAIRABLE[verdict.reason or Rejection.INTERNAL]
         if verdict.detail in _WHO_ASKS:
             why += _NO_ASKER
@@ -227,6 +228,7 @@ _REPAIRABLE = {
     Rejection.UNKNOWN_IDENTIFIER: _COLUMN,
     Rejection.FREE_TEXT_COLUMN: _COLUMN,
     Rejection.PII_COLUMN: _COLUMN,
+    Rejection.NOT_GROUPED: "each column it returns must be in GROUP BY or inside an aggregate.",
 }
 # Written to find "my team"; told only that they are not allowed, a model gave the question up.
 _WHO_ASKS = frozenset({"current_user", "session_user"})

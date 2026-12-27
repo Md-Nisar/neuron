@@ -77,6 +77,11 @@ class ExecutionTimeout(ExecutionFailed):
     pass
 
 
+class NotGrouped(ExecutionFailed):
+    """The database refused the statement for a column that is neither grouped nor aggregated:
+    decided from the statement alone, before any row is read."""
+
+
 class NotHardened(ExecutionFailed):
     """The database does not enforce decision 5 for this role: the role bypasses row-level
     security or may write to a table of the source, or a table of the source does not have it
@@ -253,6 +258,8 @@ class Executor:
             return self._run_on(self._connect(login), login, statement, role, max_rows, max_bytes)
         except psycopg.errors.QueryCanceled as exc:
             raise ExecutionTimeout from exc
+        except psycopg.errors.GroupingError as exc:
+            raise NotGrouped from exc
         except psycopg.Error as exc:
             raise ExecutionFailed from exc
         finally:

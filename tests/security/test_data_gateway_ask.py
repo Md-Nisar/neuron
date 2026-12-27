@@ -28,7 +28,7 @@ from neuron_agent.data_gateway.engine import (
     parse,
     schema_text,
 )
-from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Rows
+from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, NotGrouped, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, Verdict, validate
@@ -834,6 +834,7 @@ class Repairing(FakeEngine):
 
 
 AGE = "SELECT AGE(date_received) AS a FROM acme.complaints"
+UNGROUPED = "SELECT region_id, SUM(product_id) AS n FROM acme.complaints"
 
 
 @pytest.mark.parametrize(
@@ -892,6 +893,40 @@ def test_a_hidden_column_is_treated_like_one_that_does_not_exist(
         assert len(engine.told) == 1
         replies.append((body["status"], body.get("reason_code")))
     assert replies[0] == replies[1]
+
+
+@pytest.mark.parametrize(
+    ("second", "status", "reason"),
+    [
+        (Proposal(SQL, (), ()), "ok", None),
+        (Refusal(ReasonCode.NOT_IN_DATA), "error", "internal"),  # not "not in the data"
+        (RuntimeError("down"), "error", "internal"),
+        (Proposal(UNGROUPED, (), ()), "error", "internal"),  # the second try is the last
+        (Proposal("SELECT zip_code FROM acme.complaints", (), ()), "no_answer", "validation"),
+    ],
+)
+def test_sql_the_database_refuses_for_its_grouping_is_put_right_once(
+    second: Proposal | Refusal | Exception, status: str, reason: str | None
+) -> None:
+    """It passed the validator, so the question ended as an internal error (#1020, A4: E02)."""
+    engine = Repairing(UNGROUPED, second)
+    executor = FakeExecutor(lambda sql: _by_region(sql) if "COUNT" in sql else NotGrouped())
+    body, record = _ask(engine, executor)
+    assert body["status"] == status
+    assert (body.get("reason_code") or "").startswith(reason or "")
+    assert engine.told == ["not_grouped"]
+    assert record.rejection is not None
+    if "zip_code" in getattr(second, "sql", ""):  # never the first statement's hash beside it
+        assert (record.rejection, record.sql_sha256) == ("pii_column", None)
+    assert not any("zip_code" in sql for sql, _ in executor.calls)
+
+
+def test_a_repair_is_not_followed_by_another() -> None:
+    engine = Repairing(AGE, Proposal(UNGROUPED, (), ()))
+    body, record = _ask(engine, FakeExecutor(lambda sql: NotGrouped()))
+    assert (body["status"], body["reason_code"]) == ("error", "internal")
+    assert engine.told == ["function_not_allowed"]
+    assert record.rejection == "function_not_allowed"
 
 
 def _ask_with(

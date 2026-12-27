@@ -143,6 +143,7 @@ class Rejection(StrEnum):
     PII_COLUMN = "pii_column"
     WHOLE_ROW = "whole_row"
     UNCHECKED_COLUMNS = "unchecked_columns"
+    NOT_GROUPED = "not_grouped"  # found by the database, not here (`executor.NotGrouped`)
     INTERNAL = "internal"
 
 
