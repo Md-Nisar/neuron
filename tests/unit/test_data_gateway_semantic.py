@@ -294,6 +294,12 @@ def test_the_engine_is_told_the_functions_the_validator_allows() -> None:
     sql = "SELECT AGE(date_received) FROM acme.complaints"
     engine.repair("q", context, sql, validate(sql, TABLES, max_rows=1))
     assert f"{sql}\nWhy: the function age is not in the list above." in prompts[-1]
+    assert "already only those the person asking may see" not in prompts[-1]
+
+    # Written to find "my team"; told only that it is not allowed, the model gave up (M06).
+    sql = "SELECT region_id FROM acme.regions WHERE name = CURRENT_USER"
+    engine.repair("q", context, sql, validate(sql, TABLES, max_rows=1))
+    assert "already only those the person asking may see" in prompts[-1]
 
 
 def test_search_semantics_serves_certified_terms_to_a_permitted_caller() -> None:

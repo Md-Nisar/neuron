@@ -331,10 +331,6 @@ def ask(
         return refused(status, decision.reason, decision.clarify)
 
     decision = _repaired(decision, engine, request, context, record)
-    if isinstance(decision, Refusal):
-        status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
-        return refused(status, decision.reason, decision.clarify)
-
     named = decision.values
     refusal = value_refusal(
         lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
@@ -382,11 +378,12 @@ _FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,39}")
 
 def _repaired(
     proposal: Proposal, engine: Engine, request: AskRequest, context: Context, record: Record
-) -> Proposal | Refusal:
-    """`proposal`, or the engine's second decision when the validator rejects its SQL for
+) -> Proposal:
+    """`proposal`, or the engine's second one when the validator rejects its SQL for
     something the engine can put right (#1020, A4). Asked once; the caller checks the result
-    like any proposal. When the second try fails too, the first stands, and is refused. The
-    audit keeps the first rejection, also beside an answer."""
+    like any proposal. When the engine fails or now declines, the first stands, and is refused:
+    a rejected statement does not show that the data lacks the answer. The audit keeps the first
+    rejection, also beside an answer."""
     verdict = validate(
         proposal.sql, context.catalog, max_rows=request.max_rows, source_id=context.source_id
     )
@@ -406,8 +403,7 @@ def _repaired(
     except Exception as exc:  # noqa: BLE001 - the first proposal's refusal stands
         log.warning("data_gateway_engine_failed", error=type(exc).__name__)
         return proposal
-    unreadable = isinstance(second, Refusal) and second.reason is ReasonCode.INTERNAL
-    return proposal if unreadable else second
+    return proposal if isinstance(second, Refusal) else second
 
 
 def lookups(

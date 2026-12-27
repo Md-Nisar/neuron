@@ -725,7 +725,14 @@ confirmed the details on 2026-12-24.
   rejected for a forbidden table, a denied column, a system schema, a write or a second statement
   is refused at once. The validator stops at the first problem it finds, so SQL that also uses a
   function that is not allowed can get the second try; that one is checked in full. The audit
-  row keeps the first rejection, also when the second proposal is answered.
+  row keeps the first rejection, also when the second proposal is answered. When the engine now
+  declines, the first rejection stands. "Not in the data" would be untrue after, say, a rejected
+  `current_user`, and it would tell a column that does not exist from a hidden one.
+- *Why again, after DG-02.22.* That second try was measured and dropped: 1 of 17 gave a right
+  answer, and it found that the function list blocked most questions. This one comes with the
+  list, and says that `current_user` is not needed because the rows are already limited. Its
+  own gain has not been measured on EVAL-02 or EVAL-03. The engine is told only names that it
+  wrote itself, in the same words for a hidden column and one that does not exist.
 - *Unreadable replies.* A reply that is not the expected JSON is asked for once more.
 - *Cost.* At most four more model calls in a request, inside the same deadline (DG-02.12).
 - *Log.* `data_gateway_sql_repair` records the rejection and, for a function, its name.

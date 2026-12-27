@@ -695,13 +695,17 @@ _LAST_CALL = (
 
 
 def knowledge_first_middleware() -> AgentMiddleware:
-    """Make the run's first model call a knowledge search, when the caller may search.
+    """Make the run's first model call a knowledge search, when the caller may search; else, when
+    they may ask connected data, a listing of it.
 
     The prompt asks for a search before a factual answer, but a model often answers from general
     knowledge without one, which leaves the answer ungrounded (RAG-08.01's live eval). That call
     is offered `search_knowledge` alone, with no structured answer, and must call it; the model
     still writes the query. It sits inside the tool authorization middleware, so it sees only the
     tools the caller may use, and inside the final-answer step, which wins on a one-call run.
+
+    A caller with no base to read has no search tool. Asked "Which company assets are assigned
+    to me?", a model then said that it had no access to records, without looking (#1020).
     """
     return _KnowledgeFirstMiddleware()
 
@@ -709,10 +713,11 @@ def knowledge_first_middleware() -> AgentMiddleware:
 class _KnowledgeFirstMiddleware(AgentMiddleware[Any, Any]):
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
         if _model_calls_this_run(request.messages) == 0:
-            search = [tool for tool in request.tools if _tool_name(tool) == _KNOWLEDGE_SEARCH]
-            if search:
+            offered = {_tool_name(tool): tool for tool in request.tools}
+            first = offered.get(_KNOWLEDGE_SEARCH) or offered.get("data_list_sources")
+            if first is not None:
                 response = await handler(
-                    request.override(tools=search, tool_choice="any", response_format=None)
+                    request.override(tools=[first], tool_choice="any", response_format=None)
                 )
                 if not any(
                     isinstance(m, AIMessage) and m.tool_calls

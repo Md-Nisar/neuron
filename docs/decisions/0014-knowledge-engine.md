@@ -671,6 +671,12 @@ Rejected: not forcing the search on a message with pasted text (ADR 0020). In a 
 comparison (16 runs each way, `nemotron-3.5-lightning-30b-a3b`) it saved searches but gave no
 clear gain in answers: 15 correct with it, 14 without.
 
+**Addition (2026-12-27, #1020; proposed, awaiting the owner's approval).** When such a caller may
+ask connected data, the run's first model call must be `data_list_sources` instead. Left free, the
+model answered "Which company assets are assigned to me?" with "I don't yet have access to your
+company records", without looking. The listing is one more model call and a gateway call that reads
+no rows, and general questions are then answered freely. Like the search, it taints the run.
+
 ### Amendment: numbers from spreadsheets are checked (2026-12-27, #1020)
 
 **Status.** Proposed: built, and awaiting the owner's approval.

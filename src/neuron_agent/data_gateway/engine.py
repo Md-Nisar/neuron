@@ -198,6 +198,8 @@ class Baseline:
     ) -> Proposal | Refusal:
         """A second decision after the validator rejected `sql`, told why."""
         why = _REPAIRABLE[verdict.reason or Rejection.INTERNAL]
+        if verdict.detail in _WHO_ASKS:
+            why += _NO_ASKER
         return self._decide(
             self.prompt(question, context)
             + "\n\nYou answered with this SQL, which was not run:\n"
@@ -222,6 +224,12 @@ _REPAIRABLE = {
     Rejection.CAST_NOT_ALLOWED: "a cast to {} is not allowed.",
     Rejection.UNKNOWN_IDENTIFIER: "it names a column or alias that does not exist: {}.",
 }
+# Written to find "my team"; told only that they are not allowed, a model gave the question up.
+_WHO_ASKS = frozenset({"current_user", "session_user"})
+_NO_ASKER = (
+    " It is not needed to limit the rows: they are already only those the person asking may see. "
+    "Nothing here says which row is the person's own."
+)
 
 
 def repairable(verdict: Verdict) -> bool:

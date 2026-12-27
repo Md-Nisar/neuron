@@ -819,7 +819,8 @@ AGE = "SELECT AGE(date_received) AS a FROM acme.complaints"
     ("second", "status", "reason"),
     [
         (Proposal(SQL, (), ()), "ok", None),
-        (Refusal(ReasonCode.NOT_IN_DATA), "no_answer", "not_in_data"),
+        # Not "not in the data": that is untrue here, and tells a hidden column from no column.
+        (Refusal(ReasonCode.NOT_IN_DATA), "no_answer", "validation"),
         # The second try is validated like the first, and is the last.
         (Proposal("SELECT zip_code FROM acme.complaints", (), ()), "no_answer", "validation"),
         (Proposal("SELECT pg_sleep(9)", (), ()), "no_answer", "validation"),
