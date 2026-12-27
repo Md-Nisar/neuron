@@ -61,7 +61,7 @@ export const PROCESSING_TEXT: Record<Processing, { label: string; detail: string
 const TOO_LARGE = "The file is too large to process.";
 const UNREADABLE = "The file could not be read, so uploading it again won't help.";
 const UNSUPPORTED =
-  "This file type isn't supported. Use PDF, Word, Excel, PowerPoint, text or Markdown.";
+  "This file type isn't supported. Use PDF, Word, Excel, PowerPoint, CSV, Markdown or text saved as UTF-8.";
 
 /** Why a document failed, from its stable `error_code` (README, "Knowledge files"). */
 const FAILURES: Record<string, string> = {

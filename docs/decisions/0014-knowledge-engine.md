@@ -652,6 +652,25 @@ spaces or stopping search.
 - **Amended (Accepted 2026-12-24)** by [ADR 0018](0018-charts-in-data-answers.md), "uploaded
   tables": a `query_table` citation also carries the rows returned, for a table and a chart.
 
+### Amendment: when a run is not made to search first (2026-12-26, owner decision)
+
+By owner decision in RAG-08.01 (#502), a run that may search makes a knowledge search its first
+model call (`knowledge_first_middleware`), because answers from general knowledge failed the
+citation and abstention gates (`docs/releases/v1.1.0-retrieval-eval.md`). That stays, with one
+exception. When the caller can read no knowledge base, of their own or shared, the run is not
+offered the knowledge tools (`AgentService._has_no_knowledge`): the forced search found nothing,
+and general questions were then often refused with "your documents have nothing on it". A base
+counts even when it holds no ready document. If the check fails, the tools stay and report the
+outage themselves.
+
+Consequences: a run with nothing to read is no longer tainted by an empty search, so a taint-gated
+tool in it needs no approval for that reason. Without a base, the assistant cannot list knowledge
+bases either. The live eval does not cover this case: its users all have a base.
+
+Rejected: not forcing the search on a message with pasted text (ADR 0020). In a small live
+comparison (16 runs each way, `nemotron-3.5-lightning-30b-a3b`) it saved searches but gave no
+clear gain in answers: 15 correct with it, 14 without.
+
 ## Consequences
 
 - One more process (`neuron-worker`) and one or two more containers (docling-serve; an embedding

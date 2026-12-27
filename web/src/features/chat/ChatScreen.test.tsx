@@ -222,6 +222,12 @@ describe("errors before the stream starts", () => {
     ],
     [
       429,
+      { detail: "quota_exceeded" },
+      { "Retry-After": "3112" },
+      "You have used your token budget for now. Try again in 52 minutes.",
+    ],
+    [
+      429,
       { detail: "workspace_quota_exceeded" },
       { "Retry-After": "7" },
       "Your company has used its token budget for now. Try again in 7 seconds.",
