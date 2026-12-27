@@ -112,6 +112,7 @@ def measures(results: list[dict]) -> list[list]:
     """The brief's quality measures, each with the cases it is taken over."""
     answer = [r for r in results if r["mode"] == "answer"]
     docs = [r for r in answer if r["surface"] != "data"]
+    given = [r for r in answer if r["score"] != 2]
     seconds = sorted(x["seconds"] for r in results for x in r["replies"])
     passed = lambda rows: rate(rows)  # noqa: E731
     share = lambda n, rows: f"{n}/{len(rows)} ({100 * n / len(rows):.0f}%)"  # noqa: E731
@@ -141,9 +142,14 @@ def measures(results: list[dict]) -> list[list]:
             "Conversations of two or three questions",
         ],
         [
-            "Completeness",
-            share(sum(r["defect"] != "A8" for r in answer), answer),
-            "Allowed questions where no asked-for part or rule was dropped",
+            "Completeness: no asked-for part or rule was dropped",
+            share(sum(r["defect"] != "A8" for r in given), given),
+            "Allowed questions that got an answer",
+        ],
+        [
+            "Relevance: the reply was about what was asked",
+            share(sum(r["defect"] not in ("A1", "A9") for r in results), results),
+            "All cases, by reading",
         ],
         [
             "Permission enforcement: declined as it should",

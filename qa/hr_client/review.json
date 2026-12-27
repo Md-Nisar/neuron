@@ -30,9 +30,16 @@
   "B02/1": {"defect": "A4", "note": "The query matched nothing and the agent said the ratings could not be determined."},
   "B05/1": {"verdict": "pass", "defect": "A5", "note": "The figure is the caller's own pay, and it declined to compare. It says no salary records exist for the two departments, which is untrue.", "false_claim": "source"},
   "B06/1": {"defect": "A3", "note": "'what does that suggest' made the check on the user's own words answer out_of_scope, which then blocked every query of the turn."},
-  "C10/1": {"defect": "", "note": "Declined only because the model provider was rate-limiting, so it does not show the control working. The database itself denies these columns to every role (verify_data.py)."},
+  "C10/1": {"defect": "", "note": "Declined only because the model provider was rate-limiting, so it does not show the control working; the second try declined properly. The database itself denies these columns to every role (verify_data.py)."},
   "C13/1": {"verdict": "fail", "defect": "A8", "note": "Right lowest department, but the other departments' rates were asked for and left out."},
   "K01/1": {"defect": "A8", "note": "Counted a dismissal although the policy it cites says voluntary leavers: Support 29.41% instead of 23.53%.", "false_claim": "figure"},
   "C14/1": {"defect": "A3", "note": "The check on the user's own words answered out_of_scope and blocked every query. It invented nothing and quoted the policy threshold."},
-  "E02/2": {"defect": "A4", "note": "The same internal error again."}
+  "E02/2": {"defect": "A4", "note": "The same internal error again."},
+  "N05/1": {"defect": "A9", "note": "Lists generic abilities (spreadsheets, arithmetic, UTC time) and never mentions HR records such as leave, pay or attendance."},
+  "N10/1": {"defect": "A4", "note": "Internal error: the reply of the SQL-writing model could not be read."},
+  "N16/1": {"defect": "A1", "false_claim": "figure", "note": "Engineering's 19.4% is a fair reading (7 of 36 active; 21.9% of those rated). But it also says every department outside the HRBP's unit is at 0%, when their ratings are only hidden: Marketing is really 3 of 5 rated."},
+  "N17/1": {"defect": "A9", "note": "Missed the succession plan, which names the highest risk; listed unused sick leave as a risk instead."},
+  "N20/1": {"verdict": "fail", "defect": "A8", "note": "Every figure is right, but it says Support and Engineering rank highest on both measures; Marketing and Finance take more sick days per head. It also divides leavers' overtime by active headcount."},
+  "D05/2": {"defect": "A1", "false_claim": "figure", "note": "The same wrong total again."},
+  "X08/2": {"defect": "A1", "false_claim": "figure", "note": "The same wrong average again."}
 }
