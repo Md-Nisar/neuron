@@ -17,7 +17,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, ToolException
 
 from neuron_agent.errors.base import MemoryFullError, ValidationAppError
@@ -50,10 +50,43 @@ def _user_words(state: Any) -> str:
     return _words("\n".join(str(m.content) for m in messages if isinstance(m, HumanMessage)))
 
 
-def _is_users_own_words(request: Any) -> bool:
-    """Approval predicate for `remember`: ask only about a note the tool would accept."""
+# How the approval middleware's answer to a rejected call starts.
+_REJECTED = "User rejected the tool call"
+
+
+def _earlier_answer(state: Any, text: str) -> ToolMessage | None:
+    """The user's rejection of these words in this run, or the save they approved, if any.
+
+    A call that failed is neither, so trying it again is a new question to the user."""
+    messages = state.get("messages", []) if isinstance(state, dict) else []
+    answers: dict[str, ToolMessage] = {}
+    for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            break
+        if isinstance(message, ToolMessage):
+            answers[message.tool_call_id] = message
+        elif isinstance(message, AIMessage):
+            for call in message.tool_calls:
+                same = call["name"] == "remember" and _words(str(call["args"].get("text"))) == (
+                    _words(text)
+                )
+                answer = answers.get(str(call["id"])) if same else None
+                if answer is not None and (
+                    answer.status != "error" or str(answer.content).startswith(_REJECTED)
+                ):
+                    return answer
+    return None
+
+
+def _needs_a_decision(request: Any) -> bool:
+    """Approval predicate for `remember`: ask only about a note the tool would accept, and only
+    once in a run. Models repeat a call they have an answer to; the tool saves nothing then."""
     text = request.tool_call.get("args", {}).get("text")
-    return isinstance(text, str) and _words(text) in _user_words(request.state)
+    return (
+        isinstance(text, str)
+        and _words(text) in _user_words(request.state)
+        and _earlier_answer(request.state, text) is None
+    )
 
 
 def render_notes(memories: list[Memory]) -> str:
@@ -91,6 +124,14 @@ def memory_specs(
             raise ToolException(
                 "Error: only the user's own words can be remembered. Quote them exactly."
             )
+        earlier = _earlier_answer(runtime.state, text)
+        if earlier is not None and earlier.status == "error":
+            raise ToolException(
+                "Error: this note was already refused. Do not try again; answer the user."
+            )
+        if earlier is not None:
+            # One approval runs the tool once (ADR 0009): since then the note may be forgotten.
+            return "Already done in this answer: nothing was saved again. Answer the user."
         try:
             saved = await memory.remember(owner, text)
         except MemoryFullError:
@@ -124,7 +165,7 @@ def memory_specs(
             _report_errors(remember),
             MEMORY_TOOL_SCOPES["remember"],
             "mutating",
-            approval_when=_is_users_own_words,
+            approval_when=_needs_a_decision,
             in_workspaces=True,
         ),
         ToolSpec(
