@@ -309,6 +309,27 @@ def test_clarification_offers_only_certified_terms() -> None:
             'Format: {"action": "refuse"}. Answer: {"action": "sql", "sql": "SELECT 1"}',
             Refusal(ReasonCode.INTERNAL),
         ),
+        # Only the closing bracket is missing: the decision is complete.
+        (
+            '{"action": "sql", "sql": "SELECT 1", "terms": ["regions"], "values": ['
+            '{"text": "Texas", "table": "acme.complaints", "columns": ["state_code"]}]\n',
+            Proposal(
+                "SELECT 1",
+                ("regions",),
+                (NamedValue("Texas", "", "acme.complaints", ("state_code",)),),
+            ),
+        ),
+        # Cut anywhere else, or beside another decision, it is not guessed at. Without `values`
+        # the check on them would be skipped.
+        ('{"action": "sql", "sql": "SELECT 1"', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "sql", "sql": "SELECT 1", "terms": ["regions"]', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "refuse"', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "sql", "sql": "SELECT 1 FROM t WHERE a =', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "sql", "sql": "SELECT 1", "terms": ["regions"', Refusal(ReasonCode.INTERNAL)),
+        (
+            '{"action": "refuse"} {"action": "sql", "sql": "SELECT 1"} {"action": "refuse"',
+            Refusal(ReasonCode.INTERNAL),
+        ),
         (
             '{"action": "sql", "sql": "SELECT 1", "n": ' + "9" * 5000 + "}",
             Refusal(ReasonCode.INTERNAL),

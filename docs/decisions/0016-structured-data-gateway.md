@@ -736,6 +736,10 @@ confirmed the details on 2026-12-24.
   answer, and it found that the function list blocked most questions. This one comes with the
   list, and says that `current_user` is not needed because the rows are already limited. Its
   own gain has not been measured on EVAL-02 or EVAL-03.
-- *Unreadable replies.* A reply that is not the expected JSON is asked for once more.
+- *Unreadable replies.* A reply that is not the expected JSON is asked for once more. A reply that
+  lacks only its last `}` is read as if it were there: in the HR rerun the model left it out of
+  long replies again and again, so asking once more did not help. The SQL goes through the value
+  checks and the validator as before. A reply cut anywhere else, also one without its list of
+  `values`, stays unreadable: the check on those values would have had nothing to check.
 - *Cost.* At most four more model calls in a request, inside the same deadline (DG-02.12).
 - *Log.* `data_gateway_sql_repair` records the rejection and, for a function, its name.

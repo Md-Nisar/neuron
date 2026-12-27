@@ -282,7 +282,14 @@ def _without_thinking(text: str) -> str:
 def parse(text: str) -> Proposal | Refusal:
     """The engine's decision. Any reply that is not one of the three shapes is an error; prose
     anywhere in it is dropped."""
-    reply = _decision(_without_thinking(text)[:_MAX_REPLY_CHARS])
+    body = _without_thinking(text)[:_MAX_REPLY_CHARS]
+    reply = _decision(body)
+    if reply is None:
+        # A model often leaves out only the last bracket of a long reply. `values` comes last, so
+        # without it more was lost, and the check on the values would have nothing to check.
+        closed = _decision(body + "}")
+        if isinstance(closed, dict) and isinstance(closed.get("values"), list):
+            reply = closed
     if not isinstance(reply, dict):
         return _unreadable(text, "no_decision")
     action = reply.get("action")
