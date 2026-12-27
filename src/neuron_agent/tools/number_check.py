@@ -43,6 +43,8 @@ _NUMBER = re.compile(
     re.I,
 )
 
+_DIGITS = re.compile(r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+
 
 def check(answer: str, question: str, values: Iterable[object]) -> tuple[int, int]:
     """How many numbers in `answer` were checked against `values`, and how many matched none."""
@@ -56,6 +58,13 @@ def check(answer: str, question: str, values: Iterable[object]) -> tuple[int, in
         if not any(_matches(number, unit, percent, cell) for cell in cells):
             unmatched += 1
     return checked, unmatched
+
+
+def figures(text: str) -> list[str]:
+    """Every number a passage holds, for `check`'s `values`: as its digits stand, and with a
+    written scale ("1.2 million") applied."""
+    written = [digits.replace(",", "") for digits in _DIGITS.findall(text)]
+    return list(dict.fromkeys([*written, *(str(number) for number, *_ in _numbers(text))]))
 
 
 def _numbers(text: str) -> list[tuple[Decimal, Decimal, bool]]:

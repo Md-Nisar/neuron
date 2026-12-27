@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from neuron_agent.tools.number_check import check
+from neuron_agent.tools.number_check import check, figures
 
 
 @pytest.mark.parametrize(
@@ -106,3 +106,11 @@ def test_an_open_backtick_before_a_long_run_of_spaces_is_checked_in_bounded_time
     started = time.perf_counter()
     assert check(answer, "", [3]) == (1, 0)
     assert time.perf_counter() - started < 2  # quadratic backtracking took about 30 s
+
+
+def test_a_passages_figures_are_read_as_written_and_with_their_scale() -> None:
+    text = "| EMP7 | 2026-11-01 | 1,200.50 | 12,34,567 |\nRevenue was 1.2 million."
+    found = figures(text)
+    assert {"1200.50", "1234567", "2026"} <= set(found)
+    assert check("It was 1.2 million, not 1,200.50.", "", found) == (2, 0)
+    assert figures("no numbers") == []

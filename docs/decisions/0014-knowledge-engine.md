@@ -671,6 +671,23 @@ Rejected: not forcing the search on a message with pasted text (ADR 0020). In a 
 comparison (16 runs each way, `nemotron-3.5-lightning-30b-a3b`) it saved searches but gave no
 clear gain in answers: 15 correct with it, 14 without.
 
+### Amendment: numbers from spreadsheets are checked (2026-12-27, #1020)
+
+**Status.** Proposed: built, and awaiting the owner's approval.
+
+- *Why.* Asked for a month's gross pay, the agent added up the rows of a search passage. The
+  answer was a quarter of the true total, and it was cited and shown as supported.
+- *The model is told.* A passage of an XLSX or CSV file, found by `search_knowledge` or read by
+  `get_document_excerpt`, carries a note: it may lack most of the rows, so a total needs
+  `find_tables` and `query_table`.
+- *The answer is checked, in code.* When a kept citation is of a spreadsheet, the answer's
+  numbers are compared with the numbers in the cited passages and table results, as DG-02.04 does
+  for data replies. `numbers_checked` and `numbers_unmatched` are set, and the web app shows the
+  same warning. The answer is flagged, not blocked: a figure worked out from cited ones is
+  flagged too.
+- *Unchanged:* an answer that cites only prose is not checked. The numbers stay in the run's tool
+  messages and are not part of a citation.
+
 ## Consequences
 
 - One more process (`neuron-worker`) and one or two more containers (docling-serve; an embedding

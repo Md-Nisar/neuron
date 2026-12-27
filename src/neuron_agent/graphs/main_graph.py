@@ -192,37 +192,41 @@ def _citation_stamp(
     """The citation fields stored on the answer: the document ones (`citations.stamp`), and,
     when a data tool answered in the run, its kept data citations, with `grounded` true if any
     citation of either kind was kept (DG-02.03), and how the numbers of the answer in `checked`
-    compare with the kept data citations' results (DG-02.04)."""
+    compare with the kept citations' values (DG-02.04), when one is of data or a spreadsheet."""
     fields = citations.stamp(cited, run_messages)
+    numbers = _numbers(cited, data_cited, run_messages, *checked)
     if not data_citations.answered(run_messages):
-        return fields
+        return {**fields, **numbers}
     merged = CitationFields.model_validate(fields).model_copy(
         update={
             "data_citations": data_cited,
             "citation_schema_version": 1,
             "grounded": bool(cited or data_cited),
-            **_numbers(data_cited, run_messages, *checked),
+            **numbers,
         }
     )
     return merged.model_dump(mode="json")
 
 
 def _numbers(
+    cited: list[Citation],
     data_cited: list[DataCitation],
     run_messages: list[BaseMessage],
     answer: str,
     history: list[BaseMessage],
 ) -> dict[str, int]:
-    """The numeric check of `answer` against its kept data citations, skipping the numbers of
-    the user's latest turn in `history`; logged as counts, never values."""
-    if not data_cited:
+    """The numeric check of `answer` against its kept citations, skipping the numbers of the
+    user's latest turn in `history`; logged as counts, never values. An answer that cites only
+    prose is not checked."""
+    values, from_sheet = citations.values(cited, run_messages)
+    if not data_cited and not from_sheet:
         return {}
     question = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), "")
     try:
         checked, unmatched = number_check.check(
             answer,
             question if isinstance(question, str) else "",
-            data_citations.values(data_cited, run_messages),
+            [*values, *data_citations.values(data_cited, run_messages)],
         )
     except Exception as exc:  # noqa: BLE001 - the answer stands; only its check is lost
         logger.warning("answer_numbers_check_failed", error_type=type(exc).__name__)

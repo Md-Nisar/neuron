@@ -17,18 +17,22 @@ export function DataCards({
   citations,
   numbersUnmatched,
 }: Readonly<{ citations: DataCitation[]; numbersUnmatched: number | null }>) {
-  if (citations.length === 0) return null;
+  // Without data citations, the numbers were checked against a cited spreadsheet.
+  const flagged = numbersUnmatched !== null && numbersUnmatched > 0;
+  if (citations.length === 0 && !flagged) return null;
   return (
     <div className="space-y-2">
-      <ul aria-label="Data used" className="space-y-2">
-        {citations.map((citation, index) => (
-          // The server keeps each id once; the position keeps keys unique regardless.
-          <li key={`${String(index)}:${citation.query_id}`}>
-            <DataCard citation={citation} position={index + 1} count={citations.length} />
-          </li>
-        ))}
-      </ul>
-      {numbersUnmatched !== null && numbersUnmatched > 0 && (
+      {citations.length > 0 && (
+        <ul aria-label="Data used" className="space-y-2">
+          {citations.map((citation, index) => (
+            // The server keeps each id once; the position keeps keys unique regardless.
+            <li key={`${String(index)}:${citation.query_id}`}>
+              <DataCard citation={citation} position={index + 1} count={citations.length} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {flagged && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <TriangleAlert aria-hidden="true" className="size-3.5" />
           {numbersUnmatched === 1
