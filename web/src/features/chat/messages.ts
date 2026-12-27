@@ -2,7 +2,9 @@ import type { Failure } from "./chatState";
 
 function again(seconds: number | null): string {
   if (seconds === null) return "Try again shortly.";
-  return `Try again in ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`;
+  if (seconds < 120)
+    return `Try again in ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`;
+  return `Try again in ${String(Math.ceil(seconds / 60))} minutes.`;
 }
 
 /** Fixed wording per reason. Server and model text is never used for these messages. */
@@ -23,6 +25,8 @@ export function failureText(failure: Failure): string {
     case "conflict":
       return "That conflicted with another request. Try again.";
     case "rate_limited":
+      if (failure.code === "quota_exceeded")
+        return `You have used your token budget for now. ${again(retryAfterSeconds)}`;
       if (failure.code === "workspace_quota_exceeded")
         return `Your company has used its token budget for now. ${again(retryAfterSeconds)}`;
       if (failure.code === "workspace_too_many_concurrent_runs")

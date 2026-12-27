@@ -291,6 +291,9 @@ export function SignedInView({ auth, apiUrl, maxChars }: Readonly<SignedInViewPr
           fetch={currentFetch}
           workspace={current}
           switched={switched}
+          onCompany={() => {
+            setReloads((n) => n + 1);
+          }}
           onLeft={() => {
             if (currentId !== undefined) forget(currentId);
             setSwitched(true);
@@ -337,6 +340,8 @@ interface WorkspaceViewProps extends SignedInViewProps {
   workspace: Workspace | null;
   /** The person has just come here from another workspace. */
   switched: boolean;
+  /** The person opened the Company page: their role may have changed. */
+  onCompany: () => void;
   /** The person left the company. */
   onLeft: () => void;
   /** The message they were writing here, and where to keep it. */
@@ -353,6 +358,7 @@ function WorkspaceView({
   fetch,
   workspace,
   switched,
+  onCompany,
   onLeft,
   draft,
   onDraft,
@@ -549,6 +555,7 @@ function WorkspaceView({
               active={view === "company"}
               icon={<Building2 />}
               onClick={() => {
+                onCompany();
                 show("company");
               }}
             >
