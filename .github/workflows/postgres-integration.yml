@@ -50,7 +50,7 @@ jobs:
     timeout-minutes: 25
     env:
       # PostgreSQL 16 with pgvector 0.8.7 (ADR 0014, RAG-00.04), pinned by digest of the multi-arch
-      # index for the `pg16` tag. The knowledge tests need the extension available; every other
+      # index for the `0.8.7-pg16` tag. The knowledge tests need the extension available; every other
       # test also passes on plain `postgres:16`. To refresh, read the `docker-content-digest`
       # header of the index manifest (see docs/AI_CODE_VERIFICATION.md).
       POSTGRES_IMAGE: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
