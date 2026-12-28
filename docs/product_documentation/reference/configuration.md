@@ -100,7 +100,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_POSTGRES_POOL_TIMEOUT_SECONDS` | integer (1–120) | `10` | Optional | Max seconds to wait for an available pool connection. |
 | `APP_THREAD_RETENTION_DAYS` | integer (1–3650) | `30` | Optional | Inactive thread age before deletion by `prune-threads`. |
 | `APP_MAX_HISTORY_TOKENS` | integer (256–200000) | `8000` | Optional | Message history window budget sent to the LLM. |
-| `APP_INSTRUCTIONS_ENABLED` | boolean | `false` | Needs `APP_CHECKPOINTER=postgres` | Lets a user save standing instructions (ADR 0024). They do not change answers yet. |
+| `APP_INSTRUCTIONS_ENABLED` | boolean | `false` | Needs `APP_CHECKPOINTER=postgres` | Lets a user save standing instructions (ADR 0024). They guide the style and language of that user's answers. Leave it off in production until ADR 0024's quality gate has passed. |
 | `APP_MAX_THREAD_MESSAGES` | integer (2–10000) | `200` | Optional | Maximum message turns persisted per thread before older turns are evicted. |
 
 > [!IMPORTANT]

@@ -302,7 +302,7 @@ Every request here, and in sections 7 and 8, covers **only the workspace it runs
 - **Scope Required:** `memories:write`  
 - **Body:** `{"text": "Answer in French.", "enabled": true}`; both are required. `text` holds at most 1,500 characters, and an empty one deletes the instructions. `enabled: false` keeps the text switched off.
 - **Response (`200 OK`, `InstructionsResponse`):** What is now stored.
-- The text does not change answers yet (ADR 0024, rollout step 2).
+- While switched on, the text guides the style, language and context of every answer from the next run on, in old conversations too. It is a preference, not a rule: it never changes what the caller may do (ADR 0024).
 
 ---
 

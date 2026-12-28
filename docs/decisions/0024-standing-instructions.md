@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (2026-12-28, by the owner, who also chose the three points marked **(owner)**).
-Rollout step 1 is built: a user can save, export and erase their text, but **it does not reach the model yet**. Research and test results: [proposal](../research/instructions/INSTRUCTIONS_PROPOSAL.md).
+Rollout steps 1 and 2 are built: a user can save, export and erase their text, and it guides their answers.
+The quality gate (step 3) has not run, so the feature stays off. Research and test results: [proposal](../research/instructions/INSTRUCTIONS_PROPOSAL.md).
 
 ## Context
 
@@ -48,12 +49,13 @@ If they conflict, the company's instructions win over the user's.
 
 ### 4. Read once per run, carried as trusted context
 
-`AgentService` reads both texts when it builds the run's `AuthorizationContext`, for new runs and resumed approvals alike.
+`AgentService` reads both texts before it reserves the run's tokens, for new runs and resumed approvals alike, and
+passes them on in the run's `AuthorizationContext`.
 They never enter graph state, chat history or a tool argument, so `remember` cannot store them as the user's words.
 
 - An edit counts from the next run, in old chats too. A resumed approval is a new run.
 - If the texts cannot be read, the run fails with the usual storage error. It never runs without them silently.
-- Their estimated tokens are added to the budget reservation. At both limits they add about 1,100 tokens to each model call.
+- Their estimated tokens are added to the budget reservation once, as the message's are. At both limits they add about 1,100 tokens to each model call.
 
 ### 5. Storage
 

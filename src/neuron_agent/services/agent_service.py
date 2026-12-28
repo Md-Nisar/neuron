@@ -59,6 +59,7 @@ from neuron_agent.knowledge.service import KnowledgeBases
 from neuron_agent.knowledge.tools import KNOWLEDGE_TOOL_SCOPES, knowledge_specs
 from neuron_agent.memory.store import Memory, MemoryStore, memory_id_key
 from neuron_agent.memory.tools import memory_specs
+from neuron_agent.models.instructions import instructions_block
 from neuron_agent.models.pasted_text import pasted_text_of, user_turn, with_pasted_text
 from neuron_agent.observability import metrics, semconv, telemetry
 from neuron_agent.observability.audit import audit
@@ -137,6 +138,10 @@ logger = structlog.get_logger(__name__)
 def estimate_prompt_tokens(message: str) -> int:
     """A deliberately high token estimate of the user message (UTF-8 bytes / 3, at least 1)."""
     return max(1, -(-len(message.encode()) // 3))
+
+
+def _instructions_tokens(text: str | None) -> int:
+    return estimate_prompt_tokens(instructions_block(text)) if text else 0
 
 
 def _workspace_key(workspace_id: uuid.UUID) -> str:
@@ -366,11 +371,13 @@ class AgentService:
         if pasted_text is not None:  # one limit for the two together
             pasted_text = validate_user_message(pasted_text, max_chars=max_chars - len(message))
         budget_key = owner_key or "anonymous"
+        instructions = await self._active_instructions(budget_key)
         reservation = await self._reserve_budget(
             budget_key,
             principal,
             self._settings.max_output_tokens
-            + estimate_prompt_tokens(with_pasted_text(message, pasted_text)),
+            + estimate_prompt_tokens(with_pasted_text(message, pasted_text))
+            + _instructions_tokens(instructions),
         )
         try:
             bind_correlation_context(
@@ -380,7 +387,7 @@ class AgentService:
                 thread_id = await self._resolve_thread(request.thread_id, owner_key)
             bind_correlation_context(request_id=None, thread_id=thread_id)
             authorization = await self._authorization(
-                owner_key, principal, usage, request.knowledge_base_ids
+                owner_key, principal, usage, request.knowledge_base_ids, instructions
             )
             lease = self._count_in_flight(
                 await self._claim(
@@ -646,12 +653,15 @@ class AgentService:
         # Cheap refusals first: nothing is reserved or claimed for an approval that isn't there.
         await self._matching_interrupt(thread_id, owner_key, approval_id)
         budget_key = owner_key or "anonymous"
+        instructions = await self._active_instructions(budget_key)
         reservation = await self._reserve_budget(
-            budget_key, principal, self._settings.max_output_tokens
+            budget_key,
+            principal,
+            self._settings.max_output_tokens + _instructions_tokens(instructions),
         )
         try:
             authorization = await self._authorization(
-                owner_key, principal, usage, knowledge_base_ids
+                owner_key, principal, usage, knowledge_base_ids, instructions
             )
             lease = self._count_in_flight(
                 await self._claim(
@@ -734,6 +744,7 @@ class AgentService:
         principal: Principal | None,
         usage: TokenUsageAccumulator | None,
         knowledge_base_ids: list[uuid.UUID] | None = None,
+        instructions: str | None = None,
     ) -> AuthorizationContext:
         """The run's trusted authorization inputs, from the verified principal only."""
         permissions: frozenset[str]
@@ -755,7 +766,17 @@ class AgentService:
             issuer_id=self._settings.auth_issuer_id,
             owner_key=owner_key,
             knowledge_base_ids=frozenset(knowledge_base_ids) if knowledge_base_ids else None,
+            instructions=instructions,
         )
+
+    async def _active_instructions(self, owner_key: str) -> str | None:
+        """The standing instructions a run follows, read once per run (ADR 0024). A run whose
+        instructions cannot be read fails: it never goes on without them silently."""
+        if not self._settings.instructions_enabled:
+            return None
+        with self._persistence_errors():
+            stored = await self._persistence.instructions.get(owner_key)
+        return stored.text if stored is not None and stored.enabled else None
 
     async def _has_no_knowledge(
         self, owner_key: str | None, principal: Principal | None, permissions: frozenset[str]

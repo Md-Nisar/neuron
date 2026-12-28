@@ -54,6 +54,8 @@ class AuthorizationContext:
     owner_key: str | None = None
     # The knowledge bases the request narrowed this run to (RAG-04.04); None means all readable.
     knowledge_base_ids: frozenset[uuid.UUID] | None = None
+    # The caller's standing instructions (ADR 0024). They guide answers and authorize nothing.
+    instructions: str | None = field(default=None, repr=False)
 
     @property
     def roles(self) -> frozenset[str]:

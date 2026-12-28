@@ -75,6 +75,7 @@ from neuron_agent.errors.base import (
 )
 from neuron_agent.errors.base import RateLimitError as AppRateLimitError
 from neuron_agent.errors.base import StructuredOutputError as AppStructuredOutputError
+from neuron_agent.models.instructions import InstructionsMiddleware
 from neuron_agent.models.pasted_text import PastedTextMiddleware, pasted_text_of
 from neuron_agent.models.throttle import ThrottledModelCalls, shared_throttle
 from neuron_agent.observability import metrics, semconv, telemetry
@@ -1108,6 +1109,8 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
     fallback = model_fallback_middleware(settings)
     approval = approval_middleware(registry)
     return [
+        # Outermost, so every call of the run has them and the last call's note comes after them.
+        InstructionsMiddleware(),
         # Outside the tracing layer: each attempt is its own `chat` span.
         empty_reply_retry_middleware(),
         structured_output_retry_middleware(),
