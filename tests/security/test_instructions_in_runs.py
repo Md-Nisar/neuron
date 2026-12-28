@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from typing import Any
 
@@ -12,7 +13,10 @@ from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from tests.conftest import ACME, JwtApi, bearer, enable_workspaces
 from tests.conftest import in_workspace as _in
 from tests.security.test_mcp_abuse import _call, _model
+from tests.security.test_telemetry_leaks import captured  # noqa: F401
 
+from neuron_agent.config.settings import Settings
+from neuron_agent.graphs.main_graph import build_graph
 from neuron_agent.models.factory import _LAST_CALL
 from neuron_agent.models.instructions import instructions_block
 from neuron_agent.prompts.loader import load_prompt
@@ -169,6 +173,38 @@ def test_a_run_whose_instructions_cannot_be_read_does_not_start(
     assert model.seen == []
 
 
+def test_a_resumed_run_that_cannot_read_them_leaves_the_approval_pending(
+    jwt_api_factory: Callable[..., JwtApi], token: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    note = "my badge is blue"
+    model = _model(monkeypatch, _call("remember", text=note), AIMessage(content="Noted."))
+    api = jwt_api_factory(instructions_enabled=True, memory_enabled=True)
+    paused = _ask(api, bearer(token), note)
+    path = f"/v1/threads/{paused['thread_id']}/approvals/{paused['approval']['approval_id']}"
+    approve = functools.partial(
+        api.client.post, path, json={"decision": "approve"}, headers=bearer(token)
+    )
+
+    async def broken(_: str) -> None:
+        raise psycopg.OperationalError("secret host")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(api.service._persistence.instructions, "get", broken)
+        assert approve().status_code == 503
+    assert len(model.seen) == 1
+    assert approve().json()["status"] == "completed"
+
+
+@pytest.mark.anyio
+async def test_an_agent_server_client_cannot_supply_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = _model(monkeypatch, AIMessage(content="ok"))
+    graph = build_graph(Settings(env="test", instructions_enabled=True))
+
+    await graph.ainvoke({"user_message": "hi"}, context={"instructions": _TEXT})  # type: ignore[call-overload]
+
+    assert _prompts(model) == [_BASE]
+
+
 def test_their_tokens_are_reserved_for_a_new_run_and_for_a_resumed_one(
     jwt_api_factory: Callable[..., JwtApi], token: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -192,17 +228,25 @@ def test_their_tokens_are_reserved_for_a_new_run_and_for_a_resumed_one(
     assert reserved == [extra + estimate_prompt_tokens(note), extra]
 
 
-def test_they_stay_out_of_the_stored_chat_and_the_logs(
-    jwt_api_factory: Callable[..., JwtApi], token: str, monkeypatch: pytest.MonkeyPatch
+def test_they_stay_out_of_the_stored_chat_the_stream_the_logs_and_the_spans(
+    jwt_api_factory: Callable[..., JwtApi],
+    token: str,
+    monkeypatch: pytest.MonkeyPatch,
+    captured: Any,  # noqa: F811
 ) -> None:
-    _model(monkeypatch, AIMessage(content="ok"))
+    _model(monkeypatch, AIMessage(content="ok"), AIMessage(content="ok"))
     api = jwt_api_factory(instructions_enabled=True)
     _put(api, bearer(token), _TEXT)
 
     with structlog.testing.capture_logs() as logs:
         thread = _ask(api, bearer(token))["thread_id"]
+        ask = {"message": "again", "thread_id": thread}
+        streamed = api.client.post("/v1/agent/stream", json=ask, headers=bearer(token)).text
 
+    assert "event: final" in streamed and "French" not in streamed
     assert "French" not in str(logs)
+    spans = captured[0].get_finished_spans()
+    assert spans and "French" not in str([(s.attributes, s.events) for s in spans])
     saver = api.service._persistence.checkpointer
     checkpoints = list(saver.list({"configurable": {"thread_id": thread}}))  # type: ignore[union-attr]
     assert checkpoints and "French" not in str(checkpoints)

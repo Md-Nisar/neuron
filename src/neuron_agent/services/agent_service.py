@@ -371,6 +371,7 @@ class AgentService:
         if pasted_text is not None:  # one limit for the two together
             pasted_text = validate_user_message(pasted_text, max_chars=max_chars - len(message))
         budget_key = owner_key or "anonymous"
+        bind_correlation_context(request_id=request_id, thread_id=request.thread_id, run_id=run_id)
         instructions = await self._active_instructions(budget_key)
         reservation = await self._reserve_budget(
             budget_key,
@@ -380,9 +381,6 @@ class AgentService:
             + _instructions_tokens(instructions),
         )
         try:
-            bind_correlation_context(
-                request_id=request_id, thread_id=request.thread_id, run_id=run_id
-            )
             with self._persistence_errors():
                 thread_id = await self._resolve_thread(request.thread_id, owner_key)
             bind_correlation_context(request_id=None, thread_id=thread_id)

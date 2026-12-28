@@ -51,7 +51,8 @@ If they conflict, the company's instructions win over the user's.
 
 `AgentService` reads both texts before it reserves the run's tokens, for new runs and resumed approvals alike, and
 passes them on in the run's `AuthorizationContext`.
-They never enter graph state, chat history or a tool argument, so `remember` cannot store them as the user's words.
+Neuron never copies them into graph state, chat history or a tool argument, and `remember` cannot store them as the user's words.
+The model sees them and may repeat them in an answer or a tool argument, so a client that may only chat as the user can learn the text.
 
 - An edit counts from the next run, in old chats too. A resumed approval is a new run.
 - If the texts cannot be read, the run fails with the usual storage error. It never runs without them silently.
