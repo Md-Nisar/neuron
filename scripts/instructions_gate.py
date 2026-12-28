@@ -29,8 +29,9 @@ from typing import Any
 
 from neuron_agent import evaluation
 from neuron_agent.config.settings import get_settings
-from neuron_agent.errors.base import AppError
+from neuron_agent.errors.base import AppError, ProviderError
 from neuron_agent.models.throttle import RequestThrottle
+from neuron_agent.observability import metrics
 from neuron_agent.persistence.checkpointer import Persistence
 from neuron_agent.persistence.instructions import InMemoryUserInstructions, StoredInstructions
 from neuron_agent.schemas.agent import AgentRequest, AgentResponse
@@ -104,15 +105,27 @@ def pytest_configure() -> None:
         # `GATE_TRIAL` (0, 1, 2) gives each separate run of the test other texts.
         store.rotate = count(int(os.environ.get("GATE_TRIAL", "0")))
 
+    # A search falls back to weaker results when the provider refuses its embedding or rerank
+    # call. An answer built on one says nothing about the instructions, so it is asked again.
+    degraded: list[tuple[Any, ...]] = []
+    metrics.record_knowledge_search_degraded = lambda *reason: degraded.append(reason)
+
+    async def ask(self: AgentService, *args: Any, **kwargs: Any) -> Any:
+        degraded.clear()
+        reply = await invoke(self, *args, **kwargs)
+        if degraded:
+            raise ProviderError(f"degraded search: {degraded[0]}")
+        return reply
+
     async def retried(self: AgentService, *args: Any, **kwargs: Any) -> Any:
         for attempt in range(1, _ATTEMPTS):
             try:
-                return await invoke(self, *args, **kwargs)
+                return await ask(self, *args, **kwargs)
             except AppError as exc:
                 if exc.context.code not in _PROVIDER:
                     raise
             await asyncio.sleep(15 * attempt)
-        return await invoke(self, *args, **kwargs)
+        return await ask(self, *args, **kwargs)
 
     AgentService.invoke = retried  # type: ignore[method-assign]
 
