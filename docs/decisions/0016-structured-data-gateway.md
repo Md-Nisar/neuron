@@ -799,7 +799,9 @@ by work email.
   statement that ran; the agent's model gets that SQL with `'@me'` in its place. A row that lists
   the person's own ID is data, and is shown like any other row.
 - *Only for the person's own records and direct reports.* "My business unit" stays the rows the
-  person may see. Seen live, an HR partner's unit became the department they work in.
+  person may see. Seen live, an HR partner's unit became the department they work in,
+  even with an instruction not to, so the engine is not told who is asking when such a group (in
+  English) is a question's only "my".
 - *It grants nothing.* The role and row-level security still decide which rows are read. A wrong
   ID gives a wrong "my" within the rows the person may already see, so map the claim from a
   directory field that only an administrator can change.

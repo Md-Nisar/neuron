@@ -209,6 +209,21 @@ def _on_users_words(
     return None
 
 
+_WIDE_MY = re.compile(
+    r"\b(my|our)\s+(business unit|bu|department|division|region|country|company|organi[sz]ation)\b",
+    re.IGNORECASE,
+)
+_FIRST_PERSON = re.compile(r"\b(i|me|my|mine|myself)\b", re.IGNORECASE)
+
+
+def _only_wide_my(question: str) -> bool:
+    """Whether a question speaks of the person asking only as "my business unit" or the like:
+    the rows they may see are that group already. Seen live (#1020, B06), an engine that knew
+    who was asking looked up where they work instead, though its prompt says not to."""
+    rest, wide = _WIDE_MY.subn("", question)
+    return wide > 0 and _FIRST_PERSON.search(rest) is None
+
+
 def ask(
     request: AskRequest,
     *,
@@ -276,7 +291,8 @@ def ask(
         return answer
 
     # T4's writer is not told who asks, so its SQL for "my balance" would cover everyone's.
-    asker = source.asker_column if employee_id and not isinstance(engine, T4) else None
+    known = employee_id and not isinstance(engine, T4) and not _only_wide_my(request.question)
+    asker = source.asker_column if known else None
     context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date(), asker)
     record.passages_found = request.passages_found
     found = match(request.question, verified)

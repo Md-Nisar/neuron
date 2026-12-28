@@ -1266,6 +1266,7 @@ def _ask_as(
     sql: str = MINE,
     source: SourceConfig = ASKED_BY,
     values: tuple[NamedValue, ...] = (),
+    question: str = "How many of mine?",
 ) -> tuple[dict, Asked, FakeExecutor]:  # type: ignore[type-arg]
     def run(statement: str) -> Rows:
         if statement.startswith("SELECT 1 AS"):  # is there such a value?
@@ -1274,7 +1275,7 @@ def _ask_as(
 
     engine, executor = Asked(Proposal(sql, (), values)), FakeExecutor(run)
     reply = ask(
-        AskRequest(source_id="acme", question="How many of mine?"),
+        AskRequest(source_id="acme", question=question),
         role=ROLE,
         source=source,
         engine=engine,
@@ -1321,3 +1322,20 @@ def test_the_id_only_ever_becomes_one_text_value() -> None:
     assert with_asker(sql, "@me", "a' OR '1'='1") == (
         "SELECT 1 AS a WHERE 'x' = 'a'' OR ''1''=''1' OR 'y' = 'not @me'"
     )
+
+
+@pytest.mark.parametrize(
+    ("question", "told"),
+    [
+        ("Late arrivals by department in my business unit?", False),
+        ("How many people left My Department this year?", False),
+        ("How does my rating compare with my department's average?", True),
+        ("Who in my team was late?", True),
+        ("How many leave days do I have?", True),
+        ("Wie viele Urlaubstage habe ich?", True),  # no word this knows: the engine decides
+    ],
+)
+def test_a_wide_my_is_not_the_person_asking(question: str, told: bool) -> None:
+    # Seen live (B06): told not to, the engine still looked up the unit an HR partner works in.
+    _, engine, _ = _ask_as("TX", question=question)
+    assert (engine.context.asker_column is not None) is told
