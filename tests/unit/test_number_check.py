@@ -175,6 +175,8 @@ def test_a_whole_results_totals_are_worked_out(
         ("1298 + 216", "invalid arithmetic expression", "", False),
         ("1298 * 1_100", "1427800", "", False),  # one number, not 1 and 100
         ("1298 * 1e1", "12980.0", "", False),
+        ("1298 * True", "1298", "", False),
+        ("1298 / 1e999", "0.0", "", False),
     ],
 )
 def test_a_calculation_counts_only_when_its_inputs_are_data(
@@ -186,8 +188,15 @@ def test_a_calculation_counts_only_when_its_inputs_are_data(
 
 def test_a_calculation_can_use_an_earlier_one() -> None:
     calls = [("1298 - 216", "1082"), ("1082 / 216 * 100", "500.9259")]
-    assert calculated(calls, "", [1298, 216]) == ["1082", "500.9259"]
+    assert calculated(calls, "", [1298, 216])[:2] == ["1082", "500.9259"]
     assert calculated(calls[1:], "", [1298, 216]) == []
+
+
+def test_a_step_inside_a_calculation_counts_too() -> None:
+    """ "Up 1,082, or 501%": the difference was worked out on the way to the percentage."""
+    steps = calculated([("(1298 - 216) / 216 * 100", "500.9259")], "", [1298, 216])
+    assert check("Up 1,082, or 501%.", "", steps) == (2, 0)
+    assert calculated([("(1298 - 9) / 216", "5.97")], "", [1298, 216]) == []
 
 
 @pytest.mark.parametrize(

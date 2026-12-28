@@ -358,6 +358,13 @@ def test_when_every_data_question_failed_a_made_up_figure_is_found(
     assert main_graph._figures_from_nowhere(answer, answered, []) == 0
 
 
+def test_a_check_that_fails_does_not_let_a_figure_through(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(main_graph.number_check, "check", lambda *_: 1 / 0)
+    failed = [ToolMessage("{}", tool_call_id="1", name="data_ask", artifact={})]
+    assert main_graph._figures_from_nowhere("The rating is 3.8.", failed, []) == 1
+    assert main_graph._figures_from_nowhere("I could not get it.", failed, []) == 0
+
+
 async def test_a_figure_an_earlier_answer_cited_is_supported(
     gateway_url: str,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,

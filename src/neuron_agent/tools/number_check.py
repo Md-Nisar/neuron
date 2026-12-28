@@ -20,6 +20,8 @@ from bisect import bisect_left, bisect_right, insort
 from collections.abc import Iterable, Sequence
 from decimal import Decimal, DecimalException, localcontext
 
+from neuron_agent.tools.calculator import evaluate
+
 MAX_NUMBERS = 200  # numbers checked per answer; the rest are skipped, not flagged
 _MAX_DIGITS = 30  # longer digit runs are ids, not figures
 _WINDOW = 40  # characters read either side of a number for a month name or a list marker
@@ -99,10 +101,10 @@ def totals(rows: Sequence[Sequence[object]]) -> list[object]:
 def calculated(
     calls: Iterable[tuple[str, object]], question: str, values: Iterable[object]
 ) -> list[object]:
-    """The results of the calculator `calls` (expression, result) that rest on `values`: every
-    number in the expression is one of them, an earlier such result, a number of the question
-    ("10 percent" is also 0.1 and 1.1), 1 or 100, and at least one is data. Arithmetic on a
-    figure the model made up supports nothing."""
+    """The results of the calculator `calls` (expression, result) that rest on `values`, and
+    their steps: every number in the expression is one of them, an earlier such result, a number
+    of the question ("10 percent" is also 0.1 and 1.1), 1 or 100, and at least one is data.
+    Arithmetic on a figure the model made up supports nothing."""
     found: list[object] = []
     with localcontext() as context:
         context.prec = 4 * _MAX_DIGITS
@@ -111,17 +113,24 @@ def calculated(
         for number, *_ in _numbers(question):
             given |= {number, number / 100, 1 + number / 100}
         for expression, result in calls:
-            if (value := _decimal(result)) is None:
+            if _decimal(result) is None:
                 continue
-            tree = ast.walk(ast.parse(expression, mode="eval"))  # as the calculator reads it
-            written = [Decimal(str(node.value)) for node in tree if isinstance(node, ast.Constant)]
+            # as the calculator reads it
+            tree = list(ast.walk(ast.parse(expression, mode="eval")))
+            inputs = [_decimal(node.value) for node in tree if isinstance(node, ast.Constant)]
+            written = [number for number in inputs if number is not None]
+            if len(written) < len(inputs):
+                continue  # `True` or an infinity: not a figure of the data
             data = [
                 _matches(n, Decimal(1).scaleb(int(n.as_tuple().exponent)), False, cells)
                 for n in written
             ]
             if any(data) and all(d or n in given for d, n in zip(data, written, strict=True)):
-                insort(cells, abs(value))
-                found.append(result)
+                steps = [str(evaluate(node)) for node in tree if isinstance(node, ast.BinOp)]
+                for step in [result, *steps[1:]]:  # the first is the whole expression
+                    if (value := _decimal(step)) is not None:
+                        insort(cells, abs(value))
+                        found.append(step)
     return found
 
 

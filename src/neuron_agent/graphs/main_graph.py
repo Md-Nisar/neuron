@@ -263,7 +263,8 @@ def _figures_from_nowhere(
     said = [number for m in for_model(history) for number in number_check.stated(m.text)]
     seen = data_citations.seen(run_messages)
     counts = _compared(answer, run_messages, history, seen, said)
-    return counts[1] if counts else 0
+    # The check failed: no number of the answer is known to be real.
+    return counts[1] if counts else len(number_check.stated(answer))
 
 
 def _compared(

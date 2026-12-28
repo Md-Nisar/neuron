@@ -766,8 +766,8 @@ number that no cited value holds is reported, never hidden.
 - *Streaming.* The check needs the whole answer, so the text can show in the live preview for a
   moment. `preview_reset` then withdraws it, before `final`.
 - *Not flagged.* These now count as in the data: the sum of a column of a cited result, and the
-  difference between its rows when it has two, if the result is whole; a calculator result whose
-  every input is in the data or the question; and a value of a result that an earlier answer of
+  difference between its rows when it has two, if the result is whole; a calculator result, or a
+  step of it, whose every input is in the data or the question; and a value of a result that an earlier answer of
   the thread cited.
 - *Still flagged.* Arithmetic on a number from nowhere, and a sum over spreadsheet rows that a
   search found, also when the calculator did it: such a passage holds only some of the rows.
