@@ -86,6 +86,8 @@ def test_nightly_checks_the_model_before_the_evals_and_prints_only_a_status() ->
     # The response body can name the account or model; only the status code is printed.
     assert "-o /dev/null" in script
     assert "%{http_code}" in script
+    # A lost model (404) reads as one, not as a bad key.
+    assert '404) hint="the account has no access to this model' in script
 
 
 def test_nightly_runs_every_suite_with_the_gated_ones_first() -> None:

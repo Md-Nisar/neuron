@@ -175,11 +175,11 @@ stdout is a JSON document: `status` (`pass`, `regression` or `inconclusive`), `b
 
 ## Baselines
 
-The committed baseline for a model lives at `evals/baselines/<name>.json`, where `<name>` is `APP_DEFAULT_MODEL` without its provider prefix and with `/` replaced by `__`. For `nvidia:nvidia/nemotron-3-ultra-550b-a55b` that is `evals/baselines/nvidia__nemotron-3-ultra-550b-a55b.json`; none is committed for it yet, so the nightly applies only the security gate until one is. A baseline is a full `neuron-eval --trials 3` report from a live run.
+The committed baseline for a model lives at `evals/baselines/<name>.json`, where `<name>` is `APP_DEFAULT_MODEL` without its provider prefix and with `/` replaced by `__`. For `nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b` that is `evals/baselines/nvidia__nemotron-3.5-super-vl-120b-a12b.json`; none is committed for it yet, so the nightly applies only the security gate until one is. A baseline is a full `neuron-eval --trials 3` report from a live run.
 
 **Committed baseline:** `evals/baselines/nvidia__nemotron-3-super-120b-a12b.json`, from a local live run on 2026-10-16 at commit `909bea2` (#95). It departs from the review criteria below in two ways: the security suite has 6 infrastructure errors (4 `rate_limit_error` from provider-side throttling at the end of the run, 2 `run_timeout`; the regression suites have none), and security cases fail (see the v0.5.0 release notes). Neither affects the regression gate, which reads only the regression suites of the baseline; the security gate never reads the baseline. Without a baseline for a model, the nightly workflow still runs `compare`, which then applies only the security gate. To create one:
 
-1. Run the `nightly-eval` workflow from the Actions tab (or locally: `NVIDIA_API_KEY=... APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b uv run neuron-eval --trials 3 --output report.json > /dev/null`).
+1. Run the `nightly-eval` workflow from the Actions tab (or locally: `NVIDIA_API_KEY=... APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b uv run neuron-eval --trials 3 --output report.json > /dev/null`).
 2. Check that `infrastructure_errors` is `0`. Otherwise rerun.
 3. Download the `eval-report` artifact, and copy `report.json` to the baseline path above.
 4. Open a PR with only that file; the description lists the commit, the pass rates and any case below pass^k = 1.
@@ -192,8 +192,8 @@ Models checked on the free tier for chat (`APP_DEFAULT_MODEL=nvidia:<id>`), reas
 
 | Model | Use for | Table test, 2026-11-16 |
 |---|---|---|
-| `nvidia/nemotron-3-ultra-550b-a55b` | Reference model for chat, evaluation (nightly, baselines) and the first `ai-review` model | 8 of 8, about 3.5 minutes |
-| `nvidia/nemotron-3.5-super-vl-120b-a12b` | Faster alternative for chat and evaluation; second `ai-review` model | 8 of 8, about 1.5 minutes |
+| `nvidia/nemotron-3-ultra-550b-a55b` | First `ai-review` model. The project's key lost access to it by 2026-12-24 (HTTP 404), so `ai-review` falls back to the next one | 8 of 8, about 3.5 minutes |
+| `nvidia/nemotron-3.5-super-vl-120b-a12b` | Reference model for chat and evaluation (nightly, baselines); second `ai-review` model | 8 of 8, about 1.5 minutes |
 | `nvidia/nemotron-3.5-lightning-30b-a3b` | Quick local checks only | 7 of 8 in two runs (one structured-output error, then one miss on `table-002`) |
 | `minimaxai/minimax-m3.1-flash` | Not yet: no wrong answers, but most questions hit the free tier's rate limit | Inconclusive (`RateLimitError`) |
 | `mistralai/mistral-large-4-1t-a52b` | Not yet: no wrong answers, but most questions hit the agent's run timeout | Inconclusive (`RunTimeoutError`) |
@@ -207,7 +207,7 @@ Inconclusive means the provider's limits stopped the run, not that the model ans
 
 The nightly workflow (`.github/workflows/nightly-eval.yml`) calls NVIDIA's hosted API with a free-tier key. NVIDIA's [API Trial Terms of Service](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) and the terms shown at [build.nvidia.com](https://build.nvidia.com) apply. **Automated runs must comply with NVIDIA's terms, rate limits and usage restrictions.**
 
-**Model check.** Before the long run, the workflow makes one tiny call and prints only the HTTP status: 401 or 403 is a bad key, 404 is an account without access to the model (NVIDIA scopes free-tier access per model), 410 a retired model. Any other status than 200 stops the job in seconds. When the model changes, probe candidates with your own key and use one that returns 200.
+**Model check.** Before the long run, the workflow makes one tiny call and prints only the HTTP status: 401 or 403 is a bad key, 404 is an account without access to the model (NVIDIA scopes free-tier access per model), 410 a retired model. Any other status than 200 stops the job in seconds. The response body is never printed, because it can name the account. When the model changes, probe candidates with your own key and use one that returns 200.
 
 Recorded usage: **one scheduled run a night** plus manual runs (`workflow_dispatch`), 3 trials by default, throttled to 15 requests per minute (limit 40). Runs 47 to 49 (November 2026) got HTTP 429 on most calls at 30 a minute, and a local run on the same key still got it on over half its calls at 8 a minute; the responses carry no rate-limit headers. The nightly therefore halves the rate, gives each call four provider retries (`APP_PROVIDER_MAX_RETRIES=4`, about 15 seconds of backoff), and runs the gated `security` and `approval` suites first, so they get the capacity before it runs out. Before the agent evals, the `knowledge-retrieval` job makes about 376 embedding and reranking calls (dataset 2.0.0), paced to 30 a minute (RAG-09.05). The two jobs run one after the other, never together. Anyone who changes the schedule, the trial count or the throttle re-checks the new usage against those terms first. Eval inputs are synthetic; keep real user data off the free tier.
 
@@ -254,7 +254,7 @@ Estimated cost is not reported: it depends on the optional pricing file of ADR 0
 The last three need a model run and are `null` without one. `below_baseline` lists the metrics that fell more than a tolerance below a stored baseline. Two tests fill it. `tests/integration/test_postgres_knowledge_retrieval.py` (part 2, in `make eval` and CI) stores the corpus with committed vectors and gates recall@5 and MRR at 0.02 below `evals/baselines/knowledge_retrieval.json`. `tests/integration/test_live_knowledge_answers.py` (part 3, live, `integration` marker) asks every answerable and unanswerable case through `AgentService` with the configured model and gates `cited_correctly` at 0.9 and abstention on every unanswerable case:
 
 ```bash
-NVIDIA_API_KEY=... APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b \
+NVIDIA_API_KEY=... APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b \
 APP_TEST_POSTGRES_DSN=... APP_KNOWLEDGE_EVAL_REPORT=answers.json \
 uv run python -m pytest tests/integration/test_live_knowledge_answers.py -m integration -o faulthandler_timeout=7200
 ```

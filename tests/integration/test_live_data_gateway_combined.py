@@ -16,7 +16,7 @@ are written there. `APP_DATA_GATEWAY_COMBINED_CASES` (ids, comma-separated) asks
 
 Live and billed, so marked `integration`; it skips without the model's key, the gateway's engine
 settings (`APP_DATA_GATEWAY_ENGINE_*`, as for B8) or `APP_TEST_POSTGRES_DSN`. Run it with
-`APP_DEFAULT_MODEL` set, for example `nvidia:nvidia/nemotron-3-ultra-550b-a55b`, and
+`APP_DEFAULT_MODEL` set, for example `nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b`, and
 `-o faulthandler_timeout=0`. Model calls are throttled to the eval CLI's 30 per minute.
 """
 

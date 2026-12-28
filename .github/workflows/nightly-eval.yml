@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_DEFAULT_MODEL: nvidia:nvidia/nemotron-3-ultra-550b-a55b
+  APP_DEFAULT_MODEL: nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b
 
 jobs:
   # RAG-09.05: retrieval with the live query embeddings and reranker, gated against
@@ -138,9 +138,15 @@ jobs:
           status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
             https://integrate.api.nvidia.com/v1/chat/completions \
             -H "Authorization: Bearer $NVIDIA_API_KEY" -H 'content-type: application/json' \
-            -d "{\"model\":\"$model\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":4}")
+            -d "{\"model\":\"$model\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":4}") || true  # no answer is status 000
           if [ "$status" != "200" ]; then
-            echo "::error::$model returned HTTP $status; check NVIDIA_API_KEY and the model (EVALUATION.md, Automated runs)."
+            case "$status" in
+              401|403) hint="NVIDIA refused the key: check NVIDIA_API_KEY" ;;
+              404) hint="the account has no access to this model, even if the catalog lists it: choose another" ;;
+              410) hint="the model is retired: choose another" ;;
+              *) hint="rerun; if it repeats, make the same call with your own key to read the reason" ;;
+            esac
+            echo "::error::$model returned HTTP $status; $hint (EVALUATION.md, Automated runs)."
             exit 1
           fi
       - if: steps.provider.outputs.configured == 'true'
