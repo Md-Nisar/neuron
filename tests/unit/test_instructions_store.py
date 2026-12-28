@@ -22,8 +22,9 @@ async def test_each_owner_has_one_text_which_a_save_replaces() -> None:
 
     assert (saved.text, saved.enabled) == ("Answer in Spanish.", False)
     assert await store.get("alice") == saved
-    await store.forget_owner("alice")
-    await store.forget_owner("alice")  # nothing left is not an error
+    assert "Spanish" not in repr(saved)
+    assert await store.forget_owner("alice") is True
+    assert await store.forget_owner("alice") is False  # nothing left is not an error
     assert await store.get("alice") is None
     assert (await store.get("bob")).text == "Be brief."  # type: ignore[union-attr]
 

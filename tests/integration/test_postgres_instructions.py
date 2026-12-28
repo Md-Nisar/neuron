@@ -31,7 +31,8 @@ async def test_a_text_survives_a_restart_and_owners_stay_apart(role_db: RoleData
     try:
         assert await second.instructions.get("alice") == saved
         assert (saved.text, saved.enabled) == (longest, False)
-        await second.instructions.forget_owner("alice")
+        assert await second.instructions.forget_owner("alice") is True
+        assert await second.instructions.forget_owner("alice") is False
         assert await second.instructions.get("alice") is None
         assert await second.instructions.get("bob") is not None
     finally:

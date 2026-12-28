@@ -22,6 +22,7 @@ One per user and one per **company workspace (owner)**. Projects are not part of
 A user can switch theirs off without deleting it. An empty company text means none.
 
 Limits: 1,500 characters for a user, 3,000 for a company. `validate_user_message` cleans both, as it does a message.
+`visible_text` first removes characters a reader does not see, so nobody can hide a direction in a saved text.
 
 ### 2. Instructions guide; they never control
 
@@ -101,7 +102,7 @@ Gateway refuse company workspaces today. **Before either is opened to companies,
 
 ### 10. Off by default, behind a quality gate
 
-`APP_INSTRUCTIONS_ENABLED` is off by default and needs `APP_CHECKPOINTER=postgres`.
+`APP_INSTRUCTIONS_ENABLED` is off by default. In staging and production it needs `APP_CHECKPOINTER=postgres`.
 
 **No drop in quality is accepted (owner).** The gate runs after the user level is built and before anything else is:
 
@@ -129,7 +130,8 @@ If the gate fails, the remaining work stops and the feature stays off. The instr
    The web export file must also include the text: today it leaves it out, while `GET /v1/me/export` has it.
 
 The workspace attack suite must cover all four routes, and the threat model gets a row for decision 7, with its test, in step 4.
-Older versions ignore the new tables, so rolling back is safe; instructions simply stop applying.
+Older versions ignore the new tables, so after a rollback instructions simply stop applying. **They also neither export nor delete them.**
+While rolled back, delete these rows by hand for every erase request, removed member and deleted company, or empty the tables.
 
 ## Alternatives
 

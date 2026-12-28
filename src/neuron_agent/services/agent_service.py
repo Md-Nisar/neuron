@@ -103,7 +103,11 @@ from neuron_agent.security.authorization import (
     AuthorizationContext,
     TokenUsageAccumulator,
 )
-from neuron_agent.security.input_policy import audit_tool_name, validate_user_message
+from neuron_agent.security.input_policy import (
+    audit_tool_name,
+    validate_user_message,
+    visible_text,
+)
 from neuron_agent.security.output_policy import (
     SYSTEM_PROMPT_REFUSAL,
     ImageBlocker,
@@ -1503,8 +1507,9 @@ class AgentService:
         owner_key = self._owner_key(user_id, principal) or "anonymous"
         store = self._persistence.instructions
         stored: StoredInstructions | None = None
-        if body.text.strip():
-            text = validate_user_message(body.text, max_chars=USER_INSTRUCTIONS_MAX_CHARS)
+        text = visible_text(body.text)
+        if text:
+            text = validate_user_message(text, max_chars=USER_INSTRUCTIONS_MAX_CHARS)
             with self._persistence_errors():
                 stored = await store.save(owner_key, text, enabled=body.enabled)
         else:
@@ -1562,7 +1567,13 @@ class AgentService:
                     if skipped_busy == 0 and owner_key is not None:
                         await self._forget_owner_content(owner_key)
             with self._persistence_errors():  # also while the feature is off, as in the export
-                await self._persistence.instructions.forget_owner(owner_key or "anonymous")
+                forgotten = await self._persistence.instructions.forget_owner(
+                    owner_key or "anonymous"
+                )
+            if forgotten:
+                self._audit_instructions(
+                    "instructions_updated", owner_key or "anonymous", None, action="data:erase"
+                )
             if self._memory is not None:
                 with self._persistence_errors():
                     erased_memories = await self._memory.erase(owner_key)

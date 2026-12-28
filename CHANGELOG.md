@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Standing instructions, first step (ADR 0024, off by default, `APP_INSTRUCTIONS_ENABLED`). A user can save up to 1,500 characters on how to be answered: `GET /v1/me/instructions` (`memories:read`) and `PUT /v1/me/instructions` (`memories:write`). Export and erase include the text, and a removed member's is deleted after 30 days. **It does not change answers yet.** Upgrade note: run `setup` before the new API starts, also with the feature off (migration 52); readiness fails until then.
+- Standing instructions, first step (ADR 0024, off by default, `APP_INSTRUCTIONS_ENABLED`). A user can save up to 1,500 characters on how to be answered: `GET /v1/me/instructions` (`memories:read`) and `PUT /v1/me/instructions` (`memories:write`). Export and erase include the text, and a removed member's is deleted after 30 days. **It does not change answers yet.** Upgrade note: run `setup` before the new API starts, also with the feature off (migration 52); readiness fails until then. An older version neither exports nor deletes saved instructions: after a rollback, delete them by hand (ADR 0024).
 - The company pages, the invitation dialog and the sharing panel show less text and fewer boxes. What leaving a company means is shown when a person chooses to leave, before they confirm.
 - A person with no knowledge base is no longer told that their documents have nothing on every question: the knowledge tools are offered only when there is a base to read.
 - Documentation: a guide to company workspaces for owners, admins, members and operators (`docs/product_documentation/how-to/company-workspaces.md`), and the product documentation is brought up to 1.5.0.

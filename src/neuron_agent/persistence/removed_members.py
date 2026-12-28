@@ -122,7 +122,7 @@ async def delete_private_data(
 ) -> dict[str, int]:
     """Delete one member's chats, titles, ratings, instructions and memories.
 
-    Returns how many chats and memories.
+    Returns how many chats, instructions and memories.
     """
     # No run can be using their chats: their access ended 30 days ago.
     chats = await (await conn.execute(_CHATS, (key,))).fetchall()
@@ -131,8 +131,8 @@ async def delete_private_data(
         await saver.adelete_thread(chat["thread_id"])
     await conn.execute("DELETE FROM neuron_thread_meta WHERE owner_key = %s", (key,))
     await conn.execute("DELETE FROM neuron_feedback WHERE owner_key = %s", (key,))
-    await conn.execute("DELETE FROM neuron_user_instructions WHERE owner_key = %s", (key,))
-    deleted = {"thread": len(chats)}
+    cursor = await conn.execute("DELETE FROM neuron_user_instructions WHERE owner_key = %s", (key,))
+    deleted = {"thread": len(chats), "instructions": cursor.rowcount}
     if memories:
         # LangGraph's row for the `("memories", key)` namespace of `memory/store.py`.
         cursor = await conn.execute("DELETE FROM store WHERE prefix = %s", (f"memories.{key}",))

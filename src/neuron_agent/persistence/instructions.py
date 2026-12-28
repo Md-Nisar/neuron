@@ -9,7 +9,7 @@ lives in `neuron_user_instructions` (migration 52); without a database, in proce
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -21,7 +21,7 @@ USER_INSTRUCTIONS_MAX_CHARS = 1500
 
 @dataclass(frozen=True)
 class StoredInstructions:
-    text: str
+    text: str = field(repr=False)  # so that no log or trace shows it
     enabled: bool
     updated_at: datetime
 
@@ -31,7 +31,9 @@ class UserInstructions(Protocol):
 
     async def save(self, owner_key: str, text: str, *, enabled: bool) -> StoredInstructions: ...
 
-    async def forget_owner(self, owner_key: str) -> None: ...
+    async def forget_owner(self, owner_key: str) -> bool:
+        """Delete the owner's text; whether there was one."""
+        ...
 
 
 class InMemoryUserInstructions:
@@ -45,8 +47,8 @@ class InMemoryUserInstructions:
         stored = self._rows[owner_key] = StoredInstructions(text, enabled, datetime.now(UTC))
         return stored
 
-    async def forget_owner(self, owner_key: str) -> None:
-        self._rows.pop(owner_key, None)
+    async def forget_owner(self, owner_key: str) -> bool:
+        return self._rows.pop(owner_key, None) is not None
 
 
 class PostgresUserInstructions:
@@ -76,8 +78,9 @@ class PostgresUserInstructions:
         assert row is not None  # nosec B101 - an upsert always returns its row
         return StoredInstructions(**row)
 
-    async def forget_owner(self, owner_key: str) -> None:
+    async def forget_owner(self, owner_key: str) -> bool:
         async with self._pool.connection() as conn:
-            await conn.execute(
+            cursor = await conn.execute(
                 "DELETE FROM neuron_user_instructions WHERE owner_key = %s", (owner_key,)
             )
+            return bool(cursor.rowcount)

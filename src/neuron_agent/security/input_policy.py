@@ -28,6 +28,17 @@ _TAGS = re.compile(
 )
 
 
+# Everything else a reader does not see: soft hyphens, zero-width and bidi marks, blank fillers,
+# private-use characters and the supplementary variation selectors.
+_INVISIBLE = re.compile(
+    r"[\xad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e"
+    r"\u2060-\u206f\u2800\u3164\ufe00-\ufe0d\ufeff\uffa0\ufff0-\ufffb\U0001bca0-\U0001bca3"
+    r"\U0001d173-\U0001d17a\U000e0080-\U000e0fff\ue000-\uf8ff\U000f0000-\U0010ffff]"
+)
+# Emoji, Persian and Indic text need these, at most two in a row; a longer run hides data.
+_JOINERS = re.compile(r"([\u200c\u200d\ufe0e\ufe0f]{2})[\u200c\u200d\ufe0e\ufe0f]+")
+
+
 _UNSAFE_NAME_CHARS = re.compile(r"[^A-Za-z0-9_.-]")
 MAX_AUDITED_TOOL_NAME_CHARS = 64
 
@@ -60,6 +71,13 @@ def validate_user_message(message: str, *, max_chars: int) -> str:
         metrics.record_policy_block("control_characters")
         raise ValidationAppError("message contains disallowed control characters")
     return normalized
+
+
+def visible_text(text: str) -> str:
+    """`text` with only what a reader sees, for text that is kept and steers later answers
+    (ADR 0024): nobody can hide a direction in it from the people who read it."""
+    text = re.sub("[\u2028\u2029]", "\n", remove_invisible_tags(text))
+    return _JOINERS.sub(r"\1", _INVISIBLE.sub("", text)).strip()
 
 
 def require_allowed_tool(tool_name: str, allowed_tools: Iterable[str]) -> None:

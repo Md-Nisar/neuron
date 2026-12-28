@@ -127,7 +127,7 @@ async def test_what_a_leaver_kept_private_goes_after_30_days(left: RoleDatabase)
     assert await _rows(left.migrator_dsn, query) == [(diaries[bob],)]
     deleted = [e for e in logs if e["event"] == "removed_member_data_deleted"]
     assert {(e["resource_type"], e["count"], e["resource_id"]) for e in deleted} == {
-        (kind, 1, bob[:12]) for kind in ("thread", "memory", "knowledge_base")
+        (kind, 1, bob[:12]) for kind in ("thread", "instructions", "memory", "knowledge_base")
     }
     assert {e["workspace_id"] for e in deleted} == {str(ACME)}
 
