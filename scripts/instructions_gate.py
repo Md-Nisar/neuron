@@ -11,7 +11,7 @@ again when the provider failed it, so that they compare the same number of trial
     export NVIDIA_API_KEY=... APP_DEFAULT_MODEL=nvidia:<model> GATE_ARM=with
     python -m scripts.instructions_gate eval --trials 3 --output with.json
     python -m scripts.instructions_gate followed --output followed.json
-    python -m pytest -p scripts.instructions_gate tests/integration/test_live_knowledge_answers.py ...
+    python -m pytest -p scripts.instructions_gate tests/integration/test_live_knowledge_answers.py
 """
 
 from __future__ import annotations
@@ -101,7 +101,8 @@ def pytest_configure() -> None:
     """`-p scripts.instructions_gate`: the knowledge answers test in the arm `GATE_ARM` names."""
     store, invoke = _install(), AgentService.invoke
     if _with_arm():
-        store.rotate = count()
+        # `GATE_TRIAL` (0, 1, 2) gives each separate run of the test other texts.
+        store.rotate = count(int(os.environ.get("GATE_TRIAL", "0")))
 
     async def retried(self: AgentService, *args: Any, **kwargs: Any) -> Any:
         for attempt in range(1, _ATTEMPTS):
