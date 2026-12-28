@@ -1,6 +1,7 @@
 # Standing instructions for users and workspaces: research and proposal
 
-Status: **Draft for owner review**, 2026-12-28. Nothing here is decided until an ADR says so.
+Status: the owner answered section 9 on 2026-12-28. The design is now in
+[ADR 0024](../../decisions/0024-standing-instructions.md) (proposed), which wins where the two differ.
 
 Question: should Neuron let a person, and a company, write instructions that apply to every chat?
 
@@ -21,9 +22,9 @@ Two cautions decide how to build it:
 1. **This is parity, not differentiation.** No public figure was found linking instructions to retention.
 2. **Instructions are guidance, never a control.** Models follow them often, not always. Anything that must hold stays in code.
 
-**"Workspace" needs a decision.** In Neuron a workspace is a person's own space or a *company* (ADR 0023), which matches
+**What "workspace" means here.** In Neuron a workspace is a person's own space or a *company* (ADR 0023), which matches
 Claude's *organization instructions*. Specialising an agent for one *project* is what Claude and ChatGPT call Projects.
-This proposal covers the company level. If you meant the project level, see [Projects later](#projects-later).
+This proposal covers the company level; see [Projects later](#projects-later) for the other.
 
 ## 1. What others do
 
@@ -235,11 +236,11 @@ who may edit are all new rules. Until then, one company workspace per domain is 
 
 12. Export includes the user's text. Erase, member removal and company deletion leave none behind.
 
-## 9. Decisions needed
+## 9. Owner decisions (2026-12-28)
 
-1. Is the company level what you meant by "workspace", or the project level? *Proposed: company now, projects later.*
-2. May members read the company text? *Proposed: yes.*
-3. What drop in the evals, if any, is acceptable? *Proposed: none.*
+1. "Workspace" means the company level. Projects come later, if at all.
+2. Members may read the company's text.
+3. No drop in the evals is acceptable.
 
 ## Evidence notes
 
