@@ -42,6 +42,7 @@ from neuron_agent.data_gateway.contract import (
     Status,
 )
 from neuron_agent.data_gateway.engine import (
+    ME,
     T4,
     Context,
     Engine,
@@ -166,6 +167,7 @@ def on_users_words(
         context.role,
         context.today,
         context.terms,
+        context.asker_column,
         engine.name,
         engine.version,
         passages_found,
@@ -185,11 +187,12 @@ def _on_users_words(
     """The refusal the engine gives the user's own message alone, as if they had asked it
     (DG-02.08), so a vague or out-of-scope question the model made precise, or turned into a
     metric, is still asked back or refused. Only `ambiguous_term` and `out_of_scope` count:
-    `not_in_data` may be a term the user's documents define. When the run found passages in the
-    user's documents, only `out_of_scope` counts, for the same reason (DG-02.10). It only adds a
-    refusal, and the SQL of an answer is never used. A failed or unreadable call is an error,
-    never a skipped check (DG-02.12): otherwise a slow or rate-limited model provider would turn
-    the check off."""
+    `not_in_data` may be a term the user's documents define, and an `open_question` may be asked
+    as figures that bear on it (#1020, A3). When the run found passages in the user's documents,
+    only `out_of_scope` counts, for the same reason (DG-02.10). It only adds a refusal, and the
+    SQL of an answer is never used. A failed or unreadable call is an error, never a skipped
+    check (DG-02.12): otherwise a slow or rate-limited model provider would turn the check
+    off."""
     try:
         first = engine.propose(user_message, context)
     except EngineTimeout:
@@ -216,7 +219,10 @@ def ask(
     store: SemanticStore | None,
     record: Record,
     verified: Sequence[Verified] = (),
+    employee_id: str | None = None,
 ) -> Envelope:
+    """`employee_id` is the caller's own id from the identity assertion, never from the request
+    or the model. It only says which record "my" means: the database decides what they may see."""
     started = time.monotonic()
     catalog = source.catalog()
     terms = store.terms() if store is not None else ()
@@ -269,7 +275,9 @@ def ask(
         record.row_count = answer.result.row_count if answer.result else None
         return answer
 
-    context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
+    # T4's writer is not told who asks, so its SQL for "my balance" would cover everyone's.
+    asker = source.asker_column if employee_id and not isinstance(engine, T4) else None
+    context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date(), asker)
     record.passages_found = request.passages_found
     found = match(request.question, verified)
     bound = None
@@ -335,7 +343,10 @@ def ask(
 
     def settled(decision: Proposal) -> Envelope:
         """The answer to one proposal, after the value checks and the validator."""
+        # The asker's own id is not a value of the question; the literal check below still looks.
         named = decision.values
+        if context.asker_column is not None:
+            named = tuple(value for value in named if value.stored != ME)
         refusal = value_refusal(
             lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
         )
@@ -364,6 +375,9 @@ def ask(
             verdict = validate(
                 neutral, catalog, max_rows=request.max_rows, source_id=source.source_id
             )
+        if verdict.sql is not None and context.asker_column is not None and employee_id:
+            own = valuecheck.with_asker(verdict.sql, ME, employee_id)
+            verdict = validate(own, catalog, max_rows=request.max_rows, source_id=source.source_id)
         if verdict.sql is not None:
             checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
 

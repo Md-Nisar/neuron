@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (15, "b9c83562b6553b125d4c8a2fc2f6300102751395cdc3f153a2314b503108996f")
+_PINNED = (16, "c477839dad18324613bb088afa4b345fd8485ca38bc46c4de2b0919c46246daa")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:

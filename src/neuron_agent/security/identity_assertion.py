@@ -102,4 +102,6 @@ def mint(
         "exp": int((issued + LIFETIME).timestamp()),
         "jti": uuid.uuid4().hex,
     }
+    if principal.employee_id is not None:
+        claims["emp"] = principal.employee_id
     return jwt.encode(claims, key, algorithm="ES256", headers={"kid": kid, "typ": "JWT"})

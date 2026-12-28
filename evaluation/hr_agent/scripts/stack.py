@@ -65,6 +65,7 @@ def main() -> None:
         "APP_AUTH_JWKS_URL": f"{KC}/protocol/openid-connect/certs",
         "APP_AUTH_ALGORITHMS": '["RS256"]',
         "APP_AUTH_ROLE_PERMISSIONS": json.dumps(permissions()),
+        "APP_AUTH_EMPLOYEE_ID_CLAIM": "employee_id",
         "APP_IDENTITY_HASH_KEY": secrets.token_urlsafe(32),
         "APP_CHECKPOINTER": "postgres",
         "APP_CHECKPOINTER_SETUP_ON_STARTUP": "false",

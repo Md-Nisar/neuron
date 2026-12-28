@@ -74,6 +74,10 @@ _ASK_AGAIN = (
     "definition's own terms (its product, region, period or threshold) instead of the name. "
     "If that is refused too, say the question was not answered.\n"
 )
+_ASK_FIGURES = (
+    "Note: this asks for a judgement. Ask data_ask for one or more figures that bear on it, each "
+    "question naming the measure, the group and the period, then answer from those figures only.\n"
+)
 _PICK_TERM = (
     "Note: the options in `clarify` are the data service's own certified term ids, not a "
     "question for the user. If one plainly fits the question, call data_query_metric once more "
@@ -119,6 +123,7 @@ _REASONS = {
     "recorded, or you may not have access to it.",
     ReasonCode.OUT_OF_SCOPE: "This cannot be answered from the data you can see: it may need an "
     "opinion, a change to the data, or access you do not have.",
+    ReasonCode.OPEN_QUESTION: "This asks for a judgement, and the data holds only figures.",
     ReasonCode.AMBIGUOUS_TERM: _UNCLEAR,
     ReasonCode.AMBIGUOUS_METRIC: _UNCLEAR,
     ReasonCode.SOURCE_FORBIDDEN: _NO_ACCESS,
@@ -177,6 +182,11 @@ class _Gateway:
             log.warning("data_gateway_unavailable", path=path, error=type(exc).__name__)
             raise ToolException(_UNAVAILABLE) from None
         shown = parsed.model_dump(mode="json", exclude_none=True)
+        own = getattr(getattr(runtime.context, "principal", None), "employee_id", None)
+        if own and shown.get("explain"):
+            # The gateway put the caller's own id into the SQL. The user's citation keeps it; the
+            # model gets the placeholder, so it cannot write the id into a later question.
+            shown["explain"]["sql"] = shown["explain"]["sql"].replace(f"'{own}'", "'@me'")
         return frame(_FRAMING + _advice(parsed), "data", shown), parsed
 
     async def sent(
@@ -248,6 +258,8 @@ class _Gateway:
             # and gave up; asked in the definition's terms, the same question was answered.
             log.info("data_ask_again_suggested", path=path)
             framed = _ASK_AGAIN + framed
+        if getattr(parsed, "reason_code", None) == ReasonCode.OPEN_QUESTION:
+            framed = _ASK_FIGURES + framed
         return framed, _citable(parsed)
 
 
@@ -290,7 +302,9 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
         max_rows: Annotated[int, Field(ge=1, le=50)] = 20,
     ) -> tuple[str, Citable]:
         """Ask a question about a data source in plain words. The service writes and runs the
-        query under the user's own access, or refuses with a reason. Cite the reply's
+        query under the user's own access, or refuses with a reason. When the user asks about
+        themselves, keep "my" or "I" in the question: the service may know who they are, and
+        you do not. Cite the reply's
         `query_id`: the user is shown its SQL, terms and trust label from the citation."""
         return await gateway.answer(
             "/v1/ask",

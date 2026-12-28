@@ -57,6 +57,7 @@ class ReasonCode(StrEnum):
     NO_DATA_ROLE = "no_data_role"
     NOT_IN_DATA = "not_in_data"
     OUT_OF_SCOPE = "out_of_scope"
+    OPEN_QUESTION = "open_question"  # a judgement: figures that bear on it can be asked for
     AMBIGUOUS_TERM = "ambiguous_term"
     AMBIGUOUS_METRIC = "ambiguous_metric"
     VALIDATION_FAILED = "validation_failed"

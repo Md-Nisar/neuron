@@ -6,6 +6,7 @@ import json
 import re
 import uuid
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -38,6 +39,7 @@ from neuron_agent.data_gateway.contract import (
     Status,
 )
 from neuron_agent.data_gateway.engine import Context, Proposal, Refusal
+from neuron_agent.data_gateway.executor import Rows
 from neuron_agent.errors.base import ConfigurationError
 from neuron_agent.graphs import main_graph
 from neuron_agent.security.auth import Principal
@@ -1012,3 +1014,59 @@ async def test_a_refusal_without_options_suggests_no_retry(gateway_url: str) -> 
     text = await _invoke(gateway_url, "data_query_metric", source_id="acme", metric="no_such")
     assert _payload(text)["reason_code"] == "ambiguous_metric"
     assert "Note:" not in text
+
+
+@pytest.mark.parametrize("employee_id", ["TX", None])
+async def test_my_question_runs_for_the_verified_person(employee_id: str | None) -> None:
+    """#1020, A6: from the token's id, through the signed assertion, to the SQL that runs."""
+    mine = "SELECT COUNT(*) AS n FROM acme.complaints WHERE state_code = '@me'"
+    executor = FakeExecutor(
+        lambda sql: Rows(["n"], [] if "@me" in sql else [(2,)], truncated=False)
+    )
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE.model_copy(update={"asker_column": "acme.complaints.state_code"})},
+        executors={"acme": executor},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=FakeEngine(Proposal(mine, (), ())),
+    )
+    context = _context()
+    context = replace(context, principal=replace(context.principal, employee_id=employee_id))
+    with serve(app) as url:
+        specs = data_specs(_settings(url.removesuffix("/mcp")))
+        (tool,) = [spec.tool for spec in specs if spec.name == "data_ask"]
+        args = {"source_id": "acme", "question": "My count?", "runtime": _runtime(context)}
+        call = {"name": "data_ask", "args": args, "id": "call-1", "type": "tool_call"}
+        message = await tool.ainvoke(call)
+        text = str(message.content)
+        reply = _payload(text)
+    ran = [sql for sql, _ in executor.calls if sql.startswith("SELECT COUNT")]
+    if employee_id is None:
+        assert (reply["status"], ran) == ("no_answer", [])
+    else:
+        assert reply["status"] == "ok"
+        assert all("'TX'" in sql for sql in ran)
+        # The user's citation has the statement that ran; the agent's model never gets the id.
+        (cited,) = message.artifact.values()
+        assert "'TX'" in cited["sql"]
+        assert "TX" not in text
+        assert "'@me'" in reply["explain"]["sql"]
+
+
+async def test_an_open_question_tells_the_model_to_ask_for_figures() -> None:
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(_by_region)},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=FakeEngine(Refusal(ReasonCode.OPEN_QUESTION)),
+    )
+    with serve(app) as url:
+        specs = data_specs(_settings(url.removesuffix("/mcp")))
+        (tool,) = [spec.tool for spec in specs if spec.name == "data_ask"]
+        args = {"source_id": "acme", "question": "Is it bad?", "runtime": _runtime(_context())}
+        text = str(await tool.ainvoke(args))
+    assert text.startswith("Note: this asks for a judgement.")
+    assert _payload(text)["reason_code"] == "open_question"

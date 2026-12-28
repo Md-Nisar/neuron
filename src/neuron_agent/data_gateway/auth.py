@@ -11,9 +11,10 @@ from Neuron's JWKS, issuer, audience and every claim required, at most 60 second
 from __future__ import annotations
 
 import hmac
+import re
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 import jwt
@@ -27,6 +28,7 @@ _MAX_CLAIM_CHARS = 256
 _JWKS_REFRESH_COOLDOWN = 30  # an unknown `kid` refetches the JWKS at most this often
 _CLAIMS = ["iss", "aud", "sub", "idp", "scp", "run", "iat", "exp", "jti"]
 _FORWARDED_PREFIXES = ("data:", "tools:data_")
+_EMPLOYEE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")
 
 
 class Unauthenticated(Exception):
@@ -39,6 +41,7 @@ class Caller:
     identity_provider: str
     scopes: frozenset[str]
     run_id: str
+    employee_id: str | None = field(default=None, repr=False)  # which record is their own
 
 
 class SigningKeys(Protocol):
@@ -108,12 +111,17 @@ class Verifier:
     def _caller(self, claims: dict[str, Any]) -> Caller:
         now = time.time()
         iat, exp, scp = claims["iat"], claims["exp"], claims["scp"]
+        employee_id = claims.get("emp")
         strings = (claims["sub"], claims["idp"], claims["run"], claims["jti"])
         if (
             claims["aud"] != AUDIENCE  # one audience, as Neuron mints it
             or not all(isinstance(v, str) and 0 < len(v) <= _MAX_CLAIM_CHARS for v in strings)
             or not isinstance(scp, list)
             or not all(isinstance(s, str) and len(s) <= _MAX_CLAIM_CHARS for s in scp)
+            or not (
+                employee_id is None
+                or (isinstance(employee_id, str) and _EMPLOYEE_ID.fullmatch(employee_id))
+            )
             or type(iat) is not int  # bool is an int subclass
             or type(exp) is not int
             or not 0 < exp - iat <= _MAX_LIFETIME
@@ -126,6 +134,7 @@ class Verifier:
             identity_provider=claims["idp"],
             scopes=frozenset(s for s in scp if s.startswith(_FORWARDED_PREFIXES)),
             run_id=claims["run"],
+            employee_id=employee_id,
         )
 
 

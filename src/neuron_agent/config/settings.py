@@ -421,6 +421,10 @@ class Settings(BaseSettings):
     auth_require_typ: bool = False
     auth_scope_claim: str = "scope"
     auth_roles_claim: str | None = "roles"
+    # The token claim with the caller's own record id, such as an employee ID, for the Data
+    # Gateway ("my leave balance"). Unset: the gateway does not know which record is theirs.
+    # Map it from a directory field that people cannot edit themselves.
+    auth_employee_id_claim: str | None = None
     auth_role_permissions: dict[str, list[str]] = Field(default_factory=dict)
     identity_hash_key: SecretStr | None = None
     # The Data Gateway identity assertion (ADR 0016 decision 2): an EC P-256 private key in PEM,

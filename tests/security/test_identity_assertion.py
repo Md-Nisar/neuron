@@ -46,7 +46,7 @@ KEY_B = ec.generate_private_key(ec.SECP256R1())
 
 
 def _context(
-    permissions: set[str] | None = None, *, principal: bool = True
+    permissions: set[str] | None = None, *, principal: bool = True, employee_id: str | None = None
 ) -> AuthorizationContext:
     who = Principal(
         issuer="https://idp.example.test/realms/acme",
@@ -54,6 +54,7 @@ def _context(
         scopes=frozenset(),
         token_id=None,
         expires_at=NOW + timedelta(hours=1),
+        employee_id=employee_id,
     )
     return AuthorizationContext(
         permissions=frozenset(permissions or set()), principal=who if principal else None
@@ -111,6 +112,11 @@ def test_claims_are_exactly_the_contract_and_live_sixty_seconds() -> None:
     assert claims["iat"] == int(NOW.timestamp())
     assert claims["exp"] - claims["iat"] == 60
     assert jwt.get_unverified_header(token)["alg"] == "ES256"
+
+
+def test_the_verified_employee_id_is_one_more_claim() -> None:
+    claims = _verify(_mint(_context(employee_id="EMP4")), identity_assertion.jwks(_pem(KEY_A)))
+    assert claims["emp"] == "EMP4"
 
 
 def test_each_assertion_has_its_own_jti() -> None:

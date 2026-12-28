@@ -23,7 +23,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from neuron_agent.data_gateway.validator import Catalog, Column, PiiPolicy, Tag
+from neuron_agent.data_gateway.validator import Catalog, Column, PiiPolicy, Tag, readable
 
 _NAME = r"^[a-z][a-z0-9_]{0,62}$"
 _TABLE = r"^[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$"
@@ -83,6 +83,9 @@ class SourceConfig(BaseModel):
     # read any mapping table, so the gateway cannot tell; an answer from a table not named here
     # is marked as covering only the caller's rows.
     full_view: dict[str, list[str]] = Field(default_factory=dict)
+    # `schema.table.column` holding the id that Neuron's token claim gives for each person, so
+    # "my" can be answered. Unset: the engine is not told who is asking.
+    asker_column: str | None = None
     pii: PiiPolicy = PiiPolicy.DENY
     egress: Egress = Egress.SCHEMA_ONLY
     statement_timeout_ms: int = Field(default=10_000, ge=100, le=60_000)
@@ -114,6 +117,12 @@ class SourceConfig(BaseModel):
             not set(tables) <= set(self.tables) for tables in self.full_view.values()
         ):
             raise ValueError("full_view must name data roles and tables of the source")
+        table, _, name = (self.asker_column or "").rpartition(".")
+        column = self.catalog().tables.get(table, {}).get(name)
+        if self.asker_column is not None and (
+            column is None or column.tag is Tag.PII or not readable(column)
+        ):
+            raise ValueError("asker_column must name a column of the source that may be read")
         scope = self.value_scope
         if scope is not None and not set(scope.columns) <= set(
             self.tables.get(scope.visible_in, {})

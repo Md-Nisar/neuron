@@ -32,6 +32,7 @@ The agent shows the SQL, the tables read and the trust label with every answer.
 | Status | Reason | What it means |
 | --- | --- | --- |
 | `no_answer` | `not_in_data` | A value the question depends on is not in the rows you can see, or the data does not hold what was asked |
+| `no_answer` | `open_question` | The question asks for a judgement. The assistant asks for figures that bear on it instead |
 | `no_answer` | `out_of_scope` | The value exists, but only outside your data scope (for example, another region) |
 | `no_answer` | `validation_failed` | The model's SQL broke a rule: a write, a system table, a personal-data column. Nothing ran |
 | `needs_clarification` | `ambiguous_term` | The question has more than one reasonable reading; the options are certified terms. Ask again more precisely |
@@ -251,6 +252,16 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
    Then list, in `full_view`, the tables each data role reads in full: `"full_view": {"hr_chro": ["hr.payslips"]}`. The gateway cannot tell from a policy that reads a mapping table, so it takes your word. An answer from any other table says that it covers only the records the person can see. Leave a table out when unsure: a role listed by mistake gets partial totals with no warning.
 8. Grant each data role `SELECT` on the columns it may read, not on whole tables: leave out `free_text` columns, and `pii` columns unless the source's policy is `mask`. The gateway refuses them too, so this is a second guard.
 
+### Questions about the person asking
+
+To answer "my leave balance" or "my team", the gateway must know which record is the person's own:
+
+1. In the identity provider, store each person's employee ID in a field that only an administrator can change, and map it to a claim of the access token. Someone who could edit their own ID would become another person for "my" questions, within the rows they may already see.
+2. Set `APP_AUTH_EMPLOYEE_ID_CLAIM` on the API to the name of that claim.
+3. Set `asker_column` in the sources file to the column that holds the IDs, for example `"asker_column": "hr.employees.employee_id"`. It must be a column the gateway may read, not one tagged `pii` or `free_text`.
+
+The ID grants no access: row-level security still decides which rows are read. Certified metrics and engine `t4` do not use it.
+
 ### Key rotation
 
 **Identity assertion key:**
@@ -312,7 +323,9 @@ call. Git is the only approval path (ADR 0016 amendment, D39):
    found exactly once in the question (case included) and once in the SQL. Any other value in a
    condition (a `<>`, a `LIKE` pattern, a number, a value inside a subquery or an `OR`) could be
    data from the asker's scope, so the command refuses it unless you pass
-   `--allow-fixed-literals` after confirming each one is a certified constant. Dates and
+   `--allow-fixed-literals` after confirming each one is a certified constant. Never confirm a
+   person's ID, which the SQL of a "my ..." answer has: everyone who asks would get that person's
+   figures. Dates and
    `INTERVAL`s may stay fixed. It also refuses a question that is mostly values (its pattern
    would match other questions) and an id the verified file already has, and it copies only
    terms the semantic model certifies. Generalise the pattern, check the terms, then set `owner`

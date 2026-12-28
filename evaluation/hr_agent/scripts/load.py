@@ -240,6 +240,7 @@ def main() -> None:
         },
         "logins": {f"hr_{n}": f"hr_login_{n}" for n in ROLES},
         "full_view": full_view,
+        "asker_column": "hr.employees.employee_id",
         "pii": "deny",
         "egress": "schema_only",
         "tables": {

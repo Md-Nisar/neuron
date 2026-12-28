@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import hmac
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -90,6 +91,9 @@ class Principal:
     # The verified token itself, kept for the request only when MCP servers use the caller's own
     # access (ADR 0022). Only `security/token_exchange.py` reads it.
     credential: SecretStr | None = field(default=None, repr=False, compare=False)
+    # The verified value of APP_AUTH_EMPLOYEE_ID_CLAIM, only for the Data Gateway's identity
+    # assertion (ADR 0016). It grants nothing, and is never logged or shown to a model.
+    employee_id: str | None = field(default=None, repr=False)
     # The company this request works in, set only by `require_permission` after checking the
     # membership; None is the personal workspace (ADR 0023).
     workspace: WorkspaceMembership | None = None
@@ -98,6 +102,14 @@ class Principal:
     def person(self) -> str:
         """Who this is, the same in every workspace. Kept in memory only: it needs no key."""
         return hashlib.sha256(f"{self.issuer}\x1f{self.subject}".encode()).hexdigest()
+
+
+_EMPLOYEE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")
+
+
+def is_employee_id(value: object) -> bool:
+    """Whether a claim is one plain id; anything else is as if there were none."""
+    return isinstance(value, str) and _EMPLOYEE_ID.fullmatch(value) is not None
 
 
 def principal_owner_key(principal: Principal, identity_hash_key: str) -> str:
@@ -496,11 +508,14 @@ class TokenVerifier:
         token_id = claims.get("jti")
         if token_id is not None and not isinstance(token_id, str):
             token_id = None
+        id_claim = self._settings.auth_employee_id_claim
+        employee_id = claims.get(id_claim) if id_claim else None
         return Principal(
             issuer=issuer,
             subject=subject,
             scopes=scopes,
             token_id=token_id,
+            employee_id=employee_id if is_employee_id(employee_id) else None,
             expires_at=datetime.fromtimestamp(expires_at, tz=UTC),
             # Only roles bases may be shared with count, so a grant on any other role (one
             # written before the role left the list) gives nobody access.

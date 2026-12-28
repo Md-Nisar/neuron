@@ -683,7 +683,7 @@ confirmed the details on 2026-12-24.
 
 ### Amendment: partial rows are labelled (2026-12-27, #1020)
 
-**Status.** Proposed: built, and awaiting the owner's approval.
+**Status.** Accepted (2026-12-28, owner approval).
 
 - *Why.* Row-level security filters silently. In the HR evaluation a department head was given
   their own salary as the department's salary cost, and a partner was told that a department
@@ -707,7 +707,7 @@ confirmed the details on 2026-12-24.
 
 ### Amendment: follow-ups, and one repair of rejected SQL (2026-12-27, #1020)
 
-**Status.** Proposed: built, and awaiting the owner's approval.
+**Status.** Accepted (2026-12-28, owner approval).
 
 - *Follow-ups.* The check on the user's own words (DG-02.08) read "And in November?" alone and
   refused it as vague. `ask` and `query_metric` take an optional `earlier_messages`: the user's
@@ -716,7 +716,8 @@ confirmed the details on 2026-12-24.
   tool's text, and the model cannot set them. A gateway older than the agent refuses the field.
   Since the agent must also be upgraded for `row_limited`, upgrade both together.
 - *Unchanged by this:* a question that is vague or out of scope with that context is still asked
-  back or refused, and so is an open question such as "Are we losing good people?".
+  back or refused. So was an open question such as "Are we losing good people?", until the
+  amendment "open questions" below.
 - *Allowed functions.* The engine's prompt now lists the functions the validator accepts. Not
   knowing them, it wrote `AGE(...)` and the question ended in `validation_failed`.
 - *One repair.* When the validator rejects a proposal of the `baseline` engine as unparsable, or
@@ -751,7 +752,7 @@ confirmed the details on 2026-12-24.
 
 ### Amendment: made-up figures are left out, worked-out ones are not flagged (2026-12-27, #1020)
 
-**Status.** Proposed: built, and awaiting the owner's approval. It changes DG-02.04, by which a
+**Status.** Accepted (2026-12-28, owner approval). It changes DG-02.04, by which a
 number that no cited value holds is reported, never hidden.
 
 - *Why.* In the HR rerun the data service failed for part of a question, and the agent filled the
@@ -777,3 +778,59 @@ number that no cited value holds is reported, never hidden.
   block, and "4/5", which could be a date, are not read. When no data question failed, a made-up
   number is flagged, not withheld.
 - *Log.* `answer_figures_withheld` has the count of such numbers, never the numbers.
+
+### Amendment: who is asking (2026-12-28, #1020, A6)
+
+**Status.** Accepted (2026-12-28, owner approval): a login is matched by a stored employee ID, not
+by work email.
+
+- *Why.* A manager who asked for "my" leave balance got five balances. The database limits rows
+  to a role, and no part of the gateway knew which of them was the person's own.
+- *Where the ID comes from.* `APP_AUTH_EMPLOYEE_ID_CLAIM` names a claim of the verified token. Its
+  value, one plain ID of up to 64 characters, is kept in the `Principal` and sent in the signed
+  identity assertion as `emp`. A claim of any other shape counts as none. It never comes from the
+  request, the model or a tool argument, and is never logged. An email was not chosen: people
+  change it, and it would send more personal data.
+- *How it is used.* A source may name the column that holds these IDs (`asker_column`). With both
+  set, the engine is told that the person asking is the one whose column equals `'@me'`, and
+  writes that literal. `ask` puts the ID in as one text value of the parsed statement, and the
+  result is validated and value-checked like any other. The gateway never
+  sends the ID to the SQL-writing model. The SQL shown to the user has it, since that is the
+  statement that ran; the agent's model gets that SQL with `'@me'` in its place. A row that lists
+  the person's own ID is data, and is shown like any other row.
+- *Only for the person's own records and direct reports.* "My business unit" stays the rows the
+  person may see. Seen live, an HR partner's unit became the department they work in.
+- *It grants nothing.* The role and row-level security still decide which rows are read. A wrong
+  ID gives a wrong "my" within the rows the person may already see, so map the claim from a
+  directory field that only an administrator can change.
+- *Not for certified metrics or engine `t4`.* `query_metric` cannot limit a metric to one person,
+  and T4's writer is not told who asks. For both, the engine is not told who is asking.
+- *Accepted limit: "my" is not enforced in code.* When the engine leaves `'@me'` out, or the agent
+  or a verified query answers a "my" question with a metric over every row the person may see, a
+  team's figure can be given as the person's own. No one sees a row they could not see before,
+  and the SQL and the "only the records you can see" note are shown. This was so before too.
+- *Do not certify such an answer.* Its SQL has one person's ID in it. Drafting a verified query
+  refuses a fixed value unless an operator confirms it; an ID must never be confirmed.
+- *Unchanged without the two settings.* Upgrade the gateway with or before the agent: an older one
+  ignores `emp`.
+
+### Amendment: open questions (2026-12-28, #1020, A3)
+
+**Status.** Accepted (2026-12-28, owner approval). It changes DG-02.08, which refused them.
+
+- *Why.* "Are we losing good people?" was refused as a matter of opinion, though the data has
+  figures that bear on it.
+- *What changes.* The engine tells an open question (`open_question`, a new reason code) apart
+  from one that is out of scope. In the check on the user's own words it no longer refuses, so
+  figures the agent asks for can be answered. Each of those questions is still decided on its
+  own. A question for data outside the person's access, or to change data, is refused as before,
+  and a vague one is asked back.
+- *An open question sent as it is* is still not answered with SQL. The reply tells the agent to ask
+  for figures that bear on it.
+- *The answer rests on figures found.* The system prompt (version 16) tells the agent to answer
+  only from those figures, to say what they do not show, to give no cause that no source states
+  and to leave a decision about a person to the user. That part is an instruction, not a control.
+  In code, the answer's numbers are still checked (DG-02.04), and withheld as described above.
+- *Accepted risk.* The agent chooses which figures bear on the question, so a judgement can rest on
+  the wrong ones. The figures, their SQL and the trust label are shown with the answer.
+- *Upgrade the API and the gateway together:* an older agent does not know the new reason code.

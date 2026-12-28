@@ -112,7 +112,39 @@ def users() -> dict[str, str]:
             f"{base}/users/{uid}/role-mappings/realm", headers=admin, json=[body]
         ).raise_for_status()
         subjects[n] = uid
+    employee_ids(admin, base, subjects)
     return subjects
+
+
+def employee_ids(admin: dict[str, str], base: str, subjects: dict[str, str]) -> None:
+    """Puts each user's employee ID in their token. Only an administrator may set it: whoever
+    could change their own would be someone else to "my leave balance"."""
+    profile = http.get(f"{base}/users/profile", headers=admin).json()
+    if not any(a["name"] == "employee_id" for a in profile["attributes"]):
+        only = {"view": ["admin"], "edit": ["admin"]}
+        profile["attributes"].append({"name": "employee_id", "permissions": only})
+        http.put(f"{base}/users/profile", headers=admin, json=profile).raise_for_status()
+    for n, uid in subjects.items():
+        user = http.get(f"{base}/users/{uid}", headers=admin).json()
+        user["attributes"] = {**user.get("attributes", {}), "employee_id": [ROLES[n][1]]}
+        http.put(f"{base}/users/{uid}", headers=admin, json=user).raise_for_status()
+    mapper = {
+        "name": "employee-id-claim",
+        "protocol": "openid-connect",
+        "protocolMapper": "oidc-usermodel-attribute-mapper",
+        "config": {
+            "user.attribute": "employee_id",
+            "claim.name": "employee_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+        },
+    }
+    for client in ("neuron-web", "neuron-dev-test"):
+        found = http.get(f"{base}/clients", headers=admin, params={"clientId": client}).json()
+        r = http.post(
+            f"{base}/clients/{found[0]['id']}/protocol-mappers/models", headers=admin, json=mapper
+        )
+        assert r.status_code in (201, 409), r.text
 
 
 def company(subjects: dict[str, str]) -> str:
