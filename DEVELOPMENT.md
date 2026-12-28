@@ -18,13 +18,13 @@ Copy-Item .env.example .env
 
 Use Python 3.13. The local machine may have newer Python versions, but CI and deployment metadata target 3.13 for framework compatibility.
 
-`docker-compose.yml`, the reference stack and CI's Postgres job use `pgvector/pgvector:pg16`
+`docker-compose.yml`, the reference stack and CI's Postgres job use `pgvector/pgvector:0.8.7-pg16`
 (PostgreSQL 16 with pgvector, pinned by digest; ADR 0014). Neuron runs on plain `postgres:16`
 while `APP_KNOWLEDGE_ENABLED` is off. With it on, a superuser creates the `vector` extension and
 `knowledge` schema before `setup` runs: in `docker-compose.yml` and the reference stack,
 `deploy/reference/init-knowledge.sql` does it on a new volume; in staging and production a
 superuser creates them first (`OPERATIONS.md`, "Database roles"). Run the Postgres tests against
-the same image: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=... pgvector/pgvector:pg16`.
+the same image: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=... pgvector/pgvector:0.8.7-pg16`.
 
 To run the whole stack in Docker with one command (`docker compose up --build`), see
 [docs/operations/local-docker-web.md](docs/operations/local-docker-web.md).

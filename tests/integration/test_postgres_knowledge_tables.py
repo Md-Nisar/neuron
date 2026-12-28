@@ -1,6 +1,6 @@
 """Knowledge tables, grants and row-level security on Postgres (RAG-01.02, ADR 0014).
 
-Needs pgvector (the pinned `pgvector/pgvector:pg16` image, as in CI). Rows are written by the
+Needs pgvector (the pinned `pgvector/pgvector:0.8.7-pg16` image, as in CI). Rows are written by the
 migrator, which owns the tables and so is not bound by RLS; reads and writes then run as the app
 and worker roles, which are.
 """

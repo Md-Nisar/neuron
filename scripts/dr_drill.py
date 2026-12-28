@@ -44,7 +44,7 @@ from scripts.smoke_test import KNOWLEDGE_DOCUMENT, KNOWLEDGE_QUESTION, _request
 COMPOSE = ["docker", "compose", "-f", "docker-compose.reference.yml"]
 # The reference stack's image: the knowledge tables need pgvector.
 POSTGRES_IMAGE = (
-    "pgvector/pgvector:pg16@sha256:0dd3149a06e4579a0d70d8fef9945636cd514005e7237deb27f9b67886f8dc4f"
+    "pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f"
 )
 API = "http://127.0.0.1:8101"
 RESTORE = "neuron-dr-restore"
