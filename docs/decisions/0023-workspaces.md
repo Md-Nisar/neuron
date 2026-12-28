@@ -7,6 +7,8 @@ Accepted (2026-12-24, #926). The owner approved the direction and decisions D1 t
 implementer. **The owner has not yet reviewed this text.** Released in v1.5.0
 (WS-E01 to WS-E04), off by default; WS-E05 and WS-E06 wait for a customer. Amends ADR 0006 and ADR 0014 (see "Amendments").
 
+> **Amended by [ADR 0024](0024-standing-instructions.md)** (accepted 2026-12-28). A company will have an instructions text that shapes its members' answers and is part of its export and deletion. Not built yet.
+
 ## Context
 
 Neuron isolates one user from another. The owner wants it to serve single users (B2C) and companies

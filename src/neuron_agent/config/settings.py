@@ -162,6 +162,8 @@ class Settings(BaseSettings):
     memory_max_items: int = Field(default=50, ge=1, le=1000)
     memory_max_chars: int = Field(default=500, ge=20, le=2000)
     memory_ttl_days: int | None = Field(default=None, ge=1, le=3650)
+    # Standing instructions a user writes for the assistant (ADR 0024): off unless enabled.
+    instructions_enabled: bool = False
     # Audit events also go to a hash-chained Postgres table (ADR 0021); needs the Postgres
     # checkpointer.
     audit_log_enabled: bool = False
@@ -1168,6 +1170,10 @@ class Settings(BaseSettings):
             # which a run can only do where its state is saved (ADR 0009).
             raise ValueError(
                 "APP_MEMORY_ENABLED needs APP_CHECKPOINTER=postgres in staging/production"
+            )
+        if self.instructions_enabled and self.checkpointer != "postgres":
+            raise ValueError(  # what a user saves must outlive a restart (ADR 0024)
+                "APP_INSTRUCTIONS_ENABLED needs APP_CHECKPOINTER=postgres in staging/production"
             )
         if not self.allowed_hosts:
             raise ValueError(

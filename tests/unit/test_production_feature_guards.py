@@ -59,6 +59,14 @@ def test_memory_in_development_and_test_needs_nothing_special() -> None:
     assert jwt_settings(env="development", memory_enabled=True, checkpointer="none").memory_enabled
 
 
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_instructions_need_the_postgres_checkpointer_and_are_off_by_default(env: str) -> None:
+    with pytest.raises(ValidationError, match="APP_INSTRUCTIONS_ENABLED needs APP_CHECKPOINTER"):
+        jwt_settings(env=env, instructions_enabled=True, checkpointer="none")
+    assert jwt_settings(env=env).instructions_enabled is False
+    assert jwt_settings(env="test", instructions_enabled=True).instructions_enabled is True
+
+
 async def test_the_store_check_names_a_missing_table_and_a_role_without_access() -> None:
     await verify_store(_Conn({"present": True, "usable": True}))  # type: ignore[arg-type]
     with pytest.raises(StartupCheckError) as missing:

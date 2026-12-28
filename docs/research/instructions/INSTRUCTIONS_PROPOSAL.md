@@ -1,7 +1,7 @@
 # Standing instructions for users and workspaces: research and proposal
 
 Status: the owner answered section 9 on 2026-12-28. The design is now in
-[ADR 0024](../../decisions/0024-standing-instructions.md) (proposed), which wins where the two differ.
+[ADR 0024](../../decisions/0024-standing-instructions.md) (accepted), which wins where the two differ.
 
 Question: should Neuron let a person, and a company, write instructions that apply to every chat?
 

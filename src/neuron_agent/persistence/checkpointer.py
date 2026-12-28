@@ -31,6 +31,11 @@ from neuron_agent.persistence import migrations
 from neuron_agent.persistence.audit_log import AuditLogWriter
 from neuron_agent.persistence.dsn_redaction import install_dsn_redaction
 from neuron_agent.persistence.feedback import FeedbackStore, InMemoryFeedback, PostgresFeedback
+from neuron_agent.persistence.instructions import (
+    InMemoryUserInstructions,
+    PostgresUserInstructions,
+    UserInstructions,
+)
 from neuron_agent.persistence.migrations import KnowledgeProfile, identity_check_value
 from neuron_agent.persistence.roles import verify_runtime_role
 from neuron_agent.persistence.startup_checks import (
@@ -173,6 +178,7 @@ class Persistence:
     _opened: bool = field(default=False, init=False, repr=False)
     _thread_titles: ThreadTitles | None = field(default=None, init=False, repr=False)
     _feedback: FeedbackStore | None = field(default=None, init=False, repr=False)
+    _instructions: UserInstructions | None = field(default=None, init=False, repr=False)
 
     @property
     def feedback(self) -> FeedbackStore:
@@ -195,6 +201,17 @@ class Persistence:
                 else InMemoryThreadTitles()
             )
         return self._thread_titles
+
+    @property
+    def instructions(self) -> UserInstructions:
+        """Standing instructions: Postgres beside a Postgres checkpointer, else process memory."""
+        if self._instructions is None:
+            self._instructions = (
+                PostgresUserInstructions(self.pool)
+                if self.backend == "postgres" and self.pool is not None
+                else InMemoryUserInstructions()
+            )
+        return self._instructions
 
     @property
     def is_open(self) -> bool:

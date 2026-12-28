@@ -93,11 +93,13 @@ from neuron_agent.schemas.agent import (
     ApprovalRequiredResponse,
     FeedbackRequest,
     FeedbackResponse,
+    InstructionsResponse,
     MemoriesResponse,
     MemoryErasureResponse,
     RenameThreadRequest,
     ThreadHistoryResponse,
     ThreadTitleResponse,
+    UpdateInstructionsRequest,
     UserDataErasureResponse,
     UserDataExportResponse,
     UserThreadsResponse,
@@ -1268,6 +1270,31 @@ async def erase_my_memories(
         return await service.erase_memories(user_id, principal=principal)
     except AppError as exc:
         raise _http_error("memory_erase_failed", exc) from exc
+
+
+@app.get("/v1/me/instructions", response_model=InstructionsResponse)
+async def read_my_instructions(
+    principal: Annotated[Principal | None, Depends(require_permission("memories:read"))] = None,
+    user_id: str | None = _UserIdHeader,
+) -> InstructionsResponse:
+    """The caller's standing instructions (ADR 0024)."""
+    try:
+        return await service.read_instructions(user_id, principal=principal)
+    except AppError as exc:
+        raise _http_error("instructions_read_failed", exc) from exc
+
+
+@app.put("/v1/me/instructions", response_model=InstructionsResponse)
+async def update_my_instructions(
+    body: UpdateInstructionsRequest,
+    principal: Annotated[Principal | None, Depends(require_permission("memories:write"))] = None,
+    user_id: str | None = _UserIdHeader,
+) -> InstructionsResponse:
+    """Replace the caller's standing instructions; an empty text deletes them."""
+    try:
+        return await service.update_instructions(body, user_id, principal=principal)
+    except AppError as exc:
+        raise _http_error("instructions_update_failed", exc) from exc
 
 
 def _knowledge_owner(principal: Principal | None, user_id: str | None) -> str:

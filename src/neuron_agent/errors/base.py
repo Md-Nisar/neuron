@@ -93,6 +93,12 @@ class MemoryFullError(AppError):
     context = ErrorContext(code="memory_full", http_status=409)
 
 
+class InstructionsDisabledError(AppError):
+    """Standing instructions are not enabled on this deployment."""
+
+    context = ErrorContext(code="instructions_disabled", http_status=404)
+
+
 class KnowledgeDisabledError(AppError):
     """The Knowledge Engine is not enabled on this deployment."""
 

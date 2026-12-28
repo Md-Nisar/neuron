@@ -49,8 +49,8 @@ def _not_found(path: str) -> dict[str, str]:
 
 @pytest.fixture
 def jwt_api(jwt_api_factory: Callable[..., JwtApi], echo_agent: HistoryEchoAgent) -> JwtApi:
-    """Memory is on here, so the `/v1/me/memories` routes in the matrix are really served."""
-    return jwt_api_factory(memory_enabled=True)
+    """Memory and instructions are on here, so their routes in the matrix are really served."""
+    return jwt_api_factory(memory_enabled=True, instructions_enabled=True)
 
 
 def _parse_sse(body: str) -> list[tuple[str, dict[str, Any]]]:
@@ -88,6 +88,8 @@ def _route_requests(
         ("GET", "/v1/me/memories", None),
         ("DELETE", f"/v1/me/memories/{memory_id}", None),
         ("DELETE", "/v1/me/memories", None),
+        ("GET", "/v1/me/instructions", None),
+        ("PUT", "/v1/me/instructions", {"text": "taken over", "enabled": True}),
         ("DELETE", "/v1/me/threads", None),
     ]
 
@@ -148,7 +150,7 @@ def test_other_user_cannot_reach_owned_thread_on_any_route(
     for (method, path, body), (_, unknown_path, unknown_body) in zip(
         _route_requests(thread_id), _route_requests(unknown), strict=True
     ):
-        takes_identity = "/approvals/" not in path and method != "PATCH"
+        takes_identity = "/approvals/" not in path and method not in {"PATCH", "PUT"}
         if body is not None and takes_identity and not path.endswith("/feedback"):
             body = {**body, "user_id": "alice"}
             unknown_body = {**unknown_body, "user_id": "alice"} if unknown_body else None
@@ -194,9 +196,9 @@ async def test_an_admin_cannot_reach_a_members_private_chats(
     for method, path, body in _route_requests(thread_id, memory_id=note.id):
         response = jwt_api.client.request(method, path, json=body, headers=boss)
         assert _MARKER not in response.text, (method, path)
-        assert response.status_code == (404 if thread_id in path or body else 200) or (
-            "/memories/" in path and response.status_code == 404
-        ), (method, path)
+        assert response.status_code == (
+            404 if thread_id in path or (body and "/me/" not in path) else 200
+        ) or ("/memories/" in path and response.status_code == 404), (method, path)
         assert response.status_code == 404 or thread_id not in response.text, (method, path)
     history = jwt_api.client.get(f"/v1/threads/{thread_id}/messages", headers=alice)
     assert _MARKER in history.text  # nor did their erase-all touch it

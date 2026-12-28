@@ -10,6 +10,8 @@ exercised or tested until after v1.0.0 (owner decision, 2026-10-27); every check
 release runs locally, on the NVIDIA development model, with fakes where a provider has no
 key.
 
+> **Amended by [ADR 0024](0024-standing-instructions.md)** (accepted 2026-12-28). Memory (decision 7) is no longer the only text kept about a user across chats: they can also save standing instructions.
+
 ## Context
 
 The roadmap theme for v0.7.0 is "Tools + models + HITL + memory". ADR 0001, 0002 and 0003

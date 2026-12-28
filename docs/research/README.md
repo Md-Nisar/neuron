@@ -7,7 +7,7 @@ Background studies and decision proposals. Nothing here is built or decided unti
 | `rag/` | The three consolidated RAG reports. Inputs to ADR 0014 and `docs/product/NEURON_RAG_PRODUCT_BACKLOG.md`. |
 | `data-analytics/` | Everything on structured data and NL-to-SQL. Start at its `README.md`: reading order, what each document proposes, what is built, and where the documents differ. |
 | `agent-ui/` | A2UI assessment and handoff. |
-| `instructions/` | Standing instructions for users and company workspaces: what other products do, a small test on Neuron, and a proposal. Input to ADR 0024 (proposed). |
+| `instructions/` | Standing instructions for users and company workspaces: what other products do, a small test on Neuron, and a proposal. Input to ADR 0024 (accepted). |
 | `multi-tenancy/` | How open-source and large products serve B2C and B2B. Input to `docs/product/NEURON_WORKSPACES_BACKLOG.md`. |
 | `enterprise-strategy/vision-and-roadmap/` | Vision, 18-month and must-have roadmaps, success metrics, Opus handoff. |
 | `enterprise-strategy/use-cases/` | Problem analysis, first three use cases, first use case and build-vs-buy, evidence-backed use cases. |

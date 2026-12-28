@@ -408,6 +408,26 @@ class MemoryErasureResponse(BaseModel):
     erased_count: int
 
 
+class InstructionsResponse(BaseModel):
+    """The caller's standing instructions; `text` is empty when they have none."""
+
+    text: str = ""
+    enabled: bool = True
+    updated_at: datetime | None = None
+
+
+class UpdateInstructionsRequest(BaseModel):
+    """`PUT /v1/me/instructions` body. An empty text deletes the instructions."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # An outer bound; the service enforces the real limit on the cleaned text. A bounded field
+    # also refuses text that is not valid Unicode, which could not be stored.
+    text: str = Field(max_length=10_000)
+    # Required, so that saving a text never switches it back on unnoticed.
+    enabled: bool
+
+
 class UserDataExportResponse(BaseModel):
     """Paginated conversation export, with independent thread/message offsets."""
 
@@ -420,6 +440,8 @@ class UserDataExportResponse(BaseModel):
     has_more_messages: bool
     # The caller's memories, whole, on the first page only (offset 0); empty when memory is off.
     memories: list[MemoryItem] = Field(default_factory=list)
+    # The caller's standing instructions, on the first page only; null when they have none.
+    instructions: InstructionsResponse | None = None
     # The caller's live knowledge bases with their documents' metadata, on the first page only;
     # empty when knowledge is off (RAG-07.01).
     knowledge_bases: list[ExportedKnowledgeBase] = Field(default_factory=list)

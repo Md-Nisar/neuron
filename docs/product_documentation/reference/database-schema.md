@@ -36,7 +36,7 @@ Maintains the forward-only migration log applied by `persistence.cli setup`.
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
-| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–51). |
+| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–52). |
 | `name` | `text` | NOT NULL | Human-readable migration identifier. |
 | `applied_at` | `timestamptz` | NOT NULL DEFAULT `now()` | Timestamp when migration was executed. |
 
@@ -115,6 +115,18 @@ Answer ratings submitted by users via `POST /v1/threads/{id}/runs/{run_id}/feedb
 | `created_at` | `timestamptz` | NOT NULL DEFAULT `now()` | Submission timestamp. |
 
 - **Primary Key:** `(owner_key, run_id)`
+
+---
+
+### 2.6.1 `neuron_user_instructions`
+A user's standing instructions (ADR 0024, migration 52), one row per owner key; no row means none.
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `owner_key` | `text` | PRIMARY KEY | HMAC-SHA256 owner key (in a company, the member key). |
+| `text` | `text` | NOT NULL, 1–1500 characters | What the user wrote. |
+| `enabled` | `boolean` | NOT NULL | False while the user has switched it off. |
+| `updated_at` | `timestamptz` | NOT NULL DEFAULT `now()` | Last save. |
 
 ---
 

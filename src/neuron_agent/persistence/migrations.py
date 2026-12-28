@@ -93,6 +93,8 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "neuron_rate_buckets": _DML,
     # Conversation titles (ADR 0011); present from migration 13 on any database.
     "neuron_thread_meta": _DML,
+    # Standing instructions (ADR 0024); present from migration 52 on any database.
+    "neuron_user_instructions": _DML,
     # Answer ratings (ADR 0011); present from migration 15.
     "neuron_feedback": _DML,
     # Settled reservation ids are only inserted (idempotent settle) and swept by retention.
@@ -146,8 +148,9 @@ SEARCH_TEXT_QUERY = (
 # grants above so a new guard table is picked up by readiness without another list.
 THREAD_META_TABLE = "neuron_thread_meta"
 FEEDBACK_TABLE = "neuron_feedback"
+USER_INSTRUCTIONS_TABLE = "neuron_user_instructions"
 # Tables of per-user content the API reads and writes; readiness needs them on Postgres.
-USER_CONTENT_TABLES = (THREAD_META_TABLE, FEEDBACK_TABLE)
+USER_CONTENT_TABLES = (THREAD_META_TABLE, FEEDBACK_TABLE, USER_INSTRUCTIONS_TABLE)
 # Companies and their members (ADR 0023).
 WORKSPACE_TABLES = (
     "neuron_workspaces",
@@ -1098,6 +1101,20 @@ CREATE TRIGGER neuron_workspace_member_delete_guard BEFORE DELETE ON neuron_work
 CREATE TRIGGER neuron_workspace_invitation_delete_guard
     BEFORE DELETE ON neuron_workspace_invitations
     FOR EACH ROW EXECUTE FUNCTION neuron_workspace_delete_guard()
+""",
+    ),
+    Migration(
+        version=52,
+        name="user_instructions",
+        # A user's standing instructions (`persistence/instructions.py`, ADR 0024): content they
+        # wrote, filed under the HMAC owner key (in a company, the member key).
+        sql="""
+CREATE TABLE IF NOT EXISTS neuron_user_instructions (
+    owner_key text PRIMARY KEY,
+    text text NOT NULL CHECK (char_length(text) BETWEEN 1 AND 1500),
+    enabled boolean NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+)
 """,
     ),
 )

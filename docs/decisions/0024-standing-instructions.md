@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-28). The owner chose the three points marked **(owner)** and has not yet reviewed the rest.
-Nothing is built. Research and test results: [proposal](../research/instructions/INSTRUCTIONS_PROPOSAL.md).
+Accepted (2026-12-28, by the owner, who also chose the three points marked **(owner)**).
+Rollout step 1 is built: a user can save, export and erase their text, but **it does not reach the model yet**. Research and test results: [proposal](../research/instructions/INSTRUCTIONS_PROPOSAL.md).
 
 ## Context
 
@@ -126,6 +126,7 @@ If the gate fails, the remaining work stops and the feature stays off. The instr
    (`nemotron-3-ultra-550b-a55b`) returned 404 for this key (#850).
 4. Company table, routes, roles, audit and deletion.
 5. Web: a personal page, the company editor with a read-only view for members, and a marker in chat that opens the active text.
+   The web export file must also include the text: today it leaves it out, while `GET /v1/me/export` has it.
 
 The workspace attack suite must cover all four routes, and the threat model gets a row for decision 7, with its test, in step 4.
 Older versions ignore the new tables, so rolling back is safe; instructions simply stop applying.
@@ -140,7 +141,7 @@ Older versions ignore the new tables, so rolling back is safe; instructions simp
 - **Projects now.** Most of the usage evidence is about them, but they need rules for sharing, moving chats and editing. Reconsider when a
   company needs different instructions for different teams, or companies often reach the limit.
 
-## Amendments, once accepted
+## Amendments
 
 - **ADR 0023.** The company export and deletion also cover the company's instructions. Admins gain a text that shapes members' answers, never access to them.
 - **ADR 0009 decision 7.** Memory is no longer the only text kept about a user across chats.

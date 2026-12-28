@@ -41,6 +41,7 @@ from neuron_agent.errors.base import (
     CapacityError,
     ConcurrentRunsExceededError,
     ExportTooLargeError,
+    InstructionsDisabledError,
     MemoryDisabledError,
     MemoryNotFoundError,
     PersistenceError,
@@ -64,6 +65,10 @@ from neuron_agent.observability.audit import audit
 from neuron_agent.observability.logging import bind_correlation_context
 from neuron_agent.persistence.checkpointer import Persistence, build_persistence
 from neuron_agent.persistence.guards import build_run_guard, build_token_budget
+from neuron_agent.persistence.instructions import (
+    USER_INSTRUCTIONS_MAX_CHARS,
+    StoredInstructions,
+)
 from neuron_agent.persistence.run_guard import PostgresRunGuard
 from neuron_agent.persistence.thread_index import OwnedThreadPage, owned_threads, recorded_owner
 from neuron_agent.persistence.thread_meta import derive_title
@@ -76,6 +81,7 @@ from neuron_agent.schemas.agent import (
     CitationFields,
     ExportedThread,
     FeedbackResponse,
+    InstructionsResponse,
     MemoriesResponse,
     MemoryErasureResponse,
     MemoryItem,
@@ -84,6 +90,7 @@ from neuron_agent.schemas.agent import (
     ThreadMessage,
     ThreadTitleResponse,
     ToolCallRecord,
+    UpdateInstructionsRequest,
     UserDataErasureResponse,
     UserDataExportResponse,
     UserThreadsResponse,
@@ -1335,6 +1342,11 @@ class AgentService:
             if self._memory is not None and offset == 0 and _holds(principal, "memories:read")
             else []
         )
+        # Also while the feature is off: what is kept is exported.
+        instructions: StoredInstructions | None = None
+        if offset == 0 and _holds(principal, "memories:read"):
+            with self._persistence_errors():
+                instructions = await self._persistence.instructions.get(owner_key or "anonymous")
         knowledge_bases = (
             await self._knowledge.export(owner_key)
             if self._settings.knowledge_enabled
@@ -1352,6 +1364,7 @@ class AgentService:
             message_offset=message_offset,
             has_more_messages=has_more_messages,
             memories=memories,
+            instructions=_instructions(instructions) if instructions else None,
             knowledge_bases=knowledge_bases,
         )
         if len(response.model_dump_json().encode("utf-8")) > max_bytes:
@@ -1451,6 +1464,55 @@ class AgentService:
         self._audit_memory("memories_erased", owner_key, action="memories:write", count=erased)
         return MemoryErasureResponse(erased_count=erased)
 
+    def _audit_instructions(
+        self, event: str, owner_key: str, stored: StoredInstructions | None, *, action: str
+    ) -> None:
+        """`count` is the text's length; the text itself is never recorded (ADR 0024)."""
+        audit(
+            event,
+            outcome="allowed",
+            actor=owner_key[:12] if self._settings.auth_mode == "jwt" else None,
+            issuer_id=self._settings.auth_issuer_id,
+            action=action,
+            resource_type="instructions",
+            count=len(stored.text) if stored else 0,
+        )
+
+    async def read_instructions(
+        self, user_id: str | None, *, principal: Principal | None = None
+    ) -> InstructionsResponse:
+        """The caller's own standing instructions."""
+        if not self._settings.instructions_enabled:
+            raise InstructionsDisabledError("instructions are not enabled")
+        owner_key = self._owner_key(user_id, principal) or "anonymous"
+        with self._persistence_errors():
+            stored = await self._persistence.instructions.get(owner_key)
+        self._audit_instructions("instructions_read", owner_key, stored, action="memories:read")
+        return _instructions(stored)
+
+    async def update_instructions(
+        self,
+        body: UpdateInstructionsRequest,
+        user_id: str | None,
+        *,
+        principal: Principal | None = None,
+    ) -> InstructionsResponse:
+        """Replace the caller's standing instructions; an empty text deletes them."""
+        if not self._settings.instructions_enabled:
+            raise InstructionsDisabledError("instructions are not enabled")
+        owner_key = self._owner_key(user_id, principal) or "anonymous"
+        store = self._persistence.instructions
+        stored: StoredInstructions | None = None
+        if body.text.strip():
+            text = validate_user_message(body.text, max_chars=USER_INSTRUCTIONS_MAX_CHARS)
+            with self._persistence_errors():
+                stored = await store.save(owner_key, text, enabled=body.enabled)
+        else:
+            with self._persistence_errors():
+                await store.forget_owner(owner_key)
+        self._audit_instructions("instructions_updated", owner_key, stored, action="memories:write")
+        return _instructions(stored)
+
     async def erase_user_data(
         self, user_id: str | None, *, principal: Principal | None = None
     ) -> UserDataErasureResponse:
@@ -1499,6 +1561,8 @@ class AgentService:
                         skipped_busy += len(running - listed)
                     if skipped_busy == 0 and owner_key is not None:
                         await self._forget_owner_content(owner_key)
+            with self._persistence_errors():  # also while the feature is off, as in the export
+                await self._persistence.instructions.forget_owner(owner_key or "anonymous")
             if self._memory is not None:
                 with self._persistence_errors():
                     erased_memories = await self._memory.erase(owner_key)
@@ -1767,6 +1831,14 @@ def _holds(principal: Principal | None, scope: str) -> bool:
 
 def _memory_item(memory: Memory) -> MemoryItem:
     return MemoryItem(id=memory.id, text=memory.text, created_at=memory.created_at)
+
+
+def _instructions(stored: StoredInstructions | None) -> InstructionsResponse:
+    if stored is None:
+        return InstructionsResponse()
+    return InstructionsResponse(
+        text=stored.text, enabled=stored.enabled, updated_at=stored.updated_at
+    )
 
 
 def _error_event(exc: AppError) -> StreamEvent:

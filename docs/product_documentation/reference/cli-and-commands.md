@@ -92,7 +92,7 @@ uv run python -m neuron_agent.persistence.cli [COMMAND] [OPTIONS]
 
 | Command | Action / Options | Role Required | Description |
 | :--- | :--- | :--- | :--- |
-| `setup` | `[--rotate-identity-key]` | `APP_POSTGRES_MIGRATION_DSN` | Applies all pending migrations (51 as of WS-E04), builds profile HNSW indexes, drops retired indexes, and configures database roles. `--rotate-identity-key` updates the stored identity check value. |
+| `setup` | `[--rotate-identity-key]` | `APP_POSTGRES_MIGRATION_DSN` | Applies all pending migrations (52 as of ADR 0024), builds profile HNSW indexes, drops retired indexes, and configures database roles. `--rotate-identity-key` updates the stored identity check value. |
 | `prune` | `[--older-than-days N]` | `APP_POSTGRES_DSN` | Deletes inactive conversation threads older than `N` days (defaults to `APP_THREAD_RETENTION_DAYS`), the private data of people who left a company over 30 days ago, and companies whose deletion was asked for 30 days ago. |
 | `workspace` | `create --name N --owner-subject SUB --owner-name N [--confirm]` | `APP_POSTGRES_MIGRATION_DSN` | Creates a company and its first owner. `--confirm` accepts that personal bases stop being shared by role. Needs `APP_WORKSPACES_ENABLED`, as do the rows below (`OPERATIONS.md`, "Creating a company workspace"). |
 | `workspace` | `suspend --id ID`, `resume --id ID` | `APP_POSTGRES_MIGRATION_DSN` | Closes a company at once, or opens it again; `resume` also undoes a deletion within its 30 days. |

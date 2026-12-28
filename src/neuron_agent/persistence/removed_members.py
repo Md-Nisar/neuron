@@ -120,7 +120,10 @@ async def _delete(
 async def delete_private_data(
     conn: psycopg.AsyncConnection[Any], key: str, memories: bool
 ) -> dict[str, int]:
-    """Delete one member's chats, titles, ratings and memories; how many chats and memories."""
+    """Delete one member's chats, titles, ratings, instructions and memories.
+
+    Returns how many chats and memories.
+    """
     # No run can be using their chats: their access ended 30 days ago.
     chats = await (await conn.execute(_CHATS, (key,))).fetchall()
     saver = AsyncPostgresSaver(conn)
@@ -128,6 +131,7 @@ async def delete_private_data(
         await saver.adelete_thread(chat["thread_id"])
     await conn.execute("DELETE FROM neuron_thread_meta WHERE owner_key = %s", (key,))
     await conn.execute("DELETE FROM neuron_feedback WHERE owner_key = %s", (key,))
+    await conn.execute("DELETE FROM neuron_user_instructions WHERE owner_key = %s", (key,))
     deleted = {"thread": len(chats)}
     if memories:
         # LangGraph's row for the `("memories", key)` namespace of `memory/store.py`.

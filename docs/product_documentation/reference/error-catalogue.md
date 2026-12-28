@@ -31,6 +31,7 @@ Neuron Agent implements a centralized, typed error taxonomy rooted in `AppError`
 | `approval_not_found` | 404 | No | Yes | No | No pending approval exists for this ID on this thread. | Thread was already decided or never paused. |
 | `memory_disabled` | 404 | No | Yes | No | Memory subsystem is not enabled on this deployment. | Enable `APP_MEMORY_ENABLED=true` in settings. |
 | `memory_not_found` | 404 | No | Yes | No | Note ID does not exist for the caller. | Verify note ID via `GET /v1/me/memories`. |
+| `instructions_disabled` | 404 | No | Yes | No | Standing instructions are not enabled on this deployment. | Enable `APP_INSTRUCTIONS_ENABLED=true` in settings. |
 | `knowledge_disabled` | 404 | No | Yes | No | Knowledge Engine is not enabled on this deployment. | Enable `APP_KNOWLEDGE_ENABLED=true`. |
 | `knowledge_base_not_found` | 404 | No | Yes | No | Knowledge base ID does not exist or was deleted. | Verify KB ID via `GET /v1/knowledge/bases`. |
 | `knowledge_document_not_found` | 404 | No | Yes | No | Document ID does not exist or was deleted. | Verify doc ID via `GET /v1/knowledge/bases/{kb_id}/documents`. |

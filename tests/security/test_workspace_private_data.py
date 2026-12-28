@@ -39,7 +39,7 @@ _PAIRS = [(home, place) for home in _PLACES for place in _PLACES if home != plac
 
 @pytest.fixture
 def jwt_api(jwt_api_factory: Callable[..., JwtApi], echo_agent: HistoryEchoAgent) -> JwtApi:
-    return jwt_api_factory(memory_enabled=True)
+    return jwt_api_factory(memory_enabled=True, instructions_enabled=True)
 
 
 @pytest.fixture
@@ -52,13 +52,15 @@ def _key(place: uuid.UUID | None) -> str:
 
 
 def _fill(api: JwtApi, headers: dict[str, str], place: uuid.UUID | None) -> tuple[str, str, str]:
-    """A thread, its answer's run and a memory, each holding the marker."""
+    """A thread, its answer's run, a memory and instructions, each holding the marker."""
     body = {"message": f"remember {_MARKER}"}
     thread = api.client.post("/v1/agent/invoke", json=body, headers=headers).json()["thread_id"]
     history = api.client.get(f"/v1/threads/{thread}/messages", headers=headers).json()
     memory = api.service._memory
     assert memory is not None
     item = asyncio.run(memory.remember(_key(place), _MARKER))
+    saved = {"text": _MARKER, "enabled": True}
+    api.client.put("/v1/me/instructions", json=saved, headers=headers).raise_for_status()
     return thread, history["messages"][-1]["run_id"], item.id
 
 
@@ -85,6 +87,8 @@ def test_no_route_reaches_data_from_another_workspace(
     assert _MARKER in export and thread in export and "taken over" not in export
     memories = jwt_api.client.get("/v1/me/memories", headers=at_home).json()
     assert [m["id"] for m in memories["memories"]] == [memory]
+    instructions = jwt_api.client.get("/v1/me/instructions", headers=at_home).json()
+    assert instructions["text"] == _MARKER
     assert jwt_api.service._persistence.feedback._rows == {}  # type: ignore[attr-defined]
 
 

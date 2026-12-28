@@ -38,7 +38,7 @@ async def _left(db: RoleDatabase, who: str, days: int) -> None:  # noqa: F811
 
 
 async def _keep(db: RoleDatabase, key: str) -> uuid.UUID:  # noqa: F811
-    """A chat with a title, a rating, a memory and an unshared base, filed under `key`."""
+    """A chat with a title, a rating, instructions, a memory and an unshared base, for `key`."""
     thread = str(uuid.uuid4())
     async with await psycopg.AsyncConnection.connect(db.migrator_dsn, autocommit=True) as conn:
         await conn.execute(
@@ -56,6 +56,11 @@ async def _keep(db: RoleDatabase, key: str) -> uuid.UUID:  # noqa: F811
             (key, thread, thread),
         )
         await conn.execute(
+            "INSERT INTO neuron_user_instructions (owner_key, text, enabled)"
+            " VALUES (%s, 'Answer in French.', true)",
+            (key,),
+        )
+        await conn.execute(
             "INSERT INTO store (prefix, key, value) VALUES (%s, 'm', '{}')", (f"memories.{key}",)
         )
     return (await api_main.knowledge.create(key, "diary", "self_hosted")).kb_id
@@ -67,6 +72,7 @@ async def _kept(db: RoleDatabase) -> dict[str, set[str]]:  # noqa: F811
         "chats": "SELECT metadata->>'owner' FROM checkpoints",
         "titles": "SELECT owner_key FROM neuron_thread_meta",
         "ratings": "SELECT owner_key FROM neuron_feedback",
+        "instructions": "SELECT owner_key FROM neuron_user_instructions",
         "memories": "SELECT split_part(prefix, '.', 2) FROM store",
         "bases": "SELECT owner_key FROM knowledge.bases WHERE deleted_at IS NULL",
     }
@@ -109,6 +115,7 @@ async def test_what_a_leaver_kept_private_goes_after_30_days(left: RoleDatabase)
         "chats": rest,
         "titles": rest,
         "ratings": rest,
+        "instructions": rest,
         "memories": rest,
         "bases": rest | {bob},
     }

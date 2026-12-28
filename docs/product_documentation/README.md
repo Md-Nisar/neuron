@@ -74,7 +74,7 @@ docs/product_documentation/
 │   ├── rest-api.md                                  # Complete REST API reference (45 endpoints with schemas)
 │   ├── sse-protocol.md                              # Server-Sent Events (SSE) Protocol v1 specification
 │   ├── configuration.md                             # Complete APP_* settings dictionary & validation rules
-│   ├── database-schema.md                           # PostgreSQL tables, indexes, RLS policies, 51 migrations
+│   ├── database-schema.md                           # PostgreSQL tables, indexes, RLS policies, 52 migrations
 │   ├── error-catalogue.md                           # Error taxonomy, HTTP status codes, retryability, client visibility
 │   └── cli-and-commands.md                          # neuron-api, neuron-worker, neuron-mcp-pin, CLI tools, Makefile
 ├── explanation/

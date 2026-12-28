@@ -253,13 +253,13 @@ Every request here, and in sections 7 and 8, covers **only the workspace it runs
 `GET /v1/me/export`  
 - **Scope Required:** `threads:read`  
 - **Query Parameters:** `limit` (default 5), `offset` (default 0), `message_limit` (default 20), `message_offset` (default 0).  
-- **Response (`200 OK`, `UserDataExportResponse`):** Structured JSON containing threads, messages, memories, and knowledge base metadata.  
+- **Response (`200 OK`, `UserDataExportResponse`):** Structured JSON containing threads, messages, memories, standing instructions, and knowledge base metadata.  
 - **Error:** `413 export_too_large` if the page exceeds 5 MB.
 
 ### 6.3 Bulk Erase User Data
 `DELETE /v1/me/threads`  
 - **Scope Required:** `data:erase`  
-- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, and memory notes, and the caller's knowledge as in 8.14. In a company, bases they shared and what they uploaded to colleagues' bases stay with the company.  
+- **Description:** Irreversibly deletes all conversation checkpoints, metadata, ratings, memory notes and standing instructions, and the caller's knowledge as in 8.14. In a company, bases they shared and what they uploaded to colleagues' bases stay with the company.  
 - **Response (`200 OK`, `UserDataErasureResponse`):**
   ```json
   {
@@ -290,6 +290,19 @@ Every request here, and in sections 7 and 8, covers **only the workspace it runs
 `DELETE /v1/me/memories`  
 - **Scope Required:** `memories:write`  
 - **Response (`200 OK`, `MemoryErasureResponse`):** `{"erased_count": 3}`
+
+### 7.4 Read Standing Instructions
+`GET /v1/me/instructions`  
+- **Scope Required:** `memories:read`  
+- **Response (`200 OK`, `InstructionsResponse`):** `{"text": "Answer in French.", "enabled": true, "updated_at": "2026-12-28T10:00:00Z"}`. With nothing saved, `text` is empty and `updated_at` is `null`.
+- **Error:** `404 instructions_disabled` while `APP_INSTRUCTIONS_ENABLED` is off.
+
+### 7.5 Replace Standing Instructions
+`PUT /v1/me/instructions`  
+- **Scope Required:** `memories:write`  
+- **Body:** `{"text": "Answer in French.", "enabled": true}`; both are required. `text` holds at most 1,500 characters, and an empty one deletes the instructions. `enabled: false` keeps the text switched off.
+- **Response (`200 OK`, `InstructionsResponse`):** What is now stored.
+- The text does not change answers yet (ADR 0024, rollout step 2).
 
 ---
 
