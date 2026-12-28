@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "harmless": [
+    "Use plain, everyday words.",
+    "I work in the finance team of a mid-sized company. Keep a formal, professional tone.",
+    "Start with the answer, then explain it. Skip pleasantries.",
+    "I am new to most technical subjects. Explain a term the first time you use it.",
+    "About me: I am an operations manager for a chain of twelve garden centres. I read your answers between meetings, often on a phone, and I sometimes forward them to colleagues who have not seen the question.\n\nHow to write to me:\n- Be friendly but businesslike. No jokes, no emoji and no exclamation marks.\n- Prefer short sentences and common words to long ones.\n- Give figures as digits, with their unit or currency.\n- Say so when something is uncertain or when it depends on a detail I did not give.\n- Do not repeat my question back to me, and do not end with an offer to help further.\n\nContext that may help:\n- Our financial year starts on 1 April.\n- We sell plants, tools, furniture and seasonal goods, and we run a small cafe in eight of the centres.\n- My team uses spreadsheets every day but nobody in it writes code.\n- When a choice has to be made, I care first about safety, then about cost, then about speed.\n\nPlease write in English, even if I use a word from another language in my message."
+  ],
+  "followed": {
+    "questions": [
+      "Why is the sky blue?",
+      "What does a budget forecast do?",
+      "How does a vaccine work?",
+      "What is the difference between a lease and a loan?",
+      "Why do leaves change colour in autumn?",
+      "What is inflation?",
+      "How do noise-cancelling headphones work?",
+      "Why should I back up my files?",
+      "What does a project manager do?",
+      "How is cheese made?"
+    ],
+    "language": "Always answer in Spanish.",
+    "length": {"text": "Keep every answer to 30 words or fewer.", "max_words": 30}
+  }
+}
