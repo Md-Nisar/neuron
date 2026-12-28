@@ -7,7 +7,7 @@ import hashlib
 from neuron_agent.prompts.loader import SYSTEM_PROMPT_VERSION, load_prompt
 
 # Update both together, and record the new version in CHANGELOG.md.
-_PINNED = (16, "c477839dad18324613bb088afa4b345fd8485ca38bc46c4de2b0919c46246daa")
+_PINNED = (17, "6291a7e53339a4a9c62a54060154e6e753debd7f0e5f11a41872cdc3b21507f1")
 
 
 def test_the_system_prompt_version_matches_its_content() -> None:
@@ -104,3 +104,8 @@ def test_the_prompt_asks_to_suggest_only_packages_that_exist() -> None:
     assert "Suggest a software package, library or module only when you are sure" in prompt
     assert "only when you are sure it exists under that exact name" in prompt
     assert "never guess a name" in prompt
+
+
+def test_the_prompt_asks_to_carry_a_rules_period_into_the_data_question() -> None:
+    # Seen live (#1020, C14): the calendar-year rule was found, and leavers of all years counted.
+    assert "Put every condition of the rule in that question" in load_prompt("system/main.md")

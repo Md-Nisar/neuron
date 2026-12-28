@@ -829,10 +829,13 @@ by work email.
   and a vague one is asked back.
 - *An open question sent as it is* is still not answered with SQL. The reply tells the agent to ask
   for figures that bear on it.
-- *The answer rests on figures found.* The system prompt (version 16) tells the agent to answer
+- *The answer rests on figures found.* The system prompt (version 17) tells the agent to answer
   only from those figures, to say what they do not show, to give no cause that no source states
   and to leave a decision about a person to the user. That part is an instruction, not a control.
   In code, the answer's numbers are still checked (DG-02.04), and withheld as described above.
 - *Accepted risk.* The agent chooses which figures bear on the question, so a judgement can rest on
   the wrong ones. The figures, their SQL and the trust label are shown with the answer.
+- *Known fault, not fixed here.* The SQL-writing model can leave out a period the question names.
+  Seen live, "voluntary leavers in calendar year 2026" was twice counted over all years, so
+  attrition came out as 12.5% where 8.7% was right. This can happen to any question with a period.
 - *Upgrade the API and the gateway together:* an older agent does not know the new reason code.
