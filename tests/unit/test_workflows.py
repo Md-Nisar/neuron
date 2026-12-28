@@ -214,6 +214,14 @@ def test_dependabot_covers_four_ecosystems_weekly_grouped_with_cooldown() -> Non
         assert update["groups"]
 
 
+def test_dependabot_skips_the_majors_langgraph_api_refuses() -> None:
+    # Without these the weekly uv update fails to resolve and opens no pull request.
+    config = yaml.safe_load(Path(".github/dependabot.yml").read_text("utf-8"))
+    uv = next(u for u in config["updates"] if u["package-ecosystem"] == "uv")
+    ignored = {entry["dependency-name"]: entry["versions"] for entry in uv["ignore"]}
+    assert ignored == {"structlog": [">=26"], "sse-starlette": [">=4"]}
+
+
 def test_nothing_auto_merges() -> None:
     forbidden = ("--auto", "auto-merge", "automerge", "gh pr merge")
     for path in sorted(WORKFLOWS.glob("*.yml")):

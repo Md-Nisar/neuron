@@ -12,6 +12,13 @@ updates:
       python-dependencies:
         patterns:
           - "*"
+    # langgraph-api (dev group) caps both below these majors. One conflict fails the whole group,
+    # so no Python update PR opens. Remove an entry once langgraph-api allows the version.
+    ignore:
+      - dependency-name: structlog
+        versions: [">=26"]
+      - dependency-name: sse-starlette
+        versions: [">=4"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

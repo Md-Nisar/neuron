@@ -367,7 +367,7 @@ recorded with versions and dates in the RAG-00.04 PR.
 
 | Image | Pin (multi-arch index digest) | Notes |
 | --- | --- | --- |
-| `pgvector/pgvector:pg16` | `sha256:0dd3149a06e4579a0d70d8fef9945636cd514005e7237deb27f9b67886f8dc4f` | PostgreSQL 16.15, extension `vector` 0.8.7 (`iterative_scan` needs 0.8.0) |
+| `pgvector/pgvector:0.8.7-pg16` | `sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f` | PostgreSQL 16.16, extension `vector` 0.8.7 (`iterative_scan` needs 0.8.0) |
 | `quay.io/docling-project/docling-serve-cpu:v1.38.2` | `sha256:7a480a1604fa3b42efeddc7db9527690d9f9bc903226136013e2bfe6b1a4dfb0` | 7.57 GB with models, the image the spike measured |
 
 

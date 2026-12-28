@@ -21,7 +21,7 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build-keycloak-theme
 
-# quay.io/keycloak/keycloak:26.8.2-3
-FROM quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+# quay.io/keycloak/keycloak:26.8.4-2
+FROM quay.io/keycloak/keycloak:26.8.4-2@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
 COPY --from=build /theme/dist_keycloak/neuron-theme.jar /opt/keycloak/providers/
 USER 1000
