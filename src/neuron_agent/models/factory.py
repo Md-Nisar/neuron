@@ -1030,7 +1030,7 @@ _SOURCE_APPROVAL_PROMPT = (
 TAINT_KEY = "tainted"
 # Beside it, when the run had read nothing but these data sources: their IDs (ADR 0024).
 TAINT_SOURCES_KEY = "tainted_by_sources"
-_ELSEWHERE = "elsewhere"  # never a source ID, which starts with `ws_` in a company
+_ELSEWHERE = "elsewhere"
 
 
 def is_tainted(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> bool:
@@ -1090,8 +1090,9 @@ def _could_carry_out(spec: ToolSpec, tainting: frozenset[str], request: Any) -> 
     if not _in_workspace(request.runtime.context):
         return False  # the operator's own source
     messages = request.state.get("messages", []) if isinstance(request.state, dict) else []
-    asked = request.tool_call["args"].get("source_id")
-    return bool(tainting_sources(messages, tainting) - {asked})
+    found = tainting_sources(messages, tainting)
+    asked = request.tool_call["args"].get("source_id")  # the model's text: any value at all
+    return _ELSEWHERE in found or any(source != asked for source in found)
 
 
 def _unless_unsupported(

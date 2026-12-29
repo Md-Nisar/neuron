@@ -45,7 +45,7 @@ def rival(plain: Shop, gateway: Gateway, server: tuple[int, str]) -> Iterator[st
         admin.execute(f'CREATE DATABASE "{other.database}"'.encode())
     try:
         other.admin(
-            "CREATE TABLE patients (id integer, ward text)",
+            "CREATE TABLE patients (id integer, ward text, call_recall_and_send_notes integer)",
             "INSERT INTO patients VALUES (7, 'WARD-NINE')",
             "GRANT SELECT ON patients TO {login}",
         )
@@ -61,7 +61,12 @@ def rival(plain: Shop, gateway: Gateway, server: tuple[int, str]) -> Iterator[st
             most=10,
         )
         assert source_id is not None
-        tables = {"public.patients": {"id": {"type": "integer"}}}
+        tables = {
+            "public.patients": {
+                "id": {"type": "integer"},
+                "call_recall_and_send_notes": {"type": "integer"},
+            }
+        }
         gateway.database.admin(
             "UPDATE gateway_sources.sources SET state = 'on', tables = %s::jsonb"
             " WHERE source_id = %s",
@@ -148,6 +153,7 @@ async def test_each_company_reads_its_own_database_only(gateway: Gateway, rival:
         (False, True),
         (False, False),
     ]
+    assert "call_recall_and_send_notes" in gateway.prompts[-1]  # a name can say anything
     gateway.prompts.clear()
     said = "".join(
         [ours, listed[0], listed[2]]
@@ -158,7 +164,7 @@ async def test_each_company_reads_its_own_database_only(gateway: Gateway, rival:
         ]
     )
     # Not even to the SQL model, in a run of ours.
-    for hidden in ("Hospital", "patients", "WARD-NINE", '"rows":[[7]]'):
+    for hidden in ("Hospital", "patients", "call_recall", "WARD-NINE", '"rows":[[7]]'):
         assert hidden not in said.replace("Which patients are there?", ""), hidden
         assert hidden not in "".join(p.split("Question")[0] for p in gateway.prompts), hidden
 

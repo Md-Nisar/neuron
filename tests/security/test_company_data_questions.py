@@ -58,6 +58,8 @@ class World:
         if path == "/v1/list_sources":
             row = {"source_id": OURS, "title": PLANTED, "description": "", "capabilities": ["ask"]}
             return 200, json.dumps({"status": "ok", "sources": [row]}).encode()
+        if body["source_id"] not in (OURS, OTHER, "acme"):
+            return 200, b'{"status": "denied", "reason_code": "source_forbidden"}'
         reply = {
             "status": "ok",
             "query_id": uuid.uuid4().hex,
@@ -137,6 +139,18 @@ async def test_a_planted_row_cannot_send_a_private_note(monkeypatch: pytest.Monk
     reject = Command(resume={stop.id: {"decisions": [{"type": "reject"}]}})
     await graph.ainvoke(reject, config, context=_context())
     assert world.questions() == ["Which orders?"]
+
+
+@pytest.mark.parametrize("saved", [True, False])
+@pytest.mark.parametrize("source_id", ["elsewhere", "registry", OTHER, ["elsewhere"], {}, None])
+async def test_no_source_id_the_model_makes_up_skips_the_member(
+    monkeypatch: pytest.MonkeyPatch, source_id: Any, saved: bool
+) -> None:
+    """A wrong ID is filled with the company's only source, so it must not pass as another one."""
+    world = World()
+    _use(monkeypatch, _call("recall"), _ask(NOTE, source_id), AIMessage(content="done"))
+    await _go(_graph(world, saved=saved), _config() if saved else {})
+    assert world.asked == []
 
 
 async def test_an_approved_question_is_sent(monkeypatch: pytest.MonkeyPatch) -> None:

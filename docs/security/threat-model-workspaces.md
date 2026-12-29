@@ -119,7 +119,7 @@ former admin who still knows the database password; someone with a copy of the g
 | T53 | A removed member's running chat keeps asking | Membership checked again at each data tool call | DG-05.10 |
 | T54 | The model, misled or not, changes the customer's data | Validated `SELECT`, read-only transaction, and a login that may write is refused | DG-05.02 |
 | T55 | Rows, table names or column names carry instructions for the model | All untrusted: rows are framed and taint the run, and SQL is validated whatever the model was told | DG-05.10 |
-| T60 | **A planted row makes a member's chat send private notes to the company's database, whose log an admin can read** | In a company, a question asked after reading anything but that source needs the member's approval of the exact text | DG-05.10 |
+| T60 | **A planted row makes a member's chat send private notes to the company's database, whose log an admin can read** | In a company, a question asked after reading anything but that source needs the member's approval of the exact text. Not covered: what the member typed earlier in the same chat (ADR 0024 decision 13) | DG-05.10 |
 | T61 | A reviewed column later becomes text, so unreviewed personal data is shown | Live types are compared with the reviewed ones; a column that differs is hidden | DG-05.07 |
 | T56 | Members, or the AI provider, get personal data nobody meant to share | Text columns hidden until reviewed; the form states who sees what (D44, D48) | DG-05.08, .11 |
 | T57 | A password outlives its company or its owner's erase | Deletion does not finish until the gateway confirms; personal erase reports a failure | DG-05.12, .13 |
