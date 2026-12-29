@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import platform
 import re
 import socket
 import ssl
@@ -435,7 +436,10 @@ def test_it_reads_no_file(path: str, tmp_path: Path) -> None:
     key = tmp_path / "key"
     key.write_text("secret")
     attempt = f"open(f{path.replace('{key}', str(key))!r}, 'rb').read(0) and None"
-    assert _attack(attempt) == ("PermissionError", "done")
+    confined, free = _attack(attempt)
+    assert confined == "PermissionError"
+    # Ubuntu refuses another process's memory without the sandbox too (Yama's `ptrace_scope`).
+    assert free == "done" or path.endswith("/mem")
 
 
 def test_it_writes_and_lists_nothing(tmp_path: Path) -> None:
@@ -481,7 +485,7 @@ def test_other_ways_out_are_refused(attempt: str) -> None:
     assert free != "PermissionError"
 
 
-@pytest.mark.skipif(os.uname().machine != "x86_64", reason="system call numbers")
+@pytest.mark.skipif(platform.machine() != "x86_64", reason="system call numbers")
 @pytest.mark.parametrize(
     "number", [101, 310, 311, 425, 321, 272, 29, 250, 452, 470], ids=lambda n: f"syscall-{n}"
 )
@@ -489,7 +493,7 @@ def test_system_calls_that_reach_other_processes_are_refused(number: int) -> Non
     assert _attack(f"call({number}, 0, 0, 0, 0, 0, 0)")[0] == "Operation not permitted"
 
 
-@pytest.mark.skipif(os.uname().machine != "x86_64", reason="x32 exists on x86-64 only")
+@pytest.mark.skipif(platform.machine() != "x86_64", reason="x32 exists on x86-64 only")
 def test_the_other_numbering_of_system_calls_ends_the_process() -> None:
     assert _attack("call(0x40000000 | 41, 2, 2, 0)")[0] == "exit -31"  # SIGSYS
 

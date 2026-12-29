@@ -23,7 +23,7 @@ from __future__ import annotations
 import contextlib
 import json
 import re
-import select
+import selectors
 import socket
 import subprocess  # nosec B404 - one fixed command, no shell
 import sys
@@ -146,24 +146,22 @@ class _Relay:
             self._free.release()
 
     def _carry(self, child: socket.socket, server: socket.socket) -> None:
-        waiting = select.poll()
-        for end in (child, server):
-            end.settimeout(_DIAL_TIMEOUT)
-            waiting.register(end, select.POLLIN)
-        while True:
-            ready = {descriptor for descriptor, _ in waiting.poll()}
-            for source, target in ((child, server), (server, child)):
-                if source.fileno() not in ready:
-                    continue
-                data = source.recv(_CHUNK)
-                if not data:
-                    return
-                if source is server:
-                    self.received += len(data)
-                    if self.received > MAX_FROM_SERVER:
-                        self.flooded = True
+        with selectors.DefaultSelector() as waiting:
+            for end, other in ((child, server), (server, child)):
+                end.settimeout(_DIAL_TIMEOUT)
+                waiting.register(end, selectors.EVENT_READ, (end, other))
+            while True:
+                for ready, _ in waiting.select():
+                    source, target = ready.data
+                    data = source.recv(_CHUNK)
+                    if not data:
                         return
-                target.sendall(data)
+                    if source is server:
+                        self.received += len(data)
+                        if self.received > MAX_FROM_SERVER:
+                            self.flooded = True
+                            return
+                    target.sendall(data)
 
 
 class _Broken(Exception):

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
@@ -112,6 +113,15 @@ def _load_late_imports() -> None:
         read.get_loader(psycopg.adapters.types[name].oid, psycopg.pq.Format.TEXT).load(value)
 
 
+def _in_memory(text: str) -> Path:
+    """A file Landlock lets the child open again: it refuses files by path, but not this one."""
+    if sys.platform != "linux":
+        raise sandbox.Unconfined("not Linux")
+    held = os.memfd_create("ca")
+    os.write(held, text.encode())
+    return Path(f"/proc/self/fd/{held}")
+
+
 def _send(out: IO[bytes], reply: dict[str, Any]) -> None:
     out.write(json.dumps(reply).encode() + b"\n")
     out.flush()
@@ -128,10 +138,7 @@ def main() -> None:
     assert source.database is not None  # nosec B101 - the parent checks it
     ca_file = None
     if start["ca"] is not None:
-        # Landlock refuses every file by path, but not one that lives in memory.
-        held = os.memfd_create("ca")
-        os.write(held, start["ca"].encode())
-        ca_file = Path(f"/proc/self/fd/{held}")
+        ca_file = _in_memory(start["ca"])
     database = source.database.model_copy(update={"port": start["port"], "ca_file": ca_file})
     source = source.model_copy(update={"database": database})
     operations = _operations(source, {k: SecretStr(v) for k, v in start["passwords"].items()})
