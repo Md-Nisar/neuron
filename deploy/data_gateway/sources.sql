@@ -23,7 +23,11 @@ CREATE TABLE IF NOT EXISTS gateway_sources.sources (
     ca_pem     text CHECK (length(ca_pem) <= 65536),
     key_id     text NOT NULL CHECK (key_id ~ '^[a-z0-9]{1,32}$'),
     password   bytea NOT NULL CHECK (length(password) BETWEEN 29 AND 2048),
+    -- One higher at every change: what the gateway keeps in memory belongs to one version.
     version    integer NOT NULL DEFAULT 1,
+    state      text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft', 'on', 'off')),
+    -- The tables and columns someone chose, as in the sources file.
+    tables     jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(tables) = 'object'),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );

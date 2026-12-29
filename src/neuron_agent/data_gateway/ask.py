@@ -46,8 +46,8 @@ from neuron_agent.data_gateway.executor import (
     ExecutionBusy,
     ExecutionFailed,
     ExecutionTimeout,
-    Executor,
     Rows,
+    Runs,
 )
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, ValueScope
@@ -84,9 +84,9 @@ class VerdictCache:
     """A small time-bounded LRU of the check's verdicts, shared by the server's threads.
 
     A key holds the caller's subject hash, a digest of their message and everything else the
-    verdict depends on: source, role, date, the terms object of the store's current version,
-    engine and version, and `passages_found`. Only codes are kept; an error is never kept, so
-    a failed call is tried again.
+    verdict depends on: source and its version, role, date, the terms object of the store's current
+    version, engine and version, and `passages_found`. Only codes are kept; an error is never
+    kept, so a failed call is tried again.
     """
 
     def __init__(
@@ -141,6 +141,7 @@ def on_users_words(
         subject,
         hashlib.sha256(user_message.encode("utf-8")).digest(),
         context.source_id,
+        context.version,
         context.role,
         context.today,
         context.terms,
@@ -190,10 +191,11 @@ def ask(
     role: str,
     source: SourceConfig,
     engine: Engine | None,
-    executor: Executor,
+    executor: Runs,
     store: SemanticStore | None,
     record: Record,
     verified: Sequence[Verified] = (),
+    version: Hashable = None,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -244,7 +246,15 @@ def ask(
         record.row_count = answer.result.row_count if answer.result else None
         return answer
 
-    context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
+    context = Context(
+        source.source_id,
+        catalog,
+        terms,
+        role,
+        datetime.now(UTC).date(),
+        row_security=not source.shared_login,
+        version=version,
+    )
     record.passages_found = request.passages_found
     found = match(request.question, verified)
     bound = None
@@ -351,7 +361,7 @@ def ask(
 
 
 def lookups(
-    executor: Executor, catalog: Catalog, source_id: str, role: str, record: Record
+    executor: Runs, catalog: Catalog, source_id: str, role: str, record: Record
 ) -> valuecheck.Run:
     """How the value check runs a lookup: validated and run under the caller's role like any
     statement, its tables audited; None (inconclusive) when it is refused or fails. A saturated

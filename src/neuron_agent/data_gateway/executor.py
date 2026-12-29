@@ -29,7 +29,7 @@ import threading
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import psycopg
 import structlog
@@ -145,6 +145,14 @@ class Rows:
     truncated: bool
 
 
+class Runs(Protocol):
+    """What runs a source's statements: `Executor`, or its contained counterparts."""
+
+    def run(
+        self, statement: ValidatedSql, *, role: str, max_rows: int, max_bytes: int = MAX_BYTES
+    ) -> Rows: ...
+
+
 def connect(
     database: DatabaseConfig,
     login: str,
@@ -171,7 +179,10 @@ def connect(
             keepalives_interval=10,
             keepalives_count=3,
             tcp_user_timeout=timeout_ms + 10_000,
-            options=f"-c idle_in_transaction_session_timeout={timeout_ms * 2}",
+            # Not from a confined process, which is killed anyway: a pooler may refuse options.
+            options=None
+            if hostaddr is not None
+            else f"-c idle_in_transaction_session_timeout={timeout_ms * 2}",
             application_name="neuron-data-gateway",
             **({} if hostaddr is None else _CONTAINED),
         )
@@ -331,9 +342,9 @@ class Executor:
         # holds one command); each is local to the read-only transaction the first one opens.
         conn.execute(
             sql.SQL(
-                "SET LOCAL ROLE {}; SET LOCAL search_path = pg_catalog, pg_temp;"
+                "{}; SET LOCAL search_path = pg_catalog, pg_temp;"
                 " SET LOCAL standard_conforming_strings = on; SET LOCAL statement_timeout = {}"
-            ).format(sql.Identifier(role), sql.Literal(timeout)),
+            ).format(_as_role(self._source, role), sql.Literal(timeout)),
             prepare=False,
         )
         checked = self._hardened.get(role)
@@ -403,7 +414,7 @@ class Executor:
                         "SET LOCAL search_path = pg_catalog, pg_temp; SET LOCAL"
                         f" statement_timeout = {self._source.statement_timeout_ms}"
                     )
-                    set_role(conn, role)
+                    set_role(conn, self._source, role)
                     hardened = self._is_hardened(conn)
                     conn.rollback()
                 if not hardened:
@@ -422,5 +433,12 @@ class Executor:
         return True
 
 
-def set_role(conn: psycopg.Connection[tuple[Any, ...]], role: str) -> None:
-    conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
+def _as_role(source: SourceConfig, role: str) -> sql.SQL | sql.Composed:
+    """A workspace's login acts as itself, by whatever name its server knows it."""
+    if source.shared_login:
+        return sql.SQL("SET LOCAL ROLE NONE")
+    return sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role))
+
+
+def set_role(conn: psycopg.Connection[tuple[Any, ...]], source: SourceConfig, role: str) -> None:
+    conn.execute(_as_role(source, role))

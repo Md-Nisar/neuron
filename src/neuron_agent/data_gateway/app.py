@@ -19,13 +19,16 @@ import contextlib
 import secrets
 import threading
 import time
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import Annotated, Any, Literal, cast
 from uuid import uuid4
 
 import anyio
+import psycopg
 import structlog
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
@@ -35,7 +38,7 @@ from starlette.concurrency import run_in_threadpool
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import audit
 from neuron_agent.data_gateway.ask import ask as answer
-from neuron_agent.data_gateway.auth import Caller, JwksKeys, Unauthenticated, Verifier
+from neuron_agent.data_gateway.auth import Caller, JwksKeys, Unauthenticated, Verifier, Workspace
 from neuron_agent.data_gateway.auto_ontology import AutoOntology
 from neuron_agent.data_gateway.contract import (
     DEADLINE_HEADER,
@@ -52,12 +55,26 @@ from neuron_agent.data_gateway.contract import (
     Status,
 )
 from neuron_agent.data_gateway.engine import T4, Baseline, Engine, OpenAICompatible, one_budget
-from neuron_agent.data_gateway.executor import Executor
+from neuron_agent.data_gateway.executor import (
+    ExecutionBusy,
+    ExecutionFailed,
+    ExecutionTimeout,
+    Executor,
+)
 from neuron_agent.data_gateway.query_metric import query_metric as metric
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.data_gateway.sources import SourceConfig, can_use, load_sources, mapped_role
+from neuron_agent.data_gateway.sources import (
+    WORKSPACE_ROLE,
+    SourceConfig,
+    can_use,
+    load_sources,
+    mapped_role,
+)
+from neuron_agent.data_gateway.store import SourceStore, StoredSource
+from neuron_agent.data_gateway.vault import Unreadable, Vault
 from neuron_agent.data_gateway.verified import Verified
 from neuron_agent.data_gateway.verified import load as load_verified
+from neuron_agent.data_gateway.workspaces import NothingToAsk, WorkspaceSources
 
 log = structlog.get_logger(__name__)
 
@@ -133,13 +150,17 @@ def _limit(
 
 class _Admission:
     """Slots for the calls that run SQL or a model: their own threads, fewer than the pool that
-    authentication, audit and health share, and a few per user, so no caller takes them all. A
+    authentication, audit and health share, and a few per user, so no caller takes them all. All
+    calls on a workspace's own sources share that few too, whoever in it makes them. A
     call past either limit is refused at once rather than queued behind the others."""
 
     def __init__(self, total: int, per_user: int) -> None:
         self._limiter = anyio.CapacityLimiter(total)
         self._total, self._per_user = total, per_user
+        # A quarter stays free for operator sources, whatever customers' servers do.
+        self._for_workspaces = max(total * 3 // 4, 1)
         self._running = 0
+        self._by_workspace: Counter[Workspace] = Counter()
         self._by_user: dict[tuple[str, str], int] = {}
 
     async def run(self, who: Caller, work: Callable[[], Envelope]) -> Envelope:
@@ -147,13 +168,24 @@ class _Admission:
         held = self._by_user.get(user, 0)
         if self._running >= self._total or held >= self._per_user:
             raise _Refused(503, Status.ERROR, ReasonCode.TIMEOUT)
+        whose = None if who.workspace is None else replace(who.workspace, role=None)
+        if whose is not None and (
+            self._by_workspace.total() >= self._for_workspaces
+            or self._by_workspace[whose] >= self._per_user
+        ):
+            raise _Refused(503, Status.ERROR, ReasonCode.TIMEOUT)
         # On the event loop, so no await between the check and the counts.
         self._running, self._by_user[user] = self._running + 1, held + 1
+        if whose is not None:
+            self._by_workspace[whose] += 1
         try:
             # Not cancellable: a slot is free only once its thread is.
             return await anyio.to_thread.run_sync(work, limiter=self._limiter)
         finally:
             self._running -= 1
+            if whose is not None:
+                self._by_workspace[whose] -= 1
+                self._by_workspace += Counter()  # forgets those with none
             if self._by_user[user] == 1:
                 del self._by_user[user]
             else:
@@ -348,6 +380,29 @@ def _capabilities(
     return [*found, "metrics"] if modelled else found
 
 
+def _workspaces(settings: DataGatewaySettings) -> WorkspaceSources | None:
+    """Workspaces' own sources, when their store is set. A half-set store stops the start."""
+    if settings.sources_dsn is None:
+        return None
+    password = settings.sources_password()
+    if password is None or settings.sources_key_id is None:
+        raise ValueError(
+            "the store of workspaces' sources needs APP_DATA_GATEWAY_SOURCES_KEY_ID and the"
+            " secret file _sources_password"
+        )
+    store = SourceStore(
+        settings.sources_dsn,
+        password,
+        Vault(settings.sources_keys(), settings.sources_key_id),
+        verify_tls=settings.env in {"staging", "production"},
+    )
+    return WorkspaceSources(
+        store,
+        refused=settings.workspace_refused_networks,
+        allow_private=settings.workspace_allow_private_addresses,
+    )
+
+
 def _semantic_stores(sources: dict[str, SourceConfig]) -> dict[str, SemanticStore]:
     """One store per source with a model; an invalid model at start stops the start."""
     return {
@@ -367,16 +422,20 @@ def create_app(
     audit_sink: audit.Sink | None = None,
     engine: Engine | None = None,
     verified: dict[str, list[Verified]] | None = None,
+    workspaces: WorkspaceSources | None = None,
 ) -> FastAPI:
     verifier = verifier or _verifier(settings)
     sources = load_sources(settings.sources_file) if sources is None else sources
     executors = _executors(settings, sources) if executors is None else executors
     semantic = _semantic_stores(sources) if semantic is None else semantic
+    # What a workspace's source always uses: Auto Ontology knows operator sources only.
+    baseline = _engine(settings) if engine is None else engine
     engines = (
         dict.fromkeys(sources, engine)
         if engine is not None
-        else _engines(settings, sources, _engine(settings))
+        else _engines(settings, sources, baseline)
     )
+    workspaces = workspaces or _workspaces(settings)
     verified = _verified_queries(sources, settings) if verified is None else verified
     sink = audit_sink or _audit_sink(settings)
     connected = bool(executors) or any(s.database is not None for s in sources.values())
@@ -388,7 +447,7 @@ def create_app(
         yield
         probes.shutdown(wait=False, cancel_futures=True)
         # Database connections, the audit pool and engine clients end with the process.
-        for resource in (*executors.values(), sink, *set(engines.values())):
+        for resource in (*executors.values(), sink, *{*engines.values(), baseline}, workspaces):
             close = getattr(resource, "close", None)
             if callable(close):
                 with contextlib.suppress(Exception):
@@ -437,6 +496,70 @@ def create_app(
         record.role = role
         return role
 
+    def of_workspace(
+        who: Caller, operation: str, source_id: str, record: audit.Record
+    ) -> StoredSource:
+        """The workspace's own source, or a refusal; one of another workspace is as none. The
+        model's words name the source, and only the signed claim says whose it must be."""
+        require_tool(who, operation)
+        assert who.workspace is not None  # nosec B101 - callers check it
+        try:
+            stored = None if workspaces is None else workspaces.find(who.workspace, source_id)
+        except psycopg.Error as exc:
+            raise store_down(exc) from None
+        if stored is None:
+            raise _Refused(200, Status.DENIED, ReasonCode.SOURCE_FORBIDDEN)
+        record.source_id, record.role = source_id, WORKSPACE_ROLE
+        return stored
+
+    def store_down(exc: Exception) -> _Refused:
+        log.error("data_gateway_source_store_failed", error=type(exc).__name__)
+        return _Refused(503, Status.ERROR, ReasonCode.INTERNAL)
+
+    def ask_workspace(
+        request: AskRequest,
+        who: Caller,
+        stored: StoredSource,
+        record: audit.Record,
+        limit: float | None,
+    ) -> Envelope:
+        disabled = Envelope(
+            status=Status.DISABLED,
+            reason_code=ReasonCode.FEATURE_DISABLED,
+            source_id=request.source_id,
+        )
+        if not stored.on or baseline is None:
+            return disabled
+        assert workspaces is not None and who.workspace is not None  # nosec B101 - it was found
+        reason = ReasonCode.INTERNAL
+        try:
+            opened = workspaces.open(who.workspace, stored)
+        except NothingToAsk:
+            return disabled
+        except (ExecutionTimeout, ExecutionBusy):
+            reason = ReasonCode.TIMEOUT
+        except ExecutionFailed:
+            pass
+        except (Unreadable, ValueError) as exc:  # ValueError: a row this version cannot use
+            log.error(
+                "data_gateway_source_unusable",
+                source_id=stored.source_id,
+                error=type(exc).__name__,
+            )
+        else:
+            with one_budget(limit):
+                return answer(
+                    request,
+                    role=WORKSPACE_ROLE,
+                    source=opened.source,
+                    engine=baseline,
+                    executor=opened.executor,
+                    store=None,
+                    record=record,
+                    version=opened.version,
+                )
+        return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
+
     def require_tool(who: Caller, operation: str) -> None:
         if f"tools:data_{operation}" not in who.scopes:
             raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
@@ -475,6 +598,24 @@ def create_app(
     @app.post("/v1/list_sources")
     def list_sources(who: Who, record: Audit) -> SourceList:
         require_tool(who, "list_sources")
+        if who.workspace is not None:
+            try:
+                own = [] if workspaces is None else workspaces.listed(who.workspace)
+            except psycopg.Error as exc:
+                raise store_down(exc) from None
+            record.status = Status.OK
+            return SourceList(
+                status=Status.OK,
+                sources=[
+                    Source(
+                        source_id=s.source_id,
+                        title=s.title,
+                        description="",
+                        capabilities=_capabilities(True, baseline is not None, False),
+                    )
+                    for s in own
+                ],
+            )
         record.status = Status.OK
         usable = [
             Source(
@@ -496,7 +637,10 @@ def create_app(
     def search_semantics(
         request: SearchSemanticsRequest, who: Who, record: Audit
     ) -> SemanticSearchResult:
-        permitted(who, "search_semantics", request.source_id, record)
+        if who.workspace is not None:  # its sources have no terms
+            of_workspace(who, "search_semantics", request.source_id, record)
+        else:
+            permitted(who, "search_semantics", request.source_id, record)
         store = semantic.get(request.source_id)
         if store is None:
             record.status, record.reason_code = Status.DISABLED, ReasonCode.FEATURE_DISABLED
@@ -518,6 +662,13 @@ def create_app(
 
     @app.post("/v1/ask")
     async def ask(request: AskRequest, who: Who, record: Audit, limit: Limit) -> Envelope:
+        if who.workspace is not None:
+            stored = await run_in_threadpool(of_workspace, who, "ask", request.source_id, record)
+            envelope = await admission.run(
+                who, lambda: ask_workspace(request, who, stored, record, limit)
+            )
+            record.status, record.reason_code = envelope.status, envelope.reason_code
+            return envelope
         role = permitted(who, "ask", request.source_id, record)
         executor = executors.get(request.source_id)
         if executor is None:
@@ -551,7 +702,11 @@ def create_app(
     async def query_metric(
         request: QueryMetricRequest, who: Who, record: Audit, limit: Limit
     ) -> Envelope:
-        role = permitted(who, "query_metric", request.source_id, record)
+        if who.workspace is not None:  # its sources have no metrics
+            await run_in_threadpool(of_workspace, who, "query_metric", request.source_id, record)
+            role = WORKSPACE_ROLE
+        else:
+            role = permitted(who, "query_metric", request.source_id, record)
         executor, store = executors.get(request.source_id), semantic.get(request.source_id)
         if executor is None or store is None:
             record.status, record.reason_code = Status.DISABLED, ReasonCode.FEATURE_DISABLED

@@ -36,7 +36,7 @@ def plain(shop: Shop) -> Shop:  # noqa: F811
 
 
 def _shared(shop: Shop) -> SourceConfig:  # noqa: F811
-    return shop.source(roles={}, logins={shop.login: shop.login}, shared_login=True)
+    return shop.source(roles={}, logins={"workspace": shop.login}, shared_login=True)
 
 
 def _ask(source: SourceConfig) -> Rows:
@@ -105,13 +105,13 @@ def test_a_login_that_may_do_more_runs_nothing(plain: Shop, grant: tuple[str, ..
     [
         {"roles": {"reader": "a"}},
         {"logins": {"a": "b"}},
-        {"logins": {"a": "a", "b": "b"}},
+        {"logins": {"workspace": "a", "b": "b"}},
         {"value_scope": {"columns": ["region"], "visible_in": "public.orders"}},
     ],
 )
 def test_a_shared_login_is_the_sources_only_role(plain: Shop, changes: dict[str, object]) -> None:
     with pytest.raises(ValueError, match=r"shared login"):
-        plain.source(**{"roles": {}, "logins": {"a": "a"}, "shared_login": True, **changes})
+        plain.source(**{"roles": {}, "logins": {"workspace": "a"}, "shared_login": True, **changes})
 
 
 def test_an_operator_source_still_needs_row_level_security(plain: Shop, tmp_path: Path) -> None:

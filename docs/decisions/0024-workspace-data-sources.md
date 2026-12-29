@@ -133,7 +133,7 @@ companies together could still slow other workspace sources; DG-05.04 measures h
    dates start shown, with a reminder that they can be personal data too.
 5. **Turn on.** Until then nobody can ask. A draft left for 24 hours is deleted.
 
-If a column's type changes later in the database, that column is hidden until it is reviewed again.
+If a column's type changes later in the database, that column is hidden, within 60 seconds, until it is reviewed again.
 
 ### 9. Changes apply to the next call
 

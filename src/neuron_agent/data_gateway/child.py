@@ -90,7 +90,15 @@ def _operations(source: SourceConfig, passwords: dict[str, SecretStr]) -> dict[s
         tables, notes = onboard.draft_tables(source, password_for, schema, open_connection=_open)
         return {"tables": tables, "notes": notes}
 
-    return {"run": run, "check": check, "draft_tables": draft_tables}
+    def column_types() -> dict[str, Any]:
+        return {"tables": onboard.column_types(source, password_for, open_connection=_open)}
+
+    return {
+        "run": run,
+        "check": check,
+        "draft_tables": draft_tables,
+        "column_types": column_types,
+    }
 
 
 def _answer(operation: Callable[..., dict[str, Any]], arguments: dict[str, Any]) -> dict[str, Any]:

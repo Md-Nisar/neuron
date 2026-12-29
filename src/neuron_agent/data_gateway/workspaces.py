@@ -1,0 +1,215 @@
+# Copyright 2026 Md Nisar Ahmed
+# SPDX-License-Identifier: Apache-2.0
+
+"""Workspaces' own sources, ready to answer (ADR 0024 decisions 1, 5, 7 and 9; DG-05.07).
+
+The store is read at every call and again before every statement, so a source that was changed,
+turned off or deleted runs nothing more. What is kept between calls (the executor and the
+columns' types) belongs to exactly the row it was made from.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Hashable, Iterable
+from dataclasses import dataclass, field
+
+import psycopg
+import structlog
+from pydantic import SecretStr
+
+from neuron_agent.data_gateway.auth import Workspace
+from neuron_agent.data_gateway.contained import ContainedExecutor
+from neuron_agent.data_gateway.destination import Destination, Network
+from neuron_agent.data_gateway.executor import MAX_BYTES, ExecutionFailed, Rows, Runs
+from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, SourceConfig
+from neuron_agent.data_gateway.store import SourceStore, StoredSource, owner_of
+from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql
+
+log = structlog.get_logger(__name__)
+
+KEPT_SECONDS = 300.0  # an executor, which holds a password, unused this long is dropped
+MAX_KEPT = 64
+# How long the columns' types are trusted, as long as a login's rights (`HARDENED_SECONDS`): a
+# column whose type changed is hidden within this.
+TYPES_SECONDS = 60.0
+
+
+class NothingToAsk(Exception):
+    """Every column was hidden: none has the type it was reviewed with any more."""
+
+
+@dataclass(eq=False)
+class _Kept:
+    stored: StoredSource
+    source: SourceConfig  # as reviewed
+    executor: ContainedExecutor
+    used: float
+    shown: SourceConfig | None = None  # without the columns whose type changed
+    checked: float = field(default=0.0)
+
+
+@dataclass(frozen=True)
+class Opened:
+    source: SourceConfig
+    executor: Runs
+    version: Hashable  # changes with anything an answer depends on
+
+
+class _Guarded:
+    """Runs a statement only while the source is still exactly the one the call began with."""
+
+    def __init__(self, store: SourceStore, workspace: Workspace, kept: _Kept) -> None:
+        self._store, self._workspace, self._kept = store, workspace, kept
+
+    def run(
+        self, statement: ValidatedSql, *, role: str, max_rows: int, max_bytes: int = MAX_BYTES
+    ) -> Rows:
+        return self._kept.executor.run(
+            statement, role=role, max_rows=max_rows, max_bytes=max_bytes, still=self._still
+        )
+
+    def _still(self) -> None:
+        stored = self._kept.stored
+        try:
+            now = self._store.get(self._workspace, stored.source_id)
+        except psycopg.Error as exc:
+            raise ExecutionFailed from exc
+        if now is None or not now.on or now.version != stored.version:
+            raise ExecutionFailed
+
+
+class WorkspaceSources:
+    def __init__(
+        self, store: SourceStore, *, refused: Iterable[Network] = (), allow_private: bool = False
+    ) -> None:
+        self._store = store
+        self._refused, self._allow_private = tuple(refused), allow_private
+        self._lock = threading.Lock()
+        self._kept: OrderedDict[str, _Kept] = OrderedDict()  # by source, last used last
+        self._sweeper: threading.Timer | None = None
+
+    def listed(self, workspace: Workspace) -> list[StoredSource]:
+        return [stored for stored in self._store.owned(workspace) if stored.on]
+
+    def find(self, workspace: Workspace, source_id: str) -> StoredSource | None:
+        """The workspace's source, on or not. Raises `psycopg.Error` when the store is down."""
+        stored = self._store.get(workspace, source_id)
+        if stored is None or not stored.on:
+            self._drop(source_id, owner_of(workspace))
+        return stored
+
+    def open(self, workspace: Workspace, stored: StoredSource) -> Opened:
+        """What `find` gave, ready to run. Raises `Unreadable`, `NothingToAsk` or
+        `ExecutionFailed`."""
+        kept = self._keep(workspace, stored)
+        if kept.shown is None or time.monotonic() - kept.checked > TYPES_SECONDS:
+            kept.shown = _shown(kept.source, kept.executor.column_types())
+            kept.checked = time.monotonic()
+        shown = kept.shown
+        if not shown.tables:
+            raise NothingToAsk
+        columns = frozenset((t, c) for t, found in shown.tables.items() for c in found)
+        return Opened(shown, _Guarded(self._store, workspace, kept), (stored.version, columns))
+
+    def close(self) -> None:
+        with self._lock:
+            kept = list(self._kept.values())
+            self._kept.clear()
+            if self._sweeper is not None:
+                self._sweeper.cancel()
+        for one in kept:
+            one.executor.close()
+        self._store.close()
+
+    def _keep(self, workspace: Workspace, stored: StoredSource) -> _Kept:
+        now = time.monotonic()
+        with self._lock:
+            kept = self._kept.get(stored.source_id)
+            if kept is None or kept.stored != stored:
+                password = self._store.password(workspace, stored)
+                made = _Kept(stored, *self._make(stored, password), used=now)
+                self._kept[stored.source_id] = made
+                gone = [kept] if kept is not None else []
+                kept = made
+            else:
+                gone = []
+            kept.used = now
+            self._kept.move_to_end(stored.source_id)
+            if len(self._kept) > MAX_KEPT:
+                gone.append(self._kept.popitem(last=False)[1])
+            if self._sweeper is None:
+                self._sweep_later()
+        for other in gone:
+            other.executor.close()
+        return kept
+
+    def _make(
+        self, stored: StoredSource, password: SecretStr
+    ) -> tuple[SourceConfig, ContainedExecutor]:
+        source = SourceConfig.model_validate(
+            {
+                "source_id": stored.source_id,
+                "title": stored.title,
+                "description": "",
+                "shared_login": True,
+                "logins": {WORKSPACE_ROLE: stored.username},
+                "database": {
+                    "host": stored.host,
+                    "port": stored.port,
+                    "dbname": stored.dbname,
+                    "sslmode": "verify-full",
+                },
+                "tables": stored.tables,
+                "pii": PiiPolicy.MASK,  # a column tagged `pii` is one shown only as a count
+            }
+        )
+        place = Destination(stored.host, stored.port, self._refused, self._allow_private)
+        executor = ContainedExecutor(
+            source,
+            {stored.username: password},
+            place.dial,
+            stored.ca_pem,
+            owner=stored.owner,
+        )
+        return source, executor
+
+    def _drop(self, source_id: str, owner: str) -> None:
+        with self._lock:
+            kept = self._kept.get(source_id)
+            if kept is None or kept.stored.owner != owner:  # asked about by another workspace
+                return
+            del self._kept[source_id]
+        kept.executor.close()
+
+    def _sweep_later(self) -> None:
+        self._sweeper = threading.Timer(KEPT_SECONDS / 2, self._sweep)
+        self._sweeper.daemon = True
+        self._sweeper.start()
+
+    def _sweep(self) -> None:
+        with self._lock:
+            oldest = time.monotonic() - KEPT_SECONDS
+            gone = [self._kept.pop(i) for i, k in list(self._kept.items()) if k.used < oldest]
+            self._sweeper = None
+            if self._kept:
+                self._sweep_later()
+        for kept in gone:
+            kept.executor.close()
+
+
+def _shown(source: SourceConfig, live: dict[str, dict[str, str]]) -> SourceConfig:
+    """The source without each column that is gone, unreadable, or not of the reviewed type."""
+    tables = {
+        table: {n: c for n, c in columns.items() if live.get(table, {}).get(n) == c.type}
+        for table, columns in source.tables.items()
+    }
+    hidden = sum(map(len, source.tables.values())) - sum(map(len, tables.values()))
+    if hidden:
+        log.warning("data_gateway_columns_hidden", source_id=source.source_id, columns=hidden)
+    # Not `model_copy`, which would copy the catalog the source has already made.
+    return SourceConfig.model_construct(
+        **{**dict(source), "tables": {table: found for table, found in tables.items() if found}}
+    )

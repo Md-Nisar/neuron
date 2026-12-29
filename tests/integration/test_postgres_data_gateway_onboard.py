@@ -151,7 +151,7 @@ def test_what_the_check_fails_the_gateway_refuses(shop: Shop, change: str, probl
     source = shop.source()
     assert source.database is not None
     with connect(source.database, shop.login, SecretStr(_PASSWORD), timeout_ms=1000) as conn:
-        set_role(conn, shop.role)
+        set_role(conn, shop.source(), shop.role)
         assert not_hardened(conn, source.tables)
 
 

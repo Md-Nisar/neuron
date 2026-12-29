@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import secrets
 from dataclasses import dataclass, field, replace
+from typing import Any, Literal
 
 import psycopg
 from psycopg.rows import class_row
@@ -24,9 +25,11 @@ from neuron_agent.data_gateway.vault import Binding, Unreadable, Vault
 
 PREFIX = "ws_"
 _POOL_SIZE = 8  # below the login's CONNECTION LIMIT
-_CONNECT_TIMEOUT = 5
+_CONNECT_TIMEOUT = 2
+_MAX_WAITING = 8  # past this a call fails at once, so a store that is down holds few threads
 _COLUMNS = (
-    "source_id, owner, title, host, port, dbname, username, ca_pem, key_id, password, version"
+    "source_id, owner, title, host, port, dbname, username, ca_pem, key_id, password, version,"
+    " state, tables"
 )
 
 
@@ -50,7 +53,13 @@ class StoredSource:
     ca_pem: str | None = field(repr=False)
     key_id: str
     password: bytes = field(repr=False)  # encrypted
-    version: int
+    version: int  # one higher at every change
+    state: Literal["draft", "on", "off"]
+    tables: dict[str, dict[str, Any]] = field(repr=False)  # as `SourceConfig.tables`
+
+    @property
+    def on(self) -> bool:
+        return self.state == "on"
 
     @property
     def binding(self) -> Binding:
@@ -79,6 +88,7 @@ class SourceStore:
             min_size=1,
             max_size=_POOL_SIZE,
             timeout=_CONNECT_TIMEOUT,
+            max_waiting=_MAX_WAITING,
             open=False,
         )
         self._pool.open(wait=False)
@@ -137,6 +147,17 @@ class SourceStore:
                 " WHERE source_id = %s AND owner = %s",
                 (source_id, owner_of(workspace)),
             ).fetchone()
+
+    def owned(self, workspace: Workspace) -> list[StoredSource]:
+        with (
+            self._pool.connection() as conn,
+            conn.cursor(row_factory=class_row(StoredSource)) as cursor,
+        ):
+            return cursor.execute(
+                f"SELECT {_COLUMNS} FROM gateway_sources.sources"  # noqa: S608 # nosec B608
+                " WHERE owner = %s ORDER BY title, source_id",
+                (owner_of(workspace),),
+            ).fetchall()
 
     def password(self, workspace: Workspace, source: StoredSource) -> SecretStr:
         """Raises `Unreadable`. The owner comes from the caller, never from the stored row."""

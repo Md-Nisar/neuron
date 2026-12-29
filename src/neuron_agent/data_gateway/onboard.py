@@ -106,7 +106,7 @@ def _as_role(
         conn.execute(
             f"SET LOCAL search_path = pg_catalog, pg_temp; SET LOCAL statement_timeout = {timeout}"
         )
-        set_role(conn, role)
+        set_role(conn, source, role)
         yield conn
         conn.rollback()
 
@@ -200,6 +200,24 @@ def _check_columns(conn: Connection, source: SourceConfig, role: str, report: Re
             if declared.tag is None and readable(as_declared) and not readable(Column(kind)):
                 report.fail(f"{table}.{name}: declared {declared.type} but is {kind}; tag it")
     return sorted(live)
+
+
+def column_types(
+    source: SourceConfig, password_for: PasswordFor, open_connection: OpenConnection = connect
+) -> dict[str, dict[str, str]]:
+    """The type now of each column of the source's tables that a data role may read."""
+    where = sql.SQL("n.nspname || '.' || c.relname = ANY({})").format(
+        sql.Literal(sorted(source.tables))
+    )
+    found: dict[str, dict[str, str]] = {}
+    for role, login in source.logins.items():
+        password = password_for(source.source_id, login)
+        assert password is not None  # noqa: S101 # nosec B101 - the executor's own
+        with _as_role(source, role, login, password, open_connection) as conn:
+            for table, column, kind, allowed in conn.execute(_COLUMNS.format(where=where)):
+                if allowed:
+                    found.setdefault(table, {})[column] = kind
+    return found
 
 
 def _never_read(tag: Tag | None, pii: PiiPolicy) -> bool:

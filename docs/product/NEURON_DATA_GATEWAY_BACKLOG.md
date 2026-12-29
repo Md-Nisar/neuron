@@ -2116,17 +2116,18 @@ DG-05.07 does.
 
 **Story.** As an admin, I want a change to work straight away.
 
-- [ ] A source that is added, changed, turned off or deleted behaves so at the next call, with no restart.
-- [ ] A question already running when its source is turned off or deleted runs no further statement.
-- [ ] A company's caller sees only its own sources, and no operator source even with that source's scope.
-- [ ] After a change, no cached answer, check or connection of the old version is used, the verdict cache included.
-- [ ] Limits hold per source, per owner and over all workspace sources; one busy workspace does not block another.
-- [ ] A source whose server was killed at the deadline is refused for a while, and four hostile sources no longer make every other
+- [x] A source that is added, changed, turned off or deleted behaves so at the next call, with no restart.
+- [x] A question already running when its source is turned off or deleted runs no further statement.
+- [x] A company's caller sees only its own sources, and no operator source even with that source's scope.
+- [x] After a change, no cached answer, check or connection of the old version is used, the verdict cache included.
+- [x] Limits hold per source, per owner and over all workspace sources; one busy workspace does not block another.
+- [x] A source whose server was killed at the deadline is refused for a while, and four hostile sources no longer make every other
       workspace "busy", as DG-05.04 measured. Readiness still opens no connection to a workspace source.
-- [ ] A column whose type in the database no longer matches the reviewed one is hidden until reviewed.
-- [ ] The database user name is in no answer, citation, prompt or audit record; `workspace` stands in its place. The SQL model is
+- [x] A column whose type in the database no longer matches the reviewed one is hidden, within 60 seconds,
+      until reviewed.
+- [x] The database user name is in no answer, citation, prompt or audit record; `workspace` stands in its place. The SQL model is
       not told that the database limits rows to the caller. A user name such as `postgres.ref` works.
-- [ ] If the store is down, workspace sources answer an error and operator sources keep working.
+- [x] If the store is down, workspace sources answer an error and operator sources keep working.
 
 **Where.** `create_app` in `data_gateway/app.py` builds its sources once at start; `ask.py` keeps the verdict cache.
 

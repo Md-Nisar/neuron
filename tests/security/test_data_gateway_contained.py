@@ -368,6 +368,125 @@ def test_an_idle_child_gives_way_to_another_source_and_a_busy_one_does_not(
         waiting.join()
 
 
+@contextlib.contextmanager
+def _workspace(source_id: str, port: int, owner: str) -> Iterator[ContainedExecutor]:
+    executor = ContainedExecutor(
+        _source().model_copy(update={"source_id": source_id}),
+        {"reader": SecretStr("p")},
+        lambda: socket.create_connection(("127.0.0.1", port), 5),
+        owner=owner,
+    )
+    try:
+        yield executor
+    finally:
+        executor.close()
+
+
+def _types(executor: ContainedExecutor) -> None:
+    with contextlib.suppress(ExecutionFailed):
+        executor.column_types()
+
+
+def _late(executor: ContainedExecutor) -> None:
+    with pytest.raises(ExecutionTimeout):
+        executor.column_types()
+
+
+@pytest.fixture
+def _fresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(contained, "_resting", contained._Resting())
+    monkeypatch.setattr(contained, "_LATE_SECONDS", 1.0)
+    monkeypatch.setattr(contained, "_OVERHEAD_SECONDS", 1.0)
+
+
+@pytest.mark.usefixtures("_fresh")
+def test_four_hostile_sources_do_not_keep_the_others_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Measured before this (DG-05.04): they held every child, and the others were "busy"."""
+    monkeypatch.setattr(contained, "_WAIT_FOR_CHILD", 0.5)
+    with (
+        _server(_never_greets) as hanging,
+        _server(lambda conn: conn.close()) as closing,
+        contextlib.ExitStack() as opened,
+    ):
+        hostile = [
+            opened.enter_context(_workspace(f"bad{n}", hanging, f"bad{n}")) for n in range(4)
+        ]
+        threads = [threading.Thread(target=_types, args=(e,)) for e in hostile for _ in range(3)]
+        for thread in threads:
+            thread.start()
+        time.sleep(0.8)
+        good = opened.enter_context(_workspace("good", closing, "good"))
+        with pytest.raises(ExecutionFailed) as failed:  # its own server's answer
+            good.column_types()
+        assert not isinstance(failed.value, ExecutionBusy | ExecutionTimeout)
+        assert contained._pool._running.total() <= contained.MAX_CHILDREN
+        for thread in threads:
+            thread.join()
+        for executor in hostile:  # and now each is left alone, without starting a child
+            started = time.monotonic()
+            with pytest.raises(ExecutionBusy):
+                executor.column_types()
+            assert time.monotonic() - started < 0.1
+
+
+@pytest.mark.usefixtures("_fresh")
+def test_a_late_server_is_left_alone_longer_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also when it answers in time in between, as one that hangs only statements would."""
+    monkeypatch.setattr(contained, "_FIRST_REST", 0.5)
+    with (
+        _server(_never_greets) as hanging,
+        _server(lambda conn: conn.close()) as closing,
+        _workspace("shop", hanging, "a") as late,
+        _workspace("again", closing, "a") as quick,  # the same server, added again
+        _workspace("other", closing, "b") as other,  # another company's
+    ):
+        _late(late)
+        for executor in (late, quick):
+            with pytest.raises(ExecutionBusy):
+                executor.column_types()
+        with pytest.raises(ExecutionFailed) as failed:
+            other.column_types()
+        assert not isinstance(failed.value, ExecutionBusy)
+        time.sleep(0.6)
+        _types(quick)
+        _late(late)
+        time.sleep(0.6)
+        with pytest.raises(ExecutionBusy):  # twice as long
+            late.column_types()
+
+
+def test_two_late_calls_at_once_count_once_and_an_hour_forgives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resting = contained._Resting()
+    resting.late("s")
+    resting.late("s")
+    assert resting._servers["s"][0] == 1
+    now = time.monotonic()
+    monkeypatch.setattr(contained.time, "monotonic", lambda: now + 3700)
+    resting.late("s")
+    assert resting._servers["s"][0] == 1
+
+
+def test_one_owners_sources_share_its_places(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(contained, "_WAIT_FOR_CHILD", 0.0)
+    pool = contained._Pool()
+    for owner in ("a", "a"):
+        pool.reserve(owner)
+    with pytest.raises(ExecutionBusy):
+        pool.reserve("a")
+    pool.reserve("b")
+    pool.reserve("c")  # half are taken: from here each owner gets one
+    with pytest.raises(ExecutionBusy):
+        pool.reserve("b")
+    for owner in ("d", "e", "f", "g"):
+        pool.reserve(owner)
+    with pytest.raises(ExecutionBusy):
+        pool.reserve("h")
+    pool.release("a")
+    pool.reserve("h")
+
+
 def test_an_idle_child_ends_by_itself(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(contained, "IDLE_SECONDS", 0.3)
     before = len(_children())
@@ -392,7 +511,7 @@ def test_nothing_is_left_after_a_hundred_failures(monkeypatch: pytest.MonkeyPatc
     assert len(_children()) == children
     assert threading.active_count() <= threads
     assert len(os.listdir("/proc/self/fd")) <= descriptors + 1
-    assert contained._pool._running == 0
+    assert contained._pool._running.total() == 0
 
 
 def _of(rows: object) -> bytes:
