@@ -58,6 +58,7 @@ class Record:
     tool: str
     at: datetime = field(default_factory=lambda: datetime.now(UTC))
     subject_hash: str | None = None
+    workspace_id: str | None = None  # the company, as signed; None too for a person's own sources
     source_id: str | None = None
     engine: str | None = None
     engine_version: str | None = None
@@ -115,11 +116,11 @@ class PostgresSink:
             conn.execute(
                 "INSERT INTO gateway_audit.calls (query_id, at, subject_hash, source_id, tool,"
                 " engine, engine_version, status, reason_code, rejection, sql_sha256, tables,"
-                " row_count, role, duration_ms, passages_found, users_words) VALUES"
+                " row_count, role, duration_ms, passages_found, users_words, workspace_id) VALUES"
                 " (%(query_id)s, %(at)s, %(subject_hash)s, %(source_id)s, %(tool)s, %(engine)s,"
                 " %(engine_version)s, %(status)s, %(reason_code)s, %(rejection)s,"
                 " %(sql_sha256)s, %(tables)s, %(row_count)s, %(role)s, %(duration_ms)s,"
-                " %(passages_found)s, %(users_words)s)",
+                " %(passages_found)s, %(users_words)s, %(workspace_id)s)",
                 values,
             )
 

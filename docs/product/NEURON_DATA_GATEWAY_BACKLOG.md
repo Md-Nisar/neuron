@@ -2103,11 +2103,11 @@ DG-05.07 does.
 
 **Story.** As a security reviewer, I want the gateway to know, from a signature, which workspace is asking.
 
-- [ ] A company assertion holds the verified workspace ID and role; a personal one holds the owner key. Both use the new audience.
-- [ ] A missing, malformed or doubled workspace claim, or an unknown role, is refused.
-- [ ] The gateway from before this story refuses the new assertion.
-- [ ] A prompt or tool argument naming a workspace changes nothing.
-- [ ] Each audit record of a workspace call holds the workspace ID. The audit script upgrades an existing table, and
+- [x] A company assertion holds the verified workspace ID and role; a personal one holds the owner key. Both use the new audience.
+- [x] A missing, malformed or doubled workspace claim, or an unknown role, is refused.
+- [x] The gateway from before this story refuses the new assertion.
+- [x] A prompt or tool argument naming a workspace changes nothing.
+- [x] Each audit record of a workspace call holds the workspace ID. The audit script upgrades an existing table, and
       the previous gateway still works after it.
 
 **Where.** `security/identity_assertion.py`, `data_gateway/auth.py`, `data_gateway/audit.py`, `deploy/data_gateway/audit.sql`.
