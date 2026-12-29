@@ -57,7 +57,9 @@ async function company(page: Page): Promise<string[]> {
       details: details(),
       change_password: false,
     };
-    return route.fulfill({ json: { status: "ok", sources: state === null ? [] : [source] } });
+    return route.fulfill({
+      json: { status: "ok", can_manage: true, sources: state === null ? [] : [source] },
+    });
   });
   return sent;
 }
@@ -125,3 +127,29 @@ for (const [device, width] of [
     await expect(page.getByRole("button", { name: "Delete" })).toBeFocused();
   });
 }
+
+test("a person connects their own under Your data", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const sent = await company(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await page.locator("#username").fill(`data${Date.now().toString(36)}`);
+  await page.locator("#login").click();
+  await page.getByRole("button", { name: "Open sidebar" }).click();
+  await page.getByRole("button", { name: "Your data", exact: true }).click();
+
+  await page.getByRole("button", { name: "Connect a database" }).click();
+  await accessible(page);
+  await page.getByLabel("Name").fill("Shop");
+  await page.getByLabel("Host").fill("db.example.com");
+  await page.getByLabel("Database", { exact: true }).fill("shop");
+  await page.getByLabel("User", { exact: true }).fill("neuron_reader");
+  await page.getByLabel("Password").fill("s3cret");
+  await page.getByRole("button", { name: "Test and save" }).click();
+  await page.getByRole("checkbox", { name: /public.orders/ }).check();
+  await accessible(page);
+  await page.getByRole("button", { name: "Save and turn on" }).click();
+  await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
+  await accessible(page);
+  expect(sent).toEqual(["POST data-sources", "PUT tables", "PUT state"]);
+});
