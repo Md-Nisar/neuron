@@ -384,6 +384,18 @@ def test_tests_of_a_login_are_limited(company: Company, monkeypatch: pytest.Monk
     assert len(dialled) == 2
 
 
+def test_a_company_has_a_limit_below_that_of_its_people(
+    company: Company, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(manage, "TESTS_PER_COMPANY", 1)
+    monkeypatch.setattr(manage, "LISTS_PER_COMPANY", 1)
+    ours = company.gateway.source_id
+    said = [company.connect(password=WRONG)["problem"] for _ in range(2)]
+    assert said == ["wrong_login", "too_many_tests"]
+    assert company("list_source_tables", source_id=ours)["status"] == "ok"
+    assert company("list_source_tables", source_id=ours)["problem"] == "too_many_tests"
+
+
 def test_lists_of_tables_are_limited(company: Company, monkeypatch: pytest.MonkeyPatch) -> None:
     ours = company.gateway.source_id
     monkeypatch.setattr(manage, "LISTS_PER_PERSON", 1)

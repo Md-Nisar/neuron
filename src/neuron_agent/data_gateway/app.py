@@ -177,8 +177,8 @@ class _Admission:
         self._by_user: dict[tuple[str, str], int] = {}
 
     async def run[T](self, who: Caller, work: Callable[[], T], *, stops: bool = False) -> T:
-        """`stops`: turns off or deletes a source. That never waits for a customer's server, so the
-        questions still running against one cannot keep it from being done."""
+        """`stops`: turns off or deletes a source. That never waits for a customer's server, so it
+        does not count towards the workspace's few: other people's questions cannot block it."""
         user = (who.identity_provider, who.subject)
         held = self._by_user.get(user, 0)
         if self._running >= self._total or held >= self._per_user:
