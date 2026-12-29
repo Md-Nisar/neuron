@@ -2054,14 +2054,16 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 
 **Story.** As the operator, I want customers unable to reach our network through the host field.
 
-- [ ] Refused: IP addresses, lists such as `a.com,b.com`, socket paths, `localhost`, and names resolving to any private, loopback,
+- [x] Refused: IP addresses, lists such as `a.com,b.com`, socket paths, `localhost`, and names resolving to any private, loopback,
       link-local, metadata or embedded-IPv4 address, even when another of their addresses is public.
-- [ ] A name that resolves to a public address when checked and a private one afterwards never reaches the private one.
-- [ ] A certificate that is expired, untrusted or for another name is refused.
-- [ ] A pasted CA works. Without one, a certificate from a public CA works in the shipped container image.
-- [ ] Networks on the operator's refuse list are refused, also through another name for the same address.
-- [ ] Staging and production do not start with private addresses allowed.
-- [ ] Planted `PGHOSTADDR` and `PGSERVICE` variables, a `~/.pgpass` file and a client certificate are not used. An empty password is refused.
+- [x] A name that resolves to a public address when checked and a private one afterwards never reaches the private one.
+- [x] A certificate that is expired, untrusted or for another name is refused.
+- [x] A pasted CA works. Without one, a certificate from a public CA works in the shipped container image.
+- [x] Networks on the operator's refuse list are refused, also through another name for the same address.
+- [x] Staging and production do not start with private addresses allowed.
+- [x] Planted `PGHOSTADDR` and `PGSERVICE` variables, a `~/.pgpass` file and a client certificate are not used. An empty password is refused.
+
+**Result.** `data_gateway/destination.py`. DG-05.07 puts it to use, always with `sslmode` `verify-full`.
 
 **Where.** `connect` in `executor.py`; reuse `reject_non_public_address` in `security/input_policy.py`.
 

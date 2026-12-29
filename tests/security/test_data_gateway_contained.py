@@ -205,7 +205,7 @@ def _peak_kb() -> int:
     return int(status.split("VmHWM:")[1].split()[0])
 
 
-def _certificate(folder: Path, name: str) -> tuple[Path, Path]:
+def _certificate(folder: Path, name: str, days: int = 1) -> tuple[Path, Path]:
     """A self-signed certificate for `name`, which is its own CA, and its key."""
     key = ec.generate_private_key(ec.SECP256R1())
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
@@ -216,8 +216,8 @@ def _certificate(folder: Path, name: str) -> tuple[Path, Path]:
         .issuer_name(subject)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=1))
+        .not_valid_before(now - timedelta(days=9))
+        .not_valid_after(now + timedelta(days=days))
         .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
         .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
         .sign(key, hashes.SHA256())
@@ -235,17 +235,25 @@ def _certificate(folder: Path, name: str) -> tuple[Path, Path]:
 
 
 @pytest.mark.parametrize(
-    ("served", "trusted", "accepted"),
+    ("served", "trusted", "days", "accepted"),
     [
-        ("db.customer.test", "db.customer.test", True),
-        ("other.customer.test", "other.customer.test", False),  # trusted, for another name
-        ("db.customer.test", "other.customer.test", False),  # the right name, not trusted
+        ("db.customer.test", "db.customer.test", 1, True),
+        ("db.customer.test", None, 1, True),  # by a public CA: none was pasted
+        ("other.customer.test", "other.customer.test", 1, False),  # trusted, for another name
+        ("db.customer.test", "other.customer.test", 1, False),  # the right name, not trusted
+        ("db.customer.test", "db.customer.test", -1, False),  # expired
     ],
 )
 def test_the_confined_child_still_checks_the_servers_certificate(
-    served: str, trusted: str, accepted: bool, tmp_path: Path
+    served: str,
+    trusted: str | None,
+    days: int,
+    accepted: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    made = {name: _certificate(tmp_path, name) for name in {served, trusted}}
+    made = {name: _certificate(tmp_path, name, days) for name in {served, trusted or served}}
+    monkeypatch.setattr(contained.certifi, "contents", made[served][0].read_text)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(*made[served])
     greeted = threading.Event()
@@ -257,17 +265,53 @@ def test_the_confined_child_still_checks_the_servers_certificate(
             if secure.recv(1):
                 greeted.set()
 
-    source = _source(sslmode="verify-full", ca_file=str(made[trusted][0]))
+    source = _source(sslmode="verify-full")
     with _server(behave) as port:
         executor = ContainedExecutor(
             source,
             {"reader": SecretStr("p")},
             lambda: socket.create_connection(("127.0.0.1", port), 5),
+            None if trusted is None else made[trusted][0].read_text(),
         )
         with pytest.raises(ExecutionFailed):
             executor.run(_statement(source), role="reader", max_rows=10)
         executor.close()
     assert greeted.is_set() == accepted
+
+
+def test_nothing_but_the_forms_values_reaches_the_driver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".pgpass").write_text("*:*:*:*:planted")
+    (tmp_path / ".pgpass").chmod(0o600)
+    (tmp_path / ".postgresql").mkdir()
+    (tmp_path / ".postgresql" / "postgresql.crt").write_text("planted")
+    for name, value in {
+        "HOME": str(tmp_path),
+        "PGHOSTADDR": "203.0.113.1",
+        "PGSERVICE": "planted",
+        "PGOPTIONS": "-c role=planted",
+        "PGPASSWORD": "planted",
+        "PGSSLCERT": str(tmp_path / ".postgresql" / "postgresql.crt"),
+    }.items():
+        monkeypatch.setenv(name, value)
+    seen: list[bytes] = []
+
+    def behave(conn: socket.socket) -> None:
+        seen.append(conn.recv(4096))
+        conn.sendall(_message(b"R", struct.pack("!I", 3)))  # asks for the password as text
+        seen.append(conn.recv(4096))
+
+    with _server(behave) as port, _executor(port, "typed") as executor:
+        with pytest.raises(ExecutionFailed):
+            executor.run(_statement(_source()), role="reader", max_rows=10)
+    assert seen[1] == _message(b"p", b"typed\0")
+    assert b"reader" in seen[0] and b"planted" not in seen[0]
+
+
+def test_an_empty_password_is_refused() -> None:
+    with pytest.raises(ValueError, match="empty"), _executor(9, ""):
+        pass
 
 
 def test_other_sources_answer_while_a_server_hangs() -> None:
@@ -556,15 +600,6 @@ def test_only_the_child_may_take_sql_as_already_validated() -> None:
     package = Path(sandbox.__file__).parents[1]
     users = {p.name for p in package.rglob("*.py") if re.search(r"\breceived\(", p.read_text())}
     assert users == {"child.py", "validator.py"}
-
-
-def test_a_ca_file_that_cannot_be_read_leaves_nothing_behind(tmp_path: Path) -> None:
-    source = _source(ca_file=str(tmp_path / "missing.pem"))
-    threads, statement = threading.active_count(), _statement(source)
-    executor = ContainedExecutor(source, {"reader": SecretStr("p")}, socket.socket)
-    with pytest.raises(ExecutionFailed):
-        executor.run(statement, role="reader", max_rows=10)
-    assert threading.active_count() == threads
 
 
 def test_relays_listen_only_on_their_own_ports() -> None:
