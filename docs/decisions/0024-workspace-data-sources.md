@@ -6,7 +6,7 @@ Accepted (2026-12-29, owner approval). The owner approved decisions D44 to D48 b
 built. Stories are in epic DG-E05 of the
 [Data Gateway backlog](../product/NEURON_DATA_GATEWAY_BACKLOG.md). Amends ADR 0016 and ADR 0023 (see "Amendments").
 
-**Tightened after acceptance, owner to confirm.** The security review for the threat model (DG-05.01) added decision 13, and
+**Tightened after acceptance, confirmed by the owner (2026-12-29).** The security review for the threat model (DG-05.01) added decision 13, and
 stricter rules in decisions 4, 6, 7, 8, 11 and 12. D44 to D48 are unchanged.
 
 D43 still applies: the Data Gateway is off by default and unreleased. This work may be built and tested
