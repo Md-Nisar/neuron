@@ -2135,6 +2135,7 @@ DG-05.07 does.
 - [ ] A failed test saves nothing. Its reason is one of: wrong login, cannot be reached, certificate not trusted, login can write.
       A refused address says "cannot be reached". No database message is returned.
 - [ ] Listing tables reads the catalog only, never a row, and names the tables that cannot be used and why.
+- [ ] Column names from the customer's database are untrusted text: limited in length, and refused when they hold control characters.
 - [ ] Turning on needs at least one table; text columns not reviewed stay hidden from the SQL model and from answers.
 - [ ] Changing the destination without the password is refused. Changing only the title or tables keeps it.
 - [ ] An edit based on an old version is refused, telling the caller to reload.
