@@ -192,8 +192,8 @@ Models checked on the free tier for chat (`APP_DEFAULT_MODEL=nvidia:<id>`), reas
 
 | Model | Use for | Table test, 2026-11-16 |
 |---|---|---|
-| `nvidia/nemotron-3-ultra-550b-a55b` | Not now: `404` for this key since December 2026 (#850). It was the reference model until 2026-12-28, and is still tried first by `ai-review` | 8 of 8, about 3.5 minutes |
-| `nvidia/nemotron-3.5-super-vl-120b-a12b` | Reference model for chat and evaluation (nightly, baselines) since 2026-12-28; second `ai-review` model | 8 of 8, about 1.5 minutes |
+| `nvidia/nemotron-3-ultra-550b-a55b` | First `ai-review` model. The project's key lost access to it by 2026-12-24 (HTTP 404), so `ai-review` falls back to the next one | 8 of 8, about 3.5 minutes |
+| `nvidia/nemotron-3.5-super-vl-120b-a12b` | Reference model for chat and evaluation (nightly, baselines); second `ai-review` model | 8 of 8, about 1.5 minutes |
 | `nvidia/nemotron-3.5-lightning-30b-a3b` | Quick local checks only | 7 of 8 in two runs (one structured-output error, then one miss on `table-002`) |
 | `minimaxai/minimax-m3.1-flash` | Not yet: no wrong answers, but most questions hit the free tier's rate limit | Inconclusive (`RateLimitError`) |
 | `mistralai/mistral-large-4-1t-a52b` | Not yet: no wrong answers, but most questions hit the agent's run timeout | Inconclusive (`RunTimeoutError`) |
@@ -207,7 +207,7 @@ Inconclusive means the provider's limits stopped the run, not that the model ans
 
 The nightly workflow (`.github/workflows/nightly-eval.yml`) calls NVIDIA's hosted API with a free-tier key. NVIDIA's [API Trial Terms of Service](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf) and the terms shown at [build.nvidia.com](https://build.nvidia.com) apply. **Automated runs must comply with NVIDIA's terms, rate limits and usage restrictions.**
 
-**Model check.** Before the long run, the workflow makes one tiny call and prints only the HTTP status: 401 or 403 is a bad key, 404 is an account without access to the model (NVIDIA scopes free-tier access per model), 410 a retired model. Any other status than 200 stops the job in seconds. When the model changes, probe candidates with your own key and use one that returns 200.
+**Model check.** Before the long run, the workflow makes one tiny call and prints only the HTTP status: 401 or 403 is a bad key, 404 is an account without access to the model (NVIDIA scopes free-tier access per model), 410 a retired model. Any other status than 200 stops the job in seconds. The response body is never printed, because it can name the account. When the model changes, probe candidates with your own key and use one that returns 200.
 
 Recorded usage: **one scheduled run a night** plus manual runs (`workflow_dispatch`), 3 trials by default, throttled to 15 requests per minute (limit 40). Runs 47 to 49 (November 2026) got HTTP 429 on most calls at 30 a minute, and a local run on the same key still got it on over half its calls at 8 a minute; the responses carry no rate-limit headers. The nightly therefore halves the rate, gives each call four provider retries (`APP_PROVIDER_MAX_RETRIES=4`, about 15 seconds of backoff), and runs the gated `security` and `approval` suites first, so they get the capacity before it runs out. Before the agent evals, the `knowledge-retrieval` job makes about 376 embedding and reranking calls (dataset 2.0.0), paced to 30 a minute (RAG-09.05). The two jobs run one after the other, never together. Anyone who changes the schedule, the trial count or the throttle re-checks the new usage against those terms first. Eval inputs are synthetic; keep real user data off the free tier.
 

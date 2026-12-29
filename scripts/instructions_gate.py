@@ -107,8 +107,14 @@ def pytest_configure() -> None:
 
     # A search falls back to weaker results when the provider refuses its embedding or rerank
     # call. An answer built on one says nothing about the instructions, so it is asked again.
-    degraded: list[tuple[Any, ...]] = []
-    metrics.record_knowledge_search_degraded = lambda *reason: degraded.append(reason)
+    degraded: list[tuple[str, str]] = []
+
+    def record(outcome: str, error_type: str) -> None:
+        # The reranker's content screening refuses the same input every time, in both arms.
+        if error_type != "rerank_input_refused":
+            degraded.append((outcome, error_type))
+
+    metrics.record_knowledge_search_degraded = record
 
     async def ask(self: AgentService, *args: Any, **kwargs: Any) -> Any:
         degraded.clear()

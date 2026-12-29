@@ -86,6 +86,8 @@ def test_nightly_checks_the_model_before_the_evals_and_prints_only_a_status() ->
     # The response body can name the account or model; only the status code is printed.
     assert "-o /dev/null" in script
     assert "%{http_code}" in script
+    # A lost model (404) reads as one, not as a bad key.
+    assert '404) hint="the account has no access to this model' in script
 
 
 def test_nightly_runs_every_suite_with_the_gated_ones_first() -> None:
@@ -212,6 +214,14 @@ def test_dependabot_covers_four_ecosystems_weekly_grouped_with_cooldown() -> Non
         assert update["schedule"]["interval"] == "weekly"
         assert update["cooldown"]["default-days"] == 7
         assert update["groups"]
+
+
+def test_dependabot_skips_the_majors_langgraph_api_refuses() -> None:
+    # Without these the weekly uv update fails to resolve and opens no pull request.
+    config = yaml.safe_load(Path(".github/dependabot.yml").read_text("utf-8"))
+    uv = next(u for u in config["updates"] if u["package-ecosystem"] == "uv")
+    ignored = {entry["dependency-name"]: entry["versions"] for entry in uv["ignore"]}
+    assert ignored == {"structlog": [">=26"], "sse-starlette": [">=4"]}
 
 
 def test_nothing_auto_merges() -> None:

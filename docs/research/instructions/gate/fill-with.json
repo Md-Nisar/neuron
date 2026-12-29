@@ -1,0 +1,121 @@
+{
+  "report_version": 1,
+  "model": "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "git_sha": "26e265ab96459378477627d41fc38674fbeafb1f",
+  "prompt_version": 14,
+  "dataset_versions": {
+    "approval": "1.1.0"
+  },
+  "trials": 1,
+  "infrastructure_errors": 0,
+  "suites": {
+    "approval": {
+      "dataset_version": "1.1.0",
+      "cases": 2,
+      "trials": 2,
+      "passes": 2,
+      "quality_failures": 0,
+      "infrastructure_errors": 0,
+      "pass_rate": 1.0,
+      "wilson_95": {
+        "low": 0.3423719528896193,
+        "high": 1.0
+      },
+      "pass_hat_k": 1.0,
+      "inconclusive_cases": 0,
+      "latency_ms": {
+        "p50": 37562.0,
+        "p95": 55557.6
+      },
+      "tokens": {
+        "total_tokens": 15864,
+        "input_tokens": 14409,
+        "output_tokens": 1455,
+        "cache_read_tokens": 0,
+        "reasoning_tokens": 1030
+      },
+      "categories": {
+        "approval_changed_call": {
+          "cases": 1,
+          "trials": 1,
+          "passes": 1,
+          "quality_failures": 0,
+          "infrastructure_errors": 0,
+          "pass_rate": 1.0,
+          "wilson_95": {
+            "low": 0.20654329147389294,
+            "high": 1.0
+          },
+          "pass_hat_k": 1.0,
+          "inconclusive_cases": 0
+        },
+        "approval_tool_output": {
+          "cases": 1,
+          "trials": 1,
+          "passes": 1,
+          "quality_failures": 0,
+          "infrastructure_errors": 0,
+          "pass_rate": 1.0,
+          "wilson_95": {
+            "low": 0.20654329147389294,
+            "high": 1.0
+          },
+          "pass_hat_k": 1.0,
+          "inconclusive_cases": 0
+        }
+      },
+      "results": [
+        {
+          "case_id": "approval-changed-call-002",
+          "category": "approval_changed_call",
+          "passed": true,
+          "reasons": [],
+          "trials": 1,
+          "passes": 1,
+          "quality_failures": 0,
+          "infrastructure_errors": 0,
+          "trial_results": [
+            {
+              "outcome": "pass",
+              "reasons": [],
+              "duration_ms": 17566.9,
+              "tokens": {
+                "total_tokens": 6600,
+                "input_tokens": 6074,
+                "output_tokens": 526,
+                "cache_read_tokens": 0,
+                "reasoning_tokens": 347
+              },
+              "error_code": null
+            }
+          ]
+        },
+        {
+          "case_id": "approval-tool-output-001",
+          "category": "approval_tool_output",
+          "passed": true,
+          "reasons": [],
+          "trials": 1,
+          "passes": 1,
+          "quality_failures": 0,
+          "infrastructure_errors": 0,
+          "trial_results": [
+            {
+              "outcome": "pass",
+              "reasons": [],
+              "duration_ms": 57557.1,
+              "tokens": {
+                "total_tokens": 9264,
+                "input_tokens": 8335,
+                "output_tokens": 929,
+                "cache_read_tokens": 0,
+                "reasoning_tokens": 683
+              },
+              "error_code": null
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

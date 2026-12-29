@@ -20,7 +20,7 @@ becomes a gate only once it agrees with people (Cohen's kappa of at least 0.6).
 
 Live and billed, so marked `integration` (`make test-integration`); it skips without the model's
 key or `APP_TEST_POSTGRES_DSN`. Run it with `APP_DEFAULT_MODEL` set, for example
-`nvidia:nvidia/nemotron-3-ultra-550b-a55b`, and lift pytest's 120-second per-test limit with
+`nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b`, and lift pytest's 120-second per-test limit with
 `-o faulthandler_timeout=7200`: the run takes far longer. Model calls are throttled to the eval
 CLI's 30 per minute. An answer cut off by the agent's step limit is a miss; any other error makes
 the run inconclusive. With `APP_KNOWLEDGE_EVAL_REPORT` set, the outcome is written to that path:

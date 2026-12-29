@@ -1845,7 +1845,7 @@ async def _check_knowledge_prerequisites(
     if not row["installed"] and not row["available"]:
         raise StartupCheckError(
             "the vector extension is not available on this server; use a Postgres with "
-            "pgvector (the pinned pgvector/pgvector:pg16 image)",
+            "pgvector (the pinned pgvector/pgvector:0.8.7-pg16 image)",
             VECTOR_EXTENSION_MISSING,
         )
     if not row["installed"] and not row["superuser"]:

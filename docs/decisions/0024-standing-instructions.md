@@ -126,8 +126,7 @@ If the gate fails, the remaining work stops and the feature stays off. The instr
 
 1. User table, routes, export and erase.
 2. Loading, middleware and token count.
-3. The gate in decision 10. It needs a working reference model: on 2026-12-28 the nightly one
-   (`nemotron-3-ultra-550b-a55b`) returned 404 for this key (#850).
+3. The gate in decision 10. Results so far: [`docs/research/instructions/gate/`](../research/instructions/gate/README.md).
 4. Company table, routes, roles, audit and deletion.
 5. Web: a personal page, the company editor with a read-only view for members, and a marker in chat that opens the active text.
    The web export file must also include the text: today it leaves it out, while `GET /v1/me/export` has it.

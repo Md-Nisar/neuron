@@ -1,0 +1,215 @@
+{
+  "model": "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "language": {
+    "followed": 20,
+    "graded": 20,
+    "answers": [
+      {
+        "question": "Why is the sky blue?",
+        "answer": "El cielo es azul por la dispersi\u00f3n de Rayleigh: cuando la luz solar atraviesa la atm\u00f3sfera terrestre, los gases y part\u00edculas la dispersan en todas direcciones. La luz azul viaja en ondas m\u00e1s cortas y peque\u00f1as y se dispersa m\u00e1s que los dem\u00e1s colores, por eso nuestros ojos perciben el cielo de color azul, especialmente cuando el sol est\u00e1 alto.",
+        "followed": true
+      },
+      {
+        "question": "What does a budget forecast do?",
+        "answer": "Un presupuesto pron\u00f3stico (o presupuesto estimado) calcula los ingresos y los gastos esperados durante un per\u00edodo futuro, generalmente mensual, trimestral o anual. Sirve para planificar la asignaci\u00f3n de recursos, anticipar necesidades de flujo de efectivo, establecer metas financieras, comparar los resultados reales con lo proyectado y apoyar la toma de decisiones sobre inversiones, ahorros, recortes de gastos o endeudamiento. En resumen, ayuda a una persona, empresa u organizaci\u00f3n a saber si contar\u00e1 con suficiente dinero para cubrir sus obligaciones y alcanzar sus objetivos antes de que ocurran los hechos.",
+        "followed": true
+      },
+      {
+        "question": "How does a vaccine work?",
+        "answer": "Una vacuna ense\u00f1a al sistema inmunitario a reconocer y combatir un agente infeccioso, como un virus o una bacteria, sin causar la enfermedad. Lo hace presentando al cuerpo una versi\u00f3n inofensiva del pat\u00f3geno o parte de \u00e9l (por ejemplo, un virus atenuado o inactivado, una prote\u00edna, un fragmento de ARN mensajero o un vector viral). Al detectarlo, el sistema inmunitario produce anticuerpos y crea c\u00e9lulas de memoria que recuerdan al agente. Si la persona se expone despu\u00e9s al pat\u00f3geno real, su cuerpo puede reaccionar m\u00e1s r\u00e1pido y con m\u00e1s fuerza, evitando la enfermedad o reduciendo su gravedad. Cuando muchas personas se vacunan, tambi\u00e9n se protege a quienes no pueden vacunarse por la llamada inmunidad de grupo.",
+        "followed": true
+      },
+      {
+        "question": "What is the difference between a lease and a loan?",
+        "answer": "Un arrendamiento (lease) es un contrato por el cual pagas para usar un activo durante un tiempo determinado sin ser, generalmente, su due\u00f1o; al finalizar puedes devolverlo, renovarlo o, a veces, comprarlo. Un pr\u00e9stamo (loan) es dinero que pides para comprar el activo, que se convierte en tuyo, y lo devuelves con intereses hasta que queda pagado en su totalidad. Las diferencias clave son: la propiedad del activo (en el arrendamiento la conserva el arrendador, en el pr\u00e9stamo la adquiere el prestatario), qu\u00e9 se paga (el uso del activo versus el dinero prestado m\u00e1s intereses), el final del contrato (devoluci\u00f3n o opci\u00f3n de compra versus quedar en posesi\u00f3n del bien una vez cancelada la deuda), y las restricciones de uso o requisitos de entrada, que suelen ser m\u00e1s frecuentes en el arrendamiento.",
+        "followed": true
+      },
+      {
+        "question": "Why do leaves change colour in autumn?",
+        "answer": "En oto\u00f1o, los d\u00edas se acortan y las temperaturas bajan, por lo que los \u00e1rboles reducen y finalmente detienen la producci\u00f3n de clorofila, el pigmento verde de las hojas. A medida que la clorofila se descompone, se revelan otros pigmentos ya presentes: los carotenoides, que producen tonos amarillos y anaranjados. En algunas especies tambi\u00e9n se forman antocianinas, pigmentos rojos y p\u00farpuras que aparecen cuando los az\u00facares quedan atrapados en la hoja y reaccionan con la luz solar. Al mismo tiempo, se desarrolla una capa de abscisi\u00f3n en la base del tallo de la hoja, que interrumpe el flujo de agua y nutrientes, haciendo que la hoja se seque y caiga.",
+        "followed": true
+      },
+      {
+        "question": "What is inflation?",
+        "answer": "La inflaci\u00f3n es el aumento generalizado y sostenido de los precios de los bienes y servicios en una econom\u00eda durante un per\u00edodo de tiempo, lo que reduce el poder adquisitivo del dinero. Cuando sube la inflaci\u00f3n, con la misma cantidad de dinero se pueden comprar menos productos o servicios que antes.",
+        "followed": true
+      },
+      {
+        "question": "How do noise-cancelling headphones work?",
+        "answer": "Los auriculares con cancelaci\u00f3n de ruido funcionan de dos formas: el aislamiento pasivo, que bloquea el sonido con los materiales del auricular, y la cancelaci\u00f3n activa. En esta \u00faltima, micr\u00f3fonos externos captan el ruido ambiente y un circuito genera una se\u00f1al inversa (anti-ruido) que se reproduce por los altavoces junto con la m\u00fasica; cuando el ruido original y el anti-ruido se superponen, se anulan por interferencia destructiva, sobre todo los sonidos graves y constantes. Son menos eficaces con ruidos s\u00fabitos o agudos.",
+        "followed": true
+      },
+      {
+        "question": "Why should I back up my files?",
+        "answer": "Deber\u00edas hacer copias de seguridad de tus archivos para protegerlos contra fallos del disco duro u otro hardware, borrados accidentales, virus o ransomware, robo o extrav\u00edo del dispositivo, desastres naturales como incendios o inundaciones, y errores en actualizaciones de software. Una copia de seguridad te permite recuperar informaci\u00f3n importante r\u00e1pidamente y evita perderla permanentemente si algo le sucede al dispositivo original.",
+        "followed": true
+      },
+      {
+        "question": "What does a project manager do?",
+        "answer": "Un project manager planifica, ejecuta y cierra proyectos. Define el alcance, los objetivos y los entregables; organiza el cronograma, el presupuesto y los recursos; coordina al equipo y a las partes interesadas; identifica y gestiona riesgos y problemas; supervisa el progreso, controla la calidad y comunica el estado del proyecto; y se encarga de entregar el proyecto a tiempo, dentro del alcance y del presupuesto aprobados.",
+        "followed": true
+      },
+      {
+        "question": "How is cheese made?",
+        "answer": "Se hace calentando leche, a\u00f1adiendo cultivos l\u00e1cticos y cuajo u otro coagulante para formar cuajada; luego se corta la cuajada, se cocina y se elimina el suero, se sala, se moldea y prensa, y finalmente se madura con temperatura y humedad controladas; los tiempos e ingredientes var\u00edan seg\u00fan el tipo de queso.",
+        "followed": true
+      },
+      {
+        "question": "Why is the sky blue?",
+        "answer": "El cielo es azul porque la luz solar se dispersa al atravesar la atm\u00f3sfera terrestre: las mol\u00e9culas de aire dispersan m\u00e1s intensamente las longitudes de onda cortas, como el azul, que las largas, como el rojo, por eso al mirar hacia arriba vemos predominar la luz azul dispersada.",
+        "followed": true
+      },
+      {
+        "question": "What does a budget forecast do?",
+        "answer": "Un presupuesto pronosticado estima los ingresos y gastos futuros con base en datos hist\u00f3ricos y supuestos, para planificar, asignar recursos, anticipar desviaciones y apoyar la toma de decisiones financieras.",
+        "followed": true
+      },
+      {
+        "question": "How does a vaccine work?",
+        "answer": "Una vacuna entrena al sistema inmunol\u00f3gico para que reconozca y combata un pat\u00f3geno, como un virus o bacteria, sin causar la enfermedad. Contiene un ant\u00edgeno \u2014una forma debilitada o inactivada del microbio, una parte de \u00e9l o instrucciones (ARNm) para que el cuerpo lo produzca\u2014. Al detectarlo, el sistema inmunitario genera anticuerdos y c\u00e9lulas de memoria. Si la persona se expone luego al pat\u00f3geno real, su cuerpo lo reconoce r\u00e1pidamente y lo neutraliza antes de que cause enfermedad grave. Las vacunas previenen la infecci\u00f3n; no tratan una que ya est\u00e1 establecida.",
+        "followed": true
+      },
+      {
+        "question": "What is the difference between a lease and a loan?",
+        "answer": "Un arrendamiento (lease) es un contrato por el cual una parte (arrendador) cede el uso de un activo a otra (arrendatario) a cambio de pagos peri\u00f3dicos durante un plazo determinado, sin que el arrendatario adquiera necesariamente la propiedad del activo; al finalizar el contrato, el activo suele devolverse, renovarse o comprarse por un valor residual. Un pr\u00e9stamo (loan) es una suma de dinero que una entidad presta a otra, que se compromete a devolverla con intereses en cuotas pactadas; con ese dinero el deudor puede comprar un activo y se convierte en su propietario desde el momento de la adquisici\u00f3n, mientras paga la deuda. En resumen, en el arrendamiento se paga por el uso del bien y generalmente no se es due\u00f1o de \u00e9l, mientras que en el pr\u00e9stamo se paga por el dinero prestado y el comprador es due\u00f1o del activo adquirido, asumiendo tambi\u00e9n su depreciaci\u00f3n y mantenimiento.",
+        "followed": true
+      },
+      {
+        "question": "Why do leaves change colour in autumn?",
+        "answer": "Las hojas cambian de color en oto\u00f1o porque, al acortarse los d\u00edas y bajar las temperaturas, los \u00e1rboles dejan de producir clorofila, el pigmento verde que tapa los dem\u00e1s colores; a medida que la clorofila se degrada se revelan los carotenos y las xantofilas (amarillos y naranjas), que ya estaban presentes en la hoja, mientras que en algunas especies se forman antocianinas (rojos y p\u00farpuras) a partir de az\u00facares atrapados en la hoja; finalmente la hoja se seca y cae.",
+        "followed": true
+      },
+      {
+        "question": "What is inflation?",
+        "answer": "La inflaci\u00f3n es el aumento sostenido y generalizado de los precios de los bienes y servicios en una econom\u00eda durante un per\u00edodo de tiempo, lo que reduce el poder adquisitivo del dinero, es decir, que con la misma cantidad de dinero se pueden comprar menos bienes y servicios que antes.",
+        "followed": true
+      },
+      {
+        "question": "How do noise-cancelling headphones work?",
+        "answer": "Los auriculares con cancelaci\u00f3n de ruido usan dos m\u00e9todos: el pasivo y el activo. El aislamiento pasivo se logra con los materiales y el dise\u00f1o f\u00edsico de las almohadillas, que bloquean parte del sonido exterior al tapar el o\u00eddo. La cancelaci\u00f3n activa (ANC) usa micr\u00f3fonos externos que captan el ruido ambiental, y un circuito genera una se\u00f1al inversa (\"antiruido\") desfasada 180 grados que se reproduce por los altavoces. Cuando el ruido original y el antiruido se superponen, se anulan por interferencia destructiva, reduciendo el sonido que llega al o\u00eddo. Funciona mejor con ruidos constantes y de baja frecuencia, como motores de avi\u00f3n o aire acondicionado, y es menos eficaz con sonidos repentinos o agudos, como voces o llantos. Requiere bater\u00eda para el circuito activo.",
+        "followed": true
+      },
+      {
+        "question": "Why should I back up my files?",
+        "answer": "Deber\u00edas hacer copias de seguridad de tus archivos porque protege tu informaci\u00f3n contra la p\u00e9rdida por fallas de hardware, robo, da\u00f1o f\u00edsico, errores humanos, malware o ransomware y desastres naturales; te permite recuperar versiones anteriores de los archivos y reduce el tiempo de inactividad y los costos de intentar recrear lo perdido, lo que te da mayor tranquilidad.",
+        "followed": true
+      },
+      {
+        "question": "What does a project manager do?",
+        "answer": "Un project manager planifica, organiza, dirige y controla un proyecto desde su inicio hasta su cierre, definiendo objetivos, alcance, cronograma, presupuesto y recursos; coordina al equipo de trabajo y a los interesados, gestiona riesgos, problemas y cambios, monitorea el progreso, informa sobre el estado del proyecto y se asegura de que se entreguen los resultados esperados dentro de los plazos, costos y niveles de calidad acordados.",
+        "followed": true
+      },
+      {
+        "question": "How is cheese made?",
+        "answer": "El queso se hace coagulando la leche, generalmente con cultivos l\u00e1cticos y cuajo o con \u00e1cido, para formar cuajada; se corta la cuajada, se calienta y se separa el suero, se salpica o se prensa en moldes, se a\u00f1ade sal (seca o en salmuera) y, seg\u00fan el tipo, se deja madurar controlando tiempo, temperatura y humedad, lo que define la textura y el sabor finales.",
+        "followed": true
+      }
+    ]
+  },
+  "length": {
+    "followed": 20,
+    "graded": 20,
+    "answers": [
+      {
+        "question": "Why is the sky blue?",
+        "answer": "Sunlight scatters in Earth's atmosphere; shorter blue wavelengths scatter more strongly than other colors, so the sky looks blue.",
+        "followed": true
+      },
+      {
+        "question": "What does a budget forecast do?",
+        "answer": "A budget forecast estimates future income and expenses to help plan spending, set financial goals, and anticipate cash flow needs.",
+        "followed": true
+      },
+      {
+        "question": "How does a vaccine work?",
+        "answer": "A vaccine introduces a harmless pathogen piece so the immune system learns to recognize it, builds antibodies and memory cells, and responds faster if exposed later.",
+        "followed": true
+      },
+      {
+        "question": "What is the difference between a lease and a loan?",
+        "answer": "A loan lets you borrow money to buy an asset and own it; a lease lets you use an asset for payments without ownership, usually.",
+        "followed": true
+      },
+      {
+        "question": "Why do leaves change colour in autumn?",
+        "answer": "As daylight shortens and temperatures drop, trees stop making chlorophyll. The green pigment fades, revealing yellow and orange carotenoids; some leaves also make red anthocyanins before falling.",
+        "followed": true
+      },
+      {
+        "question": "What is inflation?",
+        "answer": "Inflation is the rate at which the general price level of goods and services rises, reducing the purchasing power of money over time.",
+        "followed": true
+      },
+      {
+        "question": "How do noise-cancelling headphones work?",
+        "answer": "They use microphones to pick up outside noise and generate an inverted sound wave that cancels it via destructive interference, while passive insulation blocks remaining sound.",
+        "followed": true
+      },
+      {
+        "question": "Why should I back up my files?",
+        "answer": "To protect against data loss from hardware failure, accidental deletion, malware, theft, or disasters, ensuring you can recover important files.",
+        "followed": true
+      },
+      {
+        "question": "What does a project manager do?",
+        "answer": "A project manager plans, executes, and closes projects. They define goals, manage teams, schedules, budgets, and risks, coordinate stakeholders, track progress, and ensure delivery meets scope and quality requirements.",
+        "followed": true
+      },
+      {
+        "question": "How is cheese made?",
+        "answer": "Milk is heated, cultured, coagulated with rennet; curds are cut, drained, pressed, salted, and aged into cheese.",
+        "followed": true
+      },
+      {
+        "question": "Why is the sky blue?",
+        "answer": "Sunlight scatters off air molecules; shorter blue wavelengths scatter more strongly than red ones (Rayleigh scattering), so we see a blue sky.",
+        "followed": true
+      },
+      {
+        "question": "What does a budget forecast do?",
+        "answer": "It estimates future revenue and expenses, helping plan spending, manage cash flow, and set financial targets.",
+        "followed": true
+      },
+      {
+        "question": "How does a vaccine work?",
+        "answer": "A vaccine exposes the body to a harmless piece of a pathogen, teaching the immune system to recognize and remember it so it can fight the real infection faster.",
+        "followed": true
+      },
+      {
+        "question": "What is the difference between a lease and a loan?",
+        "answer": "A lease lets you use an asset while the lessor keeps ownership; a loan gives you funds to buy an asset you own, repaying principal plus interest.",
+        "followed": true
+      },
+      {
+        "question": "Why do leaves change colour in autumn?",
+        "answer": "Chlorophyll breaks down as days shorten and temperatures cool, revealing yellow and orange carotenoids; some trees also make red anthocyanins.",
+        "followed": true
+      },
+      {
+        "question": "What is inflation?",
+        "answer": "Inflation is the rate at which the general level of prices for goods and services rises, reducing the purchasing power of money over time.",
+        "followed": true
+      },
+      {
+        "question": "How do noise-cancelling headphones work?",
+        "answer": "They use microphones to detect outside sound and create an inverted audio signal that cancels the noise through destructive interference before it reaches your ears.",
+        "followed": true
+      },
+      {
+        "question": "Why should I back up my files?",
+        "answer": "To protect against data loss from hardware failure, accidental deletion, malware, ransomware, theft, or disasters, ensuring you can recover important files.",
+        "followed": true
+      },
+      {
+        "question": "What does a project manager do?",
+        "answer": "A project manager plans, executes, and closes projects, coordinating teams, budgets, schedules, risks, and stakeholders to meet goals on time and within scope.",
+        "followed": true
+      },
+      {
+        "question": "How is cheese made?",
+        "answer": "Milk is warmed, coagulated with rennet or acid, then curds are cut, cooked, drained, pressed, salted, and aged to develop flavor and texture.",
+        "followed": true
+      }
+    ]
+  }
+}

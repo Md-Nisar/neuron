@@ -1,6 +1,6 @@
 """Knowledge storage foundation on Postgres (RAG-01.01, ADR 0014).
 
-Needs a server with pgvector available (the pinned `pgvector/pgvector:pg16` image, as in CI).
+Needs a server with pgvector available (the pinned `pgvector/pgvector:0.8.7-pg16` image, as in CI).
 Each test gets a fresh database, so the `vector` extension starts uninstalled.
 """
 

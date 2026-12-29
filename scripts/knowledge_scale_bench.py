@@ -6,7 +6,7 @@
 Runs the real `Retriever` (RLS, `allowed_kbs`, the exact/HNSW choice, full text, RRF) against
 a throwaway pgvector database; never point it at a database holding real documents.
 
-    docker run -d --name kbbench -e POSTGRES_PASSWORD=... -p 55432:5432 pgvector/pgvector:pg16
+    docker run -d --name kbbench -e POSTGRES_PASSWORD=... -p 55432:5432 pgvector/pgvector:0.8.7-pg16
     # as the superuser: roles bench_migrator and bench_app, a database owned by the migrator,
     # CREATE EXTENSION vector, CREATE SCHEMA knowledge AUTHORIZATION bench_migrator
     export BENCH_SUPER_DSN=... BENCH_MIGRATOR_DSN=... BENCH_APP_DSN=...
