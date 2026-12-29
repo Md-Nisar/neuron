@@ -18,10 +18,12 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 import jwt
+import structlog
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.exceptions import PyJWTError
 
+log = structlog.get_logger(__name__)
 AUDIENCE = "neuron-data-gateway"
 # The caller asks for their workspace's own sources (ADR 0024 decision 3), never an operator's.
 WORKSPACE_AUDIENCE = "neuron-data-gateway-workspace"
@@ -61,6 +63,7 @@ class Caller:
     scopes: frozenset[str]
     run_id: str
     workspace: Workspace | None = None  # None: operator sources
+    deletion_job: bool = False  # set only for the job that finishes a company's deletion
 
 
 class SigningKeys(Protocol):
@@ -123,6 +126,12 @@ class Verifier:
             )
         except (PyJWTError, KeyError, ValueError, TypeError, OverflowError) as exc:
             raise Unauthenticated from exc
+        # The same key for both would let the deletion job speak for any user.
+        if self._deletion_key is not None and (
+            key.key.public_numbers() == self._deletion_key.public_numbers()
+        ):
+            log.error("data_gateway_deletion_key_is_an_identity_key")
+            raise Unauthenticated
         return self._caller(claims)
 
     def verify_deletion(self, authorization: str | None, assertion: str | None) -> Caller:
@@ -146,7 +155,8 @@ class Verifier:
         if not isinstance(company, str) or not _COMPANY_ID.fullmatch(company):
             raise Unauthenticated
         self._once(claims["iat"], claims["exp"], jti)
-        return Caller("deletion-job", self._issuer, frozenset(), jti, Workspace(company_id=company))
+        place = Workspace(company_id=company)
+        return Caller("deletion-job", self._issuer, frozenset(), jti, place, deletion_job=True)
 
     def _from_neuron(self, authorization: str | None, assertion: str | None) -> str:
         """The assertion, unread, of a caller that has the service token."""

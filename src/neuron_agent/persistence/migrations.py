@@ -1111,14 +1111,14 @@ CREATE TRIGGER neuron_workspace_invitation_delete_guard
         # any row says that the gateway may hold something of this company: its deletion then waits
         # for the gateway. Whoever typed a source's latest password knows it after they leave.
         sql="""
-CREATE TABLE IF NOT EXISTS neuron_workspace_source_passwords (
+CREATE TABLE neuron_workspace_source_passwords (
     entry_id uuid PRIMARY KEY,
     workspace_id uuid NOT NULL REFERENCES neuron_workspaces (workspace_id),
     member_key text NOT NULL REFERENCES neuron_workspace_members (member_key),
     source_id text CHECK (source_id ~ '^ws_[0-9a-f]{32}$'),
     typed_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
-CREATE INDEX IF NOT EXISTS neuron_workspace_source_passwords_company
+CREATE INDEX neuron_workspace_source_passwords_company
     ON neuron_workspace_source_passwords (workspace_id);
 CREATE TRIGGER neuron_workspace_source_password_delete_guard
     BEFORE DELETE ON neuron_workspace_source_passwords

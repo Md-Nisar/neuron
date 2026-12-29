@@ -244,32 +244,38 @@ class DataSources:
         outcome: Outcome = "error"
         reason: str | None = "cancelled"
         named: str | None = None  # only in the form the gateway gives: the rest is anyone's text
+        entry: uuid.UUID | None = None  # of a password on its way
         try:
             if source_id is not None:
                 body = _of(request, source_id, body)
                 named = source_id
             assert body is not None  # noqa: S101 # nosec B101 - `connect` has one
             place = principal.workspace if principal is not None else None
-            entry = None
             if place is not None and getattr(body, "password", None) is not None:
                 entry = await self._passwords().typing_password(place)
             reply = await self._call(action, principal, body, ManageReply)
             if _SOURCE_ID.fullmatch(reply.source_id or "") is None:
                 raise DataSourcesUnavailableError("the data service named no source")
             outcome, reason, named = "allowed", None, reply.source_id
-            if entry is not None and reply.source_id is not None:
-                try:
-                    await self._passwords().typed_password(entry, reply.source_id)
-                except AppError:  # the change is made: only the later reminder is lost
-                    log.warning("data_source_password_not_recorded")
+            await self._typed(entry, named)
             return reply
         except AppError as exc:
             refused = DataSourceRefusedError | DataSourceNotFoundError | AuthorizationError
             outcome = "denied" if isinstance(exc, refused) else "error"
             reason = exc.context.code
+            if isinstance(exc, DataSourcesUnavailableError):  # it may have been changed
+                await self._typed(entry, named)
             raise
         finally:
             self._audit(principal, done, named, outcome, reason)
+
+    async def _typed(self, entry: uuid.UUID | None, source_id: str | None) -> None:
+        if entry is None or source_id is None:
+            return
+        try:
+            await self._passwords().typed_password(entry, source_id)
+        except AppError:  # only the later reminder is lost
+            log.warning("data_source_password_not_recorded")
 
     async def _call[T: BaseModel](
         self, action: str, principal: Principal | None, body: BaseModel, reply: type[T]

@@ -807,7 +807,9 @@ def create_app(
 
         @app.post(_DELETION_PATH)
         async def delete_workspace_sources(who: Who, record: Audit) -> ManageReply:
-            place = cast(Workspace, who.workspace)
+            place = who.workspace
+            if not who.deletion_job or place is None:
+                raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
             reply: ManageReply = await managed(who, record, lambda: manager.delete_all(place))
             return reply
 

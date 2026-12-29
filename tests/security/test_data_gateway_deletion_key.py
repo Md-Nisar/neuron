@@ -11,6 +11,7 @@ from typing import Any, cast
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives import serialization
 from fastapi.testclient import TestClient
 from pydantic import SecretStr, ValidationError
 from tests.data_gateway_support import (
@@ -19,6 +20,7 @@ from tests.data_gateway_support import (
     DELETION_PEM,
     DELETION_PUBLIC_PEM,
     ISSUER,
+    KEY,
     KEY_PEM,
     SERVICE_TOKEN,
     StaticKeys,
@@ -136,6 +138,25 @@ def test_no_person_and_no_other_key_opens_this_route() -> None:
 def test_without_its_public_key_the_gateway_refuses_the_job() -> None:
     client, store = _client(None)
     assert client.post(PATH, json={}, headers=deletion(COMPANY)).status_code == 401
+    assert store.asked == []
+
+
+def test_one_key_for_both_uses_is_refused() -> None:
+    public = KEY.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    client, _ = _client(public.decode())
+    assert client.post("/v1/list_sources", json={}, headers=headers(ALL_TOOLS)).status_code == 401
+    client, _ = _client()
+    assert client.post("/v1/list_sources", json={}, headers=headers(ALL_TOOLS)).status_code == 200
+
+
+def test_the_route_itself_refuses_a_person(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Verifier, "verify_deletion", Verifier.verify)
+    client, store = _client()
+    owner = WorkspaceMembership(COMPANY, "owner", member_key="d" * 64)
+    sent = headers({"data:connect"}, company=owner, for_workspace=True)
+    assert client.post(PATH, json={}, headers=sent).json()["reason_code"] == "tool_forbidden"
     assert store.asked == []
 
 

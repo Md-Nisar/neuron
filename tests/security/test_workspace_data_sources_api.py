@@ -256,6 +256,10 @@ def test_who_typed_a_password_is_kept_before_the_gateway_has_it(company: Company
     assert [source for _, _, source in typed] == [None, SOURCE, SOURCE]
     assert {place for place, _, _ in typed} == {ACME} and PASSWORD not in str(typed)
 
+    company.gateway.reply = (503, {"status": "error", "reason_code": "timeout"})
+    assert company(*edit).status_code == 503  # perhaps changed, so it counts as typed
+    assert typed[-1][2] == SOURCE
+
     async def fails(place: Any) -> Any:
         raise PersistenceError("down")
 

@@ -184,19 +184,20 @@ async def test_a_company_that_never_connected_one_needs_no_gateway(
     assert await _rows(neuron.migrator_dsn, "SELECT name FROM neuron_workspaces") == [("deleted",)]
 
 
-async def test_a_password_is_to_be_changed_once_who_typed_it_last_stops_managing(
+async def test_a_password_is_to_be_changed_once_someone_who_typed_it_stops_managing(
     neuron: RoleDatabase,  # noqa: F811
 ) -> None:
     first, second = SOURCES
-    await _typed(neuron, (ADMIN, first), (OWNER, second), (ADMIN, None))
+    # The owner typed it after the admin, perhaps the same one for another address.
+    await _typed(neuron, (ADMIN, first), (OWNER, first), (OWNER, second), (ADMIN, None))
     async with _pool(neuron) as pool:
         company = PostgresWorkspaces(lambda: pool, "i")
         assert await company.passwords_to_change(OWNER) == frozenset()
-        members = "neuron_workspace_members SET"
+        members = "neuron_workspace_members SET updated_at = clock_timestamp(),"
         who = f"WHERE member_key = '{ADMIN.member_key}'"
         await _change(neuron, f"{members} role = 'member' {who}")
         assert await company.passwords_to_change(OWNER) == {first}
-        await _change(neuron, f"{members} role = 'admin', removed_at = now() {who}")
+        await _change(neuron, f"{members} role = 'admin', removed_at = clock_timestamp() {who}")
         assert await company.passwords_to_change(OWNER) == {first}
         other = WorkspaceMembership(uuid.uuid4(), "owner", member_key="f" * 64)
         assert await company.passwords_to_change(other) == frozenset()

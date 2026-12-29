@@ -167,11 +167,13 @@ _TYPING = (
     " VALUES (%s, %s, %s)"
 )
 _TYPED = "UPDATE neuron_workspace_source_passwords SET source_id = %s WHERE entry_id = %s"
+# Someone who typed it stopped managing sources after it was last typed.
 _TO_CHANGE = (
-    "SELECT p.source_id FROM (SELECT DISTINCT ON (source_id) source_id, member_key"
-    " FROM neuron_workspace_source_passwords WHERE workspace_id = %s AND source_id IS NOT NULL"
-    " ORDER BY source_id, typed_at DESC) p JOIN neuron_workspace_members m USING (member_key)"
-    " WHERE m.removed_at IS NOT NULL OR m.role = 'member'"
+    "SELECT p.source_id FROM neuron_workspace_source_passwords p"
+    " JOIN neuron_workspace_members m USING (member_key)"
+    " WHERE p.workspace_id = %s AND p.source_id IS NOT NULL GROUP BY p.source_id"
+    " HAVING max(coalesce(m.removed_at, m.updated_at))"
+    " FILTER (WHERE m.removed_at IS NOT NULL OR m.role = 'member') > max(p.typed_at)"
 )
 # Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
 HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
