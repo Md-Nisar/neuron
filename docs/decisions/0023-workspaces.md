@@ -144,7 +144,8 @@ bases shared with others and uploads to them: they are the company's. In the per
 
 - A company gets its own limits beside each user's; the stricter one wins.
 - Every audit event and log line names the verified workspace ID, never its name.
-- Agent Server, the Data Gateway and MCP tools refuse company workspaces until each has a design.
+- Agent Server, the Data Gateway and MCP tools refuse company workspaces until each has a design. For the Data
+  Gateway, one is proposed in [ADR 0024](0024-workspace-data-sources.md).
 - `APP_WORKSPACES_ENABLED` (default off) controls company workspaces and needs
   `APP_CHECKPOINTER=postgres` and `APP_AUTH_MODE=jwt`.
 - Rotating `APP_IDENTITY_HASH_KEY` is refused while a company exists: every member would lose their membership.

@@ -45,6 +45,9 @@ first two conditions still wait for a hosted deployment, so the gateway is not r
 
 No hosted deployment is planned (owner decision, D43, 2026-12-08). Gate 1's first two conditions therefore stay unmet, and the gateway is not released: it stays off by default and experimental. Its B8 under D38 stands as the recorded measurement. Releasing it would need a new owner decision.
 
+Amendment proposed (2026-12-29): each workspace can connect its own database,
+[ADR 0024](0024-workspace-data-sources.md). Not in force until that ADR is accepted.
+
 Amended (2026-12-23, details confirmed by the owner on 2026-12-24; DG-01.19): one failing source no longer affects the others, and a data role that may write is
 refused. See "Amendment: PostgreSQL sources stand alone" below.
 
