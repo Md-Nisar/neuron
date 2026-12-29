@@ -4,7 +4,7 @@ Status: **Built, not released**, updated 2026-12-10. DG-E00, DG-E01, DG-E03 and 
 the [structured data handoff](../research/data-analytics/proposals/STRUCTURED_DATA_DECISION_AND_HANDOFF.md)
 (part C, task list C3) and the
 [reconciliation](../research/data-analytics/proposals/STRUCTURED_DATA_RECONCILIATION.md) (section 5).
-Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706; DG-E04 epic #712, stories #713 to #716. DG-E02 epic #757, stories #758 to #763.
+Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 to #694 and #699; DG-E03 epic #701, stories #702 to #706; DG-E04 epic #712, stories #713 to #716. DG-E02 epic #757, stories #758 to #763; DG-E05 epic #1026, stories #1027 to #1040.
 
 ## Conventions
 
@@ -21,7 +21,7 @@ Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 t
 | **DG-E02 Trust** (#757) | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | Now (owner, 2026-12-10) |
 | **DG-E03 Reach** (#701) | P3 | Auto Ontology adapter (stories below, started under D37); Toolbox source adapter and second source type later | Auto Ontology adapter now (D37); the others on their own trigger |
 | **DG-E04 Context quality** (#712) | P2 | Drift check, run provenance, an optional SQL review step, promoting reviewed answers into verified queries (from the Claude Data learnings) | Now; DG-04.04 after an ADR 0016 amendment |
-| **DG-E05 Workspace data sources** | P3 | Each company or person connects their own database in the web app ([ADR 0024](../decisions/0024-workspace-data-sources.md)) | When the owner accepts ADR 0024 |
+| **DG-E05 Workspace data sources** (#1026) | P3 | Each company or person connects their own database in the web app ([ADR 0024](../decisions/0024-workspace-data-sources.md)) | Now (ADR 0024 accepted, 2026-12-29) |
 
 DG-E00 to DG-E05 are broken into stories below.
 
@@ -1996,11 +1996,11 @@ draft-verified` (`data_gateway/promote.py`). Acceptance criteria:
   `test_a_question_that_is_mostly_values_is_refused`,
   `test_text_parameters_are_few_and_their_patterns_fast`.
 
-## DG-E05 A data source for each workspace
+## DG-E05 A data source for each workspace (#1026)
 
-Status: **Drafted 2026-12-29, not started.** Waits for the owner to accept
+Status: **Ready, not started.** The owner accepted this design on 2026-12-29:
 [ADR 0024](../decisions/0024-workspace-data-sources.md). Based on the
-[research](../research/data-analytics/proposals/WORKSPACE_DATA_SOURCES_RESEARCH.md). No GitHub issues yet.
+[research](../research/data-analytics/proposals/WORKSPACE_DATA_SOURCES_RESEARCH.md). Epic #1026, stories #1027 to #1040.
 
 **Goal.** A company's owner or admin, or a person in their personal workspace, connects their own PostgreSQL database in
 the web app. Neuron then answers from that database and no other.
@@ -2032,14 +2032,14 @@ the web app. Neuron then answers from that database and no other.
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
-### DG-05.01 Accept the ADR; threat model
+### DG-05.01 Accept the ADR; threat model (#1027)
 
 **Story.** As the owner, I want the rules agreed first, so that code follows them.
 
-- [ ] The owner has reviewed ADR 0024 and its status is Accepted.
+- [x] The owner has reviewed ADR 0024 and its status is Accepted (2026-12-29).
 - [ ] `docs/security/threat-model-workspaces.md` lists each threat in the ADR with its control and story.
 
-### DG-05.02 One read-only login, same data for everyone
+### DG-05.02 One read-only login, same data for everyone (#1028)
 
 **Story.** As a company, I want to connect an ordinary database, so that I do not have to set up row-level security.
 
@@ -2050,7 +2050,7 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 
 **Where.** `not_hardened` in `data_gateway/executor.py`; `sources.py`.
 
-### DG-05.03 Only a public address, with verified TLS
+### DG-05.03 Only a public address, with verified TLS (#1029)
 
 **Story.** As the operator, I want customers unable to reach our network through the host field.
 
@@ -2065,7 +2065,7 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 
 **Where.** `connect` in `executor.py`; reuse `reject_non_public_address` in `security/input_policy.py`.
 
-### DG-05.04 A hostile database harms nobody else
+### DG-05.04 A hostile database harms nobody else (#1030)
 
 **Story.** As a company, I want my answers to keep working when another company's database misbehaves.
 
@@ -2080,7 +2080,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 
 **First step.** A one-day spike comparing a new process per call with a small reused pool.
 
-### DG-05.05 Encrypted source store
+### DG-05.05 Encrypted source store (#1031)
 
 **Story.** As a company, I want my database password unreadable to anyone who gets a copy of Neuron's data.
 
@@ -2091,7 +2091,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] An unknown key ID, or a missing or too short key, fails closed.
 - [ ] No other package is needed (`cryptography` already comes with `pyjwt[crypto]`; it is declared directly).
 
-### DG-05.06 The assertion and audit carry the workspace
+### DG-05.06 The assertion and audit carry the workspace (#1032)
 
 **Story.** As a security reviewer, I want the gateway to know, from a signature, which workspace is asking.
 
@@ -2104,7 +2104,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 
 **Where.** `security/identity_assertion.py`, `data_gateway/auth.py`, `data_gateway/audit.py`, `deploy/data_gateway/audit.sql`.
 
-### DG-05.07 Sources that change without a restart
+### DG-05.07 Sources that change without a restart (#1033)
 
 **Story.** As an admin, I want a change to work straight away.
 
@@ -2117,7 +2117,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 
 **Where.** `create_app` in `data_gateway/app.py` builds its sources once at start; `ask.py` keeps the verdict cache.
 
-### DG-05.08 Gateway operations to manage a source
+### DG-05.08 Gateway operations to manage a source (#1034)
 
 **Story.** As an admin, I want to test, set up, change and remove my source, and be told plainly what is wrong.
 
@@ -2133,7 +2133,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 
 **Reuse.** `check` and `draft_tables` in `data_gateway/onboard.py`.
 
-### DG-05.09 Neuron API to manage a source
+### DG-05.09 Neuron API to manage a source (#1035)
 
 **Story.** As an admin, I want the web app to manage our source through Neuron's own login and roles.
 
@@ -2144,7 +2144,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] Each change leaves an audit event with the workspace, person and source, and no host or user name.
 - [ ] The boundary test and `AGENTS.md` allow `services/` the one new module, and nothing more.
 
-### DG-05.10 Data questions inside a company, proven isolated
+### DG-05.10 Data questions inside a company, proven isolated (#1036)
 
 **Story.** As a member, I want to ask about our company's data, and be sure no other company can.
 
@@ -2158,7 +2158,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 
 **Where.** `in_workspaces` in `tools/registry.py`; `tests/security/test_workspace_unsupported_paths.py`.
 
-### DG-05.11 "Data" tab in the web app
+### DG-05.11 "Data" tab in the web app (#1037)
 
 **Story.** As an admin, I want to connect our database without help from an engineer.
 
@@ -2170,7 +2170,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] Members see which source an answer came from by its title, not its ID.
 - [ ] Works with a keyboard and on a phone, and passes the accessibility checks.
 
-### DG-05.12 Leaving, deleting and exporting a company
+### DG-05.12 Leaving, deleting and exporting a company (#1038)
 
 **Story.** As an owner, I want our database password gone when we leave.
 
@@ -2183,7 +2183,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 
 **Note.** The deletion job runs without a user, so it needs its own signed assertion that can only delete.
 
-### DG-05.13 Personal data source
+### DG-05.13 Personal data source (#1039)
 
 **Story.** As a single user, I want to connect my own database.
 
@@ -2192,7 +2192,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] Operator sources the person could use still work beside it.
 - [ ] Personal export includes its settings without the password; personal erase removes it and says so if the gateway could not.
 
-### DG-05.14 Release check
+### DG-05.14 Release check (#1040)
 
 **Story.** As the owner, I want evidence before customers use it.
 

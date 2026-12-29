@@ -1,7 +1,7 @@
 # A data source for each workspace: research and proposed design
 
 Status: **Research**, 2026-12-29. The owner approved the five recommendations in section 6. The design is
-[ADR 0024](../../../decisions/0024-workspace-data-sources.md) (proposed), which wins where the two differ; the stories are epic DG-E05 of the
+[ADR 0024](../../../decisions/0024-workspace-data-sources.md) (accepted), which wins where the two differ; the stories are epic DG-E05 of the
 [Data Gateway backlog](../../../product/NEURON_DATA_GATEWAY_BACKLOG.md).
 
 **Question.** A company's owner or admin, or a person in their personal workspace, enters the details of

@@ -2,10 +2,9 @@
 
 ## Status
 
-**Proposed** (2026-12-29). The owner approved decisions D44 to D48 below. **The owner has not yet reviewed this
-text**, and nothing is built. Stories are in epic DG-E05 of the
-[Data Gateway backlog](../product/NEURON_DATA_GATEWAY_BACKLOG.md). Once accepted, it amends ADR 0016 and
-ADR 0023 (see "Amendments").
+Accepted (2026-12-29, owner approval). The owner approved decisions D44 to D48 below, then this text. Nothing is
+built. Stories are in epic DG-E05 of the
+[Data Gateway backlog](../product/NEURON_DATA_GATEWAY_BACKLOG.md). Amends ADR 0016 and ADR 0023 (see "Amendments").
 
 D43 still applies: the Data Gateway is off by default and unreleased. This work may be built and tested
 locally. Offering it to customers needs a new owner decision.
