@@ -7,9 +7,10 @@ what it was measured to do is in the release verification record
 ([`docs/releases/data-gateway-v1-release-verification.md`](../../releases/data-gateway-v1-release-verification.md)).
 
 A source set up by the operator, as in this guide, can be asked in personal workspaces only, never in a company (ADR 0023).
-**A database of your own** (ADR 0024, being built, off by default): with `APP_WORKSPACE_DATA_SOURCES_ENABLED` and the
+**A database of your own** (ADR 0024, off by default): with `APP_WORKSPACE_DATA_SOURCES_ENABLED` and the
 `data:connect` permission, a person connects one under **Your data**, and only they can ask it, beside the operator's sources. A company's is
-set up as in [company workspaces](company-workspaces.md), section 9.
+set up as in [company workspaces](company-workspaces.md), section 9. Operators: see
+[Let companies and people connect their own](#let-companies-and-people-connect-their-own).
 
 ## For users
 
@@ -108,6 +109,9 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_ENGINE_BASE_URL`, `_ENGINE_MODEL`, `_ENGINE_TIMEOUT_SECONDS` | The OpenAI-compatible model behind `ask`. Unset: `ask` is `disabled`; verified queries still answer. The timeout (default 45) covers all of one request's model calls together, retries included; when it is spent, `ask` answers `error` / `timeout`. When `ask` checks the user's own words, it asks the model about them and about the question at the same time, so the two calls take about the time of one. Keep it below the agent's `APP_DATA_GATEWAY_TIMEOUT_SECONDS` (default 60), with time to spare for the SQL; a model that reasons before it answers took 8 to 30 s a call |
 | `APP_DATA_GATEWAY_ENGINE_REASONING` | `default` (sends nothing extra) or `off`: asks the engine's model not to reason before it answers, with the chat template's `enable_thinking: false`, which NVIDIA's endpoint and vLLM accept; an endpoint that rejects the field answers every `ask` with `error`, so use `off` only with one that accepts it. A reasoning model on NVIDIA's free tier took 30 to 100 s a call and timed out; with reasoning off, 2 to 10 s (DG-02.17) |
 | `APP_DATA_GATEWAY_ENGINE` | `baseline` (default) or `t4`, which adds Auto Ontology as the SQL writer (below) |
+| `APP_DATA_GATEWAY_SOURCES_DSN`, `_SOURCES_KEY_ID` | Workspaces' own databases: the store, with no password in it, and the key that encrypts new passwords. Set both or neither |
+| `APP_DATA_GATEWAY_WORKSPACE_REFUSED_NETWORKS` | Networks a workspace's database may never be in, as a JSON list of CIDRs: your own systems on public addresses. Private addresses are always refused |
+| `APP_DATA_GATEWAY_WORKSPACE_ALLOW_PRIVATE_ADDRESSES` | For local tests only. Staging and production refuse to start with it |
 | `APP_DATA_GATEWAY_AUTO_ONTOLOGY_URL`, `_AUTO_ONTOLOGY_TIMEOUT_SECONDS` | Auto Ontology's Next.js gateway, an origin with no path (https in staging and production). Default timeout 300 s |
 
 Staging and production refuse to start without:
@@ -138,6 +142,8 @@ Staging and production refuse to start without:
 | `_audit_subject_key` | The key that hashes subjects in the audit record (32+ characters) |
 | `_audit_reader_password` | `draft-verified` only: the reader login's password. Mount it where the command runs, not in the gateway's container |
 | `_engine_api_key` | The engine's API key |
+| `_sources_password` | The password of `gateway_sources_writer`, the store's login |
+| `_sources_key_<id>` | A key that encrypts workspaces' database passwords: 64 hex digits |
 | `_auto_ontology_api_key` | Auto Ontology's viewer API token, for engine `t4` |
 
 ### Engine T4: Auto Ontology writes the SQL (experimental, DG-E03)
@@ -235,6 +241,23 @@ PostgreSQL is the only supported kind of database.
 
 Both commands read only the database's catalog, never a row, and need only `APP_DATA_GATEWAY_SOURCES_FILE` and `APP_DATA_GATEWAY_SECRETS_DIR`. With `APP_DATA_GATEWAY_ENV` set to staging or production they refuse, as the gateway does, a source without `sslmode=verify-full`. The check covers the tables in the sources file, their columns, policies and privileges, and the logins. It does not look at the mapping tables your policies read, nor at rules 3 to 6 below. It also cannot prove a policy is right: one such as `id = id` also shows every row, and a function can hide a session setting. Sign in as each data role and look at what it sees.
 
+### Let companies and people connect their own
+
+Off by default (ADR 0024). An owner or admin then connects their company's PostgreSQL database in the web app, and a person their own. The gateway needs Linux 6.7 or later on x86-64 or arm64: it confines the process that talks to such a database, and refuses to connect where it cannot.
+
+1. **Make the store.** Run `deploy/data_gateway/sources.sql` in the audit database, then `audit.sql` again. Give `gateway_sources_writer` a password, and put it in the secret file `_sources_password`.
+2. **Make the encryption key.** `openssl rand -hex 32` into the secret file `_sources_key_k1`. Keep a copy apart from the database's backups: without it, stored passwords are lost.
+3. **Configure the gateway.** Set `APP_DATA_GATEWAY_SOURCES_DSN` (with `sslmode=verify-full` in staging and production), `APP_DATA_GATEWAY_SOURCES_KEY_ID=k1` and, if you have systems on public addresses, `APP_DATA_GATEWAY_WORKSPACE_REFUSED_NETWORKS`.
+4. **Open the network.** The gateway must now reach customers' databases on the internet. Go on blocking private, loopback and cloud metadata addresses there, and let no service it can reach listen on ports 28200 to 28231.
+5. **Set up deletion.** Give the `prune` job its own key ([company workspaces](company-workspaces.md), section 7, step 6). Without it, a company that tried to connect a database is never fully deleted.
+6. **Turn it on.** Set `APP_WORKSPACE_DATA_SOURCES_ENABLED=true` on the API, and give the people who may connect a database the permission `data:connect`.
+
+Good to know:
+
+- A workspace's database has no certified terms and no approved questions. Measure answers before customers rely on them.
+- Operator sources keep a share of the gateway's connections, so a slow customer's database does not stop them.
+- `APP_IDENTITY_HASH_KEY` cannot be rotated while a person has a database connected, or a company exists.
+
 ### Database hardening
 
 Hardening is required for Neuron's test mart and reference deployment, and recommended for every source. `deploy/acme/sql/04_hardening.sql` is a worked example.
@@ -275,7 +298,7 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
 
 **Engine and audit secrets:** replace the file, then restart the gateway.
 
-**Keys for workspaces' database passwords.** The feature that uses them is not finished, so there is nothing to rotate yet. To rotate:
+**Keys for workspaces' database passwords:**
 
 1. Add the new key as the secret file `_sources_key_<new id>`: 64 hex digits, from `openssl rand -hex 32`. Keep the old file, and never use an ID again for another key.
 2. Set `APP_DATA_GATEWAY_SOURCES_KEY_ID` to the new ID and restart the gateway.
@@ -296,7 +319,7 @@ Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`dat
 - the status, the reason, the validator's internal code;
 - the SQL hash, the tables, the row count and the duration;
 - for `ask` and `query_metric`, whether the agent reported passages found by a knowledge search (`passages_found`), and whether the check on the user's own words gave the reply (`users_words`);
-- for a call about a company's own data source, the company's ID (`workspace_id`). That feature is not finished, so it is empty for now.
+- for a call about a company's own data source, the company's ID (`workspace_id`).
 
 Run `deploy/data_gateway/audit.sql` again before deploying this version: it adds the columns `passages_found`, `users_words` and `workspace_id` to a table made by an earlier version, and a gateway that cannot write its row answers nothing. `passages_found` is what the agent reported; `users_words` is also false when that check did not run (no engine, or no separate user message).
 

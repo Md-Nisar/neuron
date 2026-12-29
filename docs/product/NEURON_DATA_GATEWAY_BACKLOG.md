@@ -2218,8 +2218,12 @@ DG-05.07 does.
 
 - [ ] The whole flow is run against at least one hosted PostgreSQL service over the internet, set up from the guide alone.
 - [ ] Accuracy, wrong answers and correct refusals are measured on a database **without** certified terms and compared with
-      ADR 0016's limits (D38). The owner decides on the result.
-- [ ] The threat model is checked again, the security review has no open high finding, and the garak scan is repeated.
-- [ ] The store's backup is checked not to contain its encryption key.
-- [ ] A key rotation, a restore of the store, an upgrade and a rollback are rehearsed.
+      ADR 0016's limits (D38). The owner decides on the result. *Measured 2026-12-29: 70.0% / 8.0% / 86.7%, all three limits
+      missed. The owner has not decided yet.*
+- [x] The threat model is checked again, the security review has no open high finding, and the garak scan is repeated.
+- [x] The store's backup is checked not to contain its encryption key.
+- [x] A key rotation, a restore of the store, an upgrade and a rollback are rehearsed.
 - [ ] Guides for admins and operators, and a release record, are written. The owner has reviewed the terms and privacy text.
+      *Written; not reviewed yet.*
+
+**Result so far.** [Release check](../releases/data-gateway-e05/dg-05.14-release-check.md): not ready to turn on for customers.
