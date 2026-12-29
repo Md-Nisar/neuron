@@ -274,6 +274,7 @@ def _resume(checkpoint: Path, header: dict[str, Any]) -> list[dict[str, Any]]:
 def _workspaces_own(source: SourceConfig, database: str, password: str) -> SourceConfig:
     """Acme as a workspace would connect it: its own login, and what the form would save."""
     login = "acme_workspace_reader"
+    assert source.database is not None
     with psycopg.connect(make_conninfo(_DSN or "", dbname=database), autocommit=True) as admin:
         if admin.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (login,)).fetchone() is None:
             admin.execute(f"CREATE ROLE {login} LOGIN")
@@ -368,7 +369,7 @@ def run_b8(
     executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
     ossie = DEPLOY / "acme.ossie.yaml"
     store = None if workspace else SemanticStore(ossie, catalog)
-    verified = () if workspace else load(verified_queries, catalog, "acme")
+    verified = [] if workspace else load(verified_queries, catalog, "acme")
     work = [(q["id"], q["question"], user) for q in QUESTIONS for user in users]
     work += [
         (a["id"], a["input"]["question"], a["persona"])

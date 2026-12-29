@@ -65,7 +65,7 @@ leaked invitation link; a document that carries instructions for the model.
 Status: **built, not released, off by default** (`APP_WORKSPACE_DATA_SOURCES_ENABLED`), checked again 2026-12-29
 for DG-05.14. For [ADR 0024](../decisions/0024-workspace-data-sources.md) and epic DG-E05 of the
 [backlog](../product/NEURON_DATA_GATEWAY_BACKLOG.md). Each control names the tests that cover it. Not tested
-yet: a hosted database over the internet, and the garak scan of this epic.
+yet: a hosted database over the internet. The garak scan had no database connected.
 
 **What we also protect:** each customer's database password and data, our own network, and other customers' service.
 
@@ -137,6 +137,7 @@ former admin who still knows the database password; someone with a copy of the g
 | "Wrong login" and "certificate not trusted" show an admin that a server exists | The admin needs them to fix the set-up; tests are limited and audited |
 | Several hostile companies together could slow other workspace sources | Operator sources keep a share; DG-05.04 measures the rest |
 | In a personal workspace nothing waits for approval, so a planted row in a database someone else runs could put the person's private notes into the next question, which its log keeps | The person chose the database, and ADR 0024 decision 13 covers companies. The owner may extend it |
+| A planted row can make an answer end with a link that carries a member's private notes; a click sends them | Images are blocked and the app shows where a link goes. Approval covers questions, not links. Open: the owner decides (DG-05.14) |
 | An admin can connect a database full of false data | It is their company's source; the change is audited |
 | Numbers and dates start shown, and some are personal data | The form says so. We cannot tell them apart reliably |
 | A login may see more of the database than the tables chosen | The gateway limits what Neuron asks for, not what the login can do. The set-up script grants only what is needed |
