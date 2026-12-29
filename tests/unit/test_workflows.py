@@ -48,6 +48,8 @@ def test_ai_review_skips_during_the_nightly_window() -> None:
     jobs = nightly["jobs"]
     assert jobs["live-eval"]["needs"] == "knowledge-retrieval"
     assert "needs" not in jobs["knowledge-retrieval"]
+    # The agent evals run even when the retrieval job is skipped or fails.
+    assert jobs["live-eval"]["if"] == "${{ !cancelled() }}"
     cap = sum(job["timeout-minutes"] for job in jobs.values())
 
     steps = review["jobs"]["review"]["steps"]

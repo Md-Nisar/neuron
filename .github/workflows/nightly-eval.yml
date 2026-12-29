@@ -27,6 +27,9 @@ jobs:
   # evals/baselines/knowledge_retrieval_live.json. It runs before live-eval, never beside it, so
   # one job at a time uses the key; ai-review's window covers both caps (tests/unit/test_workflows.py).
   knowledge-retrieval:
+    # Off since 2026-12-29: NVIDIA's hosted embedding and reranking models refuse every call, so
+    # the gate measured nothing. Delete this line to turn it back on (EVALUATION.md).
+    if: false
     runs-on: ubuntu-latest
     environment: ai-review
     # About 13 minutes of calls (188 answerable cases, two calls each at 30 a minute), plus
