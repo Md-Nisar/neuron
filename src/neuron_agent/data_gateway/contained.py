@@ -29,8 +29,8 @@ import subprocess  # nosec B404 - one fixed command, no shell
 import sys
 import threading
 import time
-from collections import OrderedDict
-from collections.abc import Callable, Iterator, Mapping
+from collections import Counter, OrderedDict
+from collections.abc import Callable, Hashable, Iterator, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -60,6 +60,13 @@ MAX_FROM_SERVER = 8 * 1024 * 1024  # bytes the server may send during one operat
 MAX_REPLY = 2 * 1024 * 1024  # `MAX_BYTES` of values, escaped as JSON
 MAX_PER_SOURCE = 2
 MAX_CHILDREN = 8  # over all sources, each up to `sandbox.MEMORY_BYTES`
+MAX_PER_OWNER = 2  # over all of an owner's sources; the second only while half of all are free
+# A sound server answers or cancels within its statement timeout. One that takes this much longer,
+# or is killed at the deadline, is left alone for a while: twice as long each time, up to an hour.
+_LATE_SECONDS = 5.0
+_FIRST_REST = 60.0
+_LONGEST_REST = 3600.0
+_MOST_RESTING = 1024
 # A child may connect to its relay's port on any address, so no other service that this process can
 # reach may listen on these. Below the range Linux gives to outgoing connections.
 RELAY_PORTS = range(28200, 28232)
@@ -176,9 +183,11 @@ class _Child:
         passwords: Mapping[str, SecretStr],
         dial: Dial,
         ca: str | None = None,
+        owner: Hashable = None,
     ) -> None:
         assert source.database is not None  # nosec B101 - checked by `ContainedExecutor`
         self.started = time.monotonic()
+        self.owner = owner
         self.relay = _Relay(dial, len(source.logins) + 1)
         try:
             self._process = subprocess.Popen(  # noqa: S603 # nosec B603 - fixed command, no shell
@@ -309,34 +318,46 @@ class _Pool:
 
     def __init__(self) -> None:
         self._changed = threading.Condition()
-        self._running = 0
+        self._running: Counter[Hashable] = Counter()  # by owner
         self._idle: OrderedDict[_Child, tuple[object, threading.Timer]] = OrderedDict()
 
-    def reserve(self) -> None:
-        """Room for one more child. The oldest idle one, of any source, gives way to it."""
-        end = time.monotonic() + _WAIT_FOR_CHILD
-        oldest = None
-        with self._changed:
-            while self._running >= MAX_CHILDREN:
-                if self._idle:
-                    oldest, (_, timer) = self._idle.popitem(last=False)
-                    timer.cancel()
-                    break  # its place is taken over
-                if not self._changed.wait(end - time.monotonic()):
-                    raise ExecutionBusy
-            else:
-                self._running += 1
-        if oldest is not None:
-            oldest.close()
+    def _full(self, owner: Hashable) -> bool:
+        running, held = self._running.total(), self._running[owner]
+        return running >= MAX_CHILDREN or (
+            held > 0 and (held >= MAX_PER_OWNER or running >= MAX_CHILDREN // 2)
+        )
 
-    def release(self) -> None:
+    def _gives_way(self, owner: Hashable) -> _Child | None:
+        """The oldest idle child whose end makes room for the owner."""
+        own_only = self._running[owner] >= MAX_PER_OWNER
+        return next((c for c in self._idle if not own_only or c.owner == owner), None)
+
+    def reserve(self, owner: Hashable) -> None:
+        """Room for one more child. Idle ones, of any source, give way to it."""
+        end = time.monotonic() + _WAIT_FOR_CHILD
+        while True:
+            with self._changed:
+                while self._full(owner) and (child := self._gives_way(owner)) is None:
+                    if not self._changed.wait(end - time.monotonic()):
+                        raise ExecutionBusy
+                if not self._full(owner):
+                    self._running[owner] += 1
+                    return
+                assert child is not None  # nosec B101 - the loop above
+                self._idle.pop(child)[1].cancel()
+            self.end(child)
+
+    def release(self, owner: Hashable) -> None:
         with self._changed:
-            self._running -= 1
-            self._changed.notify()
+            self._running[owner] -= 1
+            if not self._running[owner]:
+                del self._running[owner]
+            # Each waits for its own room, so all look again.
+            self._changed.notify_all()
 
     def end(self, child: _Child) -> None:
         child.close()
-        self.release()
+        self.release(child.owner)
 
     def take(self, owner: object) -> _Child | None:
         """The owner's newest idle child. Whoever removes one from `_idle` must end or keep it."""
@@ -353,7 +374,7 @@ class _Pool:
         timer.daemon = True
         with self._changed:
             self._idle[child] = (owner, timer)
-            self._changed.notify()  # it can give way now
+            self._changed.notify_all()  # it can give way now
         timer.start()
 
     def _expire(self, child: _Child) -> None:
@@ -366,11 +387,39 @@ class _Pool:
 _pool = _Pool()
 
 
+class _Resting:
+    """The sources whose server ran past its time, and until when each is left alone."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._sources: OrderedDict[str, tuple[int, float]] = OrderedDict()
+
+    def __contains__(self, source_id: str) -> bool:
+        with self._lock:
+            return time.monotonic() < self._sources.get(source_id, (0, 0.0))[1]
+
+    def late(self, source_id: str) -> None:
+        with self._lock:
+            times = self._sources.pop(source_id, (0, 0.0))[0] + 1
+            rest = min(_FIRST_REST * 2 ** min(times - 1, 10), _LONGEST_REST)
+            self._sources[source_id] = times, time.monotonic() + rest
+            if len(self._sources) > _MOST_RESTING:
+                self._sources.popitem(last=False)
+
+    def in_time(self, source_id: str) -> None:
+        with self._lock:
+            self._sources.pop(source_id, None)
+
+
+_resting = _Resting()
+
+
 class ContainedExecutor:
     """`Executor` for a source whose server is not trusted, with the checks of `onboard.py`.
 
     `dial` is a `Destination`'s. `ca` is the customer's CA certificate as PEM text; without one,
-    the public CAs are used. The source's own `ca_file` is not."""
+    the public CAs are used. The source's own `ca_file` is not. All sources of one `owner` share
+    its limit; a workspace's source whose server runs late is then refused for a while."""
 
     def __init__(
         self,
@@ -378,6 +427,8 @@ class ContainedExecutor:
         passwords: Mapping[str, SecretStr],
         dial: Dial,
         ca: str | None = None,
+        *,
+        owner: Hashable = None,
     ) -> None:
         if source.database is None:
             raise ValueError(f"source {source.source_id} has no database")
@@ -389,6 +440,8 @@ class ContainedExecutor:
                 raise ValueError("a password must not be empty or hold a NUL")
         self._source, self._passwords, self._dial = source, dict(passwords), dial
         self._ca = ca
+        self._owner: Hashable = self if owner is None else owner
+        self._rests = owner is not None
         self._slots = threading.BoundedSemaphore(MAX_PER_SOURCE)
         self._closed = False
 
@@ -430,6 +483,17 @@ class ContainedExecutor:
 
         return self._ask("draft_tables", {"schema": schema}, read)
 
+    def column_types(self) -> dict[str, dict[str, str]]:
+        """`onboard.column_types`: the types now of the source's columns the login may read."""
+
+        def read(reply: dict[str, Any]) -> dict[str, dict[str, str]]:
+            return {
+                table: dict(zip(columns, _texts(list(columns.values())), strict=True))
+                for table, columns in reply["tables"].items()
+            }
+
+        return self._ask("column_types", {}, read)
+
     def close(self) -> None:
         """End every idle child; one at work ends when its operation does."""
         self._closed = True
@@ -439,12 +503,19 @@ class ContainedExecutor:
     def _ask[T](
         self, operation: str, arguments: dict[str, Any], read: Callable[[dict[str, Any]], T]
     ) -> T:
-        deadline = time.monotonic() + self._source.statement_timeout_ms / 1000 + _OVERHEAD_SECONDS
+        source_id = self._source.source_id
+        if self._rests and source_id in _resting:
+            raise ExecutionBusy
         if not self._slots.acquire(timeout=_WAIT_FOR_CHILD):
             raise ExecutionBusy
         try:
             child = _pool.take(self)
+            if child is None:
+                _pool.reserve(self._owner)
             keep = False
+            # From here, not from the wait for a place: others' servers must not make this one late.
+            begun, allowed = time.monotonic(), self._source.statement_timeout_ms / 1000
+            deadline = begun + allowed + _OVERHEAD_SECONDS
             try:
                 if child is None:
                     child = self._start(deadline)
@@ -471,6 +542,9 @@ class ContainedExecutor:
                 )
                 raise ExecutionFailed from None
             finally:
+                if self._rests:
+                    late = time.monotonic() - begun > allowed + _LATE_SECONDS
+                    (_resting.late if late else _resting.in_time)(source_id)
                 if child is not None:
                     fresh = time.monotonic() - child.started < LIFE_SECONDS
                     if keep and fresh and not self._closed:
@@ -494,16 +568,16 @@ class ContainedExecutor:
         return ExecutionFailed()
 
     def _start(self, deadline: float) -> _Child:
-        _pool.reserve()
+        """A child in the place reserved for it, which is given back if none starts."""
         child = None
         try:
-            child = _Child(self._source, self._passwords, self._dial, self._ca)
+            child = _Child(self._source, self._passwords, self._dial, self._ca, self._owner)
             child.begin(deadline)
             return child
         except BaseException as exc:
             if child is not None:
                 child.close()
-            _pool.release()
+            _pool.release(self._owner)
             if isinstance(exc, OSError):
                 raise _Broken from exc
             raise

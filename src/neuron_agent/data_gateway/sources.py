@@ -28,6 +28,10 @@ _NAME = r"^[a-z][a-z0-9_]{0,62}$"
 _TABLE = r"^[a-z][a-z0-9_]{0,62}\.[a-z][a-z0-9_]{0,62}$"
 
 
+# A workspace's login stands under this name everywhere: the login's own name is the customer's.
+WORKSPACE_ROLE = "workspace"
+
+
 class Egress(StrEnum):
     """What an engine may send the model (decision 8)."""
 
@@ -47,7 +51,7 @@ class DatabaseConfig(BaseModel):
 
     host: str = Field(min_length=1, max_length=255)
     port: int = Field(default=5432, ge=1, le=65_535)
-    dbname: str = Field(pattern=_NAME)
+    dbname: str = Field(min_length=1, max_length=63)
     sslmode: Literal["disable", "require", "verify-ca", "verify-full"] = "verify-full"
     # The CA (a PEM file) that signed this database's certificate, relative to the sources file.
     # Unset: libpq's own default, one for the whole process.
@@ -97,19 +101,24 @@ class SourceConfig(BaseModel):
     @model_validator(mode="after")
     def _connected_sources_are_complete(self) -> SourceConfig:
         # Role names too: a scope is `data:role.<source_id>.<name>`, so a dot in one is ambiguous.
-        names = [*self.roles, *self.roles.values(), *self.logins, *self.logins.values()]
+        names = [*self.roles, *self.roles.values(), *self.logins]
+        if not self.shared_login:  # a workspace's are whatever the customer's server calls them
+            names += self.logins.values()
+            names += [] if self.database is None else [self.database.dbname]
         if any(not _is_name(n) for n in names) or any(not is_table(t) for t in self.tables):
-            raise ValueError("role, login and table names must be plain lower-case identifiers")
-        if self.shared_login and (
-            self.roles or list(self.logins.items()) != [(n, n) for n in self.logins][:1]
-        ):
-            raise ValueError("a shared login is its own and only data role")
+            raise ValueError(
+                "role, login, database and table names must be plain lower-case identifiers"
+            )
+        if self.shared_login and (self.roles or list(self.logins) != [WORKSPACE_ROLE]):
+            raise ValueError("a shared login is the source's only data role")
         if self.shared_login and self.value_scope is not None:
             raise ValueError(
                 "value_scope needs row-level security, which a shared login has none of"
             )
         # Secret files are named `<source_id>__<login>`: `__` inside either could collide.
-        if "__" in self.source_id or any("__" in login for login in self.logins.values()):
+        if not self.shared_login and (
+            "__" in self.source_id or any("__" in login for login in self.logins.values())
+        ):
             raise ValueError("source ids and logins must not contain '__'")
         if self.database is not None:
             missing = set(self.roles.values()) - set(self.logins)

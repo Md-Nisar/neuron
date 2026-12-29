@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Hashable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
@@ -71,6 +71,8 @@ class Context:
     terms: tuple[Term, ...]
     role: str
     today: date
+    row_security: bool = True  # whether the database limits rows to the caller
+    version: Hashable = None  # of a source that can change while the gateway runs
 
 
 class Engine(Protocol):
@@ -80,11 +82,14 @@ class Engine(Protocol):
     def propose(self, question: str, context: Context) -> Proposal | Refusal: ...
 
 
+_CALLER = """data role {role}. The database itself already limits every table to the caller's rows:
+do not add filters for that."""
+_WORKSPACE_CALLER = """a member of the workspace the database belongs to. They may see every row."""
+
 PROMPT = """You answer questions about a PostgreSQL 16 database for one caller.
 
 Today is {today}.
-Caller: data role {role}. The database itself already limits every table to the caller's rows:
-do not add filters for that.
+Caller: {caller}
 
 Schema (the only tables and columns you may use):
 {schema}
@@ -172,7 +177,9 @@ class Baseline:
     def prompt(self, question: str, context: Context) -> str:
         return PROMPT.format(
             today=context.today.isoformat(),
-            role=context.role,
+            caller=(_CALLER if context.row_security else _WORKSPACE_CALLER).format(
+                role=context.role
+            ),
             schema=schema_text(context.catalog),
             terms=terms_text(context.terms),
             question=question,
