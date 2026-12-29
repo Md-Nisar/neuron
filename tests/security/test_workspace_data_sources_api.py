@@ -18,6 +18,7 @@ from tests.data_gateway_support import KEY_PEM
 from tests.security.test_telemetry_leaks import captured as captured  # the fixture
 
 import neuron_agent.api.main as api_main
+from neuron_agent.errors.base import PersistenceError
 from neuron_agent.observability.audit import recording
 from neuron_agent.services.data_sources import DataSources
 
@@ -88,7 +89,7 @@ def company(
 ) -> Company:
     api = jwt_api_factory(**OPTIONS)
     people = enable_workspaces(monkeypatch, api.settings)
-    sources, gateway = DataSources(api.settings), FakeGateway()
+    sources, gateway = DataSources(api.settings, lambda: people), FakeGateway()
     monkeypatch.setattr(sources, "_client", gateway)
     monkeypatch.setattr(api_main, "data_sources", sources)
     made = Company(api, people, gateway, make_token)
@@ -132,7 +133,7 @@ def test_a_member_may_list(company: Company) -> None:
     row = {"source_id": SOURCE, "title": "Shop", "state": "on"}
     company.gateway.reply = (200, {"status": "ok", "sources": [row]})
     listed = company("GET", ROOT, scopes="workspaces:read")
-    assert listed.json()["sources"] == [{**row, "details": None}]
+    assert listed.json()["sources"] == [{**row, "details": None, "change_password": False}]
     # Even if the gateway said too much.
     details = {"version": 1, "place": PLACE, "tables": {}}
     company.gateway.reply = (200, {"status": "ok", "sources": [{**row, "details": details}]})
@@ -239,6 +240,40 @@ def test_the_audit_tells_on_from_off_and_names_a_refused_source(company: Company
 def test_a_member_learns_nothing_from_an_id_of_another_form(company: Company) -> None:
     company.role("member")
     assert company("DELETE", f"{ROOT}/acme").status_code == 403
+
+
+def test_who_typed_a_password_is_kept_before_the_gateway_has_it(company: Company) -> None:
+    connect, edit = CHANGES[0], CHANGES[1]
+    typed = company.people.typed
+    company.gateway.reply = (200, {"status": "error", "problem": "wrong_login"})
+    assert company(*connect).status_code == 422
+    assert [source for _, _, source in typed] == [None]  # this company may have had a source
+    company.gateway.reply = (200, {"status": "ok", "source_id": SOURCE, "version": 1})
+    assert company(*connect).status_code == 201
+    assert company(*edit).status_code == 200
+    assert company("PATCH", edit[1], {"version": 1, "title": "New"}).status_code == 200
+    assert company(*connect, personal=True).status_code == 201
+    assert [source for _, _, source in typed] == [None, SOURCE, SOURCE]
+    assert {place for place, _, _ in typed} == {ACME} and PASSWORD not in str(typed)
+
+    async def fails(place: Any) -> Any:
+        raise PersistenceError("down")
+
+    company.people.typing_password = fails  # type: ignore[method-assign]
+    asked = len(company.gateway.asked)
+    assert company(*connect).status_code == 503  # no record, so nothing is sent
+    assert len(company.gateway.asked) == asked
+
+
+def test_only_who_manages_is_reminded_to_change_a_password(company: Company) -> None:
+    row = {"source_id": SOURCE, "title": "Shop", "state": "on", "details": None}
+    company.gateway.reply = (200, {"status": "ok", "sources": [row]})
+    company.people.typed = [(ACME, "f" * 64, SOURCE)]  # someone who left
+    [listed] = company("GET", ROOT).json()["sources"]
+    assert listed["change_password"] is True
+    assert "f" * 12 not in str(listed)
+    company.role("member")
+    assert company("GET", ROOT).json()["sources"][0]["change_password"] is False
 
 
 def test_an_id_of_another_form_is_one_that_does_not_exist(company: Company) -> None:

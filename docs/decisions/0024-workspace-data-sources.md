@@ -151,10 +151,10 @@ A workspace source has no certified terms, metrics or verified queries, so its a
 
 - **Deleting a source** removes its password and settings at once. Answers already in chats stay there.
 - **When an owner or admin who managed it leaves**, the app reminds the others to change the database password, because Neuron
-  cannot know who else has it.
+  cannot know who else has it. Neuron keeps who typed each password, and when, never the password itself.
 - **Deleting a company** makes its sources unusable at once, since nobody can enter. They are deleted after the 30 days with
   everything else. The company is marked as having had a source, so its deletion cannot finish until the
-  gateway confirms they are gone.
+  gateway confirms they are gone. The job that does this signs with its own key, which the gateway accepts for nothing else.
 - **The identity key** cannot be rotated while a personal source exists, as already holds for companies: personal sources are
   filed under a key made from it.
 - **Personal erase** covers the person's own source. **Export** includes a source's settings, never its password.

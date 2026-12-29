@@ -438,6 +438,9 @@ class Settings(BaseSettings):
     # triage call), and within the run's: a call cut short is "unavailable" to the user while the
     # gateway still answers and audits it.
     data_gateway_timeout_seconds: float = Field(default=60.0, gt=0, le=900)
+    # Only for `prune`, which finishes a company's deletion (ADR 0024 decision 11): its own EC P-256
+    # private key in PEM. The gateway accepts it for deleting that company's sources only.
+    data_gateway_deletion_key: SecretStr | None = None
     # Each company's or person's own database, set up in the web app (ADR 0024).
     workspace_data_sources_enabled: bool = False
     # Charts the model chooses with Flint (ADR 0019): `self` is Neuron's own sidecar at
@@ -973,6 +976,7 @@ class Settings(BaseSettings):
         "identity_assertion_issuer",
         "data_gateway_url",
         "data_gateway_service_token",
+        "data_gateway_deletion_key",
         "mcp_token_exchange_url",
         "mcp_token_exchange_client_id",
         "mcp_token_exchange_client_secret",
@@ -1017,6 +1021,7 @@ class Settings(BaseSettings):
                 "APP_WORKSPACE_DATA_SOURCES_ENABLED needs APP_DATA_GATEWAY_URL and "
                 "APP_AUTH_MODE=jwt"
             )
+        self._validate_deletion_key()
         if url is None:
             return self
         parts = urlsplit(url)
@@ -1036,9 +1041,35 @@ class Settings(BaseSettings):
         token = self.data_gateway_service_token
         if token is None or len(token.get_secret_value()) < 32:
             raise ValueError("APP_DATA_GATEWAY_SERVICE_TOKEN (32+ characters) is required")
-        if self.identity_assertion_key is None:
+        # The `prune` job has only its own key: with the other one it could speak for any user.
+        if self.identity_assertion_key is None and (
+            self.data_gateway_deletion_key is None or self.workspace_data_sources_enabled
+        ):
             raise ValueError("the Data Gateway needs APP_IDENTITY_ASSERTION_KEY and _ISSUER")
         return self
+
+    def _validate_deletion_key(self) -> None:
+        from neuron_agent.security.identity_assertion import load_private_key
+
+        if self.data_gateway_deletion_key is None:
+            return
+        if self.data_gateway_url is None or not self.identity_assertion_issuer:
+            raise ValueError(
+                "APP_DATA_GATEWAY_DELETION_KEY needs APP_DATA_GATEWAY_URL and "
+                "APP_IDENTITY_ASSERTION_ISSUER"
+            )
+        try:
+            key = load_private_key(self.data_gateway_deletion_key.get_secret_value())
+        except (ValueError, TypeError, UnsupportedAlgorithm) as exc:
+            raise ValueError(
+                "APP_DATA_GATEWAY_DELETION_KEY must be an EC P-256 private key in PEM"
+            ) from exc
+        if self.identity_assertion_key is not None:
+            other = load_private_key(self.identity_assertion_key.get_secret_value())
+            if key.private_numbers() == other.private_numbers():
+                raise ValueError(
+                    "APP_DATA_GATEWAY_DELETION_KEY must not be APP_IDENTITY_ASSERTION_KEY"
+                )
 
     @model_validator(mode="after")
     def validate_mcp_token_exchange(self) -> Settings:

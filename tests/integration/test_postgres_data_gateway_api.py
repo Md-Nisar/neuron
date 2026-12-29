@@ -55,7 +55,7 @@ def test_an_admin_sets_up_a_source_and_another_company_never_sees_it(
 ) -> None:
     api = jwt_api_factory(**OPTIONS)
     people = enable_workspaces(monkeypatch, api.settings)
-    sources = DataSources(api.settings)
+    sources = DataSources(api.settings, lambda: people)
     monkeypatch.setattr(sources, "_client", _Wire(gateway))
     monkeypatch.setattr(api_main, "data_sources", sources)
     acme = Company(api, people, None, make_token)  # type: ignore[arg-type]

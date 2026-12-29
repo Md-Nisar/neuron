@@ -1306,7 +1306,8 @@ WHERE relname IN ('checkpoints', 'checkpoint_blobs', 'checkpoint_writes',
                   'neuron_token_settlements', 'neuron_rate_buckets',
                   'neuron_thread_meta', 'neuron_feedback',
                   'neuron_workspaces', 'neuron_workspace_members',
-                  'neuron_workspace_invitations')
+                  'neuron_workspace_invitations',
+                  'neuron_workspace_source_passwords')
 ORDER BY pg_total_relation_size(oid) DESC;
 SELECT pg_size_pretty(pg_database_size(current_database()));
 ```

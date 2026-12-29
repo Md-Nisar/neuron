@@ -74,6 +74,12 @@ function SourceCard({
             )}
             . {chosen === 1 ? "1 table" : `${String(chosen)} tables`} in use.
           </p>
+          {source.change_password && (
+            <p className="text-sm font-medium">
+              The person who typed this database&apos;s password no longer manages it here. Change
+              the password in the database, then under Connection.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"

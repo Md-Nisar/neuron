@@ -18,11 +18,16 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from jwt.exceptions import PyJWTError
 
 AUDIENCE = "neuron-data-gateway"
 # The caller asks for their workspace's own sources (ADR 0024 decision 3), never an operator's.
 WORKSPACE_AUDIENCE = "neuron-data-gateway-workspace"
+# The job that finishes a company's deletion (ADR 0024 decision 11). No user: it has a key of its
+# own, which nothing but this audience accepts, for one route.
+DELETION_AUDIENCE = "neuron-data-gateway-deletion"
 _MAX_TOKEN_BYTES = 4096
 _MAX_LIFETIME = 60
 _LEEWAY = 5
@@ -90,20 +95,18 @@ class Verifier:
         issuer: str,
         keys: SigningKeys,
         replay: ReplayCache | None = None,
+        deletion_key: str | None = None,
     ) -> None:
+        """`deletion_key` is the deletion job's public key in PEM; raises `ValueError` for another
+        kind of key."""
         self._service_token = service_token.encode()
         self._issuer = issuer
         self._keys = keys
         self._replay = replay or ReplayCache()
+        self._deletion_key = None if deletion_key is None else _public_key(deletion_key)
 
     def verify(self, authorization: str | None, assertion: str | None) -> Caller:
-        scheme, _, token = (authorization or "").partition(" ")
-        if scheme.lower() != "bearer" or not hmac.compare_digest(
-            token.encode(), self._service_token
-        ):
-            raise Unauthenticated
-        if not assertion or len(assertion) > _MAX_TOKEN_BYTES:
-            raise Unauthenticated
+        assertion = self._from_neuron(authorization, assertion)
         try:
             header = jwt.get_unverified_header(assertion)
             if header.get("alg") != "ES256" or not isinstance(header.get("kid"), str):
@@ -122,24 +125,66 @@ class Verifier:
             raise Unauthenticated from exc
         return self._caller(claims)
 
-    def _caller(self, claims: dict[str, Any]) -> Caller:
+    def verify_deletion(self, authorization: str | None, assertion: str | None) -> Caller:
+        """The deletion job, for one company. It has no permission, so no other route serves it."""
+        assertion = self._from_neuron(authorization, assertion)
+        if self._deletion_key is None:
+            raise Unauthenticated
+        try:
+            claims = jwt.decode(
+                assertion,
+                self._deletion_key,
+                algorithms=["ES256"],
+                audience=DELETION_AUDIENCE,
+                issuer=self._issuer,
+                leeway=_LEEWAY,
+                options=cast(Any, {"require": ["iss", "aud", "workspace", "iat", "exp", "jti"]}),
+            )
+        except (PyJWTError, ValueError, TypeError, OverflowError) as exc:
+            raise Unauthenticated from exc
+        company, jti = claims["workspace"], claims["jti"]
+        if not isinstance(company, str) or not _COMPANY_ID.fullmatch(company):
+            raise Unauthenticated
+        self._once(claims["iat"], claims["exp"], jti)
+        return Caller("deletion-job", self._issuer, frozenset(), jti, Workspace(company_id=company))
+
+    def _from_neuron(self, authorization: str | None, assertion: str | None) -> str:
+        """The assertion, unread, of a caller that has the service token."""
+        scheme, _, token = (authorization or "").partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(
+            token.encode(), self._service_token
+        ):
+            raise Unauthenticated
+        if not assertion or len(assertion) > _MAX_TOKEN_BYTES:
+            raise Unauthenticated
+        return assertion
+
+    def _once(self, iat: object, exp: object, jti: object) -> None:
+        """Refuse a life longer than allowed, a future one, and a second use."""
         now = time.time()
-        iat, exp, scp = claims["iat"], claims["exp"], claims["scp"]
-        strings = (claims["sub"], claims["idp"], claims["run"], claims["jti"])
+        if (
+            type(iat) is not int  # bool is an int subclass
+            or type(exp) is not int
+            or not 0 < exp - iat <= _MAX_LIFETIME
+            or iat > now + _LEEWAY
+            or not isinstance(jti, str)
+            or not 0 < len(jti) <= _MAX_CLAIM_CHARS
+            or not self._replay.first_use(jti, exp, now)
+        ):
+            raise Unauthenticated
+
+    def _caller(self, claims: dict[str, Any]) -> Caller:
+        scp = claims["scp"]
+        strings = (claims["sub"], claims["idp"], claims["run"])
         if (
             claims["aud"] not in (AUDIENCE, WORKSPACE_AUDIENCE)  # one audience, as Neuron mints it
             or not all(isinstance(v, str) and 0 < len(v) <= _MAX_CLAIM_CHARS for v in strings)
             or not isinstance(scp, list)
             or not all(isinstance(s, str) and len(s) <= _MAX_CLAIM_CHARS for s in scp)
-            or type(iat) is not int  # bool is an int subclass
-            or type(exp) is not int
-            or not 0 < exp - iat <= _MAX_LIFETIME
-            or iat > now + _LEEWAY
         ):
             raise Unauthenticated
         workspace = _workspace(claims)
-        if not self._replay.first_use(claims["jti"], exp, now):
-            raise Unauthenticated
+        self._once(claims["iat"], claims["exp"], claims["jti"])
         # Grants on operator sources mean nothing in a workspace, so none is reached from one.
         ignored = () if workspace is None else _OPERATOR_PREFIXES
         return Caller(
@@ -151,6 +196,13 @@ class Verifier:
             run_id=claims["run"],
             workspace=workspace,
         )
+
+
+def _public_key(pem: str) -> ec.EllipticCurvePublicKey:
+    key = serialization.load_pem_public_key(pem.encode())
+    if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1):
+        raise ValueError("the deletion job's key must be an EC P-256 public key")
+    return key
 
 
 def _workspace(claims: dict[str, Any]) -> Workspace | None:

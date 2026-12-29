@@ -574,7 +574,7 @@ Off by default: set `APP_WORKSPACES_ENABLED` (ADR 0023). The routes need `X-Work
 `GET /v1/workspace/export`  
 - **Scope Required:** `workspaces:read`, and `knowledge:read` while knowledge is on.  
 - **Access Required:** Company `owner`.  
-- **Response (`200 OK`):** `workspace_id`, `exported_at`, `members` (as in 9.1) and `knowledge_bases`: the shared bases the owner can read, each with its documents' details. File contents are not in it; each file downloads through its own route. `knowledge_bases_not_included` counts bases shared only with roles the owner does not have. Both are `null` while knowledge is off, although bases may be stored.  
+- **Response (`200 OK`):** `workspace_id`, `exported_at`, `members` (as in 9.1) and `knowledge_bases`: the shared bases the owner can read, each with its documents' details. `data_sources` is the company's own databases with their settings, never a password, or null where that is off; it needs `data:connect`. File contents are not in it; each file downloads through its own route. `knowledge_bases_not_included` counts bases shared only with roles the owner does not have. Both are `null` while knowledge is off, although bases may be stored.  
 - **Never included:** anyone's chats, memories or unshared bases.  
 - **Errors:** as in 9.1, and `403 authorization_error`. Emits `workspace_exported`.
 ### 9.10 Your Own Data Source

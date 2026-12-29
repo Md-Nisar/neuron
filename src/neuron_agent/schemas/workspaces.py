@@ -8,7 +8,7 @@ from __future__ import annotations
 import unicodedata
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -72,6 +72,8 @@ class WorkspaceExport(BaseModel):
     knowledge_bases: list[ExportedKnowledgeBase] | None  # None: knowledge is off
     # Shared only with roles the caller does not have; their owners can share them with everyone.
     knowledge_bases_not_included: int | None
+    # Its own databases, with their settings and never a password; None: that is off (ADR 0024).
+    data_sources: list[dict[str, Any]] | None = None
 
 
 class WorkspaceDeletionRequest(BaseModel):

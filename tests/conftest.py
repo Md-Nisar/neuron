@@ -580,6 +580,25 @@ class FakeWorkspaces:
         self.roles: dict[str, WorkspaceRole] = {}  # by member key; others are members
         self.down = False
         self.reads = 0
+        self.typed: list[tuple[uuid.UUID, str, str | None]] = []  # company, member key, source
+
+    async def typing_password(self, place: WorkspaceMembership) -> uuid.UUID:
+        if self.down:
+            raise PersistenceError("down")
+        self.typed.append((place.workspace_id, place.member_key, None))
+        return uuid.UUID(int=len(self.typed))
+
+    async def typed_password(self, entry: uuid.UUID, source_id: str) -> None:
+        self.typed[entry.int - 1] = (*self.typed[entry.int - 1][:2], source_id)
+
+    async def passwords_to_change(self, place: WorkspaceMembership) -> frozenset[str]:
+        return frozenset(
+            source
+            for company, key, source in self.typed
+            if company == place.workspace_id
+            and source is not None
+            and (key not in self.rows.values() or self.roles.get(key, "member") == "member")
+        )
 
     async def membership(
         self, workspace_id: uuid.UUID, owner_key: str

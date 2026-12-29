@@ -135,6 +135,18 @@ the company's data until they expire.
 
 5. Run `make prune-threads` on a schedule and keep `neuron-worker` running. Without them, the data of
    people who left and of deleted companies is not removed.
+6. Only if companies may connect their own database (section 9): give the job in step 5 a key of its own, or the deletion of a
+   company that tried to connect one never finishes and `prune` fails each time (`workspace_deletion_failed`).
+
+   ```bash
+   openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out deletion.pem
+   openssl ec -in deletion.pem -pubout -out deletion.pub.pem
+   ```
+
+   The job gets the private key in `APP_DATA_GATEWAY_DELETION_KEY`, with `APP_DATA_GATEWAY_URL`,
+   `APP_DATA_GATEWAY_SERVICE_TOKEN` and `APP_IDENTITY_ASSERTION_ISSUER`. The gateway gets the public key in
+   `APP_DATA_GATEWAY_DELETION_PUBLIC_KEY`. Do not give the API this key, and leave
+   `APP_WORKSPACE_DATA_SOURCES_ENABLED` and `APP_IDENTITY_ASSERTION_KEY` out of the job. Run `deploy/data_gateway/audit.sql` again first.
 
 The limits are `APP_WORKSPACE_TOKEN_BUDGET`, `APP_WORKSPACE_MAX_CONCURRENT_RUNS`,
 `APP_WORKSPACE_MAX_BYTES` and `APP_WORKSPACE_MAX_DOCUMENTS`
@@ -186,6 +198,10 @@ This is being built (ADR 0024) and is off unless the operator turns on `APP_WORK
 4. Select **Save and turn on**. Until then nobody can ask. A database left unfinished for 24 hours is deleted.
 
 Everyone in the company sees the same data. Whoever runs the database can see what people ask it, so a question waits for the person's approval once their chat has read anything else, such as notes or documents. If a column's type changes in the database, the column is hidden until someone chooses again.
+
+- **When the person who typed the password leaves** or becomes a member, the page reminds owners and admins to change it in the database and then under **Connection**. Neuron cannot change it for you.
+- **Export** lists the databases with their settings, never the password. The owner then needs `data:connect` too.
+- **Deleting the company** stops all questions at once. The connection and its password are deleted with everything else after the 30 days; until then, an operator can bring the company back with its database still connected. Remove the login from your database to end access yourself.
 
 ---
 

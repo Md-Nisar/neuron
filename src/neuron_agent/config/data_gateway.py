@@ -72,6 +72,9 @@ class DataGatewaySettings(BaseSettings):
     assertion_issuer: str | None = None
     assertion_jwks_url: str | None = None
     jwks_cache_seconds: int = Field(default=300, ge=1, le=86_400)
+    # The public key (PEM) of the job that deletes a closed company's sources (ADR 0024 decision
+    # 11). Without it that job is refused, and such a company's deletion does not finish.
+    deletion_public_key: str | None = None
     # `ask` and `query_metric` calls running at once, in all and per user: a call past either is
     # refused at once. Below the thread pool's 40, so authentication and health keep threads.
     max_concurrent_calls: int = Field(default=16, ge=1, le=32)
@@ -121,6 +124,7 @@ class DataGatewaySettings(BaseSettings):
         "service_token",
         "assertion_issuer",
         "assertion_jwks_url",
+        "deletion_public_key",
         "audit_dsn",
         "engine_base_url",
         "engine_model",

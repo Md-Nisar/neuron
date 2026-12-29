@@ -30,6 +30,8 @@ AUDIENCE = "neuron-data-gateway"
 # For the caller's workspace's own sources (ADR 0024 decision 3). Another audience, so that a
 # gateway that does not know workspaces refuses it, instead of answering from operator sources.
 WORKSPACE_AUDIENCE = "neuron-data-gateway-workspace"
+# For the job that finishes a company's deletion, which has no user and signs with its own key.
+DELETION_AUDIENCE = "neuron-data-gateway-deletion"
 LIFETIME = timedelta(seconds=60)
 # Only these permissions reach the gateway: its source and role scopes, and the data tools.
 _FORWARDED_PREFIXES = ("data:", "tools:data_")
@@ -121,3 +123,18 @@ def mint(
         else:
             raise AuthorizationError("A verified identity is required to query data.")
     return jwt.encode(claims, key, algorithm="ES256", headers={"kid": kid, "typ": "JWT"})
+
+
+def mint_deletion(workspace_id: uuid.UUID, *, private_pem: str, issuer: str) -> str:
+    """For the deletion job only (ADR 0024 decision 11): lets it delete this company's data
+    sources and nothing else. `private_pem` is that job's key, never the one above."""
+    issued = int(datetime.now(UTC).timestamp())
+    claims = {
+        "iss": issuer,
+        "aud": DELETION_AUDIENCE,
+        "workspace": str(workspace_id),
+        "iat": issued,
+        "exp": issued + int(LIFETIME.total_seconds()),
+        "jti": uuid.uuid4().hex,
+    }
+    return jwt.encode(claims, load_private_key(private_pem), algorithm="ES256")

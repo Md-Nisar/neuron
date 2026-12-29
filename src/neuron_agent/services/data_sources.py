@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol
 
 import structlog
 from pydantic import BaseModel, SecretStr
@@ -24,6 +26,7 @@ from neuron_agent.data_gateway.source_contract import (
     DataSourceTables,
     EditSourceRequest,
     ListManagedRequest,
+    ManagedSource,
     ManagedSources,
     ManageReply,
     Problem,
@@ -46,6 +49,7 @@ from neuron_agent.observability.audit import Outcome, audit
 from neuron_agent.security import egress, identity_assertion
 from neuron_agent.security.auth import Principal, principal_data_key, principal_owner_key
 from neuron_agent.security.authorization import AuthorizationContext
+from neuron_agent.security.workspaces import WorkspaceMembership
 
 __all__ = [  # the bodies and replies of the routes, which never import the gateway
     "ConnectSourceRequest",
@@ -54,8 +58,9 @@ __all__ = [  # the bodies and replies of the routes, which never import the gate
     "DataSourceTables",
     "DataSources",
     "ManageReply",
-    "ManagedSources",
     "SourceTables",
+    "WorkspaceDataSources",
+    "company_deleter",
 ]
 log = structlog.get_logger(__name__)
 CONNECT = "data:connect"
@@ -66,6 +71,24 @@ _STATUS = {
     Problem.TOO_MANY_TESTS: 429,
 }
 _SOURCE_ID = re.compile(r"ws_[0-9a-f]{32}")
+
+
+class WorkspaceDataSource(ManagedSource):
+    # Whoever typed its password has left or manages it no more: only for who manages it.
+    change_password: bool = False
+
+
+class WorkspaceDataSources(BaseModel):
+    status: Status
+    sources: list[WorkspaceDataSource]
+
+
+class Passwords(Protocol):
+    """Who typed a password in a company, never the password (`persistence/workspaces.py`)."""
+
+    async def typing_password(self, place: WorkspaceMembership) -> uuid.UUID: ...
+    async def typed_password(self, entry: uuid.UUID, source_id: str) -> None: ...
+    async def passwords_to_change(self, place: WorkspaceMembership) -> frozenset[str]: ...
 
 
 class _Head(BaseModel):
@@ -99,8 +122,9 @@ def _json(body: BaseModel) -> dict[str, object]:
 
 
 class DataSources:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, passwords: Callable[[], Passwords]) -> None:
         self._settings = settings
+        self._passwords = passwords
         self._client: egress.OriginClient | None = None
         if settings.workspace_data_sources_enabled and settings.data_gateway_url:
             self._client = egress.OriginClient(
@@ -109,16 +133,33 @@ class DataSources:
                 timeout=settings.data_gateway_timeout_seconds,
             )
 
-    async def listed(self, principal: Principal | None) -> ManagedSources:
+    async def listed(self, principal: Principal | None) -> WorkspaceDataSources:
         """Every source for who manages them; title and state only for anyone else."""
         body = ListManagedRequest()
         found = await self._call("list_managed_sources", principal, body, ManagedSources)
-        if _manages(principal):
-            return found
-        return ManagedSources(
+        place = principal.workspace if principal is not None else None
+        manages, stale = _manages(principal), frozenset[str]()
+        if manages and place is not None and found.sources:
+            stale = await self._passwords().passwords_to_change(place)
+        return WorkspaceDataSources(
             status=found.status,
-            sources=[s.model_copy(update={"details": None}) for s in found.sources],
+            sources=[
+                WorkspaceDataSource(
+                    source_id=source.source_id,
+                    title=source.title,
+                    state=source.state,
+                    details=source.details if manages else None,
+                    change_password=source.source_id in stale,
+                )
+                for source in found.sources
+            ],
         )
+
+    async def export(self, principal: Principal | None) -> list[dict[str, Any]]:
+        """Every source with its settings. No reply of the gateway holds a password."""
+        self._may_manage(principal, "export_sources")
+        found = await self.listed(principal)
+        return [source.model_dump(mode="json") for source in found.sources]
 
     async def connect(
         self, principal: Principal | None, request: ConnectSourceRequest
@@ -208,10 +249,19 @@ class DataSources:
                 body = _of(request, source_id, body)
                 named = source_id
             assert body is not None  # noqa: S101 # nosec B101 - `connect` has one
+            place = principal.workspace if principal is not None else None
+            entry = None
+            if place is not None and getattr(body, "password", None) is not None:
+                entry = await self._passwords().typing_password(place)
             reply = await self._call(action, principal, body, ManageReply)
             if _SOURCE_ID.fullmatch(reply.source_id or "") is None:
                 raise DataSourcesUnavailableError("the data service named no source")
             outcome, reason, named = "allowed", None, reply.source_id
+            if entry is not None and reply.source_id is not None:
+                try:
+                    await self._passwords().typed_password(entry, reply.source_id)
+                except AppError:  # the change is made: only the later reminder is lost
+                    log.warning("data_source_password_not_recorded")
             return reply
         except AppError as exc:
             refused = DataSourceRefusedError | DataSourceNotFoundError | AuthorizationError
@@ -273,3 +323,34 @@ class DataSources:
             run_id=uuid.uuid4().hex,
             for_workspace=True,
         )
+
+
+def company_deleter(settings: Settings) -> Callable[[uuid.UUID], Awaitable[None]] | None:
+    """How `prune` deletes a closed company's sources (ADR 0024 decision 11); None unless the
+    gateway and that job's own key are configured. It raises unless the gateway says it is done."""
+    url, key = settings.data_gateway_url, settings.data_gateway_deletion_key
+    token = settings.data_gateway_service_token
+    if url is None or key is None or token is None:
+        return None
+
+    async def delete(company: uuid.UUID) -> None:
+        client = egress.OriginClient(
+            url, limit=_MAX_REPLY_BYTES, timeout=settings.data_gateway_timeout_seconds
+        )
+        assertion = identity_assertion.mint_deletion(
+            company,
+            private_pem=key.get_secret_value(),
+            issuer=settings.identity_assertion_issuer or "",
+        )
+        headers = {
+            "Authorization": f"Bearer {token.get_secret_value()}",
+            "Neuron-Identity": assertion,
+        }
+        try:
+            status, content = await client.post("/v1/delete_workspace_sources", {}, headers=headers)
+        finally:
+            await client.aclose()
+        if status != 200 or _Head.model_validate_json(content).status is not Status.OK:
+            raise DataSourcesUnavailableError("the data service did not delete the sources")
+
+    return delete

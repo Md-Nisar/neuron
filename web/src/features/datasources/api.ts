@@ -38,6 +38,8 @@ export interface DataSource {
   title: string;
   state: SourceState;
   details: SourceDetails | null;
+  /** Whoever typed its password has left, or manages it no more. */
+  change_password: boolean;
 }
 
 export interface ListedColumn {
@@ -111,6 +113,7 @@ export function parseSources(body: unknown): DataSource[] {
       title: str(found, "title"),
       state: parseState(str(found, "state")),
       details: details === null || details === undefined ? null : parseDetails(details),
+      change_password: found.change_password === true,
     };
   });
 }

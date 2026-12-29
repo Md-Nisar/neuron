@@ -33,6 +33,7 @@ from neuron_agent.knowledge.blobs import LocalBlobStore
 from neuron_agent.knowledge.purge import Purger
 from neuron_agent.persistence import cli
 from neuron_agent.schemas.knowledge import KnowledgeGrant
+from neuron_agent.services import data_sources
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres, pytest.mark.anyio]
 
@@ -63,6 +64,12 @@ async def _fill(db: RoleDatabase) -> list[uuid.UUID]:  # noqa: F811
         " VALUES (gen_random_uuid(), %s, repeat('a', 64), 'member', %s) RETURNING 1",
         (ACME, alice),
     )
+    await _rows(
+        db.migrator_dsn,
+        "INSERT INTO neuron_workspace_source_passwords (entry_id, workspace_id, member_key)"
+        " VALUES (gen_random_uuid(), %s, %s) RETURNING 1",
+        (ACME, bob),
+    )
     return [*kept, shared]
 
 
@@ -87,7 +94,14 @@ async def _mentions(db: RoleDatabase, needles: list[str]) -> dict[str, int]:  # 
 async def test_nothing_of_the_company_remains_and_the_rest_is_untouched(
     left: RoleDatabase,  # noqa: F811
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    gone: list[uuid.UUID] = []
+
+    async def delete_sources(company: uuid.UUID) -> None:
+        gone.append(company)
+
+    monkeypatch.setattr(data_sources, "company_deleter", lambda _: delete_sources)
     others = {_key("bob", None), _key("alice", GLOBEX)}
     for key in others:
         kb = await _keep(left, key)
@@ -103,7 +117,11 @@ async def test_nothing_of_the_company_remains_and_the_rest_is_untouched(
     await _asked(left, 29)
     await cli._prune(3650)
     assert await _kept(left) == before
-    for table in ("neuron_workspace_invitations", "neuron_workspace_members"):
+    for table in (
+        "neuron_workspace_invitations",
+        "neuron_workspace_source_passwords",
+        "neuron_workspace_members",
+    ):
         early = f"DELETE FROM {table} WHERE workspace_id = '{ACME}'"  # noqa: S608  # nosec B608
         assert "permission denied to delete" in await _denied(left.app_dsn, early)
 
@@ -123,6 +141,7 @@ async def test_nothing_of_the_company_remains_and_the_rest_is_untouched(
     with structlog.testing.capture_logs() as logs:
         await cli._prune(3650)
         await cli._prune(3650)  # nothing is left to do or to record
+    assert set(gone) == {ACME}
     [event] = [line for line in logs if line["event"] == "workspace_deleted"]
     assert event["resource_id"] == str(ACME)
 
