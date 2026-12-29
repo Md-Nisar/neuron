@@ -46,9 +46,13 @@ class ToolSpec:
     # The tool returns untrusted or private data (MCP output, the user's notes). Once a run has
     # read such a result, a call that sends data out (any MCP tool) needs a human.
     taints_run: bool = False
-    # Works inside a company workspace (ADR 0023). Off unless set: MCP and Data Gateway tools have
-    # no per-company design yet, so they are neither offered nor run there.
+    # Works inside a company workspace (ADR 0023). Off unless set: MCP tools have no per-company
+    # design yet, so they are neither offered nor run there.
     in_workspaces: bool = False
+    # Asks the database named by its `source_id`. A company's own admin can read the queries, so
+    # there a call needs a human once the run has read anything but that source (ADR 0024
+    # decision 13).
+    asks_source: bool = False
 
     def __post_init__(self) -> None:
         if self.name in HIGH_RISK_TOOL_NAMES:
@@ -96,8 +100,12 @@ class ToolRegistry:
         return [spec for spec in self._specs.values() if spec.risk == "mutating"]
 
     def gated_after_taint(self) -> list[ToolSpec]:
-        """Read tools that need approval once the run has read untrusted or private data."""
-        return [s for s in self._specs.values() if s.source == "mcp" and s.risk == "read"]
+        """Read tools that can need approval once the run has read untrusted or private data."""
+        return [
+            s
+            for s in self._specs.values()
+            if s.risk == "read" and (s.source == "mcp" or (s.asks_source and s.in_workspaces))
+        ]
 
     def gated(self) -> list[ToolSpec]:
         """Every tool a run may pause on: the `mutating` ones, and the rest that can need it."""

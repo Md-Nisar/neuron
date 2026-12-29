@@ -174,6 +174,9 @@ In a company, once a run has read anything other than that same source (knowledg
 the source needs the member's approval, showing the exact text. This uses the approval step that MCP tools already have. A run that cannot pause
 is refused. The app also tells members that the company can see what they ask its database.
 
+**What this does not cover:** what the member typed themselves earlier in the same chat, and answers that read nothing. A planted row
+could have the model repeat those in a question, with no approval. Asking about them too would make nearly every follow-up question wait.
+
 ### 14. Off by default
 
 `APP_WORKSPACE_DATA_SOURCES_ENABLED` turns it on in the API and needs the Data Gateway. The gateway

@@ -178,7 +178,7 @@ answer `404 workspace_not_found`. All routes are in the
 
 ## 9. What does not work in a company yet
 
-- MCP tools, the Data Gateway and LangGraph Agent Server.
+- MCP tools and LangGraph Agent Server. The operator's own data sources too: a company can only ask a database of its own, which is being built (ADR 0024, off by default).
 - Creating a company in the web app: an operator does it.
 - Joining through the company's own login (SSO) and billing. See the
   [backlog](../../product/NEURON_WORKSPACES_BACKLOG.md).

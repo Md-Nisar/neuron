@@ -30,13 +30,12 @@ from neuron_agent.errors.base import AppError
 from neuron_agent.errors.base import StructuredOutputError as AppStructuredOutputError
 from neuron_agent.knowledge import citations
 from neuron_agent.models.factory import (
-    TAINT_KEY,
     agent_invocation_config,
     classify_agent_error,
     get_retry_attempts,
-    is_tainted,
     model_call_steps,
     reset_retry_attempts,
+    taint_stamp,
 )
 from neuron_agent.models.pasted_text import for_model, user_turn
 from neuron_agent.observability import metrics, semconv, telemetry
@@ -119,7 +118,7 @@ async def call_agent(
         result = await agent.ainvoke({"messages": history}, **invocation)
         run_messages = result.get("messages", [])[len(history) :]
         answer, cited, data_cited = _final_answer(result, run_messages=run_messages)
-        tainted = is_tainted(result.get("messages", []), tainting)
+        taint = taint_stamp(result.get("messages", []), tainting)
     except GraphBubbleUp:
         # A tool is waiting for a human decision: the run pauses, it did not fail.
         raise
@@ -163,11 +162,11 @@ async def call_agent(
     # Only the user turn and the final answer are persisted; the agent's intermediate
     # tool-call/tool-result messages stay inside this run.
     # A run that read untrusted or private data marks its answer, so later turns that see the
-    # answer stay tainted (see `is_tainted`). Validated citations are kept with the answer, as
+    # answer stay tainted (see `taint_stamp`). Validated citations are kept with the answer, as
     # the run's tool messages are not (RAG-05.02).
     stamp = {
         **_run_stamp(run_id),
-        **({TAINT_KEY: True} if tainted else {}),
+        **taint,
         **_citation_stamp(cited, data_cited, run_messages, checked=(answer.answer, history)),
     }
     turn = [*new_turn, AIMessage(content=answer.answer, additional_kwargs=stamp)]

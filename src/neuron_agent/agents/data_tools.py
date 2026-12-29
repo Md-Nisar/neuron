@@ -19,12 +19,19 @@ from neuron_agent.observability.logging import correlation_context
 from neuron_agent.security import egress, identity_assertion
 from neuron_agent.security.authorization import AuthorizationContext
 from neuron_agent.tools.charts import chart_specs
-from neuron_agent.tools.data_gateway import DEADLINE_HEADER, MAX_REPLY_BYTES, data_specs
+from neuron_agent.tools.data_gateway import (
+    DEADLINE_HEADER,
+    MAX_REPLY_BYTES,
+    StillMember,
+    data_specs,
+)
 from neuron_agent.tools.flint import flint_client
 from neuron_agent.tools.registry import ToolSpec
 
 
-def data_gateway_specs(settings: Settings) -> list[ToolSpec]:
+def data_gateway_specs(
+    settings: Settings, still_member: StillMember | None = None
+) -> list[ToolSpec]:
     """The four data tools, or none when `APP_DATA_GATEWAY_URL` is unset; with them,
     `make_chart` unless `APP_FLINT_ENDPOINT` is `off` (ADR 0019)."""
     url, token, key = (
@@ -65,4 +72,5 @@ def data_gateway_specs(settings: Settings) -> list[ToolSpec]:
         env=settings.env,
         timeout=settings.flint_timeout_seconds,
     )
-    return data_specs(mint, post) + (chart_specs(flint) if flint else [])
+    company = still_member if settings.workspace_data_sources_enabled else None
+    return data_specs(mint, post, company) + (chart_specs(flint) if flint else [])
