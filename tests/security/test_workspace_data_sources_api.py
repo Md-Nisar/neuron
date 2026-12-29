@@ -1,0 +1,271 @@
+"""Neuron's routes for a workspace's own data source (ADR 0024 decisions 4 and 12; DG-05.09).
+
+A function plays the Data Gateway here; `test_postgres_data_gateway_api.py` runs the real one.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+import jwt
+import pytest
+import structlog
+from pydantic import ValidationError
+from tests.conftest import ACME, FakeWorkspaces, JwtApi, bearer, enable_workspaces, jwt_settings
+from tests.data_gateway_support import KEY_PEM
+from tests.security.test_telemetry_leaks import captured as captured  # the fixture
+
+import neuron_agent.api.main as api_main
+from neuron_agent.observability.audit import recording
+from neuron_agent.services.data_sources import DataSources
+
+PASSWORD = "marked-password-7731"  # noqa: S105
+HOST, LOGIN = "db.marked-host.example", "marked_login"
+SOURCE = f"ws_{'a' * 32}"
+SCOPES = "workspaces:read data:connect"
+ROOT = "/v1/workspace/data-sources"
+PLACE = {"host": HOST, "dbname": "shop", "username": LOGIN}
+CHANGES: list[tuple[str, str, dict[str, Any] | None]] = [
+    ("POST", ROOT, {"title": "T", "place": PLACE, "password": PASSWORD}),
+    ("PATCH", f"{ROOT}/{SOURCE}", {"version": 1, "place": PLACE, "password": PASSWORD}),
+    ("PUT", f"{ROOT}/{SOURCE}/tables", {"version": 1, "tables": {"public.a": {}}}),
+    ("PUT", f"{ROOT}/{SOURCE}/state", {"version": 1, "on": True}),
+    ("DELETE", f"{ROOT}/{SOURCE}", None),
+]
+MANAGING = [*CHANGES, ("GET", f"{ROOT}/{SOURCE}/tables", None)]
+OPTIONS: dict[str, Any] = {
+    "workspace_data_sources_enabled": True,
+    "data_gateway_url": "http://gateway.test",
+    "data_gateway_service_token": "s" * 40,
+    "identity_assertion_key": KEY_PEM,
+    "identity_assertion_issuer": "https://neuron.example.test",
+}
+
+
+class FakeGateway:
+    def __init__(self) -> None:
+        self.reply: tuple[int, dict[str, Any]] = (200, {"status": "ok", "source_id": SOURCE})
+        self.asked: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+
+    async def post(
+        self, path: str, body: dict[str, Any], *, headers: dict[str, str]
+    ) -> tuple[int, bytes]:
+        claims = jwt.decode(headers["Neuron-Identity"], options={"verify_signature": False})
+        self.asked.append((path, body, claims))
+        return self.reply[0], json.dumps(self.reply[1]).encode()
+
+    async def aclose(self) -> None:
+        pass
+
+
+class Company:
+    def __init__(
+        self, api: JwtApi, people: FakeWorkspaces, gateway: FakeGateway, token: Callable[..., str]
+    ) -> None:
+        self.api, self.people, self.gateway, self.token = api, people, gateway, token
+
+    def role(self, role: Any) -> None:
+        for (place, _), key in self.people.rows.items():
+            if place == ACME:
+                self.people.roles[key] = role
+
+    def __call__(
+        self, method: str, path: str, body: Any = None, scopes: str = SCOPES, personal: bool = False
+    ) -> Any:
+        sent = bearer(self.token("alice", scopes=scopes))
+        if not personal:
+            sent["X-Workspace-Id"] = str(ACME)
+        return self.api.client.request(method, path, json=body, headers=sent)
+
+
+@pytest.fixture
+def company(
+    jwt_api_factory: Callable[..., JwtApi],
+    make_token: Callable[..., str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Company:
+    api = jwt_api_factory(**OPTIONS)
+    people = enable_workspaces(monkeypatch, api.settings)
+    sources, gateway = DataSources(api.settings), FakeGateway()
+    monkeypatch.setattr(sources, "_client", gateway)
+    monkeypatch.setattr(api_main, "data_sources", sources)
+    made = Company(api, people, gateway, make_token)
+    made.role("admin")
+    return made
+
+
+@pytest.mark.parametrize(("method", "path", "body"), MANAGING)
+def test_only_an_owner_or_admin_with_the_permission_manages(
+    company: Company, method: str, path: str, body: dict[str, Any] | None
+) -> None:
+    if method == "GET":
+        company.gateway.reply = (200, {"status": "ok"})
+    events: list[Any] = []
+    with recording(events.append):
+        company.role("member")
+        refused = company(method, path, body)
+        company.role("admin")
+        no_permission = company(method, path, body, scopes="workspaces:read")
+    assert (refused.status_code, no_permission.status_code) == (403, 403)
+    assert company.gateway.asked == []
+    assert [e["outcome"] for e in events if e["event"] == "data_source_managed"] == ["denied"]
+    for role in ("admin", "owner"):
+        company.role(role)
+        assert company(method, path, body).status_code < 300
+    assert company(method, path, body, personal=True).status_code < 300
+    claims = [asked[2] for asked in company.gateway.asked]
+    assert [c.get("workspace_role") for c in claims] == ["admin", "owner", None]
+    assert [c.get("workspace") for c in claims] == [str(ACME), str(ACME), None]
+    assert claims[2]["owner"] and {c["aud"] for c in claims} == {"neuron-data-gateway-workspace"}
+    # Demoted, then removed: refused at the next request.
+    company.role("member")
+    assert company(method, path, body).status_code == 403
+    company.people.rows.clear()
+    assert company(method, path, body).status_code == 404
+    assert len(company.gateway.asked) == 3
+
+
+def test_a_member_may_list(company: Company) -> None:
+    company.role("member")
+    row = {"source_id": SOURCE, "title": "Shop", "state": "on"}
+    company.gateway.reply = (200, {"status": "ok", "sources": [row]})
+    listed = company("GET", ROOT, scopes="workspaces:read")
+    assert listed.json()["sources"] == [{**row, "details": None}]
+    # Even if the gateway said too much.
+    details = {"version": 1, "place": PLACE, "tables": {}}
+    company.gateway.reply = (200, {"status": "ok", "sources": [{**row, "details": details}]})
+    for role, scopes in (("member", SCOPES), ("admin", "workspaces:read")):
+        company.role(role)
+        assert HOST not in company("GET", ROOT, scopes=scopes).text
+    assert HOST in company("GET", ROOT).text
+
+
+@pytest.mark.parametrize(("method", "path", "body"), CHANGES)
+def test_a_change_is_audited_with_who_where_and_which(
+    company: Company, method: str, path: str, body: dict[str, Any] | None
+) -> None:
+    company.gateway.reply = (200, {"status": "ok", "source_id": SOURCE, "version": 2})
+    events: list[Any] = []
+    with recording(events.append):
+        assert company(method, path, body).status_code < 300
+        company.gateway.reply = (200, {"status": "error", "problem": "wrong_login"})
+        assert company(method, path, body).status_code == 422
+        company.gateway.reply = (503, {"status": "error", "reason_code": "timeout"})
+        assert company(method, path, body).status_code == 503
+        company.gateway.reply = (200, {"status": "ok", "source_id": "not one of ours"})
+        assert company(method, path, body).status_code == 503
+    done, refused, late, odd = (e for e in events if e["event"] == "data_source_managed")
+    for event in (late, odd):
+        assert (event["outcome"], event["reason"]) == ("error", "data_sources_unavailable")
+    assert "not one of ours" not in str(odd)
+    assert (done["outcome"], done["resource_id"]) == ("allowed", SOURCE)
+    assert (refused["outcome"], refused["reason"]) == ("denied", "data_source_wrong_login")
+    for event in (done, refused):
+        assert event["actor"] and event["workspace_id"] == str(ACME)
+        assert HOST not in str(event) and LOGIN not in str(event)
+
+
+def test_the_password_is_sent_to_the_gateway_and_found_nowhere_else(
+    company: Company, captured: Any
+) -> None:
+    spans, reader = captured
+    events: list[Any] = []
+    said: list[str] = []
+    wrong: list[dict[str, Any]] = [
+        {PASSWORD: 1},
+        {"password": [PASSWORD]},
+        {"password": PASSWORD + "\0"},
+        {"password": PASSWORD, "title": "T\n", "place": PLACE},
+        {"version": 1, "tables": {PASSWORD: {PASSWORD: PASSWORD}}},
+    ]
+    replies: list[tuple[int, dict[str, Any]]] = [
+        (200, {"status": "ok", "source_id": SOURCE}),
+        (200, {"status": "error", "problem": "wrong_login"}),
+        (200, {"status": "ok", "password": PASSWORD}),
+        (500, {"status": "error", "message": PASSWORD}),
+    ]
+    with recording(events.append), structlog.testing.capture_logs() as logs:
+        for method, path, body in [*MANAGING, ("GET", ROOT, None)]:
+            for reply in replies:
+                company.gateway.reply = reply
+                for sent in [body, *({**(body or {}), **more} for more in wrong)]:
+                    response = company(method, path, sent)
+                    said.append(f"{response.text} {response.headers}")
+    assert company.gateway.asked[0][1]["password"] == PASSWORD
+    everything = f"{said} {events} {logs} {[s.to_json() for s in spans.get_finished_spans()]}"
+    everything += str(reader.get_metrics_data())
+    assert "data_source_managed" in everything and "validation_error" in everything
+    for hidden in (PASSWORD, HOST, LOGIN):
+        assert hidden not in everything
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ((200, {"status": "error", "problem": "changed_meanwhile"}), (409, "changed_meanwhile")),
+        ((200, {"status": "error", "problem": "too_many_tests"}), (429, "too_many_tests")),
+        ((200, {"status": "error", "problem": "too_many_sources"}), (409, "too_many_sources")),
+        ((200, {"status": "error", "problem": "unreachable"}), (422, "unreachable")),
+        ((200, {"status": "denied", "reason_code": "source_forbidden"}), (404, "not_found")),
+    ],
+)
+def test_the_gateways_codes_become_neurons_errors(
+    company: Company, reply: tuple[int, dict[str, Any]], expected: tuple[int, str]
+) -> None:
+    company.gateway.reply = reply
+    response = company("DELETE", f"{ROOT}/{SOURCE}")
+    assert (response.status_code, response.json()["detail"]) == (
+        expected[0],
+        f"data_source_{expected[1]}",
+    )
+
+
+def test_the_audit_tells_on_from_off_and_names_a_refused_source(company: Company) -> None:
+    events: list[Any] = []
+    with recording(events.append):
+        for on in (True, False):
+            company("PUT", f"{ROOT}/{SOURCE}/state", {"version": 1, "on": on})
+        company.gateway.reply = (200, {"status": "denied", "reason_code": "source_forbidden"})
+        company("DELETE", f"{ROOT}/{SOURCE}")
+    assert [(e["action"], e["outcome"], e["resource_id"]) for e in events] == [
+        ("data:turn_on_source", "allowed", SOURCE),
+        ("data:turn_off_source", "allowed", SOURCE),
+        ("data:delete_source", "denied", SOURCE),
+    ]
+
+
+def test_a_member_learns_nothing_from_an_id_of_another_form(company: Company) -> None:
+    company.role("member")
+    assert company("DELETE", f"{ROOT}/acme").status_code == 403
+
+
+def test_an_id_of_another_form_is_one_that_does_not_exist(company: Company) -> None:
+    for source_id in ("acme", "ws_1", f"{SOURCE}0", f"{SOURCE}%0A"):
+        response = company("DELETE", f"{ROOT}/{source_id}")
+        assert (response.status_code, response.json()["detail"]) == (404, "data_source_not_found")
+    assert company.gateway.asked == []
+
+
+def test_a_gateway_that_fails_is_unavailable(company: Company) -> None:
+    for reply in ((503, {"status": "error", "reason_code": "timeout"}), (200, {}), (401, {})):
+        company.gateway.reply = reply  # type: ignore[assignment]
+        assert company("DELETE", f"{ROOT}/{SOURCE}").status_code == 503
+
+
+def test_off_means_not_there(
+    jwt_api_factory: Callable[..., JwtApi], make_token: Callable[..., str]
+) -> None:
+    api = jwt_api_factory()
+    sent = bearer(make_token("alice", scopes=SCOPES))
+    for method, path, body in [*MANAGING, ("GET", ROOT, None)]:
+        response = api.client.request(method, path, json=body, headers=sent)
+        assert (response.status_code, response.json()["detail"]) == (404, "data_sources_disabled")
+
+
+def test_the_setting_needs_a_gateway_and_a_login() -> None:
+    jwt_settings(**OPTIONS)
+    for missing in ({"data_gateway_url": None}, {"auth_mode": "none"}):
+        with pytest.raises(ValidationError, match="APP_WORKSPACE_DATA_SOURCES_ENABLED"):
+            jwt_settings(**{**OPTIONS, **missing})

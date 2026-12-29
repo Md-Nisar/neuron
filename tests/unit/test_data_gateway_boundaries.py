@@ -15,7 +15,11 @@ GATEWAY = PACKAGE / "data_gateway"
 # ADR 0016, consequences: `data_gateway/` imports nothing from these.
 _FORBIDDEN = {"api", "services", "graphs", "agents", "models", "knowledge"}
 # Neuron's data tools (DG-01.12) may share the contract's models, and nothing else.
-_ALLOWED_FROM_OUTSIDE = {"tools": {"neuron_agent.data_gateway.contract"}}
+# The service that manages a workspace's own source (DG-05.09) may share the models of that.
+_ALLOWED_FROM_OUTSIDE = {
+    "tools": {"neuron_agent.data_gateway.contract"},
+    "services/data_sources.py": {"neuron_agent.data_gateway.source_contract"},
+}
 
 
 def _imports(path: Path) -> set[str]:
@@ -43,10 +47,13 @@ def gateway_violations(package: Path) -> set[str]:
 def outside_violations(package: Path) -> set[str]:
     found = set()
     for path in package.rglob("*.py"):
-        layer = path.relative_to(package).parts[0]
+        name = path.relative_to(package)
+        layer = name.parts[0]
         if layer == "data_gateway":
             continue
-        allowed = _ALLOWED_FROM_OUTSIDE.get(layer, set())
+        allowed = _ALLOWED_FROM_OUTSIDE.get(
+            name.as_posix(), _ALLOWED_FROM_OUTSIDE.get(layer, set())
+        )
         for module in _imports(path):
             if not module.startswith("neuron_agent.data_gateway"):
                 continue
@@ -78,7 +85,14 @@ def test_a_forbidden_import_is_reported_by_name(tmp_path: Path) -> None:
     )
     (tmp_path / "services").mkdir()
     (tmp_path / "services" / "svc.py").write_text(
-        "import neuron_agent.data_gateway.executor\n", encoding="utf-8"
+        "import neuron_agent.data_gateway.executor\n"
+        "import neuron_agent.data_gateway.source_contract\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "services" / "data_sources.py").write_text(
+        "from neuron_agent.data_gateway.source_contract import Problem\n"
+        "import neuron_agent.data_gateway.contract\n",
+        encoding="utf-8",
     )
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "data.py").write_text(
@@ -91,7 +105,9 @@ def test_a_forbidden_import_is_reported_by_name(tmp_path: Path) -> None:
         "data_gateway/executor.py imports neuron_agent.knowledge.retrieval",
     }
     assert outside_violations(tmp_path) == {
+        "services/data_sources.py imports neuron_agent.data_gateway.contract",
         "services/svc.py imports neuron_agent.data_gateway.executor",
+        "services/svc.py imports neuron_agent.data_gateway.source_contract",
         "tools/data.py imports neuron_agent.data_gateway.executor",
         "tools/data.py imports neuron_agent.data_gateway.executor.run",
     }

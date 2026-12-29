@@ -132,6 +132,32 @@ class KnowledgeDocumentNotFoundError(AppError):
     context = ErrorContext(code="knowledge_document_not_found", http_status=404)
 
 
+class DataSourcesDisabledError(AppError):
+    """Workspaces' own data sources are not enabled on this deployment (ADR 0024)."""
+
+    context = ErrorContext(code="data_sources_disabled", http_status=404)
+
+
+class DataSourceNotFoundError(AppError):
+    """The caller's workspace has no data source with this ID (missing or another's)."""
+
+    context = ErrorContext(code="data_source_not_found", http_status=404)
+
+
+class DataSourcesUnavailableError(AppError):
+    """The Data Gateway did not answer, or could not do it now."""
+
+    context = ErrorContext(code="data_sources_unavailable", http_status=503, retryable=True)
+
+
+class DataSourceRefusedError(AppError):
+    """Nothing was done, and why: one of the gateway's fixed codes."""
+
+    def __init__(self, code: str, http_status: int) -> None:
+        super().__init__(code)
+        self.context = ErrorContext(code=f"data_source_{code}", http_status=http_status)
+
+
 class WorkspaceRequiredError(AppError):
     """A company route was called without `X-Workspace-Id`: a personal workspace has no members."""
 

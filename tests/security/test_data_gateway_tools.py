@@ -535,6 +535,7 @@ def test_only_the_wiring_reaches_the_gateway_and_no_tool_module_imports_it() -> 
     # The token exchange (ADR 0022) calls only the operator's identity provider.
     assert callers == {
         "agents/data_tools.py",
+        "services/data_sources.py",  # a workspace's own source (ADR 0024)
         "security/egress.py",
         "security/token_exchange.py",
     }
