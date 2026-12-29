@@ -41,7 +41,6 @@ from neuron_agent.data_gateway.contract import (
     TimeRange,
 )
 from neuron_agent.errors.base import AuthorizationError
-from neuron_agent.security.auth import Principal
 from neuron_agent.tools.framing import frame
 from neuron_agent.tools.registry import ToolSpec
 
@@ -104,7 +103,8 @@ _FRAMING = (
 # verified principal.
 Mint = Callable[[Any], str]
 # Whether the caller still belongs to the company their run began in.
-StillMember = Callable[[Principal], Awaitable[bool]]
+# Its type is not imported: `security/auth.py` uses the network, which no tool module may reach.
+StillMember = Callable[[Any], Awaitable[bool]]
 # (path, JSON body, assertion) -> (HTTP status, reply bytes), to the gateway only.
 # query_id -> the fields of the `DataCitation` it stands for (`schemas/agent.py`).
 Citable = dict[str, dict[str, Any]]
