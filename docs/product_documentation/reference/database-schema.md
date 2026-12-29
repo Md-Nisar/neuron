@@ -182,13 +182,15 @@ source is sent to the Data Gateway. The password is never stored here. Any row m
 | `source_id` | `text` | NULL | Set once the gateway accepted it. |
 | `typed_at` | `timestamptz` | NOT NULL DEFAULT `clock_timestamp()` | |
 
-**`neuron_personal_sources`** (migration 53, ADR 0024), one row for each person who may have a data source of their own at
-the Data Gateway. While a row exists, the identity key cannot be rotated and erasing the person's data has to reach the gateway:
+**`neuron_personal_sources`** (migration 53, ADR 0024), one row for each data source of a person's own that the Data Gateway
+may hold. While a row exists, the identity key cannot be rotated and erasing the person's data has to reach the gateway:
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
-| `owner_key` | `text` | PRIMARY KEY, 64 hex | The person's owner key, never their subject. |
-| `asked_at` | `timestamptz` | NOT NULL DEFAULT `clock_timestamp()` | When they last connected one. |
+| `entry_id` | `uuid` | PRIMARY KEY | |
+| `owner_key` | `text` | NOT NULL, 64 hex, indexed | The person's owner key, never their subject. |
+| `source_id` | `text` | NULL | Set once the gateway has stored it. |
+| `open_until` | `timestamptz` | NOT NULL | Until then the gateway may still be storing it, so an erase is not reported as complete. |
 
 ---
 

@@ -1233,18 +1233,19 @@ async def export_my_data(
 ) -> UserDataExportResponse:
     """Export paginated user/assistant turns, capped by APP_USER_DATA_EXPORT_MAX_BYTES."""
     try:
-        page = await service.export_user_data(
+        own, missing = None, False
+        if not offset and not message_offset:
+            own, missing = await data_sources.personal_export(principal)
+        return await service.export_user_data(
             user_id,
             limit=limit,
             offset=offset,
             message_limit=message_limit,
             message_offset=message_offset,
             principal=principal,
+            data_sources=own,
+            data_sources_missing=missing,
         )
-        if offset or message_offset:
-            return page
-        own = await data_sources.personal_export(principal)
-        return page.model_copy(update={"data_sources": own})
     except AppError as exc:
         raise _http_error("user_data_export_failed", exc) from exc
 

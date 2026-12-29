@@ -426,6 +426,8 @@ class UserDataExportResponse(BaseModel):
     # The caller's own databases with their settings, never a password, on the first page only;
     # null when that is off or on a later page (ADR 0024).
     data_sources: list[dict[str, Any]] | None = None
+    # True when the caller has some, but the server's operator has turned that off.
+    data_sources_missing: bool = False
 
 
 class UserDataErasureResponse(BaseModel):

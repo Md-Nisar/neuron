@@ -1298,6 +1298,8 @@ class AgentService:
         message_limit: int,
         message_offset: int,
         principal: Principal | None = None,
+        data_sources: list[dict[str, Any]] | None = None,
+        data_sources_missing: bool = False,
     ) -> UserDataExportResponse:
         """Export owner-scoped public turns with independent thread/message pagination.
 
@@ -1353,6 +1355,8 @@ class AgentService:
             has_more_messages=has_more_messages,
             memories=memories,
             knowledge_bases=knowledge_bases,
+            data_sources=data_sources,
+            data_sources_missing=data_sources_missing,
         )
         if len(response.model_dump_json().encode("utf-8")) > max_bytes:
             raise ExportTooLargeError("reduce the thread or message page size and retry")

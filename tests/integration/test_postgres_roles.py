@@ -15,7 +15,7 @@ import sys
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import psycopg
@@ -471,18 +471,33 @@ async def test_the_identity_key_cannot_be_rotated_while_a_personal_source_may_ex
     ) as pool:
         people = PostgresWorkspaces(lambda: pool, "i")
         owner = "a" * 64
-        assert await people.personal_source(owner) is None
-        await people.has_personal_source(owner)
-        since = await people.personal_source(owner)
-        assert since is not None and await people.personal_source("b" * 64) is None
+        soon, minute = timedelta(0), timedelta(minutes=1)
+        one, two = "ws_" + "1" * 32, "ws_" + "2" * 32
+
+        async def since() -> datetime:
+            now = await people.has_own(owner)
+            assert now is not None
+            return now
+
+        assert await people.has_own(owner) is None
+        await people.connected_own(await people.connecting_own(owner, minute), None)
+        assert await people.has_own(owner) is None  # refused: nothing was stored
+        await people.connected_own(await people.connecting_own(owner, minute), one)
+        await people.connected_own(await people.connecting_own(owner, minute), two)
+        assert await people.has_own("b" * 64) is None
+        await people.deleted_own("b" * 64, one)
+        await people.deleted_own(owner, one)
         with pytest.raises(IdentityKeyMismatch, match="data source of their own"):
             await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
-        await people.has_personal_source(owner)  # another one, connected meanwhile
-        await people.no_personal_source(owner, since)
-        later = await people.personal_source(owner)
-        assert later is not None
-        await people.no_personal_source(owner, later)
-        assert await people.personal_source(owner) is None
+        # One is still on its way while everything is deleted: it may be stored after that.
+        late = await people.connecting_own(owner, minute)
+        assert await people.deleted_all_own(owner, await since()) is False
+        await people.connected_own(late, one)
+        assert await people.deleted_all_own(owner, await since()) is True
+        # One whose answer never came counts until the gateway must have given up.
+        await people.connecting_own(owner, soon)
+        assert await people.deleted_all_own(owner, await since()) is True
+        assert await people.has_own(owner) is None
     await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
 
 

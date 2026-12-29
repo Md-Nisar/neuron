@@ -283,56 +283,62 @@ def test_only_who_manages_is_reminded_to_change_a_password(company: Company) -> 
     assert company("GET", ROOT).json()["sources"][0]["change_password"] is False
 
 
+DOWN = (503, {"status": "error", "reason_code": "timeout"})
+
+
 def test_erasing_a_persons_data_deletes_their_own_source_or_says_it_could_not(
     company: Company,
 ) -> None:
-    def erase(personal: bool = True) -> dict[str, Any]:
+    def erase(personal: bool = True) -> tuple[Any, bool]:
         reply = company("DELETE", "/v1/me/threads", scopes="data:erase", personal=personal)
         assert reply.status_code == 200, reply.text
-        return reply.json()  # type: ignore[no-any-return]
+        return reply.json()["data_sources_erased"], reply.json()["complete"]
 
-    row = {"source_id": SOURCE, "title": "Shop", "state": "draft", "details": None}
-    company.gateway.sources = [row]
-    assert erase()["data_sources_erased"] is None and company.gateway.asked == []
+    assert erase() == (None, True) and company.gateway.asked == []
+    done = company.gateway.reply
     assert company(*CHANGES[0], personal=True).status_code == 201
     company.gateway.asked.clear()
-    assert erase(personal=False)["data_sources_erased"] is None  # the company's stay
+    assert erase(personal=False) == (None, True)  # the company's stay
     assert company.gateway.asked == []
 
-    done = company.gateway.reply
-    company.gateway.reply = (503, {"status": "error", "reason_code": "timeout"})
-    failed = erase()
-    assert (failed["data_sources_erased"], failed["complete"]) == (False, False)
+    company.gateway.reply = DOWN
+    assert erase() == (False, False)
     company.gateway.reply = done
     company.gateway.asked.clear()
-    erased = erase()
-    assert (erased["data_sources_erased"], erased["complete"]) == (True, True)
-    assert [asked[0] for asked in company.gateway.asked] == [
-        "/v1/list_managed_sources",
-        "/v1/delete_source",
-    ]
+    assert erase() == (True, True)
+    assert [asked[0] for asked in company.gateway.asked] == ["/v1/delete_own_sources"]
+    assert company.people.personal == {} and erase() == (None, True)
+
+    # One whose answer never came may be stored after the erase, so that is not called done.
+    company.gateway.reply = DOWN
+    assert company(*CHANGES[0], personal=True).status_code == 503
+    company.gateway.reply = done
+    assert erase() == (False, False)
+
+
+def test_a_refused_or_deleted_personal_source_leaves_no_trace_that_it_may_exist(
+    company: Company,
+) -> None:
+    done = company.gateway.reply
+    company.gateway.reply = (200, {"status": "denied", "problem": "wrong_login"})
+    assert company(*CHANGES[0], personal=True).status_code == 422
     assert company.people.personal == {}
-    assert erase()["data_sources_erased"] is None
-
-
-def test_deleting_the_last_personal_source_forgets_that_there_was_one(company: Company) -> None:
-    row = {"source_id": SOURCE, "title": "Shop", "state": "off", "details": None}
-    company.gateway.sources = [row]
+    company.gateway.reply = done
     company(*CHANGES[0], personal=True)
-    assert company(*CHANGES[4], personal=True).status_code == 204
-    assert len(company.people.personal) == 1  # another is left
-    company.gateway.sources = []
+    assert len(company.people.personal) == 1
     assert company(*CHANGES[4], personal=True).status_code == 204
     assert company.people.personal == {}
     company.people.down = True
     asked = len(company.gateway.asked)
-    assert company(*CHANGES[0], personal=True).status_code == 503  # unmarked, so not sent
+    assert company(*CHANGES[0], personal=True).status_code == 503  # not noted, so not sent
     assert len(company.gateway.asked) == asked
 
 
-def test_the_personal_export_has_the_settings_and_never_a_password(company: Company) -> None:
-    def export(scopes: str = SCOPES, **more: Any) -> Any:
-        return company("GET", "/v1/me/export", scopes=scopes, **more)
+def test_the_personal_export_has_the_settings_and_never_a_password(
+    company: Company, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def export(**more: Any) -> Any:  # without `data:connect`, which the person may have lost
+        return company("GET", "/v1/me/export", scopes="threads:read", **more)
 
     details = {"version": 1, "place": PLACE, "tables": {}}
     row = {"source_id": SOURCE, "title": "Shop", "state": "on", "details": details}
@@ -342,9 +348,17 @@ def test_the_personal_export_has_the_settings_and_never_a_password(company: Comp
     [found] = export(personal=True).json()["data_sources"]
     assert found["details"]["place"]["host"] == HOST and PASSWORD not in str(found)
     assert export().json()["data_sources"] is None  # the company's are in the company's export
-    company.gateway.reply = (503, {"status": "error", "reason_code": "timeout"})
+    company.gateway.sources = [{**row, "title": "x" * 100, "details": details}] * 10
+    monkeypatch.setattr(api_main.service._settings, "user_data_export_max_bytes", 1000)
+    assert export(personal=True).status_code == 413
     company.gateway.sources = None
+    company.gateway.reply = DOWN
     assert export(personal=True).status_code == 503
+    # Turned off since then: said, not left out in silence.
+    monkeypatch.setattr(api_main.data_sources, "_client", None)
+    off = export(personal=True).json()
+    assert (off["data_sources"], off["data_sources_missing"]) == (None, True)
+    assert export().json()["data_sources_missing"] is False
 
 
 def test_an_id_of_another_form_is_one_that_does_not_exist(company: Company) -> None:

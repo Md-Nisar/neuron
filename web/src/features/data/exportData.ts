@@ -36,6 +36,7 @@ export async function buildExport(
   let memories: Memory[] = [];
   let knowledgeBases: ExportedKnowledgeBase[] = [];
   let dataSources: unknown[] = [];
+  let dataSourcesMissing = false;
   const threads = new Map<string, ExportedThread>();
   const messages = new Map<string, (ExportedMessage | undefined)[]>();
 
@@ -66,6 +67,7 @@ export async function buildExport(
         memories = page.memories;
         knowledgeBases = page.knowledge_bases;
         dataSources = page.data_sources;
+        dataSourcesMissing = page.data_sources_missing;
       }
       for (const thread of page.threads) {
         if (!threads.has(thread.thread_id)) {
@@ -100,6 +102,7 @@ export async function buildExport(
       memories,
       knowledge_bases: knowledgeBases,
       data_sources: dataSources,
+      data_sources_missing: dataSourcesMissing,
     },
     null,
     2,

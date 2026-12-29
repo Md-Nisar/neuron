@@ -57,6 +57,8 @@ export interface ExportPage {
   knowledge_bases: ExportedKnowledgeBase[];
   /** The person's own databases with their settings, as the server gave them. */
   data_sources: unknown[];
+  /** They have some, but the server has that turned off, so they are not in here. */
+  data_sources_missing: boolean;
 }
 
 /** The knowledge part of an erase: `purge_pending` while files are still being deleted. */
@@ -184,6 +186,7 @@ export function parseExportPage(body: unknown): ExportPage {
         ? []
         : list(page, "knowledge_bases").map(parseKnowledgeBase),
     data_sources: Array.isArray(page["data_sources"]) ? (page["data_sources"] as unknown[]) : [],
+    data_sources_missing: page["data_sources_missing"] === true,
   };
 }
 

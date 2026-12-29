@@ -1168,9 +1168,18 @@ Each secret, with a maximum age (a rule for the owner to adjust). Rotate sooner 
 1. Announce the maintenance window. Generate the new key (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
 2. Scale the web service to zero (Dashboard) so no instance runs with the old key; keep the cron job from running during the window.
 3. Set the new key on the web and cron services.
-4. Run `python -m neuron_agent.persistence.cli setup --rotate-identity-key` once, by hand, as the migrator. It refuses while a company workspace exists (ADR 0023), and while anyone may have a data source of their own (ADR 0024): those are filed under a key made from this one. Each person removes theirs under **Your data**. A row in `neuron_personal_sources` can also be left by a connection that failed. To clear those, stop the web service, take the owner keys the gateway still holds (`SELECT DISTINCT owner FROM gateway_sources.sources WHERE owner LIKE 'person:%'` in its store), and delete only the rows of `neuron_personal_sources` whose `owner_key` is not among them. Never leave that flag in the pre-deploy command.
+4. Run `python -m neuron_agent.persistence.cli setup --rotate-identity-key` once, by hand, as the migrator. It refuses while a company workspace exists (ADR 0023), and while anyone may have a data source of their own (ADR 0024): those are filed under a key made from this one. Each person removes theirs under **Your data**. A row in `neuron_personal_sources` can outlive its source, for one when an unfinished connection was given up. To clear those, see "Leftover marks of personal data sources" below.
 5. Scale the web service back up. Run the smoke test. `make prune-threads` removes the orphaned threads at retention.
 6. Record the date and that the threads were orphaned.
+
+
+**Leftover marks of personal data sources.** With the web service stopped:
+
+1. In the Data Gateway's store, list whom it still holds a source for. The `person:` prefix must go, since `neuron_personal_sources` has the bare key: `SELECT DISTINCT substr(owner, 8) AS owner_key FROM gateway_sources.sources WHERE owner LIKE 'person:%';`
+2. In Neuron's database, as the migration role, delete every other mark: `DELETE FROM neuron_personal_sources WHERE owner_key <> ALL (ARRAY['<key>', '<key>']::text[]);` Use `ARRAY[]::text[]` only if step 1 listed nobody.
+3. `SELECT count(DISTINCT owner_key) FROM neuron_personal_sources;` must equal the number of keys in step 1. If it is lower, a mark is missing: add it before going on, or that person can no longer erase their source: `INSERT INTO neuron_personal_sources (entry_id, owner_key, open_until) VALUES (gen_random_uuid(), '<key>', now());`
+
+Do step 3 also after restoring Neuron's database from a backup.
 
 ### Backups and restore
 

@@ -1133,12 +1133,16 @@ CREATE TRIGGER neuron_workspace_source_password_delete_guard
         name="personal_sources",
         # Who may have a data source of their own (ADR 0024 decision 11), written before the Data
         # Gateway is asked. The gateway files it under the owner key, so while a row exists the
-        # identity key is not rotated and an erase has to reach the gateway.
+        # identity key is not rotated and an erase has to reach the gateway. Until `open_until` the
+        # gateway may still be storing it.
         sql="""
 CREATE TABLE neuron_personal_sources (
-    owner_key text PRIMARY KEY CHECK (owner_key ~ '^[0-9a-f]{64}$'),
-    asked_at timestamptz NOT NULL DEFAULT clock_timestamp()
-)
+    entry_id uuid PRIMARY KEY,
+    owner_key text NOT NULL CHECK (owner_key ~ '^[0-9a-f]{64}$'),
+    source_id text,
+    open_until timestamptz NOT NULL
+);
+CREATE INDEX neuron_personal_sources_owner ON neuron_personal_sources (owner_key);
 """,
     ),
 )

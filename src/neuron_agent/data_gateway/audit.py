@@ -47,6 +47,7 @@ TOOLS = frozenset(
         "turn_off_source",
         "delete_source",
         "delete_workspace_sources",
+        "delete_own_sources",
     }
 )
 # `audit.sql`'s bound on `tables`: above a statement's tables plus every value-check lookup's,

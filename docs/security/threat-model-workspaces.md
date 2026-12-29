@@ -135,6 +135,7 @@ former admin who still knows the database password; someone with a copy of the g
 | A company can read what members ask its database, in the database's log | The app tells members. Approval covers text from other sources, not what they typed earlier in the chat |
 | "Wrong login" and "certificate not trusted" show an admin that a server exists | The admin needs them to fix the set-up; tests are limited and audited |
 | Several hostile companies together could slow other workspace sources | Operator sources keep a share; DG-05.04 measures the rest |
+| In a personal workspace nothing waits for approval, so a planted row in a database someone else runs could put the person's private notes into the next question, which its log keeps | The person chose the database, and ADR 0024 decision 13 covers companies. The owner may extend it |
 | An admin can connect a database full of false data | It is their company's source; the change is audited |
 | Numbers and dates start shown, and some are personal data | The form says so. We cannot tell them apart reliably |
 | A login may see more of the database than the tables chosen | The gateway limits what Neuron asks for, not what the login can do. The set-up script grants only what is needed |

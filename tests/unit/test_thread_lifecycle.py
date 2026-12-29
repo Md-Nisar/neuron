@@ -639,6 +639,7 @@ def test_user_data_rights_endpoints_are_scoped_paginated_and_idempotent(
         "skipped_busy_count": 0,
         "erased_memory_count": 0,
         "knowledge": None,
+        "data_sources_erased": None,
         "complete": True,
     }
     repeated = client.delete("/v1/me/threads", headers=alice_headers)
@@ -647,6 +648,7 @@ def test_user_data_rights_endpoints_are_scoped_paginated_and_idempotent(
         "skipped_busy_count": 0,
         "erased_memory_count": 0,
         "knowledge": None,
+        "data_sources_erased": None,
         "complete": True,
     }
     assert (
