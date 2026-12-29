@@ -176,12 +176,14 @@ class _Admission:
         self._by_workspace: Counter[Workspace] = Counter()
         self._by_user: dict[tuple[str, str], int] = {}
 
-    async def run[T](self, who: Caller, work: Callable[[], T]) -> T:
+    async def run[T](self, who: Caller, work: Callable[[], T], *, stops: bool = False) -> T:
+        """`stops`: turns off or deletes a source. That never waits for a customer's server, so the
+        questions still running against one cannot keep it from being done."""
         user = (who.identity_provider, who.subject)
         held = self._by_user.get(user, 0)
         if self._running >= self._total or held >= self._per_user:
             raise _Refused(503, Status.ERROR, ReasonCode.TIMEOUT)
-        whose = None if who.workspace is None else replace(who.workspace, role=None)
+        whose = None if who.workspace is None or stops else replace(who.workspace, role=None)
         if whose is not None and (
             self._by_workspace.total() >= self._for_workspaces
             or self._by_workspace[whose] >= self._per_user
@@ -772,14 +774,17 @@ def create_app(
                     record.source_id = source_id  # the workspace's own, even if the rest fails
                 return operation(place, person, request)
 
-            reply = await managed(who, record, work)
+            stops = tool == "delete_source" or getattr(request, "on", None) is False
+            reply = await managed(who, record, work, stops=stops)
             record.source_id = record.source_id or reply.source_id
             return reply
 
         handle.__annotations__["request"] = asked
         app.post(f"/v1/{tool}", response_model=None)(handle)
 
-    async def managed(who: Caller, record: audit.Record, work: Callable[[], Any]) -> Any:
+    async def managed(
+        who: Caller, record: audit.Record, work: Callable[[], Any], *, stops: bool = False
+    ) -> Any:
         def safe() -> Any:
             try:
                 return work()
@@ -793,7 +798,7 @@ def create_app(
                 log.warning("data_gateway_source_unusable", error=type(exc).__name__)
                 raise _Refused(200, Status.ERROR, ReasonCode.INTERNAL) from None
 
-        reply = await admission.run(who, safe)
+        reply = await admission.run(who, safe, stops=stops)
         record.status, record.reason_code = reply.status, getattr(reply, "problem", None)
         return reply
 
@@ -810,7 +815,9 @@ def create_app(
             place = who.workspace
             if not who.deletion_job or place is None:
                 raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
-            reply: ManageReply = await managed(who, record, lambda: manager.delete_all(place))
+            reply: ManageReply = await managed(
+                who, record, lambda: manager.delete_all(place), stops=True
+            )
             return reply
 
         @app.post("/v1/delete_own_sources")
@@ -819,7 +826,9 @@ def create_app(
             # A person erases what is theirs, whether or not they may still connect one.
             if place is None or place.company_id is not None or "data:erase" not in who.scopes:
                 raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
-            reply: ManageReply = await managed(who, record, lambda: manager.delete_all(place))
+            reply: ManageReply = await managed(
+                who, record, lambda: manager.delete_all(place), stops=True
+            )
             return reply
 
         @app.post("/v1/list_managed_sources")

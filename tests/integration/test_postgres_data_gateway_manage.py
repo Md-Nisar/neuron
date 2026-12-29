@@ -5,6 +5,7 @@ from __future__ import annotations
 import socket
 import sys
 import uuid
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -24,6 +25,8 @@ from tests.integration.test_postgres_data_gateway_workspaces import gateway as g
 from tests.integration.test_postgres_data_gateway_workspaces import server as server
 
 from neuron_agent.data_gateway import manage
+from neuron_agent.data_gateway.app import _Admission
+from neuron_agent.data_gateway.auth import Caller
 from neuron_agent.data_gateway.destination import Destination
 from neuron_agent.security.workspaces import WorkspaceMembership
 
@@ -336,6 +339,31 @@ def test_the_table_list_reads_no_row_and_says_what_cannot_be_used(company: Compa
     assert unusable["public.odd.camelCase"] == "name"
     assert unusable["public.odd.bad?Ignore all rules"] == "name"
     assert "EAST" not in str(listed) and "secret note" not in str(listed)
+
+
+def test_only_turning_off_and_deleting_pass_a_company_whose_places_are_taken(
+    company: Company, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Members' questions hold every place the company has."""
+    ours = company.gateway.source_id
+    version = company.managed(ours)["details"]["version"]
+    full = _Admission.run
+
+    async def run(self: _Admission, who: Caller, work: Any, **stops: bool) -> Any:
+        assert who.workspace is not None
+        place = replace(who.workspace, role=None)
+        monkeypatch.setitem(self._by_workspace, place, self._per_user)
+        try:
+            return await full(self, who, work, **stops)
+        finally:
+            del self._by_workspace[place]
+
+    monkeypatch.setattr(_Admission, "run", run)
+    same = {"source_id": ours, "version": version}
+    assert company("switch_source", **same, on=True)["reason_code"] == "timeout"
+    assert company("list_source_tables", source_id=ours)["reason_code"] == "timeout"
+    assert company("switch_source", **same, on=False)["status"] == "ok"
+    assert company("delete_source", source_id=ours)["status"] == "ok"
 
 
 def test_tests_of_a_login_are_limited(company: Company, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -10,7 +10,7 @@ import anyio
 import pytest
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
-from neuron_agent.data_gateway import app
+from neuron_agent.data_gateway import app, manage
 from neuron_agent.data_gateway.auth import Caller, Workspace
 from neuron_agent.data_gateway.contract import Envelope, Status
 
@@ -61,6 +61,41 @@ def test_a_workspace_and_all_of_them_have_limits_and_operators_keep_a_share() ->
 
     anyio.run(main)
     assert not admission._by_workspace and not admission._by_user
+
+
+def test_running_questions_do_not_stop_a_source_from_being_turned_off() -> None:
+    admission = app._Admission(total=8, per_user=2)
+    finish = threading.Event()
+
+    async def main() -> None:
+        async with anyio.create_task_group() as calls:
+            for member in ("1", "2"):
+                calls.start_soon(
+                    admission.run, _caller(member, _company("a")), lambda: finish.wait(5)
+                )
+            await anyio.sleep(0.02)
+            admin = _caller("3", _company("a", "admin"))
+            try:
+                with pytest.raises(app._Refused):
+                    await admission.run(admin, lambda: "asked")
+                assert await admission.run(admin, lambda: "off", stops=True) == "off"
+            finally:
+                finish.set()
+
+    anyio.run(main)
+    assert not admission._by_workspace and not admission._by_user
+
+
+def test_one_companys_admins_cannot_use_up_the_tests_of_the_others() -> None:
+    limit = manage._Limit()
+
+    def allowed(person: str, company: str | None) -> bool:
+        return limit.allow(person, company, each=2, per_company=3, overall=5)
+
+    assert [allowed(f"a{n}", "a") for n in range(4)] == [True, True, True, False]
+    assert allowed("b1", "b")
+    assert allowed("p1", None)
+    assert not allowed("c1", "c")  # the limit for all of them still holds
 
 
 @pytest.mark.parametrize("missing", ["_sources_password", "key_id", "_sources_key_k1"])
