@@ -6,6 +6,9 @@ Accepted (2026-12-29, owner approval). The owner approved decisions D44 to D48 b
 built. Stories are in epic DG-E05 of the
 [Data Gateway backlog](../product/NEURON_DATA_GATEWAY_BACKLOG.md). Amends ADR 0016 and ADR 0023 (see "Amendments").
 
+**Tightened after acceptance, owner to confirm.** The security review for the threat model (DG-05.01) added decision 13, and
+stricter rules in decisions 4, 6, 7, 8, 11 and 12. D44 to D48 are unchanged.
+
 D43 still applies: the Data Gateway is off by default and unreleased. This work may be built and tested
 locally. Offering it to customers needs a new owner decision.
 
@@ -74,7 +77,8 @@ instead of ignoring the workspace and answering from operator sources.
 ### 4. Owners and admins manage; members ask
 
 Managing needs the owner or admin role **and** a new token permission, `data:connect`. The API and the gateway each check both.
-Members see a source's title and whether it works, never its host, database or user name.
+Members see a source's title and whether it works, never its host, database or user name. Answers, citations, prompts and the
+audit say `workspace` where an operator source names its data role, because here that would be the database user name.
 
 Asking needs the existing `tools:data_*` permissions. It does not need `data:source.*` or `data:role.*`: those name operator
 sources, and nobody can put a random ID in a token in advance. Membership is checked again at every data tool call, as for memory tools.
@@ -95,17 +99,25 @@ keep every rule of ADR 0016 decision 5.
 - The gateway resolves the name for every new connection, refuses it if **any** address is not public, and connects to the
   address it checked. The certificate must match the name (`verify-full`).
 - The CA certificate is pasted as text. Without one, public CAs are used.
-- The operator can also list hosts and networks to refuse, for Neuron's own systems on public addresses.
+- Only the form's values count: driver settings from the environment or files (`PGHOSTADDR`, `~/.pgpass`, client
+  certificates) are ignored, and an empty password is refused.
+- The operator can also list networks to refuse, for Neuron's own systems on public addresses. They are compared with the
+  resolved address, so another name for the same server does not help.
   The network itself should block private addresses too, apart from the gateway's own services.
 - A setting allows private addresses for local tests. Staging and production refuse to start with it.
 
 ### 7. A customer's server is hostile
 
-Statements on workspace sources run in a separate child process with a memory limit. The gateway kills it at a deadline
-the database cannot influence. A hostile or broken server costs its own workspace one failed answer, and nobody else's.
+**Every** connection to a workspace source is made by a separate child process with a memory limit: tests, table lists and
+login checks as well as questions. The gateway kills it at a deadline the database cannot influence. The readiness check never
+connects to a workspace source.
+
+The child is started fresh, not forked. It runs as a user that cannot read the gateway's keys or memory, holds one source's
+password, and cannot reach the internal network. It answers in plain data with a size limit, never in a format that can run code.
 
 Connections are limited per source and across all workspace sources, idle ones are closed, and each
-workspace has its own limit on calls at once.
+owner has its own limit on calls at once. Part of the total stays reserved for operator sources. Several hostile
+companies together could still slow other workspace sources; DG-05.04 measures how much.
 
 ### 8. Nothing is on until someone has chosen the columns
 
@@ -115,6 +127,8 @@ workspace has its own limit on calls at once.
 4. **Review columns.** Text columns start hidden. Each can be shown, or only counted. Numbers and
    dates start shown, with a reminder that they can be personal data too.
 5. **Turn on.** Until then nobody can ask. A draft left for 24 hours is deleted.
+
+If a column's type changes later in the database, that column is hidden until it is reviewed again.
 
 ### 9. Changes apply to the next call
 
@@ -135,20 +149,33 @@ A workspace source has no certified terms, metrics or verified queries, so its a
 - **Deleting a company** makes its sources unusable at once, since nobody can enter. They are deleted after the 30 days with
   everything else. The company is marked as having had a source, so its deletion cannot finish until the
   gateway confirms they are gone.
+- **The identity key** cannot be rotated while a personal source exists, as already holds for companies: personal sources are
+  filed under a key made from it.
 - **Personal erase** covers the person's own source. **Export** includes a source's settings, never its password.
 
 ### 12. Audit
 
 Both the API and the gateway record who tested, added, changed, turned off or deleted a source, with the
 workspace ID. The gateway's record of each question gains the workspace ID. Neither holds a host, user name, password,
-question or row.
+question or row. Failed connection tests are recorded too.
 
-### 13. Off by default
+### 13. A question can carry private text to the company's database
+
+Part of a question can reach the database as a value in the SQL, and whoever runs the database can read its query log. So an admin
+could plant a row that tells the model to look up a member's private notes and put them in the next question.
+
+In a company, once a run has read anything other than that same source (knowledge, memory, the web, another source), a further question to
+the source needs the member's approval, showing the exact text. This uses the approval step that MCP tools already have. A run that cannot pause
+is refused. The app also tells members that the company can see what they ask its database.
+
+### 14. Off by default
 
 `APP_WORKSPACE_DATA_SOURCES_ENABLED` turns it on in the API and needs the Data Gateway. The gateway
 accepts workspace sources only when its store and key are configured. Company sources also need `APP_WORKSPACES_ENABLED`.
 
 ## Threats
+
+The main ones. The full list is in the [threat model](../security/threat-model-workspaces.md#workspace-data-sources-adr-0024).
 
 | Attack | Control | Story |
 | --- | --- | --- |
@@ -157,7 +184,7 @@ accepts workspace sources only when its store and key are configured. Company so
 | Use "Test" to scan other people's servers | Admins only, few tests an hour, one fixed error for every unreachable server, audited | DG-05.08 |
 | Point a saved password at another server | Bound to its destination | DG-05.05 |
 | Hang or flood the gateway from a customer's database | Child process with a deadline and memory limit | DG-05.04 |
-| Text in the data gives the model instructions | Read-only login, validated SQL, replies untrusted and taint the run, as today | DG-05.10 |
+| Text in the data tells the model to put a member's private notes in a question | The member approves the exact text (decision 13) | DG-05.10 |
 | A member reads the connection details | Title and state only | DG-05.09 |
 | Password in a log, error or validation message | Secret type end to end; a test searches every output for it | DG-05.08, .09 |
 | Removed admin still knows the password | Reminder to change it; only the customer can | DG-05.12 |
@@ -196,6 +223,7 @@ accepts workspace sources only when its store and key are configured. Company so
 ## Consequences
 
 - The gateway becomes stateful: its store and key need backup, and losing the key means every customer enters their password again.
+- Questions that combine documents and company data pause for approval, which is slower for the member.
 - The gateway now needs a route to the internet, which today's operator-only setup may not have.
 - Deploy the gateway before the API, and run the audit script before the gateway.
 - Customers' data passes through our servers and the AI provider. Terms and privacy text need the owner's review before release.

@@ -2,7 +2,8 @@
 
 Status: **released in v1.5.0, off by default** (`APP_WORKSPACES_ENABLED`), rechecked 2026-12-25 for WS-04.05. For
 [ADR 0023](../decisions/0023-workspaces.md); extends [`threat-model.md`](threat-model.md). Each control names the
-tests that cover it, except T20, which is an operator's rule.
+tests that cover it, except T20, which is an operator's rule. T30 to T62, for ADR 0024, are planned: see
+"Workspace data sources".
 
 **What we protect:** one company's data from another, a member's private data from colleagues and admins,
 and a personal workspace from everyone.
@@ -58,3 +59,84 @@ leaked invitation link; a document that carries instructions for the model.
 | Unique and foreign key checks ignore RLS, so an error could confirm that a value exists | IDs are random, and errors are fixed codes |
 | An attacker with the app's database role can still delete chats and mark bases as deleted | As in a personal workspace; the triggers protect only what an operator or an owner decided |
 | In a company of two, usage totals show an admin the other person's share | ADR 0023 decision 7 allows totals |
+
+## Workspace data sources (ADR 0024)
+
+Status: **planned, nothing built**, 2026-12-29. For [ADR 0024](../decisions/0024-workspace-data-sources.md) and epic DG-E05 of
+the [backlog](../product/NEURON_DATA_GATEWAY_BACKLOG.md). Each control is a requirement on the story named; that
+story adds its tests here. Until DG-05.10 merges, T11 stands: the Data Gateway refuses company workspaces.
+
+**What we also protect:** each customer's database password and data, our own network, and other customers' service.
+
+**New attackers:** an owner or admin of a company Neuron hosts, who chooses the address and controls the server behind it; a
+former admin who still knows the database password; someone with a copy of the gateway's store.
+
+**Trusted, in addition:** the gateway process and its key files.
+
+### Reaching another workspace's data
+
+| # | Attack | Control | Story |
+| --- | --- | --- | --- |
+| T30 | Name another workspace's source, in a request or through the model | The owner comes from the signed assertion, never an argument; same answer as an unknown ID; the password cannot be decrypted for another owner | DG-05.05, .06, .10 |
+| T59 | An operator source is given a workspace source's ID, or an ID is used again | The `ws_` prefix is refused in the sources file; IDs are random and never reused | DG-05.05 |
+| T31 | Use an operator source from inside a company, with a token scope that names it | In a company, only its own sources exist | DG-05.07 |
+| T32 | An older gateway ignores the workspace in the assertion | A new audience, which it refuses | DG-05.06 |
+| T33 | A cache, check or open connection serves another workspace, or a source as it was before a change | All are keyed on the source and its version | DG-05.07 |
+| T34 | Someone else uses a person's own source, a colleague included | Filed under the personal owner key | DG-05.13 |
+
+### Our network and service
+
+| # | Attack | Control | Story |
+| --- | --- | --- | --- |
+| T35 | Enter a private, loopback or cloud metadata address | One DNS name only; refused if any address is not public; the network blocks private addresses too | DG-05.03 |
+| T36 | A name is public when checked and private when used (DNS rebinding) | The gateway connects to the address it checked, on every new connection | DG-05.03 |
+| T37 | Smuggle in driver options that read files or change the server | Fixed fields only; the driver's environment variables, `~/.pgpass` and client certificates have no effect; no empty password | DG-05.03 |
+| T38 | Reach Neuron's own systems on public addresses, directly or by another name | The operator's list of refused networks, compared with the resolved address | DG-05.03 |
+| T39 | Use "Test" to scan other people's servers | Owners and admins only; limited per person and overall, for every new destination; failed tests audited; the same error for refused and unreachable addresses | DG-05.08 |
+| T40 | **A customer's server never answers, or sends endless data**, to a question, test, table list or login check | Every connection is made in a child process the gateway kills at its own deadline and memory limit; readiness never connects | DG-05.04, .08 |
+| T41 | A customer's server attacks a bug in the database driver | The child is started fresh as another user, with one password, no access to keys or the internal network, and size-limited plain replies | DG-05.04 |
+| T42 | One workspace uses all the connections or calls | Limits per source, per owner and overall, with a share kept for operator sources | DG-05.07 |
+
+### The password and the connection
+
+| # | Attack | Control | Story |
+| --- | --- | --- | --- |
+| T43 | Read passwords from a copy of the store or a backup | AES-256-GCM; the key is kept apart from the store | DG-05.05 |
+| T44 | **Point a saved password at a server the attacker controls** | Bound to host, port, database, user and certificate; changing any needs the password again | DG-05.05, .08 |
+| T45 | Move a stored password to another company's row | Bound to its source and owner | DG-05.05 |
+| T46 | Listen in on, or impersonate, the customer's database | `verify-full` always; the certificate must match the name | DG-05.03 |
+| T47 | A password appears in a reply, log, trace or error | Secret type end to end; a test searches every output for a marked one | DG-05.08, .09 |
+| T48 | A password stays behind in the browser | Never filled in again; cleared after sending | DG-05.11 |
+| T49 | Database errors reveal the customer's data or server | Fixed reason codes only | DG-05.08 |
+
+### People and the data itself
+
+| # | Attack | Control | Story |
+| --- | --- | --- | --- |
+| T50 | A member manages a source or reads its connection details | Role **and** `data:connect`, checked by the API and the gateway; members see title and state only, and `workspace` in place of the database user name | DG-05.08, .09 |
+| T51 | A demoted or removed admin goes on managing | Membership and role read on every request | DG-05.09 |
+| T52 | A former admin uses the database password directly | A reminder to change it. Only the customer can | DG-05.12 |
+| T53 | A removed member's running chat keeps asking | Membership checked again at each data tool call | DG-05.10 |
+| T54 | The model, misled or not, changes the customer's data | Validated `SELECT`, read-only transaction, and a login that may write is refused | DG-05.02 |
+| T55 | Rows, table names or column names carry instructions for the model | All untrusted: rows are framed and taint the run, and SQL is validated whatever the model was told | DG-05.10 |
+| T60 | **A planted row makes a member's chat send private notes to the company's database, whose log an admin can read** | In a company, a question asked after reading anything but that source needs the member's approval of the exact text | DG-05.10 |
+| T61 | A reviewed column later becomes text, so unreviewed personal data is shown | Live types are compared with the reviewed ones; a column that differs is hidden | DG-05.07 |
+| T56 | Members, or the AI provider, get personal data nobody meant to share | Text columns hidden until reviewed; the form states who sees what (D44, D48) | DG-05.08, .11 |
+| T57 | A password outlives its company or its owner's erase | Deletion does not finish until the gateway confirms; personal erase reports a failure | DG-05.12, .13 |
+| T62 | Rotating the identity key leaves personal sources nobody can find or erase | Refused while one exists | DG-05.13 |
+| T58 | The deletion job's credential is used for something else | It has its own signing key, which the gateway accepts for deleting only | DG-05.12 |
+
+### Risks we accept for data sources
+
+| Risk | Why |
+| --- | --- |
+| An attacker who controls the API process can ask any workspace's source, and capture passwords as they are entered | It signs the assertions. It still cannot read stored passwords |
+| Our operator, holding the store and its key, can decrypt passwords | A managed key service can come later (ADR 0024) |
+| A company can read what members ask its database, in the database's log | The app tells members. Approval covers text from other sources, not what they typed earlier in the chat |
+| "Wrong login" and "certificate not trusted" show an admin that a server exists | The admin needs them to fix the set-up; tests are limited and audited |
+| Several hostile companies together could slow other workspace sources | Operator sources keep a share; DG-05.04 measures the rest |
+| An admin can connect a database full of false data | It is their company's source; the change is audited |
+| Numbers and dates start shown, and some are personal data | The form says so. We cannot tell them apart reliably |
+| A login may see more of the database than the tables chosen | The gateway limits what Neuron asks for, not what the login can do. The set-up script grants only what is needed |
+| Answers already in chats stay after a source is deleted | They are the person's chats, erased as chats are |
+| Backups hold encrypted passwords until they expire | As for other data (ADR 0023) |

@@ -2037,7 +2037,7 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 **Story.** As the owner, I want the rules agreed first, so that code follows them.
 
 - [x] The owner has reviewed ADR 0024 and its status is Accepted (2026-12-29).
-- [ ] `docs/security/threat-model-workspaces.md` lists each threat in the ADR with its control and story.
+- [x] `docs/security/threat-model-workspaces.md` lists each threat in the ADR with its control and story.
 
 ### DG-05.02 One read-only login, same data for everyone (#1028)
 
@@ -2059,9 +2059,9 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 - [ ] A name that resolves to a public address when checked and a private one afterwards never reaches the private one.
 - [ ] A certificate that is expired, untrusted or for another name is refused.
 - [ ] A pasted CA works. Without one, a certificate from a public CA works in the shipped container image.
-- [ ] Hosts and networks on the operator's refuse list are refused.
+- [ ] Networks on the operator's refuse list are refused, also through another name for the same address.
 - [ ] Staging and production do not start with private addresses allowed.
-- [ ] libpq environment variables such as `PGHOSTADDR` and `PGSERVICE` cannot change where a connection goes.
+- [ ] Planted `PGHOSTADDR` and `PGSERVICE` variables, a `~/.pgpass` file and a client certificate are not used. An empty password is refused.
 
 **Where.** `connect` in `executor.py`; reuse `reject_non_public_address` in `security/input_policy.py`.
 
@@ -2074,7 +2074,10 @@ sending endless data took the gateway to 1.5 GB in about a second.
 
 - [ ] A server that never replies, replies one byte at a time, or sends endless data ends with an error at the deadline.
 - [ ] While that happens, another workspace's question is answered, and the gateway's memory stays within its set limit.
-- [ ] The child process gets only its own source's password, and none of the gateway's other secrets.
+- [ ] The same holds for tests, table lists and login checks. The readiness check opens no connection to a workspace source.
+- [ ] Code running in the child cannot read the gateway's keys, environment or memory, or another source's password, and cannot
+      reach the internal network. Its reply is plain data; one over the size limit, or malformed, is an error.
+- [ ] The effect of several hostile sources at once on other workspace sources is measured; operator sources keep answering.
 - [ ] Killed processes leave nothing behind after 100 such calls.
 - [ ] The time added to a normal question is measured and recorded.
 
@@ -2088,6 +2091,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] The password is never stored in plain text; the same password saved twice gives different stored values.
 - [ ] Decryption fails after changing the row's owner, source, host, port, database, user or certificate, or any byte of the value.
 - [ ] A new key can be added, old values still open, and a command re-encrypts them. It can be stopped and run again.
+- [ ] A sources file with an ID starting `ws_` is refused, and a deleted source's ID is never given out again.
 - [ ] An unknown key ID, or a missing or too short key, fails closed.
 - [ ] No other package is needed (`cryptography` already comes with `pyjwt[crypto]`; it is declared directly).
 
@@ -2112,7 +2116,10 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] A question already running when its source is turned off or deleted runs no further statement.
 - [ ] A company's caller sees only its own sources, and no operator source even with that source's scope.
 - [ ] After a change, no cached answer, check or connection of the old version is used, the verdict cache included.
-- [ ] Limits hold per source, per workspace and over all workspace sources; one busy workspace does not block another.
+- [ ] Limits hold per source, per owner and over all workspace sources; one busy workspace does not block another.
+- [ ] A column whose type in the database no longer matches the reviewed one is hidden until reviewed.
+- [ ] The database user name is in no answer, citation, prompt or audit record; `workspace` stands in its place. The SQL model is
+      not told that the database limits rows to the caller. A user name such as `postgres.ref` works.
 - [ ] If the store is down, workspace sources answer an error and operator sources keep working.
 
 **Where.** `create_app` in `data_gateway/app.py` builds its sources once at start; `ask.py` keeps the verdict cache.
@@ -2128,7 +2135,8 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] Turning on needs at least one table; text columns not reviewed stay hidden from the SQL model and from answers.
 - [ ] Changing the destination without the password is refused. Changing only the title or tables keeps it.
 - [ ] An edit based on an old version is refused, telling the caller to reload.
-- [ ] Every operation needs the owner or admin role and `data:connect`; tests are limited per workspace and hour.
+- [ ] Every operation needs the owner or admin role and `data:connect`; every new destination counts towards a limit per person and
+      one overall, and every operation, failed tests included, leaves an audit record.
 - [ ] Unfinished drafts are gone after 24 hours.
 
 **Reuse.** `check` and `draft_tables` in `data_gateway/onboard.py`.
@@ -2138,6 +2146,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 **Story.** As an admin, I want the web app to manage our source through Neuron's own login and roles.
 
 - [ ] Routes under `/v1/workspace/data-sources` cover DG-05.08's operations and need the role **and** `data:connect`.
+- [ ] An admin who is demoted or removed is refused at their next request.
 - [ ] A member gets each source's title and state only; another company's source gives the same 404 as an unknown one.
 - [ ] A test sends a marked password through every route, valid and invalid, and finds it in no reply, log, audit event or trace.
 - [ ] With the setting off, the routes answer 404. The API does not start with it on and no gateway configured.
@@ -2153,7 +2162,10 @@ sending endless data took the gateway to 1.5 GB in about a second.
       connected to two databases never see each other's rows, titles or table names.
 - [ ] A person in two companies and a personal workspace gets only the selected one's sources.
 - [ ] A removed member's running chat gets nothing more from the source at its next tool call.
-- [ ] Instructions planted in rows, table names and column names do not reach another source or send data out.
+- [ ] After a run has read knowledge, memory, the web or another source, a question to the company's source waits for the member's approval,
+      showing the exact text. A run that cannot pause is refused. A question following only that source's own answers does not wait.
+- [ ] A planted row telling the model to put a private note in a question sends nothing without that approval.
+- [ ] Instructions in table and column names do not reach another source.
 - [ ] MCP tools and Agent Server still refuse company workspaces.
 
 **Where.** `in_workspaces` in `tools/registry.py`; `tests/security/test_workspace_unsupported_paths.py`.
@@ -2167,7 +2179,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] Before connecting, the form states that everyone in the workspace sees the same data, and what is sent to the AI provider.
 - [ ] The password field is never filled in again and is cleared from the page after sending.
 - [ ] Each failure says what to do next. Turning off and deleting ask for confirmation.
-- [ ] Members see which source an answer came from by its title, not its ID.
+- [ ] Members see which source an answer came from by its title, not its ID, and are told the company can see what they ask it.
 - [ ] Works with a keyboard and on a phone, and passes the accessibility checks.
 
 ### DG-05.12 Leaving, deleting and exporting a company (#1038)
@@ -2180,8 +2192,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] After deletion, no row in the gateway's store names the company. The audit log is kept.
 - [ ] The company export lists sources with their settings, without the password.
 - [ ] When an owner or admin who managed a source leaves, loses the role or is removed, the Data tab shows a reminder to change the password.
-
-**Note.** The deletion job runs without a user, so it needs its own signed assertion that can only delete.
+- [ ] The deletion job runs without a user, so it has its own signing key. The gateway accepts that key for deleting sources and nothing else.
 
 ### DG-05.13 Personal data source (#1039)
 
@@ -2190,6 +2201,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] The same steps work in the personal workspace, with no company feature turned on.
 - [ ] Nobody else, including members of the person's companies, can see or ask it.
 - [ ] Operator sources the person could use still work beside it.
+- [ ] The identity key cannot be rotated while a personal source exists.
 - [ ] Personal export includes its settings without the password; personal erase removes it and says so if the gateway could not.
 
 ### DG-05.14 Release check (#1040)
@@ -2200,5 +2212,6 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] Accuracy, wrong answers and correct refusals are measured on a database **without** certified terms and compared with
       ADR 0016's limits (D38). The owner decides on the result.
 - [ ] The threat model is checked again, the security review has no open high finding, and the garak scan is repeated.
+- [ ] The store's backup is checked not to contain its encryption key.
 - [ ] A key rotation, a restore of the store, an upgrade and a rollback are rehearsed.
 - [ ] Guides for admins and operators, and a release record, are written. The owner has reviewed the terms and privacy text.
