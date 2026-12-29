@@ -2081,7 +2081,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] Killed processes leave nothing behind after 100 such calls.
 - [ ] The time added to a normal question is measured and recorded.
 
-**First step.** A one-day spike comparing a new process per call with a small reused pool.
+**First step.** A one-day spike comparing a new process per call with one kept briefly per source, never shared between sources.
 
 ### DG-05.05 Encrypted source store (#1031)
 
