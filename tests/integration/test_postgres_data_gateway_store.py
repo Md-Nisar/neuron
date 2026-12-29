@@ -82,7 +82,9 @@ def _add(store: SourceStore, workspace: Workspace = OURS) -> StoredSource:
         username="reader",
         ca_pem=None,
         password=PASSWORD,
+        most=10,
     )
+    assert source_id is not None
     found = store.get(workspace, source_id)
     assert found is not None
     return found

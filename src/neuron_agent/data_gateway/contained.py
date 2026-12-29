@@ -39,6 +39,7 @@ import certifi
 import structlog
 from pydantic import SecretStr
 
+from neuron_agent.data_gateway.contract import Status
 from neuron_agent.data_gateway.executor import (
     MAX_BYTES,
     ExecutionBusy,
@@ -48,8 +49,15 @@ from neuron_agent.data_gateway.executor import (
     Rows,
 )
 from neuron_agent.data_gateway.onboard import Report
-from neuron_agent.data_gateway.sources import SourceConfig, is_table
-from neuron_agent.data_gateway.validator import ValidatedSql
+from neuron_agent.data_gateway.source_contract import (
+    MAX_COLUMNS,
+    ListedColumn,
+    Problem,
+    SourceTables,
+    Unusable,
+)
+from neuron_agent.data_gateway.sources import SourceConfig, is_column, is_table
+from neuron_agent.data_gateway.validator import Column, ValidatedSql, readable
 
 log = structlog.get_logger(__name__)
 
@@ -67,6 +75,7 @@ _LATE_SECONDS = 5.0
 _FIRST_REST = 60.0
 _LONGEST_REST = 3600.0
 _MOST_RESTING = 1024
+_MOST_TABLES = 500  # listed to choose from
 # A child may connect to its relay's port on any address, so no other service that this process can
 # reach may listen on these. Below the range Linux gives to outgoing connections.
 RELAY_PORTS = range(28200, 28232)
@@ -313,6 +322,11 @@ def _texts(values: Any) -> list[str]:
     return values
 
 
+def _plain(text: str, most: int) -> str:
+    """The customer's text, short and on one line."""
+    return "".join(c if c.isprintable() else "?" for c in text[:most])
+
+
 class _Pool:
     """Every child of this process: how many run, and the idle ones kept for their owner."""
 
@@ -505,6 +519,45 @@ class ContainedExecutor:
             }
 
         return self._ask("column_types", {}, read)
+
+    def test(self) -> Problem | None:
+        """`onboard.probe`: why a workspace's login cannot be used."""
+
+        def read(reply: dict[str, Any]) -> Problem | None:
+            return None if reply["result"] == "ok" else Problem(reply["result"])
+
+        try:
+            return self._ask("test", {}, read)
+        except ExecutionBusy:
+            raise
+        except ExecutionFailed:
+            return Problem.UNREACHABLE
+
+    def list_tables(self) -> SourceTables:
+        """`onboard.list_tables`. The names are the customer's own text."""
+
+        def read(reply: dict[str, Any]) -> SourceTables:
+            listed: dict[str, dict[str, ListedColumn]] = {}
+            truncated = reply["truncated"] is not False
+            for table, columns in reply["tables"].items():
+                if not is_table(table) or not all(is_column(name) for name in columns):
+                    raise ValueError("malformed tables")
+                if len(listed) == _MOST_TABLES or len(columns) > MAX_COLUMNS:
+                    truncated = True
+                    continue
+                listed[table] = {
+                    name: ListedColumn(type=_plain(kind, 64), text=not readable(Column(kind)))
+                    for name, kind in zip(columns, _texts(list(columns.values())), strict=True)
+                }
+            refused = list(reply["unusable"].items())
+            return SourceTables(
+                status=Status.OK,
+                tables=listed,
+                unusable=[Unusable(name=_plain(n, 200), why=w) for n, w in refused[:_MOST_TABLES]],
+                truncated=truncated or len(refused) > _MOST_TABLES,
+            )
+
+        return self._ask("list_tables", {}, read)
 
     def close(self) -> None:
         """End every idle child; one at work ends when its operation does."""

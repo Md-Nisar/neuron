@@ -25,7 +25,7 @@ from neuron_agent.data_gateway.executor import (
     not_hardened,
     set_role,
 )
-from neuron_agent.data_gateway.sources import SourceConfig, is_table
+from neuron_agent.data_gateway.sources import SourceConfig, is_column, is_table
 from neuron_agent.data_gateway.validator import Column, PiiPolicy, Tag, readable
 
 type Connection = psycopg.Connection[tuple[Any, ...]]
@@ -218,6 +218,65 @@ def column_types(
                 if allowed:
                     found.setdefault(table, {})[column] = kind
     return found
+
+
+def probe(
+    source: SourceConfig, password_for: PasswordFor, open_connection: OpenConnection = connect
+) -> str:
+    """Whether a workspace's login works and only reads: `ok`, or a `source_contract.Problem`."""
+    ((role, login),) = source.logins.items()
+    password = password_for(source.source_id, login)
+    assert password is not None  # noqa: S101 # nosec B101 - the executor's own
+    try:
+        with _as_role(source, role, login, password, open_connection) as conn:
+            return "login_can_write" if login_not_read_only(conn) else "ok"
+    except (psycopg.Error, UnicodeError) as exc:
+        # The server's words choose only between fixed codes. Anything else that answered, such as a
+        # web server, is `unreachable` too: a test must not tell which ports are open.
+        text = str(exc)
+        if any(said in text for said in ("authentication failed", "does not exist", "pg_hba")):
+            return "wrong_login"
+        if any(said in text for said in ("certificate verify failed", "does not match host name")):
+            return "certificate_not_trusted"
+        return "unreachable"
+
+
+MOST_LISTED = 20_000  # columns, over all tables
+
+
+def list_tables(
+    source: SourceConfig, password_for: PasswordFor, open_connection: OpenConnection = connect
+) -> dict[str, Any]:
+    """Every table and view a workspace's login can see, from the catalog only: the columns it may
+    read with their types, and the names that cannot be used."""
+    ((role, login),) = source.logins.items()
+    password = password_for(source.source_id, login)
+    assert password is not None  # noqa: S101 # nosec B101 - the executor's own
+    tables: dict[str, dict[str, str]] = {}
+    unusable: dict[str, str] = {}
+    where = sql.SQL(
+        "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
+        " AND has_schema_privilege(n.oid, 'USAGE')"
+        " AND c.relkind IN ('r', 'p', 'v', 'm') AND NOT c.relispartition"
+    )
+    with _as_role(source, role, login, password, open_connection) as conn:
+        rows = conn.execute(
+            sql.SQL("{} LIMIT {}").format(_COLUMNS.format(where=where), MOST_LISTED + 1)
+        ).fetchall()
+    for table, column, kind, allowed in rows[:MOST_LISTED]:
+        if not is_table(table):
+            unusable[table] = "name"
+        elif not allowed:
+            unusable.setdefault(table if table not in tables else f"{table}.{column}", _UNREADABLE)
+        elif not is_column(column):
+            unusable[f"{table}.{column}"] = "name"
+        else:
+            tables.setdefault(table, {})[column] = kind
+            unusable.pop(table, None)
+    return {"tables": tables, "unusable": unusable, "truncated": len(rows) > MOST_LISTED}
+
+
+_UNREADABLE = "not_readable"
 
 
 def _never_read(tag: Tag | None, pii: PiiPolicy) -> bool:

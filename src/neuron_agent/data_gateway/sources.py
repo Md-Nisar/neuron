@@ -173,6 +173,11 @@ def _is_name(value: str) -> bool:
     return re.fullmatch(_NAME, value) is not None
 
 
+def is_column(value: str) -> bool:
+    """A name safe in the SQL model's prompt (ADR 0024 threat: names from a customer's server)."""
+    return re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", value) is not None
+
+
 def is_table(value: str) -> bool:
     return re.fullmatch(_TABLE, value) is not None
 

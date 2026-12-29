@@ -61,8 +61,18 @@ from neuron_agent.data_gateway.executor import (
     ExecutionTimeout,
     Executor,
 )
+from neuron_agent.data_gateway.manage import Manager, NoSuchSource
 from neuron_agent.data_gateway.query_metric import query_metric as metric
 from neuron_agent.data_gateway.semantic import SemanticStore
+from neuron_agent.data_gateway.source_contract import (
+    ConnectSourceRequest,
+    EditSourceRequest,
+    ListManagedRequest,
+    ManagedSources,
+    SaveTablesRequest,
+    SourceRequest,
+    SwitchSourceRequest,
+)
 from neuron_agent.data_gateway.sources import (
     WORKSPACE_ROLE,
     SourceConfig,
@@ -70,7 +80,7 @@ from neuron_agent.data_gateway.sources import (
     load_sources,
     mapped_role,
 )
-from neuron_agent.data_gateway.store import SourceStore, StoredSource
+from neuron_agent.data_gateway.store import NotStored, SourceStore, StoredSource
 from neuron_agent.data_gateway.vault import Unreadable, Vault
 from neuron_agent.data_gateway.verified import Verified
 from neuron_agent.data_gateway.verified import load as load_verified
@@ -163,7 +173,7 @@ class _Admission:
         self._by_workspace: Counter[Workspace] = Counter()
         self._by_user: dict[tuple[str, str], int] = {}
 
-    async def run(self, who: Caller, work: Callable[[], Envelope]) -> Envelope:
+    async def run[T](self, who: Caller, work: Callable[[], T]) -> T:
         user = (who.identity_provider, who.subject)
         held = self._by_user.get(user, 0)
         if self._running >= self._total or held >= self._per_user:
@@ -436,6 +446,7 @@ def create_app(
         else _engines(settings, sources, baseline)
     )
     workspaces = workspaces or _workspaces(settings)
+    manager = None if workspaces is None else Manager(workspaces)
     verified = _verified_queries(sources, settings) if verified is None else verified
     sink = audit_sink or _audit_sink(settings)
     connected = bool(executors) or any(s.database is not None for s in sources.values())
@@ -731,5 +742,75 @@ def create_app(
         envelope = await admission.run(who, work)
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope
+
+    def manages(
+        tool: str,
+        asked: type[Any],
+        operation: Callable[..., Any],
+        owns: Callable[[Workspace, str], None],
+    ) -> None:
+        """A route that manages the caller's own source: for an owner or admin of a company, or a
+        person in their own workspace, whose token allows it."""
+
+        async def handle(request: Any, who: Who, record: Audit) -> Any:
+            place = who.workspace
+            if place is None or "data:connect" not in who.scopes:
+                raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
+            if place.company_id is not None and place.role not in {"owner", "admin"}:
+                raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
+            person = (who.identity_provider, who.subject)
+            if isinstance(request, SwitchSourceRequest):
+                record.tool = "turn_on_source" if request.on else "turn_off_source"
+
+            def work() -> Any:
+                if source_id := getattr(request, "source_id", None):
+                    owns(place, source_id)
+                    record.source_id = source_id  # the workspace's own, even if the rest fails
+                return operation(place, person, request)
+
+            reply = await managed(who, record, work)
+            record.source_id = record.source_id or reply.source_id
+            return reply
+
+        handle.__annotations__["request"] = asked
+        app.post(f"/v1/{tool}", response_model=None)(handle)
+
+    async def managed(who: Caller, record: audit.Record, work: Callable[[], Any]) -> Any:
+        def safe() -> Any:
+            try:
+                return work()
+            except NoSuchSource:
+                raise _Refused(200, Status.DENIED, ReasonCode.SOURCE_FORBIDDEN) from None
+            except (ExecutionBusy, ExecutionTimeout):
+                raise _Refused(503, Status.ERROR, ReasonCode.TIMEOUT) from None
+            except (psycopg.Error, NotStored) as exc:
+                raise store_down(exc) from None
+            except (ExecutionFailed, Unreadable) as exc:
+                log.warning("data_gateway_source_unusable", error=type(exc).__name__)
+                raise _Refused(200, Status.ERROR, ReasonCode.INTERNAL) from None
+
+        reply = await admission.run(who, safe)
+        record.status, record.reason_code = reply.status, getattr(reply, "problem", None)
+        return reply
+
+    if manager is not None:
+        manages("connect_source", ConnectSourceRequest, manager.connect, manager.owns)
+        manages("edit_source", EditSourceRequest, manager.edit, manager.owns)
+        manages("list_source_tables", SourceRequest, manager.tables, manager.owns)
+        manages("save_source_tables", SaveTablesRequest, manager.save_tables, manager.owns)
+        manages("switch_source", SwitchSourceRequest, manager.switch, manager.owns)
+        manages("delete_source", SourceRequest, manager.delete, manager.owns)
+
+        @app.post("/v1/list_managed_sources")
+        async def list_managed(_: ListManagedRequest, who: Who, record: Audit) -> ManagedSources:
+            place = who.workspace
+            if place is None:
+                raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
+            # A member learns only that the source is there and whether it is on.
+            details = "data:connect" in who.scopes and place.role != "member"
+            reply: ManagedSources = await managed(
+                who, record, lambda: manager.list_managed(place, details=details)
+            )
+            return reply
 
     return app

@@ -98,6 +98,8 @@ def _operations(source: SourceConfig, passwords: dict[str, SecretStr]) -> dict[s
         "check": check,
         "draft_tables": draft_tables,
         "column_types": column_types,
+        "test": lambda: {"result": onboard.probe(source, password_for, open_connection=_open)},
+        "list_tables": lambda: onboard.list_tables(source, password_for, open_connection=_open),
     }
 
 
