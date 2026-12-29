@@ -286,6 +286,8 @@ Keep a copy of the keys outside the database's backups. Without its key, a store
 
 After restoring the sources database from a backup, delete again the sources of companies deleted since. List those companies in Neuron's database with `SELECT workspace_id FROM neuron_workspaces WHERE deleted_at IS NOT NULL;`, then run `DELETE FROM gateway_sources.sources WHERE owner = 'company:<ID>';` for each in the restored one.
 
+Do the same for people who erased their data since. In the restored database, `SELECT DISTINCT substr(owner, 8) FROM gateway_sources.sources WHERE owner LIKE 'person:%';` lists the keys it has. Those that are not an `owner_key` in Neuron's `neuron_personal_sources` were erased: run `DELETE FROM gateway_sources.sources WHERE owner = 'person:<key>';` for each. If Neuron's own database was restored too, first replay its erasures (`OPERATIONS.md`, "Backups and restore").
+
 ### Audit
 
 Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`data_gateway_call`). Each record holds:
