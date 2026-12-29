@@ -2091,13 +2091,13 @@ DG-05.07 does.
 
 **Story.** As a company, I want my database password unreadable to anyone who gets a copy of Neuron's data.
 
-- [ ] A script creates the `gateway_sources` schema and a login that can use only that schema.
-- [ ] The password is never stored in plain text; the same password saved twice gives different stored values.
-- [ ] Decryption fails after changing the row's owner, source, host, port, database, user or certificate, or any byte of the value.
-- [ ] A new key can be added, old values still open, and a command re-encrypts them. It can be stopped and run again.
-- [ ] A sources file with an ID starting `ws_` is refused, and a deleted source's ID is never given out again.
-- [ ] An unknown key ID, or a missing or too short key, fails closed.
-- [ ] No other package is needed (`cryptography` already comes with `pyjwt[crypto]`; it is declared directly).
+- [x] A script creates the `gateway_sources` schema and a login that can use only that schema.
+- [x] The password is never stored in plain text; the same password saved twice gives different stored values.
+- [x] Decryption fails after changing the row's owner, source, host, port, database, user or certificate, or any byte of the value.
+- [x] A new key can be added, old values still open, and a command re-encrypts them. It can be stopped and run again.
+- [x] A sources file with an ID starting `ws_` is refused, and a deleted source's ID is never given out again.
+- [x] An unknown key ID, or a missing or too short key, fails closed.
+- [x] No other package is needed (`cryptography` already comes with `pyjwt[crypto]`; it is declared directly).
 
 ### DG-05.06 The assertion and audit carry the workspace (#1032)
 

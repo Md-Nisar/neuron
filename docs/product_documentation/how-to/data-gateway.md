@@ -271,6 +271,15 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
 
 **Engine and audit secrets:** replace the file, then restart the gateway.
 
+**Keys for workspaces' database passwords.** The feature that uses them is not finished, so there is nothing to rotate yet. To rotate:
+
+1. Add the new key as the secret file `_sources_key_<new id>`: 64 hex digits, from `openssl rand -hex 32`. Keep the old file.
+2. Set `APP_DATA_GATEWAY_SOURCES_KEY_ID` to the new ID and restart the gateway.
+3. Run `neuron-data-gateway rekey-sources`. If it stops, run it again. It lists any password that does not open.
+4. Once it reports none, remove the old file and restart the gateway.
+
+Keep a copy of the keys outside the database's backups. Without its key, a stored password is lost and the workspace must enter it again.
+
 ### Audit
 
 Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`data_gateway_call`). Each record holds:

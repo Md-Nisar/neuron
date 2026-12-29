@@ -150,6 +150,8 @@ def load_sources(path: Path | None) -> dict[str, SourceConfig]:
     if path is None:
         return {}
     parsed = SourcesFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
+    if any(source.source_id.startswith("ws_") for source in parsed.sources):
+        raise ValueError("source ids that start with ws_ belong to workspaces")
     if any(source.shared_login for source in parsed.sources):
         raise ValueError("a source of the sources file cannot set shared_login")
     sources = {source.source_id: _relative_to(path.parent, source) for source in parsed.sources}

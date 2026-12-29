@@ -99,9 +99,7 @@ class PostgresSink:
 
     def __init__(self, dsn: str, password: SecretStr, *, verify_tls: bool) -> None:
         self._pool = ConnectionPool(
-            _conninfo(
-                dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-audit"
-            ),
+            conninfo(dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-audit"),
             min_size=1,
             max_size=_POOL_SIZE,
             kwargs={"autocommit": True},
@@ -128,12 +126,12 @@ class PostgresSink:
         self._pool.close()
 
 
-def _conninfo(dsn: str, password: SecretStr, *, verify_tls: bool, application: str) -> str:
+def conninfo(dsn: str, password: SecretStr, *, verify_tls: bool, application: str) -> str:
     params = conninfo_to_dict(dsn)
     if params.keys() & {"password", "passfile", "service"}:
-        raise ValueError("an audit DSN must not name a password: use the secrets directory")
+        raise ValueError("a gateway DSN must not name a password: use the secrets directory")
     if verify_tls and params.get("sslmode") not in _VERIFIED_TLS:
-        raise ValueError("an audit DSN must verify the database's certificate")
+        raise ValueError("a gateway DSN must verify the database's certificate")
     return make_conninfo(
         dsn,
         password=password.get_secret_value(),
@@ -147,7 +145,7 @@ class AnswerCheck:
     only call `gateway_audit.answer_matches()` (DG-04.04): it can read no row."""
 
     def __init__(self, dsn: str, password: SecretStr, *, verify_tls: bool) -> None:
-        self._conninfo = _conninfo(
+        self._conninfo = conninfo(
             dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-draft"
         )
 

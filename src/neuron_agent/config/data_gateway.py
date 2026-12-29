@@ -29,6 +29,9 @@ _CONFIG = SettingsConfigDict(
 )
 
 
+_SOURCES_KEY = "_sources_key_"
+
+
 def _read_secret(folder: Path | None, name: str) -> SecretStr | None:
     if folder is not None and (folder / name).is_file():
         value = (folder / name).read_text(encoding="utf-8").strip()
@@ -102,6 +105,12 @@ class DataGatewaySettings(BaseSettings):
     engine: Literal["baseline", "t4"] = "baseline"
     auto_ontology_url: str | None = None
     auto_ontology_timeout_seconds: float = Field(default=300.0, gt=0, le=900)
+    # Workspaces' own sources (ADR 0024 decision 2; `deploy/data_gateway/sources.sql`): a DSN with
+    # no password, which is the secret file `_sources_password`. Each key that encrypts customers'
+    # passwords is a secret file `_sources_key_<id>` of 64 hex digits; `sources_key_id` names the
+    # one that writes.
+    sources_dsn: str | None = None
+    sources_key_id: str | None = None
     # Workspaces' own databases (ADR 0024 decision 6). Networks never connected to, as a JSON list
     # of CIDRs: your own systems on public addresses. Private addresses are refused anyway, unless
     # allowed for local tests, with which staging and production refuse to start.
@@ -116,6 +125,8 @@ class DataGatewaySettings(BaseSettings):
         "engine_base_url",
         "engine_model",
         "auto_ontology_url",
+        "sources_dsn",
+        "sources_key_id",
         mode="before",
     )
     @classmethod
@@ -136,6 +147,19 @@ class DataGatewaySettings(BaseSettings):
 
     def auto_ontology_api_key(self) -> SecretStr | None:
         return self._secret("_auto_ontology_api_key")
+
+    def sources_password(self) -> SecretStr | None:
+        return self._secret("_sources_password")
+
+    def sources_keys(self) -> dict[str, SecretStr]:
+        """By ID. One that is empty stays, and is refused with any other that is too short."""
+        if self.secrets_dir is None:
+            return {}
+        return {
+            path.name.removeprefix(_SOURCES_KEY): _read_secret(self.secrets_dir, path.name)
+            or SecretStr("")
+            for path in self.secrets_dir.glob(f"{_SOURCES_KEY}*")
+        }
 
     def audit_subject_key(self) -> SecretStr | None:
         key = self._secret("_audit_subject_key")
