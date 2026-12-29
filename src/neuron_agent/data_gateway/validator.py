@@ -199,6 +199,12 @@ class ValidatedSql:
         )
 
 
+def received(sql: str, source_id: str) -> ValidatedSql:
+    """A statement the parent process checked with `made_for` before sending it. For `child.py`
+    only, which has no other way to be given SQL (DG-05.04)."""
+    return ValidatedSql(sql, source_id, _mac(source_id, sql))
+
+
 @dataclass(frozen=True)
 class Verdict:
     statement: ValidatedSql | None = None

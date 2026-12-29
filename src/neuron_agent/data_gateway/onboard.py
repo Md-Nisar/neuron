@@ -25,6 +25,7 @@ from neuron_agent.data_gateway.validator import Column, PiiPolicy, Tag, readable
 
 type Connection = psycopg.Connection[tuple[Any, ...]]
 type PasswordFor = Callable[[str, str], SecretStr | None]
+type OpenConnection = Callable[..., Connection]
 
 # A table's columns with their types, and whether the current data role may read each. A
 # partition is reached through its parent, and row-level security has no meaning on a view.
@@ -87,11 +88,15 @@ class Report:
 
 @contextmanager
 def _as_role(
-    source: SourceConfig, role: str, login: str, password: SecretStr
+    source: SourceConfig,
+    role: str,
+    login: str,
+    password: SecretStr,
+    open_connection: OpenConnection,
 ) -> Iterator[Connection]:
     assert source.database is not None  # noqa: S101 # nosec B101 - callers check it
     timeout = source.statement_timeout_ms
-    with connect(source.database, login, password, timeout_ms=timeout) as conn:
+    with open_connection(source.database, login, password, timeout_ms=timeout) as conn:
         conn.read_only = True
         conn.execute(
             f"SET LOCAL search_path = pg_catalog, pg_temp; SET LOCAL statement_timeout = {timeout}"
@@ -101,7 +106,9 @@ def _as_role(
         conn.rollback()
 
 
-def check(source: SourceConfig, password_for: PasswordFor) -> Report:
+def check(
+    source: SourceConfig, password_for: PasswordFor, open_connection: OpenConnection = connect
+) -> Report:
     report = Report()
     if source.database is None:
         report.fail("the source has no database")
@@ -114,7 +121,7 @@ def check(source: SourceConfig, password_for: PasswordFor) -> Report:
             report.fail(f"login {login}: no readable secret file {source.source_id}__{login}")
             continue
         try:
-            with _as_role(source, role, login, password) as conn:
+            with _as_role(source, role, login, password, open_connection) as conn:
                 _check_role(conn, source, role, login, report)
         except (psycopg.Error, UnicodeError) as exc:
             report.fail(f"login {login}: {_reason(exc)}")
@@ -224,7 +231,10 @@ def _check_policies(conn: Connection, tables: list[str], role: str, report: Repo
 
 
 def draft_tables(
-    source: SourceConfig, password_for: PasswordFor, schema: str
+    source: SourceConfig,
+    password_for: PasswordFor,
+    schema: str,
+    open_connection: OpenConnection = connect,
 ) -> tuple[Mapping[str, Mapping[str, Mapping[str, str]]], list[str]]:
     """The tables and columns any data role of the source may read in `schema`, and notes on what
     is left to decide. No tag is guessed: an untagged text column cannot be read."""
@@ -238,7 +248,7 @@ def draft_tables(
         if password is None:
             raise ValueError(f"no secret file {source.source_id}__{login}")
         try:
-            with _as_role(source, role, login, password) as conn:
+            with _as_role(source, role, login, password, open_connection) as conn:
                 rows = conn.execute(_COLUMNS.format(where=where)).fetchall()
         except (psycopg.Error, UnicodeError) as exc:
             raise ValueError(f"login {login}: {_reason(exc)}") from None
