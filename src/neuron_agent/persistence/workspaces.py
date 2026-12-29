@@ -175,6 +175,12 @@ _TO_CHANGE = (
     " HAVING max(coalesce(m.removed_at, m.updated_at))"
     " FILTER (WHERE m.removed_at IS NOT NULL OR m.role = 'member') > max(p.typed_at)"
 )
+_ASKING = (
+    "INSERT INTO neuron_personal_sources (owner_key) VALUES (%s)"
+    " ON CONFLICT (owner_key) DO UPDATE SET asked_at = clock_timestamp()"
+)
+_ASKED = "SELECT clock_timestamp() AS now FROM neuron_personal_sources WHERE owner_key = %s"
+_NONE_LEFT = "DELETE FROM neuron_personal_sources WHERE owner_key = %s AND asked_at < %s"
 # Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
 HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
 _RANK: dict[WorkspaceRole, int] = {"member": 0, "admin": 1, "owner": 2}
@@ -350,6 +356,24 @@ class PostgresWorkspaces:
         async with self._connection() as conn:
             rows = await (await conn.execute(_TO_CHANGE, (place.workspace_id,))).fetchall()
         return frozenset(row["source_id"] for row in rows)
+
+    async def has_personal_source(self, owner_key: str) -> None:
+        """Around connecting a person's own data source: the gateway may hold one from now on."""
+        async with self._connection() as conn:
+            await conn.execute(_ASKING, (owner_key,))
+
+    async def personal_source(self, owner_key: str) -> datetime | None:
+        """The time now, if the gateway may hold a data source of this person's."""
+        if self._pool() is None:
+            return None  # and then none can be connected
+        async with self._connection() as conn:
+            row = await (await conn.execute(_ASKED, (owner_key,))).fetchone()
+        return row["now"] if row else None
+
+    async def no_personal_source(self, owner_key: str, since: datetime) -> None:
+        """The gateway holds none, unless one was connected after `since`."""
+        async with self._connection() as conn:
+            await conn.execute(_NONE_LEFT, (owner_key, since))
 
     async def invite(
         self, place: WorkspaceMembership, role: InvitedRole

@@ -1233,7 +1233,7 @@ async def export_my_data(
 ) -> UserDataExportResponse:
     """Export paginated user/assistant turns, capped by APP_USER_DATA_EXPORT_MAX_BYTES."""
     try:
-        return await service.export_user_data(
+        page = await service.export_user_data(
             user_id,
             limit=limit,
             offset=offset,
@@ -1241,6 +1241,10 @@ async def export_my_data(
             message_offset=message_offset,
             principal=principal,
         )
+        if offset or message_offset:
+            return page
+        own = await data_sources.personal_export(principal)
+        return page.model_copy(update={"data_sources": own})
     except AppError as exc:
         raise _http_error("user_data_export_failed", exc) from exc
 
@@ -1472,7 +1476,7 @@ async def _remove_member(principal: Principal | None, member_id: uuid.UUID | Non
 
 @app.get("/v1/workspace/data-sources", response_model=WorkspaceDataSources)
 async def list_data_sources(
-    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+    principal: Annotated[Principal | None, Depends(require_permission("threads:read"))] = None,
 ) -> WorkspaceDataSources:
     """The workspace's own databases (ADR 0024): settings for who manages them, never a password;
     title and state for a member."""
@@ -1983,7 +1987,9 @@ async def erase_my_threads(
 ) -> UserDataErasureResponse:
     """Delete all discoverable caller-owned threads; active threads are skipped."""
     try:
-        return await service.erase_user_data(user_id, principal=principal)
+        erased = await service.erase_user_data(user_id, principal=principal)
+        gone = await data_sources.erase(principal)
+        return erased.model_copy(update={"data_sources_erased": gone})
     except AppError as exc:
         raise _http_error("user_data_erasure_failed", exc) from exc
 

@@ -2206,11 +2206,11 @@ DG-05.07 does.
 
 **Story.** As a single user, I want to connect my own database.
 
-- [ ] The same steps work in the personal workspace, with no company feature turned on.
-- [ ] Nobody else, including members of the person's companies, can see or ask it.
-- [ ] Operator sources the person could use still work beside it.
-- [ ] The identity key cannot be rotated while a personal source exists.
-- [ ] Personal export includes its settings without the password; personal erase removes it and says so if the gateway could not.
+- [x] The same steps work in the personal workspace, with no company feature turned on.
+- [x] Nobody else, including members of the person's companies, can see or ask it.
+- [x] Operator sources the person could use still work beside it.
+- [x] The identity key cannot be rotated while a personal source exists.
+- [x] Personal export includes its settings without the password; personal erase removes it and says so if the gateway could not.
 
 ### DG-05.14 Release check (#1040)
 

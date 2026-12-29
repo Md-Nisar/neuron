@@ -25,7 +25,7 @@ from neuron_agent.services.data_sources import DataSources
 PASSWORD = "marked-password-7731"  # noqa: S105
 HOST, LOGIN = "db.marked-host.example", "marked_login"
 SOURCE = f"ws_{'a' * 32}"
-SCOPES = "workspaces:read data:connect"
+SCOPES = "threads:read data:connect"
 ROOT = "/v1/workspace/data-sources"
 PLACE = {"host": HOST, "dbname": "shop", "username": LOGIN}
 CHANGES: list[tuple[str, str, dict[str, Any] | None]] = [
@@ -48,6 +48,7 @@ OPTIONS: dict[str, Any] = {
 class FakeGateway:
     def __init__(self) -> None:
         self.reply: tuple[int, dict[str, Any]] = (200, {"status": "ok", "source_id": SOURCE})
+        self.sources: list[dict[str, Any]] | None = None  # what a list gives, if not `reply`
         self.asked: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
 
     async def post(
@@ -55,6 +56,8 @@ class FakeGateway:
     ) -> tuple[int, bytes]:
         claims = jwt.decode(headers["Neuron-Identity"], options={"verify_signature": False})
         self.asked.append((path, body, claims))
+        if self.sources is not None and path.endswith("list_managed_sources"):
+            return 200, json.dumps({"status": "ok", "sources": self.sources}).encode()
         return self.reply[0], json.dumps(self.reply[1]).encode()
 
     async def aclose(self) -> None:
@@ -108,7 +111,7 @@ def test_only_an_owner_or_admin_with_the_permission_manages(
         company.role("member")
         refused = company(method, path, body)
         company.role("admin")
-        no_permission = company(method, path, body, scopes="workspaces:read")
+        no_permission = company(method, path, body, scopes="threads:read")
     assert (refused.status_code, no_permission.status_code) == (403, 403)
     assert company.gateway.asked == []
     assert [e["outcome"] for e in events if e["event"] == "data_source_managed"] == ["denied"]
@@ -132,12 +135,12 @@ def test_a_member_may_list(company: Company) -> None:
     company.role("member")
     row = {"source_id": SOURCE, "title": "Shop", "state": "on"}
     company.gateway.reply = (200, {"status": "ok", "sources": [row]})
-    listed = company("GET", ROOT, scopes="workspaces:read")
+    listed = company("GET", ROOT, scopes="threads:read")
     assert listed.json()["sources"] == [{**row, "details": None, "change_password": False}]
     # Even if the gateway said too much.
     details = {"version": 1, "place": PLACE, "tables": {}}
     company.gateway.reply = (200, {"status": "ok", "sources": [{**row, "details": details}]})
-    for role, scopes in (("member", SCOPES), ("admin", "workspaces:read")):
+    for role, scopes in (("member", SCOPES), ("admin", "threads:read")):
         company.role(role)
         assert HOST not in company("GET", ROOT, scopes=scopes).text
     assert HOST in company("GET", ROOT).text
@@ -278,6 +281,70 @@ def test_only_who_manages_is_reminded_to_change_a_password(company: Company) -> 
     assert "f" * 12 not in str(listed)
     company.role("member")
     assert company("GET", ROOT).json()["sources"][0]["change_password"] is False
+
+
+def test_erasing_a_persons_data_deletes_their_own_source_or_says_it_could_not(
+    company: Company,
+) -> None:
+    def erase(personal: bool = True) -> dict[str, Any]:
+        reply = company("DELETE", "/v1/me/threads", scopes="data:erase", personal=personal)
+        assert reply.status_code == 200, reply.text
+        return reply.json()  # type: ignore[no-any-return]
+
+    row = {"source_id": SOURCE, "title": "Shop", "state": "draft", "details": None}
+    company.gateway.sources = [row]
+    assert erase()["data_sources_erased"] is None and company.gateway.asked == []
+    assert company(*CHANGES[0], personal=True).status_code == 201
+    company.gateway.asked.clear()
+    assert erase(personal=False)["data_sources_erased"] is None  # the company's stay
+    assert company.gateway.asked == []
+
+    done = company.gateway.reply
+    company.gateway.reply = (503, {"status": "error", "reason_code": "timeout"})
+    failed = erase()
+    assert (failed["data_sources_erased"], failed["complete"]) == (False, False)
+    company.gateway.reply = done
+    company.gateway.asked.clear()
+    erased = erase()
+    assert (erased["data_sources_erased"], erased["complete"]) == (True, True)
+    assert [asked[0] for asked in company.gateway.asked] == [
+        "/v1/list_managed_sources",
+        "/v1/delete_source",
+    ]
+    assert company.people.personal == {}
+    assert erase()["data_sources_erased"] is None
+
+
+def test_deleting_the_last_personal_source_forgets_that_there_was_one(company: Company) -> None:
+    row = {"source_id": SOURCE, "title": "Shop", "state": "off", "details": None}
+    company.gateway.sources = [row]
+    company(*CHANGES[0], personal=True)
+    assert company(*CHANGES[4], personal=True).status_code == 204
+    assert len(company.people.personal) == 1  # another is left
+    company.gateway.sources = []
+    assert company(*CHANGES[4], personal=True).status_code == 204
+    assert company.people.personal == {}
+    company.people.down = True
+    asked = len(company.gateway.asked)
+    assert company(*CHANGES[0], personal=True).status_code == 503  # unmarked, so not sent
+    assert len(company.gateway.asked) == asked
+
+
+def test_the_personal_export_has_the_settings_and_never_a_password(company: Company) -> None:
+    def export(scopes: str = SCOPES, **more: Any) -> Any:
+        return company("GET", "/v1/me/export", scopes=scopes, **more)
+
+    details = {"version": 1, "place": PLACE, "tables": {}}
+    row = {"source_id": SOURCE, "title": "Shop", "state": "on", "details": details}
+    company.gateway.sources = [row]
+    assert export(personal=True).json()["data_sources"] == []
+    company(*CHANGES[0], personal=True)
+    [found] = export(personal=True).json()["data_sources"]
+    assert found["details"]["place"]["host"] == HOST and PASSWORD not in str(found)
+    assert export().json()["data_sources"] is None  # the company's are in the company's export
+    company.gateway.reply = (503, {"status": "error", "reason_code": "timeout"})
+    company.gateway.sources = None
+    assert export(personal=True).status_code == 503
 
 
 def test_an_id_of_another_form_is_one_that_does_not_exist(company: Company) -> None:

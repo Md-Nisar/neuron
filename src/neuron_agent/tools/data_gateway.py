@@ -36,6 +36,7 @@ from neuron_agent.data_gateway.contract import (
     ReasonCode,
     SearchSemanticsRequest,
     SemanticSearchResult,
+    Source,
     SourceList,
     Status,
     TimeRange,
@@ -65,6 +66,10 @@ _INVALID = (
 _FILLED = (
     "Note: that source_id is not one of the user's data sources, so `{}`, their only one, was "
     "asked instead.\n"
+)
+_OWN_UNREAD = (
+    "Note: the databases the user connected themselves could not be listed just now, so this list "
+    "may lack some.\n"
 )
 _ASK_AGAIN = (
     "Note: the data service found nothing it could match. If your question used a name a "
@@ -127,25 +132,53 @@ def _no_such_source(ids: list[str], refused: object) -> ToolException:
 
 
 class _Gateway:
-    def __init__(self, mint: Mint, post: Post, still_member: StillMember | None) -> None:
+    def __init__(
+        self, mint: Mint, post: Post, still_member: StillMember | None, mint_own: Mint | None
+    ) -> None:
         self._mint, self._post, self._still_member = mint, post, still_member
+        self._mint_own = mint_own
 
-    async def call(
-        self, path: str, body: BaseModel | None, reply: type[BaseModel], runtime: Any
-    ) -> str:
-        return (await self.reply(path, body, reply, runtime))[0]
+    def _asks_own(self, runtime: Any) -> bool:
+        """Whether this is a personal workspace, where the person's own sources stand beside the
+        operator's. In a company every assertion already asks for the company's."""
+        principal = getattr(runtime.context, "principal", None)
+        return self._mint_own is not None and principal is not None and principal.workspace is None
+
+    async def sources(self, runtime: Any) -> tuple[str, list[Source], bool]:
+        """Every source the user may ask, framed and parsed, and whether that is all of them: the
+        operator's stay usable when the person's own cannot be read."""
+        framed, parsed = await self.reply("/v1/list_sources", None, SourceList, runtime)
+        listed = parsed.sources if isinstance(parsed, SourceList) else []
+        if not self._asks_own(runtime):
+            return framed, listed, True
+        try:
+            _, own = await self.reply("/v1/list_sources", None, SourceList, runtime, own=True)
+        except ToolException:
+            own = None
+        if not isinstance(own, SourceList):
+            return _OWN_UNREAD + framed, listed, False
+        both = own.model_copy(update={"sources": [*listed, *own.sources]})
+        return _framed(both), both.sources, True
 
     async def reply(
-        self, path: str, body: BaseModel | None, reply: type[BaseModel], runtime: Any
+        self,
+        path: str,
+        body: BaseModel | None,
+        reply: type[BaseModel],
+        runtime: Any,
+        *,
+        own: bool = False,
     ) -> tuple[str, BaseModel]:
-        """The framed reply for the model, and the parsed reply, which it never sees."""
+        """The framed reply for the model, and the parsed reply, which it never sees. With `own`
+        the person's own sources are asked, never the operator's."""
         principal = getattr(runtime.context, "principal", None)
         if principal is not None and principal.workspace is not None:
             # Read again at every call: someone removed gets nothing more from a run in progress.
             if self._still_member is None or not await self._still_member(principal):
                 raise ToolException("Error: the company's data is not available.")
         try:
-            assertion = self._mint(runtime.context)
+            mint = self._mint_own if own and self._mint_own is not None else self._mint
+            assertion = mint(runtime.context)
         except AuthorizationError:
             raise ToolException("Error: data needs a signed-in user.") from None
         try:
@@ -157,7 +190,7 @@ class _Gateway:
             # The exception's type only, so a timeout can be told from a refused connection.
             log.warning("data_gateway_unavailable", path=path, error=type(exc).__name__)
             raise ToolException(_UNAVAILABLE) from None
-        return frame(_FRAMING, "data", parsed.model_dump(mode="json", exclude_none=True)), parsed
+        return _framed(parsed), parsed
 
     async def sent(
         self,
@@ -198,7 +231,9 @@ class _Gateway:
             if any(error["loc"][:1] == ("source_id",) for error in exc.errors()):
                 raise _NoSuchSource from None
             raise ToolException(_INVALID) from None
-        framed, parsed = await self.reply(path, body, reply, runtime)
+        # The gateway gives this prefix to workspaces' own sources only.
+        own = self._asks_own(runtime) and str(values["source_id"]).startswith("ws_")
+        framed, parsed = await self.reply(path, body, reply, runtime, own=own)
         if getattr(parsed, "reason_code", None) == ReasonCode.SOURCE_FORBIDDEN:
             raise _NoSuchSource
         if _pick_term(parsed, runtime):
@@ -211,11 +246,10 @@ class _Gateway:
 
     async def _source_ids(self, runtime: Any) -> tuple[list[str], int]:
         """The ids of the user's sources that can be named, and how many sources they have."""
-        _, parsed = await self.reply("/v1/list_sources", None, SourceList, runtime)
-        found = parsed.sources if isinstance(parsed, SourceList) else []
+        _, found, all_of_them = await self.sources(runtime)
         # Identifiers only: a source's title and description are the gateway's text.
         ids = [s.source_id for s in found if _SOURCE_ID.fullmatch(s.source_id)][:MAX_SOURCE_IDS]
-        return ids, len(found)
+        return ids, len(found) if all_of_them else 0  # unknown: nothing is asked by guess
 
     async def answer(
         self, path: str, request: type[BaseModel], runtime: Any, **values: Any
@@ -231,16 +265,23 @@ class _Gateway:
         return framed, _citable(parsed)
 
 
-def data_specs(mint: Mint, post: Post, still_member: StillMember | None = None) -> list[ToolSpec]:
+def _framed(parsed: BaseModel) -> str:
+    return frame(_FRAMING, "data", parsed.model_dump(mode="json", exclude_none=True))
+
+
+def data_specs(
+    mint: Mint, post: Post, still_member: StillMember | None = None, mint_own: Mint | None = None
+) -> list[ToolSpec]:
     """The four data tools over `mint` and `post`; read-only and tainting. With `still_member`
-    they also work in a company, on its own sources (ADR 0024), while it says yes."""
-    gateway = _Gateway(mint, post, still_member)
+    they also work in a company, on its own sources (ADR 0024), while it says yes; with
+    `mint_own` a person's own sources stand beside the operator's in their personal workspace."""
+    gateway = _Gateway(mint, post, still_member, mint_own)
 
     @tool
     async def data_list_sources(runtime: ToolRuntime[Any, Any]) -> str:
         """List the data sources the user may ask about, with each `source_id`. Call it before
         the other data tools when you do not know the source."""
-        return await gateway.call("/v1/list_sources", None, SourceList, runtime)
+        return (await gateway.sources(runtime))[0]
 
     @tool
     async def data_search_semantics(

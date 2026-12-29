@@ -23,6 +23,8 @@ function resultText(result: Erasure): string {
       `${String(result.skipped_busy_count)} could not be erased because a reply was still running.`,
     );
   if (knowledge?.purge_pending === true) left.push("Your knowledge files are still being deleted.");
+  if (result.data_sources_erased === false)
+    left.push("Your database and its password could not be removed yet.");
   return `${erased} ${left.join(" ")} Try again in a moment to finish.`;
 }
 
@@ -67,8 +69,9 @@ export function EraseSection({
         <CardDescription>
           This permanently deletes all of your conversations, memories and knowledge bases with
           their files. It cannot be undone, and you will be signed out.
-          {deps.company !== undefined &&
-            " Knowledge bases you shared here, and documents you added to a colleague's, stay with the company."}
+          {deps.company === undefined
+            ? " A database you connected is disconnected; nothing in it is deleted."
+            : " Knowledge bases you shared here, and documents you added to a colleague's, stay with the company."}
         </CardDescription>
       </CardHeader>
       <CardContent>

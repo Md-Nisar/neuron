@@ -35,7 +35,11 @@ const CHOSEN = {
 type Answer = (method: string, path: string) => Response | undefined;
 
 /** The section, whose list is `sources` and whose other calls `answer` decides. */
-function show(sources: unknown[], answer: Answer = () => undefined) {
+function show(
+  sources: unknown[],
+  answer: Answer = () => undefined,
+  company: string | undefined = "Acme",
+) {
   const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
     const [method, path] = [init?.method ?? "GET", (input as URL).pathname];
     const reply = answer(method, path);
@@ -53,7 +57,13 @@ function show(sources: unknown[], answer: Answer = () => undefined) {
     if (method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
     return Promise.resolve(jsonResponse(200, { status: "ok", source_id: ID, version: 4 }));
   });
-  const deps = { apiUrl: "http://api", getAccessToken: () => "t", onSessionEnded: vi.fn(), fetch };
+  const deps = {
+    apiUrl: "http://api",
+    getAccessToken: () => "t",
+    onSessionEnded: vi.fn(),
+    fetch,
+    company,
+  };
   const view = render(<DataSection deps={deps} />);
   /** The changes sent: method, last part of the path, and body. */
   const sent = () =>
@@ -86,6 +96,30 @@ describe("connecting a database", () => {
     view.unmount();
     show([{ ...source("on", CHOSEN), change_password: true }]);
     expect(await screen.findByText(reminder)).toBeInTheDocument();
+  });
+
+  it("speaks of one person in a personal workspace", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>((input, init) =>
+      Promise.resolve(
+        init?.method === "POST"
+          ? jsonResponse(201, { status: "ok", source_id: ID, version: 1 })
+          : (input as URL).pathname.endsWith("/tables")
+            ? jsonResponse(200, { status: "ok", tables: TABLES, unusable: [], truncated: false })
+            : jsonResponse(200, { status: "ok", sources: [source("on", CHOSEN)] }),
+      ),
+    );
+    const deps = { apiUrl: "http://a", getAccessToken: () => "t", onSessionEnded: vi.fn(), fetch };
+    const { container } = render(<DataSection deps={deps} />);
+    const user = userEvent.setup();
+    expect(await screen.findByText("It can be asked.")).toBeInTheDocument();
+    expect(screen.getByText(/Nobody else can ask it/)).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/company|people here/i);
+    await fillIn(user);
+    expect(container).not.toHaveTextContent(/company|everyone/i);
+    await user.click(button("Test and save"));
+    await screen.findByRole("heading", { name: "Choose tables and columns" });
+    expect(container).toHaveTextContent(/You and the AI provider can see/);
+    expect(container).not.toHaveTextContent(/company|everyone/i);
   });
 
   it("goes from the login to the columns to turned on", async () => {

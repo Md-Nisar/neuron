@@ -55,6 +55,8 @@ export interface ExportPage {
   has_more_messages: boolean;
   memories: Memory[];
   knowledge_bases: ExportedKnowledgeBase[];
+  /** The person's own databases with their settings, as the server gave them. */
+  data_sources: unknown[];
 }
 
 /** The knowledge part of an erase: `purge_pending` while files are still being deleted. */
@@ -70,6 +72,8 @@ export interface Erasure {
   erased_memory_count: number;
   /** Null when knowledge is off (or the server predates it). */
   knowledge: KnowledgeErasure | null;
+  /** Whether the person's own databases are disconnected; null when there was none. */
+  data_sources_erased: boolean | null;
   complete: boolean;
 }
 
@@ -179,6 +183,7 @@ export function parseExportPage(body: unknown): ExportPage {
       page["knowledge_bases"] === undefined
         ? []
         : list(page, "knowledge_bases").map(parseKnowledgeBase),
+    data_sources: Array.isArray(page["data_sources"]) ? (page["data_sources"] as unknown[]) : [],
   };
 }
 
@@ -203,6 +208,8 @@ export function parseErasure(body: unknown): Erasure {
     skipped_busy_count: count(result, "skipped_busy_count"),
     erased_memory_count: count(result, "erased_memory_count"),
     knowledge: parseKnowledgeErasure(result["knowledge"]),
+    data_sources_erased:
+      typeof result["data_sources_erased"] === "boolean" ? result["data_sources_erased"] : null,
     complete,
   };
 }

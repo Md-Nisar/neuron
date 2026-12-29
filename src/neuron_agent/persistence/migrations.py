@@ -111,6 +111,8 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "neuron_workspace_invitations": frozenset({"SELECT", "DELETE"}),
     # Who typed a password for a company's data source, never the password (ADR 0024).
     "neuron_workspace_source_passwords": frozenset({"SELECT", "DELETE"}),
+    # Who may have a data source of their own, by owner key (ADR 0024).
+    "neuron_personal_sources": _DML,
     "neuron_migrations": frozenset(),
     "checkpoint_migrations": frozenset(),
     # LangGraph's `AsyncPostgresStore` tables, created only when memory is enabled (ADR 0009).
@@ -156,6 +158,7 @@ WORKSPACE_TABLES = (
     "neuron_workspace_members",
     "neuron_workspace_invitations",
     "neuron_workspace_source_passwords",
+    "neuron_personal_sources",
 )
 GUARD_TABLES = tuple(
     sorted(
@@ -1125,6 +1128,19 @@ CREATE TRIGGER neuron_workspace_source_password_delete_guard
     FOR EACH ROW EXECUTE FUNCTION neuron_workspace_delete_guard()
 """,
     ),
+    Migration(
+        version=53,
+        name="personal_sources",
+        # Who may have a data source of their own (ADR 0024 decision 11), written before the Data
+        # Gateway is asked. The gateway files it under the owner key, so while a row exists the
+        # identity key is not rotated and an erase has to reach the gateway.
+        sql="""
+CREATE TABLE neuron_personal_sources (
+    owner_key text PRIMARY KEY CHECK (owner_key ~ '^[0-9a-f]{64}$'),
+    asked_at timestamptz NOT NULL DEFAULT clock_timestamp()
+)
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
@@ -1831,6 +1847,15 @@ async def _check_identity(
             raise IdentityKeyMismatch(
                 "APP_IDENTITY_HASH_KEY cannot be rotated while a company workspace exists: every"
                 " member would lose access to it and to their data in it"
+            )
+        cursor = await conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM neuron_personal_sources) AS found"
+        )
+        row = await cursor.fetchone()
+        if row is None or row["found"]:
+            raise IdentityKeyMismatch(
+                "APP_IDENTITY_HASH_KEY cannot be rotated while someone has a data source of their"
+                " own: nobody could find or erase it (OPERATIONS.md)"
             )
         await conn.execute(
             "UPDATE neuron_meta SET value = %s, updated_at = now() WHERE key = %s",

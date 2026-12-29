@@ -140,6 +140,15 @@ export function listSources(deps: DataDeps): Promise<DataSource[]> {
   return call(deps, { path: SOURCES, method: "GET", parse: parseSources });
 }
 
+/** Whether the caller may connect and change them here. */
+export function mayManage(deps: DataDeps): Promise<boolean> {
+  return call(deps, {
+    path: SOURCES,
+    method: "GET",
+    parse: (body) => record(body).can_manage === true,
+  });
+}
+
 /** Tests the login, and saves the source as a draft if it works. */
 export function connectSource(
   deps: DataDeps,

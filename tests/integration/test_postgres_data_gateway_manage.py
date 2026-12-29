@@ -237,6 +237,25 @@ def test_a_person_manages_their_own(company: Company) -> None:
     assert made["source_id"] not in str(company("list_managed_sources"))
 
 
+def test_a_person_may_erase_their_own_without_the_permission_to_connect(company: Company) -> None:
+    client = company.gateway.client
+    body = {"title": "Mine", "place": company.place, "password": _PASSWORD}
+    sent = headers(MANAGE, for_workspace=True)
+    mine = client.post("/v1/connect_source", json=body, headers=sent).json()["source_id"]
+
+    def erase(source_id: str, company: WorkspaceMembership | None = None) -> str:
+        sent = headers({"data:erase"}, company=company, for_workspace=True)
+        reply = client.post("/v1/delete_source", json={"source_id": source_id}, headers=sent)
+        return str(reply.json().get("reason_code") or reply.json()["status"])
+
+    assert erase(company.gateway.source_id, ADMIN) == "tool_forbidden"
+    assert erase(company.gateway.source_id) == "source_forbidden"
+    sent = headers({"data:erase"}, for_workspace=True)
+    refused = client.post("/v1/connect_source", json=body, headers=sent).json()
+    assert refused["reason_code"] == "tool_forbidden"
+    assert erase(mine) == "ok"
+
+
 def test_a_new_place_needs_the_password_and_a_new_title_does_not(company: Company) -> None:
     ours = company.gateway.source_id
     version = company.managed(ours)["details"]["version"]

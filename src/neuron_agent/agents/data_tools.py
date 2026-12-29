@@ -11,6 +11,7 @@ the gateway, the one private origin the API calls (`security/egress.py`).
 from __future__ import annotations
 
 import uuid
+from functools import partial
 from typing import Any
 
 from neuron_agent.config.settings import Settings
@@ -46,13 +47,17 @@ def data_gateway_specs(
         settings.data_gateway_timeout_seconds,
     )
 
-    def mint(context: Any) -> str:
+    def mint(context: Any, *, own: bool = False) -> str:
         if not isinstance(context, AuthorizationContext):
             raise AuthorizationError("no authorization context")
         # The agent run's id, so the gateway can link one run's calls; `jti` names each call.
         run_id = str(correlation_context().get("run_id") or uuid.uuid4().hex)
         return identity_assertion.mint(
-            context, private_pem=key.get_secret_value(), issuer=issuer, run_id=run_id
+            context,
+            private_pem=key.get_secret_value(),
+            issuer=issuer,
+            run_id=run_id,
+            for_workspace=own,
         )
 
     client = egress.OriginClient(url, limit=MAX_REPLY_BYTES, timeout=timeout)
@@ -72,5 +77,8 @@ def data_gateway_specs(
         env=settings.env,
         timeout=settings.flint_timeout_seconds,
     )
-    company = still_member if settings.workspace_data_sources_enabled else None
-    return data_specs(mint, post, company) + (chart_specs(flint) if flint else [])
+    if settings.workspace_data_sources_enabled:
+        specs = data_specs(mint, post, still_member, partial(mint, own=True))
+    else:
+        specs = data_specs(mint, post)
+    return specs + (chart_specs(flint) if flint else [])

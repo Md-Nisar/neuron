@@ -580,7 +580,22 @@ class FakeWorkspaces:
         self.roles: dict[str, WorkspaceRole] = {}  # by member key; others are members
         self.down = False
         self.reads = 0
+        self.personal: dict[str, datetime] = {}
         self.typed: list[tuple[uuid.UUID, str, str | None]] = []  # company, member key, source
+
+    async def has_personal_source(self, owner_key: str) -> None:
+        if self.down:
+            raise PersistenceError("down")
+        self.personal[owner_key] = datetime.now(UTC)
+
+    async def personal_source(self, owner_key: str) -> datetime | None:
+        if self.down:
+            raise PersistenceError("down")
+        return datetime.now(UTC) if owner_key in self.personal else None
+
+    async def no_personal_source(self, owner_key: str, since: datetime) -> None:
+        if self.personal[owner_key] < since:
+            del self.personal[owner_key]
 
     async def typing_password(self, place: WorkspaceMembership) -> uuid.UUID:
         if self.down:

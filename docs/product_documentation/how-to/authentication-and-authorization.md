@@ -42,7 +42,7 @@ The following permissions can be granted directly via the token's `scope` claim 
 | `knowledge:admin` | `GET` and `PUT /v1/knowledge/bases/{kb_id}/grants`: share a base with a token role, or with everyone in its company (ADR 0023), for whoever administers it (RAG-09.03) |
 | `workspaces:read` | `GET /v1/me/workspaces` (the companies you are in); `GET /v1/workspace/members`, `/v1/workspace/invitations` and `/v1/workspace/usage`, for owners and admins of the company in `X-Workspace-Id`; `GET /v1/workspace/export`, for its owners (ADR 0023, off by default) |
 | `workspaces:manage` | `PATCH` and `DELETE /v1/workspace/members/{member_id}` (change a member's role or remove them), `POST /v1/workspace/invitations` and `DELETE /v1/workspace/invitations/{invitation_id}` (make or revoke a link), for the same people; `DELETE /v1/workspace/members/me` (leave), for every member; `POST /v1/workspace/invitations/accept` (join), for whoever holds a link; `POST /v1/workspace/deletion` (delete the company), for its owners |
-| `data:connect` | Connecting, changing and removing `/v1/workspace/data-sources`, for owners and admins of a company, or a person in their own workspace (ADR 0024, off by default). `workspaces:read` lists them |
+| `data:connect` | Connecting, changing and removing `/v1/workspace/data-sources`, for owners and admins of a company, or a person in their own workspace (ADR 0024, off by default). `threads:read` lists them. A person can also erase their own with `data:erase` |
 | `tools:list_knowledge_bases` | Permits agent execution of the `list_knowledge_bases` tool |
 | `tools:search_knowledge` | Permits agent execution of the `search_knowledge` tool |
 | `tools:get_document_excerpt` | Permits agent execution of the `get_document_excerpt` tool |

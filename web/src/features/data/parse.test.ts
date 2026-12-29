@@ -136,6 +136,7 @@ describe("parseErasure", () => {
       skipped_busy_count: 0,
       erased_memory_count: 3,
       knowledge: null,
+      data_sources_erased: null,
       complete: true,
     });
   });

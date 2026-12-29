@@ -36,7 +36,7 @@ Maintains the forward-only migration log applied by `persistence.cli setup`.
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
-| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–52). |
+| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–53). |
 | `name` | `text` | NOT NULL | Human-readable migration identifier. |
 | `applied_at` | `timestamptz` | NOT NULL DEFAULT `now()` | Timestamp when migration was executed. |
 
@@ -181,6 +181,14 @@ source is sent to the Data Gateway. The password is never stored here. Any row m
 | `member_key` | `text` | NOT NULL REFERENCES `neuron_workspace_members (member_key)` | Who typed it. |
 | `source_id` | `text` | NULL | Set once the gateway accepted it. |
 | `typed_at` | `timestamptz` | NOT NULL DEFAULT `clock_timestamp()` | |
+
+**`neuron_personal_sources`** (migration 53, ADR 0024), one row for each person who may have a data source of their own at
+the Data Gateway. While a row exists, the identity key cannot be rotated and erasing the person's data has to reach the gateway:
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `owner_key` | `text` | PRIMARY KEY, 64 hex | The person's owner key, never their subject. |
+| `asked_at` | `timestamptz` | NOT NULL DEFAULT `clock_timestamp()` | When they last connected one. |
 
 ---
 

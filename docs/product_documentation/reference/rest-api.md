@@ -578,7 +578,7 @@ Off by default: set `APP_WORKSPACES_ENABLED` (ADR 0023). The routes need `X-Work
 - **Never included:** anyone's chats, memories or unshared bases.  
 - **Errors:** as in 9.1, and `403 authorization_error`. Emits `workspace_exported`.
 ### 9.10 Your Own Data Source
-Off by default and being built (`APP_WORKSPACE_DATA_SOURCES_ENABLED`, ADR 0024). Without `X-Workspace-Id` the routes manage a person's own source.
+Off by default and being built (`APP_WORKSPACE_DATA_SOURCES_ENABLED`, ADR 0024). Without `X-Workspace-Id` the routes manage a person's own source, which only they can see or ask.
 
 | Route | Does |
 | :--- | :--- |
@@ -590,7 +590,7 @@ Off by default and being built (`APP_WORKSPACE_DATA_SOURCES_ENABLED`, ADR 0024).
 | `PUT /v1/workspace/data-sources/{source_id}/state` | Turns the source on or off |
 | `DELETE /v1/workspace/data-sources/{source_id}` | Deletes the source, its password and its settings at once (`204`) |
 
-- **Scope Required:** `data:connect`; `workspaces:read` to list.  
+- **Scope Required:** `data:connect`; `threads:read` to list. `can_manage` in the list says whether the caller may change them.  
 - **Access Required:** Company `owner` or `admin`, or the person themselves.  
 - **`version`:** each change sends the version it was based on and returns the next one.  
 - **Errors:** `404 data_sources_disabled`; `404 data_source_not_found`, the same for another company's; `409 data_source_changed_meanwhile` (reload first) or `data_source_too_many_sources`; `422 data_source_wrong_login`, `_unreachable`, `_certificate_not_trusted`, `_login_can_write`, `_password_needed` or `_no_tables`; `429 data_source_too_many_tests` (10 an hour for each person); `503 data_sources_unavailable`. Emits `data_source_managed`.

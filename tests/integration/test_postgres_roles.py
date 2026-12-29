@@ -23,6 +23,8 @@ import pytest
 import structlog
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
 from neuron_agent.config.settings import Settings
@@ -40,6 +42,7 @@ from neuron_agent.persistence.migrations import (
 from neuron_agent.persistence.retention import prune_threads
 from neuron_agent.persistence.roles import AppRoleError
 from neuron_agent.persistence.startup_checks import StartupCheckError
+from neuron_agent.persistence.workspaces import PostgresWorkspaces
 from neuron_agent.schemas.agent import AgentRequest
 from neuron_agent.security.run_guard import RunClaimDenied
 from neuron_agent.services.agent_service import AgentService
@@ -68,6 +71,7 @@ _EXPECTED_TABLES = {
     "neuron_workspace_members",
     "neuron_workspace_invitations",
     "neuron_workspace_source_passwords",
+    "neuron_personal_sources",
 }
 
 
@@ -345,6 +349,7 @@ async def test_grants_are_exactly_the_documented_dml(role_db: RoleDatabase) -> N
         "neuron_workspace_members": {"SELECT", "DELETE"},
         "neuron_workspace_invitations": {"SELECT", "DELETE"},
         "neuron_workspace_source_passwords": {"SELECT", "DELETE"},
+        "neuron_personal_sources": dml,
         "neuron_migrations": set(),
         "checkpoint_migrations": set(),
     }
@@ -455,6 +460,30 @@ async def test_the_identity_key_cannot_be_rotated_while_a_company_exists(
     assert await _rows(role_db.migrator_dsn, "SELECT value FROM neuron_meta") == [
         (identity_check_value(_KEY_A),)
     ]
+
+
+async def test_the_identity_key_cannot_be_rotated_while_a_personal_source_may_exist(
+    role_db: RoleDatabase,
+) -> None:
+    await _setup(role_db, identity_hash_key=_KEY_A)
+    async with AsyncConnectionPool(
+        role_db.app_dsn, open=False, kwargs={"autocommit": True, "row_factory": dict_row}
+    ) as pool:
+        people = PostgresWorkspaces(lambda: pool, "i")
+        owner = "a" * 64
+        assert await people.personal_source(owner) is None
+        await people.has_personal_source(owner)
+        since = await people.personal_source(owner)
+        assert since is not None and await people.personal_source("b" * 64) is None
+        with pytest.raises(IdentityKeyMismatch, match="data source of their own"):
+            await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
+        await people.has_personal_source(owner)  # another one, connected meanwhile
+        await people.no_personal_source(owner, since)
+        later = await people.personal_source(owner)
+        assert later is not None
+        await people.no_personal_source(owner, later)
+        assert await people.personal_source(owner) is None
+    await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
 
 
 async def test_setup_cli_enforces_the_identity_key_without_echoing_it(

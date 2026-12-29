@@ -449,7 +449,7 @@ python -m neuron_agent.persistence.cli workspace create \
   that way, the command lists the grants and creates nothing until you add `--confirm`.
 - **After the first company exists, do not roll back** to v1.4.0 or older. Such a version ignores
   `X-Workspace-Id`: what people do in a company would be saved in their personal workspace, and personal
-  bases would be shared by role again. See "Rollback". `APP_IDENTITY_HASH_KEY` cannot be rotated while a company exists.
+  bases would be shared by role again. See "Rollback". `APP_IDENTITY_HASH_KEY` cannot be rotated while a company exists, or while a person may have a data source of their own.
 - The database refuses to remove, demote, move or delete a company's last owner
   (`neuron_workspace_last_owner`), also in SQL run by hand. It does not cover `TRUNCATE` or a company
   whose status is `deleting`.
@@ -1168,7 +1168,7 @@ Each secret, with a maximum age (a rule for the owner to adjust). Rotate sooner 
 1. Announce the maintenance window. Generate the new key (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
 2. Scale the web service to zero (Dashboard) so no instance runs with the old key; keep the cron job from running during the window.
 3. Set the new key on the web and cron services.
-4. Run `python -m neuron_agent.persistence.cli setup --rotate-identity-key` once, by hand, as the migrator. It refuses while a company workspace exists (ADR 0023). Never leave that flag in the pre-deploy command.
+4. Run `python -m neuron_agent.persistence.cli setup --rotate-identity-key` once, by hand, as the migrator. It refuses while a company workspace exists (ADR 0023), and while anyone may have a data source of their own (ADR 0024): those are filed under a key made from this one. Each person removes theirs under **Your data**. A row in `neuron_personal_sources` can also be left by a connection that failed. To clear those, stop the web service, take the owner keys the gateway still holds (`SELECT DISTINCT owner FROM gateway_sources.sources WHERE owner LIKE 'person:%'` in its store), and delete only the rows of `neuron_personal_sources` whose `owner_key` is not among them. Never leave that flag in the pre-deploy command.
 5. Scale the web service back up. Run the smoke test. `make prune-threads` removes the orphaned threads at retention.
 6. Record the date and that the threads were orphaned.
 
@@ -1307,7 +1307,8 @@ WHERE relname IN ('checkpoints', 'checkpoint_blobs', 'checkpoint_writes',
                   'neuron_thread_meta', 'neuron_feedback',
                   'neuron_workspaces', 'neuron_workspace_members',
                   'neuron_workspace_invitations',
-                  'neuron_workspace_source_passwords')
+                  'neuron_workspace_source_passwords',
+                  'neuron_personal_sources')
 ORDER BY pg_total_relation_size(oid) DESC;
 SELECT pg_size_pretty(pg_database_size(current_database()));
 ```

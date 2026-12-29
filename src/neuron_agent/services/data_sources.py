@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from datetime import datetime
 from typing import Any, Protocol
 
 import structlog
@@ -80,15 +82,20 @@ class WorkspaceDataSource(ManagedSource):
 
 class WorkspaceDataSources(BaseModel):
     status: Status
+    can_manage: bool  # whether the caller may connect and change them
     sources: list[WorkspaceDataSource]
 
 
 class Passwords(Protocol):
-    """Who typed a password in a company, never the password (`persistence/workspaces.py`)."""
+    """Who typed a password in a company, never the password, and who may have a source of their
+    own (`persistence/workspaces.py`)."""
 
     async def typing_password(self, place: WorkspaceMembership) -> uuid.UUID: ...
     async def typed_password(self, entry: uuid.UUID, source_id: str) -> None: ...
     async def passwords_to_change(self, place: WorkspaceMembership) -> frozenset[str]: ...
+    async def has_personal_source(self, owner_key: str) -> None: ...
+    async def personal_source(self, owner_key: str) -> datetime | None: ...
+    async def no_personal_source(self, owner_key: str, since: datetime) -> None: ...
 
 
 class _Head(BaseModel):
@@ -110,6 +117,10 @@ def _manages(principal: Principal | None) -> bool:
     if principal is None or CONNECT not in principal.scopes:
         return False
     return principal.workspace is None or principal.workspace.role in {"owner", "admin"}
+
+
+def _exported(found: WorkspaceDataSources) -> list[dict[str, Any]]:
+    return [source.model_dump(mode="json", exclude={"change_password"}) for source in found.sources]
 
 
 def _json(body: BaseModel) -> dict[str, object]:
@@ -135,14 +146,14 @@ class DataSources:
 
     async def listed(self, principal: Principal | None) -> WorkspaceDataSources:
         """Every source for who manages them; title and state only for anyone else."""
-        body = ListManagedRequest()
-        found = await self._call("list_managed_sources", principal, body, ManagedSources)
+        found = await self._everything(principal)
         place = principal.workspace if principal is not None else None
         manages, stale = _manages(principal), frozenset[str]()
         if manages and place is not None and found.sources:
             stale = await self._passwords().passwords_to_change(place)
         return WorkspaceDataSources(
             status=found.status,
+            can_manage=manages,
             sources=[
                 WorkspaceDataSource(
                     source_id=source.source_id,
@@ -158,8 +169,7 @@ class DataSources:
     async def export(self, principal: Principal | None) -> list[dict[str, Any]]:
         """Every source with its settings. No reply of the gateway holds a password."""
         self._may_manage(principal, "export_sources")
-        found = await self.listed(principal)
-        return [source.model_dump(mode="json") for source in found.sources]
+        return _exported(await self.listed(principal))
 
     async def connect(
         self, principal: Principal | None, request: ConnectSourceRequest
@@ -189,7 +199,52 @@ class DataSources:
         return await self._change("switch_source", principal, state, SwitchSourceRequest, source_id)
 
     async def delete(self, principal: Principal | None, source_id: str) -> ManageReply:
-        return await self._change("delete_source", principal, None, SourceRequest, source_id)
+        self._may_manage(principal, "delete_source")
+        since = None
+        if principal is not None and principal.workspace is None:
+            since = await self._passwords().personal_source(self._owner(principal))
+        reply = await self._change("delete_source", principal, None, SourceRequest, source_id)
+        if since is not None and not (await self._everything(principal)).sources:
+            await self._passwords().no_personal_source(self._owner(principal), since)
+        return reply
+
+    async def erase(self, principal: Principal | None) -> bool | None:
+        """A person's own sources, with everything else of theirs: whether they are gone, or None
+        when there was none. A company's sources are not the person's."""
+        if principal is None or principal.workspace is not None:
+            return None
+        if self._settings.identity_hash_key is None:
+            return None
+        owner = self._owner(principal)
+        try:
+            since = await self._passwords().personal_source(owner)
+        except AppError:
+            return False
+        if since is None:
+            return None
+        try:
+            for source in (await self._everything(principal)).sources:
+                body = SourceRequest(source_id=source.source_id)
+                await self._call("delete_source", principal, body, ManageReply)
+            await self._passwords().no_personal_source(owner, since)
+        except AppError:
+            self._audit(principal, "erase_sources", None, "error", "erasure_failed")
+            return False
+        self._audit(principal, "erase_sources", None, "allowed", None)
+        return True
+
+    async def _everything(self, principal: Principal | None) -> ManagedSources:
+        body = ListManagedRequest()
+        return await self._call("list_managed_sources", principal, body, ManagedSources)
+
+    async def personal_export(self, principal: Principal | None) -> list[dict[str, Any]] | None:
+        """The person's own sources with their settings; None while that is off. Raises when the
+        gateway cannot be asked, as an export that silently lacks them would mislead."""
+        if self._client is None or principal is None or principal.workspace is not None:
+            return None
+        if await self._passwords().personal_source(self._owner(principal)) is None:
+            return []
+        return _exported(await self.listed(principal))
 
     async def aclose(self) -> None:
         if self._client is not None:
@@ -245,6 +300,7 @@ class DataSources:
         reason: str | None = "cancelled"
         named: str | None = None  # only in the form the gateway gives: the rest is anyone's text
         entry: uuid.UUID | None = None  # of a password on its way
+        asked = False  # for a person's own source, which the gateway may have now
         try:
             if source_id is not None:
                 body = _of(request, source_id, body)
@@ -253,6 +309,9 @@ class DataSources:
             place = principal.workspace if principal is not None else None
             if place is not None and getattr(body, "password", None) is not None:
                 entry = await self._passwords().typing_password(place)
+            if place is None and action == "connect_source":
+                await self._passwords().has_personal_source(self._owner(principal))
+                asked = True
             reply = await self._call(action, principal, body, ManageReply)
             if _SOURCE_ID.fullmatch(reply.source_id or "") is None:
                 raise DataSourcesUnavailableError("the data service named no source")
@@ -267,6 +326,10 @@ class DataSources:
                 await self._typed(entry, named)
             raise
         finally:
+            if asked:
+                # Again: a deletion that saw no source meanwhile may have removed the first mark.
+                with suppress(AppError):
+                    await self._passwords().has_personal_source(self._owner(principal))
             self._audit(principal, done, named, outcome, reason)
 
     async def _typed(self, entry: uuid.UUID | None, source_id: str | None) -> None:
@@ -313,14 +376,18 @@ class DataSources:
         token = self._settings.data_gateway_service_token
         return token.get_secret_value() if token is not None else ""
 
+    def _owner(self, principal: Principal | None) -> str:
+        hash_key = self._settings.identity_hash_key
+        if principal is None or hash_key is None:
+            raise AuthorizationError("a data source needs a verified identity")
+        return principal_owner_key(principal, hash_key.get_secret_value())
+
     def _assertion(self, principal: Principal | None) -> str:
-        key, hash_key = self._settings.identity_assertion_key, self._settings.identity_hash_key
-        if principal is None or key is None or hash_key is None:
+        key = self._settings.identity_assertion_key
+        if principal is None or key is None:
             raise AuthorizationError("a data source needs a verified identity")
         context = AuthorizationContext(
-            principal.scopes,
-            principal,
-            owner_key=principal_owner_key(principal, hash_key.get_secret_value()),
+            principal.scopes, principal, owner_key=self._owner(principal)
         )
         return identity_assertion.mint(
             context,
