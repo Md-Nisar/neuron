@@ -21,8 +21,9 @@ Issues: DG-E00 epic #644, stories #645 to #651; DG-E01 epic #677, stories #678 t
 | **DG-E02 Trust** (#757) | P2 | `query_metric`, data citations with the numeric check, explanation card, combined answers | Now (owner, 2026-12-10) |
 | **DG-E03 Reach** (#701) | P3 | Auto Ontology adapter (stories below, started under D37); Toolbox source adapter and second source type later | Auto Ontology adapter now (D37); the others on their own trigger |
 | **DG-E04 Context quality** (#712) | P2 | Drift check, run provenance, an optional SQL review step, promoting reviewed answers into verified queries (from the Claude Data learnings) | Now; DG-04.04 after an ADR 0016 amendment |
+| **DG-E05 Workspace data sources** | P3 | Each company or person connects their own database in the web app ([ADR 0024](../decisions/0024-workspace-data-sources.md)) | When the owner accepts ADR 0024 |
 
-DG-E00 to DG-E04 are broken into stories below.
+DG-E00 to DG-E05 are broken into stories below.
 
 ## DG-E00 Proof
 
@@ -1994,3 +1995,210 @@ draft-verified` (`data_gateway/promote.py`). Acceptance criteria:
   `test_a_fixed_value_is_refused_however_it_is_wrapped`. Patterns stay specific and fast:
   `test_a_question_that_is_mostly_values_is_refused`,
   `test_text_parameters_are_few_and_their_patterns_fast`.
+
+## DG-E05 A data source for each workspace
+
+Status: **Drafted 2026-12-29, not started.** Waits for the owner to accept
+[ADR 0024](../decisions/0024-workspace-data-sources.md). Based on the
+[research](../research/data-analytics/proposals/WORKSPACE_DATA_SOURCES_RESEARCH.md). No GitHub issues yet.
+
+**Goal.** A company's owner or admin, or a person in their personal workspace, connects their own PostgreSQL database in
+the web app. Neuron then answers from that database and no other.
+
+**Rules for every story.** DG-E01's rules apply. In addition:
+
+- Off by default: with `APP_WORKSPACE_DATA_SOURCES_ENABLED=false`, nothing changes.
+- Operator sources (the sources file) keep today's behaviour; their tests pass unchanged.
+- Every story is critical tier: a security review on each PR. Each criterion needs a test that fails without the change.
+- Size: S is one small PR, M one full PR (under 400 lines), L several PRs.
+- Releasing needs a new owner decision (D43).
+
+| Story | Title | Size | Depends on |
+| --- | --- | --- | --- |
+| DG-05.01 | Accept the ADR; threat model | S | none |
+| DG-05.02 | One read-only login, same data for everyone | S | .01 |
+| DG-05.03 | Only a public address, with verified TLS | M | .01 |
+| DG-05.04 | A hostile database harms nobody else | L | .01 |
+| DG-05.05 | Encrypted source store | M | .01 |
+| DG-05.06 | The assertion and audit carry the workspace | M | .01 |
+| DG-05.07 | Sources that change without a restart | L | .02 to .06 |
+| DG-05.08 | Gateway operations to manage a source | L | .07 |
+| DG-05.09 | Neuron API to manage a source | M | .08 |
+| DG-05.10 | Data questions inside a company, proven isolated | M | .09 |
+| DG-05.11 | "Data" tab in the web app | L | .09 |
+| DG-05.12 | Leaving, deleting and exporting a company | M | .09 |
+| DG-05.13 | Personal data source | M | .10, .11 |
+| DG-05.14 | Release check | M | all |
+
+Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
+
+### DG-05.01 Accept the ADR; threat model
+
+**Story.** As the owner, I want the rules agreed first, so that code follows them.
+
+- [ ] The owner has reviewed ADR 0024 and its status is Accepted.
+- [ ] `docs/security/threat-model-workspaces.md` lists each threat in the ADR with its control and story.
+
+### DG-05.02 One read-only login, same data for everyone
+
+**Story.** As a company, I want to connect an ordinary database, so that I do not have to set up row-level security.
+
+- [ ] A read-only login on a database without row-level security gets an answer.
+- [ ] A superuser, a login that bypasses row security, and a login that may write to any reachable table run nothing, even when
+      that table is not one the source uses.
+- [ ] An operator source without forced row-level security is still refused.
+
+**Where.** `not_hardened` in `data_gateway/executor.py`; `sources.py`.
+
+### DG-05.03 Only a public address, with verified TLS
+
+**Story.** As the operator, I want customers unable to reach our network through the host field.
+
+- [ ] Refused: IP addresses, lists such as `a.com,b.com`, socket paths, `localhost`, and names resolving to any private, loopback,
+      link-local, metadata or embedded-IPv4 address, even when another of their addresses is public.
+- [ ] A name that resolves to a public address when checked and a private one afterwards never reaches the private one.
+- [ ] A certificate that is expired, untrusted or for another name is refused.
+- [ ] A pasted CA works. Without one, a certificate from a public CA works in the shipped container image.
+- [ ] Hosts and networks on the operator's refuse list are refused.
+- [ ] Staging and production do not start with private addresses allowed.
+- [ ] libpq environment variables such as `PGHOSTADDR` and `PGSERVICE` cannot change where a connection goes.
+
+**Where.** `connect` in `executor.py`; reuse `reject_non_public_address` in `security/input_policy.py`.
+
+### DG-05.04 A hostile database harms nobody else
+
+**Story.** As a company, I want my answers to keep working when another company's database misbehaves.
+
+**Context.** Tested on 2026-12-29: with a one-second statement timeout, a silent server still held the call after 20 seconds, and a server
+sending endless data took the gateway to 1.5 GB in about a second.
+
+- [ ] A server that never replies, replies one byte at a time, or sends endless data ends with an error at the deadline.
+- [ ] While that happens, another workspace's question is answered, and the gateway's memory stays within its set limit.
+- [ ] The child process gets only its own source's password, and none of the gateway's other secrets.
+- [ ] Killed processes leave nothing behind after 100 such calls.
+- [ ] The time added to a normal question is measured and recorded.
+
+**First step.** A one-day spike comparing a new process per call with a small reused pool.
+
+### DG-05.05 Encrypted source store
+
+**Story.** As a company, I want my database password unreadable to anyone who gets a copy of Neuron's data.
+
+- [ ] A script creates the `gateway_sources` schema and a login that can use only that schema.
+- [ ] The password is never stored in plain text; the same password saved twice gives different stored values.
+- [ ] Decryption fails after changing the row's owner, source, host, port, database, user or certificate, or any byte of the value.
+- [ ] A new key can be added, old values still open, and a command re-encrypts them. It can be stopped and run again.
+- [ ] An unknown key ID, or a missing or too short key, fails closed.
+- [ ] No other package is needed (`cryptography` already comes with `pyjwt[crypto]`; it is declared directly).
+
+### DG-05.06 The assertion and audit carry the workspace
+
+**Story.** As a security reviewer, I want the gateway to know, from a signature, which workspace is asking.
+
+- [ ] A company assertion holds the verified workspace ID and role; a personal one holds the owner key. Both use the new audience.
+- [ ] A missing, malformed or doubled workspace claim, or an unknown role, is refused.
+- [ ] The gateway from before this story refuses the new assertion.
+- [ ] A prompt or tool argument naming a workspace changes nothing.
+- [ ] Each audit record of a workspace call holds the workspace ID. The audit script upgrades an existing table, and
+      the previous gateway still works after it.
+
+**Where.** `security/identity_assertion.py`, `data_gateway/auth.py`, `data_gateway/audit.py`, `deploy/data_gateway/audit.sql`.
+
+### DG-05.07 Sources that change without a restart
+
+**Story.** As an admin, I want a change to work straight away.
+
+- [ ] A source that is added, changed, turned off or deleted behaves so at the next call, with no restart.
+- [ ] A question already running when its source is turned off or deleted runs no further statement.
+- [ ] A company's caller sees only its own sources, and no operator source even with that source's scope.
+- [ ] After a change, no cached answer, check or connection of the old version is used, the verdict cache included.
+- [ ] Limits hold per source, per workspace and over all workspace sources; one busy workspace does not block another.
+- [ ] If the store is down, workspace sources answer an error and operator sources keep working.
+
+**Where.** `create_app` in `data_gateway/app.py` builds its sources once at start; `ask.py` keeps the verdict cache.
+
+### DG-05.08 Gateway operations to manage a source
+
+**Story.** As an admin, I want to test, set up, change and remove my source, and be told plainly what is wrong.
+
+- [ ] Operations: connect (test, then save a draft), list tables, save tables and columns, turn on, turn off, edit, delete, list.
+- [ ] A failed test saves nothing. Its reason is one of: wrong login, cannot be reached, certificate not trusted, login can write.
+      A refused address says "cannot be reached". No database message is returned.
+- [ ] Listing tables reads the catalog only, never a row, and names the tables that cannot be used and why.
+- [ ] Turning on needs at least one table; text columns not reviewed stay hidden from the SQL model and from answers.
+- [ ] Changing the destination without the password is refused. Changing only the title or tables keeps it.
+- [ ] An edit based on an old version is refused, telling the caller to reload.
+- [ ] Every operation needs the owner or admin role and `data:connect`; tests are limited per workspace and hour.
+- [ ] Unfinished drafts are gone after 24 hours.
+
+**Reuse.** `check` and `draft_tables` in `data_gateway/onboard.py`.
+
+### DG-05.09 Neuron API to manage a source
+
+**Story.** As an admin, I want the web app to manage our source through Neuron's own login and roles.
+
+- [ ] Routes under `/v1/workspace/data-sources` cover DG-05.08's operations and need the role **and** `data:connect`.
+- [ ] A member gets each source's title and state only; another company's source gives the same 404 as an unknown one.
+- [ ] A test sends a marked password through every route, valid and invalid, and finds it in no reply, log, audit event or trace.
+- [ ] With the setting off, the routes answer 404. The API does not start with it on and no gateway configured.
+- [ ] Each change leaves an audit event with the workspace, person and source, and no host or user name.
+- [ ] The boundary test and `AGENTS.md` allow `services/` the one new module, and nothing more.
+
+### DG-05.10 Data questions inside a company, proven isolated
+
+**Story.** As a member, I want to ask about our company's data, and be sure no other company can.
+
+- [ ] A member with the `tools:data_*` permissions gets an answer from their company's source.
+- [ ] The attack suite tries every data tool and management route with another company's source ID, and two companies
+      connected to two databases never see each other's rows, titles or table names.
+- [ ] A person in two companies and a personal workspace gets only the selected one's sources.
+- [ ] A removed member's running chat gets nothing more from the source at its next tool call.
+- [ ] Instructions planted in rows, table names and column names do not reach another source or send data out.
+- [ ] MCP tools and Agent Server still refuse company workspaces.
+
+**Where.** `in_workspaces` in `tools/registry.py`; `tests/security/test_workspace_unsupported_paths.py`.
+
+### DG-05.11 "Data" tab in the web app
+
+**Story.** As an admin, I want to connect our database without help from an engineer.
+
+- [ ] The company page has a "Data" tab for owners and admins, with the ADR's five steps.
+- [ ] The first step gives a copyable script for a read-only login, tested on PostgreSQL 16.
+- [ ] Before connecting, the form states that everyone in the workspace sees the same data, and what is sent to the AI provider.
+- [ ] The password field is never filled in again and is cleared from the page after sending.
+- [ ] Each failure says what to do next. Turning off and deleting ask for confirmation.
+- [ ] Members see which source an answer came from by its title, not its ID.
+- [ ] Works with a keyboard and on a phone, and passes the accessibility checks.
+
+### DG-05.12 Leaving, deleting and exporting a company
+
+**Story.** As an owner, I want our database password gone when we leave.
+
+- [ ] Finishing a company's deletion removes its sources from the gateway first. If the gateway is unreachable or not configured, the
+      deletion does not finish and is tried again.
+- [ ] A deletion undone within 30 days leaves the source working.
+- [ ] After deletion, no row in the gateway's store names the company. The audit log is kept.
+- [ ] The company export lists sources with their settings, without the password.
+- [ ] When an owner or admin who managed a source leaves, loses the role or is removed, the Data tab shows a reminder to change the password.
+
+**Note.** The deletion job runs without a user, so it needs its own signed assertion that can only delete.
+
+### DG-05.13 Personal data source
+
+**Story.** As a single user, I want to connect my own database.
+
+- [ ] The same steps work in the personal workspace, with no company feature turned on.
+- [ ] Nobody else, including members of the person's companies, can see or ask it.
+- [ ] Operator sources the person could use still work beside it.
+- [ ] Personal export includes its settings without the password; personal erase removes it and says so if the gateway could not.
+
+### DG-05.14 Release check
+
+**Story.** As the owner, I want evidence before customers use it.
+
+- [ ] The whole flow is run against at least one hosted PostgreSQL service over the internet, set up from the guide alone.
+- [ ] Accuracy, wrong answers and correct refusals are measured on a database **without** certified terms and compared with
+      ADR 0016's limits (D38). The owner decides on the result.
+- [ ] The threat model is checked again, the security review has no open high finding, and the garak scan is repeated.
+- [ ] A key rotation, a restore of the store, an upgrade and a rollback are rehearsed.
+- [ ] Guides for admins and operators, and a release record, are written. The owner has reviewed the terms and privacy text.

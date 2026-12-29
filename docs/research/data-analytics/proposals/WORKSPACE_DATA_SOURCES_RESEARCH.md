@@ -1,7 +1,8 @@
 # A data source for each workspace: research and proposed design
 
-Status: **Draft for owner review**, 2026-12-29. Nothing here is decided until an ADR says so. The ADR and
-the backlog stories are not written yet: they wait for the decisions in section 6.
+Status: **Research**, 2026-12-29. The owner approved the five recommendations in section 6. The design is
+[ADR 0024](../../../decisions/0024-workspace-data-sources.md) (proposed), which wins where the two differ; the stories are epic DG-E05 of the
+[Data Gateway backlog](../../../product/NEURON_DATA_GATEWAY_BACKLOG.md).
 
 **Question.** A company's owner or admin, or a person in their personal workspace, enters the details of
 their own database in the web app. Neuron then answers from that database and no other. How do established
@@ -9,7 +10,7 @@ products do this, what can we reuse, and what must change in our code?
 
 **Evidence labels.** *Code*: read in the project's source on 2026-12-29 (commits in section 7).
 *Docs*: read on the vendor's page. *Search*: seen only in a search summary, page not opened.
-*Tested*: run by us against PostgreSQL 16.
+*Tested*: run by us against PostgreSQL 16, or against a fake database server for the limits.
 
 ## 1. Answer in short
 
@@ -88,6 +89,7 @@ that clause. Our no-copy rule stands until someone reviews this properly.
 | Column rules | Untagged text columns cannot be read; no tag is guessed | A review step in the form. Without it, most text questions fail |
 | Table names | Only plain lower-case names; others are skipped | A real limit: tables such as `"OrderItems"` cannot be used. Tell the user, and decide later |
 | Capacity | 8 connections per source, one process, 16 calls at once | A cap across all sources, closing idle ones; a fair share per workspace |
+| Limits | Time and size limits are enforced by the database. A server that never replied held the call past its limit, and one sending endless data took 1.5 GB in about a second (*Tested*) | Limits the database cannot influence, in a separate process |
 | Verdict cache | Keyed on person, source, role and terms, but not on the table list (`ask.py`) | Add the source's version, or an edited source can give an old refusal for five minutes |
 | Audit | `gateway_audit.calls` has no workspace column and allows only five tool names | Add both |
 | Web app | The company page has People, Invitations, Usage and Settings tabs | Add a "Data" tab, and the same screen for a personal workspace |
@@ -134,33 +136,13 @@ Browser ──> Neuron API ──────────────> Data Gate
 | One gateway per company | Strongest isolation and still right for a strict customer, but heavy for one tenant per personal user |
 | Let the web form write the JSON file | No safe concurrent edits, no encryption, needs a restart |
 
-### Proposed stories (epic DG-E05, not yet in the backlog)
-
-| # | Story | Size | After |
-| --- | --- | --- | --- |
-| 1 | ADR 0016 and 0023 amendments and a threat model | M | Decisions |
-| 2 | "Same data for everyone" access mode; every other check kept | S | 1 |
-| 3 | Safe address: bare host, public only, pinned; TLS with public or pasted CA | M | 1 |
-| 4 | Encrypted source store with its own login and key rotation | M | 1 |
-| 5 | Signed workspace in the identity assertion; workspace in the audit | M | 1 |
-| 6 | Live registry: load, change, stop; connection limits; cache keyed on version | L | 2, 4, 5 |
-| 7 | Gateway operations: test, list tables, save, turn off, delete | M | 3, 6 |
-| 8 | Neuron API routes and permission; cross-workspace attack cases | M | 7 |
-| 9 | Data tools inside a company, with membership re-checked | S | 8 |
-| 10 | Web app: company "Data" tab and set-up steps | L | 8 |
-| 11 | Personal data source | S | 9, 10 |
-| 12 | Company deletion, personal erase, export without passwords | S | 8 |
-| 13 | End-to-end check on a real outside database, security review, guide | M | all |
-
-A company cannot use its source before story 9, and story 9 cannot merge before the attack cases in story 8 pass.
-
 ## 6. Decisions for the owner
 
-| # | Question | Recommendation |
+| # | Question | Recommendation (approved 2026-12-29) |
 | --- | --- | --- |
 | Q1 | Does everyone in a workspace see the same data? | **Yes** for the first version. It relaxes ADR 0016 decision 5 for these sources only |
 | Q2 | Who manages a company's source? | **Owners and admins** |
-| Q3 | Companies first, or personal at the same time? | **Companies first**; personal reuses the same parts (story 11) |
+| Q3 | Companies first, or personal at the same time? | **Companies first**; personal reuses the same parts (DG-05.13) |
 | Q4 | Allow databases on private networks? | **Not yet.** Public address and TLS only |
 | Q5 | Table and column names, and the question, go to the AI provider. Is that acceptable for customers' databases? | **Yes, if the form says so** and rows are not sent to the model that writes the SQL. The chat model does see the result rows, as today |
 
@@ -168,7 +150,7 @@ A company cannot use its source before story 9, and story 9 cannot merge before 
 planned. This work can be built and tested locally, but offering it to customers needs that decision reopened.
 
 **Still unknown:** how accurate answers are on a customer's database with no business definitions. Such answers would be
-labelled `exploratory`. Story 13 measures this before any claim is made.
+labelled `exploratory`. DG-05.14 measures this before any claim is made.
 
 ## 7. Sources
 
