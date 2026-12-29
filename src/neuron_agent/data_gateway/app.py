@@ -743,7 +743,12 @@ def create_app(
         record.status, record.reason_code = envelope.status, envelope.reason_code
         return envelope
 
-    def manages(tool: str, asked: type[Any], operation: Callable[..., Any]) -> None:
+    def manages(
+        tool: str,
+        asked: type[Any],
+        operation: Callable[..., Any],
+        owns: Callable[[Workspace, str], None],
+    ) -> None:
         """A route that manages the caller's own source: for an owner or admin of a company, or a
         person in their own workspace, whose token allows it."""
 
@@ -754,9 +759,17 @@ def create_app(
             if place.company_id is not None and place.role not in {"owner", "admin"}:
                 raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
             person = (who.identity_provider, who.subject)
-            reply = await managed(who, record, lambda: operation(place, person, request))
-            # It is the workspace's own, or there would be no reply.
-            record.source_id = getattr(request, "source_id", None) or reply.source_id
+            if isinstance(request, SwitchSourceRequest):
+                record.tool = "turn_on_source" if request.on else "turn_off_source"
+
+            def work() -> Any:
+                if source_id := getattr(request, "source_id", None):
+                    owns(place, source_id)
+                    record.source_id = source_id  # the workspace's own, even if the rest fails
+                return operation(place, person, request)
+
+            reply = await managed(who, record, work)
+            record.source_id = record.source_id or reply.source_id
             return reply
 
         handle.__annotations__["request"] = asked
@@ -781,12 +794,12 @@ def create_app(
         return reply
 
     if manager is not None:
-        manages("connect_source", ConnectSourceRequest, manager.connect)
-        manages("edit_source", EditSourceRequest, manager.edit)
-        manages("list_source_tables", SourceRequest, manager.tables)
-        manages("save_source_tables", SaveTablesRequest, manager.save_tables)
-        manages("switch_source", SwitchSourceRequest, manager.switch)
-        manages("delete_source", SourceRequest, manager.delete)
+        manages("connect_source", ConnectSourceRequest, manager.connect, manager.owns)
+        manages("edit_source", EditSourceRequest, manager.edit, manager.owns)
+        manages("list_source_tables", SourceRequest, manager.tables, manager.owns)
+        manages("save_source_tables", SaveTablesRequest, manager.save_tables, manager.owns)
+        manages("switch_source", SwitchSourceRequest, manager.switch, manager.owns)
+        manages("delete_source", SourceRequest, manager.delete, manager.owns)
 
         @app.post("/v1/list_managed_sources")
         async def list_managed(_: ListManagedRequest, who: Who, record: Audit) -> ManagedSources:

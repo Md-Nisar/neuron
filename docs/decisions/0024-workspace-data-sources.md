@@ -65,6 +65,7 @@ secret files: one writes, older ones only read until a command has re-encrypted 
 **Each password is bound to its source, its owner and its destination** (host, port, database, user and certificate). The gateway
 rebuilds that binding from the caller's *signed* workspace, not from the stored row. A row copied to another
 company, or pointed at another server, cannot be decrypted. Changing the destination therefore always needs the password again.
+Another host, port or database name also starts with no tables chosen.
 
 ### 3. The signed assertion names the workspace
 

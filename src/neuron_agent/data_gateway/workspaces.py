@@ -10,6 +10,7 @@ columns' types) belongs to exactly the row it was made from.
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -25,9 +26,9 @@ from neuron_agent.data_gateway.auth import Workspace
 from neuron_agent.data_gateway.contained import ContainedExecutor
 from neuron_agent.data_gateway.destination import Destination, Network
 from neuron_agent.data_gateway.executor import MAX_BYTES, ExecutionFailed, Rows, Runs
-from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, SourceConfig
+from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, ColumnConfig, SourceConfig
 from neuron_agent.data_gateway.store import SourceStore, StoredSource, owner_of
-from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql
+from neuron_agent.data_gateway.validator import Column, PiiPolicy, ValidatedSql, readable
 from neuron_agent.data_gateway.vault import Binding
 
 log = structlog.get_logger(__name__)
@@ -228,10 +229,28 @@ class WorkspaceSources:
             kept.executor.close()
 
 
+# `format_type`'s names for PostgreSQL's own types, beside those `readable` knows.
+_BUILT_IN = frozenset(
+    {
+        *("text", "character varying", "character", "json", "jsonb", "uuid", "bytea", "interval"),
+        *("time without time zone", "time with time zone", "inet", "cidr", "money"),
+    }
+)
+_LENGTH = re.compile(r"\([\d,]+\)")
+
+
+def _named(column: ColumnConfig) -> ColumnConfig:
+    """The column as the SQL model sees it. A type someone made can be named like an instruction."""
+    kind = _LENGTH.sub("", column.type).removesuffix("[]")
+    if kind in _BUILT_IN or readable(Column(kind)):
+        return column
+    return column.model_copy(update={"type": "other"})
+
+
 def _shown(source: SourceConfig, live: dict[str, dict[str, str]]) -> SourceConfig:
     """The source without each column that is gone, unreadable, or not of the reviewed type."""
     tables = {
-        table: {n: c for n, c in columns.items() if live.get(table, {}).get(n) == c.type}
+        table: {n: _named(c) for n, c in columns.items() if live.get(table, {}).get(n) == c.type}
         for table, columns in source.tables.items()
     }
     hidden = sum(map(len, source.tables.values())) - sum(map(len, tables.values()))

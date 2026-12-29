@@ -231,11 +231,12 @@ def probe(
         with _as_role(source, role, login, password, open_connection) as conn:
             return "login_can_write" if login_not_read_only(conn) else "ok"
     except (psycopg.Error, UnicodeError) as exc:
-        # The server's words choose only between fixed codes.
+        # The server's words choose only between fixed codes. Anything else that answered, such as a
+        # web server, is `unreachable` too: a test must not tell which ports are open.
         text = str(exc)
         if any(said in text for said in ("authentication failed", "does not exist", "pg_hba")):
             return "wrong_login"
-        if any(said in text for said in ("certificate", "SSL")):
+        if any(said in text for said in ("certificate verify failed", "does not match host name")):
             return "certificate_not_trusted"
         return "unreachable"
 

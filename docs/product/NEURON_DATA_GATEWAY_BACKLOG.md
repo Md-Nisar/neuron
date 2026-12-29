@@ -2135,17 +2135,17 @@ DG-05.07 does.
 
 **Story.** As an admin, I want to test, set up, change and remove my source, and be told plainly what is wrong.
 
-- [ ] Operations: connect (test, then save a draft), list tables, save tables and columns, turn on, turn off, edit, delete, list.
-- [ ] A failed test saves nothing. Its reason is one of: wrong login, cannot be reached, certificate not trusted, login can write.
+- [x] Operations: connect (test, then save a draft), list tables, save tables and columns, turn on, turn off, edit, delete, list.
+- [x] A failed test saves nothing. Its reason is one of: wrong login, cannot be reached, certificate not trusted, login can write.
       A refused address says "cannot be reached". No database message is returned.
-- [ ] Listing tables reads the catalog only, never a row, and names the tables that cannot be used and why.
-- [ ] Column names from the customer's database are untrusted text: limited in length, and refused when they hold control characters.
-- [ ] Turning on needs at least one table; text columns not reviewed stay hidden from the SQL model and from answers.
-- [ ] Changing the destination without the password is refused. Changing only the title or tables keeps it.
-- [ ] An edit based on an old version is refused, telling the caller to reload.
-- [ ] Every operation needs the owner or admin role and `data:connect`; every new destination counts towards a limit per person and
+- [x] Listing tables reads the catalog only, never a row, and names the tables that cannot be used and why.
+- [x] Column names from the customer's database are untrusted text: limited in length, and refused when they hold control characters.
+- [x] Turning on needs at least one table; text columns not reviewed stay hidden from the SQL model and from answers.
+- [x] Changing the destination without the password is refused. Another database starts with no tables chosen. Changing only the title or tables keeps it.
+- [x] An edit based on an old version is refused, telling the caller to reload.
+- [x] Every operation needs the owner or admin role and `data:connect`; every new destination counts towards a limit per person and
       one overall, and every operation, failed tests included, leaves an audit record.
-- [ ] Unfinished drafts are gone after 24 hours.
+- [x] Unfinished drafts are gone after 24 hours.
 
 **Reuse.** `check` and `draft_tables` in `data_gateway/onboard.py`.
 

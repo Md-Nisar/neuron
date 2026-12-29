@@ -110,14 +110,22 @@ class SourceStore:
         username: str,
         ca_pem: str | None,
         password: SecretStr,
-    ) -> str:
-        """Store a source and give its new ID. Raises `NotStored`; the caller checks every length
+        most: int,
+    ) -> str | None:
+        """Store a source and give its new ID, or None when the owner already has `most`. Raises
+        `NotStored`; the caller checks every length
         first, so that a refused row does not reach the database's own log."""
         source_id = PREFIX + secrets.token_hex(16)
         binding = Binding(source_id, owner_of(workspace), host, port, dbname, username, ca_pem)
         key_id, sealed = self._vault.seal(password, binding)
         try:
             with self._pool.connection() as conn:
+                # One at a time for each owner, or two at once would both be the last one allowed.
+                conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [binding.owner]
+                )
+                if len(self._owned(conn, binding.owner)) >= most:
+                    return None
                 conn.execute("INSERT INTO gateway_sources.ids VALUES (%s)", (source_id,))
                 conn.execute(
                     "INSERT INTO gateway_sources.sources (source_id, owner, title, host, port,"
@@ -204,14 +212,16 @@ class SourceStore:
             ).fetchone()
 
     def owned(self, workspace: Workspace) -> list[StoredSource]:
-        with (
-            self._pool.connection() as conn,
-            conn.cursor(row_factory=class_row(StoredSource)) as cursor,
-        ):
+        with self._pool.connection() as conn:
+            return self._owned(conn, owner_of(workspace))
+
+    @staticmethod
+    def _owned(conn: psycopg.Connection[Any], owner: str) -> list[StoredSource]:
+        with conn.cursor(row_factory=class_row(StoredSource)) as cursor:
             return cursor.execute(
                 f"SELECT {_COLUMNS} FROM gateway_sources.sources"  # noqa: S608 # nosec B608
                 f" WHERE owner = %s AND {_NOT_GONE} ORDER BY title, source_id",
-                (owner_of(workspace),),
+                (owner,),
             ).fetchall()
 
     def password(self, workspace: Workspace, source: StoredSource) -> SecretStr:

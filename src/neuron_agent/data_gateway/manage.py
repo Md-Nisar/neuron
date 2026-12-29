@@ -42,9 +42,11 @@ from neuron_agent.data_gateway.vault import Binding
 from neuron_agent.data_gateway.workspaces import WorkspaceSources
 
 MAX_SOURCES = 10  # per workspace
-# Tests of a login, each a connection to a server of the asker's choice (T39), in one hour.
-TESTS_PER_PERSON = 10
-TESTS_OVERALL = 100
+# In one hour, and in each gateway process. A test connects to a server of the asker's choice, and
+# so does a list of tables once its name leads elsewhere (T39). "Overall" is counted for companies
+# and for personal workspaces apart, so many personal accounts cannot stop a company's tests.
+TESTS_PER_PERSON, TESTS_OVERALL = 10, 100
+LISTS_PER_PERSON, LISTS_OVERALL = 30, 300
 _HOUR = 3600.0
 _UNSAVED = PREFIX + "0" * 32
 
@@ -57,26 +59,26 @@ class NoSuchSource(Exception):
     """None, or another workspace's: the same to the caller."""
 
 
-class _Tests:
+class _Limit:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._all: deque[float] = deque()
         self._by_person: OrderedDict[Hashable, deque[float]] = OrderedDict()
 
-    def allow(self, person: Hashable) -> bool:
-        """Count one more test, unless a limit is reached."""
+    def allow(self, person: Hashable, each: int, overall: int) -> bool:
+        """Count one more, unless a limit is reached."""
         now = time.monotonic()
         with self._lock:
             while self._all and now - self._all[0] > _HOUR:
                 self._all.popleft()
-            # At most `TESTS_OVERALL` people have a test in the last hour.
+            # At most `overall` people have one in the last hour.
             for who, times in list(self._by_person.items()):
                 while times and now - times[0] > _HOUR:
                     times.popleft()
                 if not times:
                     del self._by_person[who]
             mine = self._by_person.setdefault(person, deque())
-            if len(mine) >= TESTS_PER_PERSON or len(self._all) >= TESTS_OVERALL:
+            if len(mine) >= each or len(self._all) >= overall:
                 return False
             mine.append(now)
             self._all.append(now)
@@ -86,7 +88,8 @@ class _Tests:
 class Manager:
     def __init__(self, workspaces: WorkspaceSources) -> None:
         self._store, self._workspaces = workspaces.store, workspaces
-        self._tests = _Tests()
+        self._tests = {True: _Limit(), False: _Limit()}  # by whether a company asks
+        self._lists = {True: _Limit(), False: _Limit()}
 
     def list_managed(self, workspace: Workspace, *, details: bool) -> ManagedSources:
         """Title and state for a member, everything but the password for who manages it."""
@@ -109,7 +112,7 @@ class Manager:
         if len(self._store.owned(workspace)) >= MAX_SOURCES:
             return _refused(Problem.TOO_MANY_SOURCES)
         binding = _binding(_UNSAVED, workspace, request.place)
-        problem = self._test(person, binding, request.password)
+        problem = self._test(workspace, person, binding, request.password)
         if problem is not None:
             return _refused(problem)
         source_id = self._store.add(
@@ -121,7 +124,10 @@ class Manager:
             username=binding.username,
             ca_pem=binding.ca_pem,
             password=request.password,
+            most=MAX_SOURCES,
         )
+        if source_id is None:
+            return _refused(Problem.TOO_MANY_SOURCES)
         return ManageReply(status=Status.OK, source_id=source_id, version=1)
 
     def edit(
@@ -133,12 +139,16 @@ class Manager:
         binding = stored.binding
         if request.place is not None:
             binding = _binding(stored.source_id, workspace, request.place)
-        moved = binding != stored.binding
+        elsewhere = (binding.host, binding.port, binding.dbname) != (
+            stored.host,
+            stored.port,
+            stored.dbname,
+        )
         if request.password is None:
-            if moved:
+            if binding != stored.binding:
                 return _refused(Problem.PASSWORD_NEEDED)
         else:
-            problem = self._test(person, binding, request.password)
+            problem = self._test(workspace, person, binding, request.password)
             if problem is not None:
                 return _refused(problem)
         return self._save(
@@ -152,8 +162,9 @@ class Manager:
                 dbname=binding.dbname,
                 username=binding.username,
                 ca_pem=binding.ca_pem,
-                # The columns were chosen for the other database: someone looks at them first.
-                state="off" if moved and stored.on else stored.state,
+                # The columns were chosen for the other database: someone chooses again.
+                state="off" if elsewhere and stored.on else stored.state,
+                tables={} if elsewhere else stored.tables,
             ),
             request.password,
         )
@@ -162,6 +173,9 @@ class Manager:
         self, workspace: Workspace, person: Hashable, request: SourceRequest
     ) -> SourceTables:
         stored = self._found(workspace, request.source_id)
+        lists = self._lists[workspace.company_id is not None]
+        if not lists.allow(person, LISTS_PER_PERSON, LISTS_OVERALL):
+            return SourceTables(status=Status.ERROR, problem=Problem.TOO_MANY_TESTS)
         executor = self._workspaces.executor(
             stored.binding, self._store.password(workspace, stored)
         )
@@ -224,8 +238,15 @@ class Manager:
             return _refused(Problem.CHANGED)
         return ManageReply(status=Status.OK, source_id=old.source_id, version=old.version + 1)
 
-    def _test(self, person: Hashable, binding: Binding, password: SecretStr) -> Problem | None:
-        if not self._tests.allow(person):
+    def owns(self, workspace: Workspace, source_id: str) -> None:
+        """Raises `NoSuchSource`."""
+        self._found(workspace, source_id)
+
+    def _test(
+        self, workspace: Workspace, person: Hashable, binding: Binding, password: SecretStr
+    ) -> Problem | None:
+        tests = self._tests[workspace.company_id is not None]
+        if not tests.allow(person, TESTS_PER_PERSON, TESTS_OVERALL):
             return Problem.TOO_MANY_TESTS
         if binding.ca_pem is not None and not _is_certificate(binding.ca_pem):
             return Problem.CERTIFICATE

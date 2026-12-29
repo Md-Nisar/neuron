@@ -42,7 +42,9 @@ TOOLS = frozenset(
         "edit_source",
         "list_source_tables",
         "save_source_tables",
-        "switch_source",
+        "switch_source",  # refused before it was clear which way
+        "turn_on_source",
+        "turn_off_source",
         "delete_source",
     }
 )

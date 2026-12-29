@@ -191,6 +191,7 @@ def gateway(
         username=plain.login,
         ca_pem=ca,
         password=SecretStr(_PASSWORD),
+        most=10,
     )
     made.change("state = 'on', tables = %s::jsonb", json.dumps(TABLES))
     yield made
@@ -348,6 +349,7 @@ def test_a_login_with_a_dot_and_a_database_with_capitals_work(
                 username=login,
                 ca_pem=stored.ca_pem,
                 password=SecretStr(_PASSWORD),
+                most=10,
             )
             gateway.change("state = 'on', tables = %s::jsonb", json.dumps(TABLES))
             assert gateway.ask()["status"] == "ok"
