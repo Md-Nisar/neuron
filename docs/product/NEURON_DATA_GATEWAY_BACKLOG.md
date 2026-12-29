@@ -2194,13 +2194,13 @@ DG-05.07 does.
 
 **Story.** As an owner, I want our database password gone when we leave.
 
-- [ ] Finishing a company's deletion removes its sources from the gateway first. If the gateway is unreachable or not configured, the
+- [x] Finishing a company's deletion removes its sources from the gateway first. If the gateway is unreachable or not configured, the
       deletion does not finish and is tried again.
-- [ ] A deletion undone within 30 days leaves the source working.
-- [ ] After deletion, no row in the gateway's store names the company. The audit log is kept.
-- [ ] The company export lists sources with their settings, without the password.
-- [ ] When an owner or admin who managed a source leaves, loses the role or is removed, the Data tab shows a reminder to change the password.
-- [ ] The deletion job runs without a user, so it has its own signing key. The gateway accepts that key for deleting sources and nothing else.
+- [x] A deletion undone within 30 days leaves the source working.
+- [x] After deletion, no row in the gateway's store names the company. The audit log is kept.
+- [x] The company export lists sources with their settings, without the password.
+- [x] When an owner or admin who managed a source leaves, loses the role or is removed, the Data tab shows a reminder to change the password.
+- [x] The deletion job runs without a user, so it has its own signing key. The gateway accepts that key for deleting sources and nothing else.
 
 ### DG-05.13 Personal data source (#1039)
 

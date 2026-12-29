@@ -237,6 +237,15 @@ class SourceStore:
             )
         return done.rowcount == 1
 
+    def delete_all(self, workspace: Workspace) -> list[str]:
+        """Every source of that owner, unfinished drafts included; their IDs."""
+        with self._pool.connection() as conn:
+            gone = conn.execute(
+                "DELETE FROM gateway_sources.sources WHERE owner = %s RETURNING source_id",
+                (owner_of(workspace),),
+            )
+            return [row[0] for row in gone]
+
     def rekey(self) -> tuple[int, list[str]]:
         """Encrypt every password again that another key encrypted: how many, and the sources whose
         password does not open. Each is its own transaction, so it can be stopped and run again."""

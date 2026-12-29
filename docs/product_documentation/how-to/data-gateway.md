@@ -97,6 +97,7 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_MAX_CONCURRENT_CALLS`, `_MAX_CONCURRENT_CALLS_PER_USER` | `ask` and `query_metric` calls running at once, in all (default 16) and per user (default 4). A call past either is refused at once with `error` / `timeout` (HTTP 503), and health and the other calls keep their threads |
 | `APP_DATA_GATEWAY_SERVICE_TOKEN` | The same token as the API's |
 | `APP_DATA_GATEWAY_ASSERTION_ISSUER`, `_ASSERTION_JWKS_URL` | Neuron's issuer and `/.well-known/jwks.json` (https in staging and production) |
+| `APP_DATA_GATEWAY_DELETION_PUBLIC_KEY` | Public key (EC P-256, PEM) of the job that deletes a closed company's own sources. Its private half is `APP_DATA_GATEWAY_DELETION_KEY`, set only for Neuron's `prune` job. Unset: that job is refused, and such a company's deletion does not finish |
 | `APP_DATA_GATEWAY_SOURCES_FILE` | The sources file: databases, roles, logins, tables with tags, policies. Acme's is `deploy/acme/sources.json` |
 | `APP_DATA_GATEWAY_SECRETS_DIR` | A mounted secrets directory, described below |
 | `APP_DATA_GATEWAY_AUDIT_DSN` | The audit database, with no password in it (`deploy/data_gateway/audit.sql`) |
@@ -279,6 +280,8 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
 4. Only then remove the old file and restart the gateway.
 
 Keep a copy of the keys outside the database's backups. Without its key, a stored password is lost. If a key leaks, a new one does not protect copies already taken: the workspaces must change their database passwords.
+
+After restoring the sources database from a backup, delete again the sources of companies deleted since. List those companies in Neuron's database with `SELECT workspace_id FROM neuron_workspaces WHERE deleted_at IS NOT NULL;`, then run `DELETE FROM gateway_sources.sources WHERE owner = 'company:<ID>';` for each in the restored one.
 
 ### Audit
 

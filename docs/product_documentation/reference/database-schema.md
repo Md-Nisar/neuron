@@ -36,7 +36,7 @@ Maintains the forward-only migration log applied by `persistence.cli setup`.
 
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
-| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–51). |
+| `version` | `integer` | PRIMARY KEY | Sequential migration number (1–52). |
 | `name` | `text` | NOT NULL | Human-readable migration identifier. |
 | `applied_at` | `timestamptz` | NOT NULL DEFAULT `now()` | Timestamp when migration was executed. |
 
@@ -170,6 +170,17 @@ Someone's personal workspace has no row. The app role can read all three tables;
 | `sent_by` | `text` | REFERENCES `neuron_workspace_members (member_key)` | |
 | `created_at`, `expires_at` | `timestamptz` | NOT NULL | 24 hours apart. |
 | `used_at`, `revoked_at` | `timestamptz` | NULL | |
+
+**`neuron_workspace_source_passwords`** (migration 52, ADR 0024), one row each time a password for a company's own data
+source is sent to the Data Gateway. The password is never stored here. Any row makes the company's deletion wait for the gateway:
+
+| Column | Type | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `entry_id` | `uuid` | PRIMARY KEY | |
+| `workspace_id` | `uuid` | NOT NULL REFERENCES `neuron_workspaces` | |
+| `member_key` | `text` | NOT NULL REFERENCES `neuron_workspace_members (member_key)` | Who typed it. |
+| `source_id` | `text` | NULL | Set once the gateway accepted it. |
+| `typed_at` | `timestamptz` | NOT NULL DEFAULT `clock_timestamp()` | |
 
 ---
 

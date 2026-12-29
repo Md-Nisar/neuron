@@ -27,7 +27,7 @@ Plan names (`starter`, `basic-256mb`, `basic-1gb`) are placeholders for the owne
 3. **Create the database roles**, once per environment, with the owner connection string from the Render Dashboard (`psql` from a shell inside Render, since `ipAllowList` is empty): run the `roles.sql` in "Database roles" (`neuron_migrator`, `neuron_app`; choose both passwords yourself).
 4. Set the secrets in the Dashboard. Each DSN is the **role's**, not the owner's, with `sslmode` in the string (`verify-full` in production; staging also accepts `require`; the Render internal connection string supports `require` only, so staging only until verified TLS is proven):
    - web: `APP_POSTGRES_DSN` (`neuron_app`), `APP_POSTGRES_MIGRATION_DSN` (`neuron_migrator`), `APP_IDENTITY_HASH_KEY` (32+ characters, different per environment, identical on every instance), `OPENAI_API_KEY`, `APP_AUTH_ISSUER`, `APP_AUTH_JWKS_URL`.
-   - cron: the same except the migration DSN. `prune` loads the whole settings, so it needs the identity key, the issuer, the JWKS URL and the provider key too.
+   - cron: the same except the migration DSN. `prune` loads the whole settings, so it needs the identity key, the issuer, the JWKS URL and the provider key too. Where companies may connect their own database, it alone also gets `APP_DATA_GATEWAY_DELETION_KEY` ([company workspaces](docs/product_documentation/how-to/company-workspaces.md), section 7).
    - Collector: `OTEL_BACKEND_ENDPOINT` and optionally `OTEL_BACKEND_AUTH_HEADER`, plus a secret file named `otel-collector.yaml` holding `deploy/observability/otel-collector.yaml`.
 5. Deploy. The pre-deploy `setup` runs as the migrator and grants the app role; a failure cancels the deploy and the previous release keeps serving. Run the smoke test (below).
 
@@ -1306,7 +1306,8 @@ WHERE relname IN ('checkpoints', 'checkpoint_blobs', 'checkpoint_writes',
                   'neuron_token_settlements', 'neuron_rate_buckets',
                   'neuron_thread_meta', 'neuron_feedback',
                   'neuron_workspaces', 'neuron_workspace_members',
-                  'neuron_workspace_invitations')
+                  'neuron_workspace_invitations',
+                  'neuron_workspace_source_passwords')
 ORDER BY pg_total_relation_size(oid) DESC;
 SELECT pg_size_pretty(pg_database_size(current_database()));
 ```

@@ -69,6 +69,7 @@ from neuron_agent.data_gateway.source_contract import (
     EditSourceRequest,
     ListManagedRequest,
     ManagedSources,
+    ManageReply,
     SaveTablesRequest,
     SourceRequest,
     SwitchSourceRequest,
@@ -100,6 +101,8 @@ _UNAUTHENTICATED = ErrorResponse(status=Status.DENIED, reason_code=ReasonCode.UN
 # The only paths served without Neuron's credentials: every other path, a route added later
 # included, needs them.
 PUBLIC_PATHS = frozenset({"/health/live", "/health/ready"})
+# Served to the deletion job's own key, and that key opens nothing else (ADR 0024 decision 11).
+_DELETION_PATH = "/v1/delete_workspace_sources"
 
 
 async def _authenticate(request: Request, call_next: Any) -> Response:
@@ -112,7 +115,7 @@ async def _authenticate(request: Request, call_next: Any) -> Response:
             raise Unauthenticated
         # In the thread pool: a JWKS fetch must not block the event loop.
         caller = await run_in_threadpool(
-            verifier.verify,
+            verifier.verify_deletion if request.url.path == _DELETION_PATH else verifier.verify,
             request.headers.get("authorization"),
             request.headers.get("neuron-identity"),
         )
@@ -289,6 +292,7 @@ def _verifier(settings: DataGatewaySettings) -> Verifier | None:
         service_token=token.get_secret_value(),
         issuer=issuer,
         keys=JwksKeys(url, settings.jwks_cache_seconds),
+        deletion_key=settings.deletion_public_key,
     )
 
 
@@ -800,6 +804,14 @@ def create_app(
         manages("save_source_tables", SaveTablesRequest, manager.save_tables, manager.owns)
         manages("switch_source", SwitchSourceRequest, manager.switch, manager.owns)
         manages("delete_source", SourceRequest, manager.delete, manager.owns)
+
+        @app.post(_DELETION_PATH)
+        async def delete_workspace_sources(who: Who, record: Audit) -> ManageReply:
+            place = who.workspace
+            if not who.deletion_job or place is None:
+                raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
+            reply: ManageReply = await managed(who, record, lambda: manager.delete_all(place))
+            return reply
 
         @app.post("/v1/list_managed_sources")
         async def list_managed(_: ListManagedRequest, who: Who, record: Audit) -> ManagedSources:

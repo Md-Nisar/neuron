@@ -281,7 +281,9 @@ async def _prune(older_than_days: int) -> None:
             await delete_removed_members_data(persistence)
         finally:
             try:
-                await delete_due_workspaces(persistence)
+                from neuron_agent.services.data_sources import company_deleter
+
+                await delete_due_workspaces(persistence, company_deleter(settings))
             finally:
                 await persistence.close()
 

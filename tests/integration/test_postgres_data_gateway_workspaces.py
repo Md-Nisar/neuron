@@ -25,9 +25,11 @@ from pydantic import SecretStr
 from tests.data_gateway_support import (
     ACME,
     ALL_TOOLS,
+    DELETION_PUBLIC_PEM,
     ISSUER,
     SERVICE_TOKEN,
     StaticKeys,
+    deletion,
     headers,
     user,
 )
@@ -126,7 +128,12 @@ class Gateway:
         self.client = TestClient(
             create_app(
                 DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
-                verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+                verifier=Verifier(
+                    service_token=SERVICE_TOKEN,
+                    issuer=ISSUER,
+                    keys=StaticKeys(),
+                    deletion_key=DELETION_PUBLIC_PEM,
+                ),
                 sources={"acme": ACME},
                 audit_sink=self.audit,
                 engine=Baseline(self._complete),
@@ -162,6 +169,15 @@ class Gateway:
     def ask(self, company: WorkspaceMembership = OURS, **more: object) -> dict[str, Any]:
         body = {"source_id": self.source_id, "question": "Which orders are there?", **more}
         return self.post("ask", body, company)
+
+    def delete_all(self, company: uuid.UUID) -> dict[str, Any]:
+        path, sent = "/v1/delete_workspace_sources", deletion(company)
+        found: dict[str, Any] = self.client.post(path, json={}, headers=sent).json()
+        return {k: v for k, v in found.items() if v is not None and k != "contract_version"}
+
+    def rows(self) -> str:
+        with psycopg.connect(self.database.admin_dsn) as conn:
+            return str(conn.execute("SELECT s::text FROM gateway_sources.sources s").fetchall())
 
     def listed(self, company: WorkspaceMembership = OURS) -> list[str]:
         found = self.post("list_sources", {}, company, {*user("acme_mortgage_lead")})

@@ -162,6 +162,19 @@ _DELETE = (
     " updated_at = now() WHERE workspace_id = %s"
     " RETURNING deletion_requested_at + make_interval(days => %s) AS deletes_after"
 )
+_TYPING = (
+    "INSERT INTO neuron_workspace_source_passwords (entry_id, workspace_id, member_key)"
+    " VALUES (%s, %s, %s)"
+)
+_TYPED = "UPDATE neuron_workspace_source_passwords SET source_id = %s WHERE entry_id = %s"
+# Someone who typed it stopped managing sources after it was last typed.
+_TO_CHANGE = (
+    "SELECT p.source_id FROM neuron_workspace_source_passwords p"
+    " JOIN neuron_workspace_members m USING (member_key)"
+    " WHERE p.workspace_id = %s AND p.source_id IS NOT NULL GROUP BY p.source_id"
+    " HAVING max(coalesce(m.removed_at, m.updated_at))"
+    " FILTER (WHERE m.removed_at IS NOT NULL OR m.role = 'member') > max(p.typed_at)"
+)
 # Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
 HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
 _RANK: dict[WorkspaceRole, int] = {"member": 0, "admin": 1, "owner": 2}
@@ -318,6 +331,25 @@ class PostgresWorkspaces:
         )
         deletes_after: datetime = row["deletes_after"]
         return deletes_after
+
+    async def typing_password(self, place: WorkspaceMembership) -> uuid.UUID:
+        """Before a password for the company's data source is sent on: from now on the company's
+        deletion waits for the Data Gateway (ADR 0024 decision 11)."""
+        entry = uuid.uuid4()
+        async with self._connection() as conn:
+            await conn.execute(_TYPING, (entry, place.workspace_id, place.member_key))
+        return entry
+
+    async def typed_password(self, entry: uuid.UUID, source_id: str) -> None:
+        """The source that password is for, once it was accepted."""
+        async with self._connection() as conn:
+            await conn.execute(_TYPED, (source_id, entry))
+
+    async def passwords_to_change(self, place: WorkspaceMembership) -> frozenset[str]:
+        """The company's sources whose password someone knows who no longer manages them."""
+        async with self._connection() as conn:
+            rows = await (await conn.execute(_TO_CHANGE, (place.workspace_id,))).fetchall()
+        return frozenset(row["source_id"] for row in rows)
 
     async def invite(
         self, place: WorkspaceMembership, role: InvitedRole

@@ -216,6 +216,12 @@ class Manager:
         self._workspaces.find(workspace, request.source_id)  # forgets the password kept for it
         return ManageReply(status=Status.OK, source_id=request.source_id)
 
+    def delete_all(self, workspace: Workspace) -> ManageReply:
+        """For a company whose deletion is being finished. Done again, it finds nothing."""
+        for source_id in self._store.delete_all(workspace):
+            self._workspaces.find(workspace, source_id)  # as above
+        return ManageReply(status=Status.OK)
+
     def _found(self, workspace: Workspace, source_id: str) -> StoredSource:
         stored = self._store.get(workspace, source_id)
         if stored is None:

@@ -157,9 +157,9 @@ from neuron_agent.services.data_sources import (
     DataSources,
     DataSourceState,
     DataSourceTables,
-    ManagedSources,
     ManageReply,
     SourceTables,
+    WorkspaceDataSources,
 )
 
 settings = get_settings()
@@ -191,7 +191,7 @@ _built_retriever = retriever  # what the lifespan closes, even where a test swap
 knowledge = KnowledgeBases(
     settings, lambda: persistence.pool, functools.cache(lambda: build_blob_store(settings))
 )
-data_sources = DataSources(settings)
+data_sources = DataSources(settings, lambda: workspaces)
 auth_verifier = get_shared_token_verifier(settings)
 
 
@@ -1470,10 +1470,10 @@ async def _remove_member(principal: Principal | None, member_id: uuid.UUID | Non
     return Response(status_code=204)
 
 
-@app.get("/v1/workspace/data-sources", response_model=ManagedSources)
+@app.get("/v1/workspace/data-sources", response_model=WorkspaceDataSources)
 async def list_data_sources(
     principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
-) -> ManagedSources:
+) -> WorkspaceDataSources:
     """The workspace's own databases (ADR 0024): settings for who manages them, never a password;
     title and state for a member."""
     try:
@@ -1610,6 +1610,9 @@ async def export_workspace(
                 )
                 raise AuthorizationError("the token must allow reading knowledge too")
             bases, left_out = await knowledge.export_company(place.member_key, _roles(principal))
+        databases = None
+        if settings.workspace_data_sources_enabled:
+            databases = await data_sources.export(principal)
         members = await workspaces.members(place)
     except AppError as exc:
         raise _http_error("workspace_export_failed", exc) from exc
@@ -1629,6 +1632,7 @@ async def export_workspace(
         members=members,
         knowledge_bases=bases,
         knowledge_bases_not_included=left_out,
+        data_sources=databases,
     )
 
 

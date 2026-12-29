@@ -5,13 +5,16 @@
 
 Each member's private data goes as a removed member's does, then every knowledge base is marked
 deleted. The worker removes those with their files, so a later run finishes: the invitations, the
-members and the company's name go only when no base is left. The company's row stays, without a
-name: once a company has existed, sharing by role between personal bases must not come back.
+members and the company's name go only when no base is left and, where the company may have had a
+data source, the Data Gateway has deleted its sources (ADR 0024 decision 11). The company's row
+stays, without a name: once a company has existed, sharing by role between personal bases must not
+come back.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import psycopg
@@ -29,6 +32,7 @@ logger = structlog.get_logger(__name__)
 
 _TABLES = (
     "SELECT to_regclass('store') IS NOT NULL AS memories,"
+    " to_regclass('neuron_workspace_source_passwords') IS NOT NULL AS sources,"
     " EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('neuron_workspaces')"
     " AND attname = 'deleted_at' AND NOT attisdropped) AS companies,"
     " EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('knowledge.bases')"
@@ -53,6 +57,8 @@ _DOCUMENTS = (
     " AND d.deleted_at IS NULL"
 )
 _LEFT = "SELECT count(*) AS n FROM knowledge.bases WHERE workspace_id = %s"
+_HAD_SOURCES = "SELECT 1 FROM neuron_workspace_source_passwords WHERE workspace_id = %s LIMIT 1"
+_FORGET_SOURCES = "DELETE FROM neuron_workspace_source_passwords WHERE workspace_id = %s"
 _FINISH = (
     "DELETE FROM neuron_workspace_invitations WHERE workspace_id = %s",
     "DELETE FROM neuron_workspace_members WHERE workspace_id = %s",
@@ -61,8 +67,15 @@ _FINISH = (
 )
 
 
-async def delete_due_workspaces(persistence: Persistence) -> None:
-    """One company's failure does not stop the others; it is raised at the end."""
+# Has the Data Gateway delete a company's data sources; raises unless it says that it did.
+DeleteSources = Callable[[uuid.UUID], Awaitable[None]]
+
+
+async def delete_due_workspaces(
+    persistence: Persistence, delete_sources: DeleteSources | None = None
+) -> None:
+    """One company's failure does not stop the others; it is raised at the end. Without
+    `delete_sources`, a company that may have had a data source is such a failure."""
     pool = persistence.pool
     if pool is None:
         return
@@ -75,7 +88,7 @@ async def delete_due_workspaces(persistence: Persistence) -> None:
     for row in due:
         bind_workspace(row["workspace_id"])
         try:
-            await _delete(persistence, row["workspace_id"], tables)
+            await _delete(persistence, row["workspace_id"], tables, delete_sources)
         except Exception as exc:  # noqa: BLE001 - its text can carry data, so only its type is logged
             logger.warning("workspace_deletion_failed", error_type=type(exc).__name__)
             failed += 1
@@ -85,7 +98,10 @@ async def delete_due_workspaces(persistence: Persistence) -> None:
 
 
 async def _delete(
-    persistence: Persistence, workspace_id: uuid.UUID, tables: dict[str, bool]
+    persistence: Persistence,
+    workspace_id: uuid.UUID,
+    tables: dict[str, bool],
+    delete_sources: DeleteSources | None,
 ) -> None:
     """Nobody has been able to enter for 30 days, so no run is using any of it."""
     pool, company = persistence.pool, (workspace_id,)
@@ -97,6 +113,16 @@ async def _delete(
             if not await _still_due(conn, workspace_id):
                 return
             await delete_private_data(conn, member["member_key"], tables["memories"])
+    if tables["sources"]:
+        async with pool.connection() as conn, conn.transaction():
+            had = await (await conn.execute(_HAD_SOURCES, company)).fetchone() is not None
+            if not await _still_due(conn, workspace_id):
+                return
+        if delete_sources is not None:
+            # Also without a row: a database restored from a backup may have lost it.
+            await delete_sources(workspace_id)
+        elif had:
+            raise PersistenceError("the Data Gateway is not configured for this job")
     async with pool.connection() as conn, conn.transaction():
         if not await _still_due(conn, workspace_id):
             return
@@ -108,6 +134,8 @@ async def _delete(
             if left is None or left["n"]:
                 logger.info("workspace_deletion_waits_for_the_worker", bases=left and left["n"])
                 return
+        if tables["sources"]:
+            await conn.execute(_FORGET_SOURCES, company)  # they point at the members
         for statement in _FINISH:
             await conn.execute(statement, company)
     audit(

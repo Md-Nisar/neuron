@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,16 @@ KEY = ec.generate_private_key(ec.SECP256R1())
 KEY_PEM = KEY.private_bytes(
     serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
 ).decode()
+# The deletion job's own key (DG-05.12).
+DELETION_KEY = ec.generate_private_key(ec.SECP256R1())
+DELETION_PEM = DELETION_KEY.private_bytes(
+    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+).decode()
+DELETION_PUBLIC_PEM = (
+    DELETION_KEY.public_key()
+    .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+    .decode()
+)
 ACME = SourceConfig(
     source_id="acme",
     title="Acme complaints",
@@ -94,6 +105,11 @@ def headers(permissions: set[str], **kwargs: Any) -> dict[str, str]:
         "Authorization": f"Bearer {SERVICE_TOKEN}",
         "Neuron-Identity": assertion(permissions, **kwargs),
     }
+
+
+def deletion(company: uuid.UUID, private_pem: str = DELETION_PEM) -> dict[str, str]:
+    signed = identity_assertion.mint_deletion(company, private_pem=private_pem, issuer=ISSUER)
+    return {"Authorization": f"Bearer {SERVICE_TOKEN}", "Neuron-Identity": signed}
 
 
 def user(role: str | None) -> set[str]:

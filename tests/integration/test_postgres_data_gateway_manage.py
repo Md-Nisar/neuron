@@ -200,6 +200,32 @@ def test_only_a_manager_with_the_permission_manages(company: Company) -> None:
     assert company("list_managed_sources", THEIRS)["sources"] == []
 
 
+def test_a_closed_companys_sources_go_with_their_passwords(company: Company) -> None:
+    kept = company.gateway.source_id
+    assert company.gateway.ask()["status"] == "ok"  # its password is kept open for a while
+    draft = company.connect()["source_id"]
+    theirs = company(
+        "connect_source",
+        WorkspaceMembership(THEIRS.workspace_id, "admin", member_key="e" * 64),
+        title="Theirs",
+        place=company.place,
+        password=_PASSWORD,
+    )["source_id"]
+    for _ in range(2):  # a job that is tried again finds nothing
+        assert company.gateway.delete_all(OURS.workspace_id) == {"status": "ok"}
+    record = company.gateway.audit.records[-1]
+    assert (record.tool, record.workspace_id) == (
+        "delete_workspace_sources",
+        str(OURS.workspace_id),
+    )
+    assert company("list_managed_sources")["sources"] == []
+    assert company.gateway.ask()["reason_code"] == "source_forbidden"
+    rows = company.gateway.rows()
+    assert theirs in rows
+    for forgotten in (kept, draft, str(OURS.workspace_id), OURS.workspace_id.hex):
+        assert forgotten not in rows
+
+
 def test_a_person_manages_their_own(company: Company) -> None:
     sent = headers(MANAGE, for_workspace=True)
     body = {"title": "Mine", "place": company.place, "password": _PASSWORD}

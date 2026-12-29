@@ -22,6 +22,7 @@ const source = (state: string, tables: unknown, version = 3) => ({
   title: "Shop",
   state,
   details: { version, place: PLACE, password_set: true, tables },
+  change_password: false,
 });
 const CHOSEN = {
   "public.orders": {
@@ -77,6 +78,16 @@ async function fillIn(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("connecting a database", () => {
+  it("reminds who manages it to change a password that someone who left knows", async () => {
+    const reminder = /no longer manages it here. Change the password/;
+    const { view } = show([source("on", CHOSEN)]);
+    await screen.findByRole("button", { name: "Connection" });
+    expect(screen.queryByText(reminder)).toBeNull();
+    view.unmount();
+    show([{ ...source("on", CHOSEN), change_password: true }]);
+    expect(await screen.findByText(reminder)).toBeInTheDocument();
+  });
+
   it("goes from the login to the columns to turned on", async () => {
     const { view, sent, user } = show([]);
     await fillIn(user);

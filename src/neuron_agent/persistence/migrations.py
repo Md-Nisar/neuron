@@ -109,6 +109,8 @@ _APP_PRIVILEGES: dict[str, frozenset[str]] = {
     # Invitation links (WS-03.03): made by the app role, which may then only use or revoke them.
     # The retention job deletes both with their company.
     "neuron_workspace_invitations": frozenset({"SELECT", "DELETE"}),
+    # Who typed a password for a company's data source, never the password (ADR 0024).
+    "neuron_workspace_source_passwords": frozenset({"SELECT", "DELETE"}),
     "neuron_migrations": frozenset(),
     "checkpoint_migrations": frozenset(),
     # LangGraph's `AsyncPostgresStore` tables, created only when memory is enabled (ADR 0009).
@@ -153,6 +155,7 @@ WORKSPACE_TABLES = (
     "neuron_workspaces",
     "neuron_workspace_members",
     "neuron_workspace_invitations",
+    "neuron_workspace_source_passwords",
 )
 GUARD_TABLES = tuple(
     sorted(
@@ -1100,6 +1103,28 @@ CREATE TRIGGER neuron_workspace_invitation_delete_guard
     FOR EACH ROW EXECUTE FUNCTION neuron_workspace_delete_guard()
 """,
     ),
+    Migration(
+        version=52,
+        name="workspace_source_passwords",
+        # Who typed a password for a company's data source, and when; never the password (ADR 0024
+        # decision 11). Written before the Data Gateway is asked and named with the source after, so
+        # any row says that the gateway may hold something of this company: its deletion then waits
+        # for the gateway. Whoever typed a source's latest password knows it after they leave.
+        sql="""
+CREATE TABLE neuron_workspace_source_passwords (
+    entry_id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES neuron_workspaces (workspace_id),
+    member_key text NOT NULL REFERENCES neuron_workspace_members (member_key),
+    source_id text CHECK (source_id ~ '^ws_[0-9a-f]{32}$'),
+    typed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX neuron_workspace_source_passwords_company
+    ON neuron_workspace_source_passwords (workspace_id);
+CREATE TRIGGER neuron_workspace_source_password_delete_guard
+    BEFORE DELETE ON neuron_workspace_source_passwords
+    FOR EACH ROW EXECUTE FUNCTION neuron_workspace_delete_guard()
+""",
+    ),
 )
 # The schema migration 17 creates, and the extension it needs.
 KNOWLEDGE_SCHEMA = "knowledge"
@@ -1487,6 +1512,7 @@ def table_grant_statements(
     memory = names(STORE_TABLE)
     workspaces = names("neuron_workspaces", "neuron_workspace_members")
     invitations = names("neuron_workspace_invitations")
+    passwords = names("neuron_workspace_source_passwords")
     bookkeeping = names(
         "neuron_migrations",
         "checkpoint_migrations",
@@ -1547,6 +1573,14 @@ def table_grant_statements(
                 "GRANT INSERT (invitation_id, workspace_id, token_hash, role, sent_by),"
                 " UPDATE (used_at, revoked_at) ON {} TO {}"
             ).format(invitations, role)
+        )
+    if passwords is not None:
+        statements.append(sql.SQL("GRANT SELECT, DELETE ON {} TO {}").format(passwords, role))
+        statements.append(sql.SQL("REVOKE INSERT, UPDATE ON {} FROM {}").format(passwords, role))
+        statements.append(
+            sql.SQL(
+                "GRANT INSERT (entry_id, workspace_id, member_key), UPDATE (source_id) ON {} TO {}"
+            ).format(passwords, role)
         )
     if bookkeeping is not None:
         statements.append(sql.SQL("REVOKE ALL ON {} FROM {}").format(bookkeeping, role))

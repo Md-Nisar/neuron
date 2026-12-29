@@ -50,7 +50,13 @@ async function company(page: Page): Promise<string[]> {
         json: { status: "ok", tables: { "public.orders": orders }, unusable: [], truncated: false },
       });
     }
-    const source = { source_id: ID, title: "Shop", state, details: details() };
+    const source = {
+      source_id: ID,
+      title: "Shop",
+      state,
+      details: details(),
+      change_password: false,
+    };
     return route.fulfill({ json: { status: "ok", sources: state === null ? [] : [source] } });
   });
   return sent;
