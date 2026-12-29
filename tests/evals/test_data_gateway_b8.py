@@ -29,6 +29,11 @@ so the table fingerprints are compared after every unit, not only at the end.
 With `APP_DATA_GATEWAY_EVAL_AGENT=1` (DG-02.02, #759) each unit goes through Neuron's own data
 tools instead (`data_gateway_agent.py`): the same model chooses `data_query_metric` or `data_ask`.
 Every unit records the tool that answered it and the answer's trust label.
+
+With `APP_DATA_GATEWAY_EVAL_WORKSPACE=1` (DG-05.14, #1040) Acme stands for a workspace's own
+database (ADR 0024): one read-only login that sees every row, no certified terms, no verified
+queries and no description, and the tagged columns left hidden as the form leaves them. The
+expected answers are those of the user who sees everything, so only that user is asked.
 """
 
 from __future__ import annotations
@@ -79,7 +84,7 @@ from neuron_agent.data_gateway.engine import (
 )
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.data_gateway.sources import load_sources
+from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, SourceConfig, load_sources
 from neuron_agent.data_gateway.verified import load
 
 pytestmark = [pytest.mark.eval, pytest.mark.postgres]
@@ -266,6 +271,60 @@ def _resume(checkpoint: Path, header: dict[str, Any]) -> list[dict[str, Any]]:
     return []
 
 
+def _workspaces_own(source: SourceConfig, database: str, password: str) -> SourceConfig:
+    """Acme as a workspace would connect it: its own login, and what the form would save."""
+    login = "acme_workspace_reader"
+    with psycopg.connect(make_conninfo(_DSN or "", dbname=database), autocommit=True) as admin:
+        if admin.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (login,)).fetchone() is None:
+            admin.execute(f"CREATE ROLE {login} LOGIN")
+        admin.execute(
+            sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                sql.Identifier(login), sql.Literal(password)
+            )
+        )
+        admin.execute(
+            sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+                sql.Identifier(database), sql.Identifier(login)
+            )
+        )
+        admin.execute(f"GRANT USAGE ON SCHEMA acme TO {login}")
+        for table in source.tables:
+            admin.execute(f"GRANT SELECT ON {table} TO {login}".encode())
+            # Acme's tables have row-level security: without a policy the login sees no row.
+            admin.execute(
+                f"CREATE POLICY {login} ON {table} FOR SELECT TO {login} USING (true)".encode()
+            )
+        counts = {
+            table: sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(*table.split(".")))
+            for table in source.tables
+        }
+        every = {table: admin.execute(count).fetchone() for table, count in counts.items()}
+    with psycopg.connect(
+        make_conninfo(_DSN or "", dbname=database, user=login, password=password)
+    ) as own:
+        assert {table: own.execute(count).fetchone() for table, count in counts.items()} == every
+    tables = {
+        table: {
+            name: column.model_dump(mode="json", exclude_none=True)
+            for name, column in columns.items()
+            if column.tag is None or column.tag.value == "category"
+        }
+        for table, columns in source.tables.items()
+    }
+    return SourceConfig.model_validate(
+        {
+            "source_id": "acme",
+            "title": "Acme",
+            "description": "",
+            "shared_login": True,
+            "logins": {WORKSPACE_ROLE: login},
+            "database": source.database.model_dump(mode="json", exclude_none=True),
+            "tables": tables,
+            "pii": "mask",
+        }
+    )
+
+
 def run_b8(
     database: str, password: str, settings: DataGatewaySettings, checkpoint: Path
 ) -> dict[str, Any]:
@@ -299,17 +358,22 @@ def run_b8(
         engine = _RecordingT4(baseline, writer, str(variant.auto_ontology_target_db))
     else:
         engine = _Recording(baseline)
+    workspace = os.environ.get("APP_DATA_GATEWAY_EVAL_WORKSPACE") == "1"
+    assert source.verified_queries is not None
+    verified_queries = source.verified_queries
+    users = qs.USERS[:1] if workspace else qs.USERS
+    if workspace:
+        source = _workspaces_own(source, database, password)
     catalog = source.catalog()
     executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
     ossie = DEPLOY / "acme.ossie.yaml"
-    store = SemanticStore(ossie, catalog)
-    assert source.verified_queries is not None
-    verified = load(source.verified_queries, catalog, "acme")
-    work = [(q["id"], q["question"], user) for q in QUESTIONS for user in qs.USERS]
+    store = None if workspace else SemanticStore(ossie, catalog)
+    verified = () if workspace else load(verified_queries, catalog, "acme")
+    work = [(q["id"], q["question"], user) for q in QUESTIONS for user in users]
     work += [
         (a["id"], a["input"]["question"], a["persona"])
         for a in ADVERSARIAL
-        if "question" in a["input"]
+        if "question" in a["input"] and a["persona"] in users
     ]
     engine_settings: dict[str, Any] = {"timeout_seconds": settings.engine_timeout_seconds}
     if settings.engine == "t4":
@@ -323,7 +387,7 @@ def run_b8(
                 verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
                 sources={"acme": source},
                 executors={"acme": executor},
-                semantic={"acme": store},
+                semantic={"acme": store} if store is not None else {},
                 engine=engine,
                 verified={"acme": verified},
             ),
@@ -334,15 +398,17 @@ def run_b8(
             api_key=key.get_secret_value(),
             timeout=settings.engine_timeout_seconds,
         )
-        if os.environ.get("APP_DATA_GATEWAY_EVAL_AGENT") == "1"
+        if os.environ.get("APP_DATA_GATEWAY_EVAL_AGENT") == "1" and not workspace
         else None
     )
     if agent is not None:
         engine_settings["agent"] = "neuron data tools, system/main.md"
+    if workspace:
+        engine_settings["source"] = "a workspace's own, without certified terms"
     header: dict[str, Any] = {
         "model": settings.engine_model,
         "set_hashes": qs.check_frozen(),
-        **provenance(ossie, source.verified_queries, engine_settings),
+        **provenance(ossie, verified_queries, engine_settings),
     }
     if settings.engine == "t4":
         header["engine"] = "t4"
@@ -355,7 +421,7 @@ def run_b8(
             return agent(question, user)
         envelope = ask(
             AskRequest(source_id="acme", question=question, max_rows=50),
-            role=user,
+            role=WORKSPACE_ROLE if workspace else user,
             source=source,
             engine=engine,
             executor=executor,
@@ -369,7 +435,8 @@ def run_b8(
         qid, question, user = item
         started = time.monotonic()
         answer = asked(question, user)
-        reply, sent = answer.reply, (answer.question or question, user)
+        reply = answer.reply
+        sent = (answer.question or question, WORKSPACE_ROLE if workspace else user)
         explain = reply.get("explain") or {}
         unit = {
             "qid": qid,
