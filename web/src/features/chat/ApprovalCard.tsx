@@ -2,6 +2,7 @@ import { Check, ShieldAlert, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { SEEN_BY_COMPANY } from "@/features/datasources/messages";
 import type { Decision } from "@/lib/stream";
 
 import { viewAction } from "./approval";
@@ -88,6 +89,12 @@ export function ApprovalCard({
           </li>
         ))}
       </ul>
+      {/* Only a question to the company's own database waits for an answer (ADR 0024). */}
+      {open && actions.some((action) => action.name.startsWith("data_")) && (
+        <p className="mt-3 px-4 text-sm">
+          This chat has read other things, such as notes or documents. {SEEN_BY_COMPANY}
+        </p>
+      )}
       {open && !complete && <p className="mt-3 px-4 text-sm">{APPROVAL_TEXT.tooLong}</p>}
       {open && (
         <div className="mt-4 flex flex-wrap gap-2 px-4">

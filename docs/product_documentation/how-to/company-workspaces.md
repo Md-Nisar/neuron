@@ -176,7 +176,20 @@ answer `404 workspace_not_found`. All routes are in the
 
 ---
 
-## 9. What does not work in a company yet
+## 9. Connect the company's database
+
+This is being built (ADR 0024) and is off unless the operator turns on `APP_WORKSPACE_DATA_SOURCES_ENABLED`. An owner or admin whose sign-in has the `data:connect` permission opens **Company**, then **Data**:
+
+1. Make a read-only login with the script on the page. Neuron refuses a login that can change data.
+2. Select **Connect a database** and fill in the form. Neuron tests the login and saves it only if the test passes. The password is stored encrypted and is never shown again.
+3. Tick the tables to use, and choose for each column: hidden, only counted, or shown. Text starts hidden.
+4. Select **Save and turn on**. Until then nobody can ask. A database left unfinished for 24 hours is deleted.
+
+Everyone in the company sees the same data. Whoever runs the database can see what people ask it, so a question waits for the person's approval once their chat has read anything else, such as notes or documents. If a column's type changes in the database, the column is hidden until someone chooses again.
+
+---
+
+## 10. What does not work in a company yet
 
 - MCP tools and LangGraph Agent Server. The operator's own data sources too: a company can only ask a database of its own, which is being built (ADR 0024, off by default).
 - Creating a company in the web app: an operator does it.

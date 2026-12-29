@@ -38,6 +38,7 @@ import {
   type Workspace,
 } from "@/features/workspaces/api";
 import { JoinDialog } from "@/features/workspaces/JoinDialog";
+import { SourceTitles, titleLoader } from "@/features/datasources/SourceTitles";
 import { MembersScreen } from "@/features/workspaces/MembersScreen";
 import { ROLE_TEXT } from "@/features/workspaces/messages";
 import { WorkspaceSwitcher } from "@/features/workspaces/WorkspaceSwitcher";
@@ -430,6 +431,7 @@ function WorkspaceView({
     }),
     [apiUrl, auth.getAccessToken, auth.sessionEnded, fetch, company],
   );
+  const loadTitle = useMemo(() => titleLoader(dataDeps), [dataDeps]);
   const latestChat = useRef(chat);
   useLayoutEffect(() => {
     latestChat.current = chat;
@@ -624,15 +626,17 @@ function WorkspaceView({
         {/* The chat stays mounted (hidden) so a conversation in progress survives a visit to "Your data". */}
         <div hidden={view !== "chat"} className="min-h-0 flex-1">
           <h1 className="sr-only">Chat</h1>
-          <ChatView
-            chat={chat}
-            maxChars={maxChars}
-            savedDraft={draft}
-            onDraft={onDraft}
-            feedback={dataDeps}
-            toolbarStart={view === "chat" ? menu : null}
-            active={view === "chat"}
-          />
+          <SourceTitles value={loadTitle}>
+            <ChatView
+              chat={chat}
+              maxChars={maxChars}
+              savedDraft={draft}
+              onDraft={onDraft}
+              feedback={dataDeps}
+              toolbarStart={view === "chat" ? menu : null}
+              active={view === "chat"}
+            />
+          </SourceTitles>
         </div>
         {view !== "chat" && (
           <div className="flex min-h-0 flex-1 flex-col">

@@ -62,10 +62,16 @@ it("drops the links of a person who is removed, and keeps a new link on screen",
 });
 
 /** The page for `role`, whose lists `answer` gives. */
-function show(role: WorkspaceRole, answer: (path: string) => Response) {
-  const fetch = vi.fn<typeof globalThis.fetch>((input) =>
-    Promise.resolve(answer((input as URL).pathname)),
-  );
+const SOURCES = "/v1/workspace/data-sources";
+function show(role: WorkspaceRole, answer: (path: string) => Response, databases = false) {
+  const fetch = vi.fn<typeof globalThis.fetch>((input) => {
+    const path = (input as URL).pathname;
+    return Promise.resolve(
+      path === SOURCES && !databases
+        ? jsonResponse(404, { detail: "data_sources_disabled" })
+        : answer(path),
+    );
+  });
   const view = render(
     <MembersScreen
       deps={{ apiUrl: "http://api", getAccessToken: () => "t", onSessionEnded: vi.fn(), fetch }}
@@ -94,11 +100,11 @@ it("shows one part at a time to an admin, without what only an owner may do", as
   expect(await accessibilityViolations(view.container)).toEqual([]);
 });
 
-it("shows a plain member only the way out, and asks for no list", async () => {
+it("shows a plain member only the way out, and asks only for the databases", async () => {
   const { fetch } = show("member", () => jsonResponse(403, {}));
   expect(await screen.findByRole("button", { name: "Leave company" })).toBeInTheDocument();
   expect(screen.queryByRole("tab")).toBeNull();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch.mock.calls.map(([url]) => (url as URL).pathname)).toEqual([SOURCES]);
 });
 
 it("reads the list again when the person comes back to the page", async () => {
@@ -147,4 +153,28 @@ it("loads a tab when it is chosen, not when arrow keys pass it", async () => {
   expect(asked()).not.toContain("/v1/workspace/usage");
   await user.keyboard("{Enter}");
   expect(asked()).toContain("/v1/workspace/usage");
+});
+
+it("has a part for databases only while the service has them", async () => {
+  const sources = [{ source_id: "ws_1", title: "Shop", state: "on" }];
+  const answer = (path: string) =>
+    path === SOURCES
+      ? jsonResponse(200, { status: "ok", sources })
+      : jsonResponse(200, { members: [mia] });
+  const { user, view } = show("admin", answer, true);
+  await user.click(await screen.findByRole("tab", { name: "Data" }));
+  expect(await screen.findByRole("heading", { name: "Shop" })).toBeVisible();
+  view.unmount();
+  show("admin", answer);
+  expect(await screen.findByText("Mia")).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Data" })).toBeNull();
+});
+
+it("tells a member which databases there are, and who can read a question", async () => {
+  const sources = [{ source_id: "ws_1", title: "Shop", state: "on" }];
+  const { view } = show("member", () => jsonResponse(200, { status: "ok", sources }), true);
+  expect(await screen.findByText("Shop")).toBeInTheDocument();
+  expect(screen.getByText(/can see what you ask it/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Connect|Delete|Connection/ })).toBeNull();
+  expect(await accessibilityViolations(view.container)).toEqual([]);
 });
