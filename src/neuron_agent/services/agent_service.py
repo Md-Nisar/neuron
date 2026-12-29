@@ -222,7 +222,7 @@ class AgentService:
         configured (ADR 0016 decision 2). The Agent Server graph gets none of them."""
         store = self._persistence.store
         knowledge = self._settings.knowledge_enabled and self._persistence.pool is not None
-        data = data_gateway_specs(self._settings)
+        data = data_gateway_specs(self._settings, self._still_member)
         if self._composed or (store is None and not knowledge and not data):
             return
         specs = [*self._tools()]

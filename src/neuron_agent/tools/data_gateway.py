@@ -41,6 +41,7 @@ from neuron_agent.data_gateway.contract import (
     TimeRange,
 )
 from neuron_agent.errors.base import AuthorizationError
+from neuron_agent.security.auth import Principal
 from neuron_agent.tools.framing import frame
 from neuron_agent.tools.registry import ToolSpec
 
@@ -102,6 +103,8 @@ _FRAMING = (
 # The run's authorization context -> a fresh identity assertion; AuthorizationError without a
 # verified principal.
 Mint = Callable[[Any], str]
+# Whether the caller still belongs to the company their run began in.
+StillMember = Callable[[Principal], Awaitable[bool]]
 # (path, JSON body, assertion) -> (HTTP status, reply bytes), to the gateway only.
 # query_id -> the fields of the `DataCitation` it stands for (`schemas/agent.py`).
 Citable = dict[str, dict[str, Any]]
@@ -124,8 +127,8 @@ def _no_such_source(ids: list[str], refused: object) -> ToolException:
 
 
 class _Gateway:
-    def __init__(self, mint: Mint, post: Post) -> None:
-        self._mint, self._post = mint, post
+    def __init__(self, mint: Mint, post: Post, still_member: StillMember | None) -> None:
+        self._mint, self._post, self._still_member = mint, post, still_member
 
     async def call(
         self, path: str, body: BaseModel | None, reply: type[BaseModel], runtime: Any
@@ -136,6 +139,11 @@ class _Gateway:
         self, path: str, body: BaseModel | None, reply: type[BaseModel], runtime: Any
     ) -> tuple[str, BaseModel]:
         """The framed reply for the model, and the parsed reply, which it never sees."""
+        principal = getattr(runtime.context, "principal", None)
+        if principal is not None and principal.workspace is not None:
+            # Read again at every call: someone removed gets nothing more from a run in progress.
+            if self._still_member is None or not await self._still_member(principal):
+                raise ToolException("Error: the company's data is not available.")
         try:
             assertion = self._mint(runtime.context)
         except AuthorizationError:
@@ -223,9 +231,10 @@ class _Gateway:
         return framed, _citable(parsed)
 
 
-def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
-    """The four data tools over `mint` and `post`; read-only and tainting."""
-    gateway = _Gateway(mint, post)
+def data_specs(mint: Mint, post: Post, still_member: StillMember | None = None) -> list[ToolSpec]:
+    """The four data tools over `mint` and `post`; read-only and tainting. With `still_member`
+    they also work in a company, on its own sources (ADR 0024), while it says yes."""
+    gateway = _Gateway(mint, post, still_member)
 
     @tool
     async def data_list_sources(runtime: ToolRuntime[Any, Any]) -> str:
@@ -309,7 +318,14 @@ def data_specs(mint: Mint, post: Post) -> list[ToolSpec]:
 
     tools = (data_list_sources, data_search_semantics, data_ask, data_query_metric)
     return [
-        ToolSpec(_report_errors(t), DATA_TOOL_SCOPES[t.name], "read", taints_run=True)
+        ToolSpec(
+            _report_errors(t),
+            DATA_TOOL_SCOPES[t.name],
+            "read",
+            taints_run=True,
+            in_workspaces=still_member is not None,
+            asks_source=t is not data_list_sources,
+        )
         for t in tools
     ]
 

@@ -99,6 +99,19 @@ def test_which_shipped_tools_work_in_a_company_is_a_reviewed_list() -> None:
     gateway = data_gateway_specs(Settings(env="test", **settings))
     assert "make_chart" in {spec.name for spec in gateway}
     assert [spec.name for spec in gateway if spec.in_workspaces] == []
+    # With companies' own sources on (ADR 0024): `test_company_data_questions.py`.
+    on = Settings(
+        env="test",
+        auth_mode="jwt",
+        auth_issuer="https://idp.example",
+        auth_audience="neuron",
+        auth_jwks_url="https://idp.example/jwks",
+        identity_hash_key="h" * 32,
+        workspace_data_sources_enabled=True,
+        **settings,
+    )
+    own = {spec.name for spec in data_gateway_specs(on, AsyncMock()) if spec.in_workspaces}
+    assert own == {"data_list_sources", "data_search_semantics", "data_ask", "data_query_metric"}
 
     shipped = [
         *builtin_registry(),

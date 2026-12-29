@@ -13,6 +13,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import openai
@@ -329,7 +330,7 @@ class _ToolAuthorizationMiddleware(AgentMiddleware[Any, Any]):
             spec is not None
             and not self._registry.can_pause
             and spec in self._registry.gated_after_taint()
-            and _run_is_tainted(request.state, self._registry.tainting())
+            and _could_carry_out(spec, self._registry.tainting(), request)
         ):
             # Where no run can wait for a human, the call that would need one is refused.
             metrics.record_policy_block("untrusted_context")
@@ -1019,10 +1020,17 @@ def _is_empty_message(reply: Any) -> bool:
 
 _APPROVAL_PROMPT = "Run this tool? It changes data outside this conversation."
 _TAINTED_APPROVAL_PROMPT = "Run this tool? It sends data out after this run read tool results."
+_SOURCE_APPROVAL_PROMPT = (
+    "Send this question to your company's database? Whoever runs it can read the question, and "
+    "this conversation has read other things."
+)
 
 
 # Set on a stored answer whose run had read untrusted or private data: the answer may carry it.
 TAINT_KEY = "tainted"
+# Beside it, when the run had read nothing but these data sources: their IDs (ADR 0024).
+TAINT_SOURCES_KEY = "tainted_by_sources"
+_ELSEWHERE = "elsewhere"  # never a source ID, which starts with `ws_` in a company
 
 
 def is_tainted(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> bool:
@@ -1040,6 +1048,50 @@ def is_tainted(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> boo
 
 def _run_is_tainted(state: Any, tainting: frozenset[str]) -> bool:
     return is_tainted(state.get("messages", []) if isinstance(state, dict) else [], tainting)
+
+
+def tainting_sources(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> set[str]:
+    """What tainted the run: the IDs of the data sources asked, and `_ELSEWHERE` for the rest.
+    A list of the sources says nothing private, so it counts as neither."""
+    asked = {
+        call["id"]: call["args"].get("source_id")
+        for m in messages
+        if isinstance(m, AIMessage)
+        for call in m.tool_calls
+    }
+    found: set[str] = set()
+    for m in messages:
+        if not is_tainted([m], tainting) or m.name == "data_list_sources":
+            continue
+        if isinstance(m, ToolMessage) and m.name in DATA_TOOL_SCOPES:
+            cited = m.artifact.values() if isinstance(m.artifact, dict) else ()
+            source = next((c["source_id"] for c in cited), asked.get(m.tool_call_id))
+            found.add(source if isinstance(source, str) else _ELSEWHERE)
+        elif isinstance(m, AIMessage) and TAINT_SOURCES_KEY in m.additional_kwargs:
+            found.update(m.additional_kwargs[TAINT_SOURCES_KEY])
+        else:
+            found.add(_ELSEWHERE)
+    return found
+
+
+def taint_stamp(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> dict[str, Any]:
+    """What a stored answer says about what its run had read; empty when nothing tainted it."""
+    if not is_tainted(messages, tainting):
+        return {}
+    sources = tainting_sources(messages, tainting)
+    only = {} if _ELSEWHERE in sources else {TAINT_SOURCES_KEY: sorted(sources)}
+    return {TAINT_KEY: True, **only}
+
+
+def _could_carry_out(spec: ToolSpec, tainting: frozenset[str], request: Any) -> bool:
+    """Whether this read call could take something the run has read to someone else."""
+    if not spec.asks_source:
+        return _run_is_tainted(request.state, tainting)
+    if not _in_workspace(request.runtime.context):
+        return False  # the operator's own source
+    messages = request.state.get("messages", []) if isinstance(request.state, dict) else []
+    asked = request.tool_call["args"].get("source_id")
+    return bool(tainting_sources(messages, tainting) - {asked})
 
 
 def _unless_unsupported(
@@ -1077,10 +1129,10 @@ def approval_middleware(registry: ToolRegistry) -> AgentMiddleware | None:
         for spec in registry.gated_after_taint():
             gated[spec.name] = InterruptOnConfig(
                 allowed_decisions=["approve", "reject"],
-                description=_TAINTED_APPROVAL_PROMPT,
-                when=_unless_unsupported(
-                    spec, lambda request: _run_is_tainted(request.state, tainting)
-                ),
+                description=_SOURCE_APPROVAL_PROMPT
+                if spec.asks_source
+                else _TAINTED_APPROVAL_PROMPT,
+                when=_unless_unsupported(spec, partial(_could_carry_out, spec, tainting)),
             )
     if not gated:
         return None

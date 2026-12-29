@@ -144,6 +144,6 @@ One deployment can serve many companies. These controls keep them apart:
 2. **A different key in every company.** A member's private data is stored under a key made for that person in that company. A chat opened in one workspace therefore does not exist in another, or for colleagues and admins.
 3. **Two layers on knowledge bases.** Every query filters on the workspace, and Row-Level Security on `knowledge.bases` repeats it. If a query forgets the filter, the database still hides other companies' bases.
 4. **Roles never cross companies.** A `finance` role in one company opens nothing in another company that uses the same name.
-5. **Unreviewed paths are closed.** MCP tools, the Data Gateway and Agent Server refuse company workspaces.
+5. **Unreviewed paths are closed.** MCP tools, Agent Server and the operator's data sources refuse company workspaces.
 
 This is separation inside one database: an operator with database access can read everything. Each attack and the test that covers it is in the [workspace threat model](../../security/threat-model-workspaces.md).

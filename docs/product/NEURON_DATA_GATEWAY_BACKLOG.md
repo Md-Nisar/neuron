@@ -2165,16 +2165,16 @@ DG-05.07 does.
 
 **Story.** As a member, I want to ask about our company's data, and be sure no other company can.
 
-- [ ] A member with the `tools:data_*` permissions gets an answer from their company's source.
-- [ ] The attack suite tries every data tool and management route with another company's source ID, and two companies
+- [x] A member with the `tools:data_*` permissions gets an answer from their company's source.
+- [x] The attack suite tries every data tool and management route with another company's source ID, and two companies
       connected to two databases never see each other's rows, titles or table names.
-- [ ] A person in two companies and a personal workspace gets only the selected one's sources.
-- [ ] A removed member's running chat gets nothing more from the source at its next tool call.
-- [ ] After a run has read knowledge, memory, the web or another source, a question to the company's source waits for the member's approval,
+- [x] A person in two companies and a personal workspace gets only the selected one's sources.
+- [x] A removed member's running chat gets nothing more from the source at its next tool call.
+- [x] After a run has read knowledge, memory, the web or another source, a question to the company's source waits for the member's approval,
       showing the exact text. A run that cannot pause is refused. A question following only that source's own answers does not wait.
-- [ ] A planted row telling the model to put a private note in a question sends nothing without that approval.
-- [ ] Instructions in table and column names do not reach another source.
-- [ ] MCP tools and Agent Server still refuse company workspaces.
+- [x] A planted row telling the model to put a private note in a question sends nothing without that approval.
+- [x] Instructions in table and column names do not reach another source.
+- [x] MCP tools and Agent Server still refuse company workspaces.
 
 **Where.** `in_workspaces` in `tools/registry.py`; `tests/security/test_workspace_unsupported_paths.py`.
 
