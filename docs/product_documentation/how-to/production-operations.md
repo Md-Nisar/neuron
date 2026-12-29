@@ -255,7 +255,7 @@ APP_OTEL_TRACES_SAMPLE_RATIO=1.0
    ```
    Runs concurrent uploads with filtered hybrid search (`knowledge`), chat alone (`mix`), and chat beside search (`chat_search`), outputting latency metrics (p50/p95) and ingestion pages per minute.
 2. **Review Nightly Retrieval Gate:**
-   The GitHub Actions workflow `.github/workflows/nightly-eval.yml` runs the `knowledge-retrieval` job daily. It searches the evaluation corpus with live embeddings and reranking over committed vectors, gating on:
+   The GitHub Actions workflow `.github/workflows/nightly-eval.yml` has a `knowledge-retrieval` job, off since 2026-12-29 (`EVALUATION.md`). When on, it runs daily and searches the evaluation corpus with live embeddings and reranking over committed vectors, gating on:
    - `recall@5`: Must remain within 0.02 of baseline (0.984).
    - `MRR`: Must remain within 0.02 of baseline (0.924).
-   Failing either gate halts the nightly regression suite.
+   Failing either gate fails the job; the agent evals run either way.
