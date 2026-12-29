@@ -22,9 +22,11 @@ def test_the_script_makes_a_login_the_gateway_accepts(shop: Shop) -> None:
     shop.admin("CREATE TABLE items (id integer)", "INSERT INTO items VALUES (7)")
     database = make_conninfo(_DSN, dbname=shop.database)
     with psycopg.connect(database, autocommit=True) as admin:
+        with pytest.raises(psycopg.errors.SyntaxError):  # no login gets a published password
+            admin.execute(script.encode())
         admin.execute(
             script.replace("neuron_reader", name)
-            .replace("replace-this-password", _PASSWORD)
+            .replace("PASSWORD <password>", f"PASSWORD '{_PASSWORD}'")
             .encode()
         )
         try:

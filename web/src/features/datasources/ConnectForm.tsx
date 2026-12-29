@@ -261,7 +261,8 @@ export function ConnectForm({
           <Button type="submit" disabled={busy}>
             {busy ? "Testing…" : source === null ? "Test and save" : "Save"}
           </Button>
-          <Button type="button" variant="outline" onClick={onCancel}>
+          {/* Not while it is sent: the server would save it all the same. */}
+          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
             Cancel
           </Button>
         </div>

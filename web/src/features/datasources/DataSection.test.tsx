@@ -127,6 +127,24 @@ describe("connecting a database", () => {
     expect(box("Host")).toHaveValue(" db.example.com ");
   });
 
+  it("cannot be cancelled while it is sent, as the server would save it", async () => {
+    let answer: (reply: Response) => void = () => undefined;
+    const fetch = vi.fn<typeof globalThis.fetch>((_, init) =>
+      init?.method === "POST"
+        ? new Promise((resolve) => (answer = resolve))
+        : Promise.resolve(jsonResponse(200, { status: "ok", sources: [] })),
+    );
+    const deps = { apiUrl: "http://a", getAccessToken: () => "t", onSessionEnded: vi.fn(), fetch };
+    render(<DataSection deps={deps} />);
+    const user = userEvent.setup();
+    await fillIn(user);
+    await user.click(button("Test and save"));
+    expect(button("Cancel")).toBeDisabled();
+    answer(jsonResponse(422, { detail: "data_source_unreachable" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not be reached/);
+    expect(button("Cancel")).toBeEnabled();
+  });
+
   it("only tries to turn it on again when the columns were saved", async () => {
     let version = 3;
     let refuse = true;
@@ -157,6 +175,11 @@ describe("a connected database", () => {
     expect(screen.getByRole("combobox", { name: /^note/ })).toHaveValue("counted");
     expect(screen.getByRole("combobox", { name: /^region/ })).toHaveValue("hidden");
     expect(screen.getByRole("checkbox", { name: /public.staff/ })).not.toBeChecked();
+    // Ticked again, a table comes back as it was chosen, not as it starts.
+    await user.click(screen.getByRole("checkbox", { name: /public.orders/ }));
+    await user.click(screen.getByRole("checkbox", { name: /public.orders/ }));
+    expect(screen.getByRole("combobox", { name: /^note/ })).toHaveValue("counted");
+    expect(screen.getByRole("combobox", { name: /^region/ })).toHaveValue("hidden");
     expect(screen.queryByText(/\u202e/)).toBeNull(); // hidden characters are marked
   });
 

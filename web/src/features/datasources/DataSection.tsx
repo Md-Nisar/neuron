@@ -27,7 +27,7 @@ const STATE: Record<SourceState, { label: string; detail: string }> = {
     label: "Not finished",
     detail: "Nobody can ask it yet. It is deleted if it is left for 24 hours.",
   },
-  on: { label: "On", detail: "Everyone in the company can ask it." },
+  on: { label: "On", detail: "People in the company can ask it." },
   off: { label: "Off", detail: "Nobody can ask it." },
 };
 
@@ -280,7 +280,7 @@ export function MemberDataSection({ sources }: Readonly<{ sources: DataSource[] 
   return (
     <section aria-labelledby="data-heading" className="space-y-2">
       <h2 id="data-heading" className="font-semibold">
-        Databases you can ask about
+        Company databases
       </h2>
       <p className="text-sm text-muted-foreground">{SEEN_BY_COMPANY}</p>
       <ul className="space-y-1 text-sm">

@@ -13,24 +13,30 @@ export const SourceTitles = createContext<LoadTitle | null>(null);
 /** An answer names its source only by ID. The list is read when one needs a name, and once more
  * for each ID it lacks: that database may have been connected since. */
 export function titleLoader(deps: DataDeps): LoadTitle {
-  let listed: Promise<Map<string, string>> | null = null;
-  const missing = new Set<string>();
-  const read = () =>
-    (listed = listSources(deps).then(
+  type Titles = Promise<Map<string, string>>;
+  let latest: Titles | null = null;
+  const readFor = new Map<string, Titles>();
+  const read = (): Titles => {
+    const asked = listSources(deps).then(
       (sources) => new Map(sources.map((one) => [one.source_id, one.title])),
-      (error: unknown) => {
-        listed = null; // the next answer asks again
-        throw error;
-      },
-    ));
+    );
+    latest = asked;
+    asked.catch(() => {
+      if (latest === asked) latest = null; // the next answer asks again
+    });
+    return asked;
+  };
   return async (sourceId) => {
-    const first = listed === null;
-    let titles = await (listed ?? read());
-    if (!titles.has(sourceId) && !missing.has(sourceId)) {
-      missing.add(sourceId);
-      if (!first) titles = await read();
+    const before = latest;
+    const title = (await (before ?? read())).get(sourceId);
+    if (title !== undefined || before === null) return title ?? null;
+    let again = readFor.get(sourceId);
+    if (again === undefined) {
+      again = read();
+      readFor.set(sourceId, again);
+      again.catch(() => readFor.delete(sourceId));
     }
-    return titles.get(sourceId) ?? null;
+    return (await again).get(sourceId) ?? null;
   };
 }
 

@@ -6,6 +6,7 @@ import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
 import { SELECT } from "@/features/knowledge/BaseDialogs";
 import { LoadError } from "@/features/workspaces/LoadError";
+import { ApiError } from "@/lib/request";
 
 import {
   listTables,
@@ -43,11 +44,14 @@ const inUse = (chosen: Chosen): Chosen =>
 function TableChoice({
   name,
   columns,
+  saved,
   chosen,
   onChange,
 }: Readonly<{
   name: string;
   columns: Record<string, ListedColumn>;
+  /** What was chosen before: ticking the table again brings it back. */
+  saved: Chosen[string] | undefined;
   chosen: Chosen[string] | undefined;
   onChange: (next: Chosen[string] | undefined) => void;
 }>) {
@@ -60,7 +64,7 @@ function TableChoice({
           className="size-4 accent-primary"
           checked={chosen !== undefined}
           onChange={(event) => {
-            onChange(event.target.checked ? startOf(columns) : undefined);
+            onChange(event.target.checked ? startOf(columns, saved) : undefined);
           }}
         />
         <span className="[overflow-wrap:anywhere]">{name}</span>
@@ -160,7 +164,11 @@ export function ColumnsForm({
       if (turnOn) await switchSource(deps, sourceId, next, true);
       onDone();
     } catch (failure) {
-      setError(dataSourceErrorText(failure));
+      setError(
+        failure instanceof ApiError && failure.code === "validation_error"
+          ? "That is more than one database can use. Choose fewer tables or columns."
+          : dataSourceErrorText(failure),
+      );
       setBusy(false);
     }
   }
@@ -212,6 +220,7 @@ export function ColumnsForm({
               key={name}
               name={name}
               columns={columns}
+              saved={Object.hasOwn(saved, name) ? saved[name] : undefined}
               chosen={Object.hasOwn(chosen, name) ? chosen[name] : undefined}
               onChange={(next) => {
                 setChosen((before) =>
@@ -260,7 +269,7 @@ export function ColumnsForm({
                 Save, turn on later
               </Button>
             )}
-            <Button type="button" variant="outline" onClick={onCancel}>
+            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
           </div>

@@ -209,8 +209,10 @@ describe("an answer from a company's own database", () => {
     expect(await screen.findByText("Shop")).toBeInTheDocument();
     expect(screen.getByText(/can see what you ask it/)).toBeInTheDocument();
     expect(container).not.toHaveTextContent(/ws_|Ran as/);
+    rerender(cards([own("a"), own("c"), { ...own("c"), query_id: "e".repeat(32) }]));
+    expect(await screen.findAllByText("Hospital")).toHaveLength(2);
+    expect(screen.queryByText("A database that is no longer connected")).toBeNull();
     rerender(cards([own("a"), own("c"), own("d")]));
-    expect(await screen.findByText("Hospital")).toBeInTheDocument();
     expect(await screen.findByText("A database that is no longer connected")).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
   });
