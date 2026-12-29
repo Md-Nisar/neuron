@@ -98,6 +98,8 @@ async def _authenticate(request: Request, call_next: Any) -> Response:
         record.subject_hash = audit.subject_hash(
             caller.identity_provider, caller.subject, request.app.state.subject_key
         )
+        if caller.workspace is not None:
+            record.workspace_id = caller.workspace.company_id
     return cast(Response, await call_next(request))
 
 

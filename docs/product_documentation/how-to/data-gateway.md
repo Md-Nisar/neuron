@@ -271,6 +271,15 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
 
 **Engine and audit secrets:** replace the file, then restart the gateway.
 
+**Keys for workspaces' database passwords.** The feature that uses them is not finished, so there is nothing to rotate yet. To rotate:
+
+1. Add the new key as the secret file `_sources_key_<new id>`: 64 hex digits, from `openssl rand -hex 32`. Keep the old file, and never use an ID again for another key.
+2. Set `APP_DATA_GATEWAY_SOURCES_KEY_ID` to the new ID and restart the gateway.
+3. Run `neuron-data-gateway rekey-sources`. Run it again until it says `0 passwords encrypted again` with no `FAIL` line. A `FAIL` line names a source whose password does not open: put its key back, or the workspace must enter the password again.
+4. Only then remove the old file and restart the gateway.
+
+Keep a copy of the keys outside the database's backups. Without its key, a stored password is lost. If a key leaks, a new one does not protect copies already taken: the workspaces must change their database passwords.
+
 ### Audit
 
 Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`data_gateway_call`). Each record holds:
@@ -278,9 +287,10 @@ Every `/v1` call writes one row to `gateway_audit.calls` and one log event (`dat
 - the query id, an HMAC of the subject, the role and the tool;
 - the status, the reason, the validator's internal code;
 - the SQL hash, the tables, the row count and the duration;
-- for `ask` and `query_metric`, whether the agent reported passages found by a knowledge search (`passages_found`), and whether the check on the user's own words gave the reply (`users_words`).
+- for `ask` and `query_metric`, whether the agent reported passages found by a knowledge search (`passages_found`), and whether the check on the user's own words gave the reply (`users_words`);
+- for a call about a company's own data source, the company's ID (`workspace_id`). That feature is not finished, so it is empty for now.
 
-Run `deploy/data_gateway/audit.sql` again before deploying this version: it adds the last two columns to a table made by an earlier version, and a gateway that cannot write its row answers nothing. `passages_found` is what the agent reported; `users_words` is also false when that check did not run (no engine, or no separate user message).
+Run `deploy/data_gateway/audit.sql` again before deploying this version: it adds the columns `passages_found`, `users_words` and `workspace_id` to a table made by an earlier version, and a gateway that cannot write its row answers nothing. `passages_found` is what the agent reported; `users_words` is also false when that check did not run (no engine, or no separate user message).
 
 It never holds the question, the SQL or any row. If the row cannot be written, the caller gets an error and no answer.
 

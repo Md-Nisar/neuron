@@ -51,6 +51,32 @@ def _writer_dsn(database: str, user: str = "gateway_audit_writer") -> str:
     return make_conninfo(**{**params, "dbname": database, "user": user})  # type: ignore[arg-type]
 
 
+def test_the_company_is_recorded_also_in_a_table_from_before_it(
+    audit_db: tuple[str, str],
+) -> None:
+    database, password = audit_db
+    company = str(uuid.uuid4())
+    old, new = uuid.uuid4().hex, uuid.uuid4().hex
+    with psycopg.connect(make_conninfo(_DSN, dbname=database), autocommit=True) as admin:
+        admin.execute("ALTER TABLE gateway_audit.calls DROP COLUMN workspace_id")
+        admin.execute(SCHEMA.read_text())
+        # What the previous gateway writes: no workspace.
+        with psycopg.connect(_writer_dsn(database), password=password) as writer:
+            writer.execute(
+                "INSERT INTO gateway_audit.calls (query_id, at, tool, status, duration_ms,"
+                " passages_found, users_words) VALUES (%s, now(), 'ask', 'ok', 1, NULL, false)",
+                (old,),
+            )
+        sink = PostgresSink(_writer_dsn(database), SecretStr(password), verify_tls=False)
+        sink.write(Record(query_id=new, tool="ask", status=Status.OK, workspace_id=company))
+        sink.close()
+        rows = admin.execute(
+            "SELECT query_id, workspace_id::text FROM gateway_audit.calls WHERE query_id = ANY(%s)",
+            ([old, new],),
+        ).fetchall()
+    assert dict(rows) == {old: None, new: company}
+
+
 def test_the_gateway_appends_records_it_cannot_change(audit_db: tuple[str, str]) -> None:
     database, password = audit_db
     sink = PostgresSink(_writer_dsn(database), SecretStr(password), verify_tls=False)

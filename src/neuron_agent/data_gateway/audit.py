@@ -58,6 +58,7 @@ class Record:
     tool: str
     at: datetime = field(default_factory=lambda: datetime.now(UTC))
     subject_hash: str | None = None
+    workspace_id: str | None = None  # the company, as signed; None too for a person's own sources
     source_id: str | None = None
     engine: str | None = None
     engine_version: str | None = None
@@ -98,9 +99,7 @@ class PostgresSink:
 
     def __init__(self, dsn: str, password: SecretStr, *, verify_tls: bool) -> None:
         self._pool = ConnectionPool(
-            _conninfo(
-                dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-audit"
-            ),
+            conninfo(dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-audit"),
             min_size=1,
             max_size=_POOL_SIZE,
             kwargs={"autocommit": True},
@@ -115,11 +114,11 @@ class PostgresSink:
             conn.execute(
                 "INSERT INTO gateway_audit.calls (query_id, at, subject_hash, source_id, tool,"
                 " engine, engine_version, status, reason_code, rejection, sql_sha256, tables,"
-                " row_count, role, duration_ms, passages_found, users_words) VALUES"
+                " row_count, role, duration_ms, passages_found, users_words, workspace_id) VALUES"
                 " (%(query_id)s, %(at)s, %(subject_hash)s, %(source_id)s, %(tool)s, %(engine)s,"
                 " %(engine_version)s, %(status)s, %(reason_code)s, %(rejection)s,"
                 " %(sql_sha256)s, %(tables)s, %(row_count)s, %(role)s, %(duration_ms)s,"
-                " %(passages_found)s, %(users_words)s)",
+                " %(passages_found)s, %(users_words)s, %(workspace_id)s)",
                 values,
             )
 
@@ -127,12 +126,12 @@ class PostgresSink:
         self._pool.close()
 
 
-def _conninfo(dsn: str, password: SecretStr, *, verify_tls: bool, application: str) -> str:
+def conninfo(dsn: str, password: SecretStr, *, verify_tls: bool, application: str) -> str:
     params = conninfo_to_dict(dsn)
     if params.keys() & {"password", "passfile", "service"}:
-        raise ValueError("an audit DSN must not name a password: use the secrets directory")
+        raise ValueError("a gateway DSN must not name a password: use the secrets directory")
     if verify_tls and params.get("sslmode") not in _VERIFIED_TLS:
-        raise ValueError("an audit DSN must verify the database's certificate")
+        raise ValueError("a gateway DSN must verify the database's certificate")
     return make_conninfo(
         dsn,
         password=password.get_secret_value(),
@@ -146,7 +145,7 @@ class AnswerCheck:
     only call `gateway_audit.answer_matches()` (DG-04.04): it can read no row."""
 
     def __init__(self, dsn: str, password: SecretStr, *, verify_tls: bool) -> None:
-        self._conninfo = _conninfo(
+        self._conninfo = conninfo(
             dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-draft"
         )
 

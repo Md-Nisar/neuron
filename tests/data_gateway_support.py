@@ -19,6 +19,7 @@ from neuron_agent.data_gateway.sources import SourceConfig
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import Principal
 from neuron_agent.security.authorization import AuthorizationContext
+from neuron_agent.security.workspaces import WorkspaceMembership
 
 ISSUER = "https://neuron.example.test"
 SERVICE_TOKEN = "s" * 40
@@ -60,17 +61,31 @@ def gateway(sources: dict[str, SourceConfig] | None = None) -> TestClient:
     )
 
 
-def assertion(permissions: set[str], *, now: datetime | None = None) -> str:
+def assertion(
+    permissions: set[str],
+    *,
+    now: datetime | None = None,
+    company: WorkspaceMembership | None = None,
+    for_workspace: bool = False,
+) -> str:
     principal = Principal(
         issuer="https://idp.example.test",
         subject="user-1",
         scopes=frozenset(),
         token_id=None,
         expires_at=datetime.now(UTC) + timedelta(hours=1),
+        workspace=company,
     )
-    context = AuthorizationContext(permissions=frozenset(permissions), principal=principal)
+    context = AuthorizationContext(
+        permissions=frozenset(permissions), principal=principal, owner_key="a" * 64
+    )
     return identity_assertion.mint(
-        context, private_pem=KEY_PEM, issuer=ISSUER, run_id="run-1", now=now
+        context,
+        private_pem=KEY_PEM,
+        issuer=ISSUER,
+        run_id="run-1",
+        now=now,
+        for_workspace=for_workspace,
     )
 
 

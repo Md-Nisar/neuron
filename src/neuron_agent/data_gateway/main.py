@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """`neuron-data-gateway`: run the gateway, `health` to probe a running one, `check-source` and
-`draft-source` to prepare a source (DG-01.19), or `draft-verified` to draft a verified query from
-an `ask` answer (DG-04.04)."""
+`draft-source` to prepare a source (DG-01.19), `draft-verified` to draft a verified query from an
+`ask` answer (DG-04.04), or `rekey-sources` after a new key for workspaces' passwords (DG-05.05)."""
 
 from __future__ import annotations
 
 import argparse
 import ipaddress
 import json
+import logging
 import ssl
 import sys
 import urllib.request
@@ -20,6 +21,7 @@ import uvicorn
 from pydantic import ValidationError
 
 from neuron_agent.config.data_gateway import (
+    DataGatewaySettings,
     DraftVerifiedSettings,
     SourceCommandSettings,
     get_data_gateway_settings,
@@ -28,6 +30,8 @@ from neuron_agent.data_gateway import onboard, promote
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.audit import AnswerCheck
 from neuron_agent.data_gateway.sources import SourceConfig, load_sources, load_undrafted
+from neuron_agent.data_gateway.store import SourceStore
+from neuron_agent.data_gateway.vault import Vault
 from neuron_agent.observability.logging import configure_logging
 
 
@@ -117,6 +121,36 @@ def draft_verified(args: argparse.Namespace, settings: DraftVerifiedSettings) ->
     return 0
 
 
+def rekey_sources(settings: DataGatewaySettings) -> int:
+    """Encrypt workspaces' passwords again with the writing key; 1 when one does not open, 2 when
+    refused. As in `draft_verified`, an error shows only its type."""
+    logging.getLogger("psycopg.pool").disabled = True  # its warnings name the host and login
+    try:
+        password = settings.sources_password()
+        if settings.sources_dsn is None or password is None or settings.sources_key_id is None:
+            return _refused(
+                "set APP_DATA_GATEWAY_SOURCES_DSN, APP_DATA_GATEWAY_SOURCES_KEY_ID and the secret"
+                " file _sources_password"
+            )
+        vault = Vault(settings.sources_keys(), settings.sources_key_id)
+        verify_tls = settings.env in {"staging", "production"}
+        store = SourceStore(settings.sources_dsn, password, vault, verify_tls=verify_tls)
+    except (psycopg.Error, OSError, UnicodeError) as exc:  # their text can echo the DSN or a key
+        return _refused(f"the sources DSN or a key file is not valid ({type(exc).__name__})")
+    except ValueError as exc:  # our own message, which names no value
+        return _refused(str(exc))
+    try:
+        changed, unreadable = store.rekey()
+    except Exception as exc:  # noqa: BLE001
+        return _refused(f"stopped ({type(exc).__name__}): run it again to go on")
+    finally:
+        store.close()
+    print(f"{changed} passwords encrypted again")
+    for source_id in unreadable:
+        print(f"FAIL {source_id}: its password does not open with any key given")
+    return 1 if unreadable else 0
+
+
 _UNVERIFIED = "staging and production need sslmode verify-full: no password was sent"
 
 
@@ -186,7 +220,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "command",
         nargs="?",
-        choices=("run", "health", "check-source", "draft-source", "draft-verified"),
+        choices=(
+            "run",
+            "health",
+            "check-source",
+            "draft-source",
+            "draft-verified",
+            "rekey-sources",
+        ),
         default="run",
     )
     parser.add_argument("--source", help="the source's id, for every command on a source")
@@ -215,6 +256,8 @@ def main(argv: list[str] | None = None) -> None:
             parser.error("draft-source needs --source and --schema")
         raise SystemExit(draft_source(args, SourceCommandSettings()))
     settings = get_data_gateway_settings()
+    if command == "rekey-sources":
+        raise SystemExit(rekey_sources(settings))
     if command == "health":
         tls = settings.tls_cert_file is not None
         raise SystemExit(0 if healthy(settings.host, settings.port, tls=tls) else 1)

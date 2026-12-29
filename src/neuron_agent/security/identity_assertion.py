@@ -27,9 +27,13 @@ from neuron_agent.errors.base import AuthorizationError
 from neuron_agent.security.authorization import AuthorizationContext
 
 AUDIENCE = "neuron-data-gateway"
+# For the caller's workspace's own sources (ADR 0024 decision 3). Another audience, so that a
+# gateway that does not know workspaces refuses it, instead of answering from operator sources.
+WORKSPACE_AUDIENCE = "neuron-data-gateway-workspace"
 LIFETIME = timedelta(seconds=60)
 # Only these permissions reach the gateway: its source and role scopes, and the data tools.
 _FORWARDED_PREFIXES = ("data:", "tools:data_")
+_OPERATOR_PREFIXES = ("data:source.", "data:role.")  # grants on operator sources
 
 
 def load_private_key(pem: str) -> ec.EllipticCurvePrivateKey:
@@ -82,8 +86,10 @@ def mint(
     issuer: str,
     run_id: str,
     now: datetime | None = None,
+    for_workspace: bool = False,
 ) -> str:
-    """Sign an assertion for the run's verified principal; refuse without one."""
+    """Sign an assertion for the run's verified principal; refuse without one. Inside a company
+    it always asks for the company's own sources; `for_workspace` asks for the person's own."""
     principal = context.principal
     if principal is None or not principal.subject or not principal.issuer:
         raise AuthorizationError("A verified identity is required to query data.")
@@ -91,7 +97,7 @@ def mint(
         raise ValueError("an identity assertion needs an issuer and a run id")
     key, kid = _signing_key(private_pem)
     issued = (now or datetime.now(UTC)).replace(microsecond=0)
-    claims = {
+    claims: dict[str, Any] = {
         "iss": issuer,
         "aud": AUDIENCE,
         "sub": principal.subject,
@@ -102,4 +108,16 @@ def mint(
         "exp": int((issued + LIFETIME).timestamp()),
         "jti": uuid.uuid4().hex,
     }
+    if for_workspace or context.workspace is not None:
+        claims |= {
+            "aud": WORKSPACE_AUDIENCE,
+            "scp": [p for p in claims["scp"] if not p.startswith(_OPERATOR_PREFIXES)],
+        }
+        if context.workspace is not None:
+            claims["workspace"] = str(context.workspace.workspace_id)
+            claims["workspace_role"] = context.workspace.role
+        elif context.owner_key:
+            claims["owner"] = context.owner_key
+        else:
+            raise AuthorizationError("A verified identity is required to query data.")
     return jwt.encode(claims, key, algorithm="ES256", headers={"kid": kid, "typ": "JWT"})

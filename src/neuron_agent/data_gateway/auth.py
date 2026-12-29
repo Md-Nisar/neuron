@@ -11,15 +11,18 @@ from Neuron's JWKS, issuer, audience and every claim required, at most 60 second
 from __future__ import annotations
 
 import hmac
+import re
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol, cast
 
 import jwt
 from jwt.exceptions import PyJWTError
 
 AUDIENCE = "neuron-data-gateway"
+# The caller asks for their workspace's own sources (ADR 0024 decision 3), never an operator's.
+WORKSPACE_AUDIENCE = "neuron-data-gateway-workspace"
 _MAX_TOKEN_BYTES = 4096
 _MAX_LIFETIME = 60
 _LEEWAY = 5
@@ -27,10 +30,23 @@ _MAX_CLAIM_CHARS = 256
 _JWKS_REFRESH_COOLDOWN = 30  # an unknown `kid` refetches the JWKS at most this often
 _CLAIMS = ["iss", "aud", "sub", "idp", "scp", "run", "iat", "exp", "jti"]
 _FORWARDED_PREFIXES = ("data:", "tools:data_")
+_OPERATOR_PREFIXES = ("data:source.", "data:role.")
+_COMPANY_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+_OWNER_KEY = re.compile(r"[0-9a-f]{64}")
+_COMPANY_ROLES = frozenset({"owner", "admin", "member"})
 
 
 class Unauthenticated(Exception):
     """The request is refused; deliberately carries no detail."""
+
+
+@dataclass(frozen=True)
+class Workspace:
+    """Whose own sources the caller asks for: a company's, with their role, or a person's."""
+
+    company_id: str | None = None
+    role: str | None = None
+    owner_key: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -39,6 +55,7 @@ class Caller:
     identity_provider: str
     scopes: frozenset[str]
     run_id: str
+    workspace: Workspace | None = None  # None: operator sources
 
 
 class SigningKeys(Protocol):
@@ -96,7 +113,7 @@ class Verifier:
                 assertion,
                 key,
                 algorithms=["ES256"],
-                audience=AUDIENCE,
+                audience=[AUDIENCE, WORKSPACE_AUDIENCE],
                 issuer=self._issuer,
                 leeway=_LEEWAY,
                 options=cast(Any, {"require": _CLAIMS}),
@@ -110,7 +127,7 @@ class Verifier:
         iat, exp, scp = claims["iat"], claims["exp"], claims["scp"]
         strings = (claims["sub"], claims["idp"], claims["run"], claims["jti"])
         if (
-            claims["aud"] != AUDIENCE  # one audience, as Neuron mints it
+            claims["aud"] not in (AUDIENCE, WORKSPACE_AUDIENCE)  # one audience, as Neuron mints it
             or not all(isinstance(v, str) and 0 < len(v) <= _MAX_CLAIM_CHARS for v in strings)
             or not isinstance(scp, list)
             or not all(isinstance(s, str) and len(s) <= _MAX_CLAIM_CHARS for s in scp)
@@ -118,15 +135,41 @@ class Verifier:
             or type(exp) is not int
             or not 0 < exp - iat <= _MAX_LIFETIME
             or iat > now + _LEEWAY
-            or not self._replay.first_use(claims["jti"], exp, now)
         ):
             raise Unauthenticated
+        workspace = _workspace(claims)
+        if not self._replay.first_use(claims["jti"], exp, now):
+            raise Unauthenticated
+        # Grants on operator sources mean nothing in a workspace, so none is reached from one.
+        ignored = () if workspace is None else _OPERATOR_PREFIXES
         return Caller(
             subject=claims["sub"],
             identity_provider=claims["idp"],
-            scopes=frozenset(s for s in scp if s.startswith(_FORWARDED_PREFIXES)),
+            scopes=frozenset(
+                s for s in scp if s.startswith(_FORWARDED_PREFIXES) and not s.startswith(ignored)
+            ),
             run_id=claims["run"],
+            workspace=workspace,
         )
+
+
+def _workspace(claims: dict[str, Any]) -> Workspace | None:
+    """Exactly a company and a role in it, or an owner key; for the other audience, neither."""
+    found = {
+        name: claims[name] for name in ("workspace", "workspace_role", "owner") if name in claims
+    }
+    if claims["aud"] == AUDIENCE and not found:
+        return None
+    if claims["aud"] == WORKSPACE_AUDIENCE and all(isinstance(v, str) for v in found.values()):
+        if found.keys() == {"owner"} and _OWNER_KEY.fullmatch(found["owner"]):
+            return Workspace(owner_key=found["owner"])
+        if (
+            found.keys() == {"workspace", "workspace_role"}
+            and _COMPANY_ID.fullmatch(found["workspace"])
+            and found["workspace_role"] in _COMPANY_ROLES
+        ):
+            return Workspace(company_id=found["workspace"], role=found["workspace_role"])
+    raise Unauthenticated
 
 
 class JwksKeys:

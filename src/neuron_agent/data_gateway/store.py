@@ -1,0 +1,181 @@
+# Copyright 2026 Md Nisar Ahmed
+# SPDX-License-Identifier: Apache-2.0
+
+"""Workspaces' own data sources, in the gateway's schema `gateway_sources` (ADR 0024 decision 2;
+DG-05.05; `deploy/data_gateway/sources.sql`).
+
+Every read and change names the owner, taken from the caller's signed assertion, and the
+password opens only for that owner. A source of another workspace is the same as none.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass, field, replace
+
+import psycopg
+from psycopg.rows import class_row
+from psycopg_pool import ConnectionPool
+from pydantic import SecretStr
+
+from neuron_agent.data_gateway.audit import conninfo
+from neuron_agent.data_gateway.auth import Workspace
+from neuron_agent.data_gateway.vault import Binding, Unreadable, Vault
+
+PREFIX = "ws_"
+_POOL_SIZE = 8  # below the login's CONNECTION LIMIT
+_CONNECT_TIMEOUT = 5
+_COLUMNS = (
+    "source_id, owner, title, host, port, dbname, username, ca_pem, key_id, password, version"
+)
+
+
+def owner_of(workspace: Workspace) -> str:
+    if workspace.company_id is not None:
+        return f"company:{workspace.company_id}"
+    if workspace.owner_key is None:
+        raise ValueError("a workspace is a company's or a person's")
+    return f"person:{workspace.owner_key}"
+
+
+@dataclass(frozen=True)
+class StoredSource:
+    source_id: str
+    owner: str = field(repr=False)
+    title: str
+    host: str = field(repr=False)
+    port: int
+    dbname: str = field(repr=False)
+    username: str = field(repr=False)
+    ca_pem: str | None = field(repr=False)
+    key_id: str
+    password: bytes = field(repr=False)  # encrypted
+    version: int
+
+    @property
+    def binding(self) -> Binding:
+        return Binding(
+            self.source_id,
+            self.owner,
+            self.host,
+            self.port,
+            self.dbname,
+            self.username,
+            self.ca_pem,
+        )
+
+
+class NotStored(Exception):
+    """The database refused the source. PostgreSQL's own error would quote the row."""
+
+
+class SourceStore:
+    def __init__(self, dsn: str, password: SecretStr, vault: Vault, *, verify_tls: bool) -> None:
+        self._vault = vault
+        self._pool = ConnectionPool(
+            conninfo(
+                dsn, password, verify_tls=verify_tls, application="neuron-data-gateway-sources"
+            ),
+            min_size=1,
+            max_size=_POOL_SIZE,
+            timeout=_CONNECT_TIMEOUT,
+            open=False,
+        )
+        self._pool.open(wait=False)
+
+    def close(self) -> None:
+        self._pool.close()
+
+    def add(
+        self,
+        workspace: Workspace,
+        *,
+        title: str,
+        host: str,
+        port: int,
+        dbname: str,
+        username: str,
+        ca_pem: str | None,
+        password: SecretStr,
+    ) -> str:
+        """Store a source and give its new ID. Raises `NotStored`; the caller checks every length
+        first, so that a refused row does not reach the database's own log."""
+        source_id = PREFIX + secrets.token_hex(16)
+        binding = Binding(source_id, owner_of(workspace), host, port, dbname, username, ca_pem)
+        key_id, sealed = self._vault.seal(password, binding)
+        try:
+            with self._pool.connection() as conn:
+                conn.execute("INSERT INTO gateway_sources.ids VALUES (%s)", (source_id,))
+                conn.execute(
+                    "INSERT INTO gateway_sources.sources (source_id, owner, title, host, port,"
+                    " dbname, username, ca_pem, key_id, password)"
+                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        source_id,
+                        binding.owner,
+                        title,
+                        host,
+                        port,
+                        dbname,
+                        username,
+                        ca_pem,
+                        key_id,
+                        sealed,
+                    ),
+                )
+        except psycopg.Error:
+            raise NotStored from None
+        return source_id
+
+    def get(self, workspace: Workspace, source_id: str) -> StoredSource | None:
+        with (
+            self._pool.connection() as conn,
+            conn.cursor(row_factory=class_row(StoredSource)) as cursor,
+        ):
+            return cursor.execute(
+                f"SELECT {_COLUMNS} FROM gateway_sources.sources"  # noqa: S608 # nosec B608
+                " WHERE source_id = %s AND owner = %s",
+                (source_id, owner_of(workspace)),
+            ).fetchone()
+
+    def password(self, workspace: Workspace, source: StoredSource) -> SecretStr:
+        """Raises `Unreadable`. The owner comes from the caller, never from the stored row."""
+        binding = replace(source.binding, owner=owner_of(workspace))
+        return self._vault.open(source.key_id, source.password, binding)
+
+    def delete(self, workspace: Workspace, source_id: str) -> bool:
+        with self._pool.connection() as conn:
+            done = conn.execute(
+                "DELETE FROM gateway_sources.sources WHERE source_id = %s AND owner = %s",
+                (source_id, owner_of(workspace)),
+            )
+        return done.rowcount == 1
+
+    def rekey(self) -> tuple[int, list[str]]:
+        """Encrypt every password again that another key encrypted: how many, and the sources whose
+        password does not open. Each is its own transaction, so it can be stopped and run again."""
+        changed, unreadable, after = 0, list[str](), ""
+        while True:
+            with (
+                self._pool.connection() as conn,
+                conn.cursor(row_factory=class_row(StoredSource)) as cursor,
+            ):
+                source = cursor.execute(
+                    f"SELECT {_COLUMNS} FROM gateway_sources.sources"  # noqa: S608 # nosec B608
+                    " WHERE key_id <> %s AND source_id > %s ORDER BY source_id LIMIT 1 FOR UPDATE",
+                    (self._vault.writing, after),
+                ).fetchone()
+                if source is None:
+                    return changed, unreadable
+                after = source.source_id
+                try:
+                    password = self._vault.open(source.key_id, source.password, source.binding)
+                except Unreadable:
+                    unreadable.append(source.source_id)
+                    continue
+                conn.execute(
+                    "UPDATE gateway_sources.sources SET key_id = %s, password = %s"
+                    " WHERE source_id = %s",
+                    (*self._vault.seal(password, source.binding), source.source_id),
+                )
+                changed += 1
