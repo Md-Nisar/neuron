@@ -273,12 +273,12 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
 
 **Keys for workspaces' database passwords.** The feature that uses them is not finished, so there is nothing to rotate yet. To rotate:
 
-1. Add the new key as the secret file `_sources_key_<new id>`: 64 hex digits, from `openssl rand -hex 32`. Keep the old file.
+1. Add the new key as the secret file `_sources_key_<new id>`: 64 hex digits, from `openssl rand -hex 32`. Keep the old file, and never use an ID again for another key.
 2. Set `APP_DATA_GATEWAY_SOURCES_KEY_ID` to the new ID and restart the gateway.
-3. Run `neuron-data-gateway rekey-sources`. If it stops, run it again. It lists any password that does not open.
-4. Once it reports none, remove the old file and restart the gateway.
+3. Run `neuron-data-gateway rekey-sources`. Run it again until it says `0 passwords encrypted again` with no `FAIL` line. A `FAIL` line names a source whose password does not open: put its key back, or the workspace must enter the password again.
+4. Only then remove the old file and restart the gateway.
 
-Keep a copy of the keys outside the database's backups. Without its key, a stored password is lost and the workspace must enter it again.
+Keep a copy of the keys outside the database's backups. Without its key, a stored password is lost. If a key leaks, a new one does not protect copies already taken: the workspaces must change their database passwords.
 
 ### Audit
 

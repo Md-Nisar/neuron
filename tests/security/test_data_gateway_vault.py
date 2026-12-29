@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,7 +11,7 @@ import pytest
 from pydantic import SecretStr
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
-from neuron_agent.data_gateway import main
+from neuron_agent.data_gateway import main, store
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.vault import Binding, Unreadable, Vault
 
@@ -26,6 +27,13 @@ def test_the_password_comes_back_and_is_not_in_what_is_stored() -> None:
     assert PASSWORD.get_secret_value().encode() not in sealed
     assert vault.open(key_id, sealed, PLACE) == PASSWORD
     assert vault.seal(PASSWORD, PLACE)[1] != sealed
+
+
+def test_no_error_or_repr_shows_what_is_kept() -> None:
+    assert "example.com" not in repr(PLACE) and "company:1" not in repr(PLACE)
+    with pytest.raises(ValueError, match="not valid text") as refused:
+        Vault({"k1": A}, "k1").seal(SecretStr("hidden\ud800"), PLACE)
+    assert refused.value.__suppress_context__
 
 
 @pytest.mark.parametrize(
@@ -112,6 +120,25 @@ def test_rekeying_refuses_without_its_settings_and_shows_no_secret(
         assert main.rekey_sources(settings) == 2
     said = "".join(capsys.readouterr())
     assert "too-short" not in said and "secret-host" not in said and "login-password" not in said
+
+
+def test_rekeying_an_unreachable_store_names_no_host(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(store, "_CONNECT_TIMEOUT", 1)
+    monkeypatch.setattr(logging.getLogger("psycopg.pool"), "disabled", False)  # put back after
+    (tmp_path / "_sources_password").write_text("login-password")
+    (tmp_path / "_sources_key_k1").write_text(A.get_secret_value())
+    settings = DataGatewaySettings(  # type: ignore[call-arg]
+        _env_file=None,
+        secrets_dir=tmp_path,
+        sources_dsn="host=127.0.0.1 port=1 user=secret-login dbname=x",
+        sources_key_id="k1",
+    )
+    assert main.rekey_sources(settings) == 2
+    said = "".join(capfd.readouterr())
+    assert "refused: stopped" in said
+    assert "secret-login" not in said and "127.0.0.1" not in said
 
 
 def test_a_sources_file_cannot_take_a_workspaces_id(tmp_path: Path) -> None:

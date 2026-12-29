@@ -13,6 +13,7 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass, field, replace
 
+import psycopg
 from psycopg.rows import class_row
 from psycopg_pool import ConnectionPool
 from pydantic import SecretStr
@@ -64,6 +65,10 @@ class StoredSource:
         )
 
 
+class NotStored(Exception):
+    """The database refused the source. PostgreSQL's own error would quote the row."""
+
+
 class SourceStore:
     def __init__(self, dsn: str, password: SecretStr, vault: Vault, *, verify_tls: bool) -> None:
         self._vault = vault
@@ -93,29 +98,33 @@ class SourceStore:
         ca_pem: str | None,
         password: SecretStr,
     ) -> str:
-        """Store a source and give its new ID."""
+        """Store a source and give its new ID. Raises `NotStored`; the caller checks every length
+        first, so that a refused row does not reach the database's own log."""
         source_id = PREFIX + secrets.token_hex(16)
         binding = Binding(source_id, owner_of(workspace), host, port, dbname, username, ca_pem)
         key_id, sealed = self._vault.seal(password, binding)
-        with self._pool.connection() as conn:
-            conn.execute("INSERT INTO gateway_sources.ids VALUES (%s)", (source_id,))
-            conn.execute(
-                "INSERT INTO gateway_sources.sources (source_id, owner, title, host, port,"
-                " dbname, username, ca_pem, key_id, password)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (
-                    source_id,
-                    binding.owner,
-                    title,
-                    host,
-                    port,
-                    dbname,
-                    username,
-                    ca_pem,
-                    key_id,
-                    sealed,
-                ),
-            )
+        try:
+            with self._pool.connection() as conn:
+                conn.execute("INSERT INTO gateway_sources.ids VALUES (%s)", (source_id,))
+                conn.execute(
+                    "INSERT INTO gateway_sources.sources (source_id, owner, title, host, port,"
+                    " dbname, username, ca_pem, key_id, password)"
+                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        source_id,
+                        binding.owner,
+                        title,
+                        host,
+                        port,
+                        dbname,
+                        username,
+                        ca_pem,
+                        key_id,
+                        sealed,
+                    ),
+                )
+        except psycopg.Error:
+            raise NotStored from None
         return source_id
 
     def get(self, workspace: Workspace, source_id: str) -> StoredSource | None:

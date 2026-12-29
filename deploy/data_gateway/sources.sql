@@ -35,18 +35,32 @@ BEGIN
         CREATE ROLE gateway_sources_writer LOGIN;
     END IF;
 END $$;
--- Reset whatever an older role had.
+-- Reset whatever an older role had, memberships and direct grants (below) included.
 ALTER ROLE gateway_sources_writer
     NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT LOGIN
     CONNECTION LIMIT 10;
 ALTER ROLE gateway_sources_writer SET statement_timeout = '5s';
+DO $$
+DECLARE
+    parent name;
+BEGIN
+    FOR parent IN SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+                  WHERE m.member = 'gateway_sources_writer'::regrole
+    LOOP
+        EXECUTE format('REVOKE %I FROM gateway_sources_writer', parent);
+    END LOOP;
+    IF EXISTS (SELECT FROM pg_auth_members WHERE member = 'gateway_sources_writer'::regrole) THEN
+        RAISE EXCEPTION 'gateway_sources_writer is still a member of another role: revoke it';
+    END IF;
+END $$;
 
 DO $$
 BEGIN
     EXECUTE format('REVOKE TEMP ON DATABASE %I FROM PUBLIC', current_database());
 END $$;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-REVOKE ALL ON SCHEMA gateway_sources FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM gateway_sources_writer;
+REVOKE ALL ON SCHEMA gateway_sources FROM PUBLIC, gateway_sources_writer;
 REVOKE ALL ON ALL TABLES IN SCHEMA gateway_sources FROM PUBLIC, gateway_sources_writer;
 GRANT USAGE ON SCHEMA gateway_sources TO gateway_sources_writer;
 GRANT INSERT ON gateway_sources.ids TO gateway_sources_writer;

@@ -15,7 +15,7 @@ import json
 import re
 import secrets
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -35,12 +35,12 @@ class Binding:
     """What a password belongs to, and the only place it may be sent."""
 
     source_id: str
-    owner: str
-    host: str
+    owner: str = field(repr=False)
+    host: str = field(repr=False)
     port: int
-    dbname: str
-    username: str
-    ca_pem: str | None
+    dbname: str = field(repr=False)
+    username: str = field(repr=False)
+    ca_pem: str | None = field(repr=False)
 
     def bytes(self, key_id: str) -> bytes:
         values = (self.source_id, self.owner, self.host, self.port, self.dbname, self.username)
@@ -64,7 +64,10 @@ class Vault:
     def seal(self, password: SecretStr, binding: Binding) -> tuple[str, bytes]:
         """The writing key's ID, and the encrypted password."""
         nonce = secrets.token_bytes(_NONCE_BYTES)
-        text = password.get_secret_value().encode()
+        try:
+            text = password.get_secret_value().encode()
+        except UnicodeEncodeError:  # it holds the whole password
+            raise ValueError("the password is not valid text") from None
         sealed = self._keys[self.writing].encrypt(nonce, text, binding.bytes(self.writing))
         return self.writing, nonce + sealed
 

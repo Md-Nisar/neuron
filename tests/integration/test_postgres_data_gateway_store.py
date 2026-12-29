@@ -16,7 +16,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from pydantic import SecretStr
 
 from neuron_agent.data_gateway.auth import Workspace
-from neuron_agent.data_gateway.store import SourceStore, StoredSource, owner_of
+from neuron_agent.data_gateway.store import NotStored, SourceStore, StoredSource, owner_of
 from neuron_agent.data_gateway.vault import Unreadable, Vault
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres]
@@ -173,8 +173,30 @@ def test_a_deleted_sources_id_is_not_given_out_again(
     source = _add(store)
     assert store.delete(OURS, source.source_id)
     monkeypatch.setattr(secrets, "token_hex", lambda _: source.source_id.removeprefix("ws_"))
-    with pytest.raises(psycopg.errors.UniqueViolation):
+    with pytest.raises(NotStored) as refused:
         _add(store)
+    assert refused.value.__suppress_context__ and not str(refused.value)
+
+
+def test_running_the_script_again_takes_back_what_the_login_gained(database: Database) -> None:
+    extra = f"extra_{uuid.uuid4().hex[:8]}"
+    database.admin(f"CREATE ROLE {extra}")
+    try:
+        database.admin(f"GRANT {extra} TO gateway_sources_writer")
+        database.admin("GRANT CREATE ON SCHEMA public, gateway_sources TO gateway_sources_writer")
+        database.admin(SCHEMA.read_text())
+        with psycopg.connect(
+            database.dsn, password=database.password.get_secret_value(), autocommit=True
+        ) as conn:
+            for statement in (
+                f"SET ROLE {extra}",
+                "CREATE TABLE public.mine (id integer)",
+                "CREATE TABLE gateway_sources.mine (id integer)",
+            ):
+                with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(statement.encode())
+    finally:
+        database.admin(f"DROP ROLE {extra}")
 
 
 def test_the_login_can_use_only_its_schema(database: Database) -> None:

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
+import logging
 import ssl
 import sys
 import urllib.request
@@ -123,13 +124,14 @@ def draft_verified(args: argparse.Namespace, settings: DraftVerifiedSettings) ->
 def rekey_sources(settings: DataGatewaySettings) -> int:
     """Encrypt workspaces' passwords again with the writing key; 1 when one does not open, 2 when
     refused. As in `draft_verified`, an error shows only its type."""
-    password = settings.sources_password()
-    if settings.sources_dsn is None or password is None or settings.sources_key_id is None:
-        return _refused(
-            "set APP_DATA_GATEWAY_SOURCES_DSN, APP_DATA_GATEWAY_SOURCES_KEY_ID and the secret"
-            " file _sources_password"
-        )
+    logging.getLogger("psycopg.pool").disabled = True  # its warnings name the host and login
     try:
+        password = settings.sources_password()
+        if settings.sources_dsn is None or password is None or settings.sources_key_id is None:
+            return _refused(
+                "set APP_DATA_GATEWAY_SOURCES_DSN, APP_DATA_GATEWAY_SOURCES_KEY_ID and the secret"
+                " file _sources_password"
+            )
         vault = Vault(settings.sources_keys(), settings.sources_key_id)
         verify_tls = settings.env in {"staging", "production"}
         store = SourceStore(settings.sources_dsn, password, vault, verify_tls=verify_tls)
