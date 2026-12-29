@@ -187,6 +187,10 @@ server still lists that company for the person.
   it has tabs: People (change roles, remove people), Invitations, Usage and Settings (leave; for
   owners also export and deletion). The page offers only what the person's role allows; the server
   decides. Its lists load again when the person comes back to the browser tab.
+- **Data** (`src/features/datasources`, ADR 0024): where owners and admins connect the company's database.
+  Shown only while the service has it on. The password is read once from its field, which is
+  emptied as it is sent; it is in no state, storage or message. Table and column names are untrusted
+  text. `readOnlyLogin.sql` is the script the page offers; an integration test runs it.
 - **Invitation links** are `<origin>/#join=<token>`: browsers do not send the part after `#` to any
   server. The link survives signing in, does nothing until the person gives a name and confirms, and
   leaves the address bar once used or dismissed. `e2e/workspaces.spec.ts` runs the whole flow.

@@ -1,9 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { SourceTitles, titleLoader } from "@/features/datasources/SourceTitles";
 import { parseGrounding, type DataCitation, type DataResult } from "@/lib/stream";
 import { accessibilityViolations } from "@/test/axe";
+import { jsonResponse } from "@/test/sse";
 
 import { DataCards } from "./DataCards";
 
@@ -170,5 +172,59 @@ describe("data citation fields of a final payload", () => {
     { ...CERTIFIED, result: { ...RESULT, truncated: "no" } },
   ])("refuses a malformed citation", (bad) => {
     expect(() => parseGrounding({ ...payload, data_citations: [bad] })).toThrow(TypeError);
+  });
+});
+
+describe("an answer from a company's own database", () => {
+  const own = (letter: string): DataCitation => ({
+    ...EXPLORATORY,
+    query_id: letter.repeat(32),
+    source_id: `ws_${letter.repeat(32)}`,
+    executed_as: "workspace",
+  });
+
+  it("names the database by its title and says who can read the question", async () => {
+    // The second one is connected after the first answer.
+    const lists = [[own("a")], [own("a"), own("c")]];
+    const fetch = vi.fn<typeof globalThis.fetch>(() => {
+      const sources = (lists.length > 1 ? lists.shift() : lists[0])?.map(({ source_id }) => ({
+        source_id,
+        title: source_id.startsWith("ws_a") ? "Shop" : "Hospital",
+        state: "on",
+      }));
+      return Promise.resolve(jsonResponse(200, { status: "ok", sources }));
+    });
+    const load = titleLoader({
+      apiUrl: "http://api",
+      getAccessToken: () => "t",
+      onSessionEnded: vi.fn(),
+      fetch,
+    });
+    const cards = (citations: DataCitation[]) => (
+      <SourceTitles value={load}>
+        <DataCards citations={citations} numbersUnmatched={null} />
+      </SourceTitles>
+    );
+    const { container, rerender } = render(cards([own("a")]));
+    expect(await screen.findByText("Shop")).toBeInTheDocument();
+    expect(screen.getByText(/can see what you ask it/)).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/ws_|Ran as/);
+    rerender(cards([own("a"), own("c"), { ...own("c"), query_id: "e".repeat(32) }]));
+    expect(await screen.findAllByText("Hospital")).toHaveLength(2);
+    expect(screen.queryByText("A database that is no longer connected")).toBeNull();
+    rerender(cards([own("a"), own("c"), own("d")]));
+    expect(await screen.findByText("A database that is no longer connected")).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
+  it("asks for no names while answers come from the operator's sources", () => {
+    const load = vi.fn();
+    render(
+      <SourceTitles value={load}>
+        <DataCards citations={[CERTIFIED]} numbersUnmatched={null} />
+      </SourceTitles>,
+    );
+    expect(load).not.toHaveBeenCalled();
+    expect(screen.queryByText(/can see what you ask it/)).toBeNull();
   });
 });

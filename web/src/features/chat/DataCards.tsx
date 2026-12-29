@@ -1,6 +1,8 @@
 import { Database, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { isOwnSource, SEEN_BY_COMPANY } from "@/features/datasources/messages";
+import { useSourceTitle } from "@/features/datasources/SourceTitles";
 import type { DataCitation } from "@/lib/stream";
 
 import { CitedResult } from "./CitedResult";
@@ -28,6 +30,9 @@ export function DataCards({
           </li>
         ))}
       </ul>
+      {citations.some((citation) => isOwnSource(citation.source_id)) && (
+        <p className="text-xs text-muted-foreground">{SEEN_BY_COMPANY}</p>
+      )}
       {numbersUnmatched !== null && numbersUnmatched > 0 && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <TriangleAlert aria-hidden="true" className="size-3.5" />
@@ -45,6 +50,7 @@ function DataCard({
   position,
   count,
 }: Readonly<{ citation: DataCitation; position: number; count: number }>) {
+  const source = useSourceTitle(citation.source_id);
   const certified = citation.trust === "certified";
   const names = citation.terms.map((term) => displaySafe(term.name));
   const rows = `${String(citation.row_count)} ${citation.row_count === 1 ? "row" : "rows"}`;
@@ -61,10 +67,21 @@ function DataCard({
         {names.length > 0 && <span className="font-medium">{names.join(", ")}</span>}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-muted-foreground">
+        {source !== null && (
+          <>
+            <dt>Database</dt>
+            <dd className="[overflow-wrap:anywhere]">{displaySafe(source)}</dd>
+          </>
+        )}
         <dt>Tables</dt>
         <dd className="break-all">{citation.tables.map(displaySafe).join(", ") || "none"}</dd>
-        <dt>Ran as</dt>
-        <dd className="break-all">{displaySafe(citation.executed_as)}</dd>
+        {/* A workspace's own source has one login for everyone: nothing to tell. */}
+        {!isOwnSource(citation.source_id) && (
+          <>
+            <dt>Ran as</dt>
+            <dd className="break-all">{displaySafe(citation.executed_as)}</dd>
+          </>
+        )}
         <dt>Result</dt>
         <dd>{citation.truncated ? `${rows}, truncated` : rows}</dd>
       </dl>

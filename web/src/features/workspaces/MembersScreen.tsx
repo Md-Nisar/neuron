@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { displaySafe } from "@/features/chat/displaySafe";
 import type { DataDeps } from "@/features/data/api";
+import { listSources, type DataSource } from "@/features/datasources/api";
+import { DataSection, MemberDataSection } from "@/features/datasources/DataSection";
+import { ApiError } from "@/lib/request";
 
 import type { Workspace } from "./api";
 import { CompanyExportSection } from "./CompanyExportSection";
@@ -21,6 +24,26 @@ export function MembersScreen({
 }: Readonly<{ deps: DataDeps; workspace: Workspace; onLeft: () => void }>) {
   const [tab, setTab] = useState("people");
   const [peopleVersion, setPeopleVersion] = useState(0);
+  // Databases are off in most services, and then nothing here speaks of them.
+  const [hasData, setHasData] = useState(false);
+  const [sources, setSources] = useState<DataSource[]>([]);
+  useEffect(() => {
+    let stale = false;
+    listSources(deps).then(
+      (found) => {
+        if (stale) return;
+        setHasData(true);
+        setSources(found);
+      },
+      (error: unknown) => {
+        const off = error instanceof ApiError && error.kind === "not_found";
+        if (!stale) setHasData(!off);
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [deps]);
   return (
     <section
       aria-label="Company"
@@ -35,7 +58,10 @@ export function MembersScreen({
         </p>
       </div>
       {workspace.role === "member" ? (
-        <LeaveSection deps={deps} onLeft={onLeft} />
+        <>
+          <MemberDataSection sources={sources} />
+          <LeaveSection deps={deps} onLeft={onLeft} />
+        </>
       ) : (
         <Tabs
           activationMode="manual" // a tab loads its data: arrow keys only move past it
@@ -48,6 +74,7 @@ export function MembersScreen({
           <TabsList aria-label="Company sections">
             <TabsTrigger value="people">People</TabsTrigger>
             <TabsTrigger value="invitations">Invitations</TabsTrigger>
+            {hasData && <TabsTrigger value="data">Data</TabsTrigger>}
             <TabsTrigger value="usage">Usage</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
@@ -57,6 +84,9 @@ export function MembersScreen({
           {/* Kept while another tab shows: a new link cannot be shown again. */}
           <TabsContent value="invitations" forceMount hidden={tab !== "invitations"}>
             <InvitationsSection deps={deps} version={peopleVersion} />
+          </TabsContent>
+          <TabsContent value="data">
+            <DataSection deps={deps} />
           </TabsContent>
           <TabsContent value="usage">
             <UsageSection deps={deps} />

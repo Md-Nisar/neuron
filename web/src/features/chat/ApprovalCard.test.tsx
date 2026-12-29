@@ -43,6 +43,14 @@ function view(state: MessageApproval) {
 }
 
 describe("ApprovalCard", () => {
+  it("says who can read a question to the company's database, and only then", () => {
+    const { unmount } = view(approval({ name: "data_ask", args: { question: "Which?" } }));
+    expect(screen.getByText(/Whoever runs this database can see/)).toBeInTheDocument();
+    unmount();
+    view(approval());
+    expect(screen.queryByText(/Whoever runs this database/)).toBeNull();
+  });
+
   it("shows the tool and its arguments in full, and passes the user's choice on", async () => {
     const { onDecide } = view(approval());
 

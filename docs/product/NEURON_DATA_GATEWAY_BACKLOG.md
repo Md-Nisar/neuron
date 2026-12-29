@@ -2182,13 +2182,13 @@ DG-05.07 does.
 
 **Story.** As an admin, I want to connect our database without help from an engineer.
 
-- [ ] The company page has a "Data" tab for owners and admins, with the ADR's five steps.
-- [ ] The first step gives a copyable script for a read-only login, tested on PostgreSQL 16.
-- [ ] Before connecting, the form states that everyone in the workspace sees the same data, and what is sent to the AI provider.
-- [ ] The password field is never filled in again and is cleared from the page after sending.
-- [ ] Each failure says what to do next. Turning off and deleting ask for confirmation.
-- [ ] Members see which source an answer came from by its title, not its ID, and are told the company can see what they ask it.
-- [ ] Works with a keyboard and on a phone, and passes the accessibility checks.
+- [x] The company page has a "Data" tab for owners and admins, with the ADR's five steps.
+- [x] The first step gives a copyable script for a read-only login, tested on PostgreSQL 16.
+- [x] Before connecting, the form states that everyone in the workspace sees the same data, and what is sent to the AI provider.
+- [x] The password field is never filled in again and is cleared from the page after sending.
+- [x] Each failure says what to do next. Turning off and deleting ask for confirmation.
+- [x] Members see which source an answer came from by its title, not its ID, and are told the company can see what they ask it.
+- [x] Works with a keyboard and on a phone, and passes the accessibility checks.
 
 ### DG-05.12 Leaving, deleting and exporting a company (#1038)
 

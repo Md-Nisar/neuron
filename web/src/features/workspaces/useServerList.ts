@@ -7,7 +7,11 @@ import { workspaceErrorText } from "./messages";
  * ends by reading the list again, also after a refusal: what was to change may be gone. A new
  * `version` reads it again too, and so does coming back to the page: someone may have joined.
  */
-export function useServerList<T>(load: () => Promise<T[]>, version = 0) {
+export function useServerList<T>(
+  load: () => Promise<T[]>,
+  version = 0,
+  errorText: (error: unknown) => string = workspaceErrorText,
+) {
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const queue = useRef(Promise.resolve());
@@ -17,12 +21,12 @@ export function useServerList<T>(load: () => Promise<T[]>, version = 0) {
     try {
       await action?.();
     } catch (failure) {
-      refused = workspaceErrorText(failure);
+      refused = errorText(failure);
     }
     try {
       setItems(await load());
     } catch (failure) {
-      refused ??= workspaceErrorText(failure);
+      refused ??= errorText(failure);
     }
     setError(refused);
   }
