@@ -430,27 +430,42 @@ def test_four_hostile_sources_do_not_keep_the_others_out(monkeypatch: pytest.Mon
 
 
 @pytest.mark.usefixtures("_fresh")
-def test_a_late_source_is_left_alone_longer_each_time_and_can_recover(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_late_server_is_left_alone_longer_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also when it answers in time in between, as one that hangs only statements would."""
     monkeypatch.setattr(contained, "_FIRST_REST", 0.5)
     with (
         _server(_never_greets) as hanging,
         _server(lambda conn: conn.close()) as closing,
         _workspace("shop", hanging, "a") as late,
-        _workspace("shop", closing, "a") as sound,
+        _workspace("again", closing, "a") as quick,  # the same server, added again
+        _workspace("other", closing, "b") as other,  # another company's
     ):
         _late(late)
-        with pytest.raises(ExecutionBusy):
-            late.column_types()
+        for executor in (late, quick):
+            with pytest.raises(ExecutionBusy):
+                executor.column_types()
+        with pytest.raises(ExecutionFailed) as failed:
+            other.column_types()
+        assert not isinstance(failed.value, ExecutionBusy)
         time.sleep(0.6)
+        _types(quick)
         _late(late)
         time.sleep(0.6)
         with pytest.raises(ExecutionBusy):  # twice as long
             late.column_types()
-        time.sleep(0.5)
-        _types(sound)
-        assert "shop" not in contained._resting._sources
+
+
+def test_two_late_calls_at_once_count_once_and_an_hour_forgives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resting = contained._Resting()
+    resting.late("s")
+    resting.late("s")
+    assert resting._servers["s"][0] == 1
+    now = time.monotonic()
+    monkeypatch.setattr(contained.time, "monotonic", lambda: now + 3700)
+    resting.late("s")
+    assert resting._servers["s"][0] == 1
 
 
 def test_one_owners_sources_share_its_places(monkeypatch: pytest.MonkeyPatch) -> None:

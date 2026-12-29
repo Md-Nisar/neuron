@@ -517,9 +517,12 @@ def create_app(
         return _Refused(503, Status.ERROR, ReasonCode.INTERNAL)
 
     def ask_workspace(
-        request: AskRequest, who: Caller, record: audit.Record, limit: float | None
+        request: AskRequest,
+        who: Caller,
+        stored: StoredSource,
+        record: audit.Record,
+        limit: float | None,
     ) -> Envelope:
-        stored = of_workspace(who, "ask", request.source_id, record)
         disabled = Envelope(
             status=Status.DISABLED,
             reason_code=ReasonCode.FEATURE_DISABLED,
@@ -537,8 +540,12 @@ def create_app(
             reason = ReasonCode.TIMEOUT
         except ExecutionFailed:
             pass
-        except Unreadable:
-            log.error("data_gateway_source_password_unreadable", source_id=stored.source_id)
+        except (Unreadable, ValueError) as exc:  # ValueError: a row this version cannot use
+            log.error(
+                "data_gateway_source_unusable",
+                source_id=stored.source_id,
+                error=type(exc).__name__,
+            )
         else:
             with one_budget(limit):
                 return answer(
@@ -656,7 +663,10 @@ def create_app(
     @app.post("/v1/ask")
     async def ask(request: AskRequest, who: Who, record: Audit, limit: Limit) -> Envelope:
         if who.workspace is not None:
-            envelope = await admission.run(who, lambda: ask_workspace(request, who, record, limit))
+            stored = await run_in_threadpool(of_workspace, who, "ask", request.source_id, record)
+            envelope = await admission.run(
+                who, lambda: ask_workspace(request, who, stored, record, limit)
+            )
             record.status, record.reason_code = envelope.status, envelope.reason_code
             return envelope
         role = permitted(who, "ask", request.source_id, record)

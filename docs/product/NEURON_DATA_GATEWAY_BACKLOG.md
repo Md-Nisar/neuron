@@ -2123,7 +2123,8 @@ DG-05.07 does.
 - [x] Limits hold per source, per owner and over all workspace sources; one busy workspace does not block another.
 - [x] A source whose server was killed at the deadline is refused for a while, and four hostile sources no longer make every other
       workspace "busy", as DG-05.04 measured. Readiness still opens no connection to a workspace source.
-- [x] A column whose type in the database no longer matches the reviewed one is hidden until reviewed.
+- [x] A column whose type in the database no longer matches the reviewed one is hidden, within 60 seconds,
+      until reviewed.
 - [x] The database user name is in no answer, citation, prompt or audit record; `workspace` stands in its place. The SQL model is
       not told that the database limits rows to the caller. A user name such as `postgres.ref` works.
 - [x] If the store is down, workspace sources answer an error and operator sources keep working.

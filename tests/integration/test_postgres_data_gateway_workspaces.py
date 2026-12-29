@@ -50,7 +50,6 @@ from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway import contained, workspaces
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.auth import Verifier, Workspace
-from neuron_agent.data_gateway.contained import ContainedExecutor
 from neuron_agent.data_gateway.destination import Destination
 from neuron_agent.data_gateway.engine import Baseline
 from neuron_agent.data_gateway.store import SourceStore
@@ -270,13 +269,13 @@ def test_a_running_question_runs_nothing_after_a_change(
 ) -> None:
     assert gateway.ask()["status"] == "ok"
     ran: list[str] = []
-    run = ContainedExecutor.run
+    ask = contained._Child.ask
 
-    def counted(self: ContainedExecutor, *args: Any, **more: Any) -> Any:
-        ran.append("run")
-        return run(self, *args, **more)
+    def counted(self: contained._Child, operation: str, *args: Any) -> Any:
+        ran.append(operation)
+        return ask(self, operation, *args)
 
-    monkeypatch.setattr(ContainedExecutor, "run", counted)
+    monkeypatch.setattr(contained._Child, "ask", counted)
 
     def now() -> None:
         if change is not None:
@@ -389,21 +388,21 @@ def test_readiness_never_connects_to_a_workspaces_source(
 def test_an_unused_source_keeps_no_password_in_memory(
     gateway: Gateway, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(workspaces, "KEPT_SECONDS", 2.0)
     assert gateway.ask()["status"] == "ok"
-    first = gateway.sources._kept[gateway.source_id]
-    monkeypatch.setattr(workspaces, "KEPT_SECONDS", 0.05)
-    time.sleep(0.1)
-    other = gateway.source_id
-    gateway.source_id = gateway.store.add(
-        Workspace(company_id=str(OURS.workspace_id)),
-        title="Second",
-        host=HOST,
-        port=5432,
-        dbname="none",
-        username="none",
-        ca_pem=None,
-        password=SecretStr("p"),
-    )
-    gateway.change("state = 'on', tables = %s::jsonb", json.dumps(TABLES))
-    gateway.ask()
-    assert other not in gateway.sources._kept and first.executor._closed
+    executor = gateway.sources._kept[gateway.source_id].executor
+    gateway.ask(THEIRS)  # another company's question does not close it
+    assert not executor._closed
+    time.sleep(3.5)
+    assert executor._closed and not gateway.sources._kept
+    assert gateway.sources._sweeper is None
+    assert gateway.ask()["status"] == "ok"
+
+
+def test_a_row_that_cannot_be_used_is_an_error_with_a_log(gateway: Gateway) -> None:
+    gateway.change("tables = '{}'")
+    with structlog.testing.capture_logs() as logs:
+        assert gateway.ask()["status"] == "error"
+    assert [e["event"] for e in logs if e["log_level"] == "error"] == [
+        "data_gateway_source_unusable"
+    ]

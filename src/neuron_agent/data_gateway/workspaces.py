@@ -25,14 +25,15 @@ from neuron_agent.data_gateway.contained import ContainedExecutor
 from neuron_agent.data_gateway.destination import Destination, Network
 from neuron_agent.data_gateway.executor import MAX_BYTES, ExecutionFailed, Rows, Runs
 from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, SourceConfig
-from neuron_agent.data_gateway.store import SourceStore, StoredSource
+from neuron_agent.data_gateway.store import SourceStore, StoredSource, owner_of
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql
 
 log = structlog.get_logger(__name__)
 
 KEPT_SECONDS = 300.0  # an executor, which holds a password, unused this long is dropped
 MAX_KEPT = 64
-# How long the columns' types are trusted, as long as a login's rights (`HARDENED_SECONDS`).
+# How long the columns' types are trusted, as long as a login's rights (`HARDENED_SECONDS`): a
+# column whose type changed is hidden within this.
 TYPES_SECONDS = 60.0
 
 
@@ -66,6 +67,11 @@ class _Guarded:
     def run(
         self, statement: ValidatedSql, *, role: str, max_rows: int, max_bytes: int = MAX_BYTES
     ) -> Rows:
+        return self._kept.executor.run(
+            statement, role=role, max_rows=max_rows, max_bytes=max_bytes, still=self._still
+        )
+
+    def _still(self) -> None:
         stored = self._kept.stored
         try:
             now = self._store.get(self._workspace, stored.source_id)
@@ -73,7 +79,6 @@ class _Guarded:
             raise ExecutionFailed from exc
         if now is None or not now.on or now.version != stored.version:
             raise ExecutionFailed
-        return self._kept.executor.run(statement, role=role, max_rows=max_rows, max_bytes=max_bytes)
 
 
 class WorkspaceSources:
@@ -84,6 +89,7 @@ class WorkspaceSources:
         self._refused, self._allow_private = tuple(refused), allow_private
         self._lock = threading.Lock()
         self._kept: OrderedDict[str, _Kept] = OrderedDict()  # by source, last used last
+        self._sweeper: threading.Timer | None = None
 
     def listed(self, workspace: Workspace) -> list[StoredSource]:
         return [stored for stored in self._store.owned(workspace) if stored.on]
@@ -92,7 +98,7 @@ class WorkspaceSources:
         """The workspace's source, on or not. Raises `psycopg.Error` when the store is down."""
         stored = self._store.get(workspace, source_id)
         if stored is None or not stored.on:
-            self._drop(source_id)
+            self._drop(source_id, owner_of(workspace))
         return stored
 
     def open(self, workspace: Workspace, stored: StoredSource) -> Opened:
@@ -109,8 +115,13 @@ class WorkspaceSources:
         return Opened(shown, _Guarded(self._store, workspace, kept), (stored.version, columns))
 
     def close(self) -> None:
-        for source_id in list(self._kept):
-            self._drop(source_id)
+        with self._lock:
+            kept = list(self._kept.values())
+            self._kept.clear()
+            if self._sweeper is not None:
+                self._sweeper.cancel()
+        for one in kept:
+            one.executor.close()
         self._store.close()
 
     def _keep(self, workspace: Workspace, stored: StoredSource) -> _Kept:
@@ -127,10 +138,10 @@ class WorkspaceSources:
                 gone = []
             kept.used = now
             self._kept.move_to_end(stored.source_id)
-            for source_id, other in list(self._kept.items()):
-                if now - other.used <= KEPT_SECONDS and len(self._kept) <= MAX_KEPT:
-                    break
-                gone.append(self._kept.pop(source_id))
+            if len(self._kept) > MAX_KEPT:
+                gone.append(self._kept.popitem(last=False)[1])
+            if self._sweeper is None:
+                self._sweep_later()
         for other in gone:
             other.executor.close()
         return kept
@@ -165,10 +176,27 @@ class WorkspaceSources:
         )
         return source, executor
 
-    def _drop(self, source_id: str) -> None:
+    def _drop(self, source_id: str, owner: str) -> None:
         with self._lock:
-            kept = self._kept.pop(source_id, None)
-        if kept is not None:
+            kept = self._kept.get(source_id)
+            if kept is None or kept.stored.owner != owner:  # asked about by another workspace
+                return
+            del self._kept[source_id]
+        kept.executor.close()
+
+    def _sweep_later(self) -> None:
+        self._sweeper = threading.Timer(KEPT_SECONDS / 2, self._sweep)
+        self._sweeper.daemon = True
+        self._sweeper.start()
+
+    def _sweep(self) -> None:
+        with self._lock:
+            oldest = time.monotonic() - KEPT_SECONDS
+            gone = [self._kept.pop(i) for i, k in list(self._kept.items()) if k.used < oldest]
+            self._sweeper = None
+            if self._kept:
+                self._sweep_later()
+        for kept in gone:
             kept.executor.close()
 
 

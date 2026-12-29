@@ -388,27 +388,29 @@ _pool = _Pool()
 
 
 class _Resting:
-    """The sources whose server ran past its time, and until when each is left alone."""
+    """The servers that ran past their time, each with its owner, and until when it is left alone.
+    An answer in time shortens nothing: a hostile server can choose what hangs."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._sources: OrderedDict[str, tuple[int, float]] = OrderedDict()
+        self._servers: OrderedDict[Hashable, tuple[int, float]] = OrderedDict()
 
-    def __contains__(self, source_id: str) -> bool:
+    def __contains__(self, server: Hashable) -> bool:
         with self._lock:
-            return time.monotonic() < self._sources.get(source_id, (0, 0.0))[1]
+            return time.monotonic() < self._servers.get(server, (0, 0.0))[1]
 
-    def late(self, source_id: str) -> None:
+    def late(self, server: Hashable) -> None:
+        now = time.monotonic()
         with self._lock:
-            times = self._sources.pop(source_id, (0, 0.0))[0] + 1
+            times, until = self._servers.get(server, (0, 0.0))
+            if now < until:
+                return  # it began before the rest did
+            times = times + 1 if now < until + _LONGEST_REST else 1
             rest = min(_FIRST_REST * 2 ** min(times - 1, 10), _LONGEST_REST)
-            self._sources[source_id] = times, time.monotonic() + rest
-            if len(self._sources) > _MOST_RESTING:
-                self._sources.popitem(last=False)
-
-    def in_time(self, source_id: str) -> None:
-        with self._lock:
-            self._sources.pop(source_id, None)
+            self._servers[server] = times, now + rest
+            self._servers.move_to_end(server)
+            if len(self._servers) > _MOST_RESTING:
+                self._servers.popitem(last=False)
 
 
 _resting = _Resting()
@@ -441,13 +443,22 @@ class ContainedExecutor:
         self._source, self._passwords, self._dial = source, dict(passwords), dial
         self._ca = ca
         self._owner: Hashable = self if owner is None else owner
-        self._rests = owner is not None
+        # A source moved to another server starts anew; one added again for the same one does not.
+        place = source.database
+        self._server = None if owner is None else (owner, place.host, place.port)
         self._slots = threading.BoundedSemaphore(MAX_PER_SOURCE)
         self._closed = False
 
     def run(
-        self, statement: ValidatedSql, *, role: str, max_rows: int, max_bytes: int = MAX_BYTES
+        self,
+        statement: ValidatedSql,
+        *,
+        role: str,
+        max_rows: int,
+        max_bytes: int = MAX_BYTES,
+        still: Callable[[], None] | None = None,
     ) -> Rows:
+        """`still` is called when nothing is left to wait for, and may raise to stop the run."""
         if not isinstance(statement, ValidatedSql) or not statement.made_for(
             self._source.source_id
         ):
@@ -456,6 +467,7 @@ class ContainedExecutor:
             "run",
             {"sql": statement.sql, "role": role, "max_rows": max_rows, "max_bytes": max_bytes},
             lambda reply: _rows(reply, max_rows, max_bytes),
+            still,
         )
 
     def check(self) -> Report:
@@ -501,14 +513,19 @@ class ContainedExecutor:
             _pool.end(child)
 
     def _ask[T](
-        self, operation: str, arguments: dict[str, Any], read: Callable[[dict[str, Any]], T]
+        self,
+        operation: str,
+        arguments: dict[str, Any],
+        read: Callable[[dict[str, Any]], T],
+        still: Callable[[], None] | None = None,
     ) -> T:
-        source_id = self._source.source_id
-        if self._rests and source_id in _resting:
+        if self._server in _resting:
             raise ExecutionBusy
         if not self._slots.acquire(timeout=_WAIT_FOR_CHILD):
             raise ExecutionBusy
         try:
+            if self._server in _resting:  # since the wait for the slot
+                raise ExecutionBusy
             child = _pool.take(self)
             if child is None:
                 _pool.reserve(self._owner)
@@ -519,6 +536,8 @@ class ContainedExecutor:
             try:
                 if child is None:
                     child = self._start(deadline)
+                if still is not None:
+                    still()
                 reply = child.ask(operation, arguments, deadline)
                 error = reply.get("error")
                 if error is None:
@@ -542,9 +561,9 @@ class ContainedExecutor:
                 )
                 raise ExecutionFailed from None
             finally:
-                if self._rests:
-                    late = time.monotonic() - begun > allowed + _LATE_SECONDS
-                    (_resting.late if late else _resting.in_time)(source_id)
+                late = time.monotonic() - begun > allowed + _LATE_SECONDS
+                if self._server is not None and late:
+                    _resting.late(self._server)
                 if child is not None:
                     fresh = time.monotonic() - child.started < LIFE_SECONDS
                     if keep and fresh and not self._closed:
