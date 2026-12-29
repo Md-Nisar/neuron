@@ -22,6 +22,7 @@ import re
 from collections.abc import Callable, Sequence
 from datetime import datetime
 from enum import StrEnum
+from typing import NamedTuple
 
 import sqlglot
 from sqlglot import exp
@@ -139,9 +140,26 @@ def _visible(scope: ValueScope, column: str, run: Run) -> set[object] | None:
 # --- The exact-literal check (DG-01.18, #699) ---------------------------------------------------
 # The check above matches a named value loosely, so "student loans" finds "Student loan"; the
 # statement may still compare the column with the engine's own spelling and match no row. Each
-# string the statement compares with `=` or `IN` against a `category` column is looked up exactly,
-# under the caller's role: a string no visible row holds would turn into a zero or an empty
-# answer, so the question is refused instead. It also covers values the engine did not name.
+# string the statement compares with a `category` column, by `=`, `IN` or a `LIKE`/`ILIKE` with no
+# wildcard, is looked up as compared, under the caller's role: a string no visible row holds would
+# turn into a zero or an empty answer, so the question is refused instead. It also covers values
+# the engine did not name.
+
+# Column names that say nothing about what they hold: a product's `name` and a region's `name`
+# are different things, so finding a string in one does not make it a value of the other.
+_GENERIC = frozenset(
+    {
+        "name", "title", "label", "type", "status", "category", "code", "value", "kind",
+        "description",
+    }
+)  # fmt: skip
+
+
+class _Compared(NamedTuple):
+    table: str
+    column: str
+    text: str
+    any_case: bool = False  # by ILIKE
 
 
 def _passes_up_to(node: exp.Expr) -> exp.Expr | None:
@@ -220,47 +238,77 @@ def _table_of(column: exp.Column, catalog: Catalog) -> str | None:
     return None
 
 
+def _conditions(tree: exp.Expr) -> list[exp.Expr]:
+    """The conditions every row of the answer passes through: a `WHERE`, a `HAVING` or an inner
+    join's `ON`, in a query reached as `_passes_up_to` and `_required_ctes` say."""
+    ctes = _required_ctes(tree)
+    found: list[exp.Expr] = []
+    for clause in tree.find_all(exp.Where, exp.Having, exp.Join):
+        if isinstance(clause, exp.Join):
+            # An outer join's ON keeps the rows it does not match.
+            condition = None if clause.side else clause.args.get("on")
+        else:
+            condition = clause.this
+        if condition is None:
+            continue
+        top = _passes_up_to(clause)
+        if top is not None and _reached([top], ctes):
+            found.append(condition)
+    return found
+
+
+def _parts(condition: exp.Expr, kind: type[exp.Connector]) -> list[exp.Expr]:
+    """What `kind` (`AND` or `OR`) joins in `condition`, parentheses aside, left to right."""
+    parts, left = [], [condition]
+    while left:
+        node = left.pop()
+        if isinstance(node, exp.Paren):
+            left.append(node.this)
+        elif isinstance(node, kind):
+            left += [node.expression, node.this]
+        else:
+            parts.append(node)
+    return parts
+
+
+def _compared(node: exp.Expr, catalog: Catalog) -> list[_Compared]:
+    """The strings `node` compares with a `category` column known to be one table's."""
+    pairs: list[tuple[exp.Expression, exp.Expression]] = []
+    if isinstance(node, exp.EQ):
+        pairs = [(node.this, node.expression), (node.expression, node.this)]
+    elif isinstance(node, exp.In):
+        pairs = [(node.this, value) for value in node.expressions]
+    elif isinstance(node, exp.Like | exp.ILike) and not node.args.get("negate"):  # `NOT LIKE`
+        pattern = _string(node.expression)
+        if pattern is not None and not re.search(r"[%_\\]", pattern):
+            pairs = [(node.this, node.expression)]
+    found = []
+    for column, value in pairs:
+        text = _string(value)
+        if not isinstance(column, exp.Column) or text is None:
+            continue
+        table = _table_of(column, catalog)
+        spec = catalog.tables[table].get(column.name) if table is not None else None
+        if table is not None and spec is not None and spec.tag is Tag.CATEGORY:
+            found.append(_Compared(table, column.name, text, isinstance(node, exp.ILike)))
+    return found
+
+
 def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
-    column, in a condition every matching row must meet: only under `AND`, in a `WHERE`, an inner
-    join's `ON` or a `HAVING` that every row of the answer passes through (`_passes_up_to`,
-    `_required_ctes`), so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set
+    column, in a condition every matching row must meet: only under `AND`, in a condition of
+    `_conditions`, so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set
     operation or a select list, where a string absent from the data can be right. A string under
     `UPPER` or `LOWER` is included as Postgres computes it (`_string`). A column under a function,
     in a pattern, or not known to be one table's (`_table_of`) is not included."""
-    tree = sqlglot.parse_one(sql, dialect=DIALECT)
-    ctes = _required_ctes(tree)
-    found: list[tuple[str, str, str]] = []
-
-    def required(node: exp.Expr) -> bool:
-        parent = node.parent
-        while isinstance(parent, exp.And | exp.Paren):
-            parent = parent.parent
-        if isinstance(parent, exp.Join) and parent.side:
-            return False  # an outer join's ON keeps the rows it does not match
-        if not isinstance(parent, exp.Where | exp.Having | exp.Join):
-            return False
-        top = _passes_up_to(parent)
-        return top is not None and _reached([top], ctes)
-
-    def compared(column: exp.Expression, value: exp.Expression) -> list[tuple[str, str, str]]:
-        text = _string(value)
-        if not isinstance(column, exp.Column) or text is None:
-            return []
-        table = _table_of(column, catalog)
-        spec = catalog.tables[table].get(column.name) if table is not None else None
-        if table is None or spec is None or spec.tag is not Tag.CATEGORY:
-            return []
-        return [(table, column.name, text)]
-
-    for node in tree.find_all(exp.EQ, exp.In):
-        if isinstance(node, exp.EQ):
-            entries = compared(node.this, node.expression) + compared(node.expression, node.this)
-        else:
-            entries = [entry for value in node.expressions for entry in compared(node.this, value)]
-        if entries and required(node):
-            found += [e for e in dict.fromkeys(entries) if e not in found]
-    return found
+    found = [
+        (one.table, one.column, one.text)
+        for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
+        for part in _parts(condition, exp.And)
+        if isinstance(part, exp.EQ | exp.In)
+        for one in _compared(part, catalog)
+    ]
+    return list(dict.fromkeys(found))
 
 
 def _string(node: exp.Expression) -> str | None:
@@ -282,49 +330,84 @@ def named(sql: str, catalog: Catalog) -> tuple[NamedValue, ...]:
     else in the compared table."""
     values = []
     for table, column, text in literals(sql, catalog):
-        others = sorted(
-            t
-            for t, columns in catalog.tables.items()
-            if t != table and (spec := columns.get(column)) and spec.tag is Tag.CATEGORY
-        )
+        others = _elsewhere(table, column, catalog)
         values.append(NamedValue(text, text, others[0] if others else table, (column,)))
     return tuple(values)
 
 
+def _elsewhere(table: str, column: str, catalog: Catalog) -> list[str]:
+    """The other tables with a category column of this name; none for a generic name."""
+    if column.lower() in _GENERIC:
+        return []
+    return sorted(
+        t
+        for t, columns in catalog.tables.items()
+        if t != table and (spec := columns.get(column)) and spec.tag is Tag.CATEGORY
+    )
+
+
 def check_literals(sql: str, catalog: Catalog, run: Run) -> Outcome:
-    """`NOT_IN_DATA` if a compared string has no row the caller can see in its column, nor in a
-    category column of the same name in another table; a lookup that cannot be built or run
-    refuses nothing, as above."""
+    """`NOT_IN_DATA` if a condition every row must meet can match none, because of strings with
+    no row the caller can see: one such string under `AND`, or one in every branch of an `OR`.
+    A lookup that cannot be built or run refuses nothing, as above."""
     try:
-        compared = literals(sql, catalog)
+        conditions = _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
     except sqlglot.errors.ParseError:
         return Outcome.FOUND
-    run = _bounded(run, MAX_LOOKUPS)
-    for table, column, value in compared:
-        # The compared table first, then every other table with a category column of the same
-        # name: a fact table's rows are filtered by the caller's scope, so a state code with no
-        # visible complaint still exists in `states`, and the answer zero is right.
-        tables = [table] + sorted(
-            t
-            for t, columns in catalog.tables.items()
-            if t != table and (spec := columns.get(column)) and spec.tag is Tag.CATEGORY
-        )
-        seen: list[bool | None] = []
-        for candidate in tables:
-            seen.append(_exact(run, candidate, column, value))
-            if seen[-1]:
-                break
-        if seen and all(found is False for found in seen):  # any None: inconclusive
-            return Outcome.NOT_IN_DATA
+    absent = _absent(catalog, run)
+    parts = [part for condition in conditions for part in _parts(condition, exp.And)]
+    parts.sort(key=lambda part: isinstance(part, exp.Or))  # last: an OR could use every lookup
+    if any(_dead(part, catalog, absent) for part in parts):
+        return Outcome.NOT_IN_DATA
     return Outcome.FOUND
 
 
-def _exact(run: Run, table: str, column: str, value: str) -> bool | None:
+def _dead(
+    node: exp.Expr, catalog: Catalog, absent: Callable[[_Compared], bool], *, branch: bool = False
+) -> bool:
+    """Whether `node` is known to match no row. An `IN` counts as soon as one of its strings is
+    absent, since the answer would silently leave it out; in a `branch` of an `OR`, whose strings
+    may be spellings to try, only when all are."""
+    if len(parts := _parts(node, exp.And)) > 1:
+        return any(_dead(part, catalog, absent, branch=branch) for part in parts)
+    if len(parts := _parts(node, exp.Or)) > 1:
+        return all(_dead(part, catalog, absent, branch=True) for part in parts)
+    node = parts[0]
+    compared = _compared(node, catalog)
+    if branch and isinstance(node, exp.In):
+        return 0 < len(compared) == len(node.expressions) and all(map(absent, compared))
+    return any(map(absent, compared))
+
+
+def _absent(catalog: Catalog, run: Run) -> Callable[[_Compared], bool]:
+    """Whether a string is known to be in no row the caller can see: in its column, nor in a
+    category column of the same name in another table (`_elsewhere`). At most `MAX_LOOKUPS`
+    lookups in all."""
+    run = _bounded(run, MAX_LOOKUPS)
+    known: dict[_Compared, bool] = {}
+
+    def absent(one: _Compared) -> bool:
+        if one not in known:
+            # The compared table first, then the others: a fact table's rows are filtered by the
+            # caller's scope, so a state code with no visible complaint still exists in `states`,
+            # and the answer zero is right.
+            known[one] = True
+            for table in [one.table, *_elsewhere(one.table, one.column, catalog)]:
+                if _held(run, table, one) is not False:  # None: inconclusive
+                    known[one] = False
+                    break
+        return known[one]
+
+    return absent
+
+
+def _held(run: Run, table: str, one: _Compared) -> bool | None:
     schema, name = table.split(".", 1)
+    compare = exp.ILike if one.any_case else exp.EQ
     query = (
         exp.select("1")
         .from_(exp.table_(name, db=schema))
-        .where(exp.EQ(this=exp.column(column), expression=exp.Literal.string(value)))
+        .where(compare(this=exp.column(one.column), expression=exp.Literal.string(one.text)))
         .limit(1)
     )
     rows = run(query.sql(dialect=DIALECT), 1)
