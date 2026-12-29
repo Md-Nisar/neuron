@@ -46,7 +46,7 @@ OPTIONS: dict[str, Any] = {
 
 class FakeGateway:
     def __init__(self) -> None:
-        self.reply: tuple[int, dict[str, Any]] = (200, {"status": "ok"})
+        self.reply: tuple[int, dict[str, Any]] = (200, {"status": "ok", "source_id": SOURCE})
         self.asked: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
 
     async def post(
@@ -100,6 +100,8 @@ def company(
 def test_only_an_owner_or_admin_with_the_permission_manages(
     company: Company, method: str, path: str, body: dict[str, Any] | None
 ) -> None:
+    if method == "GET":
+        company.gateway.reply = (200, {"status": "ok"})
     events: list[Any] = []
     with recording(events.append):
         company.role("member")
@@ -131,6 +133,13 @@ def test_a_member_may_list(company: Company) -> None:
     company.gateway.reply = (200, {"status": "ok", "sources": [row]})
     listed = company("GET", ROOT, scopes="workspaces:read")
     assert listed.json()["sources"] == [{**row, "details": None}]
+    # Even if the gateway said too much.
+    details = {"version": 1, "place": PLACE, "tables": {}}
+    company.gateway.reply = (200, {"status": "ok", "sources": [{**row, "details": details}]})
+    for role, scopes in (("member", SCOPES), ("admin", "workspaces:read")):
+        company.role(role)
+        assert HOST not in company("GET", ROOT, scopes=scopes).text
+    assert HOST in company("GET", ROOT).text
 
 
 @pytest.mark.parametrize(("method", "path", "body"), CHANGES)
@@ -143,7 +152,14 @@ def test_a_change_is_audited_with_who_where_and_which(
         assert company(method, path, body).status_code < 300
         company.gateway.reply = (200, {"status": "error", "problem": "wrong_login"})
         assert company(method, path, body).status_code == 422
-    done, refused = (e for e in events if e["event"] == "data_source_managed")
+        company.gateway.reply = (503, {"status": "error", "reason_code": "timeout"})
+        assert company(method, path, body).status_code == 503
+        company.gateway.reply = (200, {"status": "ok", "source_id": "not one of ours"})
+        assert company(method, path, body).status_code == 503
+    done, refused, late, odd = (e for e in events if e["event"] == "data_source_managed")
+    for event in (late, odd):
+        assert (event["outcome"], event["reason"]) == ("error", "data_sources_unavailable")
+    assert "not one of ours" not in str(odd)
     assert (done["outcome"], done["resource_id"]) == ("allowed", SOURCE)
     assert (refused["outcome"], refused["reason"]) == ("denied", "data_source_wrong_login")
     for event in (done, refused):
@@ -165,7 +181,7 @@ def test_the_password_is_sent_to_the_gateway_and_found_nowhere_else(
         {"version": 1, "tables": {PASSWORD: {PASSWORD: PASSWORD}}},
     ]
     replies: list[tuple[int, dict[str, Any]]] = [
-        (200, {"status": "ok"}),
+        (200, {"status": "ok", "source_id": SOURCE}),
         (200, {"status": "error", "problem": "wrong_login"}),
         (200, {"status": "ok", "password": PASSWORD}),
         (500, {"status": "error", "message": PASSWORD}),
@@ -204,6 +220,25 @@ def test_the_gateways_codes_become_neurons_errors(
         expected[0],
         f"data_source_{expected[1]}",
     )
+
+
+def test_the_audit_tells_on_from_off_and_names_a_refused_source(company: Company) -> None:
+    events: list[Any] = []
+    with recording(events.append):
+        for on in (True, False):
+            company("PUT", f"{ROOT}/{SOURCE}/state", {"version": 1, "on": on})
+        company.gateway.reply = (200, {"status": "denied", "reason_code": "source_forbidden"})
+        company("DELETE", f"{ROOT}/{SOURCE}")
+    assert [(e["action"], e["outcome"], e["resource_id"]) for e in events] == [
+        ("data:turn_on_source", "allowed", SOURCE),
+        ("data:turn_off_source", "allowed", SOURCE),
+        ("data:delete_source", "denied", SOURCE),
+    ]
+
+
+def test_a_member_learns_nothing_from_an_id_of_another_form(company: Company) -> None:
+    company.role("member")
+    assert company("DELETE", f"{ROOT}/acme").status_code == 403
 
 
 def test_an_id_of_another_form_is_one_that_does_not_exist(company: Company) -> None:

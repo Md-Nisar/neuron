@@ -85,7 +85,14 @@ def test_a_forbidden_import_is_reported_by_name(tmp_path: Path) -> None:
     )
     (tmp_path / "services").mkdir()
     (tmp_path / "services" / "svc.py").write_text(
-        "import neuron_agent.data_gateway.executor\n", encoding="utf-8"
+        "import neuron_agent.data_gateway.executor\n"
+        "import neuron_agent.data_gateway.source_contract\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "services" / "data_sources.py").write_text(
+        "from neuron_agent.data_gateway.source_contract import Problem\n"
+        "import neuron_agent.data_gateway.contract\n",
+        encoding="utf-8",
     )
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools" / "data.py").write_text(
@@ -98,7 +105,9 @@ def test_a_forbidden_import_is_reported_by_name(tmp_path: Path) -> None:
         "data_gateway/executor.py imports neuron_agent.knowledge.retrieval",
     }
     assert outside_violations(tmp_path) == {
+        "services/data_sources.py imports neuron_agent.data_gateway.contract",
         "services/svc.py imports neuron_agent.data_gateway.executor",
+        "services/svc.py imports neuron_agent.data_gateway.source_contract",
         "tools/data.py imports neuron_agent.data_gateway.executor",
         "tools/data.py imports neuron_agent.data_gateway.executor.run",
     }

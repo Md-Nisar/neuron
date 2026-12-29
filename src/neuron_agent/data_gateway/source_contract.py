@@ -13,7 +13,15 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StrictBool,
+    field_validator,
+    model_validator,
+)
 
 from neuron_agent.data_gateway.contract import (
     ReasonCode as ReasonCode,  # re-exported with Status for that layer
@@ -22,6 +30,7 @@ from neuron_agent.data_gateway.contract import Status as Status
 
 MAX_TABLES = 100  # one source uses at most
 MAX_COLUMNS = 300  # one table uses at most
+MAX_ALL_COLUMNS = 2000  # one source uses at most, so that a list of sources stays small
 
 _ONE_LINE = r"^[^\x00-\x1f\x7f]+$"
 SourceId = Annotated[str, Field(pattern=r"^ws_[0-9a-f]{32}$")]
@@ -114,6 +123,12 @@ class DataSourceTables(_Model):
     tables: dict[
         TableName, Annotated[dict[ColumnName, ChosenColumn], Field(max_length=MAX_COLUMNS)]
     ] = Field(max_length=MAX_TABLES)
+
+    @model_validator(mode="after")
+    def _not_too_many(self) -> DataSourceTables:
+        if sum(map(len, self.tables.values())) > MAX_ALL_COLUMNS:
+            raise ValueError("too many columns")
+        return self
 
 
 class SaveTablesRequest(DataSourceTables):

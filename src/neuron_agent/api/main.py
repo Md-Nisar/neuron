@@ -847,7 +847,7 @@ async def handle_request_validation_error(
 ) -> JSONResponse:
     # Only each error's type and location: pydantic's `input` would log the request text.
     errors = [{"type": e["type"], "loc": e["loc"]} for e in exc.errors()]
-    if request.url.path.startswith("/v1/workspace/data-sources"):
+    if _route_path(request.scope).startswith("/v1/workspace/data-sources"):
         # A location inside a customer's tables holds their names, and a stray key anything typed.
         errors = [{"type": e["type"]} for e in exc.errors()]
     logger.warning("agent_request_validation_failed", errors=errors)

@@ -35,6 +35,7 @@ from neuron_agent.data_gateway.source_contract import (
     SwitchSourceRequest,
 )
 from neuron_agent.errors.base import (
+    AppError,
     AuthorizationError,
     DataSourceNotFoundError,
     DataSourceRefusedError,
@@ -43,7 +44,7 @@ from neuron_agent.errors.base import (
 )
 from neuron_agent.observability.audit import Outcome, audit
 from neuron_agent.security import egress, identity_assertion
-from neuron_agent.security.auth import Principal, principal_owner_key
+from neuron_agent.security.auth import Principal, principal_data_key, principal_owner_key
 from neuron_agent.security.authorization import AuthorizationContext
 
 __all__ = [  # the bodies and replies of the routes, which never import the gateway
@@ -82,6 +83,12 @@ def _of[T: BaseModel](model: type[T], source_id: str, body: BaseModel | None = N
     return model.model_validate({"source_id": source_id, **(dict(body) if body else {})})
 
 
+def _manages(principal: Principal | None) -> bool:
+    if principal is None or CONNECT not in principal.scopes:
+        return False
+    return principal.workspace is None or principal.workspace.role in {"owner", "admin"}
+
+
 def _json(body: BaseModel) -> dict[str, object]:
     """The request as sent: the one place that takes the password out of its wrapper."""
     sent = body.model_dump(mode="json", exclude_none=True)
@@ -103,9 +110,14 @@ class DataSources:
             )
 
     async def listed(self, principal: Principal | None) -> ManagedSources:
-        """Every source for who manages them; title and state only for a member."""
-        return await self._call(
-            "list_managed_sources", principal, ListManagedRequest(), ManagedSources
+        """Every source for who manages them; title and state only for anyone else."""
+        body = ListManagedRequest()
+        found = await self._call("list_managed_sources", principal, body, ManagedSources)
+        if _manages(principal):
+            return found
+        return ManagedSources(
+            status=found.status,
+            sources=[s.model_copy(update={"details": None}) for s in found.sources],
         )
 
     async def connect(
@@ -116,7 +128,7 @@ class DataSources:
     async def edit(
         self, principal: Principal | None, source_id: str, edit: DataSourceEdit
     ) -> ManageReply:
-        return await self._change("edit_source", principal, _of(EditSourceRequest, source_id, edit))
+        return await self._change("edit_source", principal, edit, EditSourceRequest, source_id)
 
     async def tables(self, principal: Principal | None, source_id: str) -> SourceTables:
         self._may_manage(principal, "list_source_tables")
@@ -126,17 +138,17 @@ class DataSources:
     async def save_tables(
         self, principal: Principal | None, source_id: str, tables: DataSourceTables
     ) -> ManageReply:
-        body = _of(SaveTablesRequest, source_id, tables)
-        return await self._change("save_source_tables", principal, body)
+        return await self._change(
+            "save_source_tables", principal, tables, SaveTablesRequest, source_id
+        )
 
     async def switch(
         self, principal: Principal | None, source_id: str, state: DataSourceState
     ) -> ManageReply:
-        body = _of(SwitchSourceRequest, source_id, state)
-        return await self._change("switch_source", principal, body)
+        return await self._change("switch_source", principal, state, SwitchSourceRequest, source_id)
 
     async def delete(self, principal: Principal | None, source_id: str) -> ManageReply:
-        return await self._change("delete_source", principal, _of(SourceRequest, source_id))
+        return await self._change("delete_source", principal, None, SourceRequest, source_id)
 
     async def aclose(self) -> None:
         if self._client is not None:
@@ -146,9 +158,8 @@ class DataSources:
         """An owner or admin of the company, or a person in their own workspace. The role was read
         for this request; the gateway checks the one in the assertion again."""
         self._on()
-        if principal is not None and CONNECT in principal.scopes:
-            if principal.workspace is None or principal.workspace.role in {"owner", "admin"}:
-                return
+        if _manages(principal):
+            return
         self._audit(principal, action, None, "denied", "not_allowed")
         raise AuthorizationError("managing a data source needs the owner or admin role")
 
@@ -165,7 +176,7 @@ class DataSources:
         audit(
             "data_source_managed",
             outcome=outcome,
-            actor=principal_owner_key(principal, key.get_secret_value())[:12]
+            actor=principal_data_key(principal, key.get_secret_value())[:12]
             if principal is not None and key is not None
             else None,
             issuer_id=self._settings.auth_issuer_id,
@@ -176,17 +187,39 @@ class DataSources:
         )
 
     async def _change(
-        self, action: str, principal: Principal | None, body: BaseModel
+        self,
+        action: str,
+        principal: Principal | None,
+        body: BaseModel | None,
+        request: type[BaseModel] = ConnectSourceRequest,
+        source_id: str | None = None,
     ) -> ManageReply:
-        self._may_manage(principal, action)
-        source_id = getattr(body, "source_id", None)
+        """`body` for that source, or a new one; recorded however it ends, since the gateway may
+        have done it even where its answer never came."""
+        done = action
+        if isinstance(body, DataSourceState):
+            done = "turn_on_source" if body.on else "turn_off_source"
+        self._may_manage(principal, done)
+        outcome: Outcome = "error"
+        reason: str | None = "cancelled"
+        named: str | None = None  # only in the form the gateway gives: the rest is anyone's text
         try:
+            if source_id is not None:
+                body = _of(request, source_id, body)
+                named = source_id
+            assert body is not None  # noqa: S101 # nosec B101 - `connect` has one
             reply = await self._call(action, principal, body, ManageReply)
-        except DataSourceRefusedError as exc:
-            self._audit(principal, action, source_id, "denied", exc.context.code)
+            if _SOURCE_ID.fullmatch(reply.source_id or "") is None:
+                raise DataSourcesUnavailableError("the data service named no source")
+            outcome, reason, named = "allowed", None, reply.source_id
+            return reply
+        except AppError as exc:
+            refused = DataSourceRefusedError | DataSourceNotFoundError | AuthorizationError
+            outcome = "denied" if isinstance(exc, refused) else "error"
+            reason = exc.context.code
             raise
-        self._audit(principal, action, source_id or reply.source_id, "allowed", None)
-        return reply
+        finally:
+            self._audit(principal, done, named, outcome, reason)
 
     async def _call[T: BaseModel](
         self, action: str, principal: Principal | None, body: BaseModel, reply: type[T]
