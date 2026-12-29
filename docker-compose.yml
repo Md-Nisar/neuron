@@ -12,7 +12,7 @@
 # embedded with the fake provider, so the stack makes no external call. To use a real model,
 # put a key and model in `.env` next to this file (compose reads it), for example:
 #   NVIDIA_API_KEY=nvapi-...
-#   APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3-ultra-550b-a55b
+#   APP_DEFAULT_MODEL=nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b
 #   APP_KNOWLEDGE_EMBEDDING_PROVIDER=nvidia   # documents are sent to NVIDIA's API
 #
 # To embed documents on this machine instead, with Qwen3-Embedding 0.6B on the CPU:

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Nightly evaluation: it runs on `nvidia/nemotron-3.5-super-vl-120b-a12b`. The project's NVIDIA key can no longer call Nemotron 3 Ultra. A failed model check now says what its HTTP status means.
 - Security: the local and reference stacks use Keycloak 26.8.4 (from 26.8.2 and 26.8.1) and PostgreSQL 16.16 (from 16.15). pgvector stays at 0.8.7, so existing volumes keep working. Dependabot can open Python update pull requests again: it skips two major versions that `langgraph-api` does not allow.
 - The company pages, the invitation dialog and the sharing panel show less text and fewer boxes. What leaving a company means is shown when a person chooses to leave, before they confirm.
 - A person with no knowledge base is no longer told that their documents have nothing on every question: the knowledge tools are offered only when there is a base to read.
