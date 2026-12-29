@@ -381,8 +381,12 @@ class ContainedExecutor:
     ) -> None:
         if source.database is None:
             raise ValueError(f"source {source.source_id} has no database")
-        if not all(password.get_secret_value() for password in passwords.values()):
-            raise ValueError("a password must not be empty: libpq would look for another")
+        if source.shared_login and source.database.sslmode != "verify-full":
+            raise ValueError("a workspace's database needs sslmode verify-full")
+        for password in passwords.values():
+            # libpq reads up to the NUL, and would look elsewhere for a password it finds empty.
+            if not password.get_secret_value() or "\0" in password.get_secret_value():
+                raise ValueError("a password must not be empty or hold a NUL")
         self._source, self._passwords, self._dial = source, dict(passwords), dial
         self._ca = ca
         self._slots = threading.BoundedSemaphore(MAX_PER_SOURCE)

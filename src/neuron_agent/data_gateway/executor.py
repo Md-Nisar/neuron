@@ -60,6 +60,9 @@ _ROW_GUARD = sql.SQL(
 ROW_BYTES = 16 * 1024
 MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5
+# What a confined process adds: UTF-8, the one codec it can always load, and neither Kerberos (which
+# would stand in for TLS) nor a client certificate.
+_CONTAINED = {"client_encoding": "utf8", "gssencmode": "disable", "sslcertmode": "disable"}
 _WAIT_FOR_CONNECTION = 5.0
 _IDLE_SECONDS = 30.0  # a kept connection unused this long is closed instead of reused
 _READY_CACHE_SECONDS = 10.0
@@ -150,14 +153,12 @@ def connect(
     timeout_ms: int,
     hostaddr: str | None = None,
 ) -> psycopg.Connection[tuple[Any, ...]]:
-    """A new connection to a source's database as one data login. With `hostaddr` it goes to
-    that address, while the certificate must still match `database.host`, and
-    text comes as UTF-8, which needs no codec that a confined process cannot load."""
+    """A new connection to a source's database as one data login. With `hostaddr`, for `child.py`,
+    it goes to that address, while the certificate must still match `database.host`."""
     return psycopg.connect(
         make_conninfo(
             host=database.host,
             hostaddr=hostaddr,
-            client_encoding=None if hostaddr is None else "utf8",
             port=database.port,
             dbname=database.dbname,
             sslmode=database.sslmode,
@@ -172,6 +173,7 @@ def connect(
             tcp_user_timeout=timeout_ms + 10_000,
             options=f"-c idle_in_transaction_session_timeout={timeout_ms * 2}",
             application_name="neuron-data-gateway",
+            **({} if hostaddr is None else _CONTAINED),
         )
     )
 

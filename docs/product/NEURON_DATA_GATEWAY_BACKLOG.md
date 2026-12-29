@@ -2063,7 +2063,8 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 - [x] Staging and production do not start with private addresses allowed.
 - [x] Planted `PGHOSTADDR` and `PGSERVICE` variables, a `~/.pgpass` file and a client certificate are not used. An empty password is refused.
 
-**Result.** `data_gateway/destination.py`. DG-05.07 puts it to use, always with `sslmode` `verify-full`.
+**Result.** `data_gateway/destination.py`. DG-05.07 puts it to use. A gateway behind NAT64 with a prefix of its
+own must list that prefix in `APP_DATA_GATEWAY_WORKSPACE_REFUSED_NETWORKS`.
 
 **Where.** `connect` in `executor.py`; reuse `reject_non_public_address` in `security/input_policy.py`.
 

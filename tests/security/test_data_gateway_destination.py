@@ -81,6 +81,12 @@ def test_the_host_is_one_public_name(host: str) -> None:
         "::ffff:10.0.0.5",
         "64:ff9b::a00:5",
         "2002:a00:5::1",
+        "64:ff9b:1::a00:5",
+        "2001::1",  # Teredo
+        "::10.0.0.5",
+        "fec0::1",
+        "224.0.0.1",
+        "168.63.129.16",  # Azure's platform address
     ],
 )
 def test_a_name_with_any_address_that_is_not_public_is_refused(
@@ -108,7 +114,7 @@ def test_the_operators_refused_networks_hold_for_any_name(
     address: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     dns = _Dns(monkeypatch, [address])
-    refused = [ipaddress.ip_network("93.184.216.0/24")]
+    refused = (ipaddress.ip_network("93.184.216.0/24"),)
     for host in ("api.neuron.test", "alias.example.com"):
         with pytest.raises(AuthorizationError):
             Destination(host, 5432, refused).dial()

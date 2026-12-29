@@ -309,9 +309,17 @@ def test_nothing_but_the_forms_values_reaches_the_driver(
     assert b"reader" in seen[0] and b"planted" not in seen[0]
 
 
-def test_an_empty_password_is_refused() -> None:
-    with pytest.raises(ValueError, match="empty"), _executor(9, ""):
+@pytest.mark.parametrize("password", ["", "\0", "\0after"])
+def test_an_empty_password_is_refused(password: str) -> None:
+    with pytest.raises(ValueError, match="empty"), _executor(9, password):
         pass
+
+
+@pytest.mark.parametrize("sslmode", ["disable", "require", "verify-ca"])
+def test_a_workspaces_database_always_needs_verified_tls(sslmode: str) -> None:
+    source = _source(sslmode=sslmode).model_copy(update={"shared_login": True})
+    with pytest.raises(ValueError, match="verify-full"):
+        ContainedExecutor(source, {"reader": SecretStr("p")}, socket.socket)
 
 
 def test_other_sources_answer_while_a_server_hangs() -> None:

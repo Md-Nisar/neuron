@@ -13,8 +13,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
-from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from neuron_agent.errors.base import AuthorizationError
 from neuron_agent.security.input_policy import reject_non_public_address
@@ -24,6 +23,7 @@ type Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 _LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 # The last label has a letter first, so no form of an IP address is a name.
 _NAME = re.compile(rf"(?=.{{1,253}}\Z)({_LABEL}\.)*[a-z]([a-z0-9-]{{0,61}}[a-z0-9])?")
+_AZURE_PLATFORM = ipaddress.ip_network("168.63.129.16/32")  # in public space; inside every Azure VM
 _CONNECT_TIMEOUT = 5.0
 _MOST_ADDRESSES = 3  # tried in turn, so a name with many cannot hold a relay's thread
 
@@ -33,7 +33,7 @@ class Destination:
     host: str
     port: int
     # The operator's own systems on public addresses.
-    refused: Iterable[Network] = field(default=())
+    refused: tuple[Network, ...] = ()
     allow_private: bool = False  # local tests only
 
     def __post_init__(self) -> None:
@@ -52,8 +52,8 @@ class Destination:
                 reject_non_public_address(address)
             if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
                 address = address.ipv4_mapped
-            if any(address in network for network in self.refused):
-                raise AuthorizationError("the address is on the operator's refuse list")
+            if any(address in network for network in (_AZURE_PLATFORM, *self.refused)):
+                raise AuthorizationError("the address is on a refuse list")
         return found
 
     def dial(self) -> socket.socket:
