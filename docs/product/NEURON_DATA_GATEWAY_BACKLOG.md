@@ -2107,8 +2107,8 @@ DG-05.07 does.
 - [x] A missing, malformed or doubled workspace claim, or an unknown role, is refused.
 - [x] The gateway from before this story refuses the new assertion.
 - [x] A prompt or tool argument naming a workspace changes nothing.
-- [x] Each audit record of a workspace call holds the workspace ID. The audit script upgrades an existing table, and
-      the previous gateway still works after it.
+- [x] Each audit record of a company's call holds the company's ID; a personal one is known by its
+      subject hash and source ID. The audit script upgrades an existing table, and the previous gateway still works after it.
 
 **Where.** `security/identity_assertion.py`, `data_gateway/auth.py`, `data_gateway/audit.py`, `deploy/data_gateway/audit.sql`.
 

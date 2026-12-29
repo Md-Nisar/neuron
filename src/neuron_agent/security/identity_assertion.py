@@ -88,8 +88,8 @@ def mint(
     now: datetime | None = None,
     for_workspace: bool = False,
 ) -> str:
-    """Sign an assertion for the run's verified principal; refuse without one. `for_workspace` asks
-    for the sources of the workspace the run works in: its company's, or else the person's own."""
+    """Sign an assertion for the run's verified principal; refuse without one. Inside a company
+    it always asks for the company's own sources; `for_workspace` asks for the person's own."""
     principal = context.principal
     if principal is None or not principal.subject or not principal.issuer:
         raise AuthorizationError("A verified identity is required to query data.")
@@ -108,7 +108,7 @@ def mint(
         "exp": int((issued + LIFETIME).timestamp()),
         "jti": uuid.uuid4().hex,
     }
-    if for_workspace:
+    if for_workspace or context.workspace is not None:
         claims |= {
             "aud": WORKSPACE_AUDIENCE,
             "scp": [p for p in claims["scp"] if not p.startswith(_OPERATOR_PREFIXES)],

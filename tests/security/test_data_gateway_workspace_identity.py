@@ -53,7 +53,9 @@ def test_a_company_assertion_holds_its_verified_id_and_role() -> None:
 def test_a_personal_assertion_holds_the_owner_key() -> None:
     token = assertion(ALL_TOOLS, for_workspace=True)
     assert _claims(token)["aud"] == NEW
-    assert _verify(token).workspace == Workspace(owner_key="a" * 64)
+    caller = _verify(token)
+    assert caller.workspace == Workspace(owner_key="a" * 64)
+    assert "a" * 64 not in repr(caller)
 
 
 def test_a_personal_assertion_needs_an_owner_key() -> None:
@@ -64,8 +66,14 @@ def test_a_personal_assertion_needs_an_owner_key() -> None:
         )
 
 
-def test_an_operator_assertion_is_as_before_even_inside_a_company() -> None:
+def test_a_company_run_can_ask_for_nothing_but_the_companys_sources() -> None:
+    """The default too, so a caller that forgets to say so cannot reach operator sources."""
     token = assertion(user("acme_mortgage_lead"), company=COMPANY)
+    assert _claims(token)["aud"] == NEW
+
+
+def test_an_operator_assertion_is_as_before() -> None:
+    token = assertion(user("acme_mortgage_lead"))
     assert _claims(token)["aud"] == AUDIENCE
     assert not {"workspace", "workspace_role", "owner"} & _claims(token).keys()
     assert _verify(token).workspace is None
@@ -112,15 +120,16 @@ def test_a_gateway_from_before_workspaces_refuses_the_new_assertion() -> None:
         )
 
 
+@pytest.mark.parametrize("claims", [IDS, {"owner": "a" * 64}], ids=["company", "person"])
 @pytest.mark.parametrize(("path", "body"), [("/v1/ask", ASK), ("/v1/list_sources", {})])
 def test_a_workspace_reaches_no_operator_source_even_with_its_scope(
-    path: str, body: dict[str, str]
+    path: str, body: dict[str, str], claims: dict[str, str]
 ) -> None:
     sink = Memory()
     scopes = sorted(user("acme_mortgage_lead"))
     sent = {
         "Authorization": f"Bearer {SERVICE_TOKEN}",
-        "Neuron-Identity": _crafted(aud=NEW, scp=scopes, **IDS),
+        "Neuron-Identity": _crafted(aud=NEW, scp=scopes, **claims),
     }
     operator = {**sent, "Neuron-Identity": _crafted(scp=scopes)}
     client = _client(sink)
@@ -128,7 +137,8 @@ def test_a_workspace_reaches_no_operator_source_even_with_its_scope(
     reply = client.post(path, json=body, headers=sent)
     assert reply.status_code == 200 and reply.json() != allowed
     assert "acme" not in reply.text.lower()
-    assert sink.records[-1].workspace_id == IDS["workspace"]
+    assert sink.records[-1].workspace_id == claims.get("workspace")
+    assert "a" * 64 not in str(sink.records[-1].fields())
     assert sink.records[-1].source_id is None
 
 
