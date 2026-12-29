@@ -2072,16 +2072,17 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 **Context.** Tested on 2026-12-29: with a one-second statement timeout, a silent server still held the call after 20 seconds, and a server
 sending endless data took the gateway to 1.5 GB in about a second.
 
-- [ ] A server that never replies, replies one byte at a time, or sends endless data ends with an error at the deadline.
-- [ ] While that happens, another workspace's question is answered, and the gateway's memory stays within its set limit.
-- [ ] The same holds for tests, table lists and login checks. The readiness check opens no connection to a workspace source.
-- [ ] Code running in the child cannot read the gateway's keys, environment or memory, or another source's password, and cannot
+- [x] A server that never replies, replies one byte at a time, or sends endless data ends with an error at the deadline.
+- [x] While that happens, another workspace's question is answered, and the gateway's memory stays within its set limit.
+- [x] The same holds for tests, table lists and login checks. The readiness check opens no connection to a workspace source.
+- [x] Code running in the child cannot read the gateway's keys, environment or memory, or another source's password, and cannot
       reach the internal network. Its reply is plain data; one over the size limit, or malformed, is an error.
-- [ ] The effect of several hostile sources at once on other workspace sources is measured; operator sources keep answering.
-- [ ] Killed processes leave nothing behind after 100 such calls.
-- [ ] The time added to a normal question is measured and recorded.
+- [x] The effect of several hostile sources at once on other workspace sources is measured; operator sources keep answering.
+- [x] Killed processes leave nothing behind after 100 such calls.
+- [x] The time added to a normal question is measured and recorded.
 
-**First step.** A one-day spike comparing a new process per call with one kept briefly per source, never shared between sources.
+**Result.** `docs/releases/data-gateway-e05/dg-05.04-containment-record.md`. A child is kept briefly for its own source. Nothing uses it yet:
+DG-05.07 does.
 
 ### DG-05.05 Encrypted source store (#1031)
 
@@ -2117,6 +2118,8 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] A company's caller sees only its own sources, and no operator source even with that source's scope.
 - [ ] After a change, no cached answer, check or connection of the old version is used, the verdict cache included.
 - [ ] Limits hold per source, per owner and over all workspace sources; one busy workspace does not block another.
+- [ ] A source whose server was killed at the deadline is refused for a while, and four hostile sources no longer make every other
+      workspace "busy", as DG-05.04 measured. Readiness still opens no connection to a workspace source.
 - [ ] A column whose type in the database no longer matches the reviewed one is hidden until reviewed.
 - [ ] The database user name is in no answer, citation, prompt or audit record; `workspace` stands in its place. The SQL model is
       not told that the database limits rows to the caller. A user name such as `postgres.ref` works.
@@ -2132,6 +2135,7 @@ sending endless data took the gateway to 1.5 GB in about a second.
 - [ ] A failed test saves nothing. Its reason is one of: wrong login, cannot be reached, certificate not trusted, login can write.
       A refused address says "cannot be reached". No database message is returned.
 - [ ] Listing tables reads the catalog only, never a row, and names the tables that cannot be used and why.
+- [ ] Column names from the customer's database are untrusted text: limited in length, and refused when they hold control characters.
 - [ ] Turning on needs at least one table; text columns not reviewed stay hidden from the SQL model and from answers.
 - [ ] Changing the destination without the password is refused. Changing only the title or tables keeps it.
 - [ ] An edit based on an old version is refused, telling the caller to reload.

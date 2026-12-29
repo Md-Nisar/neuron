@@ -112,8 +112,13 @@ keep every rule of ADR 0016 decision 5.
 login checks as well as questions. The gateway kills it at a deadline the database cannot influence. The readiness check never
 connects to a workspace source.
 
-The child is started fresh, not forked. It runs as a user that cannot read the gateway's keys or memory, holds one source's
-password, and cannot reach the internal network. It answers in plain data with a size limit, never in a format that can run code.
+The child is started fresh, not forked, and may be kept briefly for the same source. It cannot read the gateway's keys or memory,
+holds one source's password, and cannot reach the internal network. It answers in plain data with a size limit, never in a format
+that can run code.
+
+*Changed by DG-05.04 (2026-12-29):* this said the child runs as another user. The gateway's container has no privilege to change
+user, so the child gives up its rights instead, with Linux's Landlock and seccomp, and connects only through the gateway. Where
+these are missing, workspace sources do not run. See `docs/releases/data-gateway-e05/dg-05.04-containment-record.md`.
 
 Connections are limited per source and across all workspace sources, idle ones are closed, and each
 owner has its own limit on calls at once. Part of the total stays reserved for operator sources. Several hostile

@@ -120,12 +120,21 @@ class Rows:
 
 
 def connect(
-    database: DatabaseConfig, login: str, password: SecretStr, *, timeout_ms: int
+    database: DatabaseConfig,
+    login: str,
+    password: SecretStr,
+    *,
+    timeout_ms: int,
+    hostaddr: str | None = None,
 ) -> psycopg.Connection[tuple[Any, ...]]:
-    """A new connection to a source's database as one data login."""
+    """A new connection to a source's database as one data login. With `hostaddr` it goes to
+    that address, while the certificate must still match `database.host`, and
+    text comes as UTF-8, which needs no codec that a confined process cannot load."""
     return psycopg.connect(
         make_conninfo(
             host=database.host,
+            hostaddr=hostaddr,
+            client_encoding=None if hostaddr is None else "utf8",
             port=database.port,
             dbname=database.dbname,
             sslmode=database.sslmode,
