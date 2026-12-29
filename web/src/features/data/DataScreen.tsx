@@ -1,4 +1,5 @@
 import { displaySafe } from "@/features/chat/displaySafe";
+import { PersonalDataSection } from "@/features/datasources/DataSection";
 
 import type { DataDeps } from "./api";
 import { EraseSection } from "./EraseSection";
@@ -32,6 +33,7 @@ export function DataScreen({
         )}
       </div>
       <MemoriesSection deps={deps} />
+      {deps.company === undefined && <PersonalDataSection deps={deps} />}
       <ExportSection deps={deps} />
       <EraseSection deps={deps} onErased={onErased} />
     </section>

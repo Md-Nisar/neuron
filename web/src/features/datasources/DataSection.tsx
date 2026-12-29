@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { useServerList } from "@/features/workspaces/useServerList";
 import {
   deleteSource,
   listSources,
+  mayManage,
   switchSource,
   type Chosen,
   type DataSource,
@@ -27,7 +28,7 @@ const STATE: Record<SourceState, { label: string; detail: string }> = {
     label: "Not finished",
     detail: "Nobody can ask it yet. It is deleted if it is left for 24 hours.",
   },
-  on: { label: "On", detail: "People in the company can ask it." },
+  on: { label: "On", detail: "It can be asked." },
   off: { label: "Off", detail: "Nobody can ask it." },
 };
 
@@ -148,7 +149,7 @@ function SourceCard({
   );
 }
 
-/** The company's own databases, for its owners and admins (ADR 0024; DG-05.11). */
+/** The workspace's own databases, for who manages them (ADR 0024; DG-05.11 and .13). */
 export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
   const {
     items: sources,
@@ -187,7 +188,7 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
     <section aria-labelledby="data-heading" className="space-y-4">
       {/* The open tab says the same to people who see it. */}
       <h2 id="data-heading" ref={heading} tabIndex={-1} className="sr-only">
-        Data
+        {deps.company === undefined ? "Your databases" : "Data"}
       </h2>
       {view?.at === "connect" && (
         <ConnectForm
@@ -206,8 +207,9 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
       {view === null && (
         <>
           <p className="text-sm text-muted-foreground">
-            Connect your company&apos;s PostgreSQL database, and people here can ask questions about
-            it.
+            {deps.company === undefined
+              ? "Connect your own PostgreSQL database, and ask questions about it in your personal chats. Nobody else can ask it."
+              : "Connect your company's PostgreSQL database, and people here can ask questions about it."}
           </p>
           {error !== null &&
             (sources === null ? (
@@ -277,6 +279,33 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
         </ConfirmDialog>
       )}
     </section>
+  );
+}
+
+/** A person's own databases, in their personal workspace; nothing where that is off, or where
+ * their sign-in does not let them connect one. */
+export function PersonalDataSection({ deps }: Readonly<{ deps: DataDeps }>) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    let stale = false;
+    mayManage(deps).then(
+      (may) => {
+        if (!stale) setShown(may);
+      },
+      () => undefined, // the rest of the page stands without it
+    );
+    return () => {
+      stale = true;
+    };
+  }, [deps]);
+  if (!shown) return null;
+  return (
+    <Card className="gap-4 p-6">
+      <p className="font-semibold" aria-hidden="true">
+        Your databases
+      </p>
+      <DataSection deps={deps} />
+    </Card>
   );
 }
 

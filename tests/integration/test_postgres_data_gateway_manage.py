@@ -237,6 +237,38 @@ def test_a_person_manages_their_own(company: Company) -> None:
     assert made["source_id"] not in str(company("list_managed_sources"))
 
 
+def test_a_person_may_erase_and_read_their_own_without_the_permission_to_connect(
+    company: Company,
+) -> None:
+    client = company.gateway.client
+    body = {"title": "Mine", "place": company.place, "password": _PASSWORD}
+    mine = client.post(
+        "/v1/connect_source", json=body, headers=headers(MANAGE, for_workspace=True)
+    ).json()["source_id"]
+
+    def ask(path: str, scope: str, place: WorkspaceMembership | None = None) -> Any:
+        sent = headers({scope}, company=place, for_workspace=True)
+        return client.post(f"/v1/{path}", json={}, headers=sent).json()
+
+    [listed] = ask("list_managed_sources", "threads:read")["sources"]
+    assert listed["source_id"] == mine and listed["details"]["place"]["dbname"]
+    assert _PASSWORD not in str(listed)
+    # An unfinished draft that no list shows any more still holds the password.
+    company.gateway.database.admin(
+        "UPDATE gateway_sources.sources SET updated_at = now() - interval '2 days'"
+        " WHERE source_id = %s",
+        mine,
+    )
+    assert ask("list_managed_sources", "threads:read")["sources"] == []
+    assert ask("delete_own_sources", "data:erase", ADMIN)["reason_code"] == "tool_forbidden"
+    assert ask("delete_own_sources", "data:connect")["reason_code"] == "tool_forbidden"
+    assert mine in company.gateway.rows()
+    assert ask("delete_own_sources", "data:erase")["status"] == "ok"
+    assert (
+        mine not in company.gateway.rows() and company.gateway.source_id in company.gateway.rows()
+    )
+
+
 def test_a_new_place_needs_the_password_and_a_new_title_does_not(company: Company) -> None:
     ours = company.gateway.source_id
     version = company.managed(ours)["details"]["version"]

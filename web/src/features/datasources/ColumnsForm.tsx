@@ -180,10 +180,12 @@ export function ColumnsForm({
         Choose tables and columns
       </h3>
       <p className="text-sm text-muted-foreground">
-        Everyone in the company, and the AI provider, can see a column that is shown. Of one that is
-        only counted, they learn how many values there are, never the values. A hidden one is never
-        used. Text starts hidden. Numbers and dates start shown, but they can be personal data too:
-        check them.
+        {deps.company === undefined
+          ? "You and the AI provider"
+          : "Everyone in the company, and the AI provider,"}{" "}
+        can see a column that is shown. Of one that is only counted, only how many values there are,
+        never the values. A hidden one is never used. Text starts hidden. Numbers and dates start
+        shown, but they can be personal data too: check them.
       </p>
       {loadError !== null && (
         <LoadError

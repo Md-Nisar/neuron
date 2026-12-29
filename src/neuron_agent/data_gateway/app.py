@@ -813,13 +813,25 @@ def create_app(
             reply: ManageReply = await managed(who, record, lambda: manager.delete_all(place))
             return reply
 
+        @app.post("/v1/delete_own_sources")
+        async def delete_own_sources(who: Who, record: Audit) -> ManageReply:
+            place = who.workspace
+            # A person erases what is theirs, whether or not they may still connect one.
+            if place is None or place.company_id is not None or "data:erase" not in who.scopes:
+                raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
+            reply: ManageReply = await managed(who, record, lambda: manager.delete_all(place))
+            return reply
+
         @app.post("/v1/list_managed_sources")
         async def list_managed(_: ListManagedRequest, who: Who, record: Audit) -> ManagedSources:
             place = who.workspace
             if place is None:
                 raise _Refused(200, Status.DENIED, ReasonCode.TOOL_FORBIDDEN)
-            # A member learns only that the source is there and whether it is on.
-            details = "data:connect" in who.scopes and place.role != "member"
+            # A member learns only that the source is there and whether it is on. A person may
+            # always read, and so export, the settings of their own.
+            details = place.company_id is None or (
+                "data:connect" in who.scopes and place.role != "member"
+            )
             reply: ManagedSources = await managed(
                 who, record, lambda: manager.list_managed(place, details=details)
             )

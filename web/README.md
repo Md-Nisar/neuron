@@ -218,6 +218,9 @@ The "Your data" page (opened from the nav; the chat stays mounted so a draft sur
 the existing `/v1/me/*` routes and needs the scopes `memories:read`, `memories:write`,
 `threads:read` and `data:erase` (erase).
 
+- **Your databases:** in the personal workspace, for who has `data:connect` where the operator turned
+  the feature on: the same steps as a company's **Data** tab. Export and erase cover them.
+
 - **Memories:** list (paged, shown as text), and delete in two steps. If memory is off on the
   server the page says so.
 - **Export:** builds one dated JSON file in the page and hands it to the browser. The API pages

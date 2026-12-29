@@ -84,8 +84,9 @@ def test_an_admin_sets_up_a_source_and_another_company_never_sees_it(
 
     # Alice owns Globex too: its owner still gets the answer an unknown source gets.
     people.roles = dict.fromkeys(people.rows.values(), "owner")
+    scopes = "workspaces:read threads:read data:connect"
     sent = {
-        "Authorization": f"Bearer {make_token('alice', scopes='workspaces:read data:connect')}",
+        "Authorization": f"Bearer {make_token('alice', scopes=scopes)}",
         "X-Workspace-Id": str(GLOBEX),
     }
     for method, path, change in (

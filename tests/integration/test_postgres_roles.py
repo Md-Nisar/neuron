@@ -15,7 +15,7 @@ import sys
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import psycopg
@@ -23,6 +23,8 @@ import pytest
 import structlog
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 from pydantic import SecretStr
 
 from neuron_agent.config.settings import Settings
@@ -40,6 +42,7 @@ from neuron_agent.persistence.migrations import (
 from neuron_agent.persistence.retention import prune_threads
 from neuron_agent.persistence.roles import AppRoleError
 from neuron_agent.persistence.startup_checks import StartupCheckError
+from neuron_agent.persistence.workspaces import PostgresWorkspaces
 from neuron_agent.schemas.agent import AgentRequest
 from neuron_agent.security.run_guard import RunClaimDenied
 from neuron_agent.services.agent_service import AgentService
@@ -68,6 +71,7 @@ _EXPECTED_TABLES = {
     "neuron_workspace_members",
     "neuron_workspace_invitations",
     "neuron_workspace_source_passwords",
+    "neuron_personal_sources",
 }
 
 
@@ -345,6 +349,7 @@ async def test_grants_are_exactly_the_documented_dml(role_db: RoleDatabase) -> N
         "neuron_workspace_members": {"SELECT", "DELETE"},
         "neuron_workspace_invitations": {"SELECT", "DELETE"},
         "neuron_workspace_source_passwords": {"SELECT", "DELETE"},
+        "neuron_personal_sources": dml,
         "neuron_migrations": set(),
         "checkpoint_migrations": set(),
     }
@@ -455,6 +460,45 @@ async def test_the_identity_key_cannot_be_rotated_while_a_company_exists(
     assert await _rows(role_db.migrator_dsn, "SELECT value FROM neuron_meta") == [
         (identity_check_value(_KEY_A),)
     ]
+
+
+async def test_the_identity_key_cannot_be_rotated_while_a_personal_source_may_exist(
+    role_db: RoleDatabase,
+) -> None:
+    await _setup(role_db, identity_hash_key=_KEY_A)
+    async with AsyncConnectionPool(
+        role_db.app_dsn, open=False, kwargs={"autocommit": True, "row_factory": dict_row}
+    ) as pool:
+        people = PostgresWorkspaces(lambda: pool, "i")
+        owner = "a" * 64
+        soon, minute = timedelta(0), timedelta(minutes=1)
+        one, two = "ws_" + "1" * 32, "ws_" + "2" * 32
+
+        async def since() -> datetime:
+            now = await people.has_own(owner)
+            assert now is not None
+            return now
+
+        assert await people.has_own(owner) is None
+        await people.connected_own(await people.connecting_own(owner, minute), None)
+        assert await people.has_own(owner) is None  # refused: nothing was stored
+        await people.connected_own(await people.connecting_own(owner, minute), one)
+        await people.connected_own(await people.connecting_own(owner, minute), two)
+        assert await people.has_own("b" * 64) is None
+        await people.deleted_own("b" * 64, one)
+        await people.deleted_own(owner, one)
+        with pytest.raises(IdentityKeyMismatch, match="data source of their own"):
+            await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
+        # One is still on its way while everything is deleted: it may be stored after that.
+        late = await people.connecting_own(owner, minute)
+        assert await people.deleted_all_own(owner, await since()) is False
+        await people.connected_own(late, one)
+        assert await people.deleted_all_own(owner, await since()) is True
+        # One whose answer never came counts until the gateway must have given up.
+        await people.connecting_own(owner, soon)
+        assert await people.deleted_all_own(owner, await since()) is True
+        assert await people.has_own(owner) is None
+    await _setup(role_db, identity_hash_key=_KEY_B, rotate_identity_key=True)
 
 
 async def test_setup_cli_enforces_the_identity_key_without_echoing_it(

@@ -163,8 +163,9 @@ export function ConnectForm({
       {source === null && (
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li>
-            Everyone in this company sees the same data: all that this login can read in the columns
-            you choose next.
+            {deps.company === undefined
+              ? "Only you can ask it: about all that this login can read in the columns you choose next."
+              : "Everyone in this company sees the same data: all that this login can read in the columns you choose next."}
           </li>
           <li>
             To answer, Neuron sends the AI provider the question, the names of the tables and
@@ -178,7 +179,7 @@ export function ConnectForm({
         <Field
           id="ds-title"
           label="Name"
-          hint="Everyone in the company sees this name."
+          hint={deps.company === undefined ? undefined : "Everyone in the company sees this name."}
           required
           maxLength={100}
           defaultValue={source?.title}

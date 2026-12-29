@@ -6,6 +6,7 @@ import { fakeApi, memory, thread, type FakeData } from "@/test/dataApi";
 import { jsonResponse } from "@/test/sse";
 
 import { DataScreen } from "./DataScreen";
+import { buildExport } from "./exportData";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -32,6 +33,75 @@ function setup(data: FakeData, options: { token?: string | null; fetch?: typeof 
   );
   return { api, onSessionEnded, onErased, user, view };
 }
+
+describe("a database of one's own", () => {
+  const withSources = (reply: () => Response): typeof fetch => {
+    const api = fakeApi({ memories: [], threads: [] });
+    return (input, init) =>
+      urlOf(input).includes("/v1/workspace/data-sources")
+        ? Promise.resolve(reply())
+        : api.fetch(input, init);
+  };
+  const data = { memories: [], threads: [] };
+
+  it("is offered only where the person may connect one", async () => {
+    const may = (can_manage: boolean) =>
+      withSources(() => jsonResponse(200, { status: "ok", can_manage, sources: [] }));
+    const { view } = setup(data, { fetch: may(true) });
+    expect(await screen.findByRole("button", { name: "Connect a database" })).toBeInTheDocument();
+    view.unmount();
+    for (const fetch of [
+      may(false),
+      withSources(() => jsonResponse(404, { detail: "data_sources_disabled" })),
+    ]) {
+      const { view } = setup(data, { fetch });
+      await screen.findByText("No memories.");
+      expect(screen.queryByText("Your databases")).toBeNull();
+      view.unmount();
+    }
+  });
+});
+
+describe("erasing and exporting a database of one's own", () => {
+  const data = { memories: [], threads: [thread(1, 2)] };
+
+  it("says that it could not be removed, and keeps the person signed in", async () => {
+    const api = fakeApi(data);
+    const { onErased, user } = setup(data, {
+      fetch: (input, init) =>
+        init?.method === "DELETE"
+          ? Promise.resolve(
+              jsonResponse(200, {
+                erased_count: 1,
+                skipped_busy_count: 0,
+                erased_memory_count: 0,
+                data_sources_erased: false,
+                complete: false,
+              }),
+            )
+          : api.fetch(input, init),
+    });
+    await user.type(screen.getByRole("textbox"), "erase my data");
+    await user.click(screen.getByRole("button", { name: "Erase all my data" }));
+    expect(await screen.findByText(/could not be removed yet/)).toBeInTheDocument();
+    expect(onErased).not.toHaveBeenCalled();
+  });
+
+  it("exports its settings", async () => {
+    const api = fakeApi(data);
+    const own = [{ source_id: "ws_1", title: "Shop", details: { place: { host: "db.example" } } }];
+    const text = await buildExport({
+      apiUrl: "http://a",
+      getAccessToken: () => "t",
+      onSessionEnded: vi.fn(),
+      fetch: async (input, init) => {
+        const page = (await (await api.fetch(input, init)).json()) as object;
+        return jsonResponse(200, { ...page, data_sources: own });
+      },
+    });
+    expect((JSON.parse(text) as { data_sources: unknown }).data_sources).toEqual(own);
+  });
+});
 
 describe("memories", () => {
   it("lists them, as text, with a date", async () => {

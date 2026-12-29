@@ -187,6 +187,9 @@ curl -s "http://127.0.0.1:8000/v1/me/export?limit=10&offset=0&message_limit=50&m
 > [!IMPORTANT]
 > With company workspaces (ADR 0023), an export or erase covers only the workspace of the request: the company in `X-Workspace-Id`, or the personal workspace without it. Repeat it in each.
 
+> [!NOTE]
+> A database you connected yourself (ADR 0024, off by default) is covered too, in your personal workspace. The export has its settings under `data_sources`, never the password. The erase deletes its settings and password from Neuron, and nothing in the database itself: `data_sources_erased` is `true` when that is done, `false` when the Data Gateway could not be reached or a connection was still being made (`complete` is then `false`: send the request again a few minutes later), and `null` when there was none. If the operator has since turned the feature off, the export says `data_sources_missing: true`.
+
 Permanently and irreversibly erase all threads, checkpoints, titles, ratings, and memory notes belonging to the caller:
 
 ```bash

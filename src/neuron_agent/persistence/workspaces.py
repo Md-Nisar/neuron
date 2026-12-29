@@ -16,7 +16,7 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import psycopg
@@ -175,6 +175,18 @@ _TO_CHANGE = (
     " HAVING max(coalesce(m.removed_at, m.updated_at))"
     " FILTER (WHERE m.removed_at IS NOT NULL OR m.role = 'member') > max(p.typed_at)"
 )
+_OWN = (
+    "INSERT INTO neuron_personal_sources (entry_id, owner_key, open_until)"
+    " VALUES (%s, %s, clock_timestamp() + %s)"
+)
+_OWN_KEPT = (
+    "UPDATE neuron_personal_sources SET source_id = %s, open_until = clock_timestamp()"
+    " WHERE entry_id = %s"
+)
+_OWN_REFUSED = "DELETE FROM neuron_personal_sources WHERE entry_id = %s"
+_OWN_DELETED = "DELETE FROM neuron_personal_sources WHERE owner_key = %s AND source_id = %s"
+_HAS_OWN = "SELECT clock_timestamp() AS now FROM neuron_personal_sources WHERE owner_key = %s"
+_NONE_LEFT = "DELETE FROM neuron_personal_sources WHERE owner_key = %s AND open_until < %s"
 # Passes a leaver's shared knowledge bases to an heir, by member key, and returns their IDs.
 HandOver = Callable[[psycopg.AsyncConnection[Any], uuid.UUID, str, str], Awaitable[list[uuid.UUID]]]
 _RANK: dict[WorkspaceRole, int] = {"member": 0, "admin": 1, "owner": 2}
@@ -350,6 +362,42 @@ class PostgresWorkspaces:
         async with self._connection() as conn:
             rows = await (await conn.execute(_TO_CHANGE, (place.workspace_id,))).fetchall()
         return frozenset(row["source_id"] for row in rows)
+
+    async def connecting_own(self, owner_key: str, at_most: timedelta) -> uuid.UUID:
+        """Before a person's own data source is sent to the gateway, which answers or gives up
+        within `at_most`: from now on it may hold one."""
+        entry = uuid.uuid4()
+        async with self._connection() as conn:
+            await conn.execute(_OWN, (entry, owner_key, at_most))
+        return entry
+
+    async def connected_own(self, entry: uuid.UUID, source_id: str | None) -> None:
+        """The source that was made, or None when the gateway refused and holds nothing."""
+        async with self._connection() as conn:
+            if source_id is None:
+                await conn.execute(_OWN_REFUSED, (entry,))
+            else:
+                await conn.execute(_OWN_KEPT, (source_id, entry))
+
+    async def deleted_own(self, owner_key: str, source_id: str) -> None:
+        async with self._connection() as conn:
+            await conn.execute(_OWN_DELETED, (owner_key, source_id))
+
+    async def has_own(self, owner_key: str) -> datetime | None:
+        """The time now, if the gateway may hold a data source of this person's."""
+        if self._pool() is None:
+            return None  # and then none can be connected
+        async with self._connection() as conn:
+            row = await (await conn.execute(_HAS_OWN, (owner_key,))).fetchone()
+        return row["now"] if row else None
+
+    async def deleted_all_own(self, owner_key: str, since: datetime) -> bool:
+        """After the gateway deleted all it held at `since`: whether none can be left. One that was
+        still being connected then may have been stored afterwards."""
+        async with self._connection() as conn:
+            await conn.execute(_NONE_LEFT, (owner_key, since))
+            row = await (await conn.execute(_HAS_OWN, (owner_key,))).fetchone()
+        return row is None
 
     async def invite(
         self, place: WorkspaceMembership, role: InvitedRole

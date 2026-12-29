@@ -142,6 +142,7 @@ class Gateway:
             raise_server_exceptions=False,
         )
         self.source_id = ""
+        self.add_for: Callable[[Workspace], str] = lambda _: ""  # a source that is on
 
     def _complete(self, prompt: str) -> str:
         self.prompts.append(prompt)
@@ -198,18 +199,30 @@ def gateway(
     monkeypatch.setattr(contained, "_resting", contained._Resting())
     plain.admin("GRANT SELECT (note) ON orders TO {login}")
     made = Gateway(database.store({"k1": A}, "k1"), database)
-    made.source_id = made.store.add(
-        Workspace(company_id=str(OURS.workspace_id), role="owner"),
-        title="Shop",
-        host=HOST,
-        port=5432,
-        dbname=plain.database,
-        username=plain.login,
-        ca_pem=ca,
-        password=SecretStr(_PASSWORD),
-        most=10,
-    )
-    made.change("state = 'on', tables = %s::jsonb", json.dumps(TABLES))
+
+    def add_for(owner: Workspace) -> str:
+        source_id = made.store.add(
+            owner,
+            title="Shop",
+            host=HOST,
+            port=5432,
+            dbname=plain.database,
+            username=plain.login,
+            ca_pem=ca,
+            password=SecretStr(_PASSWORD),
+            most=10,
+        )
+        assert source_id is not None
+        database.admin(
+            "UPDATE gateway_sources.sources SET state = 'on', tables = %s::jsonb,"
+            " version = version + 1 WHERE source_id = %s",
+            json.dumps(TABLES),
+            source_id,
+        )
+        return source_id
+
+    made.add_for = add_for
+    made.source_id = add_for(Workspace(company_id=str(OURS.workspace_id), role="owner"))
     yield made
     made.sources.close()
 

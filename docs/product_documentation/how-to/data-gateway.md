@@ -6,7 +6,10 @@ design is ADR 0016 ([`docs/decisions/0016-structured-data-gateway.md`](../../dec
 what it was measured to do is in the release verification record
 ([`docs/releases/data-gateway-v1-release-verification.md`](../../releases/data-gateway-v1-release-verification.md)).
 
-It works in personal workspaces only: a company workspace (ADR 0023) refuses its tools.
+A source set up by the operator, as in this guide, can be asked in personal workspaces only, never in a company (ADR 0023).
+**A database of your own** (ADR 0024, being built, off by default): with `APP_WORKSPACE_DATA_SOURCES_ENABLED` and the
+`data:connect` permission, a person connects one under **Your data**, and only they can ask it, beside the operator's sources. A company's is
+set up as in [company workspaces](company-workspaces.md), section 9.
 
 ## For users
 
@@ -282,6 +285,8 @@ Hardening is required for Neuron's test mart and reference deployment, and recom
 Keep a copy of the keys outside the database's backups. Without its key, a stored password is lost. If a key leaks, a new one does not protect copies already taken: the workspaces must change their database passwords.
 
 After restoring the sources database from a backup, delete again the sources of companies deleted since. List those companies in Neuron's database with `SELECT workspace_id FROM neuron_workspaces WHERE deleted_at IS NOT NULL;`, then run `DELETE FROM gateway_sources.sources WHERE owner = 'company:<ID>';` for each in the restored one.
+
+Do the same for people who erased their data since. In the restored database, `SELECT DISTINCT substr(owner, 8) FROM gateway_sources.sources WHERE owner LIKE 'person:%';` lists the keys it has. Those that are not an `owner_key` in Neuron's `neuron_personal_sources` were erased: run `DELETE FROM gateway_sources.sources WHERE owner = 'person:<key>';` for each. If Neuron's own database was restored too, first replay its erasures (`OPERATIONS.md`, "Backups and restore").
 
 ### Audit
 

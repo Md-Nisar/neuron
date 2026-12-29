@@ -423,13 +423,19 @@ class UserDataExportResponse(BaseModel):
     # The caller's live knowledge bases with their documents' metadata, on the first page only;
     # empty when knowledge is off (RAG-07.01).
     knowledge_bases: list[ExportedKnowledgeBase] = Field(default_factory=list)
+    # The caller's own databases with their settings, never a password, on the first page only;
+    # null when that is off or on a later page (ADR 0024).
+    data_sources: list[dict[str, Any]] | None = None
+    # True when the caller has some, but the server's operator has turned that off.
+    data_sources_missing: bool = False
 
 
 class UserDataErasureResponse(BaseModel):
     """Result of an idempotent erase-all request.
 
-    `complete` is false while any owned thread was skipped because a run was active on it, or
-    while the purge of the caller's knowledge has not finished: the caller has not erased
+    `complete` is false while any owned thread was skipped because a run was active on it, while
+    the purge of the caller's knowledge has not finished, or while the Data Gateway could not
+    delete the caller's own data sources: the caller has not erased
     everything yet and should repeat the request later.
     """
 
@@ -439,8 +445,14 @@ class UserDataErasureResponse(BaseModel):
     erased_memory_count: int = 0
     # The knowledge erase (RAG-07.01); null when knowledge is off.
     knowledge: KnowledgeErasureResponse | None = None
+    # Whether the caller's own data sources are gone; null when there was none.
+    data_sources_erased: bool | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def complete(self) -> bool:
-        return self.skipped_busy_count == 0 and (self.knowledge is None or self.knowledge.complete)
+        return (
+            self.skipped_busy_count == 0
+            and (self.knowledge is None or self.knowledge.complete)
+            and self.data_sources_erased is not False
+        )

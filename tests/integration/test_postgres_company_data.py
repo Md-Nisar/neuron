@@ -6,6 +6,7 @@ import json
 import sys
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 
 import psycopg
@@ -91,6 +92,7 @@ class Person:
 
     def __init__(self, gateway: Gateway) -> None:
         self.gateway, self.member = gateway, True
+        self.scopes, self.owner_key = frozenset[str](), "e" * 64
 
     async def _post(self, path: str, body: dict[str, object], assertion: str) -> tuple[int, bytes]:
         sent = {"Authorization": f"Bearer {SERVICE_TOKEN}", "Neuron-Identity": assertion}
@@ -101,7 +103,7 @@ class Person:
         return self.member
 
     async def __call__(self, name: str, place: WorkspaceMembership | None, **args: Any) -> str:
-        scopes = frozenset(DATA_TOOL_SCOPES.values())
+        scopes = frozenset(DATA_TOOL_SCOPES.values()) | self.scopes
         principal = Principal(
             issuer="https://idp.example.test",
             subject="mia",
@@ -110,14 +112,15 @@ class Person:
             expires_at=datetime.now(UTC) + timedelta(hours=1),
             workspace=place,
         )
-        context = AuthorizationContext(scopes, principal=principal, owner_key="e" * 64)
+        context = AuthorizationContext(scopes, principal=principal, owner_key=self.owner_key)
 
-        def mint(given: Any) -> str:
+        def mint(given: Any, own: bool = False) -> str:
             return identity_assertion.mint(
-                given, private_pem=KEY_PEM, issuer=ISSUER, run_id="run-1"
+                given, private_pem=KEY_PEM, issuer=ISSUER, run_id="run-1", for_workspace=own
             )
 
-        (tool,) = [s.tool for s in data_specs(mint, self._post, self._still) if s.name == name]
+        specs = data_specs(mint, self._post, self._still, partial(mint, own=True))
+        (tool,) = [s.tool for s in specs if s.name == name]
         runtime: ToolRuntime[Any, Any] = ToolRuntime(
             state={"messages": [HumanMessage(content="Which orders are there?")]},
             context=context,
@@ -167,6 +170,30 @@ async def test_each_company_reads_its_own_database_only(gateway: Gateway, rival:
     for hidden in ("Hospital", "patients", "call_recall", "WARD-NINE", '"rows":[[7]]'):
         assert hidden not in said.replace("Which patients are there?", ""), hidden
         assert hidden not in "".join(p.split("Question")[0] for p in gateway.prompts), hidden
+
+
+async def test_a_personal_source_is_only_the_persons_and_stands_beside_the_operators(
+    gateway: Gateway,
+) -> None:
+    mia, eve = Person(gateway), Person(gateway)
+    eve.owner_key = "9" * 64
+    mia.scopes = frozenset({"data:source.acme", "data:role.acme.acme_mortgage_lead"})
+    own = gateway.add_for(Workspace(owner_key=mia.owner_key))
+    listed = await mia("data_list_sources", None)
+    assert own in listed and '"acme"' in listed
+    gateway.sql = "SELECT id FROM public.orders"
+    assert '"ok"' in await mia("data_ask", None, source_id=own, question="Which orders?")
+    record = gateway.audit.records[-1]
+    assert (record.source_id, record.role, record.workspace_id) == (own, "workspace", None)
+    # The operator's is asked with the person's role on it, not as a source of their own.
+    await mia("data_ask", None, source_id="acme", question="Which complaints?")
+    assert gateway.audit.records[-1].source_id == "acme"
+    # In her company she has the company's only, and no one else has hers.
+    for person, where in ((mia, OURS), (eve, None), (eve, OURS)):
+        assert own not in await person("data_list_sources", where)
+        for name, args in CALLS:
+            said = await person(name, where, source_id=own, **args)
+            assert "not one of the user's data sources" in said
 
 
 async def test_a_removed_member_gets_nothing_more(gateway: Gateway) -> None:

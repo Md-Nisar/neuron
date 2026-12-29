@@ -236,6 +236,7 @@ def test_owner_reaches_own_thread_on_every_route(
         "skipped_busy_count": 0,
         "erased_memory_count": 0,
         "knowledge": None,
+        "data_sources_erased": None,
         "complete": True,
     }
 

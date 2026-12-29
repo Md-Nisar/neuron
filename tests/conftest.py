@@ -580,7 +580,34 @@ class FakeWorkspaces:
         self.roles: dict[str, WorkspaceRole] = {}  # by member key; others are members
         self.down = False
         self.reads = 0
+        self.personal: dict[uuid.UUID, tuple[str, str | None, datetime]] = {}  # `_own` sources
         self.typed: list[tuple[uuid.UUID, str, str | None]] = []  # company, member key, source
+
+    async def connecting_own(self, owner_key: str, at_most: timedelta) -> uuid.UUID:
+        if self.down:
+            raise PersistenceError("down")
+        entry = uuid.uuid4()
+        self.personal[entry] = (owner_key, None, datetime.now(UTC) + at_most)
+        return entry
+
+    async def connected_own(self, entry: uuid.UUID, source_id: str | None) -> None:
+        owner_key, _, _ = self.personal.pop(entry)
+        if source_id is not None:
+            self.personal[entry] = (owner_key, source_id, datetime.now(UTC))
+
+    async def deleted_own(self, owner_key: str, source_id: str) -> None:
+        kept = {k: v for k, v in self.personal.items() if v[:2] != (owner_key, source_id)}
+        self.personal = kept
+
+    async def has_own(self, owner_key: str) -> datetime | None:
+        if self.down:
+            raise PersistenceError("down")
+        return datetime.now(UTC) if any(v[0] == owner_key for v in self.personal.values()) else None
+
+    async def deleted_all_own(self, owner_key: str, since: datetime) -> bool:
+        kept = {k: v for k, v in self.personal.items() if v[0] != owner_key or v[2] >= since}
+        self.personal = kept
+        return await self.has_own(owner_key) is None
 
     async def typing_password(self, place: WorkspaceMembership) -> uuid.UUID:
         if self.down:
