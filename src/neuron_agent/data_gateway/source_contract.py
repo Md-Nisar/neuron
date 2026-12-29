@@ -15,7 +15,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, field_validator
 
-from neuron_agent.data_gateway.contract import Status
+from neuron_agent.data_gateway.contract import (
+    ReasonCode as ReasonCode,  # re-exported with Status for that layer
+)
+from neuron_agent.data_gateway.contract import Status as Status
 
 MAX_TABLES = 100  # one source uses at most
 MAX_COLUMNS = 300  # one table uses at most
@@ -82,14 +85,17 @@ class ConnectSourceRequest(_WithPassword):
     password: Password
 
 
-class EditSourceRequest(_WithPassword):
+class DataSourceEdit(_WithPassword):
     """What is left out stays. A new place needs the password again."""
 
-    source_id: SourceId
     version: Version
     title: str | None = Field(default=None, max_length=100, pattern=_ONE_LINE)
     place: Place | None = None
     password: Password | None = None
+
+
+class EditSourceRequest(DataSourceEdit):
+    source_id: SourceId
 
 
 class SourceRequest(_Model):
@@ -101,18 +107,26 @@ class ChosenColumn(_Model):
     show: Show
 
 
-class SaveTablesRequest(_Model):
-    source_id: SourceId
+class DataSourceTables(_Model):
+    """Every table and column in use. One left out is hidden."""
+
     version: Version
     tables: dict[
         TableName, Annotated[dict[ColumnName, ChosenColumn], Field(max_length=MAX_COLUMNS)]
     ] = Field(max_length=MAX_TABLES)
 
 
-class SwitchSourceRequest(_Model):
+class SaveTablesRequest(DataSourceTables):
     source_id: SourceId
+
+
+class DataSourceState(_Model):
     version: Version
     on: StrictBool
+
+
+class SwitchSourceRequest(DataSourceState):
+    source_id: SourceId
 
 
 class ListManagedRequest(_Model):

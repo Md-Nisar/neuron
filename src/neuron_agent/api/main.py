@@ -151,6 +151,16 @@ from neuron_agent.security.auth import (
 from neuron_agent.security.input_policy import validate_safe_url
 from neuron_agent.security.workspaces import WORKSPACE_HEADER, WorkspaceMembership
 from neuron_agent.services.agent_service import AgentService, PreparedRun
+from neuron_agent.services.data_sources import (
+    ConnectSourceRequest,
+    DataSourceEdit,
+    DataSources,
+    DataSourceState,
+    DataSourceTables,
+    ManagedSources,
+    ManageReply,
+    SourceTables,
+)
 
 settings = get_settings()
 configure_logging(
@@ -181,6 +191,7 @@ _built_retriever = retriever  # what the lifespan closes, even where a test swap
 knowledge = KnowledgeBases(
     settings, lambda: persistence.pool, functools.cache(lambda: build_blob_store(settings))
 )
+data_sources = DataSources(settings)
 auth_verifier = get_shared_token_verifier(settings)
 
 
@@ -229,6 +240,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await watcher
         metrics.quiet_readiness_when(None)
         await service.shutdown()
+        await data_sources.aclose()
         if _built_retriever.cache_info().currsize:
             await _built_retriever().aclose()
         if telemetry is not None:
@@ -835,6 +847,9 @@ async def handle_request_validation_error(
 ) -> JSONResponse:
     # Only each error's type and location: pydantic's `input` would log the request text.
     errors = [{"type": e["type"], "loc": e["loc"]} for e in exc.errors()]
+    if request.url.path.startswith("/v1/workspace/data-sources"):
+        # A location inside a customer's tables holds their names, and a stray key anything typed.
+        errors = [{"type": e["type"]} for e in exc.errors()]
     logger.warning("agent_request_validation_failed", errors=errors)
     return JSONResponse(status_code=422, content={"detail": "validation_error"})
 
@@ -1452,6 +1467,94 @@ async def _remove_member(principal: Principal | None, member_id: uuid.UUID | Non
         await workspaces.remove(_workspace(principal), member_id, knowledge.hand_over)
     except AppError as exc:
         raise _http_error("workspace_member_remove_failed", exc) from exc
+    return Response(status_code=204)
+
+
+@app.get("/v1/workspace/data-sources", response_model=ManagedSources)
+async def list_data_sources(
+    principal: Annotated[Principal | None, Depends(require_permission("workspaces:read"))] = None,
+) -> ManagedSources:
+    """The workspace's own databases (ADR 0024): settings for who manages them, never a password;
+    title and state for a member."""
+    try:
+        return await data_sources.listed(principal)
+    except AppError as exc:
+        raise _http_error("data_sources_list_failed", exc) from exc
+
+
+@app.post("/v1/workspace/data-sources", response_model=ManageReply, status_code=201)
+async def connect_data_source(
+    body: ConnectSourceRequest,
+    principal: Annotated[Principal | None, Depends(require_permission("data:connect"))] = None,
+) -> ManageReply:
+    """Test the login and save the source as a draft; a failed test saves nothing."""
+    try:
+        return await data_sources.connect(principal, body)
+    except AppError as exc:
+        raise _http_error("data_source_connect_failed", exc) from exc
+
+
+@app.patch("/v1/workspace/data-sources/{source_id}", response_model=ManageReply)
+async def edit_data_source(
+    source_id: str,
+    body: DataSourceEdit,
+    principal: Annotated[Principal | None, Depends(require_permission("data:connect"))] = None,
+) -> ManageReply:
+    """Change the title or the login; another place needs the password again."""
+    try:
+        return await data_sources.edit(principal, source_id, body)
+    except AppError as exc:
+        raise _http_error("data_source_edit_failed", exc) from exc
+
+
+@app.get("/v1/workspace/data-sources/{source_id}/tables", response_model=SourceTables)
+async def list_data_source_tables(
+    source_id: str,
+    principal: Annotated[Principal | None, Depends(require_permission("data:connect"))] = None,
+) -> SourceTables:
+    """The tables and columns the login may read, to choose from. No row is read."""
+    try:
+        return await data_sources.tables(principal, source_id)
+    except AppError as exc:
+        raise _http_error("data_source_tables_failed", exc) from exc
+
+
+@app.put("/v1/workspace/data-sources/{source_id}/tables", response_model=ManageReply)
+async def save_data_source_tables(
+    source_id: str,
+    body: DataSourceTables,
+    principal: Annotated[Principal | None, Depends(require_permission("data:connect"))] = None,
+) -> ManageReply:
+    """Replace the tables and columns in use."""
+    try:
+        return await data_sources.save_tables(principal, source_id, body)
+    except AppError as exc:
+        raise _http_error("data_source_tables_save_failed", exc) from exc
+
+
+@app.put("/v1/workspace/data-sources/{source_id}/state", response_model=ManageReply)
+async def switch_data_source(
+    source_id: str,
+    body: DataSourceState,
+    principal: Annotated[Principal | None, Depends(require_permission("data:connect"))] = None,
+) -> ManageReply:
+    """Turn the source on or off, from the next statement."""
+    try:
+        return await data_sources.switch(principal, source_id, body)
+    except AppError as exc:
+        raise _http_error("data_source_switch_failed", exc) from exc
+
+
+@app.delete("/v1/workspace/data-sources/{source_id}", status_code=204)
+async def delete_data_source(
+    source_id: str,
+    principal: Annotated[Principal | None, Depends(require_permission("data:connect"))] = None,
+) -> Response:
+    """Delete the source with its password and settings at once."""
+    try:
+        await data_sources.delete(principal, source_id)
+    except AppError as exc:
+        raise _http_error("data_source_delete_failed", exc) from exc
     return Response(status_code=204)
 
 

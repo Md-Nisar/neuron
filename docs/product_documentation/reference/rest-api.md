@@ -577,3 +577,21 @@ Off by default: set `APP_WORKSPACES_ENABLED` (ADR 0023). The routes need `X-Work
 - **Response (`200 OK`):** `workspace_id`, `exported_at`, `members` (as in 9.1) and `knowledge_bases`: the shared bases the owner can read, each with its documents' details. File contents are not in it; each file downloads through its own route. `knowledge_bases_not_included` counts bases shared only with roles the owner does not have. Both are `null` while knowledge is off, although bases may be stored.  
 - **Never included:** anyone's chats, memories or unshared bases.  
 - **Errors:** as in 9.1, and `403 authorization_error`. Emits `workspace_exported`.
+### 9.10 Your Own Data Source
+Off by default and being built (`APP_WORKSPACE_DATA_SOURCES_ENABLED`, ADR 0024). Without `X-Workspace-Id` the routes manage a person's own source.
+
+| Route | Does |
+| :--- | :--- |
+| `GET /v1/workspace/data-sources` | Lists the sources. A member gets `title` and `state` only; who manages them also gets the settings, never the password |
+| `POST /v1/workspace/data-sources` | Tests the login, then saves a draft (`201`). A failed test saves nothing. A draft is deleted after 24 hours without a change |
+| `PATCH /v1/workspace/data-sources/{source_id}` | Changes `title`, `place` or `password`. Another place needs the password again; another database starts with no tables chosen |
+| `GET /v1/workspace/data-sources/{source_id}/tables` | Lists the tables and columns the login may read. No row is read |
+| `PUT /v1/workspace/data-sources/{source_id}/tables` | Replaces the tables and columns in use. `show` is `shown`, `counted` or `hidden`; a column left out is hidden |
+| `PUT /v1/workspace/data-sources/{source_id}/state` | Turns the source on or off |
+| `DELETE /v1/workspace/data-sources/{source_id}` | Deletes the source, its password and its settings at once (`204`) |
+
+- **Scope Required:** `data:connect`; `workspaces:read` to list.  
+- **Access Required:** Company `owner` or `admin`, or the person themselves.  
+- **`version`:** each change sends the version it was based on and returns the next one.  
+- **Errors:** `404 data_sources_disabled`; `404 data_source_not_found`, the same for another company's; `409 data_source_changed_meanwhile` (reload first) or `data_source_too_many_sources`; `422 data_source_wrong_login`, `_unreachable`, `_certificate_not_trusted`, `_login_can_write`, `_password_needed` or `_no_tables`; `429 data_source_too_many_tests` (10 an hour for each person); `503 data_sources_unavailable`. Emits `data_source_managed`.
+

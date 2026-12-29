@@ -438,6 +438,8 @@ class Settings(BaseSettings):
     # triage call), and within the run's: a call cut short is "unavailable" to the user while the
     # gateway still answers and audits it.
     data_gateway_timeout_seconds: float = Field(default=60.0, gt=0, le=900)
+    # Each company's or person's own database, set up in the web app (ADR 0024).
+    workspace_data_sources_enabled: bool = False
     # Charts the model chooses with Flint (ADR 0019): `self` is Neuron's own sidecar at
     # APP_FLINT_URL; `hosted` is Microsoft's endpoint, which receives each cited result's rows,
     # so it is refused in staging/production; `off` (the default) keeps ADR 0018's rule chart.
@@ -1010,6 +1012,11 @@ class Settings(BaseSettings):
     def validate_data_gateway(self) -> Settings:
         """The gateway's URL comes with a way to prove who is asking, or not at all."""
         url = self.data_gateway_url
+        if self.workspace_data_sources_enabled and (url is None or self.auth_mode != "jwt"):
+            raise ValueError(
+                "APP_WORKSPACE_DATA_SOURCES_ENABLED needs APP_DATA_GATEWAY_URL and "
+                "APP_AUTH_MODE=jwt"
+            )
         if url is None:
             return self
         parts = urlsplit(url)

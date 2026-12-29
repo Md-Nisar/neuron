@@ -2153,13 +2153,13 @@ DG-05.07 does.
 
 **Story.** As an admin, I want the web app to manage our source through Neuron's own login and roles.
 
-- [ ] Routes under `/v1/workspace/data-sources` cover DG-05.08's operations and need the role **and** `data:connect`.
-- [ ] An admin who is demoted or removed is refused at their next request.
-- [ ] A member gets each source's title and state only; another company's source gives the same 404 as an unknown one.
-- [ ] A test sends a marked password through every route, valid and invalid, and finds it in no reply, log, audit event or trace.
-- [ ] With the setting off, the routes answer 404. The API does not start with it on and no gateway configured.
-- [ ] Each change leaves an audit event with the workspace, person and source, and no host or user name.
-- [ ] The boundary test and `AGENTS.md` allow `services/` the one new module, and nothing more.
+- [x] Routes under `/v1/workspace/data-sources` cover DG-05.08's operations and need the role **and** `data:connect`.
+- [x] An admin who is demoted or removed is refused at their next request.
+- [x] A member gets each source's title and state only; another company's source gives the same 404 as an unknown one.
+- [x] A test sends a marked password through every route, valid and invalid, and finds it in no reply, log, audit event or trace.
+- [x] With the setting off, the routes answer 404. The API does not start with it on and no gateway configured.
+- [x] Each change leaves an audit event with the workspace, person and source, and no host or user name.
+- [x] The boundary test and `AGENTS.md` allow `services/` the one new module, and nothing more.
 
 ### DG-05.10 Data questions inside a company, proven isolated (#1036)
 

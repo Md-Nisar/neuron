@@ -15,7 +15,11 @@ GATEWAY = PACKAGE / "data_gateway"
 # ADR 0016, consequences: `data_gateway/` imports nothing from these.
 _FORBIDDEN = {"api", "services", "graphs", "agents", "models", "knowledge"}
 # Neuron's data tools (DG-01.12) may share the contract's models, and nothing else.
-_ALLOWED_FROM_OUTSIDE = {"tools": {"neuron_agent.data_gateway.contract"}}
+# The service that manages a workspace's own source (DG-05.09) may share the models of that.
+_ALLOWED_FROM_OUTSIDE = {
+    "tools": {"neuron_agent.data_gateway.contract"},
+    "services/data_sources.py": {"neuron_agent.data_gateway.source_contract"},
+}
 
 
 def _imports(path: Path) -> set[str]:
@@ -43,10 +47,13 @@ def gateway_violations(package: Path) -> set[str]:
 def outside_violations(package: Path) -> set[str]:
     found = set()
     for path in package.rglob("*.py"):
-        layer = path.relative_to(package).parts[0]
+        name = path.relative_to(package)
+        layer = name.parts[0]
         if layer == "data_gateway":
             continue
-        allowed = _ALLOWED_FROM_OUTSIDE.get(layer, set())
+        allowed = _ALLOWED_FROM_OUTSIDE.get(
+            name.as_posix(), _ALLOWED_FROM_OUTSIDE.get(layer, set())
+        )
         for module in _imports(path):
             if not module.startswith("neuron_agent.data_gateway"):
                 continue
