@@ -59,6 +59,8 @@ async function company(page: Page): Promise<string[]> {
 async function accessible(page: Page): Promise<void> {
   await page.addScriptTag({ path: AXE });
   const found = await page.evaluate(async () => {
+    // A button that was just enabled still fades in, and its contrast would be measured half way.
+    await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
     const { axe } = window as unknown as {
       axe: { run: () => Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> };
     };
