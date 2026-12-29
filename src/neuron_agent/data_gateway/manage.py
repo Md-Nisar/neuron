@@ -45,8 +45,9 @@ MAX_SOURCES = 10  # per workspace
 # In one hour, and in each gateway process. A test connects to a server of the asker's choice, and
 # so does a list of tables once its name leads elsewhere (T39). "Overall" is counted for companies
 # and for personal workspaces apart, so many personal accounts cannot stop a company's tests.
-TESTS_PER_PERSON, TESTS_OVERALL = 10, 100
-LISTS_PER_PERSON, LISTS_OVERALL = 30, 300
+# A company has its own limit below that one, so its admins together cannot use up every company's.
+TESTS_PER_PERSON, TESTS_PER_COMPANY, TESTS_OVERALL = 10, 30, 100
+LISTS_PER_PERSON, LISTS_PER_COMPANY, LISTS_OVERALL = 30, 90, 300
 _HOUR = 3600.0
 _UNSAVED = PREFIX + "0" * 32
 
@@ -62,14 +63,16 @@ class NoSuchSource(Exception):
 class _Limit:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._all: deque[float] = deque()
+        self._all: deque[tuple[float, str | None]] = deque()  # when, and for which company
         self._by_person: OrderedDict[Hashable, deque[float]] = OrderedDict()
 
-    def allow(self, person: Hashable, each: int, overall: int) -> bool:
+    def allow(
+        self, person: Hashable, company: str | None, each: int, per_company: int, overall: int
+    ) -> bool:
         """Count one more, unless a limit is reached."""
         now = time.monotonic()
         with self._lock:
-            while self._all and now - self._all[0] > _HOUR:
+            while self._all and now - self._all[0][0] > _HOUR:
                 self._all.popleft()
             # At most `overall` people have one in the last hour.
             for who, times in list(self._by_person.items()):
@@ -80,8 +83,10 @@ class _Limit:
             mine = self._by_person.setdefault(person, deque())
             if len(mine) >= each or len(self._all) >= overall:
                 return False
+            if company is not None and sum(c == company for _, c in self._all) >= per_company:
+                return False
             mine.append(now)
-            self._all.append(now)
+            self._all.append((now, company))
             return True
 
 
@@ -174,7 +179,9 @@ class Manager:
     ) -> SourceTables:
         stored = self._found(workspace, request.source_id)
         lists = self._lists[workspace.company_id is not None]
-        if not lists.allow(person, LISTS_PER_PERSON, LISTS_OVERALL):
+        if not lists.allow(
+            person, workspace.company_id, LISTS_PER_PERSON, LISTS_PER_COMPANY, LISTS_OVERALL
+        ):
             return SourceTables(status=Status.ERROR, problem=Problem.TOO_MANY_TESTS)
         executor = self._workspaces.executor(
             stored.binding, self._store.password(workspace, stored)
@@ -253,7 +260,9 @@ class Manager:
         self, workspace: Workspace, person: Hashable, binding: Binding, password: SecretStr
     ) -> Problem | None:
         tests = self._tests[workspace.company_id is not None]
-        if not tests.allow(person, TESTS_PER_PERSON, TESTS_OVERALL):
+        if not tests.allow(
+            person, workspace.company_id, TESTS_PER_PERSON, TESTS_PER_COMPANY, TESTS_OVERALL
+        ):
             return Problem.TOO_MANY_TESTS
         if binding.ca_pem is not None and not _is_certificate(binding.ca_pem):
             return Problem.CERTIFICATE

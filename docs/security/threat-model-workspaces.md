@@ -92,10 +92,10 @@ former admin who still knows the database password; someone with a copy of the g
 | T36 | A name is public when checked and private when used (DNS rebinding) | The gateway connects to the address it checked, on every new connection | DG-05.03 |
 | T37 | Smuggle in driver options that read files or change the server | Fixed fields only; the driver's environment variables, `~/.pgpass` and client certificates have no effect; no empty password | DG-05.03 |
 | T38 | Reach Neuron's own systems on public addresses, directly or by another name | The operator's list of refused networks, compared with the resolved address | DG-05.03 |
-| T39 | Use "Test" to scan other people's servers | Owners and admins only; limited per person and overall, for every new destination; failed tests audited; the same error for refused and unreachable addresses | DG-05.08 |
+| T39 | Use "Test" to scan other people's servers | Owners and admins only; limited per person, per company and overall, for every new destination; failed tests audited; the same error for refused and unreachable addresses | DG-05.08 |
 | T40 | **A customer's server never answers, or sends endless data**, to a question, test, table list or login check | Every connection is made in a child process the gateway kills at its own deadline and memory limit; readiness never connects | DG-05.04, .08 |
 | T41 | A customer's server attacks a bug in the database driver | The child is started fresh, with one password, no access to files, other processes or the network (Landlock, seccomp), and size-limited plain replies | DG-05.04 |
-| T42 | One workspace uses all the connections or calls | Limits per source, per owner and overall, with a share kept for operator sources | DG-05.07 |
+| T42 | One workspace uses all the connections or calls | Limits per source, per owner and overall, with a share kept for operator sources. Turning a source off and deleting it pass the owner's limit | DG-05.07 |
 
 ### The password and the connection
 
