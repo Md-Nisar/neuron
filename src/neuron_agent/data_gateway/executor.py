@@ -60,6 +60,9 @@ _ROW_GUARD = sql.SQL(
 ROW_BYTES = 16 * 1024
 MAX_CONNECTIONS = 8  # per source; keep below the logins' CONNECTION LIMIT
 _CONNECT_TIMEOUT = 5
+# What a confined process adds: UTF-8, the one codec it can always load, and neither Kerberos (which
+# would stand in for TLS) nor a client certificate.
+_CONTAINED = {"client_encoding": "utf8", "gssencmode": "disable", "sslcertmode": "disable"}
 _WAIT_FOR_CONNECTION = 5.0
 _IDLE_SECONDS = 30.0  # a kept connection unused this long is closed instead of reused
 _READY_CACHE_SECONDS = 10.0
@@ -106,6 +109,29 @@ _TABLES_WRITABLE = sql.SQL(
 )
 
 
+# The same for a workspace's one login, which needs no row-level security (ADR 0024 decision 5) but
+# may write to nothing it can reach. It is judged by every role it could act as, inherited or not.
+# Creating roles, and the server's files and programs, lead to a superuser's rights.
+_LOGIN_BYPASSES = (
+    "SELECT bool_or(rolsuper OR rolbypassrls OR rolcreaterole OR rolname IN"
+    " ('pg_execute_server_program', 'pg_write_server_files', 'pg_read_server_files'))"
+    " FROM pg_catalog.pg_roles"
+    " WHERE pg_has_role(session_user, oid, 'MEMBER')"
+)
+_LOGIN_MAY_WRITE = (
+    "SELECT DISTINCT n.nspname || '.' || c.relname FROM pg_catalog.pg_class c"
+    " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+    " JOIN pg_catalog.pg_roles r ON pg_has_role(session_user, r.oid, 'MEMBER')"
+    " WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')"
+    # PUBLIC may "update" pg_settings there, which changes the session only.
+    " AND n.nspname NOT IN ('pg_catalog', 'information_schema')"
+    " AND has_schema_privilege(r.oid, n.oid, 'USAGE')"
+    " AND (r.oid IN (c.relowner, n.nspowner)"
+    " OR has_any_column_privilege(r.oid, c.oid, 'INSERT, UPDATE')"
+    " OR has_table_privilege(r.oid, c.oid, 'DELETE, TRUNCATE')) ORDER BY 1 LIMIT 20"
+)
+
+
 class ExecutionBusy(ExecutionFailed):
     """No connection slot came free in time: the source is saturated (DG-04). A value-check
     lookup that meets this fails the call instead of counting as inconclusive, which would let
@@ -127,14 +153,12 @@ def connect(
     timeout_ms: int,
     hostaddr: str | None = None,
 ) -> psycopg.Connection[tuple[Any, ...]]:
-    """A new connection to a source's database as one data login. With `hostaddr` it goes to
-    that address, while the certificate must still match `database.host`, and
-    text comes as UTF-8, which needs no codec that a confined process cannot load."""
+    """A new connection to a source's database as one data login. With `hostaddr`, for `child.py`,
+    it goes to that address, while the certificate must still match `database.host`."""
     return psycopg.connect(
         make_conninfo(
             host=database.host,
             hostaddr=hostaddr,
-            client_encoding=None if hostaddr is None else "utf8",
             port=database.port,
             dbname=database.dbname,
             sslmode=database.sslmode,
@@ -149,6 +173,7 @@ def connect(
             tcp_user_timeout=timeout_ms + 10_000,
             options=f"-c idle_in_transaction_session_timeout={timeout_ms * 2}",
             application_name="neuron-data-gateway",
+            **({} if hostaddr is None else _CONTAINED),
         )
     )
 
@@ -165,6 +190,16 @@ def not_hardened(
         "bypasses": [] if conn.execute(_ROLE_BYPASSES).fetchone() == (False,) else names,
         "not_forced": [name for name in names if name not in forced],
         "writable": sorted(row[0] for row in conn.execute(_TABLES_WRITABLE.format(tables=listed))),
+    }
+    return {reason: where for reason, where in found.items() if where}
+
+
+def login_not_read_only(conn: psycopg.Connection[tuple[Any, ...]]) -> dict[str, list[str]]:
+    """`not_hardened` for a workspace's login (ADR 0024 decision 5), which needs no row-level
+    security. At most 20 tables are named."""
+    found = {
+        "bypasses": [] if conn.execute(_LOGIN_BYPASSES).fetchone() == (False,) else ["every table"],
+        "writable": [row[0] for row in conn.execute(_LOGIN_MAY_WRITE)],
     }
     return {reason: where for reason, where in found.items() if where}
 
@@ -337,6 +372,8 @@ class Executor:
 
     def _is_hardened(self, conn: psycopg.Connection[tuple[Any, ...]]) -> bool:
         """Whether the current data role meets decision 5 on every table of the source."""
+        if self._source.shared_login:
+            return not login_not_read_only(conn)
         return not not_hardened(conn, self._source.tables)
 
     def reachable(self) -> bool:

@@ -136,9 +136,7 @@ def main() -> None:
     start = json.loads(requests.readline())
     source = SourceConfig.model_validate(start["source"])
     assert source.database is not None  # nosec B101 - the parent checks it
-    ca_file = None
-    if start["ca"] is not None:
-        ca_file = _in_memory(start["ca"])
+    ca_file = _in_memory(start["ca"])
     database = source.database.model_copy(update={"port": start["port"], "ca_file": ca_file})
     source = source.model_copy(update={"database": database})
     operations = _operations(source, {k: SecretStr(v) for k, v in start["passwords"].items()})

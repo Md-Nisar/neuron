@@ -90,12 +90,24 @@ class SourceConfig(BaseModel):
     # whose policy lets sample values reach the model may name one (control C3).
     auto_ontology_target_db: str | None = Field(default=None, pattern=_NAME)
 
+    # A workspace's source (ADR 0024 decision 5): one read-only login, whose rows everyone in the
+    # workspace sees, so its tables need no row-level security. Never set in a sources file.
+    shared_login: bool = False
+
     @model_validator(mode="after")
     def _connected_sources_are_complete(self) -> SourceConfig:
         # Role names too: a scope is `data:role.<source_id>.<name>`, so a dot in one is ambiguous.
         names = [*self.roles, *self.roles.values(), *self.logins, *self.logins.values()]
         if any(not _is_name(n) for n in names) or any(not is_table(t) for t in self.tables):
             raise ValueError("role, login and table names must be plain lower-case identifiers")
+        if self.shared_login and (
+            self.roles or list(self.logins.items()) != [(n, n) for n in self.logins][:1]
+        ):
+            raise ValueError("a shared login is its own and only data role")
+        if self.shared_login and self.value_scope is not None:
+            raise ValueError(
+                "value_scope needs row-level security, which a shared login has none of"
+            )
         # Secret files are named `<source_id>__<login>`: `__` inside either could collide.
         if "__" in self.source_id or any("__" in login for login in self.logins.values()):
             raise ValueError("source ids and logins must not contain '__'")
@@ -138,6 +150,8 @@ def load_sources(path: Path | None) -> dict[str, SourceConfig]:
     if path is None:
         return {}
     parsed = SourcesFile.model_validate(json.loads(path.read_text(encoding="utf-8")))
+    if any(source.shared_login for source in parsed.sources):
+        raise ValueError("a source of the sources file cannot set shared_login")
     sources = {source.source_id: _relative_to(path.parent, source) for source in parsed.sources}
     if len(sources) != len(parsed.sources):
         raise ValueError("source ids must be unique")

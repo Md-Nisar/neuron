@@ -35,6 +35,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+import certifi
 import structlog
 from pydantic import SecretStr
 
@@ -170,12 +171,14 @@ class _Broken(Exception):
 
 class _Child:
     def __init__(
-        self, source: SourceConfig, passwords: Mapping[str, SecretStr], dial: Dial
+        self,
+        source: SourceConfig,
+        passwords: Mapping[str, SecretStr],
+        dial: Dial,
+        ca: str | None = None,
     ) -> None:
         assert source.database is not None  # nosec B101 - checked by `ContainedExecutor`
         self.started = time.monotonic()
-        ca_file = source.database.ca_file
-        ca = None if ca_file is None else ca_file.read_text(encoding="utf-8")
         self.relay = _Relay(dial, len(source.logins) + 1)
         try:
             self._process = subprocess.Popen(  # noqa: S603 # nosec B603 - fixed command, no shell
@@ -197,7 +200,7 @@ class _Child:
             ),
             "passwords": {login: p.get_secret_value() for login, p in passwords.items()},
             "port": self.relay.port,
-            "ca": ca,
+            "ca": certifi.contents() if ca is None else ca,
         }
 
     def begin(self, deadline: float) -> None:
@@ -364,14 +367,28 @@ _pool = _Pool()
 
 
 class ContainedExecutor:
-    """`Executor` for a source whose server is not trusted, with the checks of `onboard.py`."""
+    """`Executor` for a source whose server is not trusted, with the checks of `onboard.py`.
+
+    `dial` is a `Destination`'s. `ca` is the customer's CA certificate as PEM text; without one,
+    the public CAs are used. The source's own `ca_file` is not."""
 
     def __init__(
-        self, source: SourceConfig, passwords: Mapping[str, SecretStr], dial: Dial
+        self,
+        source: SourceConfig,
+        passwords: Mapping[str, SecretStr],
+        dial: Dial,
+        ca: str | None = None,
     ) -> None:
         if source.database is None:
             raise ValueError(f"source {source.source_id} has no database")
+        if source.shared_login and source.database.sslmode != "verify-full":
+            raise ValueError("a workspace's database needs sslmode verify-full")
+        for password in passwords.values():
+            # libpq reads up to the NUL, and would look elsewhere for a password it finds empty.
+            if not password.get_secret_value() or "\0" in password.get_secret_value():
+                raise ValueError("a password must not be empty or hold a NUL")
         self._source, self._passwords, self._dial = source, dict(passwords), dial
+        self._ca = ca
         self._slots = threading.BoundedSemaphore(MAX_PER_SOURCE)
         self._closed = False
 
@@ -480,13 +497,13 @@ class ContainedExecutor:
         _pool.reserve()
         child = None
         try:
-            child = _Child(self._source, self._passwords, self._dial)
+            child = _Child(self._source, self._passwords, self._dial, self._ca)
             child.begin(deadline)
             return child
         except BaseException as exc:
             if child is not None:
                 child.close()
             _pool.release()
-            if isinstance(exc, OSError | UnicodeError):  # its CA cannot be read, or no port
+            if isinstance(exc, OSError):
                 raise _Broken from exc
             raise

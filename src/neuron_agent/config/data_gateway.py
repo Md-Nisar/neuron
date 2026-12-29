@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, IPvAnyNetwork, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neuron_agent import __version__
@@ -102,6 +102,11 @@ class DataGatewaySettings(BaseSettings):
     engine: Literal["baseline", "t4"] = "baseline"
     auto_ontology_url: str | None = None
     auto_ontology_timeout_seconds: float = Field(default=300.0, gt=0, le=900)
+    # Workspaces' own databases (ADR 0024 decision 6). Networks never connected to, as a JSON list
+    # of CIDRs: your own systems on public addresses. Private addresses are refused anyway, unless
+    # allowed for local tests, with which staging and production refuse to start.
+    workspace_refused_networks: list[IPvAnyNetwork] = Field(default_factory=list)
+    workspace_allow_private_addresses: bool = False
 
     @field_validator(
         "service_token",
@@ -149,6 +154,10 @@ class DataGatewaySettings(BaseSettings):
                 "APP_DATA_GATEWAY_TLS_CERT_FILE and APP_DATA_GATEWAY_TLS_KEY_FILE go together"
             )
         if self.env in {"staging", "production"}:
+            if self.workspace_allow_private_addresses:
+                raise ValueError(
+                    "APP_DATA_GATEWAY_WORKSPACE_ALLOW_PRIVATE_ADDRESSES is for local tests only"
+                )
             if not self.auth_configured:
                 raise ValueError(
                     "the Data Gateway needs APP_DATA_GATEWAY_SERVICE_TOKEN, "
