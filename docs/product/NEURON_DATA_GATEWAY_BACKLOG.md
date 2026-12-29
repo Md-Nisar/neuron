@@ -2043,10 +2043,10 @@ Stories .02 to .06 can be done in any order. **A company can first ask questions
 
 **Story.** As a company, I want to connect an ordinary database, so that I do not have to set up row-level security.
 
-- [ ] A read-only login on a database without row-level security gets an answer.
-- [ ] A superuser, a login that bypasses row security, and a login that may write to any reachable table run nothing, even when
+- [x] A read-only login on a database without row-level security gets an answer.
+- [x] A superuser, a login that bypasses row security, and a login that may write to any reachable table run nothing, even when
       that table is not one the source uses.
-- [ ] An operator source without forced row-level security is still refused.
+- [x] An operator source without forced row-level security is still refused.
 
 **Where.** `not_hardened` in `data_gateway/executor.py`; `sources.py`.
 

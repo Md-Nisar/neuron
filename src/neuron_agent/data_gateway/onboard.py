@@ -19,7 +19,12 @@ import psycopg
 from psycopg import sql
 from pydantic import SecretStr
 
-from neuron_agent.data_gateway.executor import connect, not_hardened, set_role
+from neuron_agent.data_gateway.executor import (
+    connect,
+    login_not_read_only,
+    not_hardened,
+    set_role,
+)
 from neuron_agent.data_gateway.sources import SourceConfig, is_table
 from neuron_agent.data_gateway.validator import Column, PiiPolicy, Tag, readable
 
@@ -146,6 +151,16 @@ def _check_role(
     conn: Connection, source: SourceConfig, role: str, login: str, report: Report
 ) -> None:
     present = _check_columns(conn, source, role, report)
+    if source.shared_login:
+        found = login_not_read_only(conn)
+        if "bypasses" in found:
+            report.fail(
+                f"login {login} is a superuser, bypasses row-level security, or may create roles"
+                " or use the server's files or programs"
+            )
+        for table in found.get("writable", ()):
+            report.fail(f"{table}: login {login} may write to it")
+        return
     found = not_hardened(conn, present)
     if "bypasses" in found:
         report.fail(f"role {role} or login {login} is a superuser or bypasses row-level security")

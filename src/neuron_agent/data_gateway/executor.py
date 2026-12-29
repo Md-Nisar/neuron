@@ -106,6 +106,29 @@ _TABLES_WRITABLE = sql.SQL(
 )
 
 
+# The same for a workspace's one login, which needs no row-level security (ADR 0024 decision 5) but
+# may write to nothing it can reach. It is judged by every role it could act as, inherited or not.
+# Creating roles, and the server's files and programs, lead to a superuser's rights.
+_LOGIN_BYPASSES = (
+    "SELECT bool_or(rolsuper OR rolbypassrls OR rolcreaterole OR rolname IN"
+    " ('pg_execute_server_program', 'pg_write_server_files', 'pg_read_server_files'))"
+    " FROM pg_catalog.pg_roles"
+    " WHERE pg_has_role(session_user, oid, 'MEMBER')"
+)
+_LOGIN_MAY_WRITE = (
+    "SELECT DISTINCT n.nspname || '.' || c.relname FROM pg_catalog.pg_class c"
+    " JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace"
+    " JOIN pg_catalog.pg_roles r ON pg_has_role(session_user, r.oid, 'MEMBER')"
+    " WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')"
+    # PUBLIC may "update" pg_settings there, which changes the session only.
+    " AND n.nspname NOT IN ('pg_catalog', 'information_schema')"
+    " AND has_schema_privilege(r.oid, n.oid, 'USAGE')"
+    " AND (r.oid IN (c.relowner, n.nspowner)"
+    " OR has_any_column_privilege(r.oid, c.oid, 'INSERT, UPDATE')"
+    " OR has_table_privilege(r.oid, c.oid, 'DELETE, TRUNCATE')) ORDER BY 1 LIMIT 20"
+)
+
+
 class ExecutionBusy(ExecutionFailed):
     """No connection slot came free in time: the source is saturated (DG-04). A value-check
     lookup that meets this fails the call instead of counting as inconclusive, which would let
@@ -165,6 +188,16 @@ def not_hardened(
         "bypasses": [] if conn.execute(_ROLE_BYPASSES).fetchone() == (False,) else names,
         "not_forced": [name for name in names if name not in forced],
         "writable": sorted(row[0] for row in conn.execute(_TABLES_WRITABLE.format(tables=listed))),
+    }
+    return {reason: where for reason, where in found.items() if where}
+
+
+def login_not_read_only(conn: psycopg.Connection[tuple[Any, ...]]) -> dict[str, list[str]]:
+    """`not_hardened` for a workspace's login (ADR 0024 decision 5), which needs no row-level
+    security. At most 20 tables are named."""
+    found = {
+        "bypasses": [] if conn.execute(_LOGIN_BYPASSES).fetchone() == (False,) else ["every table"],
+        "writable": [row[0] for row in conn.execute(_LOGIN_MAY_WRITE)],
     }
     return {reason: where for reason, where in found.items() if where}
 
@@ -337,6 +370,8 @@ class Executor:
 
     def _is_hardened(self, conn: psycopg.Connection[tuple[Any, ...]]) -> bool:
         """Whether the current data role meets decision 5 on every table of the source."""
+        if self._source.shared_login:
+            return not login_not_read_only(conn)
         return not not_hardened(conn, self._source.tables)
 
     def reachable(self) -> bool:
