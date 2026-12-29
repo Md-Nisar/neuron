@@ -203,21 +203,15 @@ class DataSources:
         return await self._change("switch_source", principal, state, SwitchSourceRequest, source_id)
 
     async def delete(self, principal: Principal | None, source_id: str) -> ManageReply:
-        try:
-            reply = await self._change("delete_source", principal, None, SourceRequest, source_id)
-        except DataSourceNotFoundError:  # as when an earlier answer never came
-            await self._deleted_own(principal, source_id)
-            raise
-        await self._deleted_own(principal, source_id)
-        return reply
-
-    async def _deleted_own(self, principal: Principal | None, source_id: str) -> None:
+        # Not when it is not found: a draft too old to be shown is still stored for a while.
+        reply = await self._change("delete_source", principal, None, SourceRequest, source_id)
         if principal is None or principal.workspace is not None:
-            return
+            return reply
         try:
             await self._passwords().deleted_own(self._owner(principal), source_id)
         except AppError:  # it is gone, and an erase clears what is left here
             log.warning("data_source_deletion_not_recorded")
+        return reply
 
     async def erase(self, principal: Principal | None) -> bool | None:
         """A person's own sources, with everything else of theirs: whether they are gone, or None

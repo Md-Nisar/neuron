@@ -1177,9 +1177,9 @@ Each secret, with a maximum age (a rule for the owner to adjust). Rotate sooner 
 
 1. In the Data Gateway's store, list whom it still holds a source for. The `person:` prefix must go, since `neuron_personal_sources` has the bare key: `SELECT DISTINCT substr(owner, 8) AS owner_key FROM gateway_sources.sources WHERE owner LIKE 'person:%';`
 2. In Neuron's database, as the migration role, delete every other mark: `DELETE FROM neuron_personal_sources WHERE owner_key <> ALL (ARRAY['<key>', '<key>']::text[]);` Use `ARRAY[]::text[]` only if step 1 listed nobody.
-3. `SELECT count(DISTINCT owner_key) FROM neuron_personal_sources;` must equal the number of keys in step 1. If it is lower, a mark is missing: add it before going on, or that person can no longer erase their source: `INSERT INTO neuron_personal_sources (entry_id, owner_key, open_until) VALUES (gen_random_uuid(), '<key>', now());`
+3. Check that nobody of step 1 lacks a mark, since they could then no longer erase their source: `SELECT unnest(ARRAY['<key>', '<key>']::text[]) EXCEPT SELECT owner_key FROM neuron_personal_sources;` must return no row. Add a mark for each key it returns: `INSERT INTO neuron_personal_sources (entry_id, owner_key, open_until) VALUES (gen_random_uuid(), '<key>', now());`
 
-Do step 3 also after restoring Neuron's database from a backup.
+Do steps 1 and 3 also after restoring Neuron's database from a backup.
 
 ### Backups and restore
 

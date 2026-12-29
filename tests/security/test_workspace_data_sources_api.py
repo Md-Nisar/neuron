@@ -325,7 +325,10 @@ def test_a_refused_or_deleted_personal_source_leaves_no_trace_that_it_may_exist(
     assert company.people.personal == {}
     company.gateway.reply = done
     company(*CHANGES[0], personal=True)
-    assert len(company.people.personal) == 1
+    company.gateway.reply = (200, {"status": "denied", "reason_code": "source_forbidden"})
+    assert company(*CHANGES[4], personal=True).status_code == 404
+    assert len(company.people.personal) == 1  # a draft too old to be found may still be stored
+    company.gateway.reply = done
     assert company(*CHANGES[4], personal=True).status_code == 204
     assert company.people.personal == {}
     company.people.down = True
