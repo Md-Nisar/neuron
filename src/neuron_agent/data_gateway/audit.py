@@ -27,9 +27,25 @@ from psycopg_pool import ConnectionPool
 from pydantic import SecretStr
 
 from neuron_agent.data_gateway.contract import ReasonCode, Status
+from neuron_agent.data_gateway.source_contract import Problem
 from neuron_agent.data_gateway.validator import Rejection
 
-TOOLS = frozenset({"list_sources", "search_semantics", "ask", "query_metric"})
+TOOLS = frozenset(
+    {
+        "list_sources",
+        "search_semantics",
+        "ask",
+        "query_metric",
+        # Managing a workspace's own source (DG-05.08).
+        "list_managed_sources",
+        "connect_source",
+        "edit_source",
+        "list_source_tables",
+        "save_source_tables",
+        "switch_source",
+        "delete_source",
+    }
+)
 # `audit.sql`'s bound on `tables`: above a statement's tables plus every value-check lookup's,
 # or a wide source's answer is refused because its audit row cannot be written.
 MAX_TABLES = 128
@@ -63,7 +79,7 @@ class Record:
     engine: str | None = None
     engine_version: str | None = None
     status: Status | None = None
-    reason_code: ReasonCode | None = None
+    reason_code: ReasonCode | Problem | None = None
     rejection: Rejection | None = None  # the validator's code: for the audit, never the caller
     sql_sha256: str | None = None
     tables: tuple[str, ...] = ()  # only names the validator found in the source's catalog

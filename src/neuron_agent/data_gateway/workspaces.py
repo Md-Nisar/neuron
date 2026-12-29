@@ -15,6 +15,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Hashable, Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 import psycopg
 import structlog
@@ -27,11 +28,14 @@ from neuron_agent.data_gateway.executor import MAX_BYTES, ExecutionFailed, Rows,
 from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, SourceConfig
 from neuron_agent.data_gateway.store import SourceStore, StoredSource, owner_of
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql
+from neuron_agent.data_gateway.vault import Binding
 
 log = structlog.get_logger(__name__)
 
 KEPT_SECONDS = 300.0  # an executor, which holds a password, unused this long is dropped
 MAX_KEPT = 64
+_FIRST_PURGE_SECONDS = 60.0
+_PURGE_SECONDS = 3600.0  # drafts older than a day are deleted this often
 # How long the columns' types are trusted, as long as a login's rights (`HARDENED_SECONDS`): a
 # column whose type changed is hidden within this.
 TYPES_SECONDS = 60.0
@@ -85,18 +89,20 @@ class WorkspaceSources:
     def __init__(
         self, store: SourceStore, *, refused: Iterable[Network] = (), allow_private: bool = False
     ) -> None:
-        self._store = store
+        self.store = store
         self._refused, self._allow_private = tuple(refused), allow_private
         self._lock = threading.Lock()
+        self._closed = False
         self._kept: OrderedDict[str, _Kept] = OrderedDict()  # by source, last used last
         self._sweeper: threading.Timer | None = None
+        self._purge_later(_FIRST_PURGE_SECONDS)
 
     def listed(self, workspace: Workspace) -> list[StoredSource]:
-        return [stored for stored in self._store.owned(workspace) if stored.on]
+        return [stored for stored in self.store.owned(workspace) if stored.on]
 
     def find(self, workspace: Workspace, source_id: str) -> StoredSource | None:
         """The workspace's source, on or not. Raises `psycopg.Error` when the store is down."""
-        stored = self._store.get(workspace, source_id)
+        stored = self.store.get(workspace, source_id)
         if stored is None or not stored.on:
             self._drop(source_id, owner_of(workspace))
         return stored
@@ -112,25 +118,28 @@ class WorkspaceSources:
         if not shown.tables:
             raise NothingToAsk
         columns = frozenset((t, c) for t, found in shown.tables.items() for c in found)
-        return Opened(shown, _Guarded(self._store, workspace, kept), (stored.version, columns))
+        return Opened(shown, _Guarded(self.store, workspace, kept), (stored.version, columns))
 
     def close(self) -> None:
         with self._lock:
+            self._closed = True
             kept = list(self._kept.values())
             self._kept.clear()
             if self._sweeper is not None:
                 self._sweeper.cancel()
+            self._purger.cancel()
         for one in kept:
             one.executor.close()
-        self._store.close()
+        self.store.close()
 
     def _keep(self, workspace: Workspace, stored: StoredSource) -> _Kept:
         now = time.monotonic()
         with self._lock:
             kept = self._kept.get(stored.source_id)
             if kept is None or kept.stored != stored:
-                password = self._store.password(workspace, stored)
-                made = _Kept(stored, *self._make(stored, password), used=now)
+                password = self.store.password(workspace, stored)
+                source, executor = self._make(stored.binding, password, stored.title, stored.tables)
+                made = _Kept(stored, source, executor, used=now)
                 self._kept[stored.source_id] = made
                 gone = [kept] if kept is not None else []
                 kept = made
@@ -146,33 +155,38 @@ class WorkspaceSources:
             other.executor.close()
         return kept
 
+    def executor(self, place: Binding, password: SecretStr) -> ContainedExecutor:
+        """For the operations that choose the tables. The caller closes it. Raises `ValueError`
+        for a host that is not a public DNS name."""
+        return self._make(place, password, "draft", {"draft.draft": {}})[1]
+
     def _make(
-        self, stored: StoredSource, password: SecretStr
+        self, place: Binding, password: SecretStr, title: str, tables: dict[str, dict[str, Any]]
     ) -> tuple[SourceConfig, ContainedExecutor]:
         source = SourceConfig.model_validate(
             {
-                "source_id": stored.source_id,
-                "title": stored.title,
+                "source_id": place.source_id,
+                "title": title,
                 "description": "",
                 "shared_login": True,
-                "logins": {WORKSPACE_ROLE: stored.username},
+                "logins": {WORKSPACE_ROLE: place.username},
                 "database": {
-                    "host": stored.host,
-                    "port": stored.port,
-                    "dbname": stored.dbname,
+                    "host": place.host,
+                    "port": place.port,
+                    "dbname": place.dbname,
                     "sslmode": "verify-full",
                 },
-                "tables": stored.tables,
+                "tables": tables,
                 "pii": PiiPolicy.MASK,  # a column tagged `pii` is one shown only as a count
             }
         )
-        place = Destination(stored.host, stored.port, self._refused, self._allow_private)
+        server = Destination(place.host, place.port, self._refused, self._allow_private)
         executor = ContainedExecutor(
             source,
-            {stored.username: password},
-            place.dial,
-            stored.ca_pem,
-            owner=stored.owner,
+            {place.username: password},
+            server.dial,
+            place.ca_pem,
+            owner=place.owner,
         )
         return source, executor
 
@@ -183,6 +197,20 @@ class WorkspaceSources:
                 return
             del self._kept[source_id]
         kept.executor.close()
+
+    def _purge_later(self, seconds: float) -> None:
+        self._purger = threading.Timer(seconds, self._purge)
+        self._purger.daemon = True
+        self._purger.start()
+
+    def _purge(self) -> None:
+        try:
+            self.store.purge_drafts()
+        except psycopg.Error as exc:
+            log.warning("data_gateway_source_store_failed", error=type(exc).__name__)
+        with self._lock:
+            if not self._closed:
+                self._purge_later(_PURGE_SECONDS)
 
     def _sweep_later(self) -> None:
         self._sweeper = threading.Timer(KEPT_SECONDS / 2, self._sweep)

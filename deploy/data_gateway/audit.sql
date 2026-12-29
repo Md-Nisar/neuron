@@ -23,7 +23,10 @@ CREATE TABLE IF NOT EXISTS gateway_audit.calls (
     subject_hash   text CHECK (subject_hash ~ '^[0-9a-f]{64}$'),
     source_id      text CHECK (source_id ~ '^[a-z][a-z0-9_]{0,62}$'),
     tool           text NOT NULL
-        CHECK (tool IN ('list_sources', 'search_semantics', 'ask', 'query_metric', 'other')),
+        CONSTRAINT calls_tool_check CHECK (tool IN (
+            'list_sources', 'search_semantics', 'ask', 'query_metric', 'other',
+            'list_managed_sources', 'connect_source', 'edit_source', 'list_source_tables',
+            'save_source_tables', 'switch_source', 'delete_source')),
     engine         text CHECK (engine ~ '^[a-z0-9][a-z0-9_.-]{0,62}$'),
     engine_version text CHECK (engine_version ~ '^[a-z0-9][a-z0-9_.-]{0,62}$'),
     status         text NOT NULL CHECK (status IN
@@ -49,6 +52,12 @@ ALTER TABLE gateway_audit.calls ADD COLUMN IF NOT EXISTS passages_found boolean;
 ALTER TABLE gateway_audit.calls
     ADD COLUMN IF NOT EXISTS users_words boolean NOT NULL DEFAULT false;
 ALTER TABLE gateway_audit.calls ADD COLUMN IF NOT EXISTS workspace_id uuid;
+-- Managing workspaces' own sources, added by DG-05.08.
+ALTER TABLE gateway_audit.calls DROP CONSTRAINT IF EXISTS calls_tool_check;
+ALTER TABLE gateway_audit.calls ADD CONSTRAINT calls_tool_check
+    CHECK (tool IN ('list_sources', 'search_semantics', 'ask', 'query_metric', 'other',
+            'list_managed_sources', 'connect_source', 'edit_source', 'list_source_tables',
+            'save_source_tables', 'switch_source', 'delete_source')) NOT VALID;  -- every row already met a narrower list
 CREATE INDEX IF NOT EXISTS calls_at ON gateway_audit.calls (at);
 
 DO $$

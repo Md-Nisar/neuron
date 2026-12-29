@@ -15,7 +15,9 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 import psycopg
+from psycopg import sql
 from psycopg.rows import class_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from pydantic import SecretStr
 
@@ -31,6 +33,7 @@ _COLUMNS = (
     "source_id, owner, title, host, port, dbname, username, ca_pem, key_id, password, version,"
     " state, tables"
 )
+_NOT_GONE = "NOT (state = 'draft' AND updated_at <= now() - interval '24 hours')"
 
 
 def owner_of(workspace: Workspace) -> str:
@@ -137,6 +140,58 @@ class SourceStore:
             raise NotStored from None
         return source_id
 
+    def change(
+        self,
+        workspace: Workspace,
+        old: StoredSource,
+        new: StoredSource,
+        password: SecretStr | None = None,
+    ) -> bool:
+        """Replace `old` by `new`, unless it changed meanwhile. A password is kept only where it
+        was bound to, so a new place needs one. Raises `NotStored`."""
+        values: dict[str, object] = {
+            "title": new.title,
+            "state": new.state,
+            "tables": Jsonb(new.tables),
+        }
+        binding = replace(new.binding, source_id=old.source_id, owner=owner_of(workspace))
+        if password is not None:
+            key_id, sealed = self._vault.seal(password, binding)
+            values |= {
+                "host": new.host,
+                "port": new.port,
+                "dbname": new.dbname,
+                "username": new.username,
+                "ca_pem": new.ca_pem,
+                "key_id": key_id,
+                "password": sealed,
+            }
+        elif binding != replace(old.binding, owner=binding.owner):
+            raise ValueError("a new place needs the password")
+        assignments = sql.SQL(", ").join(
+            sql.SQL("{} = {}").format(sql.Identifier(name), sql.Placeholder()) for name in values
+        )
+        try:
+            with self._pool.connection() as conn:
+                done = conn.execute(
+                    sql.SQL(
+                        "UPDATE gateway_sources.sources SET {}, version = version + 1,"
+                        " updated_at = now() WHERE source_id = %s AND owner = %s AND version = %s"
+                    ).format(assignments),
+                    (*values.values(), old.source_id, binding.owner, old.version),
+                )
+        except psycopg.Error:
+            raise NotStored from None
+        return done.rowcount == 1
+
+    def purge_drafts(self) -> int:
+        """Delete every draft nobody touched for a day. `get` and `owned` hide it before this."""
+        with self._pool.connection() as conn:
+            return conn.execute(
+                "DELETE FROM gateway_sources.sources WHERE state = 'draft'"
+                " AND updated_at <= now() - interval '24 hours'"
+            ).rowcount
+
     def get(self, workspace: Workspace, source_id: str) -> StoredSource | None:
         with (
             self._pool.connection() as conn,
@@ -144,7 +199,7 @@ class SourceStore:
         ):
             return cursor.execute(
                 f"SELECT {_COLUMNS} FROM gateway_sources.sources"  # noqa: S608 # nosec B608
-                " WHERE source_id = %s AND owner = %s",
+                f" WHERE source_id = %s AND owner = %s AND {_NOT_GONE}",
                 (source_id, owner_of(workspace)),
             ).fetchone()
 
@@ -155,7 +210,7 @@ class SourceStore:
         ):
             return cursor.execute(
                 f"SELECT {_COLUMNS} FROM gateway_sources.sources"  # noqa: S608 # nosec B608
-                " WHERE owner = %s ORDER BY title, source_id",
+                f" WHERE owner = %s AND {_NOT_GONE} ORDER BY title, source_id",
                 (owner_of(workspace),),
             ).fetchall()
 
