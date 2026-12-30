@@ -100,6 +100,9 @@ class DataGatewaySettings(BaseSettings):
     # `enable_thinking: false`, which NVIDIA's endpoint and vLLM accept. A reasoning model took
     # 30 to 100 s a call and timed out; with it off, 2 to 10 s. `default` sends nothing extra.
     engine_reasoning: Literal["default", "off"] = "default"
+    # Whether `ask` may replace a value no row holds with the one stored value that differs from it
+    # only in letter case or a plural "s" (DG-05.16), instead of refusing the question.
+    match_spelling: bool = False
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).

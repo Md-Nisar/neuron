@@ -95,7 +95,9 @@ def _by_region(sql: str) -> Rows:
     return _rows(["region_id", "complaints"], ("EAST", 3))
 
 
-def _ask(engine: FakeEngine, executor: FakeExecutor, max_rows: int = 20) -> tuple[dict, Record]:  # type: ignore[type-arg]
+def _ask(
+    engine: FakeEngine, executor: FakeExecutor, max_rows: int = 20, *, match_spelling: bool = False
+) -> tuple[dict, Record]:  # type: ignore[type-arg]
     record = Record(query_id="a" * 32, tool="ask")
     envelope = ask(
         AskRequest(source_id="acme", question="How many complaints by region?", max_rows=max_rows),
@@ -105,6 +107,7 @@ def _ask(engine: FakeEngine, executor: FakeExecutor, max_rows: int = 20) -> tupl
         executor=executor,  # type: ignore[arg-type]
         store=STORE,
         record=record,
+        match_spelling=match_spelling,
     )
     return envelope.model_dump(mode="json", exclude_none=True), record
 
@@ -804,6 +807,101 @@ def test_an_or_does_not_use_up_the_lookups_of_a_required_string() -> None:
     executor = FakeExecutor(_holding(("complaints", f"v{MAX_LOOKUPS - 1}")))
     sql = f"{COUNT}({many}) AND p.name = 'Zed'"
     body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
+    assert body.get("reason_code") == "not_in_data"
+
+
+def _storing(**stored: list[str]) -> Callable[[str], Rows]:
+    """`table=[values]`: exact lookups find these, and a list of spellings returns them all."""
+
+    def answer(sql: str) -> Rows:
+        if "COUNT(" in sql:
+            return _rows(["n"], (7,))
+        values = next(v for table, v in stored.items() if f'"{table}"' in sql)
+        if "DISTINCT" in sql:
+            return _rows(["name"], *((value,) for value in values))
+        return _rows(["n"], *((1,) for value in values if f"'{value}'" in sql))
+
+    return answer
+
+
+@pytest.mark.parametrize(
+    ("condition", "stored", "becomes"),
+    [
+        ("p.name = 'student loans'", ["Student loan"], "\"name\" = 'Student loan'"),
+        ("p.name ILIKE 'student loans'", ["Student loan"], "ILIKE 'Student loan'"),
+        (
+            "p.name IN ('Mortgage', 'student loans')",
+            ["Mortgage", "Student loan"],
+            "'Student loan')",
+        ),
+        ("p.name = UPPER('mortgage')", ["Mortgage"], "\"name\" = 'Mortgage'"),
+        ("p.name = 'Zed' OR p.name = 'student loans'", ["Student loan"], "= 'Student loan'"),
+        # Another letter case is closer than another number.
+        ("p.name = 'loans'", ["Loan", "Loans"], "= 'Loans'"),
+        # Nothing alike, or more than one: refused as before.
+        ("p.name = 'loans'", ["Loan", "LOAN"], None),
+        ("p.name = 'loans'", ["Student loan"], None),
+        ("p.name = 'credit'", ["Credit card"], None),
+        ("p.name = 'AB12S'", ["AB12"], None),
+        ("p.name = '%'", ["Student loan"], None),
+        ("NOT p.name = 'student loans' AND p.name = 'Zed'", ["Student loan"], None),
+    ],
+)
+def test_the_stored_spelling_is_taken_only_when_exactly_one_matches(
+    condition: str, stored: list[str], becomes: str | None
+) -> None:
+    executor = FakeExecutor(_storing(products=stored, regions=[]))
+    engine = FakeEngine(Proposal(COUNT + condition, (), ()))
+    body, _ = _ask(engine, executor, match_spelling=True)
+    if becomes is None:
+        assert body.get("reason_code") == "not_in_data"
+        return
+    assert body["status"] == "ok"
+    assert becomes in body["explain"]["sql"]  # the user sees what was asked for
+    assert becomes in executor.calls[-1][0]
+    assert {role for _, role in executor.calls} == {ROLE}
+
+
+def test_the_stored_spelling_is_taken_only_when_the_operator_allows_it() -> None:
+    executor = FakeExecutor(_storing(products=["Student loan"]))
+    engine = FakeEngine(Proposal(COUNT + "p.name = 'student loans'", (), ()))
+    body, _ = _ask(engine, executor)
+    assert body.get("reason_code") == "not_in_data"
+    assert not any("DISTINCT" in sql for sql, _ in executor.calls)
+
+
+def test_the_operators_setting_reaches_an_operator_source() -> None:
+    from fastapi.testclient import TestClient
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
+
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+    from neuron_agent.data_gateway.app import create_app
+    from neuron_agent.data_gateway.auth import Verifier
+
+    def reply(**settings: bool) -> dict[str, object]:
+        app = create_app(
+            DataGatewaySettings(_env_file=None, **settings),  # type: ignore[call-arg, arg-type]
+            verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+            sources={"acme": SOURCE},
+            executors={"acme": FakeExecutor(_storing(products=["Loan"]))},  # type: ignore[dict-item]
+            semantic={"acme": STORE},
+            engine=FakeEngine(Proposal(COUNT + "p.name = 'loans'", (), ())),
+        )
+        body = {"source_id": "acme", "question": "q"}
+        sent = headers(user(ROLE))
+        return TestClient(app).post("/v1/ask", json=body, headers=sent).json()  # type: ignore[no-any-return]
+
+    assert reply()["status"] == "no_answer"  # off unless set
+    assert reply(match_spelling=True)["status"] == "ok"
+
+
+def test_a_cut_list_of_spellings_decides_nothing() -> None:
+    def cut(sql: str) -> Rows:
+        rows = _storing(products=["Student loan"])(sql)
+        return Rows(rows.columns, rows.rows, truncated="DISTINCT" in sql)
+
+    engine = FakeEngine(Proposal(COUNT + "p.name = 'student loans'", (), ()))
+    body, _ = _ask(engine, FakeExecutor(cut), match_spelling=True)
     assert body.get("reason_code") == "not_in_data"
 
 

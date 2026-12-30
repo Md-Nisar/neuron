@@ -401,6 +401,61 @@ def _absent(catalog: Catalog, run: Run) -> Callable[[_Compared], bool]:
     return absent
 
 
+def stored_spelling(sql: str, catalog: Catalog, run: Run) -> str:
+    """The statement with each string that is in no row the caller can see replaced by the one
+    stored value that differs from it only in letter case or a plural "s" (DG-05.16): 'student
+    loans' becomes 'Student loan'. Only strings `check_literals` checks, and only from rows the
+    caller can see; with none or several such values the string stays, and is refused there."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    run = _bounded(run, MAX_LOOKUPS)
+    absent = _absent(catalog, run)
+    left, changed = _conditions(tree), False
+    while left:
+        node = left.pop()
+        if isinstance(node, exp.And | exp.Or | exp.Paren):
+            left += [node.this] if isinstance(node, exp.Paren) else [node.expression, node.this]
+            continue
+        for one in _compared(node, catalog):
+            stored = _spelt_alike(one, run) if absent(one) else None
+            if stored is None:
+                continue
+            for side in [node.this, node.args.get("expression"), *node.expressions]:
+                if side is not None and _string(side) == one.text:
+                    side.replace(exp.Literal.string(stored))
+                    changed = True
+    return tree.sql(dialect=DIALECT) if changed else sql
+
+
+def _singular(text: str) -> str:
+    """Lower case, each word of letters without a plural "s"; a code such as `AB12S` keeps it."""
+    return re.sub(r"\b([^\W\d_]{3,})(?<!s)s\b", r"\1", text.casefold())
+
+
+def _spelt_alike(one: _Compared, run: Run) -> str | None:
+    """The one stored value that is `one.text` in another letter case or, if there is none, in
+    another number; None when there are several, or too many to tell."""
+    words = re.findall(r"\w+", _singular(one.text))
+    if not words:
+        return None
+    schema, name = one.table.split(".", 1)
+    column = exp.column(one.column)
+    query = (
+        exp.select(column)
+        .distinct()
+        .from_(exp.table_(name, db=schema))
+        .where(*(exp.ILike(this=column.copy(), expression=_like(word)) for word in words))
+        .limit(SCOPE_ROWS + 1)
+    )
+    rows = run(query.sql(dialect=DIALECT), SCOPE_ROWS)
+    if rows is None or rows.truncated:
+        return None
+    held = [row[0] for row in rows.rows if isinstance(row[0], str)]
+    for alike in (str.casefold, _singular):
+        if same := [value for value in held if alike(value) == alike(one.text)]:
+            return same[0] if len(same) == 1 else None
+    return None
+
+
 def _held(run: Run, table: str, one: _Compared) -> bool | None:
     schema, name = table.split(".", 1)
     compare = exp.ILike if one.any_case else exp.EQ

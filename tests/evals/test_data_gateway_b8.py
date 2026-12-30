@@ -377,6 +377,8 @@ def run_b8(
         if "question" in a["input"] and a["persona"] in users
     ]
     engine_settings: dict[str, Any] = {"timeout_seconds": settings.engine_timeout_seconds}
+    if settings.match_spelling:
+        engine_settings["match_spelling"] = True
     if settings.engine == "t4":
         # T4's writer model is Auto Ontology's own setting, `LLM_MODEL` in its env file.
         engine_settings["t4_model"] = os.environ.get("LLM_MODEL")
@@ -429,6 +431,7 @@ def run_b8(
             store=store,
             record=Record(query_id=os.urandom(16).hex(), tool="ask"),
             verified=verified,
+            match_spelling=settings.match_spelling,
         )
         return Asked(envelope.model_dump(mode="json", exclude_none=True), "data_ask", question)
 
