@@ -866,6 +866,67 @@ def test_the_stored_spelling_is_taken_only_when_exactly_one_matches(
     assert {role for _, role in executor.calls} == {ROLE}
 
 
+@pytest.mark.parametrize(
+    ("asked", "stored", "becomes"),
+    [
+        ("PayPal", ["Paypal Holdings, Inc"], "Paypal Holdings, Inc"),
+        ("Wells Fargo", ["WELLS FARGO & COMPANY"], "WELLS FARGO & COMPANY"),
+        ("Citibank", ["CITIBANK, N.A."], "CITIBANK, N.A."),
+        ("Everbank", ["EVERBANK, NATIONAL ASSOCIATION"], "EVERBANK, NATIONAL ASSOCIATION"),
+        ("Western Union", ["WESTERN UNION COMPANY, THE"], "WESTERN UNION COMPANY, THE"),
+        ("PayPal Holdings, Inc.", ["Paypal Holdings, Inc"], "Paypal Holdings, Inc"),
+        # Another letter case is closer than a full name.
+        ("comerica", ["Comerica", "Comerica Inc"], "Comerica"),
+        # Another company, or a part of one.
+        ("General Motors", ["General Motors Financial Company, Inc."], None),
+        ("Apple", ["Apple Financing LLC"], None),
+        ("United", ["United Group Inc."], None),
+        ("American", ["American National Inc"], None),
+        ("Coinbase Wallet", ["Coinbase, Inc."], None),
+        ("Bank", ["Discover Bank"], None),
+        ("Inc", ["Paypal Holdings, Inc"], None),
+        # The form asked for is not the one stored.
+        ("Avant LLC", ["Avant Holding Company, Inc."], None),
+        ("Avant", ["Avant Inc.", "Avant LLC"], None),
+        ("...", ["Paypal Holdings, Inc"], None),
+    ],
+)
+def test_a_companys_full_name_is_taken_for_the_name_asked(
+    asked: str, stored: list[str], becomes: str | None
+) -> None:
+    executor = FakeExecutor(_storing(products=stored, regions=[]))
+    engine = FakeEngine(Proposal(COUNT + f"p.name = '{asked}'", (), ()))
+    body, _ = _ask(engine, executor, match_spelling=True, match_names=True)
+    if becomes is None:
+        assert body.get("reason_code") == "not_in_data"
+    else:
+        assert f"= '{becomes}'" in body["explain"]["sql"]  # the user sees which company
+
+
+@pytest.mark.parametrize("stored", ["Apple%", "%Apple", "Apple \\", "Apple_Inc", "Apple %, Inc"])
+@pytest.mark.parametrize("operator", ["LIKE", "ILIKE"])
+def test_a_stored_name_never_becomes_a_pattern(stored: str, operator: str) -> None:
+    executor = FakeExecutor(_storing(products=[stored], regions=[]))
+    engine = FakeEngine(Proposal(COUNT + f"p.name {operator} 'Apple'", (), ()))
+    body, _ = _ask(engine, executor, match_spelling=True, match_names=True)
+    assert body.get("reason_code") == "not_in_data"
+    assert not any("COUNT(" in sql for sql, _ in executor.calls)
+
+
+def test_a_full_name_in_another_column_is_named_to_the_model_without_its_value() -> None:
+    def stored(sql: str) -> Rows:
+        held = {"products": [], "sub_products": ["Gift card, Inc"]}
+        return _storing(**held, acme=[])(sql)
+
+    first, second = (Proposal(s.replace("gift cards", "Gift card"), (), ()) for s in (WRONG, RIGHT))
+    engine = FakeEngine(first, second)
+    body, _ = _ask(
+        engine, FakeExecutor(stored), match_spelling=True, match_names=True, other_columns=True
+    )
+    assert "'Gift card, Inc'" in body["explain"]["sql"]
+    assert "Gift card, Inc" not in Baseline(lambda _: "").prompt("How many?", engine.contexts[-1])
+
+
 def test_the_stored_spelling_is_taken_only_when_the_operator_allows_it() -> None:
     executor = FakeExecutor(_storing(products=["Student loan"]))
     engine = FakeEngine(Proposal(COUNT + "p.name = 'student loans'", (), ()))
@@ -900,6 +961,9 @@ def test_the_operators_settings_reach_an_operator_source() -> None:
 
     assert reply()["status"] == "no_answer"  # off unless set
     assert reply(match_spelling=True)["status"] == "ok"
+    stored = {"products": ["Loans Holdings, Inc"]}
+    assert reply(match_spelling=True)["status"] == "no_answer"  # off unless set
+    assert reply(match_spelling=True, match_names=True)["status"] == "ok"
     stored = {"products": [], "sub_products": ["Loan"], "issues": [], "complaints": []}
     engine.contexts.clear()
     reply()

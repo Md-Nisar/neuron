@@ -2037,6 +2037,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.18 | A second try when the value is in another column, behind a setting | M | .16 |
 | DG-05.19 | The second try is on for workspaces' own databases | S | .18 |
 | DG-05.20 | Say that a question can include earlier messages | S | .10 |
+| DG-05.21 | A company by the name people use, behind a setting | S | .16 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2300,3 +2301,13 @@ products.
 
 - [x] What someone typed earlier in the same chat may go into a question without approval (ADR 0024 decision 13).
 - [x] The app says so in the answer, in the approval and on the page that lists the company's databases.
+
+### DG-05.21 A company by the name people use, behind a setting
+
+**Story.** As a user, I want "PayPal" to find "Paypal Holdings, Inc", so that I do not have to know a company's registered name.
+
+- [x] The one stored value that is the words asked, followed only by company forms, is used, and the SQL shown says so. With two, or with any
+      other word, the question is refused.
+- [x] It can be turned off. It is on by default for workspaces' own databases, off for operators' sources.
+- [x] Measured on 94 new questions against a mark set first: 16 to 40 correct of 54, no wrong answer, all 40 correct refusals kept
+      ([record](../releases/data-gateway-e05/dg-05.21-record.md)).
