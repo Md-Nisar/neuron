@@ -197,7 +197,7 @@ This is being built (ADR 0024) and is off unless the operator turns on `APP_WORK
 3. Tick the tables to use, and choose for each column: hidden, only counted, or shown. Text starts hidden.
 4. Select **Save and turn on**. Until then nobody can ask. A database left unfinished for 24 hours is deleted.
 
-Everyone in the company sees the same data. Whoever runs the database can see what people ask it, so a question waits for the person's approval once their chat has read anything else, such as notes or documents. If a column's type changes in the database, the column is hidden until someone chooses again.
+Everyone in the company sees the same data. Whoever runs the database can see what people ask it, so a question waits for the person's approval once their chat has read anything else, such as notes or documents. From then on, links in that chat's answers are shown as text, not to click. If a column's type changes in the database, the column is hidden until someone chooses again.
 
 - **When the person who typed the password leaves** or becomes a member, the page reminds owners and admins to change it in the database and then under **Connection**. Neuron cannot change it for you.
 - **Export** lists the databases with their settings, never the password. The owner then needs `data:connect` too.

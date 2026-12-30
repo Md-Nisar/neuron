@@ -135,7 +135,13 @@ const MessageView = memo(function MessageView({
       <div className="min-w-0 flex-1 space-y-3">
         <p className="sr-only">neuron</p>
         <Steps toolCalls={message.toolCalls} working={working} />
-        {message.text !== "" && <Markdown text={message.text} />}
+        {message.text !== "" && <Markdown text={message.text} plainLinks={message.plainLinks} />}
+        {finished && message.plainLinks && /https?:|mailto:/i.test(message.text) && (
+          <p className="text-xs text-muted-foreground">
+            Links are shown as text, because this chat has read a connected database and other
+            things.
+          </p>
+        )}
         {/* The app's words, not the model's: an instruction in the paste may have taken over. */}
         {answersPaste && message.text !== "" && (
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">

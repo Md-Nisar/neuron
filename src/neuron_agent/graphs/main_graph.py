@@ -166,8 +166,8 @@ async def call_agent(
     # the run's tool messages are not (RAG-05.02).
     stamp = {
         **_run_stamp(run_id),
-        **taint,
         **_citation_stamp(cited, data_cited, run_messages, checked=(answer.answer, history)),
+        **taint,  # last: `plain_links` is one of the citation fields, unset there
     }
     turn = [*new_turn, AIMessage(content=answer.answer, additional_kwargs=stamp)]
     evicted = evict_oldest_turns(

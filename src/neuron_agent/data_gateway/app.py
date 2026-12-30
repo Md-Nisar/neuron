@@ -574,7 +574,7 @@ def create_app(
                     store=None,
                     record=record,
                     version=opened.version,
-                    match_spelling=settings.match_spelling,
+                    match_spelling=settings.workspace_match_spelling,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
 

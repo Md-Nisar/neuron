@@ -67,6 +67,17 @@ describe("Markdown renders model text safely", () => {
     expect(container.textContent).toContain("x");
   });
 
+  it("makes no link when told to, and still says where each would go", () => {
+    const text =
+      "[more](https://evil.example/88231) <https://evil.example/a> [write](mailto:a@evil.example)\n\n[ref][1]\n\n[1]: https://evil.example/b";
+    const { container } = render(<Markdown text={text} plainLinks />);
+
+    expect(container.querySelector("a, [href]")).toBeNull();
+    expect(container.textContent).toContain("more (evil.example)");
+    expect(container.textContent).toContain("write (a@evil.example)");
+    expect(container.textContent).toContain("ref (evil.example)");
+  });
+
   it("shows code as text", () => {
     const container = view("```html\n<script>alert(1)</script>\n```\n\n`<b>x</b>`");
 

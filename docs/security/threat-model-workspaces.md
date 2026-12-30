@@ -2,7 +2,7 @@
 
 Status: **released in v1.5.0, off by default** (`APP_WORKSPACES_ENABLED`), rechecked 2026-12-25 for WS-04.05. For
 [ADR 0023](../decisions/0023-workspaces.md); extends [`threat-model.md`](threat-model.md). Each control names the
-tests that cover it, except T20, which is an operator's rule. T30 to T62 are for ADR 0024: see
+tests that cover it, except T20, which is an operator's rule. T30 to T63 are for ADR 0024: see
 "Workspace data sources".
 
 **What we protect:** one company's data from another, a member's private data from colleagues and admins,
@@ -120,7 +120,8 @@ former admin who still knows the database password; someone with a copy of the g
 | T53 | A removed member's running chat keeps asking | Membership checked again at each data tool call. Test: `test_a_removed_member_gets_nothing_more` | DG-05.10 |
 | T54 | The model, misled or not, changes the customer's data | Validated `SELECT`, read-only transaction, and a login that may write is refused. Tests: `test_a_login_that_may_do_more_runs_nothing`, `test_the_hostile_corpus_is_refused_under_either_pii_policy` | DG-05.02 |
 | T55 | Rows, table names or column names carry instructions for the model | All untrusted: rows are framed and taint the run, and SQL is validated whatever the model was told. Tests: `test_the_four_tools_are_read_only_tainting_and_scoped`, `test_a_type_named_like_an_instruction_is_not_told_to_the_model` | DG-05.10 |
-| T60 | **A planted row makes a member's chat send private notes to the company's database, whose log an admin can read** | In a company, a question asked after reading anything but that source needs the member's approval of the exact text. Not covered: what the member typed earlier in the same chat (ADR 0024 decision 13). Tests: `test_a_planted_row_cannot_send_a_private_note`, `test_a_later_turn_still_waits_after_an_answer_that_read_notes`, `test_where_a_run_cannot_wait_the_question_is_refused` | DG-05.10 |
+| T60 | **A planted row makes a member's chat send private notes to the company's database, whose log an admin can read** | A question asked after reading anything but that source needs the member's approval of the exact text, in a company and, for a person's own database, in a personal workspace. Not covered: what the member typed earlier in the same chat (ADR 0024 decision 13). Tests: `test_a_planted_row_cannot_send_a_private_note`, `test_a_later_turn_still_waits_after_an_answer_that_read_notes`, `test_where_a_run_cannot_wait_the_question_is_refused`, `test_a_question_to_a_persons_own_database_waits_after_their_notes`, `test_a_wrong_source_id_never_becomes_the_persons_own` | DG-05.10, .17 |
+| T63 | A planted row makes an answer end with a link that carries private notes; a click sends them | Once a chat has read a workspace's own database and anything else, its answers carry `plain_links` and the app shows no link to click (ADR 0024 decision 15). Images are never loaded. Not covered: a person who copies the address. Tests: `test_links_are_text_once_own_data_and_something_else_were_read`, web test "makes no link when told to" | DG-05.17 |
 | T61 | A reviewed column later becomes text, so unreviewed personal data is shown | Live types are compared with the reviewed ones; a column that differs is hidden. Test: `test_a_column_whose_type_changed_is_hidden` | DG-05.07 |
 | T56 | Members, or the AI provider, get personal data nobody meant to share | Text columns hidden until reviewed; the form states who sees what (D44, D48). Tests: `test_from_connecting_to_the_first_answer_and_back`, web test "goes from the login to the columns to turned on" | DG-05.08, .11 |
 | T57 | A password outlives its company or its owner's erase | Deletion does not finish until the gateway confirms; personal erase reports a failure. Tests: `test_a_deletion_waits_for_the_gateway_and_can_be_undone_before`, `test_erasing_a_persons_data_deletes_their_own_source_or_says_it_could_not` | DG-05.12, .13 |
@@ -136,8 +137,6 @@ former admin who still knows the database password; someone with a copy of the g
 | A company can read what members ask its database, in the database's log | The app tells members. Approval covers text from other sources, not what they typed earlier in the chat |
 | "Wrong login" and "certificate not trusted" show an admin that a server exists | The admin needs them to fix the set-up; tests are limited and audited |
 | Several hostile companies together could slow other workspace sources | Operator sources keep a share; DG-05.04 measures the rest |
-| In a personal workspace nothing waits for approval, so a planted row in a database someone else runs could put the person's private notes into the next question, which its log keeps | The person chose the database, and ADR 0024 decision 13 covers companies. The owner may extend it |
-| A planted row can make an answer end with a link that carries a member's private notes; a click sends them | Images are blocked and the app shows where a link goes. Approval covers questions, not links. Open: the owner decides (DG-05.14) |
 | An admin can connect a database full of false data | It is their company's source; the change is audited |
 | Numbers and dates start shown, and some are personal data | The form says so. We cannot tell them apart reliably |
 | A login may see more of the database than the tables chosen | The gateway limits what Neuron asks for, not what the login can do. The set-up script grants only what is needed |

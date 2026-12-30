@@ -96,14 +96,21 @@ describe("streamRun: events", () => {
 
     expect(types(events)).toEqual(["run_started", "final", "done"]);
     const { citations, citation_schema_version, status, data_citations, ...rest } = cited;
-    const { numbers_checked, numbers_unmatched, ...known } = rest;
+    const { numbers_checked, numbers_unmatched, plain_links, ...known } = rest;
     expect([data_citations, numbers_checked, numbers_unmatched]).toEqual([null, null, null]);
+    expect(plain_links).toBeNull();
     const kept = citations.map((c) => ({ ...c, cite_id: undefined }));
     expect([citation_schema_version, status]).toEqual([1, "completed"]);
     // `toEqual` treats an undefined key as absent: `cite_id` is not kept.
     expect(events[1]).toEqual({
       type: "final",
-      data: { ...known, citations: kept, dataCitations: [], numbersUnmatched: null },
+      data: {
+        ...known,
+        citations: kept,
+        dataCitations: [],
+        numbersUnmatched: null,
+        plainLinks: false,
+      },
     });
     expect(
       Object.keys((events[1]?.data as { citations: object[] }).citations[0] ?? {}),

@@ -101,8 +101,10 @@ class DataGatewaySettings(BaseSettings):
     # 30 to 100 s a call and timed out; with it off, 2 to 10 s. `default` sends nothing extra.
     engine_reasoning: Literal["default", "off"] = "default"
     # Whether `ask` may replace a value no row holds with the one stored value that differs from it
-    # only in letter case or a plural "s" (DG-05.16), instead of refusing the question.
+    # only in letter case or a plural "s" (DG-05.16), instead of refusing the question: on the
+    # operator's sources, and on workspaces' own (the owner's choice, 2026-12-30).
     match_spelling: bool = False
+    workspace_match_spelling: bool = True
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).

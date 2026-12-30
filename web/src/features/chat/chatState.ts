@@ -53,6 +53,8 @@ export interface ChatMessage {
   /** From the validated `final` event or history (DG-02.03, DG-02.04). */
   dataCitations: DataCitation[];
   numbersUnmatched: number | null;
+  /** Links in the answer are text, not to click: until the server's last word says otherwise. */
+  plainLinks: boolean;
 }
 
 export interface ChatState {
@@ -121,6 +123,7 @@ function newMessage(
     grounded: null,
     dataCitations: [],
     numbersUnmatched: null,
+    plainLinks: true,
   };
 }
 
@@ -189,6 +192,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           grounded: run.final?.grounded ?? null,
           dataCitations: run.final?.dataCitations ?? [],
           numbersUnmatched: run.final?.numbersUnmatched ?? null,
+          plainLinks: run.final?.plainLinks ?? true,
           status: statusOf(run),
           failure,
           approval:

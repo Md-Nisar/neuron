@@ -75,6 +75,7 @@ export function toChatMessages(history: HistoryMessage[], newId: () => string): 
       grounded: message.grounded,
       dataCitations: message.dataCitations,
       numbersUnmatched: message.numbersUnmatched,
+      plainLinks: message.plainLinks,
     };
   });
 }

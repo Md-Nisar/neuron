@@ -84,7 +84,7 @@ from neuron_agent.prompts.loader import load_prompt
 from neuron_agent.schemas.agent import AgentAnswer
 from neuron_agent.security.authorization import AuthorizationContext, require_permission
 from neuron_agent.security.input_policy import audit_tool_name
-from neuron_agent.tools.data_gateway import DATA_TOOL_SCOPES
+from neuron_agent.tools.data_gateway import DATA_TOOL_SCOPES, OWN_SOURCE_PREFIX
 from neuron_agent.tools.registry import ToolRegistry, ToolSpec, builtin_registry
 
 if TYPE_CHECKING:
@@ -1021,8 +1021,8 @@ def _is_empty_message(reply: Any) -> bool:
 _APPROVAL_PROMPT = "Run this tool? It changes data outside this conversation."
 _TAINTED_APPROVAL_PROMPT = "Run this tool? It sends data out after this run read tool results."
 _SOURCE_APPROVAL_PROMPT = (
-    "Send this question to your company's database? Whoever runs it can read the question, and "
-    "this conversation has read other things."
+    "Send this question to your {} database? Whoever runs it can read the question, and this "
+    "conversation has read other things."
 )
 
 
@@ -1030,6 +1030,9 @@ _SOURCE_APPROVAL_PROMPT = (
 TAINT_KEY = "tainted"
 # Beside it, when the run had read nothing but these data sources: their IDs (ADR 0024).
 TAINT_SOURCES_KEY = "tainted_by_sources"
+# Set on a stored answer whose conversation had read a workspace's own database and something else:
+# a planted row could have put what the rest said in a link, so clients show links as text.
+PLAIN_LINKS_KEY = "plain_links"
 _ELSEWHERE = "elsewhere"
 
 
@@ -1080,19 +1083,28 @@ def taint_stamp(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> di
         return {}
     sources = tainting_sources(messages, tainting)
     only = {} if _ELSEWHERE in sources else {TAINT_SOURCES_KEY: sorted(sources)}
-    return {TAINT_KEY: True, **only}
+    mixed = len(sources) > 1 and any(s.startswith(OWN_SOURCE_PREFIX) for s in sources)
+    plain = mixed or any(m.additional_kwargs.get(PLAIN_LINKS_KEY) is True for m in messages)
+    return {TAINT_KEY: True, **only, **({PLAIN_LINKS_KEY: True} if plain else {})}
 
 
 def _could_carry_out(spec: ToolSpec, tainting: frozenset[str], request: Any) -> bool:
     """Whether this read call could take something the run has read to someone else."""
     if not spec.asks_source:
         return _run_is_tainted(request.state, tainting)
-    if not _in_workspace(request.runtime.context):
-        return False  # the operator's source, or the person's own (ADR 0024 decision 13)
+    asked = request.tool_call["args"].get("source_id")  # the model's text: any value at all
+    if not _in_workspace(request.runtime.context) and not (
+        isinstance(asked, str) and asked.startswith(OWN_SOURCE_PREFIX)
+    ):
+        return False  # the operator's source; the person's own is never asked by another id
     messages = request.state.get("messages", []) if isinstance(request.state, dict) else []
     found = tainting_sources(messages, tainting)
-    asked = request.tool_call["args"].get("source_id")  # the model's text: any value at all
     return _ELSEWHERE in found or any(source != asked for source in found)
+
+
+def _source_approval(tool_call: Any, state: Any, runtime: Any) -> str:  # noqa: ARG001
+    whose = "company's" if _in_workspace(runtime.context) else "own"
+    return _SOURCE_APPROVAL_PROMPT.format(whose)
 
 
 def _unless_unsupported(
@@ -1130,9 +1142,7 @@ def approval_middleware(registry: ToolRegistry) -> AgentMiddleware | None:
         for spec in registry.gated_after_taint():
             gated[spec.name] = InterruptOnConfig(
                 allowed_decisions=["approve", "reject"],
-                description=_SOURCE_APPROVAL_PROMPT
-                if spec.asks_source
-                else _TAINTED_APPROVAL_PROMPT,
+                description=_source_approval if spec.asks_source else _TAINTED_APPROVAL_PROMPT,
                 when=_unless_unsupported(spec, partial(_could_carry_out, spec, tainting)),
             )
     if not gated:
