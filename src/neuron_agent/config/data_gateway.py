@@ -105,6 +105,11 @@ class DataGatewaySettings(BaseSettings):
     # operator's sources, and on workspaces' own (the owner's choice, 2026-12-30).
     match_spelling: bool = False
     workspace_match_spelling: bool = True
+    # With the spelling setting on, also take a company's full stored name for the name asked:
+    # "PayPal" finds "Paypal Holdings, Inc" (DG-05.21): on the operator's sources, and on
+    # workspaces' own.
+    match_names: bool = False
+    workspace_match_names: bool = True
     # `ask` asks the model once more when it compared a value with a column that does not hold it,
     # naming the columns that do (DG-05.18). One more model call for such a question. On the
     # operator's sources, and on workspaces' own (the owner's choice, 2026-12-30).

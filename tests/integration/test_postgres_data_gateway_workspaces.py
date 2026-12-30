@@ -259,6 +259,18 @@ def test_the_stored_spelling_is_taken_from_the_companys_own_rows(gateway: Gatewa
     assert "EAST" not in str(gateway.prompts)  # the model that writes SQL is shown no value
 
 
+def test_a_companys_full_name_is_taken_from_the_companys_own_rows(
+    gateway: Gateway,
+    plain: Shop,  # noqa: F811
+) -> None:
+    plain.admin("UPDATE public.orders SET region = 'EAST Holdings, Inc' WHERE id = 1")
+    gateway.sql = "SELECT COUNT(*) FROM public.orders WHERE region = 'East'"
+    gateway.settings.workspace_match_names = False
+    assert gateway.ask()["reason_code"] == "not_in_data"
+    gateway.settings.workspace_match_names = True  # the default
+    assert "'EAST Holdings, Inc'" in gateway.ask()["explain"]["sql"]
+
+
 def test_a_value_in_another_column_is_asked_for_once_more(gateway: Gateway) -> None:
     gateway.change(
         "tables = %s::jsonb",

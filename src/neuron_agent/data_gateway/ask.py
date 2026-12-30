@@ -201,6 +201,7 @@ def ask(
     verified: Sequence[Verified] = (),
     version: Hashable = None,
     match_spelling: bool = False,
+    match_names: bool = False,
     other_columns: bool = False,
 ) -> Envelope:
     started = time.monotonic()
@@ -360,7 +361,7 @@ def ask(
             def literals() -> valuecheck.Outcome:
                 nonlocal checked, verdict
                 if match_spelling:
-                    spelt = valuecheck.stored_spelling(checked, catalog, run)
+                    spelt = valuecheck.stored_spelling(checked, catalog, run, names=match_names)
                     if spelt != checked:
                         verdict = validate(
                             spelt, catalog, max_rows=request.max_rows, source_id=source.source_id
@@ -400,7 +401,9 @@ def ask(
 
     try:
         compared = valid(decision.sql)
-        moved = valuecheck.misplaced(compared, catalog, in_time) if compared else ()
+        moved = (
+            valuecheck.misplaced(compared, catalog, in_time, names=match_names) if compared else ()
+        )
         if not moved:
             return answer
         second = engine.propose(request.question, replace(context, misplaced=moved))

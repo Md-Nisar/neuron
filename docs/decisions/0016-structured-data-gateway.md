@@ -580,6 +580,16 @@ workspaces' own sources a separate setting, `workspace_other_columns`, is on by 
 columns their owner shows are searched, never one that is counted or hidden. Operators' sources stay
 off unless the operator turns `other_columns` on.
 
+*Addendum (2026-12-30, DG-05.21, owner's choice):* with `match_names`, the stored spelling of DG-05.16
+may also be a company's full name: the words asked, followed only by company forms ("PayPal" becomes
+"Paypal Holdings, Inc"). It needs `match_spelling`. Two such values, or any other word, and the
+question is refused, and so is a stored value with a wildcard where the SQL compares by pattern. The
+risk is a near name: "Ascent" may be answered with "Ascent Holding Co", another company. `explain.sql`
+shows the name used. The engine is still shown no stored value, but DG-05.18's second try may now
+also tell it that a column holds its string as such a full name. On by default for
+workspaces' own sources (`workspace_match_names`), off for operators'
+(`docs/releases/data-gateway-e05/dg-05.21-record.md`).
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

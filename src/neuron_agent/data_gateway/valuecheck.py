@@ -414,20 +414,23 @@ def _absent(catalog: Catalog, run: Run) -> Callable[[_Compared], bool]:
     return absent
 
 
-def stored_spelling(sql: str, catalog: Catalog, run: Run) -> str:
+def stored_spelling(sql: str, catalog: Catalog, run: Run, *, names: bool = False) -> str:
     """The statement with each string that is in no row the caller can see replaced by the one
     stored value that differs from it only in letter case or a plural "s" (DG-05.16): 'student
     loans' becomes 'Student loan'. Only strings `check_literals` checks, and only from rows the
-    caller can see; with none or several such values the string stays, and is refused there."""
+    caller can see; with none or several such values the string stays, and is refused there. With
+    `names`, 'PayPal' becomes 'Paypal Holdings, Inc' too (DG-05.21)."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
     run = _bounded(run, MAX_LOOKUPS)
     absent = _absent(catalog, run)
     conditions, changed = _conditions(tree), False
     for node in _leaves(conditions):
         for one in _compared(node, catalog):
-            stored = _spelt_alike(one, run) if absent(one) else None
-            if stored is None:
-                continue
+            stored = _spelt_alike(one, run, names) if absent(one) else None
+            if stored is None or (
+                isinstance(node, exp.Like | exp.ILike) and re.search(r"[%_\\]", stored)
+            ):
+                continue  # as a pattern, such a value would match others too
             for side in [node.this, node.args.get("expression"), *node.expressions]:
                 if side is not None and _string(side) == one.text:
                     side.replace(exp.Literal.string(stored))
@@ -443,7 +446,9 @@ def _is_part_of(table: str, columns: Mapping[str, object]) -> bool:
     return f"{singular}_id" in columns
 
 
-def misplaced(sql: str, catalog: Catalog, run: Run) -> tuple[Misplaced, ...]:
+def misplaced(
+    sql: str, catalog: Catalog, run: Run, *, names: bool = False
+) -> tuple[Misplaced, ...]:
     """The strings `check_literals` checks that no visible row holds in the compared column, though
     a visible row holds them, spelt alike, in another `category` column of that table or of one
     that belongs to it, and which (DG-05.18)."""
@@ -461,14 +466,16 @@ def misplaced(sql: str, catalog: Catalog, run: Run) -> tuple[Misplaced, ...]:
     found: dict[str, Misplaced] = {}
     for node in _leaves(conditions):
         for one in _compared(node, catalog):
-            if one.text in found or not absent(one) or _spelt_alike(one, search) is not None:
+            if one.text in found or not absent(one):
+                continue
+            if _spelt_alike(one, search, names) is not None:
                 continue
             held = tuple(
                 f"{table}.{name}"
                 for table, name in columns
                 if name != one.column or table != one.table
                 if table == one.table or _is_part_of(one.table, catalog.tables[table])
-                if _spelt_alike(_Compared(table, name, one.text), search) is not None
+                if _spelt_alike(_Compared(table, name, one.text), search, names) is not None
             )
             if held:
                 found[one.text] = Misplaced(one.text, f"{one.table}.{one.column}", held)
@@ -536,9 +543,31 @@ def _singular(text: str) -> str:
     return re.sub(r"\b([^\W\d_]{3,})(?<!s)s\b", r"\1", text.casefold())
 
 
-def _spelt_alike(one: _Compared, run: Run) -> str | None:
+# What a company's registered name adds to the one people use. Left out on purpose: words that make
+# it another company, such as "financial" ("General Motors" is not "General Motors Financial") or
+# "group" ("United" is not "United Group Inc.").
+_COMPANY_FORMS = frozenset(
+    "inc incorporated corp corporation co company llc llp lp ltd limited plc pc pllc na"
+    " holding holdings intermediate the and us usa".split()
+)
+
+
+def _is_name_of(asked: str, stored: str) -> bool:
+    """Whether `stored` is the words `asked`, with nothing after them but company forms."""
+
+    def in_words(text: str) -> list[str]:
+        plain = re.sub(r"[.'\u2019]", "", text.casefold())
+        return re.findall(r"\w+", plain.replace("national association", "na"))
+
+    words, all_words = in_words(asked), in_words(stored)
+    rest = all_words[len(words) :]
+    return bool(words) and all_words[: len(words)] == words and _COMPANY_FORMS.issuperset(rest)
+
+
+def _spelt_alike(one: _Compared, run: Run, names: bool = False) -> str | None:
     """The one stored value that is `one.text` in another letter case or, if there is none, in
-    another number; None when there are several, or too many to tell."""
+    another number or, with `names`, as a company's full name; None when there are several, or too
+    many to tell."""
     words = re.findall(r"\w+", _singular(one.text))
     if not words:
         return None
@@ -558,7 +587,8 @@ def _spelt_alike(one: _Compared, run: Run) -> str | None:
     for alike in (str.casefold, _singular):
         if same := [value for value in held if alike(value) == alike(one.text)]:
             return same[0] if len(same) == 1 else None
-    return None
+    same = [value for value in held if names and _is_name_of(one.text, value)]
+    return same[0] if len(same) == 1 else None
 
 
 def _held(run: Run, table: str, one: _Compared) -> bool | None:
