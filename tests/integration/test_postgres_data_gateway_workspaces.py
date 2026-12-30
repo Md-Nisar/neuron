@@ -123,6 +123,7 @@ class Gateway:
         self.sql = "SELECT id, region FROM public.orders"
         self.prompts: list[str] = []
         self.before_reply: Callable[[], object] = lambda: None
+        self.reply: Callable[[], str] | None = None  # instead of `sql`
         self.audit = Memory()
         self.sources = WorkspaceSources(store)
         self.settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
@@ -148,6 +149,8 @@ class Gateway:
     def _complete(self, prompt: str) -> str:
         self.prompts.append(prompt)
         self.before_reply()
+        if self.reply is not None:
+            return self.reply()
         return json.dumps({"action": "sql", "sql": self.sql, "terms": [], "values": []})
 
     def change(self, what: str, *values: object) -> None:
@@ -296,6 +299,30 @@ def test_a_value_in_another_column_is_asked_for_once_more(gateway: Gateway) -> N
     )
     assert gateway.ask()["result"]["rows"] == [[1]]
     assert "public.orders.region" in gateway.prompts[-1]
+    assert "EAST" not in str(gateway.prompts)
+
+
+def test_a_refused_question_is_asked_once_more_when_the_data_holds_its_words(
+    gateway: Gateway,
+) -> None:
+    refusal = '{"action": "refuse", "reason": "not_in_data"}'
+    answer = json.dumps(
+        {
+            "action": "sql",
+            "sql": "SELECT COUNT(*) FROM public.orders WHERE region = 'east'",
+            "terms": [],
+            "values": [],
+        }
+    )
+    gateway.reply = lambda: refusal if len(gateway.prompts) % 2 else answer
+    question = "How many orders in the east?"
+    gateway.settings.workspace_question_words = False
+    assert gateway.ask(question=question)["reason_code"] == "not_in_data"
+    assert len(gateway.prompts) == 1
+    gateway.prompts.clear()
+    gateway.settings.workspace_question_words = True  # the default
+    assert gateway.ask(question=question)["result"]["rows"] == [[1]]
+    assert 'public.orders.region: "east"' in gateway.prompts[-1]
     assert "EAST" not in str(gateway.prompts)
 
 

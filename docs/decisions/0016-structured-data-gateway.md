@@ -586,9 +586,25 @@ may also be a company's full name: the words asked, followed only by company for
 question is refused, and so is a stored value with a wildcard where the SQL compares by pattern. The
 risk is a near name: "Ascent" may be answered with "Ascent Holding Co", another company. `explain.sql`
 shows the name used. The engine is still shown no stored value, but DG-05.18's second try may now
-also tell it that a column holds its string as such a full name. On by default for
-workspaces' own sources (`workspace_match_names`), off for operators'
+also tell it that a column holds its string as such a full name. On by default for workspaces' own sources
+(`workspace_match_names`), off for operators'
 (`docs/releases/data-gateway-e05/dg-05.21-record.md`).
+
+*Addendum (2026-12-30, DG-05.22, owner's choice):* with `question_words`, when the engine refuses a
+question as `not_in_data`, the gateway looks for the question's own phrases as whole values of
+`category` columns, under the caller's role. If it finds any, it asks the engine once more, naming
+the phrase and the columns. The provider learns that those columns hold those words, never a stored
+value. The new statement is used only if it is one `SELECT` with no `OR`, ties every joined table, and
+requires each phrase found; then it is checked like any other, its values' scope included. A question
+costs one second try at most, this or DG-05.18's. If a lookup fails, the refusal stands.
+
+Left open, where only the prompt stops the engine from dropping a part of the question or widening
+it: a part that is no stored value ("rental debt *for storage units*"); one spelt otherwise ("Ohio"
+for `OH`), under 4 characters, or overlapping a longer phrase; and one in a column that is not text,
+not tagged `category`, or past the 40th. Nor is a join checked to be on a real key. In the
+measurements the engine refused every question of the first kind. On by default for workspaces' own sources
+(`workspace_question_words`), off for operators'
+(`docs/releases/data-gateway-e05/dg-05.22-record.md`).
 
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After

@@ -2038,6 +2038,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.19 | The second try is on for workspaces' own databases | S | .18 |
 | DG-05.20 | Say that a question can include earlier messages | S | .10 |
 | DG-05.21 | A company by the name people use, behind a setting | S | .16 |
+| DG-05.22 | Ask again when the data holds a refused question's words, behind a setting | S | .18 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2311,3 +2312,15 @@ products.
 - [x] It can be turned off. It is on by default for workspaces' own databases, off for operators' sources.
 - [x] Measured on 94 new questions against a mark set first: 16 to 40 correct of 54, no wrong answer, all 40 correct refusals kept
       ([record](../releases/data-gateway-e05/dg-05.21-record.md)).
+
+### DG-05.22 Ask again when the data holds a refused question's words, behind a setting
+
+**Story.** As a user, I want "How many rental debt complaints were there?" answered when the data has "Rental debt", so that I am not told
+that it is not there.
+
+- [x] When the model refuses a question as not in the data, and words of it are whole stored values that the caller can see, the model is
+      asked once more. It is told the words and the columns, never a stored value.
+- [x] The second statement is used only if it requires every phrase found, and it is checked like any other.
+- [x] It can be turned off. It is on by default for workspaces' own databases, off for operators' sources.
+- [x] Measured on 99 new questions against a mark set first: 28 to 32 correct of 59, wrong answers and correct refusals unchanged
+      ([record](../releases/data-gateway-e05/dg-05.22-record.md)).

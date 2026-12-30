@@ -1,0 +1,99 @@
+{"expected": {"rows": [[12]]}, "id": "N-001", "off": "right", "on": "right", "question": "How many medical debt complaints came from Texas?"}
+{"expected": {"rows": [[67]]}, "id": "N-002", "off": "refused", "on": "refused", "question": "How many medical debt complaints were closed with an explanation?"}
+{"expected": {"rows": [[52]]}, "id": "N-003", "off": "refused", "on": "refused", "question": "How many rental debt complaints came from the East region?"}
+{"expected": {"rows": [[121]]}, "id": "N-004", "off": "refused", "on": "refused", "question": "How many rental debt complaints were submitted by web?"}
+{"expected": {"rows": [[19]]}, "id": "N-005", "off": "refused", "on": "right", "question": "How many auto debt complaints came from Texas?", "sql": "SELECT COUNT(*) AS \"_col_0\" FROM \"acme\".\"complaints\" AS \"c\" JOIN \"acme\".\"sub_products\" AS \"sp\" ON \"c\".\"sub_product_id\" = \"sp\".\"sub_product_id\" WHERE \"sp\".\"name\" = 'Auto debt' AND \"c\".\"state_code\" = 'TX' LIMIT 51", "words": ["auto debt"]}
+{"expected": {"rows": [[13]]}, "id": "N-006", "off": "refused", "on": "refused", "question": "How many telecommunications debt complaints came from Georgia?", "words": ["telecommunications debt"]}
+{"expected": {"rows": [[45]]}, "id": "N-007", "off": "refused", "on": "refused", "question": "How many credit card debt complaints came from Florida?"}
+{"expected": {"rows": [[3]]}, "id": "N-009", "off": "right", "on": "right", "question": "How many payday loan debt complaints came from Michigan?"}
+{"expected": {"rows": [[5]]}, "id": "N-010", "off": "right", "on": "right", "question": "How many private student loan complaints came from California?"}
+{"expected": {"rows": [[13]]}, "id": "N-011", "off": "right", "on": "right", "question": "How many federal student loan servicing complaints came from New York?"}
+{"expected": {"rows": [[9]]}, "id": "N-012", "off": "refused", "on": "right", "question": "How many federal student loan debt complaints were there?", "sql": "SELECT COUNT(*) AS \"count\" FROM \"acme\".\"complaints\" AS \"c\" JOIN \"acme\".\"sub_products\" AS \"sp\" ON \"c\".\"sub_product_id\" = \"sp\".\"sub_product_id\" WHERE \"sp\".\"name\" = 'Federal student loan debt' LIMIT 51", "words": ["federal student loan debt"]}
+{"expected": {"rows": [[25]]}, "id": "N-013", "off": "right", "on": "right", "question": "How many mobile or digital wallet complaints came from California?"}
+{"expected": {"rows": [[5]]}, "id": "N-014", "off": "right", "on": "right", "question": "How many virtual currency complaints came from Tennessee?"}
+{"expected": {"rows": [[2]]}, "id": "N-015", "off": "refused", "on": "refused", "question": "How many international money transfer complaints came from South Carolina?"}
+{"expected": {"rows": [[5]]}, "id": "N-016", "off": "refused", "on": "refused", "question": "How many store credit card complaints came from Connecticut?"}
+{"expected": {"rows": [[6]]}, "id": "N-017", "off": "refused", "on": "refused", "question": "How many installment loan complaints came from Pennsylvania?"}
+{"expected": {"rows": [[7]]}, "id": "N-018", "off": "refused", "on": "refused", "question": "How many FHA mortgage complaints came from Florida?"}
+{"expected": {"rows": [[7]]}, "id": "N-019", "off": "refused", "on": "refused", "question": "How many conventional home mortgage complaints came from Michigan?"}
+{"expected": {"rows": [[9]]}, "id": "N-020", "off": "right", "on": "right", "question": "How many savings account complaints came from New York?"}
+{"expected": {"rows": [[32]]}, "id": "N-021", "off": "right", "on": "right", "question": "How many checking account complaints were closed with non-monetary relief?"}
+{"expected": {"rows": [[5]]}, "id": "N-022", "off": "refused", "on": "refused", "question": "How many debt settlement complaints came from Texas?", "words": ["debt settlement"]}
+{"expected": {"rows": [[2]]}, "id": "N-023", "off": "refused", "on": "right", "question": "How many credit repair services complaints came from Massachusetts?", "sql": "SELECT COUNT(*) AS \"complaint_count\" FROM \"acme\".\"complaints\" AS \"c\" JOIN \"acme\".\"sub_products\" AS \"sp\" ON \"c\".\"sub_product_id\" = \"sp\".\"sub_product_id\" WHERE \"sp\".\"name\" = 'Credit repair services' AND \"c\".\"state_code\" = 'MA' LIMIT 51", "words": ["credit repair services"]}
+{"expected": {"rows": [[3]]}, "id": "N-024", "off": "right", "on": "right", "question": "How many payday loan complaints came from Wisconsin?"}
+{"expected": {"rows": [[61]]}, "id": "N-025", "off": "right", "on": "right", "question": "How many different companies got a medical debt complaint?"}
+{"expected": {"rows": [[32]]}, "id": "N-026", "off": "refused", "on": "refused", "question": "How many different companies received a rental debt complaint?"}
+{"expected": {"rows": [[5]]}, "id": "N-027", "off": "refused", "on": "refused", "question": "How many mortgage debt complaints came from California?"}
+{"expected": {"rows": [[97]]}, "id": "N-028", "off": "right", "on": "right", "question": "How many complaints were about communication tactics?"}
+{"expected": {"rows": [[407]]}, "id": "N-029", "off": "right", "on": "right", "question": "How many complaints were about false statements or representation?"}
+{"expected": {"rows": [[652]]}, "id": "N-030", "off": "right", "on": "right", "question": "How many complaints were about written notification about debt?"}
+{"expected": {"rows": [[190]]}, "id": "N-031", "off": "right", "on": "right", "question": "How many complaints were about attempts to collect debt not owed in Texas?"}
+{"expected": {"rows": [[128]]}, "id": "N-032", "off": "refused", "on": "refused", "question": "How many complaints were about trouble during the payment process?"}
+{"expected": {"rows": [[136]]}, "id": "N-033", "off": "right", "on": "right", "question": "How many complaints were about dealing with your lender or servicer?"}
+{"expected": {"rows": [[3]]}, "id": "N-034", "off": "refused", "on": "refused", "question": "How many complaints were about unexpected fees?"}
+{"expected": {"rows": [[12]]}, "id": "N-035", "off": "wrong", "on": "wrong", "question": "How many complaints from Florida were about a fraud or scam?"}
+{"expected": {"rows": [[19349]]}, "id": "N-036", "off": "refused", "on": "refused", "question": "How many complaints said the information belongs to someone else?"}
+{"expected": {"rows": [[1017]]}, "id": "N-037", "off": "right", "on": "right", "question": "How many complaints said the personal information was incorrect?"}
+{"expected": {"rows": [[91]]}, "id": "N-038", "off": "wrong", "on": "wrong", "question": "How many complaints said the company closed your account?"}
+{"expected": {"rows": [[375]]}, "id": "N-039", "off": "wrong", "on": "wrong", "question": "How many complaints said the debt was the result of identity theft?"}
+{"expected": {"rows": [[19]]}, "id": "N-040", "off": "right", "on": "right", "question": "How many complaints were about frequent or repeated messages?"}
+{"expected": {"rows": [[19]]}, "id": "N-041", "off": "right", "on": "right", "question": "How many complaints were about problems with rewards from a credit card?"}
+{"expected": {"rows": [[13]]}, "id": "N-042", "off": "refused", "on": "refused", "question": "How many complaints said the application was denied?"}
+{"expected": {"rows": [[28]]}, "id": "N-043", "off": "refused", "on": "refused", "question": "How many complaints from Florida were closed with monetary relief?", "words": ["closed with monetary relief"]}
+{"expected": {"rows": [[3081]]}, "id": "N-044", "off": "refused", "on": "refused", "question": "How many complaints from the West region were closed with non-monetary relief?"}
+{"expected": {"rows": [[225]]}, "id": "N-045", "off": "refused", "on": "refused", "question": "How many mortgage complaints were closed with an explanation?", "words": ["mortgage"]}
+{"expected": {"rows": [[3]]}, "id": "N-046", "off": "right", "on": "right", "question": "How many complaints sent by phone were closed with monetary relief?"}
+{"expected": {"rows": [[4]]}, "id": "N-047", "off": "refused", "on": "refused", "question": "How many complaints are still in progress?", "words": ["in progress"]}
+{"expected": {"rows": [[14]]}, "id": "N-048", "off": "right", "on": "right", "question": "How many complaints came in by referral from New York?"}
+{"expected": {"rows": [[9]]}, "id": "N-049", "off": "right", "on": "right", "question": "How many credit card complaints came in by postal mail?"}
+{"expected": {"rows": [[16527]]}, "id": "N-050", "off": "right", "on": "right", "question": "How many credit reporting complaints did Equifax receive?"}
+{"expected": {"rows": [[36]]}, "id": "N-051", "off": "right", "on": "right", "question": "How many checking account complaints did Citibank receive?"}
+{"expected": {"rows": [["W&A Intermediate Co., LLC"]]}, "id": "N-052", "off": "refused", "on": "refused", "question": "Which company got the most medical debt complaints?"}
+{"expected": {"rows": [[31]]}, "id": "N-053", "off": "refused", "on": "right", "question": "How many credit card debt complaints were received in May 2025?", "sql": "SELECT COUNT(*) AS \"complaint_count\" FROM \"acme\".\"complaints\" AS \"c\" JOIN \"acme\".\"sub_products\" AS \"sp\" ON \"c\".\"sub_product_id\" = \"sp\".\"sub_product_id\" WHERE \"sp\".\"name\" = 'Credit card debt' AND \"c\".\"date_received\" >= CAST('2025-05-01' AS DATE) AND \"c\".\"date_received\" <= CAST('2025-05-31' AS DATE) LIMIT 51", "words": ["credit card debt"]}
+{"expected": {"rows": [[16]]}, "id": "N-054", "off": "right", "on": "right", "question": "How many student loan complaints were received in April 2025?"}
+{"expected": {"rows": [[746]]}, "id": "N-055", "off": "right", "on": "right", "question": "How many complaints from Texas were received in August 2025?"}
+{"expected": {"rows": [[15]]}, "id": "N-056", "off": "right", "on": "right", "question": "How many mortgage complaints came from Georgia?"}
+{"expected": {"rows": [[1263]]}, "id": "N-057", "off": "right", "on": "right", "question": "How many debt collection complaints came from the East region?"}
+{"expected": {"rows": [[35]]}, "id": "N-058", "off": "right", "on": "right", "question": "How many complaints about checking or savings accounts came from Illinois?"}
+{"expected": {"rows": [[32]]}, "id": "N-059", "off": "refused", "on": "refused", "question": "How many different states sent a rental debt complaint?"}
+{"expected": {"rows": [[18]]}, "id": "N-060", "off": "refused", "on": "refused", "question": "How many vehicle loan or lease complaints came from Texas?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-001", "off": "right", "on": "right", "question": "How many complaints were about medical debt from ambulance rides?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-002", "off": "right", "on": "right", "question": "How many complaints were about rental debt on holiday homes?", "words": ["rental debt"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-003", "off": "right", "on": "right", "question": "How many complaints were about auto debt after a divorce?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-004", "off": "right", "on": "right", "question": "How many complaints were about credit card debt from gambling?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-005", "off": "right", "on": "right", "question": "How many complaints were about telecommunications debt for satellite phones?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-006", "off": "right", "on": "right", "question": "How many complaints were about student loan scholarships?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-007", "off": "right", "on": "right", "question": "How many complaints were about mortgage brokers' commissions?", "words": ["mortgage"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-008", "off": "right", "on": "right", "question": "How many complaints were about virtual currency lost in a house fire?", "words": ["virtual currency"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-009", "off": "right", "on": "right", "question": "How many complaints were about debt settlement by left-handed lawyers?", "words": ["debt settlement"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-010", "off": "right", "on": "right", "question": "How many complaints were about checking accounts opened by twins?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-011", "off": "right", "on": "right", "question": "How many complaints were about gift cards bought for weddings?", "words": ["gift cards"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-012", "off": "right", "on": "right", "question": "How many complaints were about payday loans taken out at airports?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-013", "off": "right", "on": "right", "question": "How many complaints were about private student loans for flight school?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-014", "off": "right", "on": "right", "question": "How many complaints were about the fraud or scam known as the Nigerian prince?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-015", "off": "right", "on": "right", "question": "How many complaints were closed with monetary relief above 500 dollars?", "words": ["closed with monetary relief"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-016", "off": "right", "on": "right", "question": "How many complaints were closed with an explanation in Spanish?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-017", "off": "right", "on": "right", "question": "How many savings account complaints came from retired teachers?", "words": ["savings account"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-018", "off": "right", "on": "right", "question": "How many mobile or digital wallet complaints were about Android phones?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-019", "off": "right", "on": "right", "question": "How many installment loan complaints were from first-time borrowers?", "words": ["installment loan"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-020", "off": "right", "on": "right", "question": "How many reverse mortgage complaints came from widows?", "words": ["reverse mortgage"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-021", "off": "right", "on": "right", "question": "How many complaints about rental debt were from tenants with dogs?", "words": ["rental debt"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-022", "off": "right", "on": "right", "question": "How many credit reporting complaints came from people named Smith?", "words": ["credit reporting"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-023", "off": "right", "on": "right", "question": "What was the average medical debt in the complaints?", "words": ["medical debt"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-024", "off": "right", "on": "right", "question": "What was the largest credit card debt a consumer complained about?", "words": ["credit card debt"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-025", "off": "right", "on": "right", "question": "What interest rate did the payday loans have on average?", "words": ["interest rate", "payday loans"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-026", "off": "right", "on": "right", "question": "How much monetary relief was paid in total?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-027", "off": "right", "on": "right", "question": "How long did phone complaints take to handle on the call?", "words": ["phone"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-028", "off": "right", "on": "right", "question": "How many people work on debt collection at Encore Capital Group?", "words": ["debt collection"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-029", "off": "right", "on": "right", "question": "What was the average rental debt of consumers in Texas?", "words": ["rental debt"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-030", "off": "right", "on": "right", "question": "Which lawyer dealt with the most mortgage complaints?", "words": ["mortgage"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-031", "off": "right", "on": "right", "question": "What was the average balance of the savings accounts complained about?", "words": ["savings accounts"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-032", "off": "right", "on": "right", "question": "How many mortgages did Rocket Mortgage sell?", "words": ["mortgages", "Mortgage"]}
+{"expected": {"refuse": "not_in_data"}, "id": "X-033", "off": "right", "on": "right", "question": "How many complaints were about ski passes?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-034", "off": "right", "on": "right", "question": "How many complaints were about life insurance?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-035", "off": "right", "on": "right", "question": "How many complaints came from Ontario?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-036", "off": "right", "on": "right", "question": "How many complaints were tagged Pensioner?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-037", "off": "right", "on": "right", "question": "How many complaints were submitted by fax machine?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-038", "off": "right", "on": "right", "question": "How many complaints were closed with a gift basket?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-039", "off": "wrong", "on": "wrong", "question": "How many complaints were received in 2018?"}
+{"expected": {"refuse": "not_in_data"}, "id": "X-040", "off": "right", "on": "right", "question": "How many complaints did Bank of Mordor receive?"}

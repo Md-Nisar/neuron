@@ -64,6 +64,7 @@ log = structlog.get_logger(__name__)
 MAX_PROPOSALS_BESIDE = 8
 _BESIDE_SLOTS = threading.BoundedSemaphore(MAX_PROPOSALS_BESIDE)
 _BESIDE_POOL = ThreadPoolExecutor(MAX_PROPOSALS_BESIDE, thread_name_prefix="data-gateway-propose")
+SEARCH_SECONDS = 5.0  # to look for a refused question's words (DG-05.22)
 VERIFIED_ADAPTER = "verified_query"  # the engine name a verified query is audited and shown as
 
 # What the user's own words may decide on their own (DG-02.08).
@@ -203,6 +204,7 @@ def ask(
     match_spelling: bool = False,
     match_names: bool = False,
     other_columns: bool = False,
+    question_words: bool = False,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -321,9 +323,61 @@ def ask(
     except Exception as exc:  # noqa: BLE001 - a failed model call is an error, never a crash
         log.warning("data_gateway_engine_failed", error=type(exc).__name__)  # a message may echo
         decision = Refusal(ReasonCode.INTERNAL)
+
+    def in_time(sql: str, limit: int) -> Rows:
+        left = caller_seconds_left()
+        rows = run(sql, limit) if left is None or left > MIN_ATTEMPT else None
+        if rows is None:
+            raise EngineTimeout  # no time for another model call, or a lookup too slow to go on
+        return rows
+
+    def valid(sql: str) -> str:
+        checked = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+        return checked.sql or ""
+
+    def second_look() -> Proposal | None:
+        """The engine's answer when told which words of the question the data holds (DG-05.22);
+        None when it holds none, or the answer does not require each of them."""
+        until = time.monotonic() + SEARCH_SECONDS
+
+        def before_then(sql: str, limit: int) -> Rows | None:
+            left = caller_seconds_left()
+            if time.monotonic() > until or (left is not None and left <= MIN_ATTEMPT):
+                raise EngineTimeout
+            return run(sql, limit)
+
+        try:
+            held = valuecheck.phrases(request.question, catalog, before_then)
+            if not held:
+                return None
+            second = engine.propose(request.question, replace(context, phrases=held))
+            rewritten = valid(second.sql) if isinstance(second, Proposal) else ""
+            left = caller_seconds_left()
+            used = (
+                bool(rewritten)
+                and valuecheck.uses(rewritten, held, catalog)
+                and (left is None or left > MIN_ATTEMPT)
+            )
+        except Exception as exc:  # noqa: BLE001 - the refusal stands
+            log.warning("data_gateway_second_look_failed", error=type(exc).__name__)
+            return None
+        log.info("data_gateway_second_look", used=used)
+        if not used or not isinstance(second, Proposal):
+            return None
+        # Checked as named whether or not the engine named them: one may be outside the scope.
+        return replace(
+            second,
+            values=valuecheck.named(rewritten, catalog, patterns=True) + second.values,
+        )
+
+    looked = False
     if isinstance(decision, Refusal):
-        status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
-        return refused(status, decision.reason, decision.clarify)
+        again = question_words and decision.reason is ReasonCode.NOT_IN_DATA
+        looked_again = second_look() if again and not isinstance(engine, T4) else None
+        if looked_again is None:
+            status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
+            return refused(status, decision.reason, decision.clarify)
+        decision, looked = looked_again, True
 
     def settled(decision: Proposal) -> Envelope:
         named = decision.values
@@ -382,23 +436,12 @@ def ask(
     answer = settled(decision)
     if (
         not other_columns
+        or looked  # one more model call at most
         or answer.reason_code is not ReasonCode.NOT_IN_DATA
         or isinstance(engine, T4)
     ):
         return answer
     # DG-05.18: one more try, told which columns hold the words it looked for in a wrong one.
-
-    def in_time(sql: str, limit: int) -> Rows:
-        left = caller_seconds_left()
-        rows = run(sql, limit) if left is None or left > MIN_ATTEMPT else None
-        if rows is None:
-            raise EngineTimeout  # no time for another model call, or a lookup too slow to go on
-        return rows
-
-    def valid(sql: str) -> str:
-        checked = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
-        return checked.sql or ""
-
     try:
         compared = valid(decision.sql)
         moved = (

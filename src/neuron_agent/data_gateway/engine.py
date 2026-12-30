@@ -73,6 +73,13 @@ class Misplaced(NamedTuple):
     held_in: tuple[str, ...]
 
 
+class Phrase(NamedTuple):
+    """Words of the question that are a whole value of these `schema.table.column` columns."""
+
+    text: str
+    held_in: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Context:
     source_id: str
@@ -83,6 +90,7 @@ class Context:
     row_security: bool = True  # whether the database limits rows to the caller
     version: Hashable = None  # of a source that can change while the gateway runs
     misplaced: tuple[Misplaced, ...] = ()  # what a first statement looked for in a wrong column
+    phrases: tuple[Phrase, ...] = ()  # what the data holds of a question refused as not in it
 
 
 class Engine(Protocol):
@@ -146,6 +154,17 @@ compare that column with {text} instead. If not, or if {text} leaves out part of
 question gives, refuse with "not_in_data"."""
 
 
+# After the question, and only on the one retry of DG-05.22. It repeats the question's own words,
+# never the stored value.
+_PHRASES = """
+
+You refused this question with "not_in_data". But these columns do hold these words of the question
+as a value, in this or a near spelling: {held}. If the schema and these values cover every part of
+the question, answer with "sql" and compare each of those columns with its words. If any part of the
+question, such as a further description of who or what, is not covered, refuse with "not_in_data"
+again; never leave a part out."""
+
+
 def schema_text(catalog: Catalog) -> str:
     """The tables and the columns an engine may use: only those the validator lets be read, and
     `pii` only when the source lets it be counted, marked so."""
@@ -204,6 +223,11 @@ class Baseline:
             terms=terms_text(context.terms),
             question=question,
         )
+        if context.phrases:
+            held = "; ".join(
+                f"{', '.join(p.held_in)}: {json.dumps(p.text)}" for p in context.phrases
+            )
+            prompt += _PHRASES.format(held=held)
         return prompt + "".join(
             _MISPLACED.format(
                 text=json.dumps(one.text), column=one.column, held=", ".join(one.held_in)

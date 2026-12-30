@@ -27,13 +27,15 @@ from typing import NamedTuple
 import sqlglot
 from sqlglot import exp
 
-from neuron_agent.data_gateway.engine import Misplaced, NamedValue
+from neuron_agent.data_gateway.engine import Misplaced, NamedValue, Phrase
 from neuron_agent.data_gateway.executor import Rows
 from neuron_agent.data_gateway.sources import ValueScope
 from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
 
 SCOPE_ROWS = 200
 LOOKUP_ROWS = 10  # an unscoped lookup only asks whether any visible row holds the value
+MAX_QUESTION_WORDS = 60  # past it, a refused question is not searched for phrases
+MIN_PHRASE = 4  # characters: "in" and "or" are state codes too
 MAX_COLUMNS_SEARCHED = 40  # per question, for a value compared with a wrong column
 MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
 _WORD = re.compile(r"[\w+#.-]+")
@@ -307,18 +309,20 @@ def _compared(node: exp.Expr, catalog: Catalog) -> list[_Compared]:
     return found
 
 
-def literals(sql: str, catalog: Catalog) -> list[tuple[str, str, str]]:
+def literals(sql: str, catalog: Catalog, *, patterns: bool = False) -> list[tuple[str, str, str]]:
     """`(table, column, string)` for each string compared with `=` or `IN` against a `category`
     column, in a condition every matching row must meet: only under `AND`, in a condition of
     `_conditions`, so never under `OR`, `NOT`, `CASE` or `FILTER`, in an outer join, a set
     operation or a select list, where a string absent from the data can be right. A string under
     `UPPER` or `LOWER` is included as Postgres computes it (`_string`). A column under a function,
-    in a pattern, or not known to be one table's (`_table_of`) is not included."""
+    in a pattern, or not known to be one table's (`_table_of`) is not included. With `patterns`, a
+    `LIKE` or `ILIKE` with no wildcard counts as `=`."""
+    kinds = (exp.EQ, exp.In, exp.Like, exp.ILike) if patterns else (exp.EQ, exp.In)
     found = [
         (one.table, one.column, one.text)
         for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
         for part in _parts(condition, exp.And)
-        if isinstance(part, exp.EQ | exp.In)
+        if isinstance(part, kinds)
         for one in _compared(part, catalog)
     ]
     return list(dict.fromkeys(found))
@@ -335,14 +339,14 @@ def _string(node: exp.Expression) -> str | None:
     return None
 
 
-def named(sql: str, catalog: Catalog) -> tuple[NamedValue, ...]:
+def named(sql: str, catalog: Catalog, *, patterns: bool = False) -> tuple[NamedValue, ...]:
     """The strings `literals` finds, as values for `check` (a verified query's bound values,
     which no engine named). Each is looked up in another table holding its column as a category
     where there is one, such as a reference table (`states`) whose rows show which scope a
     value is in, so a value outside the caller's scope is told from one that does not exist;
     else in the compared table."""
     values = []
-    for table, column, text in literals(sql, catalog):
+    for table, column, text in literals(sql, catalog, patterns=patterns):
         others = _elsewhere(table, column, catalog)
         values.append(NamedValue(text, text, others[0] if others else table, (column,)))
     return tuple(values)
@@ -442,6 +446,105 @@ def _replaced(node: exp.Expr, text: str, stored: str) -> bool:
     for side in same:
         side.replace(exp.Literal.string(stored))
     return bool(same)
+
+
+def phrases(question: str, catalog: Catalog, run: Run) -> tuple[Phrase, ...]:
+    """The longest phrases of the question that are, spelt alike, a whole value of a `category`
+    column in a row the caller can see, and those columns (DG-05.22). One lookup a column.
+    None at all when a lookup fails or finds too many: `uses` could not tell that a word of that
+    column was left out."""
+    words = list(re.finditer(r"\w+", question))
+    if len(words) > MAX_QUESTION_WORDS:
+        return ()
+    held: dict[str, list[str]] = {}
+    columns = [
+        (table, name)
+        for table, specs in sorted(catalog.tables.items())
+        for name, spec in specs.items()
+        if spec.tag is Tag.CATEGORY and _TEXT.match(spec.type)
+    ]
+    for table, name in columns[:MAX_COLUMNS_SEARCHED]:
+        values = _values_in(question, table, name, run)
+        if values is None:
+            return ()
+        for value in values:
+            held.setdefault(_singular(value), []).append(f"{table}.{name}")
+    spans = [
+        (first.start(), last.end())
+        for i, first in enumerate(words)
+        for last in words[i:]
+        if last.end() - first.start() >= MIN_PHRASE
+    ]
+    found: dict[tuple[int, int], Phrase] = {}
+    for start, end in sorted(spans, key=lambda span: (span[0] - span[1], span[0])):
+        held_in = held.get(_singular(question[start:end]))
+        if held_in and not any(start < b and a < end for a, b in found):
+            found[start, end] = Phrase(question[start:end], tuple(dict.fromkeys(held_in)))
+    return tuple(found[span] for span in sorted(found))
+
+
+_TEXT = re.compile(r"text|varchar|character|char|bpchar|citext", re.IGNORECASE)
+
+
+def _values_in(question: str, table: str, name: str, run: Run) -> list[str] | None:
+    """The column's values that the question may hold, a plural "s" aside; `phrases` compares
+    them exactly."""
+    schema, relation = table.split(".", 1)
+    column = exp.column(name)
+    stem = exp.Trim(this=column.copy(), expression=exp.Literal.string("sS"), position="TRAILING")
+    pattern = exp.Concat(expressions=[exp.Literal.string("%"), stem, exp.Literal.string("%")])
+    texts = dict.fromkeys((question.lower(), _singular(question)))
+    query = (
+        exp.select(column)
+        .distinct()
+        .from_(exp.table_(relation, db=schema))
+        .where(exp.GTE(this=exp.Length(this=column.copy()), expression=exp.convert(MIN_PHRASE)))
+        .where(
+            exp.or_(
+                *(exp.ILike(this=exp.Literal.string(t), expression=pattern.copy()) for t in texts)
+            )
+        )
+        .limit(SCOPE_ROWS + 1)
+    )
+    rows = run(query.sql(dialect=DIALECT), SCOPE_ROWS)
+    if rows is None or rows.truncated:
+        return None
+    return [row[0] for row in rows.rows if isinstance(row[0], str)]
+
+
+def uses(sql: str, wanted: Sequence[Phrase], catalog: Catalog) -> bool:
+    """Whether every row the statement counts must have each phrase in a column that holds it. It
+    may refuse a right statement: only one `SELECT` with no `OR` is taken, each table joined on a
+    column of another, and a list of values holds nothing but the phrases. The catalog names no
+    keys, so whether the joined columns belong together is not checked."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    if len(list(tree.find_all(exp.Select))) != 1 or tree.find(exp.Or, exp.SetOperation):
+        return False
+    if not all(_is_tied(join) for join in tree.find_all(exp.Join)):
+        return False
+    texts = {_singular(phrase.text) for phrase in wanted}
+    compared = {
+        (f"{one.table}.{one.column}", _singular(one.text))
+        for condition in _conditions(tree)
+        for part in _parts(condition, exp.And)
+        if not isinstance(part, exp.In)
+        or all(_singular(_string(value) or "") in texts for value in part.expressions)
+        for one in _compared(part, catalog)
+    }
+    return all(any((c, _singular(p.text)) in compared for c in p.held_in) for p in wanted)
+
+
+def _is_tied(join: exp.Join) -> bool:
+    """Whether the join has a condition that a column of its table equals one of another."""
+    on = join.args.get("on")
+    return on is not None and any(
+        isinstance(part, exp.EQ)
+        and isinstance(part.this, exp.Column)
+        and isinstance(part.expression, exp.Column)
+        and part.this.table != part.expression.table
+        and join.alias_or_name in (part.this.table, part.expression.table)
+        for part in _parts(on, exp.And)
+    )
 
 
 def _is_part_of(table: str, columns: Mapping[str, object]) -> bool:

@@ -115,6 +115,11 @@ class DataGatewaySettings(BaseSettings):
     # operator's sources, and on workspaces' own (the owner's choice, 2026-12-30).
     other_columns: bool = False
     workspace_other_columns: bool = True
+    # `ask` asks the model once more when it refused a question as not in the data, naming the
+    # columns that hold words of the question (DG-05.22). One more model call for such a question.
+    # On the operator's sources, and on workspaces' own (the owner's choice, 2026-12-30).
+    question_words: bool = False
+    workspace_question_words: bool = True
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).
