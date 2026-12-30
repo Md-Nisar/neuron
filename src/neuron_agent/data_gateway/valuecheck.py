@@ -19,7 +19,7 @@ cannot reveal whether a personal value exists.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import NamedTuple
@@ -27,13 +27,14 @@ from typing import NamedTuple
 import sqlglot
 from sqlglot import exp
 
-from neuron_agent.data_gateway.engine import NamedValue
+from neuron_agent.data_gateway.engine import Misplaced, NamedValue
 from neuron_agent.data_gateway.executor import Rows
 from neuron_agent.data_gateway.sources import ValueScope
 from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
 
 SCOPE_ROWS = 200
 LOOKUP_ROWS = 10  # an unscoped lookup only asks whether any visible row holds the value
+MAX_COLUMNS_SEARCHED = 40  # per question, for a value compared with a wrong column
 MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
 _WORD = re.compile(r"[\w+#.-]+")
 
@@ -271,6 +272,18 @@ def _parts(condition: exp.Expr, kind: type[exp.Connector]) -> list[exp.Expr]:
     return parts
 
 
+def _leaves(conditions: list[exp.Expr]) -> list[exp.Expr]:
+    """The comparisons `AND`, `OR` and parentheses join in `conditions`."""
+    left, leaves = list(conditions), []
+    while left:
+        node = left.pop()
+        if isinstance(node, exp.And | exp.Or | exp.Paren):
+            left += [node.this] if isinstance(node, exp.Paren) else [node.expression, node.this]
+        else:
+            leaves.append(node)
+    return leaves
+
+
 def _compared(node: exp.Expr, catalog: Catalog) -> list[_Compared]:
     """The strings `node` compares with a `category` column known to be one table's."""
     pairs: list[tuple[exp.Expression, exp.Expression]] = []
@@ -409,12 +422,8 @@ def stored_spelling(sql: str, catalog: Catalog, run: Run) -> str:
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
     run = _bounded(run, MAX_LOOKUPS)
     absent = _absent(catalog, run)
-    left, changed = _conditions(tree), False
-    while left:
-        node = left.pop()
-        if isinstance(node, exp.And | exp.Or | exp.Paren):
-            left += [node.this] if isinstance(node, exp.Paren) else [node.expression, node.this]
-            continue
+    conditions, changed = _conditions(tree), False
+    for node in _leaves(conditions):
         for one in _compared(node, catalog):
             stored = _spelt_alike(one, run) if absent(one) else None
             if stored is None:
@@ -424,6 +433,61 @@ def stored_spelling(sql: str, catalog: Catalog, run: Run) -> str:
                     side.replace(exp.Literal.string(stored))
                     changed = True
     return tree.sql(dialect=DIALECT) if changed else sql
+
+
+def _is_part_of(table: str, columns: Mapping[str, object]) -> bool:
+    """Whether a table with these `columns` belongs to `table` by name: `sub_products`, which has a
+    `product_id`, to `products`. Without this a product named like a company would find it."""
+    name = table.split(".", 1)[1].lower()
+    singular = re.sub("ies$", "y", name) if name.endswith("ies") else name.removesuffix("s")
+    return f"{singular}_id" in columns
+
+
+def misplaced(sql: str, catalog: Catalog, run: Run) -> tuple[Misplaced, ...]:
+    """The strings `check_literals` checks that no visible row holds in the compared column, though
+    a visible row holds them, spelt alike, in another `category` column of that table or of one
+    that belongs to it, and which (DG-05.18)."""
+    try:
+        conditions = _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
+    except sqlglot.errors.ParseError:
+        return ()
+    absent, search = _absent(catalog, run), _bounded(run, MAX_COLUMNS_SEARCHED)
+    columns = [
+        (table, name)
+        for table, specs in sorted(catalog.tables.items())
+        for name, spec in specs.items()
+        if spec.tag is Tag.CATEGORY
+    ]
+    found: dict[str, Misplaced] = {}
+    for node in _leaves(conditions):
+        for one in _compared(node, catalog):
+            if one.text in found or not absent(one) or _spelt_alike(one, search) is not None:
+                continue
+            held = tuple(
+                f"{table}.{name}"
+                for table, name in columns
+                if name != one.column or table != one.table
+                if table == one.table or _is_part_of(one.table, catalog.tables[table])
+                if _spelt_alike(_Compared(table, name, one.text), search) is not None
+            )
+            if held:
+                found[one.text] = Misplaced(one.text, f"{one.table}.{one.column}", held)
+    return tuple(found.values())
+
+
+def still_asks(first: str, second: str, moved: Sequence[Misplaced], catalog: Catalog) -> bool:
+    """Whether the `second` statement still compares every string the `first` did, spelt alike,
+    with those `moved` compared in a column that holds them. A string left out would answer a
+    wider question than the one asked."""
+
+    def strings(sql: str) -> list[_Compared]:
+        conditions = _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
+        return [one for node in _leaves(conditions) for one in _compared(node, catalog)]
+
+    now = [(f"{one.table}.{one.column}", _singular(one.text)) for one in strings(second)]
+    return all(_singular(one.text) in {text for _, text in now} for one in strings(first)) and all(
+        any((column, _singular(one.text)) in now for column in one.held_in) for one in moved
+    )
 
 
 def _singular(text: str) -> str:

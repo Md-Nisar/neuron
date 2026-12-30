@@ -259,6 +259,33 @@ def test_the_stored_spelling_is_taken_from_the_companys_own_rows(gateway: Gatewa
     assert "EAST" not in str(gateway.prompts)  # the model that writes SQL is shown no value
 
 
+def test_a_value_in_another_column_is_asked_for_once_more(gateway: Gateway) -> None:
+    gateway.change(
+        "tables = %s::jsonb",
+        json.dumps(
+            {
+                "public.orders": {
+                    "id": {"type": "integer"},
+                    "region": {"type": "text", "tag": "category"},
+                    "note": {"type": "text", "tag": "category"},
+                }
+            }
+        ),
+    )
+    gateway.sql = "SELECT COUNT(*) FROM public.orders WHERE note = 'easts'"
+    assert gateway.ask()["reason_code"] == "not_in_data"
+    assert len(gateway.prompts) == 1  # off unless set
+    gateway.settings.other_columns = True
+    gateway.before_reply = lambda: setattr(
+        gateway,
+        "sql",
+        gateway.sql if len(gateway.prompts) == 2 else gateway.sql.replace("note", "region"),
+    )
+    assert gateway.ask()["result"]["rows"] == [[1]]
+    assert "public.orders.region" in gateway.prompts[-1]
+    assert "EAST" not in str(gateway.prompts)
+
+
 def test_only_the_company_sees_it_and_no_operator_source(gateway: Gateway) -> None:
     assert gateway.listed() == [gateway.source_id]
     assert gateway.listed(THEIRS) == []

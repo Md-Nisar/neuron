@@ -2034,6 +2034,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.15 | The value check misses no comparison DG-05.14 found | S | .14 |
 | DG-05.16 | Take the stored spelling of a value, behind a setting | S | .15 |
 | DG-05.17 | The owner's choices after the release check | S | .16 |
+| DG-05.18 | A second try when the value is in another column, behind a setting | M | .16 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2273,3 +2274,15 @@ The owner approved these on 2026-12-30 (ADR 0024, decisions 13 and 15).
 - [x] In a personal workspace, a question to the person's own database waits for approval once the chat has read anything else, or
       is refused where a run cannot wait. The operator's source does not wait.
 - [x] Once a chat has read a workspace's own database and anything else, links in its answers are shown as text.
+
+### DG-05.18 A second try when the value is in another column, behind a setting
+
+**Story.** As a user, I want "gift cards" to be found among sub-products, so that a question is not refused because the model looked among
+products.
+
+- [x] With `APP_DATA_GATEWAY_OTHER_COLUMNS` on, a value found only in a related column makes the gateway ask the model once more, naming that
+      column and never the stored value. Lookups run under the caller's role and stop when the caller's time runs out.
+- [x] A second statement that leaves out a value of the first, or compares it elsewhere, is not run. One that is used passes every check again.
+- [x] Measured on new questions against a mark set first. The first version failed. The final one raised correct answers from 19 to 31 of 49, with
+      one more wrong answer and one fewer correct refusal ([record](../releases/data-gateway-e05/dg-05.18-record.md)).
+- [ ] The owner decides whether to turn it on for workspaces' own databases.

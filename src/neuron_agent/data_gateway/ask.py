@@ -27,6 +27,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Hashable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextvars import copy_context
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import structlog
@@ -35,6 +36,7 @@ from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
 from neuron_agent.data_gateway.engine import (
+    MIN_ATTEMPT,
     T4,
     Context,
     Engine,
@@ -42,6 +44,7 @@ from neuron_agent.data_gateway.engine import (
     Proposal,
     Refusal,
     abandon_budget,
+    caller_seconds_left,
 )
 from neuron_agent.data_gateway.executor import (
     ExecutionBusy,
@@ -198,6 +201,7 @@ def ask(
     verified: Sequence[Verified] = (),
     version: Hashable = None,
     match_spelling: bool = False,
+    other_columns: bool = False,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -320,56 +324,97 @@ def ask(
         status = _REFUSAL_STATUS.get(decision.reason, Status.NO_ANSWER)
         return refused(status, decision.reason, decision.clarify)
 
-    named = decision.values
-    refusal = value_refusal(
-        lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
-    )
-    if refusal is not None:
-        return refusal
-    sql = decision.sql
-    if isinstance(engine, T4):
-        try:
-            written = engine.write(request.question, context)
-        except EngineTimeout:
-            return refused(Status.ERROR, ReasonCode.TIMEOUT)
-        except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
-            log.warning("data_gateway_writer_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        if written is None:
-            return refused(Status.NO_ANSWER, ReasonCode.NOT_IN_DATA)
-        sql = written
-    verdict = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
-    if verdict.sql is not None and getattr(engine, "sees_rows", False):
-        # C7: names it wrote are replaced before anything is checked, shown or run.
-        try:
-            neutral = valuecheck.neutral_names(verdict.sql, catalog)
-        except Exception as exc:  # noqa: BLE001 - fail closed
-            log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
-            return refused(Status.ERROR, ReasonCode.INTERNAL)
-        verdict = validate(neutral, catalog, max_rows=request.max_rows, source_id=source.source_id)
-    if verdict.sql is not None:
-        checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
-
-        def literals() -> valuecheck.Outcome:
-            nonlocal checked, verdict
-            if match_spelling:
-                spelt = valuecheck.stored_spelling(checked, catalog, run)
-                if spelt != checked:
-                    verdict = validate(
-                        spelt, catalog, max_rows=request.max_rows, source_id=source.source_id
-                    )
-                    if verdict.sql is None:
-                        return valuecheck.Outcome.FOUND  # `answered` refuses it
-                    checked = verdict.sql
-            found = valuecheck.check_literals(checked, catalog, run)
-            if found is valuecheck.Outcome.FOUND and sees_rows:
-                found = valuecheck.check_every_literal(checked, catalog, run)  # C7
-            return found
-
-        refusal = value_refusal(literals, refused)
+    def settled(decision: Proposal) -> Envelope:
+        named = decision.values
+        refusal = value_refusal(
+            lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
+        )
         if refusal is not None:
             return refusal
-    return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+        sql = decision.sql
+        if isinstance(engine, T4):
+            try:
+                written = engine.write(request.question, context)
+            except EngineTimeout:
+                return refused(Status.ERROR, ReasonCode.TIMEOUT)
+            except Exception as exc:  # noqa: BLE001 - a failed writer is an error, never a refusal
+                log.warning("data_gateway_writer_failed", error=type(exc).__name__)
+                return refused(Status.ERROR, ReasonCode.INTERNAL)
+            if written is None:
+                return refused(Status.NO_ANSWER, ReasonCode.NOT_IN_DATA)
+            sql = written
+        verdict = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+        if verdict.sql is not None and getattr(engine, "sees_rows", False):
+            # C7: names it wrote are replaced before anything is checked, shown or run.
+            try:
+                neutral = valuecheck.neutral_names(verdict.sql, catalog)
+            except Exception as exc:  # noqa: BLE001 - fail closed
+                log.warning("data_gateway_value_check_failed", error=type(exc).__name__)
+                return refused(Status.ERROR, ReasonCode.INTERNAL)
+            verdict = validate(
+                neutral, catalog, max_rows=request.max_rows, source_id=source.source_id
+            )
+        if verdict.sql is not None:
+            checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
+
+            def literals() -> valuecheck.Outcome:
+                nonlocal checked, verdict
+                if match_spelling:
+                    spelt = valuecheck.stored_spelling(checked, catalog, run)
+                    if spelt != checked:
+                        verdict = validate(
+                            spelt, catalog, max_rows=request.max_rows, source_id=source.source_id
+                        )
+                        if verdict.sql is None:
+                            return valuecheck.Outcome.FOUND  # `answered` refuses it
+                        checked = verdict.sql
+                found = valuecheck.check_literals(checked, catalog, run)
+                if found is valuecheck.Outcome.FOUND and sees_rows:
+                    found = valuecheck.check_every_literal(checked, catalog, run)  # C7
+                return found
+
+            refusal = value_refusal(literals, refused)
+            if refusal is not None:
+                return refusal
+        return answered(verdict, decision.refs, envelope.Origin.ENGINE)
+
+    answer = settled(decision)
+    if (
+        not other_columns
+        or answer.reason_code is not ReasonCode.NOT_IN_DATA
+        or isinstance(engine, T4)
+    ):
+        return answer
+    # DG-05.18: one more try, told which columns hold the words it looked for in a wrong one.
+
+    def in_time(sql: str, limit: int) -> Rows:
+        left = caller_seconds_left()
+        rows = run(sql, limit) if left is None or left > MIN_ATTEMPT else None
+        if rows is None:
+            raise EngineTimeout  # no time for another model call, or a lookup too slow to go on
+        return rows
+
+    def valid(sql: str) -> str:
+        checked = validate(sql, catalog, max_rows=request.max_rows, source_id=source.source_id)
+        return checked.sql or ""
+
+    try:
+        compared = valid(decision.sql)
+        moved = valuecheck.misplaced(compared, catalog, in_time) if compared else ()
+        if not moved:
+            return answer
+        second = engine.propose(request.question, replace(context, misplaced=moved))
+        if not isinstance(second, Proposal):
+            return answer
+        rewritten = valid(second.sql)
+        if not rewritten or not valuecheck.still_asks(compared, rewritten, moved, catalog):
+            log.info("data_gateway_second_try", used=False)
+            return answer
+    except Exception as exc:  # noqa: BLE001 - the refusal stands
+        log.warning("data_gateway_second_try_failed", error=type(exc).__name__)
+        return answer
+    log.info("data_gateway_second_try", used=True)
+    return settled(second)
 
 
 def lookups(
