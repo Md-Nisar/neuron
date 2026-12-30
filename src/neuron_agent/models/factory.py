@@ -1084,8 +1084,7 @@ def taint_stamp(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> di
     sources = tainting_sources(messages, tainting)
     only = {} if _ELSEWHERE in sources else {TAINT_SOURCES_KEY: sorted(sources)}
     mixed = len(sources) > 1 and any(s.startswith(OWN_SOURCE_PREFIX) for s in sources)
-    plain = mixed or any(m.additional_kwargs.get(PLAIN_LINKS_KEY) is True for m in messages)
-    return {TAINT_KEY: True, **only, **({PLAIN_LINKS_KEY: True} if plain else {})}
+    return {TAINT_KEY: True, **only, **({PLAIN_LINKS_KEY: True} if mixed else {})}
 
 
 def _could_carry_out(spec: ToolSpec, tainting: frozenset[str], request: Any) -> bool:

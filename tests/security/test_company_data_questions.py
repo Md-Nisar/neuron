@@ -301,6 +301,20 @@ async def test_links_are_text_once_own_data_and_something_else_were_read(
         assert bool(_stamped_citations(message).get("plain_links")) is plain
 
 
+async def test_links_stay_text_when_the_models_history_is_cut(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    said = AIMessage(content="done")
+    _use(monkeypatch, _ask("one"), _call("recall"), said, AIMessage(content="again"))
+    settings = Settings(env="test", max_history_tokens=1000)
+    graph = build_graph(settings, checkpointer=InMemorySaver(), registry=World().registry())
+    config = _config()
+    await _go(graph, config)
+    message = (await _go(graph, config, "word " * 1500))["messages"][-1]
+    assert factory.TAINT_KEY not in message.additional_kwargs  # the first answer was cut
+    assert message.additional_kwargs[factory.PLAIN_LINKS_KEY] is True
+
+
 async def test_the_operators_data_leaves_links_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch, _ask("one", "acme"), _call("recall"), AIMessage(content="done"))
     result = await _go(_graph(World()), _config(), company=False)
