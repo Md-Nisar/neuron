@@ -174,7 +174,9 @@ it("tells a member which databases there are, and who can read a question", asyn
   const sources = [{ source_id: "ws_1", title: "Shop", state: "on" }];
   const { view } = show("member", () => jsonResponse(200, { status: "ok", sources }), true);
   expect(await screen.findByText("Shop")).toBeInTheDocument();
-  expect(screen.getByText(/can see what you ask it/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/can see what you ask it.*wrote earlier in the same chat/),
+  ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Connect|Delete|Connection/ })).toBeNull();
   expect(await accessibilityViolations(view.container)).toEqual([]);
 });

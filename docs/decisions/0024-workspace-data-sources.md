@@ -177,6 +177,12 @@ is refused. The app also tells members that the company can see what they ask it
 **What this does not cover:** what the member typed themselves earlier in the same chat, and answers that read nothing. A planted row
 could have the model repeat those in a question, with no approval. Asking about them too would make nearly every follow-up question wait.
 
+*Decided 2026-12-30 (the owner asked for the recommendation, DG-05.20):* accepted, and the app now says so wherever such a source is asked.
+Comparable products do the same: [Databricks Genie](https://docs.databricks.com/aws/en/genie-agents/talk-to-genie) and
+[Snowflake Cortex Analyst](https://www.snowflake.com/engineering-blog/cortex-analyst-multi-turn-conversations-support) use the earlier
+messages of a chat for a follow-up question, and people with rights on the source can review what was asked. ChatGPT has a setting to
+[let apps read without asking](https://help.openai.com/en/articles/20001495-managing-app-permissions-in-chatgpt) and to ask before changes.
+
 *Amended 2026-12-30 (owner's choice, DG-05.17):* the same holds in a personal workspace for the person's own source, as someone else
 may run that database. A question to the operator's source still does not wait there. A wrong source ID is no longer filled in with the
 person's own source, because the approval was decided on the ID the model gave.
