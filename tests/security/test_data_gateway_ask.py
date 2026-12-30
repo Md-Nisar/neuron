@@ -32,7 +32,14 @@ from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
-from neuron_agent.data_gateway.valuecheck import MAX_LOOKUPS, Outcome, check, forms, literals
+from neuron_agent.data_gateway.valuecheck import (
+    MAX_LOOKUPS,
+    Outcome,
+    check,
+    forms,
+    literals,
+    named,
+)
 from neuron_agent.data_gateway.verified import load
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "acme"
@@ -447,11 +454,11 @@ def test_a_literal_the_callers_rows_do_not_hold_refuses_and_the_statement_never_
     executor = FakeExecutor(lambda sql: _rows(["?column?"]))  # every exact lookup finds nothing
     body, record = _ask(FakeEngine(Proposal(LOAN_SQL, (), ())), executor)
     assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
-    # Looked up in products.name, then in every other category `name` column; never run itself.
+    # Looked up in products.name alone, `name` saying nothing of what it holds; never run itself.
     assert {role for _, role in executor.calls} == {ROLE}
     assert all("= 'student loans'" in sql and "LIMIT 1" in sql for sql, _ in executor.calls)
     assert '"acme"."products"' in executor.calls[0][0]
-    assert len(executor.calls) == 4
+    assert len(executor.calls) == 1
     assert record.sql_sha256 is None
 
 
@@ -733,6 +740,76 @@ def test_a_literal_hidden_in_a_scoped_table_but_held_elsewhere_answers_zero() ->
     assert body["status"] == "ok"
     assert body["result"]["rows"] == [[0]]
     assert {role for _, role in executor.calls} == {ROLE}
+
+
+def _holding(*held: tuple[str, str]) -> Callable[[str], Rows]:
+    """Lookups find only these `(table, string)`; the statement itself counts zero."""
+
+    def answer(sql: str) -> Rows:
+        if "LIMIT 1" not in sql or "COUNT(" in sql:
+            return _rows(["n"], (0,))
+        found = any(f'"{table}"' in sql and f"'{text}'" in sql for table, text in held)
+        return _rows(["n"], (1,)) if found else _rows(["n"])
+
+    return answer
+
+
+COUNT = (
+    "SELECT COUNT(*) FROM acme.complaints c JOIN acme.products p ON p.product_id = c.product_id"
+    " JOIN acme.regions r ON r.region_id = c.region_id WHERE "
+)
+
+
+@pytest.mark.parametrize(
+    ("condition", "refused"),
+    [
+        # A pattern with no wildcard is an exact comparison.
+        ("p.name ILIKE 'student loans'", True),
+        ("p.name LIKE 'student loans'", True),
+        ("p.name ILIKE 'Mortgage'", False),
+        ("p.name ILIKE '%student loans%'", False),
+        ("p.name ILIKE 'student_loans'", False),
+        ("NOT p.name ILIKE 'student loans'", False),
+        ("p.name NOT ILIKE 'student loans'", False),
+        ("p.name NOT LIKE 'Zed' OR p.name = 'Zod'", False),
+        # An OR matches no row only when no branch can.
+        ("p.name = 'Zed' OR p.name = 'Zod'", True),
+        ("p.name = 'Zed' OR p.name = 'Mortgage'", False),
+        ("p.name = 'Zed' OR p.name LIKE '%Zod%'", False),
+        ("p.name = 'Zed' OR c.region_id IS NULL", False),
+        ("p.name = 'Zed' OR p.name IN ('Zod', 'Zad')", True),
+        ("p.name = 'Zed' OR p.name IN ('Zod', 'Mortgage')", False),
+        ("p.name = 'Zed' OR p.product_id IN (SELECT 1)", False),
+        ("(p.name = 'Zed' AND r.name = 'East') OR p.name = 'Zod'", True),
+        ("(p.name = 'Mortgage' AND r.name = 'East') OR p.name = 'Zod'", False),
+        ("r.name = 'East' AND (p.name = 'Zed' OR p.name = 'Zod')", True),
+        ("NOT (p.name = 'Zed' OR p.name = 'Zod')", False),
+        # Under AND, an IN is refused for one absent string, as before.
+        ("p.name IN ('Mortgage', 'Zed')", True),
+        # A region is not a product because both have a `name`.
+        ("p.name = 'East'", True),
+        ("r.name = 'East'", False),
+    ],
+)
+def test_a_condition_that_can_match_no_row_is_refused(condition: str, refused: bool) -> None:
+    executor = FakeExecutor(_holding(("products", "Mortgage"), ("regions", "East")))
+    body, record = _ask(FakeEngine(Proposal(COUNT + condition, (), ())), executor)
+    assert body["status"] == ("no_answer" if refused else "ok"), body
+    assert body.get("reason_code") == ("not_in_data" if refused else None)
+    assert (record.sql_sha256 is None) is refused
+
+
+def test_an_or_does_not_use_up_the_lookups_of_a_required_string() -> None:
+    many = " OR ".join(f"c.submitted_via = 'v{i}'" for i in range(MAX_LOOKUPS))
+    executor = FakeExecutor(_holding(("complaints", f"v{MAX_LOOKUPS - 1}")))
+    sql = f"{COUNT}({many}) AND p.name = 'Zed'"
+    body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor)
+    assert body.get("reason_code") == "not_in_data"
+
+
+def test_a_verified_querys_product_is_looked_up_among_products() -> None:
+    (value,) = named(COUNT + "p.name = 'Mortgage'", CATALOG)
+    assert value.table == "acme.products"
 
 
 @pytest.mark.parametrize("products", [15, 500])

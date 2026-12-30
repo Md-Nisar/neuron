@@ -967,6 +967,8 @@ declares, not every literal in its SQL (C7).
 
 A failure refuses `error`/`internal`, as the value check does. The security review found no high or critical issue; its medium and low findings are fixed, with tests.
 
+DG-05.15 later widened the check to `OR` and to `LIKE` with no wildcard, and narrowed the match in other tables.
+
 On B8, replayed over the Nemotron run (`scripts/b8_replay_literal_check.py`): wrong answers fell from 6.9% to 5.3%, and no right answer changed. A live run on a second model, Gemini 3.5 Flash, stopped at its free tier's 20 requests a day.
 
 ### DG-01.19 Connect a PostgreSQL source safely
@@ -2029,6 +2031,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.12 | Leaving, deleting and exporting a company | M | .09 |
 | DG-05.13 | Personal data source | M | .10, .11 |
 | DG-05.14 | Release check | M | all |
+| DG-05.15 | The value check misses no comparison DG-05.14 found | S | .14 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2227,3 +2230,18 @@ DG-05.07 does.
       *Written; not reviewed yet.*
 
 **Result so far.** [Release check](../releases/data-gateway-e05/dg-05.14-release-check.md): not ready to turn on for customers.
+
+### DG-05.15 The value check misses no comparison DG-05.14 found
+
+**Story.** As a user, I want a refusal rather than a zero when the SQL compares a value the database does not hold.
+
+DG-05.14's run gave four false zeros (A-026, A-050, A-088, G-003) through two gaps in DG-01.18's check. Both also
+affected the operator's sources. The owner approved the fix on 2026-12-29.
+
+- [x] A `LIKE` or `ILIKE` with no wildcard is looked up as compared. `NOT LIKE` and patterns are not.
+- [x] A condition under `OR` is refused when no branch of it can match.
+- [x] A string found only in another table's column of the same general name (`name`, `type`, `status` and the like) no longer
+      counts as present: a region called "West" does not make "West" a product.
+- [x] Run again over recorded answers, the check refuses all four false zeros and no correct answer. On DG-05.14's run, wrong
+      answers fall from 12 to 8 of 150 (5.3%). On four older runs of the operator's Acme, it refuses 5 more wrong answers and
+      no correct one. These are the questions the gaps were found on, so this is not a held-out result.
