@@ -6,7 +6,7 @@ export const isOwnSource = (sourceId: string): boolean => sourceId.startsWith("w
 
 /** Said wherever someone asks such a source (ADR 0024 decision 13). */
 export const SEEN_BY_COMPANY =
-  "Whoever runs this database can see what you ask it. Don't put private things in a question.";
+  "Whoever runs this database can see what you ask it. A question can include things you wrote earlier in the same chat, so keep private things out of it.";
 
 /** What went wrong and what to do next. Server text is never shown. */
 export function dataSourceErrorText(error: unknown): string {

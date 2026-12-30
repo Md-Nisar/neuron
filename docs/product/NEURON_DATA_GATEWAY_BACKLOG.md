@@ -2036,6 +2036,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.17 | The owner's choices after the release check | S | .16 |
 | DG-05.18 | A second try when the value is in another column, behind a setting | M | .16 |
 | DG-05.19 | The second try is on for workspaces' own databases | S | .18 |
+| DG-05.20 | Say that a question can include earlier messages | S | .10 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2294,3 +2295,8 @@ products.
       `APP_DATA_GATEWAY_OTHER_COLUMNS`, off by default.
 - [x] The second statement must keep every filter of the first: a dropped date, an added `OR` or an `EXISTS` leaves the refusal. The results of
       DG-05.18's questions are the same with this stricter check.
+
+### DG-05.20 Say that a question can include earlier messages
+
+- [x] What someone typed earlier in the same chat may go into a question without approval (ADR 0024 decision 13).
+- [x] The app says so in the answer, in the approval and on the page that lists the company's databases.
