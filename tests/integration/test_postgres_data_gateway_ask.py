@@ -11,7 +11,7 @@ from tests.integration.test_postgres_data_gateway_executor import _source
 
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
-from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status
+from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
 from neuron_agent.data_gateway.engine import Context, NamedValue, Proposal
 from neuron_agent.data_gateway.executor import Executor
 from neuron_agent.data_gateway.semantic import SemanticStore
@@ -68,6 +68,38 @@ def test_the_value_check_answers_refuses_or_scopes_under_the_callers_role(
     if status is Status.OK:
         assert envelope.result is not None
         assert envelope.result.rows[0][0] > 0  # type: ignore[operator]
+
+
+@pytest.mark.parametrize("role", ["acme_compliance_analyst", "acme_complaints_lead_east"])
+def test_the_stored_spelling_answers_as_the_exact_value_does(
+    acme: tuple[str, str],  # noqa: F811
+    role: str,
+) -> None:
+    database, password = acme
+    source = _source(database)
+    executor = Executor(source, {login: SecretStr(password) for login in source.logins.values()})
+    sql = (
+        "SELECT COUNT(*) FROM acme.complaints c JOIN acme.products p"
+        " ON p.product_id = c.product_id WHERE p.name ILIKE "
+    )
+
+    def answer(value: str, *, match_spelling: bool) -> Envelope:
+        return ask(
+            AskRequest(source_id="acme", question="How many?"),
+            role=role,
+            source=source,
+            engine=Fixed(Proposal(sql + value, (), ())),
+            executor=executor,
+            store=None,
+            record=Record(query_id="d" * 32, tool="ask"),
+            match_spelling=match_spelling,
+        )
+
+    exact = answer("'Student loan'", match_spelling=False).result
+    alike = answer("'student loans'", match_spelling=True).result
+    assert exact is not None and alike is not None
+    assert alike.rows == exact.rows != [[0]]
+    assert answer("'student loans'", match_spelling=False).reason_code == ReasonCode.NOT_IN_DATA
 
 
 def test_a_verified_query_is_certified_and_still_limited_to_the_callers_rows(

@@ -574,6 +574,7 @@ def create_app(
                     store=None,
                     record=record,
                     version=opened.version,
+                    match_spelling=settings.match_spelling,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
 
@@ -709,6 +710,7 @@ def create_app(
                     store=semantic.get(request.source_id),
                     record=record,
                     verified=verified.get(request.source_id, ()),
+                    match_spelling=settings.match_spelling,
                 )
 
         envelope = await admission.run(who, work)

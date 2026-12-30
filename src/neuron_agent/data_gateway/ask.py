@@ -10,7 +10,8 @@
    Because that writer sees rows outside the caller's scope, every string literal of its SQL is
    then checked as well (C7, DG-03.03), failing closed.
 3. The validator checks the SQL; each string it compares with a category column is looked up
-   exactly under the caller's role (DG-01.18); the executor runs it read-only under that role.
+   exactly under the caller's role (DG-01.18), after taking the stored spelling where the
+   operator allows it (DG-05.16); the executor runs it read-only under that role.
 4. The envelope keeps only typed data and certified references; the answer is `exploratory`.
 
 Every step fills the call's audit record. Nothing the engine writes reaches the caller except
@@ -196,6 +197,7 @@ def ask(
     record: Record,
     verified: Sequence[Verified] = (),
     version: Hashable = None,
+    match_spelling: bool = False,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -349,6 +351,16 @@ def ask(
         checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
 
         def literals() -> valuecheck.Outcome:
+            nonlocal checked, verdict
+            if match_spelling:
+                spelt = valuecheck.stored_spelling(checked, catalog, run)
+                if spelt != checked:
+                    verdict = validate(
+                        spelt, catalog, max_rows=request.max_rows, source_id=source.source_id
+                    )
+                    if verdict.sql is None:
+                        return valuecheck.Outcome.FOUND  # `answered` refuses it
+                    checked = verdict.sql
             found = valuecheck.check_literals(checked, catalog, run)
             if found is valuecheck.Outcome.FOUND and sees_rows:
                 found = valuecheck.check_every_literal(checked, catalog, run)  # C7

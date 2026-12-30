@@ -553,6 +553,15 @@ counted together, never read from the data, and
 disclosed the same way. 14 EVAL-02 failures read such a value as real. Certified metrics are
 unchanged: their SQL is the owner's.
 
+*Addendum (2026-12-30, DG-05.16, owner's choice):* the gateway's settings gain `match_spelling`,
+off by default. On, `ask` may change the engine's SQL in one way: a string compared with a `category`
+column that no row the caller can see holds becomes the one stored value, in rows they can see, that
+differs from it only in letter case or a plural "s". With none or several the question is refused as
+before. The changed statement is validated and checked again, and `explain.sql` shows it. The engine
+is still shown no stored value, so `schema_only` holds. The risk is a near name: "Williams" may be
+answered with "William" when no visible row holds "Williams". It covers `ask` only, not metrics or
+verified queries (`docs/releases/data-gateway-e05/dg-05.16-record.md`).
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

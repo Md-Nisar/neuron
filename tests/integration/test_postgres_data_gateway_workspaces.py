@@ -125,9 +125,10 @@ class Gateway:
         self.before_reply: Callable[[], object] = lambda: None
         self.audit = Memory()
         self.sources = WorkspaceSources(store)
+        self.settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
         self.client = TestClient(
             create_app(
-                DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+                self.settings,
                 verifier=Verifier(
                     service_token=SERVICE_TOKEN,
                     issuer=ISSUER,
@@ -245,6 +246,16 @@ def test_a_company_gets_an_answer_from_its_own_database(
         assert hidden not in everything
     prompt = gateway.prompts[-1]
     assert "already limits" not in prompt and "note" not in prompt.split("Certified")[0]
+
+
+def test_the_stored_spelling_is_taken_from_the_companys_own_rows(gateway: Gateway) -> None:
+    gateway.sql = "SELECT COUNT(*) FROM public.orders WHERE region = 'easts'"
+    assert gateway.ask()["reason_code"] == "not_in_data"
+    gateway.settings.match_spelling = True
+    answer = gateway.ask()
+    assert answer["result"]["rows"] == [[1]]
+    assert "'EAST'" in answer["explain"]["sql"]
+    assert "EAST" not in str(gateway.prompts)  # the model that writes SQL is shown no value
 
 
 def test_only_the_company_sees_it_and_no_operator_source(gateway: Gateway) -> None:

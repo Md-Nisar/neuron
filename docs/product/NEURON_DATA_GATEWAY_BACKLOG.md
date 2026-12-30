@@ -2032,6 +2032,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.13 | Personal data source | M | .10, .11 |
 | DG-05.14 | Release check | M | all |
 | DG-05.15 | The value check misses no comparison DG-05.14 found | S | .14 |
+| DG-05.16 | Take the stored spelling of a value, behind a setting | S | .15 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2245,3 +2246,18 @@ affected the operator's sources. The owner approved the fix on 2026-12-29.
 - [x] Run again over recorded answers, the check refuses all four false zeros and no correct answer. On DG-05.14's run, wrong
       answers fall from 12 to 8 of 150 (5.3%). On four older runs of the operator's Acme, it refuses 5 more wrong answers and
       no correct one. These are the questions the gaps were found on, so this is not a held-out result.
+
+### DG-05.16 Take the stored spelling of a value, behind a setting
+
+**Story.** As a user, I want "student loans" to find "Student loan", so that a question is not refused over its wording.
+
+Most refusals of answerable questions in DG-05.14's run came from wording. The owner approved this on 2026-12-29, off by
+default (ADR 0016, addendum of 2026-12-30).
+
+- [x] With `APP_DATA_GATEWAY_MATCH_SPELLING` on, a value no visible row holds is replaced by the one stored value that differs
+      only in letter case or a plural "s". With none or several, the question is refused as before.
+- [x] Lookups run under the caller's role, on `category` columns only. The changed SQL is validated and checked again, and is
+      shown with the answer. The model that writes the SQL is shown no stored value.
+- [x] Measured on 110 new questions against a mark set first: correct answers rose from 33 to 46 of 80, wrong answers stayed
+      at 4 and correct refusals at 28 of 30 ([record](../releases/data-gateway-e05/dg-05.16-record.md)).
+- [ ] The owner decides whether to turn it on for workspaces' own databases.
