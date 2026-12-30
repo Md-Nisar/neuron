@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -40,6 +41,7 @@ from neuron_agent.data_gateway.valuecheck import (
     literals,
     misplaced,
     named,
+    phrases,
 )
 from neuron_agent.data_gateway.verified import load
 
@@ -100,11 +102,15 @@ def _by_region(sql: str) -> Rows:
 
 
 def _ask(
-    engine: FakeEngine, executor: FakeExecutor, max_rows: int = 20, **settings: bool
+    engine: FakeEngine,
+    executor: FakeExecutor,
+    max_rows: int = 20,
+    question: str = "How many complaints by region?",
+    **settings: bool,
 ) -> tuple[dict, Record]:  # type: ignore[type-arg]
     record = Record(query_id="a" * 32, tool="ask")
     envelope = ask(
-        AskRequest(source_id="acme", question="How many complaints by region?", max_rows=max_rows),
+        AskRequest(source_id="acme", question=question, max_rows=max_rows),
         role=ROLE,
         source=SOURCE,
         engine=engine,
@@ -946,7 +952,7 @@ def test_the_operators_settings_reach_an_operator_source() -> None:
     engine = FakeEngine(Proposal(COUNT + "p.name = 'loans'", (), ()))
     stored: dict[str, list[str]] = {"products": ["Loan"]}
 
-    def reply(**settings: bool) -> dict[str, object]:
+    def reply(question: str = "q", **settings: bool) -> dict[str, object]:
         app = create_app(
             DataGatewaySettings(_env_file=None, **settings),  # type: ignore[call-arg, arg-type]
             verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
@@ -955,7 +961,7 @@ def test_the_operators_settings_reach_an_operator_source() -> None:
             semantic={"acme": STORE},
             engine=engine,
         )
-        body = {"source_id": "acme", "question": "q"}
+        body = {"source_id": "acme", "question": question}
         sent = headers(user(ROLE))
         return TestClient(app).post("/v1/ask", json=body, headers=sent).json()  # type: ignore[no-any-return]
 
@@ -969,6 +975,16 @@ def test_the_operators_settings_reach_an_operator_source() -> None:
     reply()
     assert len(engine.contexts) == 1  # off unless set
     reply(other_columns=True)
+    assert len(engine.contexts) == 3
+    engine = FakeEngine(Refusal(ReasonCode.NOT_IN_DATA))
+    stored = {
+        **{t: [] for t in ("companies", "complaints", "issues", "products", "regions")},
+        **{t: [] for t in ("responses", "states")},
+        "sub_products": ["q loans"],
+    }
+    reply(question="q loan")
+    assert len(engine.contexts) == 1  # off unless set
+    reply(question="q loan", question_words=True)
     assert len(engine.contexts) == 3
 
 
@@ -1503,3 +1519,151 @@ def test_the_check_on_the_users_words_is_kept_for_the_same_caller_through_the_ap
         reply = client.post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
         assert reply["reason_code"] == "out_of_scope"
     assert asked.count("vague") == 1  # the second call is answered from the cache
+
+
+# Each holds both phrases, and counts more than the rows that have them.
+WIDER = [
+    IN_REGION.replace("= 'gift cards'", "IN ('gift cards', s.name)") + REGION,
+    IN_REGION.replace("= 'gift cards'", "IN ('gift cards', 'Prepaid card')") + REGION,
+    IN_REGION + REGION + " AND (c.state_code = 'TX' OR TRUE)",
+    IN_REGION.replace("r.region_id = c.region_id", "r.region_id = c.region_id OR TRUE") + REGION,
+    IN_REGION.replace(" ON r.region_id = c.region_id", " ON r.name = 'East'") + REGION,
+    IN_REGION.replace("r.region_id = c.region_id", "r.region_id = r.region_id") + REGION,
+    IN_REGION.replace("JOIN acme.regions r ON r.region_id = c.region_id", ", acme.regions r")
+    + REGION,
+    "SELECT COUNT(*) FROM acme.complaints WHERE EXISTS (SELECT 1 FROM acme.sub_products s"
+    " JOIN acme.regions r ON r.region_id = s.name WHERE s.name = 'gift cards' AND r.name = 'East')",
+    IN_REGION + REGION + " UNION ALL SELECT COUNT(*) FROM acme.complaints",  # noqa: S608
+    IN_REGION.replace("COUNT(*)", "(SELECT COUNT(*) FROM acme.complaints)", 1) + REGION,
+]
+NOT_IN_DATA = Refusal(ReasonCode.NOT_IN_DATA)
+
+
+def _refused(
+    *later: object,
+    first: Refusal = NOT_IN_DATA,
+    question: str = "How many gift cards complaints came from the East?",
+    mine: int = 1,
+    **settings: bool,
+) -> tuple[dict, FakeEngine, FakeExecutor]:  # type: ignore[type-arg]
+    def stored(sql: str) -> Rows:
+        table = next((t for t in sorted(HELD) if f'FROM "acme"."{t}"' in sql), None)
+        if re.match(r'SELECT DISTINCT "\w+"."\w+_id"', sql) and "LENGTH(" not in sql:  # its scope
+            return _rows(["id"], (mine if table is None else 1,))
+        if table is None and "COUNT(" not in sql:
+            return _rows(["value"])
+        if table and "ILIKE" in sql and "DISTINCT" not in sql:  # the loose check of a named value
+            return _rows(["n"], *((1,) for value in HELD[table] if value.lower() in sql.lower()))
+        return _storing(**({table: HELD[table]} if table else {}))(sql)
+
+    engine, executor = FakeEngine(first, *later), FakeExecutor(stored)
+    body, _ = _ask(engine, executor, question=question, match_spelling=True, **settings)
+    return body, engine, executor
+
+
+def test_a_refused_question_whose_words_the_data_holds_is_asked_once_more() -> None:
+    body, engine, executor = _refused(
+        Proposal(IN_REGION + REGION, (), ()), question_words=True, other_columns=True
+    )
+    assert body["status"] == "ok"
+    assert "'Gift card'" in body["explain"]["sql"]
+    [first, second] = engine.contexts
+    assert first.phrases == ()
+    assert second.phrases == (
+        ("gift cards", ("acme.sub_products.name",)),
+        ("East", ("acme.regions.region_id", "acme.regions.name")),
+    )
+    prompt = Baseline(lambda _: "").prompt("q", second)
+    assert 'acme.sub_products.name: "gift cards"' in prompt
+    assert "Gift card" not in prompt  # its stored spelling stays unseen
+    assert {role for _, role in executor.calls} == {ROLE}  # only rows the caller can see
+    assert not any("zip_code" in sql for sql, _ in executor.calls)  # nor a column with no tag
+
+
+@pytest.mark.parametrize("compare", ["=", "ILIKE"])
+def test_a_phrase_outside_the_callers_scope_is_refused_as_such(compare: str) -> None:
+    sql = IN_REGION.replace("= 'gift", f"{compare} 'gift") + REGION.replace("=", compare)
+    ten = tuple(NamedValue("East", "East", "acme.regions", ("name",)) for _ in range(10))
+    body, _, executor = _refused(Proposal(sql, (), ten), mine=2, question_words=True)
+    assert body["reason_code"] == "out_of_scope"  # before its own list
+    assert not any("COUNT(" in sql for sql, _ in executor.calls)
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        NOT_IN_DATA,
+        Refusal(ReasonCode.AMBIGUOUS_TERM),
+        EngineTimeout(),
+        RuntimeError("provider"),
+        Proposal("SELECT zip_code FROM acme.complaints", (), ()),  # refused by the validator
+        Proposal("SELECT COUNT(*) FROM acme.complaints", (), ()),  # both phrases left out
+        Proposal(RIGHT, (), ()),  # one left out
+        Proposal(RIGHT + " AND c.state_code = 'East'", (), ()),  # in a column without it
+        Proposal(IN_REGION + REGION.replace("AND", "OR"), (), ()),
+        Proposal(IN_REGION + " AND NOT r.name = 'East'", (), ()),
+        *(Proposal(sql, (), ()) for sql in WIDER),
+    ],
+)
+def test_the_first_refusal_stands_when_the_second_look_does_not_use_every_phrase(
+    second: object,
+) -> None:
+    body, engine, _ = _refused(second, question_words=True, other_columns=True)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
+    assert len(engine.contexts) == 2  # and never a third time
+
+
+@pytest.mark.parametrize(
+    ("first", "question", "settings"),
+    [
+        (NOT_IN_DATA, "How many gift cards?", {}),  # off unless set
+        (NOT_IN_DATA, "How many zeppelins?", {"question_words": True}),
+        (NOT_IN_DATA, "How many gift " + "x " * 60 + "gift card", {"question_words": True}),
+        (Refusal(ReasonCode.OUT_OF_SCOPE), "How many gift cards?", {"question_words": True}),
+        (Refusal(ReasonCode.AMBIGUOUS_TERM), "How many gift cards?", {"question_words": True}),
+        (Refusal(ReasonCode.INTERNAL), "How many gift cards?", {"question_words": True}),
+    ],
+)
+def test_a_refused_question_is_asked_once_when_its_words_cannot_help(
+    first: Refusal, question: str, settings: dict[str, bool]
+) -> None:
+    body, engine, _ = _refused(Proposal(RIGHT, (), ()), first=first, question=question, **settings)
+    assert body["reason_code"] == first.reason
+    assert len(engine.contexts) == 1
+
+
+def test_a_questions_longest_phrases_are_taken() -> None:
+    def run(sql: str, limit: int) -> Rows:
+        held = {"sub_products": ["Student loan debt", "Loan", "It's o'k"], "states": ["IN"]}
+        table = next((t for t in held if f"FROM acme.{t} " in sql), "")
+        return _rows(["value"], *((value,) for value in held.get(table, [])))
+
+    def words(question: str) -> list[str]:
+        return [phrase.text for phrase in phrases(question, CATALOG, run)]
+
+    assert words("Student loan debts, and a loan in Ohio") == ["Student loan debts", "loan"]
+    assert words("was it's o'k") == ["it's o'k"]
+    assert words("") == words("?") == []
+    assert words("student loan debt " + "of the most ordinary kind " * 8)[0] == "student loan debt"
+
+
+def test_the_search_for_a_questions_words_is_short_and_stops_in_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    question = "How many gift cards complaints " + "that were rather long " * 12 + "?"
+    _, engine, executor = _refused(NOT_IN_DATA, question=question, question_words=True)
+    assert len(engine.contexts) == 2  # a long question is searched too
+    assert all(sql.count("LIKE") <= 2 for sql, _ in executor.calls)
+    monkeypatch.setattr("neuron_agent.data_gateway.ask.SEARCH_SECONDS", -1.0)
+    _, engine, executor = _refused(NOT_IN_DATA, question=question, question_words=True)
+    assert (len(engine.contexts), executor.calls) == (1, [])
+
+
+@pytest.mark.parametrize("failed", [None, Rows(("value",), (), True)])
+def test_no_phrase_is_taken_when_a_column_could_not_be_searched(failed: Rows | None) -> None:
+    def run(sql: str, limit: int) -> Rows | None:
+        if "FROM acme.regions " in sql:
+            return failed
+        return _rows(["value"], *([("Gift card",)] if "FROM acme.sub_products " in sql else []))
+
+    assert phrases("Gift cards from the East", CATALOG, run) == ()

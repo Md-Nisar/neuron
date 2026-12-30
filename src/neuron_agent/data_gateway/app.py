@@ -577,6 +577,7 @@ def create_app(
                     match_spelling=settings.workspace_match_spelling,
                     match_names=settings.workspace_match_names,
                     other_columns=settings.workspace_other_columns,
+                    question_words=settings.workspace_question_words,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
 
@@ -715,6 +716,7 @@ def create_app(
                     match_spelling=settings.match_spelling,
                     match_names=settings.match_names,
                     other_columns=settings.other_columns,
+                    question_words=settings.question_words,
                 )
 
         envelope = await admission.run(who, work)
