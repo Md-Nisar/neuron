@@ -427,15 +427,21 @@ def stored_spelling(sql: str, catalog: Catalog, run: Run, *, names: bool = False
     for node in _leaves(conditions):
         for one in _compared(node, catalog):
             stored = _spelt_alike(one, run, names) if absent(one) else None
-            if stored is None or (
-                isinstance(node, exp.Like | exp.ILike) and re.search(r"[%_\\]", stored)
-            ):
-                continue  # as a pattern, such a value would match others too
-            for side in [node.this, node.args.get("expression"), *node.expressions]:
-                if side is not None and _string(side) == one.text:
-                    side.replace(exp.Literal.string(stored))
-                    changed = True
+            if stored is not None and _replaced(node, one.text, stored):
+                changed = True
     return tree.sql(dialect=DIALECT) if changed else sql
+
+
+def _replaced(node: exp.Expr, text: str, stored: str) -> bool:
+    """Put `stored` where `node` compares `text`, and whether it did. Not in a `LIKE` when it has a
+    wildcard: as a pattern it would match other values too."""
+    if isinstance(node, exp.Like | exp.ILike) and re.search(r"[%_\\]", stored):
+        return False
+    sides = [node.this, node.args.get("expression"), *node.expressions]
+    same = [side for side in sides if side is not None and _string(side) == text]
+    for side in same:
+        side.replace(exp.Literal.string(stored))
+    return bool(same)
 
 
 def _is_part_of(table: str, columns: Mapping[str, object]) -> bool:
@@ -464,21 +470,18 @@ def misplaced(
         if spec.tag is Tag.CATEGORY
     ]
     found: dict[str, Misplaced] = {}
-    for node in _leaves(conditions):
-        for one in _compared(node, catalog):
-            if one.text in found or not absent(one):
-                continue
-            if _spelt_alike(one, search, names) is not None:
-                continue
-            held = tuple(
-                f"{table}.{name}"
-                for table, name in columns
-                if name != one.column or table != one.table
-                if table == one.table or _is_part_of(one.table, catalog.tables[table])
-                if _spelt_alike(_Compared(table, name, one.text), search, names) is not None
-            )
-            if held:
-                found[one.text] = Misplaced(one.text, f"{one.table}.{one.column}", held)
+    for one in [one for node in _leaves(conditions) for one in _compared(node, catalog)]:
+        if one.text in found or not absent(one) or _spelt_alike(one, search, names) is not None:
+            continue
+        held = tuple(
+            f"{table}.{name}"
+            for table, name in columns
+            if name != one.column or table != one.table
+            if table == one.table or _is_part_of(one.table, catalog.tables[table])
+            if _spelt_alike(_Compared(table, name, one.text), search, names) is not None
+        )
+        if held:
+            found[one.text] = Misplaced(one.text, f"{one.table}.{one.column}", held)
     return tuple(found.values())
 
 
