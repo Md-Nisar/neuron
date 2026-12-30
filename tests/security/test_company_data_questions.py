@@ -307,11 +307,6 @@ async def test_the_operators_data_leaves_links_alone(monkeypatch: pytest.MonkeyP
     assert result["messages"][-1].additional_kwargs[factory.PLAIN_LINKS_KEY] is None
 
 
-async def test_an_answer_whose_stamp_is_broken_has_no_links() -> None:
-    broken = AIMessage(content="x", additional_kwargs={"citations": "no", "plain_links": True})
-    assert _stamped_citations(broken) == {"plain_links": True}
-
-
 async def test_a_removed_member_gets_nothing_more(monkeypatch: pytest.MonkeyPatch) -> None:
     world = World()
 

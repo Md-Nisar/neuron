@@ -264,10 +264,10 @@ async def test_an_answer_saying_the_documents_lack_it_keeps_no_citation(
     assert rejected == [1]  # the forged id is still counted; the valid ones are not
 
 
-def test_a_stamp_that_does_not_validate_is_ignored() -> None:
+def test_a_stamp_that_does_not_validate_cites_nothing_and_has_no_links() -> None:
     message = AIMessage(content="x", additional_kwargs={"citations": [{"cite_id": 1}]})
 
-    assert agent_service._stamped_citations(message) == {}
+    assert agent_service._stamped_citations(message) == {"plain_links": True}
 
 
 def test_a_citation_without_pages_or_title_reaches_the_response_and_history() -> None:

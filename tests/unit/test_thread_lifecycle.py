@@ -561,6 +561,7 @@ def test_get_messages_endpoint(client: TestClient) -> None:
                 "numbers_unmatched": None,
                 "citation_schema_version": None,
                 "grounded": None,
+                "plain_links": None,
                 "role": "user",
                 "content": "hi",
                 "pasted_text": None,
