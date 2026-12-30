@@ -571,10 +571,14 @@ of that table and of tables that belong to it. If one holds it, the engine is as
 the column's name. It is never told the stored value, but it does learn that the caller's rows hold its own
 string there, up to letter case or a plural "s". That goes to the model provider, also for a
 `schema_only` source, which is why the setting is separate. Code, not the prompt, decides
-whether the new statement is used: it must compare every string the first one did, in a column that
-holds it, and pass every check again. Otherwise the refusal stands. Unlike the second try of DG-02.22,
+whether the new statement is used: each string found elsewhere must be compared in a column that
+holds it, every other string where it was, the conditions must hold the same values, combined no
+more loosely (DG-05.19), and every check must pass again. Otherwise the refusal stands. Unlike the second try of DG-02.22,
 which was not adopted, it is made only when a lookup has found the value
-(`docs/releases/data-gateway-e05/dg-05.18-record.md`).
+(`docs/releases/data-gateway-e05/dg-05.18-record.md`). *Same day, owner's choice (DG-05.19):* for
+workspaces' own sources a separate setting, `workspace_other_columns`, is on by default. Only
+columns their owner shows are searched, never one that is counted or hidden. Operators' sources stay
+off unless the operator turns `other_columns` on.
 
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
