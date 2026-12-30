@@ -39,6 +39,8 @@ export interface Grounding extends DataGrounding {
   citations: Citation[];
   /** Null when the run did not search knowledge; false when it did and kept no citation. */
   grounded: boolean | null;
+  /** The conversation read a workspace's own database and something else: show links as text. */
+  plainLinks: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -100,13 +102,16 @@ function parseCitation(value: unknown): Citation {
 export function parseGrounding(source: Record<string, unknown>): Grounding {
   const { citations, citation_schema_version: version, grounded } = source;
   if (grounded !== null && grounded !== undefined && typeof grounded !== "boolean") shape();
+  // Anything but absent or false counts: the safe side is no link.
+  const plainLinks = Boolean(source["plain_links"]);
   if (version !== 1)
-    return { citations: [], grounded: null, dataCitations: [], numbersUnmatched: null };
+    return { citations: [], grounded: null, dataCitations: [], numbersUnmatched: null, plainLinks };
   // Null when only a data tool answered (DG-02.03): its citations are `data_citations`.
   if (citations !== null && !Array.isArray(citations)) shape();
   return {
     citations: (citations ?? []).map(parseCitation),
     grounded: grounded ?? null,
     ...parseDataGrounding(source),
+    plainLinks,
   };
 }

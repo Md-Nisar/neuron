@@ -1969,7 +1969,7 @@ def _stamped_citations(message: BaseMessage) -> dict[str, Any]:
         fields = CitationFields.model_validate(stamped).model_dump()
     except ValidationError:
         logger.warning("stored_citations_invalid")
-        return {}
+        return {"plain_links": True}  # unknown: the safe side
     # Only absent fields are dropped: a citation's own nulls (no pages, no title) are kept.
     return {key: value for key, value in fields.items() if value is not None}
 

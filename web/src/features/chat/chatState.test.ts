@@ -63,6 +63,7 @@ describe("chatReducer", () => {
         grounded: null,
         dataCitations: [],
         numbersUnmatched: null,
+        plainLinks: true,
       },
     };
     state = chatReducer(state, {
@@ -174,6 +175,7 @@ describe("attach_approval", () => {
           grounded: null,
           dataCitations: [],
           numbersUnmatched: null,
+          plainLinks: false,
         },
       ],
     });

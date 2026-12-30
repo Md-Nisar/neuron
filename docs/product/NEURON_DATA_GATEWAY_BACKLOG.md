@@ -2033,6 +2033,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.14 | Release check | M | all |
 | DG-05.15 | The value check misses no comparison DG-05.14 found | S | .14 |
 | DG-05.16 | Take the stored spelling of a value, behind a setting | S | .15 |
+| DG-05.17 | The owner's choices after the release check | S | .16 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2260,4 +2261,15 @@ default (ADR 0016, addendum of 2026-12-30).
       shown with the answer. The model that writes the SQL is shown no stored value.
 - [x] Measured on 110 new questions against a mark set first: correct answers rose from 33 to 46 of 80, wrong answers stayed
       at 4 and correct refusals at 28 of 30 ([record](../releases/data-gateway-e05/dg-05.16-record.md)).
-- [ ] The owner decides whether to turn it on for workspaces' own databases.
+- [x] The owner decides whether to turn it on for workspaces' own databases. Yes, on 2026-12-30 (DG-05.17).
+
+### DG-05.17 The owner's choices after the release check
+
+**Story.** As a person whose chat reads a database that someone else may run, I want my private notes to stay with me.
+
+The owner approved these on 2026-12-30 (ADR 0024, decisions 13 and 15).
+
+- [x] The stored spelling is used by default on workspaces' own databases. Operators' sources keep it off.
+- [x] In a personal workspace, a question to the person's own database waits for approval once the chat has read anything else, or
+      is refused where a run cannot wait. The operator's source does not wait.
+- [x] Once a chat has read a workspace's own database and anything else, links in its answers are shown as text.

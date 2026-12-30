@@ -177,10 +177,23 @@ is refused. The app also tells members that the company can see what they ask it
 **What this does not cover:** what the member typed themselves earlier in the same chat, and answers that read nothing. A planted row
 could have the model repeat those in a question, with no approval. Asking about them too would make nearly every follow-up question wait.
 
+*Amended 2026-12-30 (owner's choice, DG-05.17):* the same holds in a personal workspace for the person's own source, as someone else
+may run that database. A question to the operator's source still does not wait there. A wrong source ID is no longer filled in with the
+person's own source, because the approval was decided on the ID the model gave.
+
 ### 14. Off by default
 
 `APP_WORKSPACE_DATA_SOURCES_ENABLED` turns it on in the API and needs the Data Gateway. The gateway
 accepts workspace sources only when its store and key are configured. Company sources also need `APP_WORKSPACES_ENABLED`.
+
+### 15. Links are text once a chat has read a workspace's database and something else
+
+*Added 2026-12-30 (owner's choice, DG-05.17).* A planted row could make an answer end with a link that holds the member's private notes, and
+a click would send them. So once a conversation has read a workspace's own source (a company's or a person's) and anything else, the
+answer and every later one carry `plain_links`. The web app then shows a link as its label and host, with nothing to click. While an answer is still
+arriving, no link in it can be clicked. Another client of the API must do the same.
+
+**What this does not cover:** a person who copies an address and opens it.
 
 ## Threats
 

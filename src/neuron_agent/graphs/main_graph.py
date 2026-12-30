@@ -30,6 +30,7 @@ from neuron_agent.errors.base import AppError
 from neuron_agent.errors.base import StructuredOutputError as AppStructuredOutputError
 from neuron_agent.knowledge import citations
 from neuron_agent.models.factory import (
+    PLAIN_LINKS_KEY,
     agent_invocation_config,
     classify_agent_error,
     get_retry_attempts,
@@ -119,6 +120,9 @@ async def call_agent(
         run_messages = result.get("messages", [])[len(history) :]
         answer, cited, data_cited = _final_answer(result, run_messages=run_messages)
         taint = taint_stamp(result.get("messages", []), tainting)
+        # From the whole thread: the model's history may have been cut.
+        if any(m.additional_kwargs.get(PLAIN_LINKS_KEY) is True for m in stored):
+            taint[PLAIN_LINKS_KEY] = True
     except GraphBubbleUp:
         # A tool is waiting for a human decision: the run pauses, it did not fail.
         raise
@@ -166,8 +170,8 @@ async def call_agent(
     # the run's tool messages are not (RAG-05.02).
     stamp = {
         **_run_stamp(run_id),
-        **taint,
         **_citation_stamp(cited, data_cited, run_messages, checked=(answer.answer, history)),
+        **taint,  # last: `plain_links` is one of the citation fields, unset there
     }
     turn = [*new_turn, AIMessage(content=answer.answer, additional_kwargs=stamp)]
     evicted = evict_oldest_turns(

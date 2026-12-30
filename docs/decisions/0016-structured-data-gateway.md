@@ -560,7 +560,9 @@ differs from it only in letter case or a plural "s". With none or several the qu
 before. The changed statement is validated and checked again, and `explain.sql` shows it. The engine
 is still shown no stored value, so `schema_only` holds. The risk is a near name: "Williams" may be
 answered with "William" when no visible row holds "Williams". It covers `ask` only, not metrics or
-verified queries (`docs/releases/data-gateway-e05/dg-05.16-record.md`).
+verified queries (`docs/releases/data-gateway-e05/dg-05.16-record.md`). *Same day, owner's choice
+(DG-05.17):* for workspaces' own sources a separate setting, `workspace_match_spelling`, is on by
+default. Operators' sources stay off unless the operator turns `match_spelling` on.
 
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After

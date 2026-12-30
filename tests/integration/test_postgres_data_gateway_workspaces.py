@@ -250,8 +250,9 @@ def test_a_company_gets_an_answer_from_its_own_database(
 
 def test_the_stored_spelling_is_taken_from_the_companys_own_rows(gateway: Gateway) -> None:
     gateway.sql = "SELECT COUNT(*) FROM public.orders WHERE region = 'easts'"
+    gateway.settings.workspace_match_spelling = False
     assert gateway.ask()["reason_code"] == "not_in_data"
-    gateway.settings.match_spelling = True
+    gateway.settings.workspace_match_spelling = True  # the default
     answer = gateway.ask()
     assert answer["result"]["rows"] == [[1]]
     assert "'EAST'" in answer["explain"]["sql"]

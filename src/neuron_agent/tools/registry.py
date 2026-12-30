@@ -49,9 +49,9 @@ class ToolSpec:
     # Works inside a company workspace (ADR 0023). Off unless set: MCP tools have no per-company
     # design yet, so they are neither offered nor run there.
     in_workspaces: bool = False
-    # Asks the database named by its `source_id`. A company's own admin can read the queries, so
-    # there a call needs a human once the run has read anything but that source (ADR 0024
-    # decision 13).
+    # Asks the database named by its `source_id`. Whoever runs a workspace's own database can read
+    # the queries, so a call to it needs a human once the run has read anything but that source
+    # (ADR 0024 decision 13).
     asks_source: bool = False
 
     def __post_init__(self) -> None:
