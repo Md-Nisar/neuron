@@ -105,6 +105,9 @@ class DataGatewaySettings(BaseSettings):
     # operator's sources, and on workspaces' own (the owner's choice, 2026-12-30).
     match_spelling: bool = False
     workspace_match_spelling: bool = True
+    # `ask` asks the model once more when it compared a value with a column that does not hold it,
+    # naming the columns that do (DG-05.18). One more model call for such a question.
+    other_columns: bool = False
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).

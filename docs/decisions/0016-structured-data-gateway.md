@@ -564,6 +564,18 @@ verified queries (`docs/releases/data-gateway-e05/dg-05.16-record.md`). *Same da
 (DG-05.17):* for workspaces' own sources a separate setting, `workspace_match_spelling`, is on by
 default. Operators' sources stay off unless the operator turns `match_spelling` on.
 
+*Addendum (2026-12-30, DG-05.18, owner's choice to try it):* a setting, `other_columns`, off by
+default. On, when `ask` refuses with `not_in_data` because a string is in no row of the column the SQL
+compares it with, the gateway looks for it, under the caller's role, in the other `category` columns
+of that table and of tables that belong to it. If one holds it, the engine is asked once more and told
+the column's name. It is never told the stored value, but it does learn that the caller's rows hold its own
+string there, up to letter case or a plural "s". That goes to the model provider, also for a
+`schema_only` source, which is why the setting is separate. Code, not the prompt, decides
+whether the new statement is used: it must compare every string the first one did, in a column that
+holds it, and pass every check again. Otherwise the refusal stands. Unlike the second try of DG-02.22,
+which was not adopted, it is made only when a lookup has found the value
+(`docs/releases/data-gateway-e05/dg-05.18-record.md`).
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

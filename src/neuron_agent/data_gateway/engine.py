@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 import structlog
 
@@ -64,6 +64,15 @@ class Refusal:
     clarify: tuple[str, ...] = ()  # term ids, when the question can be read more than one way
 
 
+class Misplaced(NamedTuple):
+    """A string a statement compared with a column no visible row holds it in, and the columns
+    that do hold it. Columns are `schema.table.column`."""
+
+    text: str
+    column: str
+    held_in: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Context:
     source_id: str
@@ -73,6 +82,7 @@ class Context:
     today: date
     row_security: bool = True  # whether the database limits rows to the caller
     version: Hashable = None  # of a source that can change while the gateway runs
+    misplaced: tuple[Misplaced, ...] = ()  # what a first statement looked for in a wrong column
 
 
 class Engine(Protocol):
@@ -126,6 +136,16 @@ Reply with JSON only, one of:
 Question: {question}"""  # noqa: E501 - the reply shapes stay on one line each, as P0 tested them
 
 
+# After the question, and only on the one retry of DG-05.18. It names columns and repeats the
+# engine's own string, never the stored value.
+_MISPLACED = """
+
+A first statement for this question compared {column} with {text}, and no row holds that. These
+columns do hold it, in this or a near spelling: {held}. If one of them is what the question means,
+compare that column with {text} instead. If not, or if {text} leaves out part of the name the
+question gives, refuse with "not_in_data"."""
+
+
 def schema_text(catalog: Catalog) -> str:
     """The tables and the columns an engine may use: only those the validator lets be read, and
     `pii` only when the source lets it be counted, marked so."""
@@ -175,7 +195,7 @@ class Baseline:
         self._complete = complete
 
     def prompt(self, question: str, context: Context) -> str:
-        return PROMPT.format(
+        prompt = PROMPT.format(
             today=context.today.isoformat(),
             caller=(_CALLER if context.row_security else _WORKSPACE_CALLER).format(
                 role=context.role
@@ -183,6 +203,12 @@ class Baseline:
             schema=schema_text(context.catalog),
             terms=terms_text(context.terms),
             question=question,
+        )
+        return prompt + "".join(
+            _MISPLACED.format(
+                text=json.dumps(one.text), column=one.column, held=", ".join(one.held_in)
+            )
+            for one in context.misplaced
         )
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
@@ -340,7 +366,7 @@ class T4:
 
 # A retry waits 1, 2, 4, then 8 seconds, and is made only if it keeps this long before the deadline.
 _MAX_PAUSE = 8.0
-_MIN_ATTEMPT = 5.0
+MIN_ATTEMPT = 5.0
 
 # httpx times each read, not the whole call, so a server that sends a byte now and then held one
 # call 15 minutes. Each attempt runs on one of these threads, reads its reply in pieces and stops
@@ -463,7 +489,7 @@ class OpenAICompatible:
             # so the deadline check below re-raises it.
             except (RateLimitError, InternalServerError, APIConnectionError) as exc:
                 pause = min(2.0**attempt, _MAX_PAUSE)
-                if self._clock() + pause + _MIN_ATTEMPT > deadline:
+                if self._clock() + pause + MIN_ATTEMPT > deadline:
                     if isinstance(exc, APITimeoutError):
                         raise EngineTimeout from exc
                     raise

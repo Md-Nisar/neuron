@@ -71,14 +71,17 @@ class FakeExecutor:
 class FakeEngine:
     name, version = "fake", "0"
 
-    def __init__(self, decision: Proposal | Refusal | Exception) -> None:
-        self._decision = decision
+    def __init__(self, decision: Proposal | Refusal | Exception, *later: object) -> None:
+        self._decision, self._later = decision, list(later)
+        self.contexts: list[Context] = []
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
         assert context.role == ROLE
-        if isinstance(self._decision, Exception):
-            raise self._decision
-        return self._decision
+        self.contexts.append(context)
+        decision = self._later.pop(0) if self._later and len(self.contexts) > 1 else self._decision
+        if isinstance(decision, Exception):
+            raise decision
+        return decision  # type: ignore[return-value]
 
 
 def _rows(columns: list[str], *rows: tuple[object, ...]) -> Rows:
@@ -96,7 +99,7 @@ def _by_region(sql: str) -> Rows:
 
 
 def _ask(
-    engine: FakeEngine, executor: FakeExecutor, max_rows: int = 20, *, match_spelling: bool = False
+    engine: FakeEngine, executor: FakeExecutor, max_rows: int = 20, **settings: bool
 ) -> tuple[dict, Record]:  # type: ignore[type-arg]
     record = Record(query_id="a" * 32, tool="ask")
     envelope = ask(
@@ -107,7 +110,7 @@ def _ask(
         executor=executor,  # type: ignore[arg-type]
         store=STORE,
         record=record,
-        match_spelling=match_spelling,
+        **settings,
     )
     return envelope.model_dump(mode="json", exclude_none=True), record
 
@@ -870,7 +873,7 @@ def test_the_stored_spelling_is_taken_only_when_the_operator_allows_it() -> None
     assert not any("DISTINCT" in sql for sql, _ in executor.calls)
 
 
-def test_the_operators_setting_reaches_an_operator_source() -> None:
+def test_the_operators_settings_reach_an_operator_source() -> None:
     from fastapi.testclient import TestClient
     from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
 
@@ -878,14 +881,17 @@ def test_the_operators_setting_reaches_an_operator_source() -> None:
     from neuron_agent.data_gateway.app import create_app
     from neuron_agent.data_gateway.auth import Verifier
 
+    engine = FakeEngine(Proposal(COUNT + "p.name = 'loans'", (), ()))
+    stored: dict[str, list[str]] = {"products": ["Loan"]}
+
     def reply(**settings: bool) -> dict[str, object]:
         app = create_app(
             DataGatewaySettings(_env_file=None, **settings),  # type: ignore[call-arg, arg-type]
             verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
             sources={"acme": SOURCE},
-            executors={"acme": FakeExecutor(_storing(products=["Loan"]))},  # type: ignore[dict-item]
+            executors={"acme": FakeExecutor(_storing(**stored))},  # type: ignore[dict-item]
             semantic={"acme": STORE},
-            engine=FakeEngine(Proposal(COUNT + "p.name = 'loans'", (), ())),
+            engine=engine,
         )
         body = {"source_id": "acme", "question": "q"}
         sent = headers(user(ROLE))
@@ -893,6 +899,121 @@ def test_the_operators_setting_reaches_an_operator_source() -> None:
 
     assert reply()["status"] == "no_answer"  # off unless set
     assert reply(match_spelling=True)["status"] == "ok"
+    stored = {"products": [], "sub_products": ["Loan"], "issues": [], "complaints": []}
+    engine.contexts.clear()
+    reply()
+    assert len(engine.contexts) == 1  # off unless set
+    reply(other_columns=True)
+    assert len(engine.contexts) == 3
+
+
+WRONG = COUNT + "p.name = 'gift cards'"
+RIGHT = (
+    "SELECT COUNT(*) FROM acme.complaints c JOIN acme.sub_products s"
+    " ON s.sub_product_id = c.sub_product_id WHERE s.name = 'gift cards'"
+)
+HELD = {
+    "products": ["Prepaid card"],
+    "sub_products": ["Gift card"],
+    "companies": ["MOHELA"],
+    "regions": ["East"],
+}
+
+
+def _elsewhere(*later: object, first: str = WRONG, **settings: bool) -> tuple[dict, FakeEngine]:  # type: ignore[type-arg]
+    def stored(sql: str) -> Rows:
+        table = next((t for t in sorted(HELD) if f'FROM "acme"."{t}"' in sql), "")
+        return _storing(**{table or "acme": HELD.get(table, [])})(sql if table else sql + '"acme"')
+
+    engine = FakeEngine(Proposal(first, (), ()), *later)
+    return _ask(engine, FakeExecutor(stored), match_spelling=True, **settings)[0], engine
+
+
+def test_a_value_looked_for_in_the_wrong_column_is_asked_for_once_more() -> None:
+    body, engine = _elsewhere(Proposal(RIGHT, (), ()), other_columns=True)
+    assert body["status"] == "ok"
+    assert "'Gift card'" in body["explain"]["sql"]
+    [first, second] = engine.contexts
+    assert first.misplaced == ()
+    [one] = second.misplaced
+    assert one == ("gift cards", "acme.products.name", ("acme.sub_products.name",))
+    prompt = Baseline(lambda _: "").prompt("How many about gift cards?", second)
+    assert "acme.sub_products.name" in prompt
+    assert "Gift card" not in prompt  # its stored spelling stays unseen
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        Proposal(WRONG, (), ()),  # no better: refused, and never a third time
+        Refusal(ReasonCode.NOT_IN_DATA),
+        Refusal(ReasonCode.AMBIGUOUS_TERM),
+        EngineTimeout(),
+        RuntimeError("provider"),
+    ],
+)
+def test_the_refusal_stands_when_the_second_try_does_not_answer(second: object) -> None:
+    body, engine = _elsewhere(second, other_columns=True)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
+    assert len(engine.contexts) == 2
+
+
+@pytest.mark.parametrize(
+    ("first", "settings"),
+    [
+        (WRONG, {}),  # off unless set
+        (COUNT + "p.name = 'zeppelins'", {"other_columns": True}),  # held nowhere
+        # Held by something else entirely: a company is not a kind of product.
+        (COUNT + "p.name = 'MOHELA'", {"other_columns": True}),
+        (COUNT + "p.name = 'Prepaid card'", {"other_columns": True}),  # nothing is wrong
+        ("SELECT zip_code FROM acme.complaints", {"other_columns": True}),  # not a valid statement
+    ],
+)
+def test_the_model_is_asked_once_when_no_other_column_can_help(
+    first: str, settings: dict[str, bool]
+) -> None:
+    _, engine = _elsewhere(Proposal(RIGHT, (), ()), first=first, **settings)
+    assert len(engine.contexts) == 1
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "SELECT zip_code FROM acme.complaints",  # refused by the validator
+        "SELECT COUNT(*) FROM acme.complaints",  # the value left out: a far larger number
+        RIGHT.replace("= 'gift cards'", "ILIKE '%gift%'"),
+        RIGHT.replace("gift cards", "Prepaid card"),
+    ],
+)
+def test_a_second_statement_that_asks_something_else_is_not_run(second: str) -> None:
+    body, engine = _elsewhere(Proposal(second, (), ()), other_columns=True)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
+    assert len(engine.contexts) == 2
+
+
+def test_no_other_value_of_the_question_is_dropped() -> None:
+    first = WRONG + " AND r.name = 'Atlantis'"
+    body, _ = _elsewhere(Proposal(RIGHT, (), ()), first=first, other_columns=True)
+    assert body["reason_code"] == "not_in_data"
+
+
+def test_the_search_runs_as_the_caller_and_stops_at_a_lookup_that_fails() -> None:
+    def failing(sql: str) -> Rows | Exception:
+        return ExecutionTimeout() if "DISTINCT" in sql else _rows(["n"])
+
+    executor, engine = FakeExecutor(failing), FakeEngine(Proposal(WRONG, (), ()))
+    body, _ = _ask(engine, executor, other_columns=True)
+    assert body["reason_code"] == "not_in_data"
+    assert len(engine.contexts) == 1
+    assert sum("DISTINCT" in sql for sql, _ in executor.calls) == 1
+    assert {role for _, role in executor.calls} == {ROLE}
+
+
+def test_no_second_try_without_time_for_it() -> None:
+    engine = FakeEngine(Proposal(WRONG, (), ()))
+    with one_budget(2.0):
+        _ask(engine, FakeExecutor(lambda _: _rows(["n"])), other_columns=True)
+    assert len(engine.contexts) == 1
 
 
 def test_a_cut_list_of_spellings_decides_nothing() -> None:
