@@ -15,6 +15,7 @@
 - Data Gateway (off by default): a question to a person's own database waits for their approval once the chat has read anything else, as it already did in a company. A chat that has read such a database and something else shows links as text.
 - A conversation that waits for an approval shows its message and its approval card when it is opened again. Before, it opened empty and could not be decided. The list's message count and the export still hold finished turns only.
 - The assistant asks once about saving a note. A model that repeats the call after the answer no longer brings the approval back and saves nothing more: a rejected note stays rejected, and a forgotten one stays forgotten.
+- Dependencies: the web app's `minimatch` override moves from 11.0.10 to 11.0.25, for GHSA-p9q2-3w37-w9wr (moderate). It is used only by build and lint tooling and is not bundled into the app.
 - Security: outbound requests refuse addresses in the deprecated IPv6 site-local range `fec0::/10`.
 - Web app: a waiting tool is no longer listed as done, a used-up token budget says so in minutes, a new company role shows when the Company page is opened, upload errors name CSV and UTF-8, and the page has an icon. The sign-in page shows Neuron's name and mark.
 
