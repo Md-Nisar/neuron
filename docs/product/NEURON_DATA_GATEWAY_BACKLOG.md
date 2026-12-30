@@ -2035,6 +2035,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.16 | Take the stored spelling of a value, behind a setting | S | .15 |
 | DG-05.17 | The owner's choices after the release check | S | .16 |
 | DG-05.18 | A second try when the value is in another column, behind a setting | M | .16 |
+| DG-05.19 | The second try is on for workspaces' own databases | S | .18 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2285,4 +2286,11 @@ products.
 - [x] A second statement that leaves out a value of the first, or compares it elsewhere, is not run. One that is used passes every check again.
 - [x] Measured on new questions against a mark set first. The first version failed. The final one raised correct answers from 19 to 31 of 49, with
       one more wrong answer and one fewer correct refusal ([record](../releases/data-gateway-e05/dg-05.18-record.md)).
-- [ ] The owner decides whether to turn it on for workspaces' own databases.
+- [x] The owner decides whether to turn it on for workspaces' own databases. Yes, on 2026-12-30 (DG-05.19).
+
+### DG-05.19 The second try is on for workspaces' own databases
+
+- [x] `APP_DATA_GATEWAY_WORKSPACE_OTHER_COLUMNS` is on by default and can be turned off. Operators' sources keep
+      `APP_DATA_GATEWAY_OTHER_COLUMNS`, off by default.
+- [x] The second statement must keep every filter of the first: a dropped date, an added `OR` or an `EXISTS` leaves the refusal. The results of
+      DG-05.18's questions are the same with this stricter check.

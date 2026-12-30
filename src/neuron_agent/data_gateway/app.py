@@ -575,7 +575,7 @@ def create_app(
                     record=record,
                     version=opened.version,
                     match_spelling=settings.workspace_match_spelling,
-                    other_columns=settings.other_columns,
+                    other_columns=settings.workspace_other_columns,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
 

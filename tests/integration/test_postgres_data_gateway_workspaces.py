@@ -273,9 +273,10 @@ def test_a_value_in_another_column_is_asked_for_once_more(gateway: Gateway) -> N
         ),
     )
     gateway.sql = "SELECT COUNT(*) FROM public.orders WHERE note = 'easts'"
+    gateway.settings.workspace_other_columns = False
     assert gateway.ask()["reason_code"] == "not_in_data"
-    assert len(gateway.prompts) == 1  # off unless set
-    gateway.settings.other_columns = True
+    assert len(gateway.prompts) == 1
+    gateway.settings.workspace_other_columns = True  # the default
     gateway.before_reply = lambda: setattr(
         gateway,
         "sql",

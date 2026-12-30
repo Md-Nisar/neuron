@@ -410,6 +410,9 @@ def ask(
         if not rewritten or not valuecheck.still_asks(compared, rewritten, moved, catalog):
             log.info("data_gateway_second_try", used=False)
             return answer
+        left = caller_seconds_left()
+        if left is not None and left <= MIN_ATTEMPT:
+            return answer  # the caller would not wait for its checks
     except Exception as exc:  # noqa: BLE001 - the refusal stands
         log.warning("data_gateway_second_try_failed", error=type(exc).__name__)
         return answer

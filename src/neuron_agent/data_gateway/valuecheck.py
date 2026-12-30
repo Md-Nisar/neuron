@@ -476,18 +476,59 @@ def misplaced(sql: str, catalog: Catalog, run: Run) -> tuple[Misplaced, ...]:
 
 
 def still_asks(first: str, second: str, moved: Sequence[Misplaced], catalog: Catalog) -> bool:
-    """Whether the `second` statement still compares every string the `first` did, spelt alike,
-    with those `moved` compared in a column that holds them. A string left out would answer a
-    wider question than the one asked."""
+    """Whether the `second` statement asks what the `first` did, but for the columns of the strings
+    `moved`: each now compared in a column that holds it, every other string where it was, and the
+    same values in the conditions, combined no more loosely. It may refuse a statement that means
+    the same; it is there so that a wider question is not answered."""
+    before, after = (sqlglot.parse_one(sql, dialect=DIALECT) for sql in (first, second))
 
-    def strings(sql: str) -> list[_Compared]:
-        conditions = _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
-        return [one for node in _leaves(conditions) for one in _compared(node, catalog)]
+    def strings(tree: exp.Expr) -> set[tuple[str, str]]:
+        found = (one for node in _leaves(_conditions(tree)) for one in _compared(node, catalog))
+        return {(f"{one.table}.{one.column}", _singular(one.text)) for one in found}
 
-    now = [(f"{one.table}.{one.column}", _singular(one.text)) for one in strings(second)]
-    return all(_singular(one.text) in {text for _, text in now} for one in strings(first)) and all(
-        any((column, _singular(one.text)) in now for column in one.held_in) for one in moved
+    held = {_singular(one.text): one.held_in for one in moved}
+    now = strings(after)
+    if not all(
+        any((column, text) in now for column in held.get(text, (was,)))
+        for was, text in strings(before)
+    ):
+        return False
+    old, new = _Filters.of(before), _Filters.of(after)
+    return (
+        new.values == old.values
+        and new.negated == old.negated
+        and new.either <= old.either
+        and new.loose <= old.loose
     )
+
+
+class _Filters(NamedTuple):
+    """What `still_asks` compares of a statement's conditions."""
+
+    values: set[str]  # every literal, spelt alike, with `true`, `false` and `null`
+    negated: set[str]  # those under a `NOT` or `<>`
+    either: set[str]  # those under an `OR`
+    loose: int  # each `OR`, and each `EXISTS` or join without a condition: they can widen
+
+    @classmethod
+    def of(cls, tree: exp.Expr) -> _Filters:
+        clauses = [c.args.get("on") if isinstance(c, exp.Join) else c.this for c in _clauses(tree)]
+        nodes = [n for c in clauses if c for n in c.find_all(exp.Literal, exp.Boolean, exp.Null)]
+        return cls(
+            {_value(n) for n in nodes},
+            {_value(n) for n in nodes if n.find_ancestor(exp.Not, exp.NEQ)},
+            {_value(n) for n in nodes if n.find_ancestor(exp.Or)},
+            len(list(tree.find_all(exp.Or, exp.Exists))) + clauses.count(None),
+        )
+
+
+def _clauses(tree: exp.Expr) -> list[exp.Expr]:
+    return list(tree.find_all(exp.Where, exp.Having, exp.Join))
+
+
+def _value(node: exp.Expr) -> str:
+    text = node.name if isinstance(node, exp.Literal) else node.sql()
+    return _singular(text.strip("%"))
 
 
 def _singular(text: str) -> str:

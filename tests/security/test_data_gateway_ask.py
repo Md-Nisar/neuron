@@ -31,13 +31,14 @@ from neuron_agent.data_gateway.engine import (
 from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
-from neuron_agent.data_gateway.validator import PiiPolicy, ValidatedSql, validate
+from neuron_agent.data_gateway.validator import PiiPolicy, Tag, ValidatedSql, validate
 from neuron_agent.data_gateway.valuecheck import (
     MAX_LOOKUPS,
     Outcome,
     check,
     forms,
     literals,
+    misplaced,
     named,
 )
 from neuron_agent.data_gateway.verified import load
@@ -991,10 +992,77 @@ def test_a_second_statement_that_asks_something_else_is_not_run(second: str) -> 
     assert len(engine.contexts) == 2
 
 
-def test_no_other_value_of_the_question_is_dropped() -> None:
-    first = WRONG + " AND r.name = 'Atlantis'"
-    body, _ = _elsewhere(Proposal(RIGHT, (), ()), first=first, other_columns=True)
+REGION = " AND r.name = 'East'"
+SINCE = " AND c.date_received >= '2025-01-01'"
+IN_REGION = RIGHT.replace(" WHERE", " JOIN acme.regions r ON r.region_id = c.region_id WHERE")
+
+
+@pytest.mark.parametrize(
+    ("more", "second", "used"),
+    [
+        (REGION, IN_REGION + REGION, True),
+        (SINCE, RIGHT + SINCE, True),
+        (" AND r.name = 'Atlantis'", RIGHT, False),  # a value dropped
+        (SINCE, RIGHT, False),
+        (" AND c.submitted_via ILIKE '%web%'", RIGHT, False),
+        (SINCE, RIGHT + SINCE.replace("2025", "2024"), False),
+        ("", RIGHT + " OR TRUE", False),
+        ("", RIGHT + " OR c.state_code IS NOT NULL", False),
+        ("", RIGHT + " OR c.region_id = c.region_id", False),
+        ("", RIGHT + " OR s.name = 'Loan'", False),
+        (REGION, IN_REGION + REGION.replace("AND", "OR"), False),
+        (REGION, IN_REGION + " AND NOT r.name = 'East'", False),
+        (
+            "",
+            "SELECT COUNT(*) FROM acme.complaints c WHERE EXISTS"
+            " (SELECT 1 FROM acme.sub_products s WHERE s.name = 'gift cards')",
+            False,
+        ),
+        (
+            "",
+            "SELECT COUNT(*) FROM acme.complaints c CROSS JOIN acme.sub_products s"
+            " WHERE s.name = 'gift cards'",
+            False,
+        ),
+    ],
+)
+def test_the_second_statement_keeps_the_questions_other_filters(
+    more: str, second: str, used: bool
+) -> None:
+    with structlog.testing.capture_logs() as logs:
+        _elsewhere(Proposal(second, (), ()), first=WRONG + more, other_columns=True)
+    assert [e["used"] for e in logs if e["event"] == "data_gateway_second_try"] == [used]
+
+
+def test_a_second_try_that_took_too_long_is_not_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[Context] = []
+    propose = FakeEngine.propose
+
+    def counted(self: FakeEngine, question: str, context: Context) -> Proposal | Refusal:
+        calls.append(context)
+        return propose(self, question, context)
+
+    monkeypatch.setattr(FakeEngine, "propose", counted)
+    monkeypatch.setattr(ask_module, "caller_seconds_left", lambda: 60.0 if len(calls) < 2 else 1.0)
+    body, engine = _elsewhere(Proposal(RIGHT, (), ()), other_columns=True)
     assert body["reason_code"] == "not_in_data"
+    assert len(engine.contexts) == 2
+
+
+@pytest.mark.parametrize("tag", ["pii", "free_text"])
+def test_a_counted_or_hidden_column_is_never_searched(tag: str) -> None:
+    tables = {t: dict(specs) for t, specs in CATALOG.tables.items()}
+    spec = tables["acme.sub_products"]["name"]
+    tables["acme.sub_products"]["name"] = replace(spec, tag=Tag(tag))
+    searched: list[str] = []
+
+    def run(sql: str, _: int) -> Rows:
+        searched.append(sql)
+        return _rows(["n"])
+
+    assert misplaced(WRONG, replace(CATALOG, tables=tables), run) == ()
+    assert searched
+    assert not any("sub_products" in sql for sql in searched)
 
 
 def test_the_search_runs_as_the_caller_and_stops_at_a_lookup_that_fails() -> None:
