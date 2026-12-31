@@ -36,6 +36,7 @@ from pydantic import Field
 from neuron_agent.config.settings import Settings
 from neuron_agent.errors.base import AppError, KnowledgeDocumentNotFoundError
 from neuron_agent.knowledge.citations import minted
+from neuron_agent.knowledge.parsing import CSV, XLSX
 from neuron_agent.knowledge.providers import (
     create_embedding_provider,
     create_reindex_embedding_provider,
@@ -50,6 +51,7 @@ from neuron_agent.schemas.agent import (
     MAX_RESULT_ROWS,
 )
 from neuron_agent.security.authorization import AuthorizationContext
+from neuron_agent.tools import number_check
 from neuron_agent.tools.framing import frame
 from neuron_agent.tools.registry import ToolSpec
 
@@ -93,6 +95,10 @@ _QUERY_ERRORS = {
 }
 # RAG-04.03: a search with nothing above the score floor says so, rather than return an empty
 # list the model might read as a failed call; with no passage there is nothing to cite.
+_SOME_ROWS = (
+    "This is a part of a spreadsheet and may lack most of its rows. Never add up, count or "
+    "average it: call find_tables, then query_table."
+)
 _NO_RESULTS = {"status": "no_relevant_results", "passages": []}
 Pool = Callable[[], AsyncConnectionPool[Any] | None]
 
@@ -248,9 +254,14 @@ def _capped(items: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
 def _minted(
     passages: list[tuple[dict[str, Any], dict[str, Any]]],
 ) -> tuple[str, dict[str, dict[str, Any]]]:
-    """Give each passage a new `cite_id`; return the framed block and the ids it shows."""
+    """Give each passage a new `cite_id`; return the framed block and the ids it shows, each
+    with the figures of the text shown for the check of the answer's numbers, which are not part
+    of the citation."""
     text, shown = _capped([{"cite_id": secrets.token_hex(6), **item} for _, item in passages])
-    return text, {item["cite_id"]: passages[n][0] for n, item in enumerate(shown)}
+    return text, {
+        item["cite_id"]: {**passages[n][0], "values": number_check.figures(item["text"])}
+        for n, item in enumerate(shown)
+    }
 
 
 def _where(passage: Any) -> dict[str, Any]:
@@ -261,8 +272,9 @@ def _where(passage: Any) -> dict[str, Any]:
     }
 
 
-def _shown(passage: Any, **extra: Any) -> dict[str, Any]:
-    return {**extra, **_where(passage), "text": passage.text}
+def _shown(passage: Any, source: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    note = {"note": _SOME_ROWS} if source.get("sheet") else {}
+    return {**extra, **note, **_where(passage), "text": passage.text}
 
 
 def _ref(
@@ -279,7 +291,10 @@ def _ref(
 
 
 def _source(passage: Any) -> dict[str, Any]:
-    """A web page's URL and fetch time (RAG-10.02), as JSON; nothing for a file."""
+    """What a citation says of its document: a web page's URL and fetch time (RAG-10.02), as
+    JSON, or that the file is a spreadsheet; nothing for another file."""
+    if passage.mime_type in (XLSX, CSV):
+        return {"sheet": True}
     if passage.source_url is None:
         return {}
     fetched = passage.fetched_at.isoformat() if passage.fetched_at else None
@@ -468,7 +483,7 @@ def knowledge_specs(
             return _frame(_NO_RESULTS), {}
         return _minted(
             [
-                (_ref(p.doc_id, p, p.title, _source(p)), _shown(p, title=p.title))
+                (_ref(p.doc_id, p, p.title, source := _source(p)), _shown(p, source, title=p.title))
                 for p in result.passages
             ]
         )
@@ -504,10 +519,12 @@ def knowledge_specs(
         # The cited passage first, so the size cap drops neighbours before it. An excerpt's
         # passages are of the cited one's document: they share its title and source.
         passages = [chunk, *chunk.neighbours]
-        source: dict[str, Any] = {k: ref[k] for k in ("source_url", "fetched_at") if k in ref}
+        source: dict[str, Any] = {
+            k: ref[k] for k in ("source_url", "fetched_at", "sheet") if k in ref
+        }
         return _minted(
             [
-                (_ref(doc_id, p, ref["title"], source), _shown(p, ordinal=p.ordinal))
+                (_ref(doc_id, p, ref["title"], source), _shown(p, source, ordinal=p.ordinal))
                 for p in passages
             ]
         )
@@ -599,6 +616,7 @@ def knowledge_specs(
         text, shown, truncated = _rows_text(cite_id, names, rows, result.truncated)
         cited["result"] = _cited_result(names, shown, truncated)
         cited["sql"] = sql if cited["result"] else None
+        cited |= {"sheet": True, "values": [len(rows), *(cell for row in shown for cell in row)]}
         return text, {cite_id: cited}
 
     return [

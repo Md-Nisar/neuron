@@ -402,6 +402,20 @@ def test_a_columns_type_is_read_from_its_values(values: list[Any], kind: str) ->
     assert knowledge_tools._column_type(values) == kind
 
 
+@pytest.mark.parametrize(("answer", "unmatched"), [("North sold 7.", 0), ("They sold 13.", 1)])
+async def test_the_numbers_of_an_answer_are_checked_against_the_cited_table(
+    monkeypatch: pytest.MonkeyPatch, answer: str, unmatched: int
+) -> None:
+    model = _model(
+        monkeypatch,
+        _call("find_tables", query="orders"),
+        _call("query_table", table="t1", sql="SELECT SUM(units) FROM data WHERE region = 'North'"),
+        _call("AgentAnswer", answer=answer, confidence=0.9, citations=["3"]),
+    )
+    stored = (await _run(model))["messages"][-1].additional_kwargs
+    assert (stored["numbers_checked"], stored["numbers_unmatched"]) == (1, unmatched)
+
+
 async def test_a_table_cited_as_a_data_reply_is_still_cited(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

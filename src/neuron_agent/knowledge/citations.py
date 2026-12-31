@@ -55,6 +55,17 @@ def validate(
     return list(kept.values()), rejected
 
 
+def values(
+    cited: Sequence[Citation], run_messages: Sequence[BaseMessage]
+) -> tuple[list[object], bool]:
+    """The numbers the `cited` passages and table results hold, and whether one of them is from
+    a spreadsheet: a passage holds only some of its rows, so a total over it is wrong (#1020)."""
+    known = minted(run_messages)
+    refs = [known[citation.cite_id] for citation in cited]
+    found = [value for ref in refs for value in ref.get("values", ())]
+    return found, any(ref.get("sheet") for ref in refs)
+
+
 def stamp(cited: Sequence[Citation], run_messages: Sequence[BaseMessage]) -> dict[str, Any]:
     """The citation fields stored on the run's answer: empty unless the run called a knowledge
     tool that mints ids, in which case `grounded` is whether any citation was kept."""

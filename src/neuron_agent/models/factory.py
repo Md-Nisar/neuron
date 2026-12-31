@@ -649,6 +649,10 @@ def final_answer_middleware(max_model_calls: int) -> AgentMiddleware:
     After tool calls, the system prompt of that call also says so (`_LAST_CALL`), and is not kept:
     in EVAL-03, 10 of 36 runs ended on a plan such as "Let me check the data sources", written on
     a call with no tools left. It now says plainly when the question was not answered.
+
+    A model can still call a tool it was not offered, or give an answer that fails validation.
+    With no call left, either ended the run with the same error, so this call is made again, at
+    most twice, without that reply (#1020, A7).
     """
     return _FinalAnswerMiddleware(max_model_calls)
 
@@ -666,7 +670,22 @@ class _FinalAnswerMiddleware(AgentMiddleware[Any, Any]):
             if calls:
                 note = f"{prompt}\n\n{_LAST_CALL}" if prompt else _LAST_CALL
                 request = request.override(system_message=SystemMessage(note))
+            for retry in range(_MAX_LAST_CALL_RETRIES):
+                response = await handler(request)
+                if not _needs_another_call(response):
+                    return response
+                logger.warning("last_call_retry", retry_attempt=retry + 1)
         return await handler(request)
+
+
+_MAX_LAST_CALL_RETRIES = 2
+
+
+def _needs_another_call(response: Any) -> bool:
+    """Whether a reply holds only tool calls, or a refused answer, so the run cannot end on it."""
+    if getattr(response, "structured_response", None) is not None:
+        return False
+    return any(isinstance(m, AIMessage) and m.tool_calls for m in getattr(response, "result", ()))
 
 
 _LAST_CALL = (
@@ -1540,7 +1559,8 @@ def agent_invocation_config(
     `APP_MAX_AGENT_ITERATIONS` counts model calls. LangGraph's `recursion_limit` counts steps:
     each model call and its tool calls take `steps_per_model_call` of them (see
     `model_call_steps`), so N model calls need N times that. The empty-reply retry runs inside
-    one model step, so a step can make up to three provider calls.
+    one model step, so a step can make up to three provider calls; the last one more, as each of
+    them can be made again (`final_answer_middleware`).
 
     `AgentService` always supplies a run ID. Agent Server and LangGraph Studio inputs carry
     only `messages`, so LangGraph generates the run ID for those.

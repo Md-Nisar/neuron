@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from neuron_agent.tools.number_check import check
+from neuron_agent.tools.number_check import check, figures
 
 
 @pytest.mark.parametrize(
@@ -106,3 +106,38 @@ def test_an_open_backtick_before_a_long_run_of_spaces_is_checked_in_bounded_time
     started = time.perf_counter()
     assert check(answer, "", [3]) == (1, 0)
     assert time.perf_counter() - started < 2  # quadratic backtracking took about 30 s
+
+
+def test_a_passages_figures_are_read_as_written_and_with_their_scale() -> None:
+    text = "| EMP7 | 2026-11-01 | 1,200.50 | 12,34,567 |\nRevenue was 1.2 million."
+    found = figures(text)
+    assert {"1200.50", "1234567", "2026"} <= set(found)
+    assert check("It was 1.2 million, not 1,200.50.", "", found) == (2, 0)
+    assert figures("no numbers") == []
+
+
+def test_an_answer_that_cites_very_many_cells_is_checked_quickly() -> None:
+    """A run can cite ten spreadsheet results; the check runs on the event loop."""
+    answer = " ".join(f"{n}.5%" for n in range(10_000_000, 10_000_200))
+    started = time.process_time()
+    assert check(answer, "", range(50_000)) == (200, 200)
+    assert time.process_time() - started < 1
+
+
+@pytest.mark.parametrize(
+    ("written", "cell", "matches"),
+    [
+        ("61%", 0.605, True),
+        ("61%", 0.6049, False),
+        ("61%", 0.615, False),
+        ("100%", 1, True),
+        ("100%", 1.001, False),  # over 1 it is not a share
+        ("1.2 million", 1_150_000, True),
+        ("1.2 million", 1_250_000, False),
+        ("12", -12.4, True),
+    ],
+)
+def test_a_value_matches_when_it_rounds_half_up_to_the_number(
+    written: str, cell: float, matches: bool
+) -> None:
+    assert check(f"It was {written} then.", "", [cell]) == (1, 0 if matches else 1)
