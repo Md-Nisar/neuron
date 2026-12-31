@@ -77,7 +77,7 @@ The gateway itself needs to reach only:
 
 Allow nothing else at the network layer.
 
-Under a source's `"egress": "schema_only"`, the engine sends the model only the schema the validator allows and the certified terms. It sends no rows and no sample values (decision 8).
+Under a source's `"egress": "schema_only"`, the engine sends the model only the schema the validator allows and the certified terms. It sends no rows and no sample values (decision 8). The model also gets the question, the user's own latest message and, to understand a follow-up, up to three of their earlier messages in the conversation, each cut to 500 characters. Those can hold anything the user typed, personal details included, so choose the engine's provider as you would the chat model's.
 
 ### Configuration
 

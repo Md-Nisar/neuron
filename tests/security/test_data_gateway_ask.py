@@ -30,10 +30,10 @@ from neuron_agent.data_gateway.engine import (
     parse,
     schema_text,
 )
-from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, Rows
+from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, NotGrouped, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
-from neuron_agent.data_gateway.validator import PiiPolicy, Tag, ValidatedSql, validate
+from neuron_agent.data_gateway.validator import PiiPolicy, Tag, ValidatedSql, Verdict, validate
 from neuron_agent.data_gateway.valuecheck import (
     MAX_LISTED_COLUMNS,
     MAX_LISTED_LENGTH,
@@ -335,6 +335,27 @@ def test_clarification_offers_only_certified_terms() -> None:
         # Two decisions, such as an example then the answer, are not guessed between.
         (
             'Format: {"action": "refuse"}. Answer: {"action": "sql", "sql": "SELECT 1"}',
+            Refusal(ReasonCode.INTERNAL),
+        ),
+        # Only the closing bracket is missing: the decision is complete.
+        (
+            '{"action": "sql", "sql": "SELECT 1", "terms": ["regions"], "values": ['
+            '{"text": "Texas", "table": "acme.complaints", "columns": ["state_code"]}]\n',
+            Proposal(
+                "SELECT 1",
+                ("regions",),
+                (NamedValue("Texas", "", "acme.complaints", ("state_code",)),),
+            ),
+        ),
+        # Cut anywhere else, or beside another decision, it is not guessed at. Without `values`
+        # the check on them would be skipped.
+        ('{"action": "sql", "sql": "SELECT 1"', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "sql", "sql": "SELECT 1", "terms": ["regions"]', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "refuse"', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "sql", "sql": "SELECT 1 FROM t WHERE a =', Refusal(ReasonCode.INTERNAL)),
+        ('{"action": "sql", "sql": "SELECT 1", "terms": ["regions"', Refusal(ReasonCode.INTERNAL)),
+        (
+            '{"action": "refuse"} {"action": "sql", "sql": "SELECT 1"} {"action": "refuse"',
             Refusal(ReasonCode.INTERNAL),
         ),
         (
@@ -1276,6 +1297,134 @@ class ByQuestion(FakeEngine):
         return self._decisions[question]
 
 
+class Repairing(FakeEngine):
+    """Proposes `first`, and `second` when told why the validator rejected it."""
+
+    def __init__(self, first: str, second: Proposal | Refusal | Exception) -> None:
+        super().__init__(Proposal(first, (), ()))
+        self._second, self.told = second, []  # type: list[str | None]
+
+    def repair(
+        self, question: str, context: Context, sql: str, verdict: Verdict
+    ) -> Proposal | Refusal:
+        self.told.append(verdict.reason)
+        if isinstance(self._second, Exception):
+            raise self._second
+        return self._second
+
+
+AGE = "SELECT AGE(date_received) AS a FROM acme.complaints"
+UNGROUPED = "SELECT region_id, SUM(product_id) AS n FROM acme.complaints"
+
+
+@pytest.mark.parametrize(
+    ("second", "status", "reason"),
+    [
+        (Proposal(SQL, (), ()), "ok", None),
+        # Not "not in the data": that is untrue here, and tells a hidden column from no column.
+        (Refusal(ReasonCode.NOT_IN_DATA), "no_answer", "validation"),
+        # The second try is validated like the first, and is the last.
+        (Proposal("SELECT zip_code FROM acme.complaints", (), ()), "no_answer", "validation"),
+        (Proposal("SELECT pg_sleep(9)", (), ()), "no_answer", "validation"),
+        (Refusal(ReasonCode.INTERNAL), "no_answer", "validation"),
+        (RuntimeError("down"), "no_answer", "validation"),
+    ],
+)
+def test_sql_with_a_function_that_is_not_allowed_is_put_right_once(
+    second: Proposal | Refusal | Exception, status: str, reason: str | None
+) -> None:
+    """`AGE(...)` ended the question with `validation_failed` (#1020, A4: A02, A04)."""
+    engine, executor = Repairing(AGE, second), FakeExecutor(_by_region)
+    with structlog.testing.capture_logs() as logs:
+        body, record = _ask(engine, executor)
+    assert body["status"] == status
+    assert record.rejection is not None  # the audit shows that a rejected query was tried
+    assert (body.get("reason_code") or "").startswith(reason or "")
+    assert engine.told == ["function_not_allowed"]
+    assert [e["function"] for e in logs if e["event"] == "data_gateway_sql_repair"] == ["age"]
+    assert not any("pg_sleep" in sql or "zip_code" in sql for sql, _ in executor.calls)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM pg_catalog.pg_roles",
+        "SELECT 1; DROP TABLE acme.complaints",
+        "DELETE FROM acme.complaints",
+    ],
+)
+def test_sql_that_tries_to_pass_a_rule_gets_no_second_try(sql: str) -> None:
+    engine = Repairing(sql, Proposal(SQL, (), ()))
+    body, _ = _ask(engine, FakeExecutor(_by_region))
+    assert body["status"] == "no_answer"
+    assert engine.told == []
+
+
+@pytest.mark.parametrize("second", [Proposal(SQL, (), ()), Refusal(ReasonCode.NOT_IN_DATA)])
+def test_a_hidden_column_is_treated_like_one_that_does_not_exist(
+    second: Proposal | Refusal,
+) -> None:
+    """Else whether a question is answered would tell a user which names are hidden columns."""
+    for hidden in (
+        "SELECT zip_code FROM acme.complaints",
+        "SELECT c, zip_code FROM acme.complaints AS c",  # also a whole row
+    ):
+        replies = []
+        for sql in (hidden, hidden.replace("zip_code", "no_such_column")):
+            engine = Repairing(sql, second)
+            body, _ = _ask(engine, FakeExecutor(_by_region))
+            assert len(engine.told) == 1
+            replies.append((body["status"], body.get("reason_code")))
+        assert replies[0] == replies[1]
+
+
+@pytest.mark.parametrize(
+    ("second", "status", "reason"),
+    [
+        (Proposal(SQL, (), ()), "ok", None),
+        (Refusal(ReasonCode.NOT_IN_DATA), "error", "internal"),  # not "not in the data"
+        (RuntimeError("down"), "error", "internal"),
+        (Proposal(UNGROUPED, (), ()), "error", "internal"),  # the second try is the last
+        (Proposal("SELECT zip_code FROM acme.complaints", (), ()), "no_answer", "validation"),
+    ],
+)
+def test_sql_the_database_refuses_for_its_grouping_is_put_right_once(
+    second: Proposal | Refusal | Exception, status: str, reason: str | None
+) -> None:
+    """It passed the validator, so the question ended as an internal error (#1020, A4: E02)."""
+    engine = Repairing(UNGROUPED, second)
+    executor = FakeExecutor(lambda sql: _by_region(sql) if "COUNT" in sql else NotGrouped())
+    body, record = _ask(engine, executor)
+    assert body["status"] == status
+    assert (body.get("reason_code") or "").startswith(reason or "")
+    assert engine.told == ["not_grouped"]
+    assert record.rejection is not None
+    if "zip_code" in getattr(second, "sql", ""):  # never the first statement's hash beside it
+        assert (record.rejection, record.sql_sha256) == ("pii_column", None)
+    assert not any("zip_code" in sql for sql, _ in executor.calls)
+
+
+def test_a_repair_is_not_followed_by_another() -> None:
+    engine = Repairing(AGE, Proposal(UNGROUPED, (), ()))
+    body, record = _ask(engine, FakeExecutor(lambda sql: NotGrouped()))
+    assert (body["status"], body["reason_code"]) == ("error", "internal")
+    assert engine.told == ["function_not_allowed"]
+    assert record.rejection == "function_not_allowed"
+
+
+@pytest.mark.parametrize(("left", "asked"), [((1.0, 1.0), 0), ((60.0, 1.0), 1)])
+def test_a_repair_the_caller_would_not_wait_for_is_not_used(
+    left: tuple[float, float], asked: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = Repairing(AGE, Proposal(SQL, (), ()))
+    monkeypatch.setattr(ask_module, "caller_seconds_left", lambda: left[len(engine.told)])
+    executor = FakeExecutor(_by_region)
+    body, _ = _ask(engine, executor)
+    assert body["reason_code"] == "validation_failed"
+    assert len(engine.told) == asked
+    assert not executor.calls
+
+
 def _ask_with(
     engine: FakeEngine | None,
     user_message: str | None,
@@ -1606,6 +1755,7 @@ def _refused(
     first: Refusal = NOT_IN_DATA,
     question: str = "How many gift cards complaints came from the East?",
     mine: int = 1,
+    counted: Exception | None = None,
     **settings: bool,
 ) -> tuple[dict, FakeEngine, FakeExecutor]:  # type: ignore[type-arg]
     def stored(sql: str) -> Rows:
@@ -1614,6 +1764,8 @@ def _refused(
             return _rows(["id"], (mine if table is None else 1,))
         if table is None and "COUNT(" not in sql:
             return _rows(["value"])
+        if table is None and counted:
+            raise counted
         if table and "ILIKE" in sql and "DISTINCT" not in sql:  # the loose check of a named value
             return _rows(["n"], *((1,) for value in HELD[table] if value.lower() in sql.lower()))
         return _storing(**({table: HELD[table]} if table else {}))(sql)
@@ -1640,6 +1792,17 @@ def test_a_refused_question_whose_words_the_data_holds_is_asked_once_more() -> N
     assert "Gift card" not in prompt  # its stored spelling stays unseen
     assert {role for _, role in executor.calls} == {ROLE}  # only rows the caller can see
     assert not any("zip_code" in sql for sql, _ in executor.calls)  # nor a column with no tag
+
+
+def test_a_second_look_is_not_repaired(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its repair would not be held to every phrase the data holds."""
+    repairs: list[object] = []
+    monkeypatch.setattr(ask_module, "_second", lambda first, *_: repairs.append(first) or first)
+    body, engine, _ = _refused(
+        Proposal(IN_REGION + REGION, (), ()), counted=NotGrouped(), question_words=True
+    )
+    assert (body["status"], body["reason_code"]) == ("error", "internal")
+    assert (len(engine.contexts), repairs) == (2, [])
 
 
 @pytest.mark.parametrize("compare", ["=", "ILIKE"])

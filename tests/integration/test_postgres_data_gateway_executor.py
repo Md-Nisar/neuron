@@ -24,6 +24,7 @@ from neuron_agent.data_gateway.executor import (
     ExecutionFailed,
     ExecutionTimeout,
     Executor,
+    NotGrouped,
     NotHardened,
 )
 from neuron_agent.data_gateway.sources import DatabaseConfig, SourceConfig, load_sources
@@ -99,6 +100,13 @@ def test_a_statement_that_bypasses_the_validator_is_refused_by_the_database(
     with pytest.raises(ExecutionFailed):
         executor.run(unvalidated, role="acme_compliance_analyst", max_rows=5)
     assert _counts(executor, "acme_compliance_analyst")  # nothing was deleted
+
+
+def test_a_column_that_is_not_grouped_is_told_from_other_failures(executor: Executor) -> None:
+    ungrouped = _validated("SELECT region_id, COUNT(*) AS n FROM acme.complaints")
+    with pytest.raises(NotGrouped):
+        executor.run(ungrouped, role="acme_compliance_analyst", max_rows=5)
+    assert _counts(executor, "acme_compliance_analyst")  # the connection still works
 
 
 def test_a_slow_statement_stops_at_the_timeout_set_in_the_transaction(

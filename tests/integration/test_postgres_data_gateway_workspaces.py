@@ -426,6 +426,27 @@ def test_a_refused_question_is_asked_once_more_when_the_data_holds_its_words(
     assert "EAST" not in str(gateway.prompts)
 
 
+@pytest.mark.parametrize(
+    "rejected",
+    [
+        "SELECT region, COUNT(*) AS n FROM public.orders",  # by the database, in the child
+        "SELECT AGE(CURRENT_DATE) AS n FROM public.orders",  # by the validator
+    ],
+)
+def test_a_companys_rejected_sql_is_put_right_once(gateway: Gateway, rejected: str) -> None:
+    right = "SELECT COUNT(*) AS n FROM public.orders"
+    gateway.sql = rejected
+    refused = gateway.ask()
+    assert refused["status"] != "ok"
+    assert len(gateway.prompts) == 2
+    assert "The only functions allowed are: SUM, COUNT" in gateway.prompts[1]
+    gateway.before_reply = lambda: setattr(
+        gateway, "sql", right if len(gateway.prompts) % 2 == 0 else rejected
+    )
+    assert gateway.ask()["status"] == "ok"
+    assert len(gateway.prompts) == 4
+
+
 def test_only_the_company_sees_it_and_no_operator_source(gateway: Gateway) -> None:
     assert gateway.listed() == [gateway.source_id]
     assert gateway.listed(THEIRS) == []

@@ -687,7 +687,7 @@ async def test_a_vague_question_made_precise_by_the_model_is_still_clarified(
     ("messages", "sent"),
     [
         (
-            [HumanMessage(content="Earlier"), AIMessage(content="ok"), HumanMessage(PRECISE)],
+            [HumanMessage(content=" "), AIMessage(content="ok"), HumanMessage(PRECISE)],
             PRECISE,
         ),
         ([HumanMessage(content=[{"type": "text", "text": f"  {PRECISE} "}])], PRECISE),
@@ -898,9 +898,41 @@ async def test_an_answer_after_passages_suggests_nothing(words: tuple[str, Words
     assert "definition's own terms" not in str(reply.content)
 
 
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("data_ask", {"question": "Complaints in Narnia"}),
+        ("data_query_metric", {"metric": "complaints.complaint_count"}),
+    ],
+)
+async def test_a_follow_up_is_checked_with_the_users_own_earlier_messages(
+    words: tuple[str, WordsEngine], name: str, args: dict[str, Any]
+) -> None:
+    """ "And in November?" was refused as vague: only its own words were checked (#1020, A3)."""
+    url, engine = words
+    (tool,) = [s.tool for s in data_specs(_settings(url)) if s.name == name]
+    runtime = _runtime(_context())
+    runtime.state["messages"] = [
+        HumanMessage("the oldest, dropped"),
+        HumanMessage("one"),
+        AIMessage("the assistant's words"),
+        HumanMessage("two"),
+        HumanMessage("y" * 600),
+        HumanMessage("And in November?"),
+    ]
+    call = {"source_id": "acme", **args, "runtime": runtime}
+    await tool.ainvoke({"name": name, "args": call, "id": "call-1", "type": "tool_call"})
+    (checked,) = [seen for seen in engine.seen if "November" in seen]
+    assert checked.startswith("And in November?\n")
+    assert json.dumps(["one", "two", "y" * 500]) in checked
+    assert "dropped" not in checked
+    assert "assistant" not in checked
+
+
 def test_the_model_cannot_set_the_user_message() -> None:
     for spec in data_specs(_settings("http://127.0.0.1:9")):
         assert "user_message" not in spec.tool.args, spec.name
+        assert "earlier_messages" not in spec.tool.args, spec.name
         assert "passages_found" not in spec.tool.args, spec.name
 
 
