@@ -60,6 +60,7 @@ class Problem(StrEnum):
 class Show(StrEnum):
     """What a member's question may do with a column."""
 
+    LISTED = "listed"  # shown, and the model that writes the SQL is given all its values
     SHOWN = "shown"
     COUNTED = "counted"  # personal data: counted, never shown
     HIDDEN = "hidden"

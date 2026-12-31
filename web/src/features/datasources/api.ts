@@ -7,7 +7,7 @@ import { SAFE_ID } from "@/lib/stream";
  * database: untrusted text. No reply holds a password.
  */
 
-export type Show = "shown" | "counted" | "hidden";
+export type Show = "listed" | "shown" | "counted" | "hidden";
 export type SourceState = "draft" | "on" | "off";
 
 export interface Place {
@@ -79,7 +79,9 @@ function parseState(value: string): SourceState {
 }
 
 function parseShow(value: string): Show {
-  if (value === "shown" || value === "counted" || value === "hidden") return value;
+  if (value === "listed" || value === "shown" || value === "counted" || value === "hidden") {
+    return value;
+  }
   throw new TypeError("unknown choice");
 }
 

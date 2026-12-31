@@ -138,6 +138,14 @@ describe("connecting a database", () => {
     expect(screen.getByRole("combobox", { name: /^id/ })).toHaveValue("shown");
     expect(screen.getByRole("combobox", { name: /^note/ })).toHaveValue("hidden");
     await user.selectOptions(screen.getByRole("combobox", { name: /^region/ }), "Only counted");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: /^note/ }),
+      "Shown, with a value list",
+    );
+    expect(
+      within(screen.getByRole("combobox", { name: /^id/ })).queryByRole("option", { name: /list/ }),
+    ).toBeNull(); // not text
+    expect(screen.getByText(/gets every value of that column with each question/)).toBeVisible();
     expect(await accessibilityViolations(view.container)).toEqual([]);
     await user.click(button("Save and turn on"));
     await screen.findByRole("button", { name: "Connect a database" });
@@ -153,6 +161,7 @@ describe("connecting a database", () => {
             "public.orders": {
               id: { type: "integer", show: "shown" },
               region: { type: "text", show: "counted" },
+              note: { type: "text", show: "listed" },
             },
           },
         },

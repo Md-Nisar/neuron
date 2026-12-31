@@ -102,7 +102,7 @@ def test_from_connecting_to_the_first_answer_and_back(company: Company) -> None:
     assert orders["note"] == {"type": "text", "text": True}
     chosen = {
         "id": {"type": "integer", "show": "shown"},
-        "region": {"type": "text", "show": "shown"},
+        "region": {"type": "text", "show": "listed"},
         "note": {"type": "text", "show": "hidden"},
     }
     saved = company("save_source_tables", **ours, version=1, tables={"public.orders": chosen})
@@ -110,6 +110,7 @@ def test_from_connecting_to_the_first_answer_and_back(company: Company) -> None:
     assert company.managed(ours["source_id"])["details"]["tables"] == {"public.orders": chosen}
     assert company("switch_source", **ours, version=2, on=True)["version"] == 3
     assert company.gateway.ask()["result"]["rows"] == [[1, "EAST"]]
+    assert '["EAST"]' in company.gateway.prompts[-1]
     assert "note" not in company.gateway.prompts[-1].split("Certified")[0]
     company.gateway.sql = "SELECT note FROM public.orders"
     assert company.gateway.ask()["status"] == "no_answer"

@@ -19,6 +19,7 @@ cannot reveal whether a personal value exists.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from enum import StrEnum
@@ -27,7 +28,14 @@ from typing import NamedTuple
 import sqlglot
 from sqlglot import exp
 
-from neuron_agent.data_gateway.engine import Misplaced, NamedValue, Phrase
+from neuron_agent.data_gateway.engine import (
+    MIN_ATTEMPT,
+    Listed,
+    Misplaced,
+    NamedValue,
+    Phrase,
+    caller_seconds_left,
+)
 from neuron_agent.data_gateway.executor import Rows
 from neuron_agent.data_gateway.sources import ValueScope
 from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
@@ -39,6 +47,10 @@ MIN_PHRASE = 4  # characters: "in" and "or" are state codes too
 MAX_COLUMNS_SEARCHED = 40  # per question, for a value compared with a wrong column
 LIVE_DAYS = 7  # rows this new: a period after the newest row is empty, not missing
 MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
+# The values of columns that someone chose to list to the model (DG-05.25), for one source.
+MAX_LISTED_VALUES, MAX_LISTED_LENGTH = 1000, 200  # per column, and characters of one value
+MAX_LISTED_COLUMNS, MAX_LISTED_CHARS = 20, 40_000
+LISTING_SECONDS = 5.0  # no further column is read after this
 _WORD = re.compile(r"[\w+#.-]+")
 
 # Runs one statement under the caller's role; None when it was refused or failed.
@@ -482,6 +494,37 @@ def phrases(question: str, catalog: Catalog, run: Run) -> tuple[Phrase, ...]:
         if held_in and not any(start < b and a < end for a, b in found):
             found[start, end] = Phrase(question[start:end], tuple(dict.fromkeys(held_in)))
     return tuple(found[span] for span in sorted(found))
+
+
+def every_value(columns: Sequence[tuple[str, str]], run: Run) -> Listed:
+    """All the values of each `(table, column)` (DG-05.25), for `LISTING_SECONDS` at most. A
+    column with too many, or one too long, has none here: the model must not take a part for all."""
+    until = time.monotonic() + LISTING_SECONDS
+    found: dict[tuple[str, str], tuple[str, ...]] = {}
+    room = MAX_LISTED_CHARS
+    for table, name in columns[:MAX_LISTED_COLUMNS]:
+        left = caller_seconds_left()
+        if time.monotonic() > until or (left is not None and left <= MIN_ATTEMPT):
+            break
+        schema, relation = table.split(".", 1)
+        column = exp.column(name)
+        query = (
+            exp.select(column)
+            .distinct()
+            .from_(exp.table_(relation, db=schema))
+            .where(exp.Not(this=exp.Is(this=column.copy(), expression=exp.null())))
+            .limit(MAX_LISTED_VALUES + 1)
+        )
+        rows = run(query.sql(dialect=DIALECT), MAX_LISTED_VALUES)
+        values = [] if rows is None or rows.truncated else [row[0] for row in rows.rows]
+        texts = tuple(sorted(value for value in values if isinstance(value, str)))
+        size = sum(map(len, texts))
+        if not texts or len(texts) < len(values) or size > room:
+            continue
+        if max(map(len, texts)) <= MAX_LISTED_LENGTH:
+            found[table, name] = texts
+            room -= size
+    return found
 
 
 _TEXT = re.compile(r"text|varchar|character|char|bpchar|citext", re.IGNORECASE)

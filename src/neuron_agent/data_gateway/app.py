@@ -16,6 +16,8 @@ outcome, leaves exactly one audit record (DG-01.13).
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import json
 import secrets
 import threading
 import time
@@ -565,6 +567,18 @@ def create_app(
             )
         else:
             with one_budget(limit):
+                try:
+                    listed = (
+                        workspaces.values(opened, record) if settings.workspace_list_values else {}
+                    )
+                except ExecutionBusy:
+                    return Envelope(
+                        status=Status.ERROR,
+                        reason_code=ReasonCode.TIMEOUT,
+                        source_id=request.source_id,
+                    )
+                # A digest: a kept verdict must not keep the values.
+                values = hashlib.sha256(json.dumps(sorted(listed.items())).encode()).digest()
                 return answer(
                     request,
                     role=WORKSPACE_ROLE,
@@ -573,12 +587,13 @@ def create_app(
                     executor=opened.executor,
                     store=None,
                     record=record,
-                    version=opened.version,
+                    version=(opened.version, values),
                     match_spelling=settings.workspace_match_spelling,
                     match_names=settings.workspace_match_names,
                     other_columns=settings.workspace_other_columns,
                     question_words=settings.workspace_question_words,
                     check_dates=settings.workspace_check_dates,
+                    listed=listed,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
 

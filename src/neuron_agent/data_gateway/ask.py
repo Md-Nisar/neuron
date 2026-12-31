@@ -41,6 +41,7 @@ from neuron_agent.data_gateway.engine import (
     Context,
     Engine,
     EngineTimeout,
+    Listed,
     Proposal,
     Refusal,
     abandon_budget,
@@ -206,6 +207,7 @@ def ask(
     other_columns: bool = False,
     question_words: bool = False,
     check_dates: bool = False,
+    listed: Listed | None = None,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -264,6 +266,7 @@ def ask(
         datetime.now(UTC).date(),
         row_security=not source.shared_login,
         version=version,
+        listed=listed or {},
     )
     record.passages_found = request.passages_found
     found = match(request.question, verified)

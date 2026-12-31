@@ -301,10 +301,12 @@ def _is_certificate(text: str) -> bool:
 
 def _column(chosen: ChosenColumn) -> dict[str, Any]:
     """As in a sources file. A shown number or date needs no tag; shown text is `category`."""
-    tag = _TAGS[chosen.show]
+    listed = chosen.show is Show.LISTED
+    tag = _TAGS[Show.SHOWN if listed else chosen.show]
     if tag is Tag.CATEGORY and readable(Column(chosen.type)):
         return {"type": chosen.type}
-    return {"type": chosen.type, "tag": str(tag)}
+    column = {"type": chosen.type, "tag": str(tag)}
+    return {**column, "listed": True} if listed else column
 
 
 def _any_shown(tables: dict[str, dict[str, Any]]) -> bool:
@@ -325,7 +327,9 @@ def _details(stored: StoredSource) -> SourceDetails:
         ),
         tables={
             table: {
-                name: ChosenColumn(type=c["type"], show=_SHOWS[c.get("tag")])
+                name: ChosenColumn(
+                    type=c["type"], show=Show.LISTED if c.get("listed") else _SHOWS[c.get("tag")]
+                )
                 for name, c in columns.items()
             }
             for table, columns in stored.tables.items()

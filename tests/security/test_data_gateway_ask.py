@@ -35,9 +35,13 @@ from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, Tag, ValidatedSql, validate
 from neuron_agent.data_gateway.valuecheck import (
+    MAX_LISTED_COLUMNS,
+    MAX_LISTED_LENGTH,
+    MAX_LISTED_VALUES,
     MAX_LOOKUPS,
     Outcome,
     check,
+    every_value,
     forms,
     literals,
     misplaced,
@@ -1802,3 +1806,27 @@ def test_a_date_check_that_cannot_run_refuses_nothing() -> None:
 
     sql = DATED + "c.date_received < '2019-01-01'"
     assert not outside_dates(sql, CATALOG, run, date(2026, 12, 31))
+
+
+def test_a_column_over_a_limit_is_not_listed_at_all() -> None:
+    stored: dict[str, list[object]] = {
+        "fits": ["b", "a"],
+        "most": [f"{n:040}" for n in range(MAX_LISTED_VALUES)],  # all the characters allowed
+        "no_room_left": ["c"],
+        "too_many": [str(n) for n in range(MAX_LISTED_VALUES + 1)],
+        "too_long": ["x" * (MAX_LISTED_LENGTH + 1)],
+        "not_text": [1],
+        "empty": [],
+    }
+
+    def run(sql: str, limit: int) -> Rows:
+        (values,) = (held for name, held in stored.items() if f'"{name}"' in sql or name in sql)
+        return Rows(["v"], [(value,) for value in values[:limit]], len(values) > limit)
+
+    def listed(*names: str) -> list[str]:
+        return [name for _, name in every_value([("acme.t", name) for name in names], run)]
+
+    assert every_value([("acme.t", "fits")], run) == {("acme.t", "fits"): ("a", "b")}
+    assert listed("too_many", "too_long", "not_text", "empty", "fits") == ["fits"]
+    assert listed("most", "no_room_left") == ["most"]
+    assert listed(*["empty"] * MAX_LISTED_COLUMNS, "fits") == []

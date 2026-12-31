@@ -38,7 +38,7 @@ Two things change once customers enter their own database:
 | D45 | Who manages a company's data source? | Owners and admins |
 | D46 | Companies or personal workspaces first? | Companies first; personal reuses the same parts |
 | D47 | Databases on private networks? | Not yet: public addresses and verified TLS only |
-| D48 | May table names, column names and questions go to the AI provider? | Yes, if the form says so. Rows do not go to the model that writes the SQL; the chat model sees result rows, as today |
+| D48 | May table names, column names and questions go to the AI provider? | Yes, if the form says so. Rows do not go to the model that writes the SQL; the chat model sees result rows, as today. *Amended by decision 16: the values of a column that an owner or admin chose do go to it* |
 
 ## Decision
 
@@ -205,6 +205,22 @@ arriving, no link in it can be clicked. Another client of the API must do the sa
 
 **What this does not cover:** a person who copies an address and opens it.
 
+### 16. An owner or admin may let the SQL-writing model see all values of a column
+
+*Added 2026-12-31 (asked for by the owner, DG-05.25; amends D48).* Most missed answers were values that people word differently from what is
+stored. The model could not know, because it saw no value. So a text column can now be "shown, with a value list": every different value of
+it goes to the AI provider with each question.
+
+- **Off for every column until someone chooses it.** Only a shown text column of a workspace's own source can have a list. The form says what
+  is sent, and not to choose names of people or other personal data. Neuron cannot check that.
+- **All or nothing.** A column with more than 1,000 different values, or one longer than 200 characters, is not listed, so the model
+  never takes a part for the whole. Nor is one past 20 columns or 40,000 characters for the source.
+- **Read as any question is:** by the source's read-only login, with the reading recorded. The values are kept in the gateway's memory for
+  5 minutes, so a new value can take that long to appear.
+- **Stored values are untrusted text in the prompt.** They can mislead the model, but its SQL is validated and read-only as before, on the same
+  source, with the same columns allowed.
+- `APP_DATA_GATEWAY_WORKSPACE_LIST_VALUES=false` turns it off for everyone. Operators' sources do not have it.
+
 ## Threats
 
 The main ones. The full list is in the [threat model](../security/threat-model-workspaces.md#workspace-data-sources-adr-0024).
@@ -243,6 +259,7 @@ The main ones. The full list is in the [threat model](../security/threat-model-w
 
 ## Amendments
 
+- **D48, by decision 16 (2026-12-31).** The model that writes the SQL sees the values of the columns someone chose for it.
 - **ADR 0016 decision 5.** Row-level security and one login per data role are required for operator sources only.
 - **ADR 0016, "PostgreSQL sources stand alone".** The screen, the registry without a restart and the address check, listed there as
   not built, are designed here.

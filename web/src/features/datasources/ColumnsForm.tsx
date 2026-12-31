@@ -92,6 +92,9 @@ function TableChoice({
                   <option value="hidden">Hidden</option>
                   <option value="counted">Only counted</option>
                   <option value="shown">Shown</option>
+                  {columns[column]?.text && (
+                    <option value="listed">Shown, with a value list</option>
+                  )}
                 </select>
               </label>
             </li>
@@ -186,6 +189,11 @@ export function ColumnsForm({
         can see a column that is shown. Of one that is only counted, only how many values there are,
         never the values. A hidden one is never used. Text starts hidden. Numbers and dates start
         shown, but they can be personal data too: check them.
+      </p>
+      <p className="text-sm text-muted-foreground">
+        A value list helps Neuron find what people mean in columns such as product or state. The AI
+        provider then gets every value of that column with each question, if there are 1,000 or
+        fewer and all are short. Don't choose it for names of people or other personal data.
       </p>
       {loadError !== null && (
         <LoadError

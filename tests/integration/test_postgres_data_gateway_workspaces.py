@@ -54,6 +54,7 @@ from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.auth import Verifier, Workspace
 from neuron_agent.data_gateway.destination import Destination
 from neuron_agent.data_gateway.engine import Baseline
+from neuron_agent.data_gateway.executor import ExecutionBusy
 from neuron_agent.data_gateway.store import SourceStore
 from neuron_agent.data_gateway.workspaces import WorkspaceSources
 from neuron_agent.security.workspaces import WorkspaceMembership
@@ -272,6 +273,55 @@ def test_a_companys_full_name_is_taken_from_the_companys_own_rows(
     assert gateway.ask()["reason_code"] == "not_in_data"
     gateway.settings.workspace_match_names = True  # the default
     assert "'EAST Holdings, Inc'" in gateway.ask()["explain"]["sql"]
+
+
+def test_only_a_listed_columns_values_go_to_the_model(
+    gateway: Gateway,
+    plain: Shop,  # noqa: F811
+) -> None:
+    text = {"type": "text", "tag": "category"}
+    listed = {**text, "listed": True}
+    plain.admin("UPDATE public.orders SET note = E'a \"quoted\"\\nnote\\u2028'")
+
+    def prompt(region: dict[str, object], note: dict[str, object]) -> str:
+        columns = {"id": {"type": "integer"}, "region": region, "note": note}
+        gateway.change("tables = %s::jsonb", json.dumps({"public.orders": columns}))
+        assert gateway.ask()["status"] == "ok"
+        return gateway.prompts[-1]
+
+    assert "EAST" not in (without := prompt(text, text)) and "-- every value" not in without
+    seen = prompt(listed, text)
+    assert 'region text  -- every value: ["EAST"]' in seen and "quoted" not in seen
+    assert '["a \\"quoted\\"\\nnote\\u2028"]' in prompt(text, listed)  # cannot end its own line
+
+    gateway.settings.workspace_list_values = False
+    assert prompt(listed, text) == without
+    gateway.settings.workspace_list_values = True  # the default
+
+    plain.admin(
+        "INSERT INTO public.orders (id, region)"
+        " SELECT 1000 + n, 'region ' || n FROM generate_series(1, 1000) n"
+    )
+    assert prompt(listed, text) == without  # 1001 values: a part would be taken for all
+
+
+def test_listed_values_are_audited_when_kept_and_a_busy_database_says_so(
+    gateway: Gateway, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    region = {"type": "text", "tag": "category", "listed": True}
+    gateway.change("tables = %s::jsonb", json.dumps({"public.orders": {"region": region}}))
+    gateway.sql = "SELECT 1"
+    for _ in range(2):  # the second time from memory
+        gateway.ask()
+        assert "EAST" in gateway.prompts[-1]
+        assert gateway.audit.records[-1].tables == ("public.orders",)
+
+    def busy(*_: object, **__: object) -> None:
+        raise ExecutionBusy
+
+    monkeypatch.setattr("neuron_agent.data_gateway.workspaces.valuecheck.every_value", busy)
+    gateway.change("title = 'Other'")
+    assert gateway.ask()["reason_code"] == "timeout"
 
 
 @pytest.mark.parametrize(
