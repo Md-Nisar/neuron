@@ -606,6 +606,18 @@ measurements the engine refused every question of the first kind. On by default 
 (`workspace_question_words`), off for operators'
 (`docs/releases/data-gateway-e05/dg-05.22-record.md`).
 
+*Addendum (2026-12-31, DG-05.23, asked for by the owner):* with `check_dates`, a date limit that
+every row must meet is looked up on its own, under the caller's role. If no visible row meets it, the period lies
+wholly before or after the data, and the question is refused as `not_in_data` instead of answered
+with zero. A period after the newest row is still answered when a row is of the last 7 days. This is a
+guess about whether the data still grows: a table that gets a row less than once a week has "none
+this week" refused, though zero is right. So is a question about a date that is no record of when something happened
+("contracts that end in 2035"), and a statement that needs rows of two periods when one is outside.
+Not checked: a limit in an `OR`, a list of years, a select list, or a form such as `TO_CHAR`; and a
+`query_metric` call. A verified query is checked. A lookup that fails, or that would start more than
+5 seconds after the check did, refuses nothing. On by default for workspaces' own sources
+(`workspace_check_dates`), off for operators' (`docs/releases/data-gateway-e05/dg-05.23-record.md`).
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

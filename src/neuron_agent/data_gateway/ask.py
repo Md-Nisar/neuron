@@ -64,7 +64,7 @@ log = structlog.get_logger(__name__)
 MAX_PROPOSALS_BESIDE = 8
 _BESIDE_SLOTS = threading.BoundedSemaphore(MAX_PROPOSALS_BESIDE)
 _BESIDE_POOL = ThreadPoolExecutor(MAX_PROPOSALS_BESIDE, thread_name_prefix="data-gateway-propose")
-SEARCH_SECONDS = 5.0  # to look for a refused question's words (DG-05.22)
+SEARCH_SECONDS = 5.0  # to look for a refused question's words, or its dates (DG-05.22, .23)
 VERIFIED_ADAPTER = "verified_query"  # the engine name a verified query is audited and shown as
 
 # What the user's own words may decide on their own (DG-02.08).
@@ -205,6 +205,7 @@ def ask(
     match_names: bool = False,
     other_columns: bool = False,
     question_words: bool = False,
+    check_dates: bool = False,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -291,6 +292,23 @@ def ask(
             return refused(*first)
 
     run = lookups(executor, catalog, source.source_id, role, record)
+    outside = False  # the period asked about lies outside the data
+
+    def dated(found: valuecheck.Outcome, sql: str) -> valuecheck.Outcome:
+        """What a value check `found`, unless the statement's period lies outside the data
+        (DG-05.23). It looks for `SEARCH_SECONDS` at most, and refuses nothing after that."""
+        nonlocal outside
+        until = time.monotonic() + SEARCH_SECONDS
+
+        def in_time(sql: str, limit: int) -> Rows | None:
+            left = caller_seconds_left()
+            late = time.monotonic() > until or (left is not None and left <= MIN_ATTEMPT)
+            return None if late else run(sql, limit)
+
+        if check_dates and found is valuecheck.Outcome.FOUND:
+            outside = valuecheck.outside_dates(sql, catalog, in_time, context.today)
+        return valuecheck.Outcome.NOT_IN_DATA if outside else found
+
     if found is not None and bound is not None:
         query, _ = found
         record.engine, record.engine_version = VERIFIED_ADAPTER, query.query.id
@@ -299,7 +317,8 @@ def ask(
             # an engine's, never a certified zero (ADR 0016's product requirement).
             sql = bound.sql
             refusal = value_refusal(
-                lambda: _verified_values(sql, catalog, source.value_scope, run), refused
+                lambda: dated(_verified_values(sql, catalog, source.value_scope, run), sql),
+                refused,
             )
             if refusal is not None:
                 return refusal
@@ -423,7 +442,7 @@ def ask(
                         if verdict.sql is None:
                             return valuecheck.Outcome.FOUND  # `answered` refuses it
                         checked = verdict.sql
-                found = valuecheck.check_literals(checked, catalog, run)
+                found = dated(valuecheck.check_literals(checked, catalog, run), checked)
                 if found is valuecheck.Outcome.FOUND and sees_rows:
                     found = valuecheck.check_every_literal(checked, catalog, run)  # C7
                 return found
@@ -437,6 +456,7 @@ def ask(
     if (
         not other_columns
         or looked  # one more model call at most
+        or outside
         or answer.reason_code is not ReasonCode.NOT_IN_DATA
         or isinstance(engine, T4)
     ):

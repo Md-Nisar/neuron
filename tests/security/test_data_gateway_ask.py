@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,7 @@ from neuron_agent.data_gateway.valuecheck import (
     literals,
     misplaced,
     named,
+    outside_dates,
     phrases,
 )
 from neuron_agent.data_gateway.verified import load
@@ -1667,3 +1669,136 @@ def test_no_phrase_is_taken_when_a_column_could_not_be_searched(failed: Rows | N
         return _rows(["value"], *([("Gift card",)] if "FROM acme.sub_products " in sql else []))
 
     assert phrases("Gift cards from the East", CATALOG, run) == ()
+
+
+DATED = "SELECT COUNT(*) FROM acme.complaints c WHERE c.state_code = 'TX' AND "
+
+
+def _dated(where: str, *days: str, **settings: bool) -> tuple[str | None, list[str]]:
+    """The refusal of a count `where`, when the data's rows are of these `days`; the lookups."""
+
+    def stored(sql: str) -> Rows:
+        if "COUNT(" in sql:
+            return _rows(["n"], (0,))
+        limit = re.search(r'date_received"?(?: AS DATE)?\)* (<=|>=|<|>) (?:CAST\()?\'([\d-]+)', sql)
+        if limit is None:
+            return _rows(["n"], (1,))
+        compare = {"<": str.__lt__, "<=": str.__le__, ">": str.__gt__, ">=": str.__ge__}[limit[1]]
+        return _rows(["n"], *((1,) for day in days if compare(day, limit[2])))
+
+    executor = FakeExecutor(stored)
+    sql = where if where.startswith("SELECT") else DATED + where
+    body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor, **settings)
+    assert {role for _, role in executor.calls} == {ROLE}
+    return body.get("reason_code"), [sql for sql, _ in executor.calls if "date_received" in sql]
+
+
+YEAR = ("2025-01-01", "2025-06-30", "2025-12-31")
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "c.date_received >= '2018-01-01' AND c.date_received < '2019-01-01'",
+        "c.date_received >= CAST('2026-03-01' AS DATE)",
+        "c.date_received < '2025-01-01'",
+        "'2026-01-01' <= c.date_received",
+        "c.date_received BETWEEN '2024-01-01' AND '2024-12-31'",
+        "c.date_received = '2026-01-01'",
+        "c.date_received::date = '2024-12-31'",
+        "DATE(c.date_received) = '2024-12-31'",
+        "DATE_TRUNC('month', c.date_received) = '2026-02-01'",
+        "SELECT COUNT(*) FROM (SELECT date_received AS d FROM acme.complaints"
+        " WHERE date_received > '2025-12-31') x",
+    ],
+)
+def test_a_period_wholly_outside_the_data_is_refused_and_not_answered_zero(where: str) -> None:
+    assert _dated(where, *YEAR, check_dates=True)[0] == "not_in_data"
+    reason, looked = _dated(where, *YEAR)
+    assert reason is None  # off unless set
+    assert len(looked) == 1  # the count alone
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "c.date_received >= '2025-03-01' AND c.date_received < '2025-03-02'",  # a quiet day
+        "c.date_received >= '2020-01-01'",  # partly outside
+        "c.date_received = '2025-12-31'",
+        "(c.date_received < '2019-01-01' OR c.state_code = 'TX')",
+        "NOT c.date_received < '2019-01-01'",
+        "c.date_received <> '2019-01-01'",
+        "EXTRACT(DOW FROM c.date_received) = 0",  # not a period: Sundays may be quiet
+        "c.date_received < (SELECT MIN(date_received) FROM acme.complaints)",
+        "SELECT COUNT(*) FILTER (WHERE date_received < '2019-01-01') FROM acme.complaints",
+    ],
+)
+def test_a_period_the_data_reaches_is_answered_even_when_the_count_is_zero(where: str) -> None:
+    assert _dated(where, *YEAR, check_dates=True)[0] is None
+
+
+def test_a_period_after_the_newest_row_is_answered_while_rows_still_come_in() -> None:
+    today = datetime.now(UTC).date()
+    where = f"c.date_received >= '{today}'"
+    assert _dated(where, str(today - timedelta(days=2)), check_dates=True)[0] is None
+    assert _dated(where, str(today - timedelta(days=8)), check_dates=True)[0] == "not_in_data"
+
+
+def test_an_approved_query_is_no_certified_zero_for_a_period_outside_the_data() -> None:
+    def reason(since: str, **settings: bool) -> str | None:
+        executor = FakeExecutor(
+            lambda sql: _rows(["n"], *([(0,)] if "COUNT(" in sql or since < "2026" else []))
+        )
+        reply = ask(
+            AskRequest(
+                source_id="acme", question=f"How many complaints were received since {since}?"
+            ),
+            role=ROLE,
+            source=SOURCE,
+            engine=None,
+            executor=executor,  # type: ignore[arg-type]
+            store=STORE,
+            record=Record(query_id="v" * 32, tool="ask"),
+            verified=load(SOURCE.verified_queries, CATALOG, "acme"),  # type: ignore[arg-type]
+            **settings,
+        )
+        return reply.reason_code
+
+    assert reason("2026-02-01") is None  # off unless set
+    assert reason("2026-02-01", check_dates=True) == "not_in_data"
+    assert reason("2025-02-01", check_dates=True) is None
+
+
+def test_the_date_check_keeps_the_check_of_an_engine_that_sees_rows() -> None:
+    executor = FakeExecutor(lambda sql: _rows(["n"], *([] if "'seen'" in sql else [(1,)])))
+    sql = "SELECT 'seen' AS n, COUNT(*) FROM acme.complaints WHERE date_received >= '2025-01-01'"
+    engine = FakeEngine(Proposal(sql, (), ()))
+    engine.sees_rows = True  # type: ignore[attr-defined]
+    assert _ask(engine, executor, check_dates=True)[0]["reason_code"] == "not_in_data"
+
+
+def test_a_period_outside_the_data_is_not_asked_for_again() -> None:
+    engine = FakeEngine(Proposal(DATED + "c.date_received < '2019-01-01'", (), ()))
+    executor = FakeExecutor(lambda sql: _rows(["n"], *([] if "2019" in sql else [(1,)])))
+    body, _ = _ask(engine, executor, check_dates=True, other_columns=True)
+    assert body["reason_code"] == "not_in_data"
+    assert len(engine.contexts) == 1
+    assert "2019" in executor.calls[-1][0]  # nor is anything looked up after it
+
+
+def test_the_date_check_looks_a_limit_up_once_and_stops_in_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    where = "c.date_received >= '2025-02-01' AND c.date_received >= '2025-02-01'"
+    assert len(_dated(where, *YEAR, check_dates=True)[1]) == 2  # with the count
+    monkeypatch.setattr("neuron_agent.data_gateway.ask.SEARCH_SECONDS", -1.0)
+    reason, looked = _dated("c.date_received < '2019-01-01'", *YEAR, check_dates=True)
+    assert (reason, len(looked)) == (None, 1)  # no time: answered as before
+
+
+def test_a_date_check_that_cannot_run_refuses_nothing() -> None:
+    def run(sql: str, limit: int) -> None:
+        return None
+
+    sql = DATED + "c.date_received < '2019-01-01'"
+    assert not outside_dates(sql, CATALOG, run, date(2026, 12, 31))
