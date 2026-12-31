@@ -829,3 +829,35 @@ confirmed the details on 2026-12-24.
   question gets no other second try (DG-05.18, DG-05.22).
 - *Cost.* At most one more model call in a request, inside the same deadline (DG-02.12).
 - *Log.* `data_gateway_sql_repair` records the rejection and, for a function, its name.
+
+### Amendment: made-up figures are left out, worked-out ones are not flagged (2026-12-27, #1020)
+
+**Status.** Accepted (2026-12-28, owner approval). It changes DG-02.04, by which a
+number that no cited value holds is reported, never hidden.
+
+- *Why.* In the HR rerun the data service failed for part of a question, and the agent filled the
+  gap with a rating of 3.8 (really 2.0) and 2 overdue courses (really 3). The web app showed only
+  a warning. The same warning was on 12 right answers, so people would learn to ignore it.
+- *Withheld.* When a data question of the run got no answer, or the look-up before it failed, and the answer holds a number that no
+  tool of the run returned, the answer is replaced by a fixed sentence and marked `refused`. The
+  results that were cited stay with it, so the web app still shows them. Quoting a definition or
+  a document is fine: here every tool's reply counts, cited or not, and so do the messages of the
+  thread. Errors, the calculator's results and the answer itself do not. A chart is left out too,
+  because its words are the model's.
+- *Streaming.* The check needs the whole answer, so the text can show in the live preview for a
+  moment. `preview_reset` then withdraws it, before `final`.
+- *Not flagged.* These now count as in the data: the sum of a column of a cited result, and the
+  difference between its rows when it has two, if the result is whole; a calculator result, or a
+  step of it, whose every input is in the data or the question; and a value of a result that an earlier answer of
+  the thread cited.
+- *Still flagged.* Arithmetic on a number from nowhere, and a sum over spreadsheet rows that a
+  search found, also when the calculator did it: such a passage holds only some of the rows.
+- *Limits.* A made-up number that happens to equal a returned one is not found, which is likelier
+  for small numbers. A number that the model wrote into its own spreadsheet query comes back as a
+  result, so it counts as returned; so does one that another tool repeats from its call. A
+  calculation may always use 1 and 100, so one that also uses a single value of the data can reach
+  any number. Not read, so never withheld: numbers in a code block or a code span with words,
+  "4/5", which could be a date, ranges, years and other whole numbers from 1900 to 2100, and a
+  number joined to a word, such as "3.8-point". When no data question failed, a made-up
+  number is flagged, not withheld.
+- *Log.* `answer_figures_withheld` has the count of such numbers, never the numbers.

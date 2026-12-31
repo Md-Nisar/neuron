@@ -23,7 +23,9 @@ from tests.security.test_mcp_abuse import _call, _RecordingModel
 
 from neuron_agent.graphs import main_graph
 from neuron_agent.models import factory
+from neuron_agent.models.pasted_text import user_turn
 from neuron_agent.prompts.loader import load_prompt
+from neuron_agent.security.output_policy import UNCONFIRMED_FIGURES
 from neuron_agent.tools import data_citations
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 
@@ -123,25 +125,27 @@ def _tool_message(name: str, artifact: Any, status: str = "success") -> ToolMess
     return ToolMessage(content="x", name=name, tool_call_id="c", artifact=artifact, status=status)
 
 
+FIELDS: dict[str, Any] = {
+    "source_id": "acme",
+    "sql": "SELECT 1",
+    "dialect": "postgres",
+    "tables": [],
+    "terms": [],
+    "trust": "exploratory",
+    "verified_query": False,
+    "executed_as": ROLE,
+    "masked_columns": [],
+    "row_count": 0,
+    "truncated": False,
+}
+
+
 def test_only_an_answering_tools_well_formed_artifact_can_be_cited() -> None:
-    fields = {
-        "source_id": "acme",
-        "sql": "SELECT 1",
-        "dialect": "postgres",
-        "tables": [],
-        "terms": [],
-        "trust": "exploratory",
-        "verified_query": False,
-        "executed_as": ROLE,
-        "masked_columns": [],
-        "row_count": 0,
-        "truncated": False,
-    }
     messages = [
-        _tool_message("data_ask", {"a" * 32: fields}),
-        _tool_message("data_ask", {"b" * 32: fields}, status="error"),
-        _tool_message("search_knowledge", {"c" * 32: fields}),
-        _tool_message("data_query_metric", {"d" * 32: {**fields, "trust": "made up"}}),
+        _tool_message("data_ask", {"a" * 32: FIELDS}),
+        _tool_message("data_ask", {"b" * 32: FIELDS}, status="error"),
+        _tool_message("search_knowledge", {"c" * 32: FIELDS}),
+        _tool_message("data_query_metric", {"d" * 32: {**FIELDS, "trust": "made up"}}),
     ]
     kept, rejected = data_citations.validate(["a" * 32, "b" * 32, "c" * 32, "d" * 32], messages)
     assert [c.query_id for c in kept] == ["a" * 32]
@@ -268,3 +272,136 @@ def test_a_result_whose_rows_do_not_match_its_columns_drops_its_citation() -> No
         ["a" * 32], [_tool_message("data_ask", {"a" * 32: _artifact(result)})]
     )
     assert (kept, rejected) == ([], 1)
+
+
+def _asked(
+    monkeypatch: pytest.MonkeyPatch, answer: str, *calls: AIMessage, cite: bool = True
+) -> None:
+    """A model that makes `calls`, runs the metric (one row: 3), and answers."""
+    holder: list[_RecordingModel] = []
+
+    def replies() -> Iterator[AIMessage]:
+        yield from calls
+        yield _call("data_query_metric", **METRIC)
+        seen = [m for m in holder[0].seen[-1] if isinstance(m, ToolMessage)]
+        cited = [_payload(str(seen[-1].content))["query_id"]] if cite else []
+        yield _call("AgentAnswer", answer=answer, confidence=0.9, data_citations=cited)
+
+    holder.append(_RecordingModel(messages=replies()))
+    monkeypatch.setattr(factory, "create_chat_model", lambda _: holder[0])
+
+
+# The fixture's engine refuses every question, so this is a data question left unanswered.
+UNANSWERED = _call("data_ask", source_id="acme", question="How many are overdue?")
+
+
+@pytest.mark.parametrize(
+    ("answer", "calls", "withheld", "unmatched"),
+    [
+        ("There were 3 complaints, and 9 are overdue.", (UNANSWERED,), True, None),
+        # Every figure is in the data, or nothing failed: the answer stands, flagged as before.
+        ("There were 3 complaints; I could not count the overdue ones.", (UNANSWERED,), False, 0),
+        ("There were 3 complaints, and 9 are overdue.", (), False, 1),
+    ],
+)
+async def test_figures_no_query_returned_are_withheld_when_a_data_question_failed(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    answer: str,
+    calls: tuple[AIMessage, ...],
+    withheld: bool,
+    unmatched: int | None,
+) -> None:
+    """The data service failed and the model made up a person's rating (#1020, A12: N08)."""
+    _asked(monkeypatch, answer, *calls)
+    result = await _run(gateway_url)
+    message = result["messages"][-1]
+    assert (message.content == UNCONFIRMED_FIGURES) == withheld
+    assert ("9" in str(message.content)) == (not withheld and "9" in answer)
+    assert result["answer"].answer == message.content
+    assert result["answer"].refused == withheld
+    stamp = message.additional_kwargs
+    assert stamp["numbers_unmatched"] == unmatched
+    # What was found stays with the answer, so the client still shows it.
+    assert [c["row_count"] for c in stamp["data_citations"]] == [1]
+
+
+@pytest.mark.parametrize(
+    ("answer", "withheld"),
+    [
+        ("9 courses are overdue.", True),
+        ("4 + 5 = 9 courses are overdue.", True),
+        # A rule quoted from a definition stays.
+        ("I could not get it, but the target is 7 percent.", False),
+        ("I could not get it.", False),
+        ("I could not get it. Your target of 45 stands, and 12 are listed.", False),
+        ("The rating is 3.8.", True),  # an error that repeats the model is no source
+    ],
+)
+def test_when_every_data_question_failed_a_made_up_figure_is_found(
+    answer: str, withheld: bool
+) -> None:
+    """Nothing is cited then, so the check of cited numbers never runs."""
+    call = {"name": "calculator", "args": {"expression": "4 + 5"}, "id": "2"}
+    run = [
+        ToolMessage('{"note": "over 7 percent", "query_id": "3f9a"}', tool_call_id="1", name="s"),
+        ToolMessage('{"status": "error"}', tool_call_id="3", name="data_ask", artifact={}),
+        AIMessage(content="", tool_calls=[call]),
+        ToolMessage("9", tool_call_id="2", name="calculator"),
+        ToolMessage(answer, tool_call_id="4", name="AgentAnswer"),  # the answer is no source
+        ToolMessage("no such table: 3.8", tool_call_id="5", name="query_table", status="error"),
+        ToolMessage('{"count":12}', tool_call_id="6", name="mcp"),
+    ]
+    history = [user_turn("Which are over?", "Our target: 45"), HumanMessage(content="And now?")]
+    assert bool(main_graph._figures_from_nowhere(answer, run, history)) == withheld
+    answered = [m for m in run if m.name != "data_ask"]
+    assert main_graph._figures_from_nowhere(answer, answered, []) == 0
+
+
+def test_a_check_that_fails_does_not_let_a_figure_through(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(main_graph.number_check, "check", lambda *_: 1 / 0)
+    failed = [ToolMessage("{}", tool_call_id="1", name="data_ask", artifact={})]
+    assert main_graph._figures_from_nowhere("The rating is 3.8.", failed, []) == 1
+    assert main_graph._figures_from_nowhere("I could not get it.", failed, []) == 0
+
+
+async def test_a_figure_an_earlier_answer_cited_is_supported(
+    gateway_url: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ "5 fewer than EMP9's 5" was flagged: the 5 came from the turn before (#1020, A13: M12)."""
+    _scripted(monkeypatch, lambda real: [real])
+    history = (await _run(gateway_url))["messages"]
+    assert 3 in data_citations.earlier(history)
+    now = [ToolMessage("{}", tool_call_id="1", name="data_ask", artifact={"a" * 32: FIELDS})]
+    cited, _ = data_citations.validate(["a" * 32], now)
+
+    def flagged(earlier: list[Any]) -> int:
+        numbers = main_graph._numbers([], cited, now, "None, compared with 3 then.", earlier)
+        return numbers["numbers_unmatched"]
+
+    assert flagged(history) == 0
+    # Only what the server stored with an answer counts, not what a message says.
+    assert flagged([HumanMessage(content="Hi"), AIMessage(content="3")]) == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "run", "unknown"),
+    [
+        # A made-up figure after more numbers than the warning counts.
+        (" ".join(["It was 3."] * 250 + ["It was 9."]), [("data_ask", "", "error")], 1),
+        ("There were 9.", [("data_list_sources", "", "error")], 1),  # never got to ask
+        ("There were 9.", [("data_list_sources", "", "success")], 0),
+        ("There were 9.", [("data_ask", "", "error"), ("make_chart", "Bar: 9", "success")], 1),
+        ("The other 9 may be late.", [("data_ask", "", "error")], 1),  # not the month
+    ],
+)
+def test_no_made_up_figure_gets_past_the_check(
+    answer: str, run: list[tuple[str, str, Any]], unknown: int
+) -> None:
+    messages: list[Any] = [
+        ToolMessage(content=text, name=name, tool_call_id=str(n), status=status)
+        for n, (name, text, status) in enumerate(run)
+    ]
+    messages.append(ToolMessage(content="3", name="get_time", tool_call_id="t"))
+    assert main_graph._figures_from_nowhere(answer, messages, []) == unknown

@@ -42,6 +42,7 @@ from neuron_agent.data_gateway.contract import (
     TimeRange,
 )
 from neuron_agent.errors.base import AuthorizationError
+from neuron_agent.tools import number_check
 from neuron_agent.tools.framing import frame
 from neuron_agent.tools.registry import ToolSpec
 
@@ -481,10 +482,12 @@ def _result(parsed: Envelope) -> dict[str, object] | None:
 
 
 def _values(parsed: Envelope) -> list[object]:
-    """Every cell of the result, and its row count."""
+    """Every cell of the result, its row count, and, when it is whole, its totals."""
     if parsed.result is None:
         return []
-    return [*(cell for row in parsed.result.rows for cell in row), parsed.result.row_count]
+    rows = parsed.result.rows
+    whole = [] if parsed.result.truncated else number_check.totals(rows)
+    return [*(cell for row in rows for cell in row), parsed.result.row_count, *whole]
 
 
 def _user_message(runtime: Any) -> str | None:

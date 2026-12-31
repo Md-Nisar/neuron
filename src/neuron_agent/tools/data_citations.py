@@ -17,7 +17,9 @@ from typing import Any
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from pydantic import ValidationError
 
-from neuron_agent.schemas.agent import DataCitation
+from neuron_agent.schemas.agent import AgentAnswer, DataCitation
+from neuron_agent.tools import number_check
+from neuron_agent.tools.calculator import calculator
 
 ANSWERING_TOOLS = ("data_ask", "data_query_metric")
 CHART_TOOL = "make_chart"
@@ -80,6 +82,55 @@ def values(cited: Sequence[DataCitation], run_messages: Sequence[BaseMessage]) -
         cells = known[citation.query_id].get("values")
         found.extend(cells if isinstance(cells, list) else [])
     return found
+
+
+def earlier(history: Sequence[BaseMessage]) -> list[object]:
+    """The cells and totals of the results earlier answers of the thread cited, of data or a
+    spreadsheet: a follow-up compares with them. Only stored citations count, never the text."""
+    found: list[object] = []
+    for message in history:
+        if not isinstance(message, AIMessage):
+            continue
+        for key in ("data_citations", "citations"):
+            for citation in message.additional_kwargs.get(key) or ():
+                if result := citation.get("result"):
+                    found.extend(cell for row in result["rows"] for cell in row)
+                    found.extend([] if result["truncated"] else number_check.totals(result["rows"]))
+    return found
+
+
+# Whose text is not read by `seen`: the answer itself, arithmetic, which is only as good as its
+# inputs, a chart's report, which can repeat the model's words, and a data reply, whose artifact
+# holds its cells (the text adds ids and versions).
+_NOT_READ = (AgentAnswer.__name__, calculator.name, CHART_TOOL, *ANSWERING_TOOLS)
+_LOOKUP_TOOLS = ("data_list_sources", "data_search_semantics")
+
+
+def seen(run_messages: Sequence[BaseMessage]) -> list[object]:
+    """Every number the run's tools returned, cited or not."""
+    found: list[object] = []
+    for message in run_messages:
+        if not isinstance(message, ToolMessage) or message.status == "error":
+            continue  # an error can repeat what the model wrote
+        if message.name not in _NOT_READ:
+            found += number_check.stated(str(message.content))
+        if isinstance(message.artifact, dict):
+            for ref in message.artifact.values():
+                found += ref.get("values", ()) if isinstance(ref, dict) else ()
+    return found
+
+
+def unanswered(run_messages: Sequence[BaseMessage]) -> bool:
+    """Whether a call to an answering data tool came back without an answer, or the look-up
+    before one failed."""
+    return any(
+        isinstance(message, ToolMessage)
+        and (
+            (message.name in ANSWERING_TOOLS and not message.artifact)
+            or (message.name in (*ANSWERING_TOOLS, *_LOOKUP_TOOLS) and message.status == "error")
+        )
+        for message in run_messages
+    )
 
 
 def answered(run_messages: Sequence[BaseMessage]) -> bool:

@@ -54,7 +54,7 @@ def calculator(expression: str) -> str:
         raise ValidationAppError(f"expression exceeds {_MAX_EXPRESSION_LENGTH} character limit")
     try:
         parsed = ast.parse(expression, mode="eval")
-        result = _evaluate(parsed.body)
+        result = evaluate(parsed.body)
     except (SyntaxError, ValueError, ZeroDivisionError, OverflowError, RecursionError) as exc:
         raise ValidationAppError(f"invalid arithmetic expression: {exc}") from exc
     if abs(float(result)) > _MAX_ABS_RESULT:
@@ -62,19 +62,19 @@ def calculator(expression: str) -> str:
     return str(result)
 
 
-def _evaluate(node: ast.AST) -> Number:
+def evaluate(node: ast.AST) -> Number:
     if isinstance(node, ast.Constant) and isinstance(node.value, int | float):
         return node.value
     if isinstance(node, ast.BinOp):
         operator_fn = _BINARY_OPERATORS.get(type(node.op))
         if operator_fn is None:
             raise ValueError("unsupported operator")
-        return _coerce_number(operator_fn(_evaluate(node.left), _evaluate(node.right)))
+        return _coerce_number(operator_fn(evaluate(node.left), evaluate(node.right)))
     if isinstance(node, ast.UnaryOp):
         unary_operator_fn = _UNARY_OPERATORS.get(type(node.op))
         if unary_operator_fn is None:
             raise ValueError("unsupported unary operator")
-        return _coerce_number(unary_operator_fn(_evaluate(node.operand)))
+        return _coerce_number(unary_operator_fn(evaluate(node.operand)))
     raise ValueError("unsupported expression syntax")
 
 
