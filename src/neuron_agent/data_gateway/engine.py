@@ -29,11 +29,20 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import NamedTuple, Protocol
 
+import sqlglot
 import structlog
+from sqlglot.errors import SqlglotError
 
 from neuron_agent.data_gateway.contract import ReasonCode
 from neuron_agent.data_gateway.semantic import Term
-from neuron_agent.data_gateway.validator import Catalog, PiiPolicy, Tag, readable
+from neuron_agent.data_gateway.validator import (
+    DIALECT,
+    MAX_SQL_CHARS,
+    Catalog,
+    PiiPolicy,
+    Tag,
+    readable,
+)
 
 log = structlog.get_logger(__name__)
 
@@ -313,10 +322,11 @@ def parse(text: str) -> Proposal | Refusal:
         return _unreadable(text, "no_decision")
     action = reply.get("action")
     if action == "sql" and isinstance(reply.get("sql"), str) and reply["sql"].strip():
+        values = _values(reply.get("values"))
         return Proposal(
-            sql=reply["sql"].strip().rstrip(";").strip(),
+            sql=_quoted(reply["sql"].strip().rstrip(";").strip(), values),
             refs=_strings(reply.get("terms")),
-            values=_values(reply.get("values")),
+            values=values,
         )
     if action == "refuse":
         out_of_scope = reply.get("reason") == "out_of_scope"
@@ -324,6 +334,26 @@ def parse(text: str) -> Proposal | Refusal:
     if action == "clarify":
         return Refusal(ReasonCode.AMBIGUOUS_TERM, clarify=_strings(reply.get("terms")))
     return _unreadable(text, "unknown_action")
+
+
+def _quoted(sql: str, values: tuple[NamedValue, ...]) -> str:
+    """`sql` with the stored values it names written as SQL strings (DG-05.26): a model writes
+    `'Didn\\'t pay'` or `'Didn't pay'` for `'Didn''t pay'`. Only SQL that cannot be read is
+    changed, so a statement never comes to mean something else."""
+    # A value with none but doubled apostrophes is named as SQL writes it, so it is right already.
+    named = [v.stored for v in values if "'" in v.stored.replace("''", "")]
+    if not named or len(sql) > MAX_SQL_CHARS:
+        return sql
+    try:
+        sqlglot.parse(sql, read=DIALECT)
+    except SqlglotError:
+        for stored in named:
+            right = "'" + stored.replace("'", "''") + "'"
+            for wrong in (stored, stored.replace("'", "\\'")):
+                sql = sql.replace(f"'{wrong}'", right)
+    except RecursionError:
+        pass  # the validator refuses it
+    return sql
 
 
 def _unreadable(text: str, why: str) -> Refusal:
