@@ -38,7 +38,7 @@ Two things change once customers enter their own database:
 | D45 | Who manages a company's data source? | Owners and admins |
 | D46 | Companies or personal workspaces first? | Companies first; personal reuses the same parts |
 | D47 | Databases on private networks? | Not yet: public addresses and verified TLS only |
-| D48 | May table names, column names and questions go to the AI provider? | Yes, if the form says so. Rows do not go to the model that writes the SQL; the chat model sees result rows, as today. *Amended by decision 16: the values of a column that an owner or admin chose do go to it* |
+| D48 | May table names, column names and questions go to the AI provider? | Yes, if the form says so. Rows do not go to the model that writes the SQL; the chat model sees result rows, as today. *Amended by decision 16: the values of a column that an owner or admin chose do go to it*. *Confirmed 2026-12-31: up to 50 rows for a question go to the AI provider, which writes the answer; value lists are an extra, off by default* |
 
 ## Decision
 
