@@ -1092,10 +1092,8 @@ def _could_carry_out(spec: ToolSpec, tainting: frozenset[str], request: Any) -> 
     if not spec.asks_source:
         return _run_is_tainted(request.state, tainting)
     asked = request.tool_call["args"].get("source_id")  # the model's text: any value at all
-    if not _in_workspace(request.runtime.context) and not (
-        isinstance(asked, str) and asked.startswith(OWN_SOURCE_PREFIX)
-    ):
-        return False  # the operator's source; the person's own is never asked by another id
+    if not (isinstance(asked, str) and asked.startswith(OWN_SOURCE_PREFIX)):
+        return False  # the operator's source, or none: a workspace's is never asked by another id
     messages = request.state.get("messages", []) if isinstance(request.state, dict) else []
     found = tainting_sources(messages, tainting)
     return _ELSEWHERE in found or any(source != asked for source in found)

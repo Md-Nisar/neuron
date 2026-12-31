@@ -210,11 +210,9 @@ class _Gateway:
             return await self._sent(path, request, reply, runtime, values)
         except _NoSuchSource:
             ids, listed = await self._source_ids(runtime)
-        if listed != 1 or len(ids) != 1:
-            raise _no_such_source(ids, values.get("source_id"))
-        if self._asks_own(runtime) and ids[0].startswith(OWN_SOURCE_PREFIX):
-            # A question to the person's own source may need their approval, which was decided on
-            # the refused id: the model has to name the source itself.
+        # A question to a workspace's own source may need approval, which was decided on the
+        # refused id: the model has to name the source itself.
+        if listed != 1 or len(ids) != 1 or ids[0].startswith(OWN_SOURCE_PREFIX):
             raise _no_such_source(ids, values.get("source_id"))
         # The refused id is the model's text: its length only.
         refused = len(str(values.get("source_id", "")))

@@ -149,15 +149,34 @@ async def test_a_planted_row_cannot_send_a_private_note(monkeypatch: pytest.Monk
 
 
 @pytest.mark.parametrize("saved", [True, False])
-@pytest.mark.parametrize("source_id", ["elsewhere", "registry", OTHER, ["elsewhere"], {}, None])
-async def test_no_source_id_the_model_makes_up_skips_the_member(
-    monkeypatch: pytest.MonkeyPatch, source_id: Any, saved: bool
+async def test_another_workspaces_id_does_not_skip_the_member(
+    monkeypatch: pytest.MonkeyPatch, saved: bool
 ) -> None:
-    """A wrong ID is filled with the company's only source, so it must not pass as another one."""
     world = World()
-    _use(monkeypatch, _call("recall"), _ask(NOTE, source_id), AIMessage(content="done"))
+    _use(monkeypatch, _call("recall"), _ask(NOTE, OTHER), AIMessage(content="done"))
     await _go(_graph(world, saved=saved), _config() if saved else {})
     assert world.asked == []
+
+
+async def test_a_later_question_with_a_guessed_id_does_not_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Seen live: no tool reply is kept between turns, so the model guesses the ID, and the
+    member was asked to approve a question to the only database the chat had read."""
+    world = World()
+    _use(
+        monkeypatch,
+        _ask("one"),
+        AIMessage(content="first"),
+        _ask("two", "orders"),
+        _ask("two"),
+        AIMessage(content="second"),
+    )
+    graph, config = _graph(world), _config()
+    await _go(graph, config)
+    assert _waiting(await _go(graph, config)) == []
+    sent = [(b["source_id"], b["question"]) for path, b in world.asked if path == "/v1/ask"]
+    assert sent == [(OURS, "one"), ("orders", "two"), (OURS, "two")]
 
 
 async def test_an_approved_question_is_sent(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -267,15 +286,22 @@ async def test_where_a_person_cannot_be_asked_the_question_is_refused(
     assert world.questions() == []
 
 
-@pytest.mark.parametrize("source_id", ["elsewhere", "registry", ["elsewhere"], {}, None])
-async def test_a_wrong_source_id_never_becomes_the_persons_own(
-    monkeypatch: pytest.MonkeyPatch, source_id: Any
+@pytest.mark.parametrize("company", [True, False])
+@pytest.mark.parametrize(
+    "source_id",
+    ["elsewhere", "registry", ["elsewhere"], {}, None]
+    # Almost the real one: skipped by the approval, so it must never be read as the real one.
+    + [f" {OURS}", f"{OURS}\n", OURS.upper(), f"\u200b{OURS}"],
+)
+async def test_a_wrong_source_id_never_becomes_the_workspaces_own(
+    monkeypatch: pytest.MonkeyPatch, source_id: Any, company: bool
 ) -> None:
     """It is not filled in: the approval was decided on the ID the model gave."""
     world = World()
     _use(monkeypatch, _call("recall"), _ask(NOTE, source_id), AIMessage(content="done"))
-    assert _waiting(await _go(_graph(world), _config(), company=False)) == []
-    assert all(body["source_id"] != OURS for path, body in world.asked if path == "/v1/ask")
+    assert _waiting(await _go(_graph(world), _config(), company=company)) == []
+    asked = [body["source_id"] for path, body in world.asked if path == "/v1/ask"]
+    assert set(asked) <= {"elsewhere", "registry"}  # as the model wrote it, or not sent
 
 
 @pytest.mark.parametrize("company", [True, False])
