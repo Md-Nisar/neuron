@@ -44,6 +44,8 @@ class ColumnConfig(BaseModel):
 
     type: str = Field(min_length=1, max_length=64)
     tag: Tag | None = None
+    # Its values are listed to the model that writes the SQL (DG-05.25): a workspace's column only.
+    listed: bool = False
 
 
 class DatabaseConfig(BaseModel):
@@ -111,6 +113,9 @@ class SourceConfig(BaseModel):
             )
         if self.shared_login and (self.roles or list(self.logins) != [WORKSPACE_ROLE]):
             raise ValueError("a shared login is the source's only data role")
+        listed = [c for columns in self.tables.values() for c in columns.values() if c.listed]
+        if any(not self.shared_login or c.tag is not Tag.CATEGORY for c in listed):
+            raise ValueError("only a workspace's shown text column may have its values listed")
         if self.shared_login and self.value_scope is not None:
             raise ValueError(
                 "value_scope needs row-level security, which a shared login has none of"

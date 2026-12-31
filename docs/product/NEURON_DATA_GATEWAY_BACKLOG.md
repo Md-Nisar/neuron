@@ -2040,6 +2040,8 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.21 | A company by the name people use, behind a setting | S | .16 |
 | DG-05.22 | Ask again when the data holds a refused question's words, behind a setting | S | .18 |
 | DG-05.23 | Say that a period is outside the data, behind a setting | S | .16 |
+| DG-05.24 | A follow-up question does not wait for no reason | S | .20 |
+| DG-05.25 | An owner or admin may let the model see a column's values | M | .16 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2347,3 +2349,16 @@ a 0 for an answer.
 - [x] A company's database is never asked by another ID than its own, so the approval is always decided on the source that is asked.
 - [x] A question to the database after the chat has read anything else still waits.
 - [x] Seen working in the browser, in a [simulation of a hosted database](../releases/data-gateway-e05/dg-05.24-hosted-simulation.md).
+
+### DG-05.25 An owner or admin may let the model see a column's values
+
+**Story.** As an owner, I want Neuron to find "general-purpose credit cards" when my database says "General-purpose credit card or charge
+card", so that members get an answer without knowing the exact words.
+
+- [x] An owner or admin, or a person for their own database, can give a shown text column a value list. No column has one until then.
+- [x] The model that writes the SQL gets all values of those columns, and none of a hidden or counted column or of another source.
+- [x] A column with too many or too long values is not listed at all.
+- [x] It is off by default for the whole deployment, and then needs an owner's, admin's or person's agreement for each database, which the
+      server checks and the audit log records. Operators' sources do not have it.
+- [x] Measured on 162 new questions against a mark set first ([record](../releases/data-gateway-e05/dg-05.25-record.md)).
+- [ ] The owner approves the new privacy wording in the form and the guide.

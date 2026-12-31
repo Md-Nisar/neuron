@@ -60,6 +60,7 @@ class Problem(StrEnum):
 class Show(StrEnum):
     """What a member's question may do with a column."""
 
+    LISTED = "listed"  # shown, and the model that writes the SQL is given all its values
     SHOWN = "shown"
     COUNTED = "counted"  # personal data: counted, never shown
     HIDDEN = "hidden"
@@ -123,6 +124,15 @@ class DataSourceTables(_Model):
     tables: dict[
         TableName, Annotated[dict[ColumnName, ChosenColumn], Field(max_length=MAX_COLUMNS)]
     ] = Field(max_length=MAX_TABLES)
+    # Whoever saves this agrees that the AI provider gets all values of the `listed` columns.
+    share_values: StrictBool = False
+
+    @model_validator(mode="after")
+    def _agreed(self) -> DataSourceTables:
+        shows = {c.show for columns in self.tables.values() for c in columns.values()}
+        if Show.LISTED in shows and not self.share_values:
+            raise ValueError("a value list needs share_values")
+        return self
 
     @model_validator(mode="after")
     def _not_too_many(self) -> DataSourceTables:
@@ -196,3 +206,4 @@ class SourceTables(_Model):
     tables: dict[str, dict[str, ListedColumn]] = Field(default_factory=dict)
     unusable: list[Unusable] = Field(default_factory=list)
     truncated: bool = False  # the database has more than is listed
+    value_lists: bool = False  # whether the operator lets a column's values be shared

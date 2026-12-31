@@ -39,6 +39,7 @@ function show(
   sources: unknown[],
   answer: Answer = () => undefined,
   company: string | undefined = "Acme",
+  valueLists = false,
 ) {
   const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
     const [method, path] = [init?.method ?? "GET", (input as URL).pathname];
@@ -51,6 +52,7 @@ function show(
           tables: TABLES,
           unusable: [{ name: "public.Big\u202eTable", why: "name" }],
           truncated: false,
+          value_lists: valueLists,
         }),
       );
     if (method === "GET") return Promise.resolve(jsonResponse(200, { status: "ok", sources }));
@@ -138,6 +140,7 @@ describe("connecting a database", () => {
     expect(screen.getByRole("combobox", { name: /^id/ })).toHaveValue("shown");
     expect(screen.getByRole("combobox", { name: /^note/ })).toHaveValue("hidden");
     await user.selectOptions(screen.getByRole("combobox", { name: /^region/ }), "Only counted");
+    expect(screen.queryByText(/value list/)).toBeNull(); // the operator has them off
     expect(await accessibilityViolations(view.container)).toEqual([]);
     await user.click(button("Save and turn on"));
     await screen.findByRole("button", { name: "Connect a database" });
@@ -155,10 +158,68 @@ describe("connecting a database", () => {
               region: { type: "text", show: "counted" },
             },
           },
+          share_values: false,
         },
       ],
       ["PUT", "state", { version: 4, on: true }],
     ]);
+  });
+
+  it("shares a column's values only after the person agrees", async () => {
+    const { view, sent, user } = show([source("on", CHOSEN)], undefined, "Acme", true);
+    const save = async () => {
+      await user.click(button("Save"));
+      await screen.findByRole("button", { name: "Tables and columns" });
+    };
+    const open = () => user.click(button("Tables and columns"));
+    const agree = () => screen.findByRole("checkbox", { name: /I agree to share value lists/ });
+    const note = () => screen.getByRole("combobox", { name: /^note/ });
+    const LIST = "Shown, with a value list";
+    await screen.findByRole("button", { name: "Tables and columns" });
+
+    await open();
+    expect(await agree()).not.toBeChecked();
+    expect(within(note()).queryByRole("option", { name: LIST })).toBeNull();
+    await user.click(await agree());
+    expect(await agree()).toHaveAccessibleDescription(/gets every value of that column/);
+    await user.selectOptions(note(), LIST);
+    const id = screen.getByRole("combobox", { name: /^id/ });
+    expect(within(id).queryByRole("option", { name: LIST })).toBeNull(); // not text
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    await save();
+
+    await open();
+    await user.click(await agree());
+    await user.selectOptions(note(), LIST);
+    await user.click(await agree()); // no longer agreed
+    expect(note()).toHaveValue("shown");
+    await save();
+
+    const saved = sent().map(([, , body]) => {
+      const { tables, share_values } = body as {
+        tables: Record<string, Record<string, unknown>>;
+        share_values: boolean;
+      };
+      return [share_values, tables["public.orders"]?.note];
+    });
+    expect(saved).toEqual([
+      [true, { type: "text", show: "listed" }],
+      [false, { type: "text", show: "shown" }],
+    ]);
+  });
+
+  it("offers a saved value list again only where the operator allows them", async () => {
+    const listed = { "public.orders": { note: { type: "text", show: "listed" } } };
+    for (const [allowed, value] of [
+      [true, "listed"],
+      [false, "shown"],
+    ] as const) {
+      const { view, user } = show([source("on", listed)], undefined, "Acme", allowed);
+      await user.click(await screen.findByRole("button", { name: "Tables and columns" }));
+      expect(await screen.findByRole("combobox", { name: /^note/ })).toHaveValue(value);
+      if (allowed) expect(screen.getByRole("checkbox", { name: /I agree/ })).toBeChecked();
+      view.unmount();
+    }
   });
 
   it("empties the password as it is sent, and says what to do after a failure", async () => {

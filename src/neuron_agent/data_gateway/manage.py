@@ -91,7 +91,8 @@ class _Limit:
 
 
 class Manager:
-    def __init__(self, workspaces: WorkspaceSources) -> None:
+    def __init__(self, workspaces: WorkspaceSources, *, value_lists: bool) -> None:
+        self._value_lists = value_lists
         self._store, self._workspaces = workspaces.store, workspaces
         self._tests = {True: _Limit(), False: _Limit()}  # by whether a company asks
         self._lists = {True: _Limit(), False: _Limit()}
@@ -187,7 +188,8 @@ class Manager:
             stored.binding, self._store.password(workspace, stored)
         )
         try:
-            return executor.list_tables()
+            found = executor.list_tables()
+            return found.model_copy(update={"value_lists": self._value_lists})
         finally:
             executor.close()
 
@@ -301,10 +303,12 @@ def _is_certificate(text: str) -> bool:
 
 def _column(chosen: ChosenColumn) -> dict[str, Any]:
     """As in a sources file. A shown number or date needs no tag; shown text is `category`."""
-    tag = _TAGS[chosen.show]
+    listed = chosen.show is Show.LISTED
+    tag = _TAGS[Show.SHOWN if listed else chosen.show]
     if tag is Tag.CATEGORY and readable(Column(chosen.type)):
         return {"type": chosen.type}
-    return {"type": chosen.type, "tag": str(tag)}
+    column = {"type": chosen.type, "tag": str(tag)}
+    return {**column, "listed": True} if listed else column
 
 
 def _any_shown(tables: dict[str, dict[str, Any]]) -> bool:
@@ -325,7 +329,9 @@ def _details(stored: StoredSource) -> SourceDetails:
         ),
         tables={
             table: {
-                name: ChosenColumn(type=c["type"], show=_SHOWS[c.get("tag")])
+                name: ChosenColumn(
+                    type=c["type"], show=Show.LISTED if c.get("listed") else _SHOWS[c.get("tag")]
+                )
                 for name, c in columns.items()
             }
             for table, columns in stored.tables.items()

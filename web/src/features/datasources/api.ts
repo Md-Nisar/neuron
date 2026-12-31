@@ -7,7 +7,7 @@ import { SAFE_ID } from "@/lib/stream";
  * database: untrusted text. No reply holds a password.
  */
 
-export type Show = "shown" | "counted" | "hidden";
+export type Show = "listed" | "shown" | "counted" | "hidden";
 export type SourceState = "draft" | "on" | "off";
 
 export interface Place {
@@ -53,6 +53,8 @@ export interface SourceTables {
   /** Names of tables and columns that cannot be used. */
   unusable: string[];
   truncated: boolean;
+  /** Whether the operator lets a column's values be shared with the AI provider. */
+  value_lists: boolean;
 }
 
 /** A name from the database is a key here; `fromEntries` also keeps one such as `__proto__`. */
@@ -79,7 +81,9 @@ function parseState(value: string): SourceState {
 }
 
 function parseShow(value: string): Show {
-  if (value === "shown" || value === "counted" || value === "hidden") return value;
+  if (value === "listed" || value === "shown" || value === "counted" || value === "hidden") {
+    return value;
+  }
   throw new TypeError("unknown choice");
 }
 
@@ -129,6 +133,7 @@ function parseTables(body: unknown): SourceTables {
     ),
     unusable: list(found, "unusable").map((item) => str(record(item), "name")),
     truncated: bool(found, "truncated"),
+    value_lists: found.value_lists === true,
   };
 }
 
@@ -181,11 +186,13 @@ export function saveTables(
   sourceId: string,
   version: number,
   tables: Chosen,
+  /** The person agreed that the AI provider gets all values of the `listed` columns. */
+  shareValues: boolean,
 ): Promise<number> {
   return call(deps, {
     path: `${source(sourceId)}/tables`,
     method: "PUT",
-    body: { version, tables },
+    body: { version, tables, share_values: shareValues },
     parse: parseVersion,
   });
 }

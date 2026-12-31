@@ -169,7 +169,8 @@ export function ConnectForm({
           </li>
           <li>
             To answer, Neuron sends the AI provider the question, the names of the tables and
-            columns you choose, and the rows it finds in them. It does not send hidden columns.
+            columns you choose, and the rows it finds in them. It does not send hidden columns. It
+            sends all the values of a column only if you agree to that later.
           </li>
           <li>PostgreSQL only, reachable from the internet over TLS.</li>
         </ul>

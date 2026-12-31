@@ -22,9 +22,13 @@ import psycopg
 import structlog
 from pydantic import SecretStr
 
+from neuron_agent.data_gateway import valuecheck
+from neuron_agent.data_gateway.ask import lookups
+from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.auth import Workspace
 from neuron_agent.data_gateway.contained import ContainedExecutor
 from neuron_agent.data_gateway.destination import Destination, Network
+from neuron_agent.data_gateway.engine import Listed
 from neuron_agent.data_gateway.executor import MAX_BYTES, ExecutionFailed, Rows, Runs
 from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, ColumnConfig, SourceConfig
 from neuron_agent.data_gateway.store import SourceStore, StoredSource, owner_of
@@ -40,6 +44,7 @@ _PURGE_SECONDS = 3600.0  # drafts older than a day are deleted this often
 # How long the columns' types are trusted, as long as a login's rights (`HARDENED_SECONDS`): a
 # column whose type changed is hidden within this.
 TYPES_SECONDS = 60.0
+VALUES_SECONDS = 300.0  # how long the values of listed columns are trusted
 
 
 class NothingToAsk(Exception):
@@ -54,13 +59,16 @@ class _Kept:
     used: float
     shown: SourceConfig | None = None  # without the columns whose type changed
     checked: float = field(default=0.0)
+    values: Listed | None = None  # of the listed columns
+    listed: float = field(default=0.0)
 
 
 @dataclass(frozen=True)
 class Opened:
     source: SourceConfig
     executor: Runs
-    version: Hashable  # changes with anything an answer depends on
+    version: Hashable  # changes with anything an answer depends on, but for `values`
+    kept: _Kept = field(repr=False)
 
 
 class _Guarded:
@@ -119,7 +127,25 @@ class WorkspaceSources:
         if not shown.tables:
             raise NothingToAsk
         columns = frozenset((t, c) for t, found in shown.tables.items() for c in found)
-        return Opened(shown, _Guarded(self.store, workspace, kept), (stored.version, columns))
+        return Opened(shown, _Guarded(self.store, workspace, kept), (stored.version, columns), kept)
+
+    def values(self, opened: Opened, record: Record) -> Listed:
+        """Every value of the columns someone chose to list to the model (DG-05.25). Their tables
+        go in the audit each time, also when the values were kept. Raises `ExecutionBusy`."""
+        source, kept = opened.source, opened.kept
+        columns = [(t, n) for t, found in source.tables.items() for n in found if found[n].listed]
+        if not columns:
+            return {}
+        if kept.values is None or time.monotonic() - kept.listed > VALUES_SECONDS:
+            run = lookups(
+                opened.executor, source.catalog(), source.source_id, WORKSPACE_ROLE, record
+            )
+            kept.values = valuecheck.every_value(columns, run)
+            kept.listed = time.monotonic()
+        listed = {column: kept.values[column] for column in columns if column in kept.values}
+        tables = dict.fromkeys(table for table, _ in listed)
+        record.tables += tuple(t for t in tables if t not in record.tables)
+        return listed
 
     def close(self) -> None:
         with self._lock:

@@ -32,6 +32,25 @@ function startOf(columns: Record<string, ListedColumn>, saved?: Chosen[string]):
   );
 }
 
+const hasLists = (chosen: Chosen): boolean =>
+  Object.values(chosen).some((columns) =>
+    Object.values(columns).some(({ show }) => show === "listed"),
+  );
+
+/** Shown, but with no value list. */
+const withoutLists = (chosen: Chosen): Chosen =>
+  Object.fromEntries(
+    Object.entries(chosen).map(([table, columns]) => [
+      table,
+      Object.fromEntries(
+        Object.entries(columns).map(([name, choice]): [string, ChosenColumn] => [
+          name,
+          choice.show === "listed" ? { ...choice, show: "shown" } : choice,
+        ]),
+      ),
+    ]),
+  );
+
 /** Without the hidden columns, which the server hides when they are left out. */
 const inUse = (chosen: Chosen): Chosen =>
   Object.fromEntries(
@@ -46,6 +65,7 @@ function TableChoice({
   columns,
   saved,
   chosen,
+  lists,
   onChange,
 }: Readonly<{
   name: string;
@@ -53,6 +73,8 @@ function TableChoice({
   /** What was chosen before: ticking the table again brings it back. */
   saved: Chosen[string] | undefined;
   chosen: Chosen[string] | undefined;
+  /** Whether a column may have a value list. */
+  lists: boolean;
   onChange: (next: Chosen[string] | undefined) => void;
 }>) {
   return (
@@ -92,6 +114,9 @@ function TableChoice({
                   <option value="hidden">Hidden</option>
                   <option value="counted">Only counted</option>
                   <option value="shown">Shown</option>
+                  {lists && columns[column]?.text && (
+                    <option value="listed">Shown, with a value list</option>
+                  )}
                 </select>
               </label>
             </li>
@@ -107,7 +132,7 @@ export function ColumnsForm({
   deps,
   sourceId,
   version: opened,
-  saved,
+  saved: savedBefore,
   on,
   onDone,
   onCancel,
@@ -123,12 +148,15 @@ export function ColumnsForm({
 }>) {
   const [listed, setListed] = useState<SourceTables | null>(null);
   const [chosen, setChosen] = useState<Chosen>({});
+  const [share, setShare] = useState(hasLists(savedBefore));
   const [version, setVersion] = useState(opened);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
   const heading = useFocusOnMount();
+  const lists = share && listed?.value_lists === true;
+  const saved = lists ? savedBefore : withoutLists(savedBefore);
 
   useEffect(() => {
     let stale = false;
@@ -136,11 +164,12 @@ export function ColumnsForm({
       (found) => {
         if (stale) return;
         setListed(found);
+        const before = found.value_lists ? savedBefore : withoutLists(savedBefore);
         setChosen(
           Object.fromEntries(
             Object.entries(found.tables)
-              .filter(([name]) => Object.hasOwn(saved, name))
-              .map(([name, columns]) => [name, startOf(columns, saved[name])]),
+              .filter(([name]) => Object.hasOwn(before, name))
+              .map(([name, columns]) => [name, startOf(columns, before[name])]),
           ),
         );
       },
@@ -151,7 +180,7 @@ export function ColumnsForm({
     return () => {
       stale = true;
     };
-    // `saved` is what it was when the form opened.
+    // `savedBefore` is what it was when the form opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deps, sourceId, tries]);
 
@@ -159,7 +188,7 @@ export function ColumnsForm({
     setBusy(true);
     setError(null);
     try {
-      const next = await saveTables(deps, sourceId, version, inUse(chosen));
+      const next = await saveTables(deps, sourceId, version, inUse(chosen), lists);
       setVersion(next); // so that only turning on is tried again if that fails
       if (turnOn) await switchSource(deps, sourceId, next, true);
       onDone();
@@ -217,12 +246,38 @@ export function ColumnsForm({
               again.
             </p>
           )}
+          {listed.value_lists && tables.length > 0 && (
+            <label className="flex items-start gap-2 rounded-lg border p-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
+                checked={share}
+                aria-describedby="value-lists"
+                onChange={(event) => {
+                  setShare(event.target.checked);
+                  if (!event.target.checked) setChosen(withoutLists);
+                }}
+              />
+              <span>
+                <span className="font-medium">
+                  I agree to share value lists with the AI provider
+                </span>
+                <span id="value-lists" className="mt-1 block text-muted-foreground">
+                  You can then choose "Shown, with a value list" for a text column. The AI provider
+                  gets every value of that column with each question, so Neuron finds what people
+                  mean in columns such as product or state. It works for up to 1,000 short values.
+                  Don't choose it for names of people or other personal data.
+                </span>
+              </span>
+            </label>
+          )}
           {tables.map(([name, columns]) => (
             <TableChoice
               key={name}
               name={name}
               columns={columns}
               saved={Object.hasOwn(saved, name) ? saved[name] : undefined}
+              lists={lists}
               chosen={Object.hasOwn(chosen, name) ? chosen[name] : undefined}
               onChange={(next) => {
                 setChosen((before) =>

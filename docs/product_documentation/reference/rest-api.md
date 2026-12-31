@@ -585,8 +585,8 @@ Off by default and being built (`APP_WORKSPACE_DATA_SOURCES_ENABLED`, ADR 0024).
 | `GET /v1/workspace/data-sources` | Lists the sources. A member gets `title` and `state` only; who manages them also gets the settings, never the password |
 | `POST /v1/workspace/data-sources` | Tests the login, then saves a draft (`201`). A failed test saves nothing. A draft is deleted after 24 hours without a change |
 | `PATCH /v1/workspace/data-sources/{source_id}` | Changes `title`, `place` or `password`. Another place needs the password again; another database starts with no tables chosen |
-| `GET /v1/workspace/data-sources/{source_id}/tables` | Lists the tables and columns the login may read. No row is read |
-| `PUT /v1/workspace/data-sources/{source_id}/tables` | Replaces the tables and columns in use. `show` is `shown`, `counted` or `hidden`; a column left out is hidden |
+| `GET /v1/workspace/data-sources/{source_id}/tables` | Lists the tables and columns the login may read. No row is read. `value_lists` says whether the operator allows value lists |
+| `PUT /v1/workspace/data-sources/{source_id}/tables` | Replaces the tables and columns in use. `show` is `shown`, `listed` (shown, and its values go to the model that writes the SQL; text columns only, and only with `share_values: true`), `counted` or `hidden`; a column left out is hidden |
 | `PUT /v1/workspace/data-sources/{source_id}/state` | Turns the source on or off |
 | `DELETE /v1/workspace/data-sources/{source_id}` | Deletes the source, its password and its settings at once (`204`) |
 

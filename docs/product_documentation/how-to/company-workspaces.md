@@ -194,7 +194,7 @@ This is being built (ADR 0024) and is off unless the operator turns on `APP_WORK
 
 1. Make a read-only login with the script on the page. Neuron refuses a login that can change data.
 2. Select **Connect a database** and fill in the form. Neuron tests the login and saves it only if the test passes. The password is stored encrypted and is never shown again.
-3. Tick the tables to use, and choose for each column: hidden, only counted, or shown. Text starts hidden.
+3. Tick the tables to use, and choose for each column: hidden, only counted, or shown. Text starts hidden. If the operator allows it, you can also agree to share **value lists** with the AI provider, and then choose one for a shown text column. It helps Neuron find what people mean in columns such as product or state, because the AI provider then gets every value of that column with each question. Don't choose it for names of people or other personal data. A column with more than 1,000 different values, or a value longer than 200 characters, is not listed, and a new value can take 5 minutes to appear.
 4. Select **Save and turn on**. Until then nobody can ask. A database left unfinished for 24 hours is deleted.
 
 Everyone in the company sees the same data. Whoever runs the database can see what people ask it, so a question waits for the person's approval once their chat has read anything else, such as notes or documents. What people wrote earlier in the same chat can be part of a question without asking them, as a follow-up question needs it, and the app tells them so. From then on, links in that chat's answers are shown as text, not to click. If a column's type changes in the database, the column is hidden until someone chooses again.

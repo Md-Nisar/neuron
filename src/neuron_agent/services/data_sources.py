@@ -306,6 +306,8 @@ class DataSources:
         done = action
         if isinstance(body, DataSourceState):
             done = "turn_on_source" if body.on else "turn_off_source"
+        elif isinstance(body, DataSourceTables) and body.share_values:
+            done = "share_source_values"  # who agreed to it, and when
         self._may_manage(principal, done)
         outcome: Outcome = "error"
         reason: str | None = "cancelled"

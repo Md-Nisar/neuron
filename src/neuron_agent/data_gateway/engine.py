@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Callable, Hashable, Iterator
+from collections.abc import Callable, Hashable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
@@ -73,6 +73,10 @@ class Misplaced(NamedTuple):
     held_in: tuple[str, ...]
 
 
+# `(schema.table, column)` -> every value the column stores (DG-05.25).
+type Listed = Mapping[tuple[str, str], tuple[str, ...]]
+
+
 class Phrase(NamedTuple):
     """Words of the question that are a whole value of these `schema.table.column` columns."""
 
@@ -91,6 +95,8 @@ class Context:
     version: Hashable = None  # of a source that can change while the gateway runs
     misplaced: tuple[Misplaced, ...] = ()  # what a first statement looked for in a wrong column
     phrases: tuple[Phrase, ...] = ()  # what the data holds of a question refused as not in it
+    # Only of columns whose values someone chose to send to the model (ADR 0024, DG-05.25).
+    listed: Listed = field(default_factory=dict)
 
 
 class Engine(Protocol):
@@ -144,6 +150,17 @@ Reply with JSON only, one of:
 Question: {question}"""  # noqa: E501 - the reply shapes stay on one line each, as P0 tested them
 
 
+# After the question, and only when the schema above lists a column's values (DG-05.25).
+_LISTED = """
+
+Some columns above are followed by every value they store. Compare such a column only with values
+of its list, written exactly as listed, and take the value or values that mean what the question
+says, however it words them. Use the one column that says it best, and add no condition that the
+question does not ask for: values of two columns may never occur together. \
+When nothing listed means it, refuse with "not_in_data": never take a
+value that is only near to it."""
+
+
 # After the question, and only on the one retry of DG-05.18. It names columns and repeats the
 # engine's own string, never the stored value.
 _MISPLACED = """
@@ -165,9 +182,14 @@ question, such as a further description of who or what, is not covered, refuse w
 again; never leave a part out."""
 
 
-def schema_text(catalog: Catalog) -> str:
+def _on_one_line(text: str) -> str:
+    """JSON leaves U+2028 and other invisible characters as they are."""
+    return "".join(c if c.isprintable() else json.dumps(c)[1:-1] for c in text)
+
+
+def schema_text(catalog: Catalog, listed: Listed | None = None) -> str:
     """The tables and the columns an engine may use: only those the validator lets be read, and
-    `pii` only when the source lets it be counted, marked so."""
+    `pii` only when the source lets it be counted, marked so. A `listed` column has its values."""
     lines = []
     for table, columns in sorted(catalog.tables.items()):
         lines.append(f"TABLE {table}")
@@ -178,6 +200,9 @@ def schema_text(catalog: Catalog) -> str:
                 if catalog.pii is not PiiPolicy.MASK:
                     continue
                 lines.append(f"  {name} {column.type}  -- personal data: may only be counted")
+            elif listed and (table, name) in listed:
+                values = _on_one_line(json.dumps(listed[table, name], ensure_ascii=False))
+                lines.append(f"  {name} {column.type}  -- every value: {values}")
             else:
                 lines.append(f"  {name} {column.type}")
     return "\n".join(lines)
@@ -219,10 +244,12 @@ class Baseline:
             caller=(_CALLER if context.row_security else _WORKSPACE_CALLER).format(
                 role=context.role
             ),
-            schema=schema_text(context.catalog),
+            schema=schema_text(context.catalog, context.listed),
             terms=terms_text(context.terms),
             question=question,
         )
+        if context.listed:
+            prompt += _LISTED
         if context.phrases:
             held = "; ".join(
                 f"{', '.join(p.held_in)}: {json.dumps(p.text)}" for p in context.phrases

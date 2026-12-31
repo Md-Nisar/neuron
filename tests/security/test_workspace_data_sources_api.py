@@ -171,6 +171,20 @@ def test_a_change_is_audited_with_who_where_and_which(
         assert HOST not in str(event) and LOGIN not in str(event)
 
 
+def test_a_value_list_needs_an_agreement_which_is_audited(company: Company) -> None:
+    company.gateway.reply = (200, {"status": "ok", "source_id": SOURCE, "version": 2})
+    column = {"type": "text", "show": "listed"}
+    body: dict[str, Any] = {"version": 1, "tables": {"public.a": {"region": column}}}
+    events: list[Any] = []
+    with recording(events.append):
+        assert company("PUT", f"{ROOT}/{SOURCE}/tables", body).status_code == 422
+        assert company.gateway.asked == []
+        agreed = {**body, "share_values": True}
+        assert company("PUT", f"{ROOT}/{SOURCE}/tables", agreed).status_code == 200
+    [event] = (e for e in events if e["event"] == "data_source_managed")
+    assert (event["action"], event["outcome"]) == ("data:share_source_values", "allowed")
+
+
 def test_the_password_is_sent_to_the_gateway_and_found_nowhere_else(
     company: Company, captured: Any
 ) -> None:
