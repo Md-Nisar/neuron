@@ -637,3 +637,12 @@ def test_a_row_that_cannot_be_used_is_an_error_with_a_log(gateway: Gateway) -> N
     assert [e["event"] for e in logs if e["log_level"] == "error"] == [
         "data_gateway_source_unusable"
     ]
+
+
+def test_a_year_the_sql_leaves_out_is_refused_unless_switched_off(gateway: Gateway) -> None:
+    """#1020, A14: on by default for the databases that companies connect."""
+    gateway.sql = "SELECT COUNT(*) FROM public.orders"
+    question = "How many orders were there in 2025?"
+    assert gateway.ask(question=question)["reason_code"] == "validation_failed"
+    gateway.settings.workspace_check_years = False
+    assert gateway.ask(question=question)["status"] == "ok"

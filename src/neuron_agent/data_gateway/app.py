@@ -597,6 +597,7 @@ def create_app(
                     other_columns=settings.workspace_other_columns,
                     question_words=settings.workspace_question_words,
                     check_dates=settings.workspace_check_dates,
+                    check_years=settings.workspace_check_years,
                     listed=listed,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
@@ -738,6 +739,7 @@ def create_app(
                     other_columns=settings.other_columns,
                     question_words=settings.question_words,
                     check_dates=settings.check_dates,
+                    check_years=settings.check_years,
                     employee_id=who.employee_id,
                 )
 

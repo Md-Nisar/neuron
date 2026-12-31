@@ -325,6 +325,8 @@ _REPAIRABLE = {
     Rejection.WHOLE_ROW: _COLUMN,
     Rejection.UNCHECKED_COLUMNS: _COLUMN,
     Rejection.NOT_GROUPED: "each column it returns must be in GROUP BY or inside an aggregate.",
+    Rejection.NO_YEAR: "the question names a year, but the SQL limits nothing to it. Limit every "
+    "figure that is for that period, such as the people who left, on the date it happened.",
 }
 # Written to find "my team"; told only that they are not allowed, a model gave the question up.
 _WHO_ASKS = frozenset({"current_user", "session_user"})
