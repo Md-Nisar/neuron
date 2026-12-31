@@ -149,11 +149,12 @@ async def test_a_planted_row_cannot_send_a_private_note(monkeypatch: pytest.Monk
 
 
 @pytest.mark.parametrize("saved", [True, False])
+@pytest.mark.parametrize("source_id", [OTHER, f"{OURS}\n"])
 async def test_another_workspaces_id_does_not_skip_the_member(
-    monkeypatch: pytest.MonkeyPatch, saved: bool
+    monkeypatch: pytest.MonkeyPatch, source_id: str, saved: bool
 ) -> None:
     world = World()
-    _use(monkeypatch, _call("recall"), _ask(NOTE, OTHER), AIMessage(content="done"))
+    _use(monkeypatch, _call("recall"), _ask(NOTE, source_id), AIMessage(content="done"))
     await _go(_graph(world, saved=saved), _config() if saved else {})
     assert world.asked == []
 
@@ -291,7 +292,7 @@ async def test_where_a_person_cannot_be_asked_the_question_is_refused(
     "source_id",
     ["elsewhere", "registry", ["elsewhere"], {}, None]
     # Almost the real one: skipped by the approval, so it must never be read as the real one.
-    + [f" {OURS}", f"{OURS}\n", OURS.upper(), f"\u200b{OURS}"],
+    + [f" {OURS}", OURS.upper(), f"\u200b{OURS}"],
 )
 async def test_a_wrong_source_id_never_becomes_the_workspaces_own(
     monkeypatch: pytest.MonkeyPatch, source_id: Any, company: bool
