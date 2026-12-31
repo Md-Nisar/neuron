@@ -28,14 +28,23 @@ from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.config.settings import Settings
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.auth import Verifier
-from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, SearchSemanticsRequest
+from neuron_agent.data_gateway.contract import (
+    AskRequest,
+    Envelope,
+    Governance,
+    ReasonCode,
+    Result,
+    SearchSemanticsRequest,
+    SemanticSearchResult,
+    Status,
+)
 from neuron_agent.data_gateway.engine import Context, Proposal, Refusal
 from neuron_agent.errors.base import ConfigurationError
 from neuron_agent.graphs import main_graph
 from neuron_agent.security.auth import Principal
 from neuron_agent.security.authorization import AuthorizationContext
 from neuron_agent.security.egress import ForbiddenOriginError, SingleOriginTransport
-from neuron_agent.tools.data_gateway import DATA_TOOL_SCOPES
+from neuron_agent.tools.data_gateway import DATA_TOOL_SCOPES, _advice
 from neuron_agent.tools.mcp.urls import validate_mcp_url
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 
@@ -144,6 +153,54 @@ async def test_every_reply_tells_the_model_its_rows_are_only_the_users_own(
     text = await _invoke(gateway_url, "data_list_sources")
     assert "only the rows the user's own data access allows" in text
     assert "never present it as a total over all the data" in text
+
+
+def _answer(*rows: list[Any], row_limited: bool = True) -> Envelope:
+    result = Result(columns=[], rows=list(rows), row_count=len(rows), truncated=False)
+    governance = Governance(executed_as="hr_lead", row_limited=row_limited)
+    return Envelope(status=Status.OK, result=result, governance=governance)
+
+
+def test_the_model_is_told_when_a_figure_covers_only_the_users_rows() -> None:
+    """Their own salary was given as the department's total (#1020, A1: D05, X08)."""
+    limited = _advice(_answer(["Sales", 1_200_000]))
+    assert "never call one the total, average, count or rate" in limited
+    assert "found nothing" not in limited
+    assert _advice(_answer([1_200_000], row_limited=False)) == ""
+
+
+@pytest.mark.parametrize("rows", [[], [[None]], [[0]], [["Sales", 0]]])
+def test_nothing_found_among_the_users_rows_is_not_reported_as_none(rows: list[list[Any]]) -> None:
+    """A hidden department was said to have 0% low ratings; it has 3 of 5 (#1020, A1: N16)."""
+    assert "do not say that there are none" in _advice(_answer(*rows))
+
+
+def test_a_no_or_rows_cut_to_fit_are_not_reported_as_nothing_found() -> None:
+    assert "found nothing" not in _advice(_answer([False]))
+    cut = Result(columns=[], rows=[], row_count=0, truncated=True)
+    reply = _answer().model_copy(update={"result": cut})
+    assert "found nothing" not in _advice(reply)
+
+
+@pytest.mark.parametrize("reason", list(ReasonCode))
+def test_a_refusal_comes_with_words_for_the_user_and_never_its_code(reason: ReasonCode) -> None:
+    """Answers showed `validation_failed`, or denied records the user may not see (A5, U5)."""
+    advice = _advice(Envelope(status=Status.NO_ANSWER, reason_code=reason))
+    said = advice.split('"')[1]
+    assert said
+    assert "_" not in said
+    assert "Never show them a status, a code or an id" in advice
+    if reason is ReasonCode.NOT_IN_DATA:
+        assert "or you may not have access to it" in said
+
+
+def test_a_source_without_terms_sends_the_model_to_ask_and_a_switched_off_one_does_not() -> None:
+    """Every workspace's own source has none, and "try again" helps with neither."""
+    off = {"status": Status.ERROR, "reason_code": ReasonCode.FEATURE_DISABLED}
+    assert "with data_ask instead" in _advice(SemanticSearchResult.model_validate(off))
+    refused = _advice(Envelope.model_validate(off))
+    assert "Its owner may need to check it" in refused
+    assert "Try again" not in refused
 
 
 async def test_a_refusal_reaches_the_model_framed_with_its_reason_and_no_number(

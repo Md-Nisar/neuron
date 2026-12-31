@@ -80,12 +80,14 @@ class FakeExecutor:
 class FakeEngine:
     name, version = "fake", "0"
 
-    def __init__(self, decision: Proposal | Refusal | Exception, *later: object) -> None:
-        self._decision, self._later = decision, list(later)
+    def __init__(
+        self, decision: Proposal | Refusal | Exception, *later: object, role: str = ROLE
+    ) -> None:
+        self._decision, self._later, self._role = decision, list(later), role
         self.contexts: list[Context] = []
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
-        assert context.role == ROLE
+        assert context.role == self._role
         self.contexts.append(context)
         decision = self._later.pop(0) if self._later and len(self.contexts) > 1 else self._decision
         if isinstance(decision, Exception):
@@ -126,6 +128,32 @@ def _ask(
         **settings,
     )
     return envelope.model_dump(mode="json", exclude_none=True), record
+
+
+@pytest.mark.parametrize(
+    ("role", "table", "limited"),
+    [
+        ("acme_compliance_analyst", "complaints", False),  # sees every row, as its owner states
+        ("acme_mortgage_lead", "complaints", True),
+        ("acme_mortgage_lead", "regions", False),
+    ],
+)
+def test_an_answer_says_whether_the_role_may_be_missing_rows(
+    role: str, table: str, limited: bool
+) -> None:
+    """A lead's own rows were given as the whole figure (#1020, A1)."""
+    sql = SQL.replace("acme.complaints", f"acme.{table}")
+    reply = ask(
+        AskRequest(source_id="acme", question="How many by region?"),
+        role=role,
+        source=SOURCE,
+        engine=FakeEngine(Proposal(sql, (), ()), role=role),
+        executor=FakeExecutor(_by_region),  # type: ignore[arg-type]
+        store=STORE,
+        record=Record(query_id="a" * 32, tool="ask"),
+    )
+    assert reply.governance is not None
+    assert reply.governance.row_limited is limited
 
 
 def test_an_answer_is_exploratory_typed_and_audited() -> None:

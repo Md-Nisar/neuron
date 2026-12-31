@@ -242,6 +242,7 @@ def test_a_company_gets_an_answer_from_its_own_database(
     assert answer["result"]["rows"] == [[1, "EAST"]]
     assert answer["explain"]["trust"] == "exploratory"
     assert answer["governance"]["executed_as"] == "workspace"
+    assert answer["governance"]["row_limited"] is False  # everyone in it sees the same rows
     record = gateway.audit.records[-1]
     assert (record.role, record.source_id) == ("workspace", gateway.source_id)
     assert record.workspace_id == str(OURS.workspace_id)

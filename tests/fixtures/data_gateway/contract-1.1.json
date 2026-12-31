@@ -207,6 +207,11 @@
             "default": true,
             "title": "Read Only",
             "type": "boolean"
+          },
+          "row_limited": {
+            "default": true,
+            "title": "Row Limited",
+            "type": "boolean"
           }
         },
         "required": [

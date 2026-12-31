@@ -185,6 +185,26 @@ describe("stop and retry", () => {
     expect(await screen.findByText("so far")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("The reply failed. Try again.");
   });
+
+  it.each([
+    ["rate_limit_error", "The AI model is busy right now. Wait a minute, then try again."],
+    ["provider_timeout_error", "The reply took too long. Try again, or ask for less at once."],
+    ["run_timeout", "The reply took too long. Try again, or ask for less at once."],
+    [
+      "agent_step_limit_exceeded",
+      "This question needed too many steps. Try asking for one part at a time.",
+    ],
+  ])("says why a started reply failed with %s", async (code, text) => {
+    const { fetchMock, say } = setup();
+    fetchMock.mockResolvedValueOnce(
+      sseResponse(
+        streamOf([started(), frame("error", { code, retryable: true }), frame("done", {})]),
+      ),
+    );
+    await say("question");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+  });
 });
 
 describe("errors before the stream starts", () => {
