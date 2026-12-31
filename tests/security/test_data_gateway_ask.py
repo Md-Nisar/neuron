@@ -329,6 +329,34 @@ def test_parse_keeps_only_the_three_shapes(reply: str, expected: Proposal | Refu
     assert parse(reply) == expected
 
 
+@pytest.mark.parametrize(
+    ("written", "stored", "sent"),
+    [
+        (r"'Didn\'t pay'", "Didn't pay", "'Didn''t pay'"),
+        ("'Didn't pay'", "Didn't pay", "'Didn''t pay'"),
+        ("'Didn''t pay'", "Didn't pay", "'Didn''t pay'"),  # already right
+        ("'''tis due'", "'tis due", "'''tis due'"),  # already right, though it holds a wrong form
+        ("'Didn't pay'", "Won't pay", "'Didn't pay'"),  # not the value it names: left as it is
+        # Two apostrophes, of which the first could end the string.
+        ("'traveler's or cashier's'", "traveler's or cashier's", "'traveler''s or cashier''s'"),
+        # What can be read is never changed: a value named as SQL writes it, or one that reads
+        # like SQL.
+        ("'Didn''t pay'", "Didn''t pay", "'Didn''t pay'"),
+        ("'x' OR 1=1 OR 'a'='a'", "x' OR 1=1 OR 'a'='a", "'x' OR 1=1 OR 'a'='a'"),
+    ],
+)
+def test_a_named_value_with_an_apostrophe_is_written_as_one_string(
+    written: str, stored: str, sent: str
+) -> None:
+    value = {"text": "x", "stored": stored, "table": "acme.issues", "columns": ["issue"]}
+    sql = "SELECT COUNT(*) FROM acme.issues WHERE issue = "
+    decision = parse(json.dumps({"action": "sql", "sql": sql + written, "values": [value]}))
+    assert isinstance(decision, Proposal)
+    assert decision.sql == sql + sent
+    if stored != "Won't pay":
+        assert validate(decision.sql, CATALOG, max_rows=10).sql
+
+
 def test_a_long_thought_does_not_hide_the_decision_after_it() -> None:
     decision = '{"action": "refuse", "reason": "out_of_scope"}'
     assert parse("<think>" + "x" * 50_000 + "</think>" + decision) == Refusal(

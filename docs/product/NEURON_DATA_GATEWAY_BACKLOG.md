@@ -2042,6 +2042,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.23 | Say that a period is outside the data, behind a setting | S | .16 |
 | DG-05.24 | A follow-up question does not wait for no reason | S | .20 |
 | DG-05.25 | An owner or admin may let the model see a column's values | M | .16 |
+| DG-05.26 | A stored value with an apostrophe is found | S | .25 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2361,4 +2362,13 @@ card", so that members get an answer without knowing the exact words.
 - [x] It is off by default for the whole deployment, and then needs an owner's, admin's or person's agreement for each database, which the
       server checks and the audit log records. Operators' sources do not have it.
 - [x] Measured on 162 new questions against a mark set first ([record](../releases/data-gateway-e05/dg-05.25-record.md)).
-- [ ] The owner approves the new privacy wording in the form and the guide.
+- [x] The owner approves the new privacy wording in the form (2026-12-31). The guide says the same.
+
+### DG-05.26 A stored value with an apostrophe is found
+
+**Story.** As a member, I want an answer about "Didn't receive enough information to verify debt", so that one apostrophe does not turn a
+right query into a refusal.
+
+- [x] A named stored value that the model quotes wrongly is written as one SQL string, for every source: before, such SQL could never run.
+- [x] SQL that can be read is never changed, and the validator and the value checks still read the result.
+- [x] Measured on 50 new questions against a mark set first ([record](../releases/data-gateway-e05/dg-05.26-record.md)).
