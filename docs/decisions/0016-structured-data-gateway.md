@@ -774,3 +774,58 @@ confirmed the details on 2026-12-24.
 - *Workspaces' own databases (ADR 0024):* never labelled. Everyone in the workspace asks through one
   login and sees the same rows, so nobody's answer is partial compared with a colleague's.
 - *Unchanged:* what each role may read, the validator and the reason codes in the envelope.
+
+### Amendment: follow-ups, and one repair of rejected SQL (2026-12-27, #1020)
+
+**Status.** Accepted (2026-12-28, owner approval).
+
+- *Follow-ups.* The check on the user's own words (DG-02.08) read "And in November?" alone and
+  refused it as vague. `ask` and `query_metric` take an optional `earlier_messages`: the user's
+  last three messages before the latest, each cut to 500 characters, set in code from the run's
+  state like `user_message`. The check reads them as context. They are never the assistant's or a
+  tool's text, and the model cannot set them. A gateway older than the agent refuses the field.
+  Since the agent must also be upgraded for `row_limited`, upgrade both together.
+- *Unchanged by this:* a question that is vague or out of scope with that context is still asked
+  back or refused, and so is an open question such as "Are we losing good people?".
+- *Allowed functions.* The engine did not know which functions the validator accepts: it wrote
+  `AGE(...)` and the question ended in `validation_failed`. The request to repair now lists them.
+  The first prompt does not (2026-12-31): the accuracy the owner accepted for workspaces' own
+  databases (ADR 0024) was measured with that prompt, so it stays as it was.
+- *One repair.* When the validator rejects a proposal of the `baseline` engine as unparsable, or
+  for a function, a cast or a column, the engine is asked once more, with its SQL and the reason.
+  The second proposal goes through the value checks and the validator like the first, and is the
+  last. SQL rejected for a forbidden table, a system schema, a write or a second statement gets no
+  second try. The validator stops at the first problem it finds, so SQL that also has one of the
+  problems above can get it; the second statement is checked in full.
+- *Hidden columns.* A hidden column and one that does not exist are both repaired, and the engine
+  is told the same sentence with no name in it. Otherwise an answer would show that a name is not
+  a hidden column.
+- *When the engine now declines,* the first rejection stands. "Not in the data" would be untrue
+  after, say, a rejected `current_user`.
+- *Audit.* The row has the first rejection, also when the second proposal is answered. When the
+  validator rejects the second too, the row has that one, and the first is in the log line below.
+- *Why again, after DG-02.22.* That second try was measured and dropped: 1 of 17 gave a right
+  answer, and it found that the function list blocked most questions. This one lists
+  the functions, and says that `current_user` is not needed because the rows are already limited.
+  Measured on 2026-12-31 on the made-up HR database, with `nvidia/nemotron-3.5-super-vl-120b-a12b`:
+  given a typical rejected query for 24 questions, it got 18 of 19 answerable ones right (the other
+  was a tie that the reference broke the other way), and all 5 about protected or missing data
+  stayed refused. It is seldom needed: in 182 other questions the model's own SQL was rejected 3
+  times, and the repair put 1 of them right.
+- *Not adopted: asking again after an unreadable reply.* On those 182 questions it gave 3 more right
+  answers, 1 with the right figures under other labels and 1 wrong. The mark set beforehand was at
+  most 1 wrong for every 4 right, so such a reply still ends the question.
+- *Unreadable replies.* A reply that lacks only its last `}` is read as if it were there: in the HR
+  rerun the model left it out of long replies again and again. The SQL goes through the value
+  checks and the validator as before. A reply cut anywhere else, also one without its list of
+  `values`, stays unreadable: the check on those values would have had nothing to check.
+- *SQL the database refuses for its grouping.* A statement that leaves a column out of `GROUP BY`
+  passes the validator, and PostgreSQL refuses it before it reads a row. It gets the same one
+  repair, if none was used, and the second statement goes through every check again. The engine is
+  told a fixed sentence, never the database's message, which names columns. No other database
+  error is repaired. The audit row has `not_grouped`.
+- *Workspaces' own databases (ADR 0024)* get the same repair. The child process that runs their SQL
+  reports only the kind of database error, which is enough to know a grouping error. A repaired
+  question gets no other second try (DG-05.18, DG-05.22).
+- *Cost.* At most one more model call in a request, inside the same deadline (DG-02.12).
+- *Log.* `data_gateway_sql_repair` records the rejection and, for a function, its name.

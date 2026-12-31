@@ -29,6 +29,7 @@
 - An assistant that asks for more knowledge searches at once than one answer may make gets the ones within the limit. Before, all of them were refused and the answer said that the documents had nothing.
 - A reply that fails says why when the AI model is busy, the reply took too long or the question needed too many steps. A conversation whose first question failed is listed under that question, not as "Untitled conversation". "Your data" leaves out Memories for a role without them.
 - Data Gateway (off by default): an answer from a table whose rows the person may not all see now says so, under the answer and to the model, so their own rows are not given as a whole total. List the tables a role reads in full in the source's new `full_view`; every other table counts as partial. Refusals are given in plain words that neither deny nor confirm a record the person may not see. A workspace's own database never says so, since everyone in it sees the same rows. Upgrade the API and the gateway together.
+- Data Gateway: a follow-up such as "And in November?" is understood from the person's own earlier messages instead of being refused as vague; up to three, each cut to 500 characters, now reach the gateway's model provider. SQL that uses a function that is not allowed, a name that does not exist or an incomplete `GROUP BY` is corrected once instead of ending the question.
 
 ## 1.5.0
 

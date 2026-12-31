@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 import structlog
 
 from neuron_agent.data_gateway import envelope, valuecheck
-from neuron_agent.data_gateway.ask import lookups, on_users_words, value_refusal
+from neuron_agent.data_gateway.ask import lookups, on_users_words, users_words, value_refusal
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import Envelope, QueryMetricRequest, ReasonCode, Status
 from neuron_agent.data_gateway.engine import Context, Engine
@@ -81,7 +81,7 @@ def query_metric(
     if engine is not None and request.user_message is not None:
         context = Context(source.source_id, catalog, terms, role, datetime.now(UTC).date())
         first = on_users_words(
-            request.user_message,
+            users_words(request),
             engine,
             context,
             passages_found=request.passages_found,

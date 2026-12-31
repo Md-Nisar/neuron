@@ -84,6 +84,16 @@ _ALLOWED_FUNCTIONS = frozenset(
     }
 )
 
+# The same allowlist as an engine is told it, in the names PostgreSQL uses (a test checks that
+# the validator takes each one).
+FUNCTIONS_TEXT = (
+    "SUM, COUNT, AVG, MIN, MAX, STDDEV, VARIANCE, PERCENTILE_CONT, PERCENTILE_DISC, COALESCE, "
+    "NULLIF, GREATEST, LEAST, ABS, ROUND, CEIL, FLOOR, POWER, SQRT, LN, EXP, MOD, SIGN, LOWER, "
+    "UPPER, TRIM, LENGTH, SUBSTRING, CONCAT, REPLACE, LEFT, RIGHT, SPLIT_PART, CURRENT_DATE, "
+    "EXTRACT, DATE_TRUNC, TO_CHAR, TO_DATE, ROW_NUMBER, RANK, DENSE_RANK, NTILE, LAG, LEAD, "
+    "FIRST_VALUE, LAST_VALUE"
+)
+
 # The characters of a pattern that tests whether text is a number: digits, `\d`, a literal
 # point, ranges, anchors, groups, quantifiers, alternation, and a sign, colon or comma.
 _NUMBER_PATTERN = re.compile(r"(?:\\[d.]|[0-9\[\]^$+*?(){},|:.\-])+")
@@ -133,6 +143,7 @@ class Rejection(StrEnum):
     PII_COLUMN = "pii_column"
     WHOLE_ROW = "whole_row"
     UNCHECKED_COLUMNS = "unchecked_columns"
+    NOT_GROUPED = "not_grouped"  # found by the database, not here (`executor.NotGrouped`)
     INTERNAL = "internal"
 
 
@@ -417,7 +428,12 @@ def _check_nodes(tree: exp.Expr) -> Verdict | None:
         if isinstance(node, exp.Func) and not isinstance(node, (exp.Connector, exp.Exists)):
             name = _function_name(node)
             if name not in _ALLOWED_FUNCTIONS and not _allowed_in_one_form(node, name):
-                return _reject(Rejection.FUNCTION_NOT_ALLOWED, name.lower())
+                # As PostgreSQL writes it: sqlglot calls STRING_AGG "group_concat", and an engine
+                # told that name repeats the call (#1020, A4).
+                written = re.match(r"[A-Z_]+(?=\()", node.sql(dialect=DIALECT))
+                return _reject(
+                    Rejection.FUNCTION_NOT_ALLOWED, (written[0] if written else name).lower()
+                )
     return None
 
 

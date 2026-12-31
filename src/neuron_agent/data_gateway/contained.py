@@ -45,6 +45,7 @@ from neuron_agent.data_gateway.executor import (
     ExecutionBusy,
     ExecutionFailed,
     ExecutionTimeout,
+    NotGrouped,
     NotHardened,
     Rows,
 )
@@ -637,7 +638,7 @@ class ContainedExecutor:
             source_id=self._source.source_id,
             error=_type_name(reply),
         )
-        return ExecutionFailed()
+        return NotGrouped() if _type_name(reply) == "GroupingError" else ExecutionFailed()
 
     def _start(self, deadline: float) -> _Child:
         """A child in the place reserved for it, which is given back if none starts."""

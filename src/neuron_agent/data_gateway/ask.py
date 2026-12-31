@@ -21,6 +21,8 @@ through the envelope's rules (`envelope.py`).
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -34,7 +36,13 @@ import structlog
 
 from neuron_agent.data_gateway import envelope, valuecheck
 from neuron_agent.data_gateway.audit import Record, sql_hash
-from neuron_agent.data_gateway.contract import AskRequest, Envelope, ReasonCode, Status
+from neuron_agent.data_gateway.contract import (
+    AskRequest,
+    Envelope,
+    QueryMetricRequest,
+    ReasonCode,
+    Status,
+)
 from neuron_agent.data_gateway.engine import (
     MIN_ATTEMPT,
     T4,
@@ -46,17 +54,19 @@ from neuron_agent.data_gateway.engine import (
     Refusal,
     abandon_budget,
     caller_seconds_left,
+    repairable,
 )
 from neuron_agent.data_gateway.executor import (
     ExecutionBusy,
     ExecutionFailed,
     ExecutionTimeout,
+    NotGrouped,
     Rows,
     Runs,
 )
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, ValueScope
-from neuron_agent.data_gateway.validator import Catalog, Verdict, validate
+from neuron_agent.data_gateway.validator import Catalog, Rejection, Verdict, validate
 from neuron_agent.data_gateway.verified import Verified, match
 
 log = structlog.get_logger(__name__)
@@ -129,6 +139,18 @@ class VerdictCache:
 
 
 VERDICTS = VerdictCache()
+
+
+def users_words(request: AskRequest | QueryMetricRequest) -> str:
+    """The user's message as the check reads it: with their earlier ones, if any, so a follow-up
+    is judged on what it refers to rather than refused as vague (#1020, A3)."""
+    words = str(request.user_message)
+    if not request.earlier_messages:
+        return words
+    return (
+        f"{words}\n(The person's earlier messages in this conversation, oldest first, only to "
+        f"tell what the question refers to: {json.dumps(request.earlier_messages)})"
+    )
 
 
 def on_users_words(
@@ -239,7 +261,9 @@ def ask(
             rows = executor.run(verdict.statement, role=role, max_rows=request.max_rows)
         except ExecutionTimeout:
             return refused(Status.ERROR, ReasonCode.TIMEOUT)
-        except ExecutionFailed:
+        except ExecutionFailed as exc:
+            if isinstance(exc, NotGrouped) and record.rejection is None:
+                record.rejection = Rejection.NOT_GROUPED
             return refused(Status.ERROR, ReasonCode.INTERNAL)
         answer = envelope.answer(
             query_id=record.query_id,
@@ -283,7 +307,7 @@ def ask(
         if bound is None:
             proposal = _beside(engine, request.question, context)
         first = on_users_words(
-            str(request.user_message),
+            users_words(request),
             engine,
             context,
             passages_found=request.passages_found,
@@ -456,10 +480,19 @@ def ask(
                 return refusal
         return answered(verdict, decision.refs, envelope.Origin.ENGINE)
 
+    decision = _repaired(decision, engine, request, context, record)
+    repaired = record.rejection is not None
     answer = settled(decision)
+    if record.rejection is Rejection.NOT_GROUPED and not repaired and not looked:
+        grouped = _second(decision, engine, request, context, Verdict(reason=record.rejection))
+        if grouped is not decision:
+            record.sql_sha256 = None  # the row is about the second statement now
+            decision, repaired = grouped, True
+            answer = settled(decision)
     if (
         not other_columns
         or looked  # one more model call at most
+        or repaired
         or outside
         or answer.reason_code is not ReasonCode.NOT_IN_DATA
         or isinstance(engine, T4)
@@ -488,6 +521,54 @@ def ask(
         return answer
     log.info("data_gateway_second_try", used=True)
     return settled(second)
+
+
+_FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,39}")
+
+
+def _repaired(
+    proposal: Proposal, engine: Engine, request: AskRequest, context: Context, record: Record
+) -> Proposal:
+    """`proposal`, or the engine's second one when the validator rejects its SQL for
+    something the engine can put right (#1020, A4). Asked once; the caller checks the result
+    like any proposal. When the engine fails or now declines, the first stands, and is refused:
+    a rejected statement does not show that the data lacks the answer. The audit has the
+    first rejection, also beside an answer, unless the second statement is rejected too."""
+    verdict = validate(
+        proposal.sql, context.catalog, max_rows=request.max_rows, source_id=context.source_id
+    )
+    if verdict.ok or not repairable(verdict) or getattr(engine, "repair", None) is None:
+        return proposal
+    record.rejection = verdict.reason
+    return _second(proposal, engine, request, context, verdict)
+
+
+def _second(
+    proposal: Proposal, engine: Engine, request: AskRequest, context: Context, verdict: Verdict
+) -> Proposal:
+    """The engine's second proposal, told of `verdict`; `proposal` when it has none or the
+    caller would not wait for it and its checks."""
+
+    def late() -> bool:
+        left = caller_seconds_left()
+        return left is not None and left <= MIN_ATTEMPT
+
+    repair = getattr(engine, "repair", None)
+    if repair is None or late():
+        return proposal
+    # The function's name only when it is a plain name: any other detail can echo the question.
+    function = verdict.detail if verdict.reason is Rejection.FUNCTION_NOT_ALLOWED else ""
+    log.info(
+        "data_gateway_sql_repair",
+        rejection=verdict.reason,
+        function=function if _FUNCTION.fullmatch(function) else None,
+    )
+    try:
+        second: Proposal | Refusal = repair(request.question, context, proposal.sql, verdict)
+    except Exception as exc:  # noqa: BLE001 - the first proposal's refusal stands
+        log.warning("data_gateway_engine_failed", error=type(exc).__name__)
+        return proposal
+    return proposal if isinstance(second, Refusal) or late() else second
 
 
 def lookups(

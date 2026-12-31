@@ -92,6 +92,11 @@ class AskRequest(_Model):
     # tool from the run, never by the model. A term the user's documents define is then not
     # asked back on the user's words alone; out-of-scope questions are still refused.
     passages_found: StrictBool = False
+    # The user's own messages before that one, oldest first (#1020, A3): set like it. They only
+    # tell what a follow-up such as "And in November?" refers to.
+    earlier_messages: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(
+        default_factory=list, max_length=3
+    )
 
 
 class FilterOp(StrEnum):
@@ -140,6 +145,11 @@ class QueryMetricRequest(_Model):
     # As on `AskRequest` (DG-02.08, DG-02.10): set by Neuron's tool from the run, not the model.
     user_message: str | None = Field(default=None, min_length=1, max_length=4000)
     passages_found: StrictBool = False
+    # The user's own messages before that one, oldest first (#1020, A3): set like it. They only
+    # tell what a follow-up such as "And in November?" refers to.
+    earlier_messages: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(
+        default_factory=list, max_length=3
+    )
 
 
 # --- Responses --------------------------------------------------------------------------

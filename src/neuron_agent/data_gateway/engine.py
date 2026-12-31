@@ -37,10 +37,13 @@ from neuron_agent.data_gateway.contract import ReasonCode
 from neuron_agent.data_gateway.semantic import Term
 from neuron_agent.data_gateway.validator import (
     DIALECT,
+    FUNCTIONS_TEXT,
     MAX_SQL_CHARS,
     Catalog,
     PiiPolicy,
+    Rejection,
     Tag,
+    Verdict,
     readable,
 )
 
@@ -274,6 +277,52 @@ class Baseline:
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
         return parse(self._complete(self.prompt(question, context)))
 
+    def repair(
+        self, question: str, context: Context, sql: str, verdict: Verdict
+    ) -> Proposal | Refusal:
+        """A second decision after the validator, or the database for its grouping, rejected
+        `sql`, told why in a fixed sentence."""
+        why = _REPAIRABLE[verdict.reason or Rejection.INTERNAL]
+        if verdict.detail in _WHO_ASKS:
+            why += _NO_ASKER
+        prompt = (
+            self.prompt(question, context)
+            + "\n\nYou answered with this SQL, which was not run:\n"
+            + f"{sql[:_MAX_REPAIR_CHARS]}\nWhy: {why.format(verdict.detail)}\n"
+            + f"The only functions allowed are: {FUNCTIONS_TEXT}.\n"
+            + "Decide again and reply with JSON only, in one of the shapes above."
+        )
+        return parse(self._complete(prompt))
+
+
+_MAX_REPAIR_CHARS = 4_000
+# What a model can put right once it is told. Every other rejection is a rule it tried to pass,
+# and gets no second try. A hidden column and one that does not exist get the same words, with no
+# name or detail, or whether a question is answered would tell them apart.
+_COLUMN = "it names a column or alias that does not exist, or that may not be used so."
+_REPAIRABLE = {
+    Rejection.PARSE: "it is not one valid PostgreSQL SELECT.",
+    Rejection.FUNCTION_NOT_ALLOWED: "the function {} is not allowed.",
+    Rejection.CAST_NOT_ALLOWED: "a cast to {} is not allowed.",
+    Rejection.UNKNOWN_IDENTIFIER: _COLUMN,
+    Rejection.FREE_TEXT_COLUMN: _COLUMN,
+    Rejection.PII_COLUMN: _COLUMN,
+    # Checked after a missing column and before a hidden one, so they would tell them apart.
+    Rejection.WHOLE_ROW: _COLUMN,
+    Rejection.UNCHECKED_COLUMNS: _COLUMN,
+    Rejection.NOT_GROUPED: "each column it returns must be in GROUP BY or inside an aggregate.",
+}
+# Written to find "my team"; told only that they are not allowed, a model gave the question up.
+_WHO_ASKS = frozenset({"current_user", "session_user"})
+_NO_ASKER = (
+    " It is not needed to limit the rows: they are already only those the person asking may see. "
+    "Nothing here says which row is the person's own."
+)
+
+
+def repairable(verdict: Verdict) -> bool:
+    return verdict.reason in _REPAIRABLE
+
 
 _MAX_OBJECT_STARTS = 50
 _FINISH_REASONS = frozenset({"length", "content_filter", "tool_calls", "function_call"})
@@ -317,7 +366,14 @@ def _without_thinking(text: str) -> str:
 def parse(text: str) -> Proposal | Refusal:
     """The engine's decision. Any reply that is not one of the three shapes is an error; prose
     anywhere in it is dropped."""
-    reply = _decision(_without_thinking(text)[:_MAX_REPLY_CHARS])
+    body = _without_thinking(text)[:_MAX_REPLY_CHARS]
+    reply = _decision(body)
+    if reply is None:
+        # A model often leaves out only the last bracket of a long reply. `values` comes last, so
+        # without it more was lost, and the check on the values would have nothing to check.
+        closed = _decision(body + "}")
+        if isinstance(closed, dict) and isinstance(closed.get("values"), list):
+            reply = closed
     if not isinstance(reply, dict):
         return _unreadable(text, "no_decision")
     action = reply.get("action")
