@@ -218,9 +218,9 @@ def _place(url: str) -> dict[str, Any]:
 
 @pytest.mark.postgres
 def test_the_script_makes_nothing_until_it_has_a_password() -> None:
-    script = (HOSTED / "shop.sql").read_text()
+    script = (HOSTED / "shop.sql").read_bytes()
     with psycopg.connect(_DSN) as conn, pytest.raises(psycopg.errors.RaiseException):
-        conn.execute(script.encode())
+        conn.execute(script)
 
 
 @pytest.mark.postgres

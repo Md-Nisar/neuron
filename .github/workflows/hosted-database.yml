@@ -62,15 +62,20 @@ jobs:
           docker logs postgres >&2
           exit 1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      # Locked, and no package or project is built, so no setup script runs (as in nightly-eval).
+      # The gateway's child process ignores PYTHONPATH, so a .pth file names the source instead.
       - run: |
           uv python install 3.13
-          uv sync --locked
+          uv sync --locked --no-build --no-install-project --no-install-package forbiddenfruit
+          echo "$PWD/src" > .venv/lib/python3.13/site-packages/neuron-source.pth
       - name: Connect to the hosted database and ask
         env:
           HOSTED_DATABASE_URL: ${{ secrets.HOSTED_DATABASE_URL }}
           HOSTED_DATABASE_PASSWORD: ${{ secrets.HOSTED_DATABASE_PASSWORD }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        # The faulthandler limit ends the run, so it must cover retried model calls.
         run: >-
-          .venv/bin/python -m pytest -m integration -s --tb=short --junitxml=hosted-junit.xml
+          .venv/bin/python -m pytest -m integration -s --tb=short -o faulthandler_timeout=900
+          --junitxml=hosted-junit.xml
           tests/integration/test_postgres_hosted_database.py::test_a_hosted_database_answers
       - run: .venv/bin/python scripts/require_postgres_tests.py hosted-junit.xml
