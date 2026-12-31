@@ -1,0 +1,76 @@
+name: hosted-database
+
+# Neuron's data gateway against a real hosted PostgreSQL over the internet (DG-05.14), with the
+# made-up shop of tests/integration/hosted/shop.sql. By hand only. The repository's logs are
+# public, so the database's address is masked as well as its password.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-database
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The secrets are `ai-review` environment secrets, which only `main` may use (audit L-08).
+    environment: ai-review
+    timeout-minutes: 20
+    env:
+      # The gateway's own store. The image postgres-integration pins.
+      POSTGRES_IMAGE: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+      HOSTED_MODEL: nvidia/nemotron-3.5-super-vl-120b-a12b
+    steps:
+      - name: Check the secrets and mask the address
+        env:
+          HOSTED_DATABASE_URL: ${{ secrets.HOSTED_DATABASE_URL }}
+          HOSTED_DATABASE_PASSWORD: ${{ secrets.HOSTED_DATABASE_PASSWORD }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          for name in HOSTED_DATABASE_URL HOSTED_DATABASE_PASSWORD NVIDIA_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set in the ai-review environment."
+              exit 1
+            fi
+          done
+          # As the page shows it, with no password in it, so nothing printed needs a check.
+          shape='^postgresql://postgres\.([a-z0-9]+):\[[A-Z-]+\]@([a-z0-9.-]+):[0-9]+/postgres$'
+          if ! [[ "$HOSTED_DATABASE_URL" =~ $shape ]]; then
+            echo "::error::HOSTED_DATABASE_URL is not Supabase's Session pooler line, with [YOUR-PASSWORD] left in it."
+            exit 1
+          fi
+          echo "::add-mask::${BASH_REMATCH[1]}"
+          echo "::add-mask::${BASH_REMATCH[2]}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start Postgres
+        # A random password per run: the database lives only as long as the job.
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "APP_TEST_POSTGRES_DSN=postgresql://postgres:$password@localhost:5432/postgres" >> "$GITHUB_ENV"
+          docker run -d --name postgres -p 5432:5432 -e POSTGRES_PASSWORD="$password" "$POSTGRES_IMAGE"
+          for _ in $(seq 30); do
+            docker exec postgres pg_isready -h 127.0.0.1 -U postgres && exit 0
+            sleep 2
+          done
+          docker logs postgres >&2
+          exit 1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: |
+          uv python install 3.13
+          uv sync --locked
+      - name: Connect to the hosted database and ask
+        env:
+          HOSTED_DATABASE_URL: ${{ secrets.HOSTED_DATABASE_URL }}
+          HOSTED_DATABASE_PASSWORD: ${{ secrets.HOSTED_DATABASE_PASSWORD }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: >-
+          .venv/bin/python -m pytest -m integration -s --tb=short --junitxml=hosted-junit.xml
+          tests/integration/test_postgres_hosted_database.py::test_a_hosted_database_answers
+      - run: .venv/bin/python scripts/require_postgres_tests.py hosted-junit.xml

@@ -113,8 +113,9 @@ Approving means you would have been comfortable writing this code yourself.
    as a secret of that environment (get a free key at build.nvidia.com), then delete any
    `NVIDIA_API_KEY` repository secret. A repository secret is readable by any workflow on
    any branch, including one added in a PR; an environment secret limited to `main` is
-   readable only by `ai-review` (which runs from `main` through `pull_request_target`) and
-   `nightly-eval` (audit L-08). `ai-review` never checks out or runs the PR: it reads the
+   readable only by `ai-review` (which runs from `main` through `pull_request_target`),
+   `nightly-eval` and `hosted-database` (audit L-08). `hosted-database`, started by hand, also
+   reads `HOSTED_DATABASE_URL` and `HOSTED_DATABASE_PASSWORD`. `ai-review` never checks out or runs the PR: it reads the
    PR's commits only through `git diff`, and reviews against the base branch's checklists. Optionally set the repository
    variable `AI_REVIEW_MODELS` to a comma-separated list of model ids to try in order;
    the default is `nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotron-3.5-super-vl-120b-a12b,deepseek-ai/deepseek-v4.1-flash,z-ai/glm-5.3`
