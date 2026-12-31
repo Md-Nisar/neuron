@@ -274,6 +274,52 @@ def test_a_companys_full_name_is_taken_from_the_companys_own_rows(
     assert "'EAST Holdings, Inc'" in gateway.ask()["explain"]["sql"]
 
 
+@pytest.mark.parametrize(
+    ("kind", "newest", "period", "outside"),
+    [
+        ("date", "'2025-12-31'", "\"order\" >= '2018-01-01' AND \"order\" < '2019-01-01'", True),
+        ("date", "'2025-12-31'", 'EXTRACT(YEAR FROM "order") = 2026', True),
+        (
+            "date",
+            "'2025-12-31'",
+            "\"order\" = '2025-12-30'",
+            False,
+        ),  # a quiet day before the newest
+        (
+            "timestamp with time zone",
+            "'2025-12-31 10:00Z'",
+            "DATE_TRUNC('month', \"order\") = '2026-02-01'",
+            True,
+        ),
+        (
+            "timestamp with time zone",
+            "now() - interval '1 day'",
+            '"order" >= CURRENT_DATE + 1',
+            False,
+        ),
+    ],
+)
+def test_a_period_outside_the_companys_own_rows_is_not_answered_with_zero(
+    gateway: Gateway,
+    plain: Shop,  # noqa: F811
+    kind: str,
+    newest: str,
+    period: str,
+    outside: bool,
+) -> None:
+    columns = {"id": {"type": "integer"}, "order": {"type": kind}}
+    plain.admin(
+        f"ALTER TABLE public.orders ADD \"order\" {kind} DEFAULT '2025-01-01'",
+        f'INSERT INTO public.orders (id, "order") VALUES (2, {newest})',  # noqa: S608
+    )
+    gateway.change("tables = %s::jsonb", json.dumps({"public.orders": columns}))
+    gateway.sql = f"SELECT COUNT(*) FROM public.orders WHERE {period}"  # noqa: S608
+    gateway.settings.workspace_check_dates = False
+    assert gateway.ask()["result"]["rows"] == [[0]]
+    gateway.settings.workspace_check_dates = True  # the default
+    assert gateway.ask().get("reason_code") == ("not_in_data" if outside else None)
+
+
 def test_a_value_in_another_column_is_asked_for_once_more(gateway: Gateway) -> None:
     gateway.change(
         "tables = %s::jsonb",

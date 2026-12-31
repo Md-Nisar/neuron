@@ -120,6 +120,11 @@ class DataGatewaySettings(BaseSettings):
     # On the operator's sources, and on workspaces' own (the owner's choice, 2026-12-30).
     question_words: bool = False
     workspace_question_words: bool = True
+    # `ask` refuses a question as not in the data when its period lies wholly before or after the
+    # rows the caller can see, instead of answering zero (DG-05.23): on the operator's sources,
+    # and on workspaces' own.
+    check_dates: bool = False
+    workspace_check_dates: bool = True
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -37,6 +37,7 @@ LOOKUP_ROWS = 10  # an unscoped lookup only asks whether any visible row holds t
 MAX_QUESTION_WORDS = 60  # past it, a refused question is not searched for phrases
 MIN_PHRASE = 4  # characters: "in" and "or" are state codes too
 MAX_COLUMNS_SEARCHED = 40  # per question, for a value compared with a wrong column
+LIVE_DAYS = 7  # rows this new: a period after the newest row is empty, not missing
 MAX_LOOKUPS = 10  # per question: past it, the remaining values are inconclusive
 _WORD = re.compile(r"[\w+#.-]+")
 
@@ -545,6 +546,96 @@ def _is_tied(join: exp.Join) -> bool:
         and join.alias_or_name in (part.this.table, part.expression.table)
         for part in _parts(on, exp.And)
     )
+
+
+def outside_dates(sql: str, catalog: Catalog, run: Run, today: date) -> bool:
+    """Whether a condition every row must meet limits a date column to a period wholly before or
+    after the rows the caller can see (DG-05.23): counting them gives a zero that says nothing.
+    Each limit is looked up on its own, so a quiet day between other days stays a true zero. A
+    period after the newest row counts only when no row is of the last `LIVE_DAYS` days: where rows
+    still come in, none today is an answer. A lookup that cannot run refuses nothing."""
+    run = _bounded(run, MAX_LOOKUPS)
+    known: dict[str, bool | None] = {}
+    since = exp.cast(exp.Literal.string(str(today - timedelta(days=LIVE_DAYS))), "date")
+
+    def none_where(table: str, condition: exp.Expr) -> bool | None:
+        schema, name = table.split(".", 1)
+        source = exp.table_(name, db=schema, quoted=True)
+        query = exp.select("1").from_(source).where(condition).limit(1).sql(dialect=DIALECT)
+        if query not in known:
+            rows = run(query, 1)
+            known[query] = None if rows is None else not rows.rows
+        return known[query]
+
+    def is_outside(table: str, column: str, limit: exp.Expr) -> bool:
+        if not none_where(table, limit):
+            return False
+        recent = exp.GTE(this=exp.column(column, quoted=True), expression=since)
+        return isinstance(limit, exp.LT | exp.LTE) or bool(none_where(table, recent))
+
+    return any(
+        is_outside(*limit)
+        for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
+        for part in _parts(condition, exp.And)
+        for limit in _date_limits(part, catalog)
+    )
+
+
+_FLIPPED: dict[type[exp.Expr], type[exp.Binary]] = {
+    exp.GT: exp.LT,
+    exp.GTE: exp.LTE,
+    exp.LT: exp.GT,
+    exp.LTE: exp.GTE,
+    exp.EQ: exp.EQ,
+}
+
+
+def _date_limits(node: exp.Expr, catalog: Catalog) -> list[tuple[str, str, exp.Expr]]:
+    """The table, the column and each limit (`<`, `<=`, `>`, `>=`) that `node` sets to a date
+    column by a value no column is in; a `=` and a `BETWEEN` are two."""
+    found: list[tuple[str, str, exp.Expr]] = []
+    for side, kind, value in _sides(node):
+        column = _dated(side)
+        table = _table_of(column, catalog) if column is not None else None
+        if column is None or table is None or value.find(exp.Column, exp.Query, exp.AggFunc):
+            continue
+        spec = catalog.tables[table].get(column.name)
+        if spec is None or not _DATED.match(spec.type):
+            continue
+        plain = side.copy().transform(_without_table)
+        for one in (exp.GTE, exp.LTE) if kind is exp.EQ else (kind,):
+            found.append((table, column.name, one(this=plain.copy(), expression=value.copy())))
+    return found
+
+
+def _sides(node: exp.Expr) -> list[tuple[exp.Expr, type[exp.Binary], exp.Expr]]:
+    """What `node` compares, each side first in turn, with the comparison read from it."""
+    if isinstance(node, exp.Between):
+        return [(node.this, exp.GTE, node.args["low"]), (node.this, exp.LTE, node.args["high"])]
+    if isinstance(node, exp.Binary) and (flipped := _FLIPPED.get(type(node))):
+        return [(node.this, type(node), node.expression), (node.expression, flipped, node.this)]
+    return []
+
+
+def _without_table(node: exp.Expr) -> exp.Expr:
+    return exp.column(node.name, quoted=True) if isinstance(node, exp.Column) else node
+
+
+_DATED = re.compile(r"date|timestamp", re.IGNORECASE)
+
+
+def _dated(side: exp.Expr) -> exp.Column | None:
+    """The column `side` is, or is the day, the start of the period or the year of."""
+    while not isinstance(side, exp.Column):
+        if isinstance(side, exp.Extract) and side.name.upper() == "YEAR":
+            side = side.expression
+        elif isinstance(side, exp.Paren | exp.Date | exp.TimestampTrunc) or (
+            isinstance(side, exp.Cast) and _DATED.match(side.to.sql(dialect=DIALECT))
+        ):
+            side = side.this
+        else:
+            return None
+    return side
 
 
 def _is_part_of(table: str, columns: Mapping[str, object]) -> bool:

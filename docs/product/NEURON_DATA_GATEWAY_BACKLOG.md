@@ -2039,6 +2039,7 @@ the web app. Neuron then answers from that database and no other.
 | DG-05.20 | Say that a question can include earlier messages | S | .10 |
 | DG-05.21 | A company by the name people use, behind a setting | S | .16 |
 | DG-05.22 | Ask again when the data holds a refused question's words, behind a setting | S | .18 |
+| DG-05.23 | Say that a period is outside the data, behind a setting | S | .16 |
 
 Stories .02 to .06 can be done in any order. **A company can first ask questions after .10**, which merges only when its attack cases pass.
 
@@ -2324,3 +2325,15 @@ that it is not there.
 - [x] It can be turned off. It is on by default for workspaces' own databases, off for operators' sources.
 - [x] Measured on 99 new questions against a mark set first: 28 to 32 correct of 59, wrong answers and correct refusals unchanged
       ([record](../releases/data-gateway-e05/dg-05.22-record.md)).
+
+### DG-05.23 Say that a period is outside the data, behind a setting
+
+**Story.** As a user, I want "How many complaints were there in 2018?" to tell me that the data does not cover 2018, so that I do not take
+a 0 for an answer.
+
+- [x] When every row a question counts must be of a period wholly before or after the rows the caller can see, it is refused as not in the
+      data. A quiet day between other days is still answered 0.
+- [x] Where rows still come in (one in the last 7 days), a period after the newest row is still answered.
+- [x] It can be turned off. It is on by default for workspaces' own databases, off for operators' sources.
+- [x] Measured on 68 new questions against a mark set first: correct refusals 1 to 35 of 38, wrong answers 36 to 3, no correct answer lost
+      ([record](../releases/data-gateway-e05/dg-05.23-record.md)).
