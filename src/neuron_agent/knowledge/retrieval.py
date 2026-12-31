@@ -131,7 +131,7 @@ _ANN_SETTINGS = (
 # Query parameters are stripped so signed tokens in a fetched URL never leak into citations.
 WEB_SOURCE = (
     "CASE WHEN d.source_type = 'web' THEN split_part(d.source_ref, '?', 1) END AS source_url,"
-    " d.fetched_at"
+    " d.fetched_at, d.mime_type"
 )
 _PASSAGES = (
     "SELECT c.chunk_id, c.doc_id, c.kb_id, d.title, c.ordinal, c.text, c.headings,"
@@ -158,6 +158,7 @@ class Passage:
     # A web page's (RAG-10.02): where it was fetched from, and when. None for a file.
     source_url: str | None = None
     fetched_at: datetime | None = None
+    mime_type: str | None = None
 
 
 @dataclass(frozen=True)

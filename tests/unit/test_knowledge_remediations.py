@@ -373,6 +373,14 @@ async def test_request_body_limit_middleware_handles_root_path() -> None:
     assert seen_calls == 1
 
 
+def test_only_the_figures_of_the_text_shown_support_an_answer() -> None:
+    from neuron_agent.knowledge.tools import _minted
+
+    text, refs = _minted([({}, {"text": "7 " + "x" * 9000 + " 42"})])
+    assert " 42" not in text
+    assert [ref["values"] for ref in refs.values()] == [["7"]]
+
+
 def test_capped_preserves_longest_prefix_under_json_escape_expansion() -> None:
     non_latin = "こんにちは世界" * 5000
     text, shown = _capped([{"cite_id": "abc", "text": non_latin}])

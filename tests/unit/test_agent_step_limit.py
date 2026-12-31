@@ -98,7 +98,28 @@ async def test_a_looping_model_stops_at_the_iteration_limit(
     with pytest.raises(AgentStepLimitError):
         await graph.ainvoke(state, context=_ALLOWED)  # type: ignore[attr-defined]
 
+    assert script.calls == 5  # the last call is made again twice
+
+
+@pytest.mark.parametrize(
+    "stray",
+    [
+        _calculator_call(9),  # a tool it was not offered
+        AIMessage("", tool_calls=[{"name": "AgentAnswer", "args": {"answer": 1}, "id": "bad"}]),
+    ],
+    ids=["tool-call", "invalid-answer"],
+)
+async def test_a_last_call_that_does_not_answer_is_made_again(
+    monkeypatch: pytest.MonkeyPatch, stray: AIMessage
+) -> None:
+    """Two questions answered on one try ended in the step-limit error on the next (#1020, A7)."""
+    script = _Script(iter([_calculator_call(0), stray, AIMessage(content="42")]))
+    graph = _graph(monkeypatch, script, max_agent_iterations=2)
+
+    result = await graph.ainvoke({"messages": [HumanMessage(content="hi")]}, context=_ALLOWED)  # type: ignore[attr-defined]
+
     assert script.calls == 3
+    assert result["answer"].answer == "42"
 
 
 async def test_the_last_allowed_model_call_is_offered_no_tools_so_it_answers(

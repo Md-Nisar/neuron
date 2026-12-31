@@ -67,6 +67,12 @@ describe("data cards under an answer (DG-02.05)", () => {
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
+  it("flags numbers that are not in a cited spreadsheet, without a data citation", () => {
+    render(<DataCards citations={[]} numbersUnmatched={1} />);
+    expect(screen.getByText(/1 number in this answer is not in the data/)).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
   it("says when a result covers only the records the person can see", () => {
     const text = /Covers only the records you can see/;
     const { rerender } = render(
