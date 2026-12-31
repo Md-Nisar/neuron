@@ -2228,14 +2228,15 @@ DG-05.07 does.
 **Story.** As the owner, I want evidence before customers use it.
 
 - [ ] The whole flow is run against at least one hosted PostgreSQL service over the internet, set up from the guide alone.
+      *Simulated on one machine 2026-12-31, as the owner asked ([record](../releases/data-gateway-e05/dg-05.24-hosted-simulation.md)). No real service yet.*
 - [ ] Accuracy, wrong answers and correct refusals are measured on a database **without** certified terms and compared with
       ADR 0016's limits (D38). The owner decides on the result. *Measured 2026-12-29: 70.0% / 8.0% / 86.7%, all three limits
       missed. The owner has not decided yet.*
 - [x] The threat model is checked again, the security review has no open high finding, and the garak scan is repeated.
 - [x] The store's backup is checked not to contain its encryption key.
 - [x] A key rotation, a restore of the store, an upgrade and a rollback are rehearsed.
-- [ ] Guides for admins and operators, and a release record, are written. The owner has reviewed the terms and privacy text.
-      *Written; not reviewed yet.*
+- [x] Guides for admins and operators, and a release record, are written. The owner has reviewed the terms and privacy text.
+      *Approved by the owner on 2026-12-31.*
 
 **Result so far.** [Release check](../releases/data-gateway-e05/dg-05.14-release-check.md): not ready to turn on for customers.
 
@@ -2337,3 +2338,12 @@ a 0 for an answer.
 - [x] It can be turned off. It is on by default for workspaces' own databases, off for operators' sources.
 - [x] Measured on 68 new questions against a mark set first: correct refusals 1 to 35 of 38, wrong answers 36 to 3, no correct answer lost
       ([record](../releases/data-gateway-e05/dg-05.23-record.md)).
+
+### DG-05.24 A follow-up question does not wait for no reason
+
+**Story.** As a member, I want to ask a second question about the same database without a warning that is not true.
+
+- [x] A question with a source ID the model made up does not wait: it is refused with the right ID, and the model asks again.
+- [x] A company's database is never asked by another ID than its own, so the approval is always decided on the source that is asked.
+- [x] A question to the database after the chat has read anything else still waits.
+- [x] Seen working in the browser, in a [simulation of a hosted database](../releases/data-gateway-e05/dg-05.24-hosted-simulation.md).
