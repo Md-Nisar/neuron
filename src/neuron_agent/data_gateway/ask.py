@@ -44,6 +44,7 @@ from neuron_agent.data_gateway.contract import (
     Status,
 )
 from neuron_agent.data_gateway.engine import (
+    ME,
     MIN_ATTEMPT,
     T4,
     Context,
@@ -173,6 +174,7 @@ def on_users_words(
         context.role,
         context.today,
         context.terms,
+        context.asker_column,
         engine.name,
         engine.version,
         passages_found,
@@ -213,6 +215,21 @@ def _on_users_words(
     return None
 
 
+_WIDE_MY = re.compile(
+    r"\b(my|our)\s+(business unit|bu|department|division|region|country|company|organi[sz]ation)\b",
+    re.IGNORECASE,
+)
+_FIRST_PERSON = re.compile(r"\b(i|me|my|mine|myself)\b", re.IGNORECASE)
+
+
+def _only_wide_my(question: str) -> bool:
+    """Whether a question speaks of the person asking only as "my business unit" or the like:
+    the rows they may see are that group already. Seen live (#1020, B06), an engine that knew
+    who was asking looked up where they work instead, though its prompt says not to."""
+    rest, wide = _WIDE_MY.subn("", question)
+    return wide > 0 and _FIRST_PERSON.search(rest) is None
+
+
 def ask(
     request: AskRequest,
     *,
@@ -230,7 +247,10 @@ def ask(
     question_words: bool = False,
     check_dates: bool = False,
     listed: Listed | None = None,
+    employee_id: str | None = None,
 ) -> Envelope:
+    """`employee_id` is the caller's own id from the identity assertion, never from the request
+    or the model. It only says which record "my" means: the database decides what they may see."""
     started = time.monotonic()
     catalog = source.catalog()
     terms = store.terms() if store is not None else ()
@@ -283,6 +303,8 @@ def ask(
         record.row_count = answer.result.row_count if answer.result else None
         return answer
 
+    # T4's writer is not told who asks, so its SQL for "my balance" would cover everyone's.
+    known = employee_id and not isinstance(engine, T4) and not _only_wide_my(request.question)
     context = Context(
         source.source_id,
         catalog,
@@ -292,6 +314,7 @@ def ask(
         row_security=not source.shared_login,
         version=version,
         listed=listed or {},
+        asker_column=source.asker_column if known else None,
     )
     record.passages_found = request.passages_found
     found = match(request.question, verified)
@@ -427,7 +450,10 @@ def ask(
         decision, looked = looked_again, True
 
     def settled(decision: Proposal) -> Envelope:
+        # The asker's own id is not a value of the question; the literal check below still looks.
         named = decision.values
+        if context.asker_column is not None:
+            named = tuple(value for value in named if value.stored != ME)
         refusal = value_refusal(
             lambda: valuecheck.check(named, catalog, source.value_scope, run), refused
         )
@@ -456,12 +482,19 @@ def ask(
             verdict = validate(
                 neutral, catalog, max_rows=request.max_rows, source_id=source.source_id
             )
+        mine = False
+        if verdict.sql is not None and context.asker_column is not None and employee_id:
+            own = valuecheck.with_asker(verdict.sql, ME, employee_id)
+            if own is None:
+                return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
+            mine = own != verdict.sql
+            verdict = validate(own, catalog, max_rows=request.max_rows, source_id=source.source_id)
         if verdict.sql is not None:
             checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
 
             def literals() -> valuecheck.Outcome:
                 nonlocal checked, verdict
-                if match_spelling:
+                if match_spelling and not mine:  # a near id is another person
                     spelt = valuecheck.stored_spelling(checked, catalog, run, names=match_names)
                     if spelt != checked:
                         verdict = validate(

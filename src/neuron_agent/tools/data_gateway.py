@@ -221,7 +221,10 @@ class _Gateway:
             # The exception's type only, so a timeout can be told from a refused connection.
             log.warning("data_gateway_unavailable", path=path, error=type(exc).__name__)
             raise ToolException(_UNAVAILABLE) from None
-        return _framed(parsed), parsed
+        # A workspace's own source is never sent the id.
+        if principal is None or principal.workspace is not None or own:
+            return _framed(parsed), parsed
+        return _framed(parsed, principal.employee_id), parsed
 
     async def sent(
         self,
@@ -297,8 +300,12 @@ class _Gateway:
         return framed, _citable(parsed)
 
 
-def _framed(parsed: BaseModel) -> str:
+def _framed(parsed: BaseModel, employee_id: str | None = None) -> str:
     shown = parsed.model_dump(mode="json", exclude_none=True)
+    if employee_id and shown.get("explain"):
+        # The gateway put the caller's own id into the SQL. The user's citation keeps it; the
+        # model gets the placeholder, so it cannot write the id into a later question.
+        shown["explain"]["sql"] = shown["explain"]["sql"].replace(f"'{employee_id}'", "'@me'")
     return frame(_FRAMING + _advice(parsed), "data", shown)
 
 
@@ -345,7 +352,9 @@ def data_specs(
         max_rows: Annotated[int, Field(ge=1, le=50)] = 20,
     ) -> tuple[str, Citable]:
         """Ask a question about a data source in plain words. The service writes and runs the
-        query under the user's own access, or refuses with a reason. Cite the reply's
+        query under the user's own access, or refuses with a reason. When the user asks about
+        themselves, keep "my" or "I" in the question: the service may know who they are, and
+        you do not. Cite the reply's
         `query_id`: the user is shown its SQL, terms and trust label from the citation."""
         return await gateway.answer(
             "/v1/ask",

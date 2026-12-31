@@ -109,6 +109,9 @@ class Context:
     phrases: tuple[Phrase, ...] = ()  # what the data holds of a question refused as not in it
     # Only of columns whose values someone chose to send to the model (ADR 0024, DG-05.25).
     listed: Listed = field(default_factory=dict)
+    # The column that holds the asker's own id, when both are known: the engine is told that it
+    # equals `ME`, and never the id itself.
+    asker_column: str | None = None
 
 
 class Engine(Protocol):
@@ -121,6 +124,16 @@ class Engine(Protocol):
 _CALLER = """data role {role}. The database itself already limits every table to the caller's rows:
 do not add filters for that."""
 _WORKSPACE_CALLER = """a member of the workspace the database belongs to. They may see every row."""
+
+# Written by the engine where the asker's own id belongs; `ask` puts the id in.
+ME = "@me"
+_ASKER = """
+The person asking is the one whose {column} is '{me}'. Use this only for their own
+records ("how much leave do I have", "my rating") and for the people who report to them ("my
+team"): compare this column, or another that holds the same ids, with the literal '{me}' exactly
+as written, and the service puts the real id in. Leave it out of "values". For any wider group
+("my business unit", "my department", "my region") do not use it, and do not look up where the
+person works: the rows are already that group."""
 
 PROMPT = """You answer questions about a PostgreSQL 16 database for one caller.
 
@@ -255,7 +268,8 @@ class Baseline:
             today=context.today.isoformat(),
             caller=(_CALLER if context.row_security else _WORKSPACE_CALLER).format(
                 role=context.role
-            ),
+            )
+            + (_ASKER.format(column=context.asker_column, me=ME) if context.asker_column else ""),
             schema=schema_text(context.catalog, context.listed),
             terms=terms_text(context.terms),
             question=question,
@@ -284,7 +298,7 @@ class Baseline:
         `sql`, told why in a fixed sentence."""
         why = _REPAIRABLE[verdict.reason or Rejection.INTERNAL]
         if verdict.detail in _WHO_ASKS:
-            why += _NO_ASKER
+            why += _USE_ME if context.asker_column else _NO_ASKER
         prompt = (
             self.prompt(question, context)
             + "\n\nYou answered with this SQL, which was not run:\n"
@@ -318,6 +332,7 @@ _NO_ASKER = (
     " It is not needed to limit the rows: they are already only those the person asking may see. "
     "Nothing here says which row is the person's own."
 )
+_USE_ME = f" To compare with the person asking, use the literal '{ME}' as described above."
 
 
 def repairable(verdict: Verdict) -> bool:

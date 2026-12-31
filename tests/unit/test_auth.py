@@ -739,3 +739,31 @@ async def test_a_failed_jwks_fetch_fails_the_next_verifications_closed_without_r
     with pytest.raises(AuthenticationUnavailableError):
         await verifier.verify(header)
     assert client.fetches == 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("claim", "kept"),
+    [
+        ("EMP4", "EMP4"),
+        ("", None),
+        (["EMP4"], None),
+        (4, None),
+        ("EMP4' OR '1'='1", None),
+        ("E" * 65, None),
+        ("EMP4\n", None),
+    ],
+)
+async def test_the_employee_id_is_the_configured_claim_when_it_is_one_plain_id(
+    claim: object, kept: str | None
+) -> None:
+    private, public = _key_pair()
+    settings = _settings()
+    verifier = TokenVerifier(settings)
+    verifier._client = FakeJWKClient(public)  # type: ignore[assignment]
+    token = f"Bearer {_token(private, employee_id=claim)}"
+    assert (await verifier.verify(token)).employee_id is None  # no claim is configured
+    settings.auth_employee_id_claim = "employee_id"
+    principal = await verifier.verify(token)
+    assert principal.employee_id == kept
+    assert "EMP4" not in repr(principal)

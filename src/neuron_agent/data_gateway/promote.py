@@ -147,6 +147,10 @@ def draft(
         notes.append("kept the statement's own LIMIT: remove it unless the question asks for it")
 
     params = _parameters(tree, text, notes)
+    if _names_a_person(tree, params, source.asker_column):
+        raise Refused(
+            "the SQL has one person's id fixed in it: everyone who asks would get their figures"
+        )
     fixed = _fixed_values(tree, params)
     if fixed and not allow_fixed_literals:
         raise Refused(
@@ -195,6 +199,20 @@ def draft(
             " finds no rows"
         )
     return Draft(entry, notes)
+
+
+def _names_a_person(tree: exp.Expr, params: list[_Param], asker_column: str | None) -> bool:
+    """Whether the id column, or one of its name in another table, is compared with a fixed value.
+    Not for a column of another name that holds the same ids: the operator confirms those."""
+    if asker_column is None:
+        return False
+    name, typed = asker_column.rpartition(".")[2], {id(p.node) for p in params}
+    return any(
+        any(column.name == name for column in node.find_all(exp.Column))
+        and any(id(literal) not in typed for literal in node.find_all(exp.Literal))
+        for node in tree.find_all(exp.Predicate)
+        if not node.find(exp.Select)
+    )
 
 
 def _parameters(tree: exp.Expr, text: str, notes: list[str]) -> list[_Param]:
