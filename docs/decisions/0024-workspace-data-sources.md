@@ -211,15 +211,17 @@ arriving, no link in it can be clicked. Another client of the API must do the sa
 stored. The model could not know, because it saw no value. So a text column can now be "shown, with a value list": every different value of
 it goes to the AI provider with each question.
 
-- **Off for every column until someone chooses it.** Only a shown text column of a workspace's own source can have a list. The form says what
-  is sent, and not to choose names of people or other personal data. Neuron cannot check that.
+- **Off at two levels (owner's choice).** The operator's switch, `APP_DATA_GATEWAY_WORKSPACE_LIST_VALUES`, is off by default; while it is, no
+  value is sent, whatever was chosen. With it on, whoever manages a source must agree to share value lists for that source, then choose the
+  columns. The server refuses a list without that agreement, and the audit log records who agreed and when. Taking it back removes the lists.
+- **Only a shown text column** of a workspace's own source can have a list. Operators' sources cannot. The form says what is sent, and not to
+  choose names of people or other personal data. Neuron cannot check that.
 - **All or nothing.** A column with more than 1,000 different values, or one longer than 200 characters, is not listed, so the model
   never takes a part for the whole. Nor is one past 20 columns or 40,000 characters for the source.
 - **Read as any question is:** by the source's read-only login, with the reading recorded. The values are kept in the gateway's memory for
   5 minutes, so a new value can take that long to appear.
 - **Stored values are untrusted text in the prompt.** They can mislead the model, but its SQL is validated and read-only as before, on the same
   source, with the same columns allowed.
-- `APP_DATA_GATEWAY_WORKSPACE_LIST_VALUES=false` turns it off for everyone. Operators' sources do not have it.
 
 ## Threats
 

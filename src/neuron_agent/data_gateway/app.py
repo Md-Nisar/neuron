@@ -454,7 +454,11 @@ def create_app(
         else _engines(settings, sources, baseline)
     )
     workspaces = workspaces or _workspaces(settings)
-    manager = None if workspaces is None else Manager(workspaces)
+    manager = (
+        None
+        if workspaces is None
+        else Manager(workspaces, value_lists=settings.workspace_list_values)
+    )
     verified = _verified_queries(sources, settings) if verified is None else verified
     sink = audit_sink or _audit_sink(settings)
     connected = bool(executors) or any(s.database is not None for s in sources.values())

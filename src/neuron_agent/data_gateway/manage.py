@@ -91,7 +91,8 @@ class _Limit:
 
 
 class Manager:
-    def __init__(self, workspaces: WorkspaceSources) -> None:
+    def __init__(self, workspaces: WorkspaceSources, *, value_lists: bool) -> None:
+        self._value_lists = value_lists
         self._store, self._workspaces = workspaces.store, workspaces
         self._tests = {True: _Limit(), False: _Limit()}  # by whether a company asks
         self._lists = {True: _Limit(), False: _Limit()}
@@ -187,7 +188,8 @@ class Manager:
             stored.binding, self._store.password(workspace, stored)
         )
         try:
-            return executor.list_tables()
+            found = executor.list_tables()
+            return found.model_copy(update={"value_lists": self._value_lists})
         finally:
             executor.close()
 

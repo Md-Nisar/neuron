@@ -283,6 +283,8 @@ def test_only_a_listed_columns_values_go_to_the_model(
     listed = {**text, "listed": True}
     plain.admin("UPDATE public.orders SET note = E'a \"quoted\"\\nnote\\u2028'")
 
+    gateway.settings.workspace_list_values = True
+
     def prompt(region: dict[str, object], note: dict[str, object]) -> str:
         columns = {"id": {"type": "integer"}, "region": region, "note": note}
         gateway.change("tables = %s::jsonb", json.dumps({"public.orders": columns}))
@@ -296,7 +298,7 @@ def test_only_a_listed_columns_values_go_to_the_model(
 
     gateway.settings.workspace_list_values = False
     assert prompt(listed, text) == without
-    gateway.settings.workspace_list_values = True  # the default
+    gateway.settings.workspace_list_values = True
 
     plain.admin(
         "INSERT INTO public.orders (id, region)"
@@ -309,6 +311,7 @@ def test_listed_values_are_audited_when_kept_and_a_busy_database_says_so(
     gateway: Gateway, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     region = {"type": "text", "tag": "category", "listed": True}
+    gateway.settings.workspace_list_values = True
     gateway.change("tables = %s::jsonb", json.dumps({"public.orders": {"region": region}}))
     gateway.sql = "SELECT 1"
     for _ in range(2):  # the second time from memory

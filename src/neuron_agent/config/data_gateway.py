@@ -126,8 +126,8 @@ class DataGatewaySettings(BaseSettings):
     check_dates: bool = False
     workspace_check_dates: bool = True
     # The model that writes the SQL is given every value of the columns that a workspace's owner,
-    # admin or person chose to list (DG-05.25). No column is listed until they choose it.
-    workspace_list_values: bool = True
+    # admin or person agreed to share (DG-05.25). Off, nobody can share any.
+    workspace_list_values: bool = False
     # Auto Ontology's gateway for engine `t4` (DG-03.01): an origin with no path. Its viewer API
     # token is the secret file `_auto_ontology_api_key`. Its agent takes several model calls,
     # and on a rate-limited free tier minutes (D36).
