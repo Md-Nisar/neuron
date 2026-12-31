@@ -567,17 +567,18 @@ def outside_dates(sql: str, catalog: Catalog, run: Run, today: date) -> bool:
             known[query] = None if rows is None else not rows.rows
         return known[query]
 
-    for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT)):
-        for part in _parts(condition, exp.And):
-            for table, column, limit in _date_limits(part, catalog):
-                if none_where(table, limit) and (
-                    isinstance(limit, exp.LT | exp.LTE)
-                    or none_where(
-                        table, exp.GTE(this=exp.column(column, quoted=True), expression=since)
-                    )
-                ):
-                    return True
-    return False
+    def is_outside(table: str, column: str, limit: exp.Expr) -> bool:
+        if not none_where(table, limit):
+            return False
+        recent = exp.GTE(this=exp.column(column, quoted=True), expression=since)
+        return isinstance(limit, exp.LT | exp.LTE) or bool(none_where(table, recent))
+
+    return any(
+        is_outside(*limit)
+        for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
+        for part in _parts(condition, exp.And)
+        for limit in _date_limits(part, catalog)
+    )
 
 
 _FLIPPED: dict[type[exp.Expr], type[exp.Binary]] = {
@@ -592,15 +593,8 @@ _FLIPPED: dict[type[exp.Expr], type[exp.Binary]] = {
 def _date_limits(node: exp.Expr, catalog: Catalog) -> list[tuple[str, str, exp.Expr]]:
     """The table, the column and each limit (`<`, `<=`, `>`, `>=`) that `node` sets to a date
     column by a value no column is in; a `=` and a `BETWEEN` are two."""
-    sides: list[tuple[exp.Expr, type[exp.Binary], exp.Expr]]
-    if isinstance(node, exp.Between):
-        sides = [(node.this, exp.GTE, node.args["low"]), (node.this, exp.LTE, node.args["high"])]
-    elif isinstance(node, exp.Binary) and (flipped := _FLIPPED.get(type(node))):
-        sides = [(node.this, type(node), node.expression), (node.expression, flipped, node.this)]
-    else:
-        return []
     found: list[tuple[str, str, exp.Expr]] = []
-    for side, kind, value in sides:
+    for side, kind, value in _sides(node):
         column = _dated(side)
         table = _table_of(column, catalog) if column is not None else None
         if column is None or table is None or value.find(exp.Column, exp.Query, exp.AggFunc):
@@ -608,12 +602,23 @@ def _date_limits(node: exp.Expr, catalog: Catalog) -> list[tuple[str, str, exp.E
         spec = catalog.tables[table].get(column.name)
         if spec is None or not _DATED.match(spec.type):
             continue
-        plain = side.copy().transform(
-            lambda n: exp.column(n.name, quoted=True) if isinstance(n, exp.Column) else n
-        )
+        plain = side.copy().transform(_without_table)
         for one in (exp.GTE, exp.LTE) if kind is exp.EQ else (kind,):
             found.append((table, column.name, one(this=plain.copy(), expression=value.copy())))
     return found
+
+
+def _sides(node: exp.Expr) -> list[tuple[exp.Expr, type[exp.Binary], exp.Expr]]:
+    """What `node` compares, each side first in turn, with the comparison read from it."""
+    if isinstance(node, exp.Between):
+        return [(node.this, exp.GTE, node.args["low"]), (node.this, exp.LTE, node.args["high"])]
+    if isinstance(node, exp.Binary) and (flipped := _FLIPPED.get(type(node))):
+        return [(node.this, type(node), node.expression), (node.expression, flipped, node.this)]
+    return []
+
+
+def _without_table(node: exp.Expr) -> exp.Expr:
+    return exp.column(node.name, quoted=True) if isinstance(node, exp.Column) else node
 
 
 _DATED = re.compile(r"date|timestamp", re.IGNORECASE)
