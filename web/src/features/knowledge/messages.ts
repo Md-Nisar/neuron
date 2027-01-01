@@ -73,7 +73,8 @@ const FAILURES: Record<string, string> = {
   empty_file: "The file is empty.",
   file_too_large: TOO_LARGE,
   too_many_pages: TOO_LARGE,
-  page_too_long: TOO_LARGE,
+  page_too_long:
+    "The file, or one of its pages, holds too much text. Split it into smaller files and upload those.",
   too_many_blocks: TOO_LARGE,
   decompression_limit: TOO_LARGE,
   no_text: "No text could be found in this file.",

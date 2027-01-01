@@ -141,7 +141,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_KNOWLEDGE_PARSER_OCR` | `if_needed` \| `always` | `if_needed` | OCR for PDFs. `if_needed` parses without OCR (about twice as fast) and again with it when over a tenth of the pages have no text, as in a scan. `always` OCRs every PDF, which also reads text inside figures. |
 | `APP_KNOWLEDGE_PARSE_MAX_BYTES` | integer | `50000000` | Maximum uploaded document file size (50 MB). |
 | `APP_KNOWLEDGE_PARSE_MAX_PAGES` | integer | `2000` | Maximum page count parsed from a single document. |
-| `APP_KNOWLEDGE_PARSE_MAX_PAGE_CHARS` | integer | `50000` | Maximum extracted characters allowed per page. |
+| `APP_KNOWLEDGE_PARSE_MAX_PAGE_CHARS` | integer | `50000` | Maximum extracted characters allowed per page. A spreadsheet sheet is not a page: only the limit for the whole document (pages times this) applies. |
 | `APP_KNOWLEDGE_BLOB_BACKEND` | `local` \| `s3` | `local` | Storage backend for original uploaded files. |
 | `APP_KNOWLEDGE_BLOB_ROOT` | string | `var/knowledge-blobs` | Directory path when blob backend is `local`. |
 | `APP_KNOWLEDGE_BLOB_BUCKET` | string | `None` | S3 bucket name when blob backend is `s3`. |
