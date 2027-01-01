@@ -645,6 +645,16 @@ value, not only in conditions every row must pass. An outer join, a `FILTER`, a 
 no row holds gave a wrong zero or a wrong total, without a refusal. The rule for taking a value, and what the
 caller may see, are unchanged. A string still in no row there refuses nothing, as before, since it can be right.
 
+*Addendum (2027-01-01, #1020):* with `exact_division`, a figure the engine's SQL gives, or sorts by, keeps its
+decimals. PostgreSQL drops them between two whole numbers, so 31 absent days for 36 people was given as 0. The
+dividend is multiplied by 1.0 and the statement is validated again. A division anywhere else is left alone, since a
+whole number can be meant: in a condition, a cast, a sum with something else, a group, beside a `%`, or a column
+divided by a plain number. Such a figure can still lose its decimals. Measured on the
+99 different statements with a division that earlier runs recorded (complaints and HR test databases): 94 gave the
+same result, the one wrong result is now right, 4 failed before and still do, and none that worked now fails.
+On by default for workspaces' own sources
+(`workspace_exact_division`), off for operators'. Verified queries and certified metrics are not touched.
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

@@ -599,6 +599,7 @@ def create_app(
                     check_dates=settings.workspace_check_dates,
                     check_years=settings.workspace_check_years,
                     opinions=settings.workspace_opinions,
+                    exact_division=settings.workspace_exact_division,
                     listed=listed,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
@@ -742,6 +743,7 @@ def create_app(
                     check_dates=settings.check_dates,
                     check_years=settings.check_years,
                     opinions=settings.opinions,
+                    exact_division=settings.exact_division,
                     employee_id=who.employee_id,
                 )
 

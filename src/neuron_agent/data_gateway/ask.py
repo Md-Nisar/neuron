@@ -285,6 +285,7 @@ def ask(
     check_dates: bool = False,
     check_years: bool = False,
     opinions: bool = False,
+    exact_division: bool = False,
     listed: Listed | None = None,
     employee_id: str | None = None,
 ) -> Envelope:
@@ -545,6 +546,11 @@ def ask(
             if mine and any(f"'{other}'" not in own.lower() for other in others):
                 return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
             verdict = validate(own, catalog, max_rows=request.max_rows, source_id=source.source_id)
+        if exact_division and verdict.sql is not None:
+            exact = valuecheck.exact_division(verdict.sql)
+            verdict = validate(
+                exact, catalog, max_rows=request.max_rows, source_id=source.source_id
+            )
         if verdict.sql is not None:
             checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)
 

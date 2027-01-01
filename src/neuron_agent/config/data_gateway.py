@@ -135,6 +135,10 @@ class DataGatewaySettings(BaseSettings):
     # short model call for such words. On the operator's sources, and on workspaces' own.
     opinions: bool = False
     workspace_opinions: bool = True
+    # A division between two whole numbers keeps its decimals, which PostgreSQL drops (#1020): on
+    # the operator's sources, and on workspaces' own.
+    exact_division: bool = False
+    workspace_exact_division: bool = True
     # The model that writes the SQL is given every value of the columns that a workspace's owner,
     # admin or person agreed to share (DG-05.25). Off, nobody can share any.
     workspace_list_values: bool = False
