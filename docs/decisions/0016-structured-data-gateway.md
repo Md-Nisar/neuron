@@ -676,6 +676,17 @@ ten other questions, where a date or a zero is right, the same; 32 more tries wi
 the agent, 7 of 8 such answers said that the records have no date. On by default for workspaces' own
 sources (`workspace_blank_dates`), off for operators'.
 
+*Addendum (2027-01-01, #1020, K01):* asked for the people who left by department, the engine joined `exits` with
+a left join and then counted the active employees, so each department had lost 100%. With `check_joins`, a
+statement that left-joins a table and uses it nowhere but in that join is sent back once, naming the table. If it
+still does, it is refused as `validation_failed`, with `unused_join` in the audit; so is one that comes from any
+other second try, or from `t4`, at once. Such a join leaves out no row, so a right statement with a join too many
+is refused too when the engine does not take it out. After this second try a date that is blank (N08) is no longer
+noticed when no year is given, as after any other. Not noticed: a statement that counts rows (`COUNT(*)`), an
+inner join, a joined subquery, or a wrong count over a table it also uses. Measured: of 2,105 recorded statements
+it finds only the wrong one, which was put right in 12 of 12 tries. On by default for workspaces' own sources
+(`workspace_check_joins`), off for operators'.
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

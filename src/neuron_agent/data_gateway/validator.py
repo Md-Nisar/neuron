@@ -144,6 +144,7 @@ class Rejection(StrEnum):
     WHOLE_ROW = "whole_row"
     UNCHECKED_COLUMNS = "unchecked_columns"
     NOT_GROUPED = "not_grouped"  # found by the database, not here (`executor.NotGrouped`)
+    UNUSED_JOIN = "unused_join"  # it joins a table and uses none of it (`valuecheck.unused_join`)
     BLANK_DATE = "blank_date"  # it limits a date none of its rows has (`valuecheck.blank_date`)
     NO_YEAR = "no_year"  # the question names one, the SQL holds none (`valuecheck.leaves_out_year`)
     INTERNAL = "internal"
