@@ -673,11 +673,11 @@ clear gain in answers: 15 correct with it, 14 without.
 
 ### Amendment: a run with no base may have to list the connected data first (2027-01-01, #1020)
 
-**Status.** Building and measuring it approved by the owner (2027-01-01). Off by default.
+**Status.** Accepted (2027-01-01, owner approval). On by default.
 
 - *Why.* A caller with no base to read is not made to look anything up. In 7 of the 312 answers
   of an HR evaluation, the model said that it had no such records, or "let me check", and stopped.
-- *What.* With `APP_DATA_GATEWAY_LIST_FIRST=true`, the first model call of such a run must be
+- *What.* Unless `APP_DATA_GATEWAY_LIST_FIRST` is `false`, the first model call of such a run must be
   `data_list_sources`, when the caller may use it. Later calls are free, and a run that may search
   still searches first.
 - *Consequences.* The listing taints the run, as a search does. So an MCP read tool always needs

@@ -443,7 +443,7 @@ class Settings(BaseSettings):
     # gateway still answers and audits it.
     data_gateway_timeout_seconds: float = Field(default=60.0, gt=0, le=900)
     # Make a caller with no knowledge base look up the connected databases before answering.
-    data_gateway_list_first: bool = False
+    data_gateway_list_first: bool = True
     # Only for `prune`, which finishes a company's deletion (ADR 0024 decision 11): its own EC P-256
     # private key in PEM. The gateway accepts it for deleting that company's sources only.
     data_gateway_deletion_key: SecretStr | None = None
