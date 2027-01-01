@@ -640,6 +640,11 @@ still decide what can be read. The SQL prompt is unchanged. The system prompt (v
 tells the agent to ask for one simple figure at a time. On by default for workspaces' own sources
 (`workspace_opinions`), off for operators' (`docs/releases/data-gateway-e05/a3-opinions-record.md`).
 
+*Addendum (2027-01-01, DG-05.29, #1020):* the stored spelling is now taken wherever the statement compares a
+value, not only in conditions every row must pass. An outer join, a `FILTER`, a `CASE` or a `<>` with a string
+no row holds gave a wrong zero or a wrong total, without a refusal. The rule for taking a value, and what the
+caller may see, are unchanged. A string still in no row there refuses nothing, as before, since it can be right.
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only
