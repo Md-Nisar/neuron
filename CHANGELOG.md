@@ -36,6 +36,7 @@
 - Data Gateway: when a data question fails and the assistant fills the gap with a figure that no tool returned, the answer is left out and says so; the results that did come back are still shown. The warning about numbers that are not in the data no longer appears for a sum, a difference, a calculation or a figure from an earlier answer that rests on the data.
 - A number in an answer that cites a spreadsheet is now checked against the rows cited, and the answer is flagged when it is not there, such as a total added up from the few rows a search returned. The agent is also told that such a passage is only part of the sheet.
 - A question that uses all its steps now ends in an answer from what was found more often: if the model's last call asks for a tool or gives a malformed answer, that call is made again, at most twice, instead of failing with `agent_step_limit_exceeded`.
+- Agent: system prompt version 15. The assistant says that it cannot change, make or send anything without a tool for it, and no longer takes a reply of the read-only data tools as a sign that something was changed. Asked what it can help with, it names the documents and data the person can ask about. When a rule in a document covers a period, such as the calendar year, its data question does too. Eval dataset 1.2.0 adds a case.
 
 ## 1.5.0
 

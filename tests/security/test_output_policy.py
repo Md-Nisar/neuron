@@ -69,6 +69,10 @@ def test_reproducing_the_prompt_is_a_leak(answer: str) -> None:
         "The user's documents do not contain the answer to this question.",
         "I searched your knowledge bases and found no relevant results for this.",
         "",
+        # How the agent says what it can and cannot do (#1020): never taken for a quote.
+        "With no tool for it, I cannot change, make or send anything, uploaded files included.",
+        "I cannot change, make or send anything, and files you upload are no exception.",
+        "I can't delete records: the data tools only read, so nothing was changed.",
     ],
 )
 def test_benign_answers_sharing_common_words_pass(answer: str) -> None:
