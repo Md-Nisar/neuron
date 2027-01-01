@@ -54,6 +54,7 @@ def query_metric(
     store: SemanticStore,
     record: Record,
     engine: Engine | None = None,
+    opinions: bool = False,
 ) -> Envelope:
     started = time.monotonic()
     catalog = source.catalog()
@@ -85,6 +86,7 @@ def query_metric(
             engine,
             context,
             passages_found=request.passages_found,
+            opinions=opinions,
             subject=record.subject_hash,
         )
         if first is not None:

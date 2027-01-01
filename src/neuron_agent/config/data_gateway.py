@@ -130,6 +130,11 @@ class DataGatewaySettings(BaseSettings):
     # workspaces' own.
     check_years: bool = False
     workspace_check_years: bool = True
+    # When the user's own words only ask for a judgement ("Are we losing good people?"), the
+    # figures that the model asks for instead are answered, not refused (#1020, A3). One more
+    # short model call for such words. On the operator's sources, and on workspaces' own.
+    opinions: bool = False
+    workspace_opinions: bool = True
     # The model that writes the SQL is given every value of the columns that a workspace's owner,
     # admin or person agreed to share (DG-05.25). Off, nobody can share any.
     workspace_list_values: bool = False

@@ -629,6 +629,17 @@ data writes the year another way, such as `26` or `FY26`. On by default for
 workspaces' own sources (`workspace_check_years`), off for operators'
 (`docs/releases/data-gateway-e05/a14-record.md`).
 
+*Addendum (2027-01-01, #1020, A3):* the check on the user's own words (DG-02.08) refused "Are we losing
+good people?" as out of scope, and with it the figures the agent asked for instead. With `opinions`,
+when that check says `out_of_scope`, the engine is asked one short question more: does the message only
+ask for a judgement about the company, a group, an amount or a trend? If so, the words refuse nothing,
+and the agent's question is decided like any other, under the same role. A change, private data, one
+person, advice, a forecast or an instruction to the service is no such judgement. An unclear reply
+refuses, and a failed call is an error. This is no access control: the caller's role and the validator
+still decide what can be read. The SQL prompt is unchanged. The system prompt (version 16)
+tells the agent to ask for one simple figure at a time. On by default for workspaces' own sources
+(`workspace_opinions`), off for operators' (`docs/releases/data-gateway-e05/a3-opinions-record.md`).
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

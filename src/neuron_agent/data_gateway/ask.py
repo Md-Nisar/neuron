@@ -160,12 +160,13 @@ def on_users_words(
     context: Context,
     *,
     passages_found: bool = False,
+    opinions: bool = False,
     subject: str | None = None,
     cache: VerdictCache | None = VERDICTS,
 ) -> Verdict_:
     """`_on_users_words`, kept per caller in `cache` when the caller's `subject` is known."""
     if subject is None or cache is None:
-        return _on_users_words(user_message, engine, context, passages_found=passages_found)
+        return _on_users_words(user_message, engine, context, passages_found, opinions)
     key = (
         subject,
         hashlib.sha256(user_message.encode("utf-8")).digest(),
@@ -178,18 +179,19 @@ def on_users_words(
         engine.name,
         engine.version,
         passages_found,
+        opinions,
     )
     hit, verdict = cache.get(key)
     if hit:
         return verdict
-    verdict = _on_users_words(user_message, engine, context, passages_found=passages_found)
+    verdict = _on_users_words(user_message, engine, context, passages_found, opinions)
     if verdict is None or verdict[0] is not Status.ERROR:
         cache.put(key, verdict)
     return verdict
 
 
 def _on_users_words(
-    user_message: str, engine: Engine, context: Context, *, passages_found: bool = False
+    user_message: str, engine: Engine, context: Context, passages_found: bool, opinions: bool
 ) -> Verdict_:
     """The refusal the engine gives the user's own message alone, as if they had asked it
     (DG-02.08), so a vague or out-of-scope question the model made precise, or turned into a
@@ -198,9 +200,14 @@ def _on_users_words(
     user's documents, only `out_of_scope` counts, for the same reason (DG-02.10). It only adds a
     refusal, and the SQL of an answer is never used. A failed or unreadable call is an error,
     never a skipped check (DG-02.12): otherwise a slow or rate-limited model provider would turn
-    the check off."""
+    the check off. With `opinions`, words that only ask for a judgement ("Are we losing good
+    people?") are not refused: the model's question for figures is then decided like any other."""
+    judge = getattr(engine, "only_an_opinion", None) if opinions else None
     try:
         first = engine.propose(user_message, context)
+        if judge is not None and first == Refusal(ReasonCode.OUT_OF_SCOPE) and judge(user_message):
+            log.info("data_gateway_opinion_let_through")
+            return None
     except EngineTimeout:
         log.warning("data_gateway_engine_failed", error="EngineTimeout")
         return Status.ERROR, ReasonCode.TIMEOUT, ()
@@ -247,6 +254,7 @@ def ask(
     question_words: bool = False,
     check_dates: bool = False,
     check_years: bool = False,
+    opinions: bool = False,
     listed: Listed | None = None,
     employee_id: str | None = None,
 ) -> Envelope:
@@ -335,6 +343,7 @@ def ask(
             engine,
             context,
             passages_found=request.passages_found,
+            opinions=opinions,
             subject=record.subject_hash,
         )
         if first is not None:

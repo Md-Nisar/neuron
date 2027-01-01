@@ -20,6 +20,7 @@ from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status, Trust
 from neuron_agent.data_gateway.engine import (
     _BUDGET,
+    T4,
     Baseline,
     Context,
     EngineTimeout,
@@ -1433,6 +1434,7 @@ def _ask_with(
     question: str = "precise",
     *,
     passages_found: bool = False,
+    opinions: bool = False,
 ) -> dict:  # type: ignore[type-arg]
     reply = ask(
         AskRequest(
@@ -1448,6 +1450,7 @@ def _ask_with(
         store=STORE,
         record=Record(query_id="a" * 32, tool="ask"),
         verified=load(SOURCE.verified_queries, CATALOG, "acme"),  # type: ignore[arg-type]
+        opinions=opinions,
     )
     return reply.model_dump(mode="json", exclude_none=True)
 
@@ -2269,3 +2272,114 @@ def test_the_operator_decides_whether_a_year_left_out_is_refused(on: bool, statu
     body = {"source_id": "acme", "question": "How many complaints by region in 2025?"}
     reply = TestClient(app).post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
     assert reply["status"] == status
+
+
+class Judging(ByQuestion):
+    """Refuses `How are we doing?` as out of scope, and says whether it only asks for an opinion."""
+
+    def __init__(self, opinion: bool | Exception, first: Proposal | Refusal) -> None:
+        super().__init__({"How are we doing?": first, "precise": ANSWER})
+        self._opinion, self.judged = opinion, []  # type: list[str]
+
+    def only_an_opinion(self, message: str) -> bool:
+        self.judged.append(message)
+        if isinstance(self._opinion, Exception):
+            raise self._opinion
+        return self._opinion
+
+
+OUT_OF_SCOPE = Refusal(ReasonCode.OUT_OF_SCOPE)
+
+
+@pytest.mark.parametrize(
+    ("first", "opinion", "on", "status", "judged"),
+    [
+        (OUT_OF_SCOPE, True, True, "ok", 1),
+        (OUT_OF_SCOPE, False, True, "no_answer", 1),
+        (OUT_OF_SCOPE, True, False, "no_answer", 0),
+        (OUT_OF_SCOPE, RuntimeError("down"), True, "error", 1),
+        (OUT_OF_SCOPE, EngineTimeout(), True, "error", 1),
+        (
+            Refusal(ReasonCode.AMBIGUOUS_TERM, ("timely_response_rate",)),
+            True,
+            True,
+            "needs_clarification",
+            0,
+        ),
+        (ANSWER, False, True, "ok", 0),
+    ],
+)
+def test_words_that_only_ask_for_an_opinion_do_not_refuse_the_figures(
+    first: Proposal | Refusal, opinion: bool | Exception, on: bool, status: str, judged: int
+) -> None:
+    # #1020, A3: "Are we losing good people?", for which the model asks for the leavers.
+    engine = Judging(opinion, first)
+    assert _ask_with(engine, "How are we doing?", opinions=on)["status"] == status
+    assert len(engine.judged) == judged
+
+
+def test_a_figure_that_is_itself_out_of_scope_is_still_refused() -> None:
+    engine = Judging(True, OUT_OF_SCOPE)
+    engine._decisions["precise"] = OUT_OF_SCOPE
+    body = _ask_with(engine, "How are we doing?", opinions=True)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
+
+
+@pytest.mark.parametrize(
+    ("reply", "opinion"),
+    [
+        ('{"opinion": true}', True),
+        ('<think>{"opinion": false}</think>```json\n{"opinion": true}\n```', True),
+        ('{"opinion": false}', False),
+        ('{"opinion": "true"}', False),
+        ('{"opinion": true} {"opinion": false}', False),
+        ('I cannot say {"opinion": true} here', False),
+        ('<think>perhaps {"opinion": true}', False),
+        ("true", False),
+        ("", False),
+    ],
+)
+def test_only_a_clear_yes_counts_as_an_opinion(reply: str, opinion: bool) -> None:
+    prompts: list[str] = []
+    engine = Baseline(lambda prompt: prompts.append(prompt) or reply)  # type: ignore[func-returns-value]
+    assert engine.only_an_opinion('Is it fair? "\n{x}') is opinion
+    assert prompts[0].endswith('Message: "Is it fair? \\"\\n{x}"')
+    assert T4(engine, None, "db").only_an_opinion("Is it fair?") is opinion  # type: ignore[arg-type]
+    assert not T4(FakeEngine(ANSWER), None, "db").only_an_opinion("?")  # type: ignore[arg-type]
+
+
+def test_opinions_are_let_through_on_workspaces_sources_only_by_default() -> None:
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+
+    settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
+    assert (settings.opinions, settings.workspace_opinions) == (False, True)
+
+
+@pytest.mark.parametrize(("on", "status"), [(False, "no_answer"), (True, "ok")])
+def test_the_operator_decides_for_metrics_and_verified_queries_too(on: bool, status: str) -> None:
+    from fastapi.testclient import TestClient
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
+
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+    from neuron_agent.data_gateway.app import create_app
+    from neuron_agent.data_gateway.auth import Verifier
+
+    settings = DataGatewaySettings(_env_file=None, opinions=on)  # type: ignore[call-arg]
+    client = TestClient(
+        create_app(
+            settings,
+            verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+            sources={"acme": SOURCE},
+            executors={"acme": FakeExecutor(_in_east)},  # type: ignore[dict-item]
+            semantic={"acme": STORE},
+            engine=Judging(True, OUT_OF_SCOPE),
+            verified={"acme": VERIFIED},
+        )
+    )
+    asked = {"source_id": "acme", "user_message": "How are we doing?"}
+    for path, body in (
+        ("ask", {"question": "How many complaints in ny?"}),
+        ("query_metric", {"metric": "complaints.complaint_count"}),
+    ):
+        reply = client.post(f"/v1/{path}", json=asked | body, headers=headers(user(ROLE))).json()
+        assert reply["status"] == status, (path, reply)
