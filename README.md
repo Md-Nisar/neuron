@@ -35,7 +35,7 @@
 
 | Documents | Database | Both together |
 | :---: | :---: | :---: |
-| [![Knowledge demo](assets/demo/neuron-hr-knowledge-demo-poster.png)](assets/demo/neuron-hr-knowledge-demo.mp4) | [![Data Gateway demo](assets/demo/neuron-hr-data-gateway-demo-poster.png)](assets/demo/neuron-hr-data-gateway-demo.mp4) | [![Documents and data demo](assets/demo/neuron-hr-combined-demo-poster.png)](assets/demo/neuron-hr-combined-demo.mp4) |
+| [![Knowledge demo](assets/demo/neuron-hr-knowledge-demo-poster.png)](assets/demo/neuron-hr-knowledge-demo.mp4) | [![Connect your database demo](assets/demo/neuron-connect-database-demo-poster.png)](assets/demo/neuron-connect-database-demo.mp4) | [![Documents and data demo](assets/demo/neuron-hr-combined-demo-poster.png)](assets/demo/neuron-hr-combined-demo.mp4) |
 
 Recorded live on a fictional company's synthetic data. [How they were made](assets/demo/README.md).
 

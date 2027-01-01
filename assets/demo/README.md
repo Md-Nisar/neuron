@@ -32,6 +32,55 @@
   real time.
 - Lumora Systems and its handbook are fictional.
 
+# Connect your database, and ask
+
+[![Connect your database demo](neuron-connect-database-demo-poster.png)](neuron-connect-database-demo.mp4)
+
+`neuron-connect-database-demo.mp4`: 66 s, 1920×1080, 30 fps, H.264, silent audio track. Recorded
+2027-01-01 from a local stack, not a hosted deployment. Companies connecting their own database
+([ADR 0024](../../docs/decisions/0024-workspace-data-sources.md)) is off by default.
+
+## What it shows
+
+1. Alice, an owner of the fictional company Lumora Systems, opens **Company**, then **Data**, and connects
+   its PostgreSQL database with a read-only login. Neuron tests the login before it saves it.
+2. She ticks three tables, agrees to share value lists for the department names and the reasons for
+   leaving, and hides salaries. Names of people start hidden. Then she turns the database on.
+3. She holds one conversation of three questions:
+   - "Are we losing good people? How many resigned in 2026, and how many of those were regretted?"
+     107 resigned, 35 of them regretted.
+   - "How many regretted ones did each department lose, highest first?" Engineering 14, Customer
+     Support 12, Sales 6, Marketing 2, Finance 1.
+   - "Why did they leave? Show the reasons for each of the top two departments." Mostly career growth in
+     Engineering (8 of 14) and workload in Customer Support (7 of 12). She opens the SQL.
+
+Everyone in the company sees the same data, because the database has one login. For a database that
+shows each person only their own rows, see the older Data Gateway video under "HR demos" below.
+
+## How it was made, and what to know before publishing it
+
+- The journey runs live in the real app: no mocked responses. A Playwright script drove a headed
+  Chromium on an Xvfb display, and `ffmpeg` recorded the screen. The cursor, click ripples, highlight
+  rings and captions are an overlay, not part of the product.
+- **The hosted database is simulated.** It is a PostgreSQL 16 container on the same machine, reached by
+  name at an address of the internet type over verified TLS, so the gateway's address checks ran as they
+  would for a customer. The name `db.lumora.example` is made up, and its certificate is pasted into the
+  form. No real provider was tried.
+- The data is [`lumora-hr-database.sql`](lumora-hr-database.sql): synthetic, and the same each time it is
+  run. The login was made with the script on the form.
+- `APP_DATA_GATEWAY_WORKSPACE_LIST_VALUES` was on. It is off by default.
+- Answers come from `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA's free API catalog, for the agent and
+  the gateway's SQL engine (reasoning off). Answer text varies from run to run.
+- **The wording of the questions was chosen in rehearsal.** "Are we losing good people?" alone got no
+  figures in two tries: this model found it ambiguous. Several wordings of the third question
+  failed or gave a less complete answer. The three questions as filmed were right in all three rehearsals
+  and in both takes that used them. That is too few to estimate a rate.
+- The script checked each answer against figures computed in SQL. Take 4 was used. Take 1 was dropped for
+  the browser window's size, take 2 for a password pop-up and a third answer that did not split the
+  reasons by department, and take 3 for how the SQL was framed. No answer in a take had a wrong figure.
+- The three waits for an answer (9 s, 13 s and 24 s) play at 3× to 8× speed. Everything else is real time.
+- Local `.env` settings: `APP_PROVIDER_MAX_RETRIES=4` and `APP_RUN_TIMEOUT_SECONDS=300` (defaults 2 and 120).
+
 # Data Gateway demo
 
 [![Data Gateway demo](neuron-data-gateway-demo-poster.png)](neuron-data-gateway-demo.mp4)
