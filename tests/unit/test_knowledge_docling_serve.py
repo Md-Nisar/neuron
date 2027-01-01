@@ -338,6 +338,18 @@ async def test_a_table_with_no_text_is_dropped_not_invalid_output() -> None:
     assert block.text == "Notes"
 
 
+async def test_a_long_sheet_is_kept_whole_within_the_documents_limit() -> None:
+    """A payroll sheet of about 1,200 rows was refused as too long a page (#1020, U9)."""
+    text = {"label": "text", "text": "x" * 60_000, "prov": [{"page_no": 1}]}
+    parser = _parser(lambda _: httpx2.Response(200, content=_reply([text])))
+    [block] = (await parser.parse(b"x", XLSX, _LIMITS)).blocks
+    assert len(block.text) == 60_000
+    with pytest.raises(ParseError, match="page_too_long"):  # a real page still has its limit
+        await parser.parse(b"x", PDF, _LIMITS)
+    with pytest.raises(ParseError, match="page_too_long"):
+        await parser.parse(b"x", XLSX, Limits(50_000_000, max_pages=1, max_page_chars=50_000))
+
+
 def _scan(pages: int, with_text: int) -> bytes:
     """A reply for `pages` pages, of which the first `with_text` have a paragraph."""
     texts = [

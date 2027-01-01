@@ -37,7 +37,7 @@ The following table summarizes all enforced functional boundaries, operational q
 | **Token Roles Limit**| Max roles extracted from claim | `APP_AUTH_ROLES_CLAIM` | 100 roles (max 256 chars/role)| Exceeding drops all roles and emits `auth_roles_dropped` audit event. |
 | **File Parse Cap** | Max uploaded file size | `APP_KNOWLEDGE_PARSE_MAX_BYTES` | 50,000,000 bytes (50 MB) | Rejection with HTTP `413 file_too_large`. |
 | **Page Parse Cap** | Max pages parsed per document | `APP_KNOWLEDGE_PARSE_MAX_PAGES` | 2,000 pages | Ingestion halted with `too_many_pages`. |
-| **Char Parse Cap** | Max extracted characters per page | `APP_KNOWLEDGE_PARSE_MAX_PAGE_CHARS` | 50,000 characters | Ingestion halted with `page_too_long`. |
+| **Char Parse Cap** | Max extracted characters per page (not per spreadsheet sheet) | `APP_KNOWLEDGE_PARSE_MAX_PAGE_CHARS` | 50,000 characters | Ingestion halted with `page_too_long`. |
 | **User Storage** | Max stored file bytes per user | `APP_KNOWLEDGE_MAX_BYTES_PER_USER` | 1,000,000,000 bytes (1 GB)| Upload rejected with HTTP `413 byte_quota_exceeded`. |
 | **User Doc Cap** | Max documents per user | `APP_KNOWLEDGE_MAX_DOCUMENTS_PER_USER`| 1,000 documents | Upload rejected with HTTP `413 document_quota_exceeded`. |
 | **User Page Cap** | Max parsed pages per user | `APP_KNOWLEDGE_MAX_PAGES_PER_USER` | 20,000 pages | Upload rejected with HTTP `413 page_quota_exceeded`. |

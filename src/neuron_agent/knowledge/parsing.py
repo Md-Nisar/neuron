@@ -324,8 +324,10 @@ def _check_members(members: list[zipfile.ZipInfo], size: int, limits: Limits) ->
         raise ParseError("decompression_limit")
 
 
-def validate_output(raw: object, limits: Limits) -> ParsedDocument:
-    """Check a parser's output against the schema and the page, block and character caps."""
+def validate_output(raw: object, limits: Limits, *, sheets: bool = False) -> ParsedDocument:
+    """Check a parser's output against the schema and the page, block and character caps. With
+    `sheets`, each page is a spreadsheet's sheet, which has no page size: only the document's
+    character cap applies, as for a CSV file (#1020, U9)."""
     if isinstance(raw, dict) and len(raw.get("blocks") or ()) > limits.max_blocks:
         raise ParseError("too_many_blocks")
     try:
@@ -345,7 +347,9 @@ def validate_output(raw: object, limits: Limits) -> ParsedDocument:
         chars[block.page] = chars.get(block.page, 0) + len(block.text)
     if sum(chars.values()) > limits.max_chars:
         raise ParseError("page_too_long")
-    if any(count > limits.max_page_chars for page, count in chars.items() if page is not None):
+    if not sheets and any(
+        count > limits.max_page_chars for page, count in chars.items() if page is not None
+    ):
         raise ParseError("page_too_long")
     return document
 
