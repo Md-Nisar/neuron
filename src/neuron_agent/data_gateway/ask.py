@@ -246,6 +246,7 @@ def ask(
     other_columns: bool = False,
     question_words: bool = False,
     check_dates: bool = False,
+    check_years: bool = False,
     listed: Listed | None = None,
     employee_id: str | None = None,
 ) -> Envelope:
@@ -482,6 +483,13 @@ def ask(
             verdict = validate(
                 neutral, catalog, max_rows=request.max_rows, source_id=source.source_id
             )
+        if (
+            check_years
+            and verdict.sql is not None
+            and valuecheck.leaves_out_year(request.question, verdict.sql)
+        ):
+            record.rejection = Rejection.NO_YEAR
+            return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
         mine = False
         if verdict.sql is not None and context.asker_column is not None and employee_id:
             own = valuecheck.with_asker(verdict.sql, ME, employee_id)
@@ -515,6 +523,16 @@ def ask(
 
     decision = _repaired(decision, engine, request, context, record)
     repaired = record.rejection is not None
+    if (
+        check_years
+        and not repaired
+        and not looked
+        and not isinstance(engine, T4)  # its own SQL is only checked, in `settled`
+        and (first_sql := valid(decision.sql))
+        and valuecheck.leaves_out_year(request.question, first_sql)
+    ):
+        record.rejection, repaired = Rejection.NO_YEAR, True
+        decision = _second(decision, engine, request, context, Verdict(reason=Rejection.NO_YEAR))
     answer = settled(decision)
     if record.rejection is Rejection.NOT_GROUPED and not repaired and not looked:
         grouped = _second(decision, engine, request, context, Verdict(reason=record.rejection))

@@ -618,6 +618,17 @@ Not checked: a limit in an `OR`, a list of years, a select list, or a form such 
 5 seconds after the check did, refuses nothing. On by default for workspaces' own sources
 (`workspace_check_dates`), off for operators' (`docs/releases/data-gateway-e05/dg-05.23-record.md`).
 
+*Addendum (2026-12-31, #1020, A14):* with `check_years`, when the question names a year and the
+statement holds no year at all (nor today's date; a label does not count), the engine is told so and
+asked once more, instead of any other second try. A statement that still holds none is refused as
+`validation_failed`, with `no_year` in the audit. When the second try was already used for something
+else, or the engine is `t4`, it is refused at once. Not noticed: a year on only one part of a figure, such as on the headcount and
+not on the leavers; a wrong year; and "this year" or "last year". A question whose year needs no limit,
+because the data covers nothing else, is refused when the model does not add one; so is one whose
+data writes the year another way, such as `26` or `FY26`. On by default for
+workspaces' own sources (`workspace_check_years`), off for operators'
+(`docs/releases/data-gateway-e05/a14-record.md`).
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

@@ -591,6 +591,39 @@ def _is_tied(join: exp.Join) -> bool:
     )
 
 
+# A year of its own: not part of a longer number, a price, a share or an identifier.
+_NAMED_YEAR = re.compile(r"(?<![\w.,$€£₹#-])(?:19|20)\d\d(?![\w%]|[.,]\d)")
+# One in the SQL: also at the start of 202601 or 20260131, and not inside another number.
+_YEAR_IN_SQL = re.compile(r"(?<!\d)(?:19|20)\d\d(?:(?:0[1-9]|1[0-2])(?:[0-2]\d|3[01])?)?(?!\d)")
+
+
+def leaves_out_year(question: str, sql: str) -> bool:
+    """Whether the question names a year and the statement holds none at all, so its figures are of
+    every year (#1020, A14). A label such as `leavers_2026` limits nothing, so it does not count;
+    today's date does, and so does any year: "over five years on 31 December 2026" is a limit in
+    2021. So it does not notice a year that is only on one part of a figure, or a wrong one."""
+    if not _NAMED_YEAR.search(question):
+        return False
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    if tree.find(exp.CurrentDate, exp.CurrentTimestamp):
+        return False
+    labels = {
+        node.alias
+        for node in tree.find_all(exp.Alias, exp.CTE, exp.Subquery)
+        if not (isinstance(node.this, exp.Column) and node.this.name == node.alias)
+    }
+    for node in tree.find_all(exp.Literal, exp.Column, exp.Table):
+        if isinstance(node, exp.Literal):
+            holder = node.parent.parent if isinstance(node.parent, exp.Alias) else node.parent
+            if isinstance(holder, exp.Select):  # a value it shows, not a limit
+                continue
+        elif node.name in labels:
+            continue
+        if _YEAR_IN_SQL.search(node.name):
+            return False
+    return True
+
+
 def outside_dates(sql: str, catalog: Catalog, run: Run, today: date) -> bool:
     """Whether a condition every row must meet limits a date column to a period wholly before or
     after the rows the caller can see (DG-05.23): counting them gives a zero that says nothing.

@@ -43,6 +43,7 @@ from neuron_agent.data_gateway.valuecheck import (
     check,
     every_value,
     forms,
+    leaves_out_year,
     literals,
     misplaced,
     named,
@@ -2176,3 +2177,95 @@ def test_the_askers_id_is_never_corrected_to_a_near_one() -> None:
         employee_id="tx",
     )
     assert not any("'TX'" in sql for sql, _ in executor.calls)
+
+
+# --- A year left out of the SQL (#1020, A14) -----------------------------------------------------
+
+IN_2025 = SQL.replace(" GROUP BY", " WHERE date_received >= '2025-01-01' GROUP BY")
+
+
+@pytest.mark.parametrize(
+    ("question", "sql", "left_out"),
+    [
+        ("How many people left in 2026?", "SELECT COUNT(*) FROM hr.exits", True),
+        ("Attrition (2026) by team?", "SELECT COUNT(*) FROM hr.exits", True),
+        ("How many people left in 2026?", "SELECT 1 WHERE d >= '2026-01-01'", False),
+        ("How many people left in 2026?", "SELECT 1 WHERE EXTRACT(YEAR FROM d) = 2026", False),
+        ("How many people left in 2026?", "SELECT 1 WHERE d > CURRENT_DATE - 30", False),
+        # Over five years before the end of 2026 is a limit in 2021.
+        ("Over five years on 31 December 2026?", "SELECT 1 WHERE d < '2021-12-31'", False),
+        # A label or a shown value limits nothing, nor does a year inside another number.
+        ("Left in 2026?", "SELECT COUNT(*) AS left_2026, '2026' AS y FROM hr.exits", True),
+        ("Left in 2026?", "WITH e_2026 AS (SELECT 1 AS n) SELECT n FROM e_2026", True),
+        ("Left in 2026?", "SELECT COUNT(*) FROM hr.exits WHERE pay > 120000", True),
+        ("Left in 2026?", "SELECT COUNT(*) FROM hr.exits_2026", False),
+        ("Left in 2026?", "SELECT e.left_2026 AS left_2026 FROM hr.exits AS e", False),
+        ("Left in 2026?", "SELECT 1 WHERE month_key >= 202601", False),
+        ("Left in 2026?", "SELECT 1 WHERE d >= NOW() - INTERVAL '1 year'", False),
+        ("How many people left?", "SELECT COUNT(*) FROM hr.exits", False),
+        ("Which orders are over $2000?", "SELECT COUNT(*) FROM hr.exits", False),
+        ("Is there a case A-2019 or 20251?", "SELECT COUNT(*) FROM hr.exits", False),
+    ],
+)
+def test_a_statement_with_no_year_at_all_is_noticed(
+    question: str, sql: str, left_out: bool
+) -> None:
+    assert leaves_out_year(question, sql) is left_out
+
+
+@pytest.mark.parametrize(
+    ("second", "status"),
+    [
+        (Proposal(IN_2025, (), ()), "ok"),
+        (Proposal(SQL, (), ()), "no_answer"),
+        (Refusal(ReasonCode.NOT_IN_DATA), "no_answer"),
+        (RuntimeError("down"), "no_answer"),
+    ],
+)
+def test_a_year_left_out_is_put_right_once_or_refused(
+    second: Proposal | Refusal | Exception, status: str
+) -> None:
+    question = "How many complaints by region in 2025?"
+    engine, executor = Repairing(SQL, second), FakeExecutor(_by_region)
+    body, record = _ask(engine, executor, question=question, check_years=True)
+    assert (body["status"], engine.told, record.rejection) == (status, ["no_year"], "no_year")
+    if status != "ok":
+        assert body["reason_code"] == "validation_failed"
+        assert not any("GROUP BY" in sql for sql, _ in executor.calls)  # never run
+
+    engine = Repairing(SQL, second)
+    assert _ask(engine, FakeExecutor(_by_region), question=question)[0]["status"] == "ok"  # off
+    assert engine.told == []
+
+
+def test_a_year_missing_from_a_repair_is_refused_without_a_third_try() -> None:
+    engine = Repairing(AGE, Proposal(SQL, (), ()))
+    question = "How many complaints by region in 2025?"
+    body, record = _ask(engine, FakeExecutor(_by_region), question=question, check_years=True)
+    assert (body["status"], engine.told) == ("no_answer", ["function_not_allowed"])
+    assert record.rejection == "no_year"
+
+
+@pytest.mark.parametrize(("on", "status"), [(False, "ok"), (True, "no_answer")])
+def test_the_operator_decides_whether_a_year_left_out_is_refused(on: bool, status: str) -> None:
+    from fastapi.testclient import TestClient
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
+
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+    from neuron_agent.data_gateway.app import create_app
+    from neuron_agent.data_gateway.auth import Verifier
+
+    settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
+    assert (settings.check_years, settings.workspace_check_years) == (False, True)
+    settings.check_years = on
+    app = create_app(
+        settings,
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(_by_region)},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=FakeEngine(Proposal(SQL, (), ())),
+    )
+    body = {"source_id": "acme", "question": "How many complaints by region in 2025?"}
+    reply = TestClient(app).post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
+    assert reply["status"] == status

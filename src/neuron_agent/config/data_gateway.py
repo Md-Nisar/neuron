@@ -125,6 +125,11 @@ class DataGatewaySettings(BaseSettings):
     # and on workspaces' own.
     check_dates: bool = False
     workspace_check_dates: bool = True
+    # When the question names a year and the SQL holds none, `ask` asks the model once more, and
+    # refuses when the year is still left out (#1020, A14): on the operator's sources, and on
+    # workspaces' own.
+    check_years: bool = False
+    workspace_check_years: bool = True
     # The model that writes the SQL is given every value of the columns that a workspace's owner,
     # admin or person agreed to share (DG-05.25). Off, nobody can share any.
     workspace_list_values: bool = False
