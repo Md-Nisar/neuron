@@ -958,6 +958,64 @@ def test_the_stored_spelling_is_taken_only_when_exactly_one_matches(
     assert {role for _, role in executor.calls} == {ROLE}
 
 
+_BY_REGION = (
+    "SELECT r.name, COUNT(p.product_id) AS n FROM acme.regions r LEFT JOIN acme.complaints c"
+    " ON c.region_id = r.region_id LEFT JOIN acme.products p ON p.product_id = c.product_id"
+)
+_PRODUCTS = "SELECT COUNT(*) {} AS n FROM acme.products p {}"
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        _BY_REGION + " AND p.name = 'mortgage' GROUP BY r.name",
+        _PRODUCTS.format("FILTER (WHERE p.name = 'mortgage')", ""),
+        _PRODUCTS.format("", "WHERE p.name <> 'mortgage'"),
+        "SELECT COUNT(CASE WHEN p.name = 'mortgage' THEN 1 END) AS n FROM acme.products p",
+        "WITH m AS (SELECT product_id FROM acme.products p WHERE p.name = 'mortgage')"
+        " SELECT COUNT(m.product_id) AS n FROM acme.complaints c"
+        " LEFT JOIN m ON m.product_id = c.product_id",
+    ],
+)
+def test_the_stored_spelling_is_taken_where_an_absent_string_would_make_a_zero(sql: str) -> None:
+    def answer(stored: list[str], on: bool = True) -> dict[str, dict[str, str]]:
+        executor = FakeExecutor(_storing(products=stored))
+        body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor, match_spelling=on)
+        return body
+
+    assert "'Mortgage'" in answer(["Mortgage"])["explain"]["sql"]
+    # As before when it is off, when the string is stored, or when nothing or several are alike.
+    for body in (
+        answer(["Mortgage"], on=False),
+        answer(["Mortgage", "mortgage"]),
+        answer(["Student loan"]),
+        answer(["Mortgage", "MORTGAGE"]),
+    ):
+        assert "'mortgage'" in body["explain"]["sql"]
+
+
+def test_every_repeat_of_a_string_gets_the_stored_spelling() -> None:
+    # More repeats than lookups allowed: never some corrected and some left at zero.
+    counts = ", ".join(f"COUNT(*) FILTER (WHERE p.name = 'mortgage') AS n{i}" for i in range(15))
+    sql = "SELECT " + counts + " FROM acme.products p"  # noqa: S608
+    executor = FakeExecutor(_storing(products=["Mortgage"]))
+    body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor, match_spelling=True)
+    assert body["explain"]["sql"].count("'Mortgage'") == 15
+
+
+def test_optional_strings_are_not_looked_up_when_the_caller_is_about_to_leave(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from neuron_agent.data_gateway import valuecheck
+
+    monkeypatch.setattr(valuecheck, "caller_seconds_left", lambda: 1.0)
+    executor = FakeExecutor(_storing(products=["Mortgage"]))
+    sql = _PRODUCTS.format("FILTER (WHERE p.name = 'mortgage')", "")
+    body, _ = _ask(FakeEngine(Proposal(sql, (), ())), executor, match_spelling=True)
+    assert "'mortgage'" in body["explain"]["sql"]
+    assert len(executor.calls) == 1  # the statement itself
+
+
 @pytest.mark.parametrize(
     ("asked", "stored", "becomes"),
     [

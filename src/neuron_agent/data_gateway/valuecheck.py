@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from enum import StrEnum
+from functools import cache, partial
 from typing import NamedTuple
 
 import sqlglot
@@ -299,10 +300,11 @@ def _leaves(conditions: list[exp.Expr]) -> list[exp.Expr]:
     return leaves
 
 
-def _compared(node: exp.Expr, catalog: Catalog) -> list[_Compared]:
-    """The strings `node` compares with a `category` column known to be one table's."""
+def _compared(node: exp.Expr, catalog: Catalog, *, unequal: bool = False) -> list[_Compared]:
+    """The strings `node` compares with a `category` column known to be one table's; by `<>` too
+    when `unequal`."""
     pairs: list[tuple[exp.Expression, exp.Expression]] = []
-    if isinstance(node, exp.EQ):
+    if isinstance(node, exp.EQ) or (unequal and isinstance(node, exp.NEQ)):
         pairs = [(node.this, node.expression), (node.expression, node.this)]
     elif isinstance(node, exp.In):
         pairs = [(node.this, value) for value in node.expressions]
@@ -434,16 +436,24 @@ def _absent(catalog: Catalog, run: Run) -> Callable[[_Compared], bool]:
 def stored_spelling(sql: str, catalog: Catalog, run: Run, *, names: bool = False) -> str:
     """The statement with each string that is in no row the caller can see replaced by the one
     stored value that differs from it only in letter case or a plural "s" (DG-05.16): 'student
-    loans' becomes 'Student loan'. Only strings `check_literals` checks, and only from rows the
-    caller can see; with none or several such values the string stays, and is refused there. With
-    `names`, 'PayPal' becomes 'Paypal Holdings, Inc' too (DG-05.21)."""
+    loans' becomes 'Student loan'. Only from rows the caller can see; with none or several such
+    values the string stays. The strings `check_literals` checks come first, then those anywhere
+    else (DG-05.29), such as an outer join's `ON`, where a string in no row makes a wrong zero.
+    With `names`, 'PayPal' becomes 'Paypal Holdings, Inc' too (DG-05.21)."""
     tree = sqlglot.parse_one(sql, dialect=DIALECT)
     run = _bounded(run, MAX_LOOKUPS)
     absent = _absent(catalog, run)
-    conditions, changed = _conditions(tree), False
-    for node in _leaves(conditions):
-        for one in _compared(node, catalog):
-            stored = _spelt_alike(one, run, names) if absent(one) else None
+    alike = cache(partial(_spelt_alike, run=run, names=names))  # a repeat costs no lookup
+    nodes, changed = _leaves(_conditions(tree)), False
+    seen = {id(node) for node in nodes}
+    others = tree.find_all(exp.EQ, exp.NEQ, exp.In, exp.Like, exp.ILike)
+    nodes += [node for node in others if id(node) not in seen]
+    for node in nodes:
+        left = caller_seconds_left()
+        if id(node) not in seen and left is not None and left <= MIN_ATTEMPT:
+            break  # no time to look further
+        for one in _compared(node, catalog, unequal=True):
+            stored = alike(one) if absent(one) else None
             if stored is not None and _replaced(node, one.text, stored):
                 changed = True
     return tree.sql(dialect=DIALECT) if changed else sql

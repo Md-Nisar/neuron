@@ -2391,3 +2391,12 @@ asked to send it to the database.
 - [x] A change, private data, a judgement about one person, and a question about something else are still refused.
 - [x] It can be turned off, apart for operators' sources (off by default) and workspaces' own (on).
 - [x] Measured, with wrong answers counted ([record](../releases/data-gateway-e05/a3-opinions-record.md)).
+
+### DG-05.29 A value in the wrong letter case is not counted as zero
+
+**Story.** As an owner, I want "How many voluntary exits has each department had?" to count the exits stored as "Voluntary" when the SQL
+says 'voluntary', so that I do not read a wrong 0.
+
+- [x] With the spelling setting on, the stored spelling is taken anywhere the SQL compares a value, outer joins and `<>` included.
+- [x] Nothing changes when the value is stored as written, or when no stored value or several are alike.
+- [x] Measured: no answer that was right becomes wrong ([record](../releases/data-gateway-e05/dg-05.29-record.md)).
