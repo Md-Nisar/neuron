@@ -2372,3 +2372,13 @@ right query into a refusal.
 - [x] A named stored value that the model quotes wrongly is written as one SQL string, for every source: before, such SQL could never run.
 - [x] SQL that can be read is never changed, and the validator and the value checks still read the result.
 - [x] Measured on 50 new questions against a mark set first ([record](../releases/data-gateway-e05/dg-05.26-record.md)).
+
+### DG-05.27 An answer from the documents does not ask about the database
+
+**Story.** As a member of a company with documents and a database, I want "How many days of casual leave do we get?" answered without being
+asked to send it to the database.
+
+- [x] An answer that cites a passage, or says what can be asked, stands when the forced query would wait for approval.
+- [x] A search that found nothing does not make a question to the database wait.
+- [x] A question to the database after the run read a passage, notes or anything else still waits.
+- [x] Measured: questions that need the data still get it ([record](../releases/data-gateway-e05/approval-record.md)).

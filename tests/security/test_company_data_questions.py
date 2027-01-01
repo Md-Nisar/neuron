@@ -381,3 +381,108 @@ async def test_without_the_setting_a_company_gets_no_data_tool(
     graph = build_graph(Settings(env="test"), checkpointer=InMemorySaver(), registry=registry)
     await _go(graph, _config())
     assert world.asked == []
+
+
+def _searching(world: World, found: list[str]) -> ToolRegistry:
+    """The registry with a knowledge search, which the run's first call must use."""
+
+    @tool(response_format="content_and_artifact")
+    def search_knowledge(query: str) -> tuple[str, dict[str, Any]]:
+        """Search the documents."""
+        cited = {"doc_id": str(uuid.uuid4()), "chunk_id": None, "title": "Policy", "headings": []}
+        cited |= {"page_start": None, "page_end": None, "values": []}
+        return json.dumps(found), {f"c{n}": cited for n, _ in enumerate(found)}
+
+    @tool
+    def list_knowledge_bases() -> str:
+        """List the knowledge bases."""
+        return "HR policies"
+
+    specs = [
+        ToolSpec(t, "tools:recall", taints_run=True, in_workspaces=True)
+        for t in (search_knowledge, list_knowledge_bases)
+    ]
+    return ToolRegistry([*world.registry(), *specs])
+
+
+def _answer(text: str, **fields: Any) -> AIMessage:
+    return _call("AgentAnswer", answer=text, confidence=0.9, **fields)
+
+
+async def _searched(
+    monkeypatch: pytest.MonkeyPatch, world: World, found: list[str], *replies: AIMessage
+) -> Any:
+    _use(monkeypatch, _call("search_knowledge", query="leave"), *replies)
+    registry = _searching(world, found)
+    graph = build_graph(Settings(env="test"), checkpointer=InMemorySaver(), registry=registry)
+    return await _go(graph, _config())
+
+
+async def test_an_answer_from_the_documents_brings_no_approval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Seen live: every question the documents answered asked the member to send it to the
+    company's database as well (#1020)."""
+    world, answer = World(), _answer("10 days", citations=["c0"])
+    result = await _searched(monkeypatch, world, ["10 days"], answer, _ask("How many?"))
+    assert (_waiting(result), world.questions()) == ([], [])
+    assert result["messages"][-1].content == "10 days"
+
+
+async def test_what_can_i_ask_brings_no_approval(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = World()
+    replies = (_call("list_knowledge_bases"), _answer("Ask me about leave"), _ask("What is there?"))
+    result = await _searched(monkeypatch, world, ["a rule"], *replies)
+    assert (_waiting(result), world.questions()) == ([], [])
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        [],  # the model's own question
+        [_answer("Nothing on it", not_in_documents=True)],
+        [_answer("Shall I ask the database?")],
+        [_answer("10 days", citations=["made-up"])],
+        [_answer("The rule is 10. I cannot tell.", citations=["c0"], refused=True)],
+    ],
+)
+async def test_a_question_the_documents_leave_open_still_waits(
+    monkeypatch: pytest.MonkeyPatch, before: list[AIMessage]
+) -> None:
+    world = World()
+    result = await _searched(monkeypatch, world, ["a rule"], *before, _ask("How many?"))
+    assert [w["args"]["question"] for w in _waiting(result)] == ["How many?"]
+    assert world.questions() == []
+
+
+async def test_a_search_that_found_nothing_brings_no_approval(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = World()
+    result = await _searched(monkeypatch, world, [], _ask("How many?"), _answer("128"))
+    assert (_waiting(result), world.questions()) == ([], ["How many?"])
+    assert result["messages"][-1].additional_kwargs[factory.TAINT_SOURCES_KEY] == [OURS]
+
+
+async def test_notes_read_after_an_empty_search_still_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = World()
+    result = await _searched(monkeypatch, world, [], _call("recall"), _ask(NOTE))
+    assert [w["args"]["question"] for w in _waiting(result)] == [NOTE]
+    assert world.questions() == []
+
+
+async def test_a_later_question_after_an_empty_search_does_not_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = World()
+    search = _call("search_knowledge", query="leave")
+    _use(monkeypatch, search, _answer("Hello"), _ask("one"), _answer("1"))
+    saved, config = InMemorySaver(), _config()
+    registry, settings = _searching(world, []), Settings(env="test")
+    await _go(build_graph(settings, checkpointer=saved, registry=registry), config)
+    _use(monkeypatch, search, _ask("two"), _answer("2"))
+    graph = build_graph(settings, checkpointer=saved, registry=registry)
+    assert _waiting(await _go(graph, config)) == []
+    assert world.questions() == ["one", "two"]

@@ -191,6 +191,14 @@ person's own source, because the approval was decided on the ID the model gave.
 question with a wrong ID had to wait. The model often guesses the ID from a chat's second question on, and members were asked to approve
 questions to the only database the chat had read.
 
+*Amended 2027-01-01 (owner's choice, #1020):* in a workspace with documents as well, nearly every question waited, since each run searches the
+documents first and then has to query the data (ADR 0016). Two changes, and a question after anything was read still waits:
+
+- A knowledge search that found nothing read nothing, so it does not count. That the documents hold nothing on a subject can reach the database.
+- An answer that cites a passage the run found, or that lists the knowledge bases to say what can be asked, stands: the run is not made to query a
+  database when that question would wait. The model may still choose to ask. Measured in
+  [the record](../releases/data-gateway-e05/approval-record.md).
+
 ### 14. Off by default
 
 `APP_WORKSPACE_DATA_SOURCES_ENABLED` turns it on in the API and needs the Data Gateway. The gateway

@@ -844,7 +844,9 @@ _QUERY_FIRST = (
 )
 
 
-def data_after_search_middleware(max_model_calls: int) -> AgentMiddleware:
+def data_after_search_middleware(
+    max_model_calls: int, tainting: frozenset[str] = frozenset()
+) -> AgentMiddleware:
     """Make the model query the data once after a knowledge search, before the run answers.
 
     In DG-02.07's live run, 8 of 12 combined questions ended after a knowledge search with no
@@ -861,14 +863,40 @@ def data_after_search_middleware(max_model_calls: int) -> AgentMiddleware:
     `tool_choice`, the answer stands, or the call is made as asked. Inside tool authorization,
     so only for callers who may use those tools; the final-answer step offers no tools, so the
     run's last call answers.
+
+    An answer the documents gave stands when the query would wait for a human: a question to a
+    workspace's own database after the run read something else (ADR 0024 decision 13). Otherwise
+    nearly every question in a workspace with documents and a database would need an approval.
     """
-    return _DataAfterSearchMiddleware(max_model_calls)
+    return _DataAfterSearchMiddleware(max_model_calls, tainting)
 
 
 class _DataAfterSearchMiddleware(AgentMiddleware[Any, Any]):
-    def __init__(self, max_model_calls: int) -> None:
+    def __init__(self, max_model_calls: int, tainting: frozenset[str]) -> None:
         super().__init__()
         self._max_model_calls = max_model_calls
+        self._tainting = tainting
+
+    def _needless(self, answer: Any, forced: Any, messages: Sequence[Any]) -> bool:
+        """Whether the run has its answer, and a query would only make the user approve it.
+
+        It has one when it cites a passage, or listed the knowledge bases to say what the user
+        can ask. In #1020's runs, an answer with neither only offered to look, or was a refusal.
+        """
+        waits = any(
+            _leaves_for_own_source(call["args"].get("source_id"), messages, self._tainting)
+            for m in forced.result
+            if isinstance(m, AIMessage)
+            for call in m.tool_calls
+        )
+        if not waits or answer.refused or answer.not_in_documents:
+            return False
+        results = [m for m in messages[_run_start(messages) :] if isinstance(m, ToolMessage)]
+        if any(m.name == "list_knowledge_bases" and m.status != "error" for m in results):
+            return True
+        # The IDs are the model's text: only one that a tool of this run returned counts.
+        found = {cite for m in results if isinstance(m.artifact, dict) for cite in m.artifact}
+        return not found.isdisjoint(answer.citations)
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
         query = [tool for tool in request.tools if _tool_name(tool) in _DATA_QUERY]
@@ -889,6 +917,9 @@ class _DataAfterSearchMiddleware(AgentMiddleware[Any, Any]):
         logger.warning("data_query_required", at="answer")
         forced = await _force_query(request, handler, query)
         if forced is not None and _queries_data(forced):
+            if self._needless(response.structured_response, forced, request.messages):
+                logger.info("data_query_not_worth_an_approval")
+                return _keep(request, response, forced)
             return _keep(request, forced, response)
         # A provider that ignores `tool_choice`: its reply has no answer, so the first one stands.
         logger.warning("data_query_skipped")
@@ -1074,7 +1105,8 @@ def _run_is_tainted(state: Any, tainting: frozenset[str]) -> bool:
 
 def tainting_sources(messages: Sequence[BaseMessage], tainting: frozenset[str]) -> set[str]:
     """What tainted the run: the IDs of the data sources asked, and `_ELSEWHERE` for the rest.
-    A list of the sources says nothing private, so it counts as neither."""
+    A list of the sources says nothing private, and a knowledge search that found nothing read
+    nothing, so they count as neither."""
     asked = {
         call["id"]: call["args"].get("source_id")
         for m in messages
@@ -1085,6 +1117,8 @@ def tainting_sources(messages: Sequence[BaseMessage], tainting: frozenset[str]) 
     for m in messages:
         if not is_tainted([m], tainting) or m.name == "data_list_sources":
             continue
+        if isinstance(m, ToolMessage) and m.name == _KNOWLEDGE_SEARCH and m.artifact == {}:
+            continue  # it returns a citation for every passage it shows
         if isinstance(m, ToolMessage) and m.name in DATA_TOOL_SCOPES:
             cited = m.artifact.values() if isinstance(m.artifact, dict) else ()
             source = next((c["source_id"] for c in cited), asked.get(m.tool_call_id))
@@ -1110,10 +1144,17 @@ def _could_carry_out(spec: ToolSpec, tainting: frozenset[str], request: Any) -> 
     """Whether this read call could take something the run has read to someone else."""
     if not spec.asks_source:
         return _run_is_tainted(request.state, tainting)
-    asked = request.tool_call["args"].get("source_id")  # the model's text: any value at all
+    messages = request.state.get("messages", []) if isinstance(request.state, dict) else []
+    return _leaves_for_own_source(request.tool_call["args"].get("source_id"), messages, tainting)
+
+
+def _leaves_for_own_source(
+    asked: Any, messages: Sequence[BaseMessage], tainting: frozenset[str]
+) -> bool:
+    """Whether a question to `asked`, the model's text, goes to a workspace's own database after
+    the run read anything else."""
     if not (isinstance(asked, str) and asked.startswith(OWN_SOURCE_PREFIX)):
         return False  # the operator's source, or none: a workspace's is never asked by another id
-    messages = request.state.get("messages", []) if isinstance(request.state, dict) else []
     found = tainting_sources(messages, tainting)
     return _ELSEWHERE in found or any(source != asked for source in found)
 
@@ -1197,7 +1238,7 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         knowledge_first_middleware(),
         spent_tools_middleware(),
         query_after_find_middleware(),
-        data_after_search_middleware(settings.max_agent_iterations),
+        data_after_search_middleware(settings.max_agent_iterations, registry.tainting()),
         *([approval] if approval else []),
         tool_failure_isolation_middleware(),
         tool_timeout_middleware(settings.tool_timeout_seconds, _data_tool_bounds(settings)),
