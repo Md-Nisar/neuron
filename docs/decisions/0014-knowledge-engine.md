@@ -671,6 +671,36 @@ Rejected: not forcing the search on a message with pasted text (ADR 0020). In a 
 comparison (16 runs each way, `nemotron-3.5-lightning-30b-a3b`) it saved searches but gave no
 clear gain in answers: 15 correct with it, 14 without.
 
+### Amendment: a run with no base may have to list the connected data first (2027-01-01, #1020)
+
+**Status.** Accepted (2027-01-01, owner approval). On by default.
+
+- *Why.* A caller with no base to read is not made to look anything up. In 7 of the 312 answers
+  of an HR evaluation, the model said that it had no such records, or "let me check", and stopped.
+- *What.* Unless `APP_DATA_GATEWAY_LIST_FIRST` is `false`, the first model call of such a run must be
+  `data_list_sources`, when the caller may use it. Later calls are free, and a run that may search
+  still searches first.
+- *Consequences.* The listing taints the run, as a search does. So an MCP read tool always needs
+  the person's approval, and is refused where a run cannot pause. A question to the person's or
+  company's own database does not wait for it: a listing says nothing private. Every question
+  costs one more model call and a gateway call, also when it is not about data, and a gateway that
+  hangs delays it by up to `APP_DATA_GATEWAY_TIMEOUT_SECONDS`.
+- *Measured* (`nvidia/nemotron-3.5-super-vl-120b-a12b`, HR test database): the same questions to
+  two copies, one with the setting on. All 98 database questions were covered: 9, chosen mostly
+  because they had failed this way, 6 times each, and the other 89 once.
+
+  | | Off | On |
+  | --- | --- | --- |
+  | 9 questions, asked 6 times: nothing looked up | 5 of 54 | 0 of 54 |
+  | The same: right, after reading the answers | 46 of 54 | 52 of 54 |
+  | The other 89: wrong because nothing was looked up | 3 | 0 |
+  | The other 89: right by the automatic check | 76 | 81 |
+  | 5 general questions, such as "Hello!", 6 times: right | 30 of 30 | 30 of 30 |
+  | Median time, database questions (the 89) | 12.7 s | 14.4 s |
+  | Median time, general questions | 2.0 s | 4.8 s |
+
+  Apart from the questions where nothing was looked up, the differences can be chance.
+
 ### Amendment: numbers from spreadsheets are checked (2026-12-27, #1020)
 
 **Status.** Accepted (2026-12-31, owner approval).

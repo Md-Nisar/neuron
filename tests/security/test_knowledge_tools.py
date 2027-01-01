@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 import structlog.testing
+from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
@@ -408,6 +409,42 @@ async def test_a_caller_who_may_not_search_is_not_made_to(
     [(names, _)] = model.offered
     assert "search_knowledge" not in names
     assert "AgentAnswer" in names
+
+
+@pytest.mark.parametrize("list_first", [True, False])
+async def test_a_caller_with_no_base_is_made_to_list_the_connected_data(list_first: bool) -> None:
+    # #1020: asked for their own assets, the model said it had no access, without looking.
+    async def handler(request: Any) -> ModelResponse:
+        seen.append(request)
+        return ModelResponse(result=[AIMessage("", tool_calls=[listing])])
+
+    listing = {"name": "data_list_sources", "args": {}, "id": "1"}
+    seen: list[Any] = []
+    tools = [{"name": name} for name in ("calculator", "data_ask", "data_list_sources")]
+    request = ModelRequest(
+        model=_Offered(messages=iter([])), messages=[HumanMessage("q")], tools=tools
+    )
+    (middleware,) = [
+        m
+        for m in factory.agent_middleware(
+            Settings(env="test", data_gateway_list_first=list_first), builtin_registry()
+        )
+        if type(m).__name__ == "_KnowledgeFirstMiddleware"
+    ]
+    await middleware.awrap_model_call(request, handler)
+    if not list_first:
+        assert seen[0].tools == tools
+        return
+    assert [t["name"] for t in seen[0].tools] == ["data_list_sources"]
+    assert seen[0].tool_choice == "any"
+
+    listed = [*request.messages, AIMessage("", tool_calls=[listing])]
+    await middleware.awrap_model_call(request.override(messages=listed), handler)
+    assert seen[1].tools == tools  # later calls are free
+
+    both = [*tools, {"name": "search_knowledge"}]
+    await middleware.awrap_model_call(request.override(tools=both), handler)
+    assert [t["name"] for t in seen[2].tools] == ["search_knowledge"]
 
 
 async def test_a_first_call_that_does_not_search_is_logged_and_still_answers(

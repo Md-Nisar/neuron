@@ -695,7 +695,7 @@ _LAST_CALL = (
 )
 
 
-def knowledge_first_middleware() -> AgentMiddleware:
+def knowledge_first_middleware(*, list_data: bool = False) -> AgentMiddleware:
     """Make the run's first model call a knowledge search, when the caller may search.
 
     The prompt asks for a search before a factual answer, but a model often answers from general
@@ -703,24 +703,35 @@ def knowledge_first_middleware() -> AgentMiddleware:
     is offered `search_knowledge` alone, with no structured answer, and must call it; the model
     still writes the query. It sits inside the tool authorization middleware, so it sees only the
     tools the caller may use, and inside the final-answer step, which wins on a one-call run.
+
+    With `list_data`, a caller who has no search tool but may ask connected data is made to list
+    it instead. Asked "Which company assets are assigned to me?", a model said that it had no
+    access to such records, without looking (#1020).
     """
-    return _KnowledgeFirstMiddleware()
+    return _KnowledgeFirstMiddleware(list_data)
 
 
 class _KnowledgeFirstMiddleware(AgentMiddleware[Any, Any]):
+    def __init__(self, list_data: bool) -> None:
+        super().__init__()
+        self._list_data = list_data
+
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
         if _model_calls_this_run(request.messages) == 0:
-            search = [tool for tool in request.tools if _tool_name(tool) == _KNOWLEDGE_SEARCH]
-            if search:
+            offered = {_tool_name(tool): tool for tool in request.tools}
+            first = offered.get(_KNOWLEDGE_SEARCH)
+            if first is None and self._list_data:
+                first = offered.get("data_list_sources")
+            if first is not None:
                 response = await handler(
-                    request.override(tools=search, tool_choice="any", response_format=None)
+                    request.override(tools=[first], tool_choice="any", response_format=None)
                 )
                 if not any(
                     isinstance(m, AIMessage) and m.tool_calls
                     for m in getattr(response, "result", [])
                 ):
                     # A provider that ignores `tool_choice`: the answer is then ungrounded.
-                    logger.warning("knowledge_first_search_skipped")
+                    logger.warning("knowledge_first_search_skipped", tool=_tool_name(first))
                 return response
         return await handler(request)
 
@@ -1235,7 +1246,7 @@ def agent_middleware(settings: Settings, registry: ToolRegistry) -> list[AgentMi
         answer_after_tools_middleware(),
         tracing_middleware(settings),
         tool_authorization_middleware(registry),
-        knowledge_first_middleware(),
+        knowledge_first_middleware(list_data=settings.data_gateway_list_first),
         spent_tools_middleware(),
         query_after_find_middleware(),
         data_after_search_middleware(settings.max_agent_iterations, registry.tainting()),
