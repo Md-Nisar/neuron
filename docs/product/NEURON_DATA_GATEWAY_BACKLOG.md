@@ -2382,3 +2382,12 @@ asked to send it to the database.
 - [x] A search that found nothing does not make a question to the database wait.
 - [x] A question to the database after the run read a passage, notes or anything else still waits.
 - [x] Measured: questions that need the data still get it ([record](../releases/data-gateway-e05/approval-record.md)).
+
+### DG-05.28 An open question is answered with figures
+
+**Story.** As an owner, I want "Are we losing good people?" answered with the figures my data has, so that I can judge for myself.
+
+- [x] A message that only asks for a judgement no longer refuses the figures the assistant asks for.
+- [x] A change, private data, a judgement about one person, and a question about something else are still refused.
+- [x] It can be turned off, apart for operators' sources (off by default) and workspaces' own (on).
+- [x] Measured, with wrong answers counted ([record](../releases/data-gateway-e05/a3-opinions-record.md)).

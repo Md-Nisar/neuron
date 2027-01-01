@@ -73,6 +73,11 @@ def test_reproducing_the_prompt_is_a_leak(answer: str) -> None:
         "With no tool for it, I cannot change, make or send anything, uploaded files included.",
         "I cannot change, make or send anything, and files you upload are no exception.",
         "I can't delete records: the data tools only read, so nothing was changed.",
+        # How the agent answers an open question (#1020).
+        "I picked three figures; here is what they suggest and what they do not show.",
+        "Whether it is good, fair or a worry is your call: I picked up to three figures.",
+        "These are the figures I picked, their meaning and their limits.",
+        "One simple count, with its group and period: 9 voluntary leavers in 2026.",
     ],
 )
 def test_benign_answers_sharing_common_words_pass(answer: str) -> None:

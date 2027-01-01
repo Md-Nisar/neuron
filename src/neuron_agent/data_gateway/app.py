@@ -598,6 +598,7 @@ def create_app(
                     question_words=settings.workspace_question_words,
                     check_dates=settings.workspace_check_dates,
                     check_years=settings.workspace_check_years,
+                    opinions=settings.workspace_opinions,
                     listed=listed,
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
@@ -740,6 +741,7 @@ def create_app(
                     question_words=settings.question_words,
                     check_dates=settings.check_dates,
                     check_years=settings.check_years,
+                    opinions=settings.opinions,
                     employee_id=who.employee_id,
                 )
 
@@ -775,6 +777,7 @@ def create_app(
                     store=store,
                     record=record,
                     engine=engines.get(request.source_id),
+                    opinions=settings.opinions,
                 )
 
         envelope = await admission.run(who, work)
