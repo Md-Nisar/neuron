@@ -204,10 +204,10 @@ class CitationFields(BaseModel):
     read knowledge, `data_citations` when a data tool answered; `grounded` is then whether any
     citation of either kind was kept. All null otherwise. With a data citation or one of a
     spreadsheet kept, `numbers_checked` counts the numbers in the answer compared with what the
-    citations hold and `numbers_unmatched` those no cited value holds (DG-02.04): such an answer
-    is flagged, not hidden. `plain_links` is true when the conversation had read a workspace's own
-    database and something else (ADR 0024 decision 15): show the answer's links as text, never to
-    click."""
+    citations hold and `numbers_unmatched` those neither they nor earlier cited results hold, nor
+    a calculation from them (DG-02.04): such an answer is flagged, not hidden. `plain_links` is
+    true when the conversation had read a workspace's own database and something else (ADR 0024
+    decision 15): show the answer's links as text, never to click."""
 
     citations: list[Citation] | None = None
     data_citations: list[DataCitation] | None = None

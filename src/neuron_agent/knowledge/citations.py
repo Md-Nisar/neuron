@@ -57,13 +57,18 @@ def validate(
 
 def values(
     cited: Sequence[Citation], run_messages: Sequence[BaseMessage]
-) -> tuple[list[object], bool]:
-    """The numbers the `cited` passages and table results hold, and whether one of them is from
-    a spreadsheet: a passage holds only some of its rows, so a total over it is wrong (#1020)."""
+) -> tuple[list[object], list[object], bool]:
+    """The numbers the `cited` passages and table results hold, those of spreadsheet passages
+    apart, and whether one of them is from a spreadsheet: a passage holds only some of its
+    rows, so a total over it is wrong (#1020)."""
     known = minted(run_messages)
     refs = [known[citation.cite_id] for citation in cited]
-    found = [value for ref in refs for value in ref.get("values", ())]
-    return found, any(ref.get("sheet") for ref in refs)
+    found: list[object] = []
+    some_rows: list[object] = []
+    for ref in refs:
+        partial = ref.get("sheet") and ref.get("chunk_id")  # a table's result has no chunk
+        (some_rows if partial else found).extend(ref.get("values", ()))
+    return found, some_rows, any(ref.get("sheet") for ref in refs)
 
 
 def stamp(cited: Sequence[Citation], run_messages: Sequence[BaseMessage]) -> dict[str, Any]:

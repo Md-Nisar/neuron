@@ -99,6 +99,7 @@ from neuron_agent.security.authorization import (
 from neuron_agent.security.input_policy import audit_tool_name, validate_user_message
 from neuron_agent.security.output_policy import (
     SYSTEM_PROMPT_REFUSAL,
+    UNCONFIRMED_FIGURES,
     ImageBlocker,
     StreamLeakGuard,
     block_images,
@@ -983,7 +984,9 @@ class AgentService:
                 )
             else:
                 tail = images.feed(guard.flush()) + images.flush()
-                if tail and answer.answer != SYSTEM_PROMPT_REFUSAL:
+                if answer.answer == UNCONFIRMED_FIGURES:
+                    queue.put_nowait(StreamEvent("preview_reset"))  # its figures were made up
+                elif tail and answer.answer != SYSTEM_PROMPT_REFUSAL:
                     queue.put_nowait(StreamEvent("token", {"text": tail}))
                 self._audit_thread_created(run)
                 await self._name_new_thread(run)

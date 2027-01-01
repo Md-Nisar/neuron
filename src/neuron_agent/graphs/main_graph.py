@@ -49,11 +49,13 @@ from neuron_agent.security.authorization import AuthorizationContext, TokenUsage
 from neuron_agent.security.output_policy import (
     POLICY_RULE,
     SYSTEM_PROMPT_REFUSAL,
+    UNCONFIRMED_FIGURES,
     block_images,
     leaks_system_prompt,
 )
 from neuron_agent.state.main import MainGraphState
 from neuron_agent.tools import data_citations, number_check
+from neuron_agent.tools.calculator import calculator
 from neuron_agent.tools.registry import ToolRegistry
 
 logger = structlog.get_logger(__name__)
@@ -154,6 +156,27 @@ async def call_agent(
         logger.warning(
             "answer_images_blocked", request_id=request_id, thread_id=thread_id, run_id=run_id
         )
+    numbers = _numbers(cited, data_cited, run_messages, answer.answer, history)
+    if unknown := _figures_from_nowhere(answer.answer, run_messages, history):
+        # Seen live: the data service failed and the model made up the figures it had not got
+        # (#1020, A12). What was found stays cited, so the client still shows it.
+        answer = answer.model_copy(
+            update={
+                "answer": UNCONFIRMED_FIGURES,
+                "refused": True,
+                "confidence": min(answer.confidence, 0.5),
+            }
+        )
+        numbers = {}
+        # A chart's words are the model's, so they may hold such a figure too.
+        data_cited = [citation.model_copy(update={"chart": None}) for citation in data_cited]
+        logger.warning(
+            "answer_figures_withheld",
+            request_id=request_id,
+            thread_id=thread_id,
+            run_id=run_id,
+            unmatched=unknown,
+        )
     logger.info(
         "agent_execution_completed",
         request_id=request_id,
@@ -170,7 +193,7 @@ async def call_agent(
     # the run's tool messages are not (RAG-05.02).
     stamp = {
         **_run_stamp(run_id),
-        **_citation_stamp(cited, data_cited, run_messages, checked=(answer.answer, history)),
+        **_citation_stamp(cited, data_cited, run_messages, numbers),
         **taint,  # last: `plain_links` is one of the citation fields, unset there
     }
     turn = [*new_turn, AIMessage(content=answer.answer, additional_kwargs=stamp)]
@@ -189,15 +212,13 @@ def _citation_stamp(
     cited: list[Citation],
     data_cited: list[DataCitation],
     run_messages: list[BaseMessage],
-    *,
-    checked: tuple[str, list[BaseMessage]],
+    numbers: dict[str, int],
 ) -> dict[str, Any]:
     """The citation fields stored on the answer: the document ones (`citations.stamp`), and,
     when a data tool answered in the run, its kept data citations, with `grounded` true if any
-    citation of either kind was kept (DG-02.03), and how the numbers of the answer in `checked`
-    compare with the kept citations' values (DG-02.04), when one is of data or a spreadsheet."""
+    citation of either kind was kept (DG-02.03), and `numbers`, how the answer's numbers
+    compare with the kept citations' values (DG-02.04)."""
     fields = citations.stamp(cited, run_messages)
-    numbers = _numbers(cited, data_cited, run_messages, *checked)
     if not data_citations.answered(run_messages):
         return {**fields, **numbers}
     merged = CitationFields.model_validate(fields).model_copy(
@@ -218,24 +239,72 @@ def _numbers(
     answer: str,
     history: list[BaseMessage],
 ) -> dict[str, int]:
-    """The numeric check of `answer` against its kept citations, skipping the numbers of the
-    user's latest turn in `history`; logged as counts, never values. An answer that cites only
+    """The numeric check of `answer` against its kept citations, the results earlier answers
+    in `history` cited, and what was calculated from them (#1020, A13), skipping the numbers of
+    the user's latest turn; logged as counts, never values. A calculation over a spreadsheet
+    passage does not count: the passage holds only some of the rows. An answer that cites only
     prose is not checked."""
-    values, from_sheet = citations.values(cited, run_messages)
+    values, some_rows, from_sheet = citations.values(cited, run_messages)
     if not data_cited and not from_sheet:
         return {}
+    values += data_citations.values(data_cited, run_messages)
+    counts = _compared(answer, run_messages, history, values, some_rows)
+    if counts is None:
+        return {}
+    logger.info("answer_numbers_checked", checked=counts[0], unmatched=counts[1])
+    return {"numbers_checked": counts[0], "numbers_unmatched": counts[1]}
+
+
+def _figures_from_nowhere(
+    answer: str, run_messages: list[BaseMessage], history: list[BaseMessage]
+) -> int:
+    """After a data question that got no answer, how many numbers in `answer` no tool of the run
+    returned, cited or not, and no message of the thread holds. Quoting a definition or a
+    passage is fine; a figure from nowhere was made up."""
+    if not data_citations.unanswered(run_messages):
+        return 0
+    said = [number for m in for_model(history) for number in number_check.stated(m.text)]
+    seen = data_citations.seen(run_messages)
+    counts = _compared(answer, run_messages, history, seen, said, limit=None)
+    # The check failed: no number of the answer is known to be real.
+    return counts[1] if counts else len(number_check.stated(answer))
+
+
+def _compared(
+    answer: str,
+    run_messages: list[BaseMessage],
+    history: list[BaseMessage],
+    values: list[object],
+    others: list[object],
+    limit: int | None = number_check.MAX_NUMBERS,
+) -> tuple[int, int] | None:
+    """`number_check.check` against `values`, earlier cited results, what was calculated from
+    those, and `others`, which calculations may not use; None when the check failed."""
     question = next((m.content for m in reversed(history) if isinstance(m, HumanMessage)), "")
+    asked = question if isinstance(question, str) else ""
     try:
-        checked, unmatched = number_check.check(
-            answer,
-            question if isinstance(question, str) else "",
-            [*values, *data_citations.values(data_cited, run_messages)],
-        )
+        known = [*values, *data_citations.earlier(history)]
+        known += number_check.calculated(_calculations(run_messages), asked, known)
+        return number_check.check(answer, asked, [*known, *others], limit)
     except Exception as exc:  # noqa: BLE001 - the answer stands; only its check is lost
         logger.warning("answer_numbers_check_failed", error_type=type(exc).__name__)
-        return {}
-    logger.info("answer_numbers_checked", checked=checked, unmatched=unmatched)
-    return {"numbers_checked": checked, "numbers_unmatched": unmatched}
+        return None
+
+
+def _calculations(messages: list[BaseMessage]) -> list[tuple[str, object]]:
+    """Each calculator call that ran, in order: its expression and its result."""
+    results = {
+        message.tool_call_id: message.content
+        for message in messages
+        if isinstance(message, ToolMessage) and message.status != "error"
+    }
+    return [
+        (str(call["args"].get("expression", "")), results[call["id"]])
+        for message in messages
+        if isinstance(message, AIMessage)
+        for call in message.tool_calls
+        if call["name"] == calculator.name and call["id"] in results
+    ]
 
 
 def _run_stamp(run_id: object) -> dict[str, Any]:

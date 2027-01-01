@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from neuron_agent.tools.number_check import check, figures
+from neuron_agent.tools.number_check import calculated, check, figures, stated, totals
 
 
 @pytest.mark.parametrize(
@@ -141,3 +141,76 @@ def test_a_value_matches_when_it_rounds_half_up_to_the_number(
     written: str, cell: float, matches: bool
 ) -> None:
     assert check(f"It was {written} then.", "", [cell]) == (1, 0 if matches else 1)
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        ([["High", 2], ["Medium", 1]], ["3", "1"]),  # the sum, and what two rows differ by
+        ([["A", 2, "1.5"], ["B", 1, "2"], ["C", 4, None]], ["7", "3.5"]),  # two rows only
+        ([[34]], []),  # one row is its own total
+        ([["2026-10", True], ["2026-11", False]], []),  # not numbers
+        ([[1], ["n/a"]], []),
+        ([[1, 2], [3]], []),  # not a table
+        ([], []),
+    ],
+)
+def test_a_whole_results_totals_are_worked_out(
+    rows: list[list[object]], expected: list[str]
+) -> None:
+    assert totals(rows) == expected
+
+
+@pytest.mark.parametrize(
+    ("expression", "result", "question", "supported"),
+    [
+        ("1298 + 216", "1514", "", True),
+        ("(1298 - 216) / 216 * 100", "500.9259", "", True),
+        ("1298 * 0.10", "129.8", "What would a 10 percent raise cost?", True),
+        ("1298 * 1.1", "1427.8", "What would a 10 percent raise cost?", True),
+        ("1298 * 0.10", "129.8", "What would a raise cost?", False),  # a rate from nowhere
+        ("4 + 4", "8", "", False),  # arithmetic on made-up figures supports nothing
+        ("100 + 1", "101", "", False),  # nor does arithmetic without any data
+        ("10 + 1", "11", "In 10 months?", False),
+        ("1298 + 216", "invalid arithmetic expression", "", False),
+        ("1298 * 1_100", "1427800", "", False),  # one number, not 1 and 100
+        ("1298 * 1e1", "12980.0", "", False),
+        ("1298 * True", "1298", "", False),
+        ("1298 / 1e999", "0.0", "", False),
+    ],
+)
+def test_a_calculation_counts_only_when_its_inputs_are_data(
+    expression: str, result: str, question: str, supported: bool
+) -> None:
+    found = calculated([(expression, result)], question, [1298, 216])
+    assert check(f"It is {result}.", "", found)[1] == 0 if supported else found == []
+
+
+def test_a_calculation_can_use_an_earlier_one() -> None:
+    calls = [("1298 - 216", "1082"), ("1082 / 216 * 100", "500.9259")]
+    assert calculated(calls, "", [1298, 216])[:2] == ["1082", "500.9259"]
+    assert calculated(calls[1:], "", [1298, 216]) == []
+
+
+def test_a_step_inside_a_calculation_counts_too() -> None:
+    """ "Up 1,082, or 501%": the difference was worked out on the way to the percentage."""
+    steps = calculated([("(1298 - 216) / 216 * 100", "500.9259")], "", [1298, 216])
+    assert check("Up 1,082, or 501%.", "", steps) == (2, 0)
+    assert calculated([("(1298 - 9) / 216", "5.97")], "", [1298, 216]) == []
+
+
+@pytest.mark.parametrize(
+    ("answer", "counts"),
+    [("Rated 3.8/5.", (1, 1)), ("Rated 2.0/5.", (1, 0)), ("Paid on 10/07.", (0, 0))],
+)
+def test_a_rating_out_of_a_scale_is_checked(answer: str, counts: tuple[int, int]) -> None:
+    assert check(answer, "", [2.0]) == counts
+
+
+def test_a_long_line_of_numbers_is_read_quickly() -> None:
+    """A tool's reply can be one line of 256 KB; the check runs on the event loop."""
+    text = "12 " * 85_000
+    started = time.process_time()
+    assert len(stated(text)) == 85_000
+    assert time.process_time() - started < 3
+    assert check("Totals:\n1. It was 5\n2. It was 6", "", [5]) == (2, 1)
