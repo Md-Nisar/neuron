@@ -193,6 +193,8 @@ class DataCitation(BaseModel):
     # The person may not see every row of the tables read, so a total here may be partial. Kept
     # with the answer; an answer stored before this field says nothing about it.
     row_limited: bool = False
+    # The records have no date for the period the question names, so it limits nothing.
+    undated: bool = False
     row_count: int
     truncated: bool
     result: DataResult | None = None

@@ -95,6 +95,12 @@ function DataCard({
           Covers only the records you can see. A total here may not be the full figure.
         </p>
       )}
+      {citation.undated && (
+        <p className="flex items-start gap-1.5">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          These records have no date, so they are not limited to the period you asked for.
+        </p>
+      )}
       {citation.result && <CitedResult result={citation.result} chart={citation.chart} />}
       <SqlToggle sql={citation.sql} />
     </section>
