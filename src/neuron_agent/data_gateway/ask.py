@@ -227,6 +227,17 @@ _WIDE_MY = re.compile(
     re.IGNORECASE,
 )
 _FIRST_PERSON = re.compile(r"\b(i|me|my|mine|myself)\b", re.IGNORECASE)
+_SPEAKER = re.compile(
+    r"\b(i|me|my|mine|myself|we|(?-i:us)|our|ours|user|asker|asking|current employee)\b",
+    re.IGNORECASE,
+)
+# No word that Dutch, German, French, Spanish or Romanian also has.
+_ENGLISH = re.compile(
+    r"\b(how|what|which|who|whose|the|and|did|does|show|list|count)\b|\w['\u2019]s\b",
+    re.IGNORECASE,
+)
+# An opening "show me" says nothing about whose rows; "what did the review give me" does.
+_SHOW_ME = re.compile(r"^\s*((can|could) you |please )?(show|tell|give) me\b", re.IGNORECASE)
 
 
 def _only_wide_my(question: str) -> bool:
@@ -235,6 +246,25 @@ def _only_wide_my(question: str) -> bool:
     who was asking looked up where they work instead, though its prompt says not to."""
     rest, wide = _WIDE_MY.subn("", question)
     return wide > 0 and _FIRST_PERSON.search(rest) is None
+
+
+def _nobody_asks_for_self(request: AskRequest) -> bool:
+    """Whether a question in English has no word for the person asking, neither as the agent
+    wrote it nor in the user's own message. Asked about a colleague by name, an engine that knew
+    who was asking used the asker's own rows in 6 of 32 tries (#1020)."""
+    said = [text for text in (request.question, request.user_message) if text]
+    return all(_ENGLISH.search(t) and not _SPEAKER.search(_SHOW_ME.sub("", t)) for t in said)
+
+
+def _others(question: str, employee_id: str) -> set[str]:
+    """The ids `question` names, in lower case, that are written like the asker's own but are not
+    it: "EMP6" beside "EMP4". An engine that knew who was asking put the asker's own id in place
+    of such an id in 15 of 30 tries (#1020, M12)."""
+    shape = re.sub(r"\d+", r"\\d+", re.escape(employee_id))
+    if shape == re.escape(employee_id) or not re.search(r"[^\W\d_]", employee_id):
+        return set()  # no digits to tell ids by, or only digits: "2026" would be an id
+    found = re.findall(rf"(?<!\w){shape}(?!\w)", question, re.IGNORECASE)
+    return {one.lower() for one in found} - {employee_id.lower()}
 
 
 def ask(
@@ -313,7 +343,14 @@ def ask(
         return answer
 
     # T4's writer is not told who asks, so its SQL for "my balance" would cover everyone's.
-    known = employee_id and not isinstance(engine, T4) and not _only_wide_my(request.question)
+    others = _others(request.question, employee_id) if employee_id else set()
+    known = (
+        employee_id
+        and not isinstance(engine, T4)
+        and not _only_wide_my(request.question)
+        and not _nobody_asks_for_self(request)
+        and not (others and _FIRST_PERSON.search(_SHOW_ME.sub("", request.question)) is None)
+    )
     context = Context(
         source.source_id,
         catalog,
@@ -505,6 +542,8 @@ def ask(
             if own is None:
                 return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
             mine = own != verdict.sql
+            if mine and any(f"'{other}'" not in own.lower() for other in others):
+                return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
             verdict = validate(own, catalog, max_rows=request.max_rows, source_id=source.source_id)
         if verdict.sql is not None:
             checked, sees_rows = verdict.sql, getattr(engine, "sees_rows", False)

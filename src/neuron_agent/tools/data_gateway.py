@@ -48,6 +48,7 @@ from neuron_agent.tools.registry import ToolSpec
 
 MAX_REPLY_BYTES = 64_000  # the gateway caps an envelope at 12,000
 MAX_SOURCE_IDS = 20  # named in the refusal of a source_id the user cannot use
+FEWEST_ROWS = 20  # asked for one row, a model told the user that nine leavers were one (#1020)
 MAX_USER_MESSAGE_CHARS = 4000  # `AskRequest.user_message`'s limit
 MAX_EARLIER_MESSAGES, MAX_EARLIER_CHARS = 3, 500  # `AskRequest.earlier_messages`' limits
 log = structlog.get_logger(__name__)
@@ -362,7 +363,7 @@ def data_specs(
             runtime,
             source_id=source_id,
             question=question,
-            max_rows=max_rows,
+            max_rows=max(max_rows, FEWEST_ROWS),
             user_message=_user_message(runtime),
             passages_found=_passages_found(runtime),
             earlier_messages=_earlier_messages(runtime),

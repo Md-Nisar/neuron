@@ -2216,6 +2216,74 @@ def test_a_wide_my_is_not_the_person_asking(question: str, told: bool) -> None:
     assert (engine.context.asker_column is not None) is told
 
 
+@pytest.mark.parametrize(
+    ("question", "told"),
+    [
+        ("How many days was EMP6 absent in 2026?", False),
+        ("Leave balance of emp12?", False),
+        ("Show me EMP6's leave balance", False),
+        ("How does my absence compare with EMP6's?", True),
+        ("How many days was EMP4 absent?", False),  # the id is in the question
+        ("How many days was Zoya absent in 2026?", False),
+        ("Show me how many days Zoya was absent", False),
+        ("What is the user's leave balance?", True),
+        ("Show me Zoya's leave balance", False),
+        ("How many days was Zoya absent in the US?", False),
+        ("What rating did the last review give me?", True),
+        ("Heb ik recht op een bonus of niet?", True),
+        ("Abwesenheit von Zoya", True),  # not English: the engine decides
+    ],
+)
+def test_who_is_asking_is_left_out_of_a_question_about_another_id(
+    question: str, told: bool
+) -> None:
+    _, engine, _ = _ask_as("EMP4", question=question)
+    assert (engine.context.asker_column is not None) is told
+
+
+def test_the_askers_rows_are_never_given_as_another_persons() -> None:
+    # Seen live (M12): asked about EMP6, a manager got their own days off as EMP6's.
+    question = "I want to know how many complaints T2 has"
+    body, _, executor = _ask_as("T1", question=question)
+    assert (body["status"], body["reason_code"]) == ("no_answer", "validation_failed")
+    assert executor.calls == []
+    both = MINE.replace("= '@me'", "IN ('@me', 'T2')")
+    _, _, executor = _ask_as("T1", both, question=question)
+    assert executor.calls
+
+
+def test_the_users_own_my_counts_when_the_agent_leaves_it_out() -> None:
+    for said, told in (
+        ("How many leave days do I have?", True),
+        ("Wie viele Urlaubstage habe ich?", True),
+        ("And Zoya?", False),
+    ):
+        engine = Asked(Proposal(MINE, (), ()))
+        ask(
+            AskRequest(source_id="acme", question="What is the leave balance?", user_message=said),
+            role=ROLE,
+            source=ASKED_BY,
+            engine=engine,
+            executor=FakeExecutor(lambda _: _rows(["n"], (2,))),  # type: ignore[arg-type]
+            store=STORE,
+            record=Record(query_id="a" * 32, tool="ask"),
+            employee_id="TX",
+        )
+        assert (engine.context.asker_column is not None) is told, said
+
+
+def test_a_year_is_not_another_persons_id() -> None:
+    body, engine, _ = _ask_as("1042", question="How many leave days did I take in 2026?")
+    assert body.get("reason_code") != "validation_failed"
+    assert engine.context.asker_column is not None
+
+
+@pytest.mark.parametrize("own", ["TX", "a.b"])
+def test_an_id_without_digits_names_nobody_else(own: str) -> None:
+    _, engine, _ = _ask_as(own, question="How many of my complaints are in NY or a.c?")
+    assert engine.context.asker_column is not None
+
+
 def test_the_askers_id_is_never_corrected_to_a_near_one() -> None:
     """It would be another person's: here "tx" is stored nowhere, and "TX" is."""
 
