@@ -39,6 +39,8 @@
 - Agent: system prompt version 15. The assistant says that it cannot change, make or send anything without a tool for it, and no longer takes a reply of the read-only data tools as a sign that something was changed. Asked what it can help with, it names the documents and data the person can ask about. When a rule in a document covers a period, such as the calendar year, its data question does too. Eval dataset 1.2.0 adds a case.
 - Data Gateway (off by default): in a workspace with documents and its own database, an answer that the documents give no longer asks for approval to query the database as well. A search that found nothing no longer makes the question to the database wait.
 - Data Gateway (off by default): a question that only asks for a judgement, such as "Are we losing good people?", is answered with figures that bear on it instead of refused. On for databases that companies and people connect themselves (`APP_DATA_GATEWAY_WORKSPACE_OPINIONS`), off for the operator's (`APP_DATA_GATEWAY_OPINIONS`). System prompt version 16 tells the assistant to ask for one simple figure at a time and to say what the figures do not show.
+- Data Gateway (off by default): a manager who asks about a colleague, by employee ID or by name, no longer gets their own figure as the colleague's.
+- Data Gateway (off by default): the assistant always gets at least 20 rows back for a question. It once asked for one, and told the user that nine leavers were one.
 
 ## 1.5.0
 

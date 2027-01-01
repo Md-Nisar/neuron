@@ -912,6 +912,19 @@ by work email.
   person may see. Seen live, an HR partner's unit became the department they work in,
   even with an instruction not to, so the engine is not told who is asking when such a group (in
   English) is a question's only "my".
+- *Not for a question about someone else (2027-01-01).* Asked about EMP6, a manager was given
+  their own days off as EMP6's: the engine had written `'@me'`. It is now not told who is asking
+  in two cases. (1) The agent's question and the user's message both look English and neither has
+  a word for the asker ("I", "my", "we", "the user"). (2) The agent's question names another ID of
+  the same shape as the asker's and has no "I", "me" or "my". An opening "show me" does not
+  count. If the engine is told, and its SQL uses `'@me'` but leaves out the other ID that the
+  question names, the question is refused. *Measured* on the HR test database with
+  `nvidia/nemotron-3.5-super-vl-120b-a12b`: before, the asker's own rows came back as another
+  person's in 15 of 30 tries by ID and 6 of 32 by name; after, in none of 63 and none of 36. All
+  27 tries at three "my" questions still used the asker's ID.
+  *Accepted limits:* a name is not checked as an ID is, so "Can I see how long Zoya was absent?"
+  can still go wrong, and so can a question with no common English word, such as "Leave balance
+  for Zoya". IDs made only of digits are not recognised in a question: a year looks the same.
 - *Only as a whole value.* The ID is put in only after `=`, `<>` or in `IN`. SQL with `'@me'` in
   a pattern or anywhere else is refused.
 - *It grants nothing.* The role and row-level security still decide which rows are read. A wrong

@@ -291,6 +291,23 @@ def test_each_tool_offers_the_model_exactly_the_gateways_limits() -> None:
         ), name
 
 
+async def test_a_question_is_never_answered_with_fewer_rows_than_usual() -> None:
+    # Seen live (#1020): asked for one row, nine leavers were told to the user as "1 leaver".
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(_by_region)},  # type: ignore[dict-item]
+        engine=FakeEngine(Proposal("SELECT r.name FROM acme.regions r", (), ())),
+    )
+    with serve(app) as url:
+        for asked, limit in ((1, "LIMIT 21"), (50, "LIMIT 51")):
+            text = await _invoke(
+                url.removesuffix("/mcp"), "data_ask", source_id="acme", question="q", max_rows=asked
+            )
+            assert limit in text
+
+
 async def test_one_agent_runs_calls_carry_its_run_id_and_each_its_own_jti(
     gateway_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
