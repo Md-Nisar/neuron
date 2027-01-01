@@ -41,6 +41,7 @@ _OPERATOR_PREFIXES = ("data:source.", "data:role.")
 _COMPANY_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _OWNER_KEY = re.compile(r"[0-9a-f]{64}")
 _COMPANY_ROLES = frozenset({"owner", "admin", "member"})
+_EMPLOYEE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")
 
 
 class Unauthenticated(Exception):
@@ -64,6 +65,7 @@ class Caller:
     run_id: str
     workspace: Workspace | None = None  # None: operator sources
     deletion_job: bool = False  # set only for the job that finishes a company's deletion
+    employee_id: str | None = field(default=None, repr=False)  # which record is their own
 
 
 class SigningKeys(Protocol):
@@ -184,13 +186,17 @@ class Verifier:
             raise Unauthenticated
 
     def _caller(self, claims: dict[str, Any]) -> Caller:
-        scp = claims["scp"]
+        scp, employee_id = claims["scp"], claims.get("emp")
         strings = (claims["sub"], claims["idp"], claims["run"])
         if (
             claims["aud"] not in (AUDIENCE, WORKSPACE_AUDIENCE)  # one audience, as Neuron mints it
             or not all(isinstance(v, str) and 0 < len(v) <= _MAX_CLAIM_CHARS for v in strings)
             or not isinstance(scp, list)
             or not all(isinstance(s, str) and len(s) <= _MAX_CLAIM_CHARS for s in scp)
+            or not (
+                employee_id is None
+                or (isinstance(employee_id, str) and _EMPLOYEE_ID.fullmatch(employee_id))
+            )
         ):
             raise Unauthenticated
         workspace = _workspace(claims)
@@ -205,6 +211,7 @@ class Verifier:
             ),
             run_id=claims["run"],
             workspace=workspace,
+            employee_id=employee_id,
         )
 
 

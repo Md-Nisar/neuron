@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,6 +22,7 @@ from neuron_agent.errors.base import AuthorizationError
 from neuron_agent.security import identity_assertion
 from neuron_agent.security.auth import Principal
 from neuron_agent.security.authorization import AuthorizationContext
+from neuron_agent.security.workspaces import WorkspaceMembership
 
 ISSUER = "https://neuron.example.test"
 NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
@@ -46,7 +49,7 @@ KEY_B = ec.generate_private_key(ec.SECP256R1())
 
 
 def _context(
-    permissions: set[str] | None = None, *, principal: bool = True
+    permissions: set[str] | None = None, *, principal: bool = True, employee_id: str | None = None
 ) -> AuthorizationContext:
     who = Principal(
         issuer="https://idp.example.test/realms/acme",
@@ -54,6 +57,7 @@ def _context(
         scopes=frozenset(),
         token_id=None,
         expires_at=NOW + timedelta(hours=1),
+        employee_id=employee_id,
     )
     return AuthorizationContext(
         permissions=frozenset(permissions or set()), principal=who if principal else None
@@ -111,6 +115,25 @@ def test_claims_are_exactly_the_contract_and_live_sixty_seconds() -> None:
     assert claims["iat"] == int(NOW.timestamp())
     assert claims["exp"] - claims["iat"] == 60
     assert jwt.get_unverified_header(token)["alg"] == "ES256"
+
+
+def test_the_verified_employee_id_is_one_more_claim() -> None:
+    claims = _verify(_mint(_context(employee_id="EMP4")), identity_assertion.jwks(_pem(KEY_A)))
+    assert claims["emp"] == "EMP4"
+
+
+def test_a_workspaces_own_source_is_not_sent_the_employee_id() -> None:
+    context = dataclasses.replace(_context(employee_id="EMP4"), owner_key="a" * 64)
+    token = identity_assertion.mint(
+        context, private_pem=_pem(KEY_A), issuer=ISSUER, run_id="run-1", for_workspace=True
+    )
+    assert "emp" not in jwt.decode(token, options={"verify_signature": False})
+    company = WorkspaceMembership(uuid.uuid4(), "member", member_key="b" * 64)
+    principal = dataclasses.replace(context.principal, workspace=company)
+    in_company = _mint(dataclasses.replace(context, principal=principal))
+    claims = jwt.decode(in_company, options={"verify_signature": False})
+    assert claims["workspace"] == str(company.workspace_id)
+    assert "emp" not in claims
 
 
 def test_each_assertion_has_its_own_jti() -> None:

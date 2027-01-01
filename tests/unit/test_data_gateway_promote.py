@@ -446,3 +446,21 @@ def test_an_unreachable_audit_is_refused_without_a_traceback(
     err = capsys.readouterr().err
     assert "cannot ask the audit (OperationalError)" in err
     assert "secret-db" not in err
+
+
+@pytest.mark.parametrize("predicate", ["c.state_code = 'CA'", "c.state_code IN ('CA', 'NY')"])
+def test_a_fixed_person_is_refused_even_when_confirmed(predicate: str) -> None:
+    """#1020: the SQL of a "my" answer has the asker's own id in it."""
+    people = ACME.model_copy(update={"asker_column": "acme.complaints.state_code"})
+    answer = _answer(f"{C} WHERE {predicate}")
+    with pytest.raises(promote.Refused, match="one person's id"):
+        promote.draft(
+            "How many complaints are mine today",
+            answer,
+            source=people,
+            ran=Audit(),
+            allow_fixed_literals=True,
+        )
+    typed = _answer(f"{C} WHERE c.state_code = 'CA'")
+    asked = promote.draft("How many complaints came from CA", typed, source=people, ran=Audit())
+    assert asked.entry["params"] == {"state_code": "text"}

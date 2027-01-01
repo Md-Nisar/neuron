@@ -110,6 +110,9 @@ def mint(
         "exp": int((issued + LIFETIME).timestamp()),
         "jti": uuid.uuid4().hex,
     }
+    # Only operators' sources can say which column holds it, so no workspace's is sent it.
+    if principal.employee_id is not None and not for_workspace and context.workspace is None:
+        claims["emp"] = principal.employee_id
     if for_workspace or context.workspace is not None:
         claims |= {
             "aud": WORKSPACE_AUDIENCE,

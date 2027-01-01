@@ -861,3 +861,51 @@ number that no cited value holds is reported, never hidden.
   number joined to a word, such as "3.8-point". When no data question failed, a made-up
   number is flagged, not withheld.
 - *Log.* `answer_figures_withheld` has the count of such numbers, never the numbers.
+
+### Amendment: who is asking (2026-12-28, #1020, A6)
+
+**Status.** Accepted (2026-12-28, owner approval): a login is matched by a stored employee ID, not
+by work email.
+
+- *Why.* A manager who asked for "my" leave balance got five balances. The database limits rows
+  to a role, and no part of the gateway knew which of them was the person's own.
+- *Where the ID comes from.* `APP_AUTH_EMPLOYEE_ID_CLAIM` names a claim of the verified token. Its
+  value, one plain ID of up to 64 characters, is kept in the `Principal` and sent in the signed
+  identity assertion as `emp`. A claim of any other shape counts as none. It never comes from the
+  request, the model or a tool argument, and is never logged. An email was not chosen: people
+  change it, and it would send more personal data.
+- *How it is used.* A source may name the column that holds these IDs (`asker_column`). With both
+  set, the engine is told that the person asking is the one whose column equals `'@me'`, and
+  writes that literal. `ask` puts the ID in as one text value of the parsed statement, and the
+  result is validated and value-checked like any other. The gateway never
+  sends the ID to the SQL-writing model. The SQL shown to the user has it, since that is the
+  statement that ran; the agent's model gets that SQL with `'@me'` in its place. A row that lists
+  the person's own ID is data, and is shown like any other row.
+- *Only for the person's own records and direct reports.* "My business unit" stays the rows the
+  person may see. Seen live, an HR partner's unit became the department they work in,
+  even with an instruction not to, so the engine is not told who is asking when such a group (in
+  English) is a question's only "my".
+- *Only as a whole value.* The ID is put in only after `=`, `<>` or in `IN`. SQL with `'@me'` in
+  a pattern or anywhere else is refused.
+- *It grants nothing.* The role and row-level security still decide which rows are read. A wrong
+  ID gives a wrong "my" within the rows the person may already see, so map the claim from a
+  directory field that only an administrator can change.
+- *Not for certified metrics or engine `t4`.* `query_metric` cannot limit a metric to one person,
+  and T4's writer is not told who asks. For both, the engine is not told who is asking.
+- *Accepted limit: "my" is not enforced in code.* When the engine leaves `'@me'` out, or the agent
+  or a verified query answers a "my" question with a metric over every row the person may see, a
+  team's figure can be given as the person's own. No one sees a row they could not see before,
+  and the SQL and the "only the records you can see" note are shown. This was so before too.
+- *Do not certify such an answer.* Its SQL has one person's ID in it. Drafting a verified query
+  always refuses a fixed value of `asker_column`, or of a column with its name. For a column of
+  another name that holds the same IDs, the operator must not confirm it.
+- *Not for workspaces' own databases (ADR 0024).* No setting names their column, so the ID is not
+  sent with their requests.
+- *Never corrected.* The setting that corrects the spelling of values is skipped for a statement
+  with the asker's ID: a near ID is another person's.
+- *Measured (2026-12-31).* 12 "my" questions and one about someone else, on the HR test database
+  with `nvidia/nemotron-3.5-super-vl-120b-a12b`: 3 right without the ID and 11 with it, and none
+  that was right became wrong. In the other two the model left `'@me'` out (the limit above). Four
+  empty replies of the model service were asked again.
+- *Unchanged without the two settings.* Upgrade the gateway with or before the agent: an older one
+  ignores `emp`.

@@ -32,7 +32,7 @@ from neuron_agent.data_gateway.engine import (
 )
 from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, NotGrouped, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.data_gateway.sources import load_sources
+from neuron_agent.data_gateway.sources import SourceConfig, load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, Tag, ValidatedSql, Verdict, validate
 from neuron_agent.data_gateway.valuecheck import (
     MAX_LISTED_COLUMNS,
@@ -48,6 +48,7 @@ from neuron_agent.data_gateway.valuecheck import (
     named,
     outside_dates,
     phrases,
+    with_asker,
 )
 from neuron_agent.data_gateway.verified import load
 
@@ -2049,3 +2050,129 @@ def test_a_column_over_a_limit_is_not_listed_at_all() -> None:
     assert listed("too_many", "too_long", "not_text", "empty", "fits") == ["fits"]
     assert listed("most", "no_room_left") == ["most"]
     assert listed(*["empty"] * MAX_LISTED_COLUMNS, "fits") == []
+
+
+# --- Who is asking (#1020, A6) -------------------------------------------------------------------
+
+ASKED_BY = SOURCE.model_copy(update={"asker_column": "acme.complaints.state_code"})
+MINE = "SELECT COUNT(*) AS n FROM acme.complaints WHERE state_code = '@me'"
+
+
+class Asked(FakeEngine):
+    """Records the context it is given."""
+
+    def propose(self, question: str, context: Context) -> Proposal | Refusal:
+        self.context = context
+        return super().propose(question, context)
+
+
+def _ask_as(
+    employee_id: str | None,
+    sql: str = MINE,
+    source: SourceConfig = ASKED_BY,
+    values: tuple[NamedValue, ...] = (),
+    question: str = "How many of mine?",
+) -> tuple[dict, Asked, FakeExecutor]:  # type: ignore[type-arg]
+    def run(statement: str) -> Rows:
+        if statement.startswith("SELECT 1 AS"):  # is there such a value?
+            return _rows(["1"], *([(1,)] if "'TX'" in statement else []))
+        return _rows(["n"], (2,))
+
+    engine, executor = Asked(Proposal(sql, (), values)), FakeExecutor(run)
+    reply = ask(
+        AskRequest(source_id="acme", question=question),
+        role=ROLE,
+        source=source,
+        engine=engine,
+        executor=executor,  # type: ignore[arg-type]
+        store=STORE,
+        record=Record(query_id="a" * 32, tool="ask"),
+        employee_id=employee_id,
+    )
+    return reply.model_dump(mode="json", exclude_none=True), engine, executor
+
+
+def test_my_records_are_found_by_the_askers_own_id_and_the_model_never_sees_it() -> None:
+    listed = NamedValue("mine", "@me", "acme.complaints", ("state_code",))
+    body, engine, executor = _ask_as("TX", values=(listed,))
+    assert body["status"] == "ok"
+    ran = [sql for sql, _ in executor.calls if sql.startswith("SELECT COUNT")]
+    assert ran
+    assert all("'TX'" in sql and "@me" not in sql for sql in ran)
+    assert engine.context.asker_column == "acme.complaints.state_code"
+    prompt = Baseline(lambda _: "").prompt("How many of mine?", engine.context)
+    assert "whose acme.complaints.state_code is '@me'" in prompt
+    # Seen live (B06): an HR partner's "my business unit" became the unit they work in.
+    assert '("my business unit", "my department", "my region") do not use it' in prompt
+    assert "'TX'" not in prompt
+
+
+@pytest.mark.parametrize(
+    ("employee_id", "source"), [(None, ASKED_BY), ("TX", SOURCE)], ids=["no id", "no column"]
+)
+def test_without_an_id_or_its_column_nothing_is_said_or_put_in(
+    employee_id: str | None, source: SourceConfig
+) -> None:
+    body, engine, executor = _ask_as(employee_id, source=source)
+    assert body["status"] != "ok"  # "@me" is no value of the data
+    assert not any(sql.startswith("SELECT COUNT") for sql, _ in executor.calls)
+    assert engine.context.asker_column is None
+    prompt = Baseline(lambda _: "").prompt("q", engine.context)
+    assert "@me" not in prompt
+    assert "The person asking is" not in prompt
+
+
+def test_the_id_only_ever_becomes_one_text_value() -> None:
+    sql = "SELECT 1 AS a WHERE 'x' = '@me' OR 'y' = 'not @me'"
+    assert with_asker(sql, "@me", "a' OR '1'='1") == (
+        "SELECT 1 AS a WHERE 'x' = 'a'' OR ''1''=''1' OR 'y' = 'not @me'"
+    )
+
+
+@pytest.mark.parametrize("compared", ["LIKE '@me'", "ILIKE '@me'", "~ '@me'"])
+def test_the_id_is_never_a_pattern(compared: str) -> None:
+    """The "_" of an id would match any letter, and so another person."""
+    body, _, executor = _ask_as("T_", MINE.replace("= '@me'", compared))
+    assert body["status"] == "no_answer"
+    assert not any("T_" in sql for sql, _ in executor.calls)
+
+
+@pytest.mark.parametrize(
+    ("question", "told"),
+    [
+        ("Late arrivals by department in my business unit?", False),
+        ("How many people left My Department this year?", False),
+        ("How does my rating compare with my department's average?", True),
+        ("Who in my team was late?", True),
+        ("How many leave days do I have?", True),
+        ("Wie viele Urlaubstage habe ich?", True),  # no word this knows: the engine decides
+    ],
+)
+def test_a_wide_my_is_not_the_person_asking(question: str, told: bool) -> None:
+    # Seen live (B06): told not to, the engine still looked up the unit an HR partner works in.
+    _, engine, _ = _ask_as("TX", question=question)
+    assert (engine.context.asker_column is not None) is told
+
+
+def test_the_askers_id_is_never_corrected_to_a_near_one() -> None:
+    """It would be another person's: here "tx" is stored nowhere, and "TX" is."""
+
+    def run(statement: str) -> Rows:
+        if "COUNT(" in statement and "DISTINCT" not in statement:
+            return _rows(["n"], (2,))
+        return _rows(["v"], *([] if "= 'tx'" in statement else [("TX",)]))
+
+    executor = FakeExecutor(run)
+    ask(
+        AskRequest(source_id="acme", question="How many of mine?"),
+        role=ROLE,
+        source=ASKED_BY,
+        engine=FakeEngine(Proposal(MINE, (), ())),
+        executor=executor,  # type: ignore[arg-type]
+        store=STORE,
+        record=Record(query_id="a" * 32, tool="ask"),
+        match_spelling=True,
+        match_names=True,
+        employee_id="tx",
+    )
+    assert not any("'TX'" in sql for sql, _ in executor.calls)

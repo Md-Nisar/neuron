@@ -957,6 +957,19 @@ def neutral_names(sql: str, catalog: Catalog) -> str:
     return tree.sql(dialect=DIALECT)
 
 
+def with_asker(sql: str, placeholder: str, employee_id: str) -> str | None:
+    """The statement with each literal that is `placeholder` replaced by the asker's own id; None
+    when one stands anywhere but in `=`, `<>` or `IN`. In a pattern, `_` in an id would match
+    other people's."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    for literal in list(tree.find_all(exp.Literal)):
+        if literal.is_string and literal.this == placeholder:
+            if not isinstance(literal.parent, exp.EQ | exp.NEQ | exp.In):
+                return None
+            literal.set("this", employee_id)
+    return tree.sql(dialect=DIALECT)
+
+
 def _is_date(value: str) -> bool:
     if not _DATE.match(value):
         return False

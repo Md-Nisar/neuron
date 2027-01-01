@@ -60,6 +60,7 @@ All configuration parameters are read from environment variables (or `.env` in d
 | `APP_IDENTITY_HASH_KEY` | Secret string ($\ge 32$ chars) | `None` | **Required in Prod** | Secret key for computing HMAC-SHA256 owner pseudonym identifiers. |
 | `APP_AUTH_REQUIRE_TYP` | boolean | `false` | **Required `true` in Prod** | When `true`, requires explicit `typ: at+jwt` RFC 9068 header in token. Enforced in production. |
 | `APP_AUTH_ROLES_CLAIM` | string \| `None` | `roles` | Optional | Token claim name containing verified user roles (RAG-09.02). Used for role-based knowledge sharing. |
+| `APP_AUTH_EMPLOYEE_ID_CLAIM` | string \| `None` | `None` | Optional | Token claim with the person's own record ID, such as an employee ID. The Data Gateway uses it to answer "my" questions. It grants no access. |
 | `APP_AUTH_ROLE_PERMISSIONS` | JSON map of string to list | `{}` | Optional | Maps IdP realm/client roles to Neuron's internal scopes. |
 | `APP_AUTH_AUDIT_SUCCESS_ENABLED` | boolean | `false` | Optional | When `true`, emits audit log events for successful authentications. |
 

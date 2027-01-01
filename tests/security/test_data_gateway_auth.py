@@ -27,7 +27,7 @@ from tests.data_gateway_support import (
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway.app import create_app
 from neuron_agent.data_gateway.auth import JwksKeys
-from neuron_agent.data_gateway.sources import load_sources
+from neuron_agent.data_gateway.sources import SourceConfig, load_sources
 from neuron_agent.security.identity_assertion import public_jwk
 
 ASK = {"source_id": "acme", "question": "How many mortgage complaints were untimely?"}
@@ -88,6 +88,9 @@ def test_a_valid_caller_with_a_role_gets_past_every_check() -> None:
         _crafted(aud=["neuron-data-gateway", "someone-else"]),
         _crafted(jti="j" * 257),
         _crafted(with_kid=False),
+        _crafted(emp="EMP4' OR '1'='1"),
+        _crafted(emp=["EMP4"]),
+        _crafted(emp=""),
         "x" * 5000,
         *(
             _crafted(drop=claim)
@@ -268,6 +271,17 @@ def test_staging_refuses_to_start_without_auth() -> None:
         )
     with pytest.raises(ValidationError, match="32 characters"):
         DataGatewaySettings(_env_file=None, service_token="short")  # type: ignore[call-arg]  # noqa: S106
+
+
+def test_the_askers_column_must_be_one_the_gateway_may_read() -> None:
+    fields = ACME.model_dump()
+    fields["tables"] = {"hr.people": {"id": {"type": "text", "tag": "category"}}}
+    fields["tables"]["hr.people"]["email"] = {"type": "text", "tag": "pii"}
+    fields |= {"database": None, "value_scope": None, "full_view": {}}
+    SourceConfig.model_validate(fields | {"asker_column": "hr.people.id"})
+    for wrong in ("hr.people.email", "hr.people.none", "hr.none.id", "id", ""):
+        with pytest.raises(ValueError, match="asker_column"):
+            SourceConfig.model_validate(fields | {"asker_column": wrong})
 
 
 def test_sources_file_loads_and_rejects_duplicates(tmp_path: Path) -> None:
