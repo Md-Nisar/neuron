@@ -1013,6 +1013,59 @@ def with_asker(sql: str, placeholder: str, employee_id: str) -> str | None:
     return tree.sql(dialect=DIALECT)
 
 
+def exact_division(sql: str) -> str:
+    """The statement with no output figure that lost its decimals in a division, as PostgreSQL's
+    does between two whole numbers: `SUM(days) / COUNT(*)` gave 0 for 0.86 (#1020, N20). `* 1.0`
+    changes no other number, nor an interval."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    lossy = [division for division in tree.find_all(exp.Div) if _loses_decimals(division)]
+    for division in lossy:
+        one = exp.Literal.number("1.0")
+        division.set("this", exp.Mul(this=division.this, expression=one))
+    return tree.sql(dialect=DIALECT) if lossy else sql
+
+
+def _loses_decimals(division: exp.Div) -> bool:
+    """Whether the quotient is itself a figure the statement gives, or sorts by. Anywhere else a
+    whole number can be meant: a median's row, a date plus half a period, a cast to completed
+    years. So it can beside a `%` (hours and minutes), in a group, and in a column divided by a
+    plain number (`age / 10 * 10`)."""
+    divisor = division.expression.unnest()
+    if isinstance(divisor, exp.Literal) and division.this.find(exp.AggFunc) is None:
+        return False
+    node: exp.Expr = division
+    while isinstance(node.parent, _KEEPS_FIGURE) and not (
+        isinstance(node.parent, exp.Case | exp.If) and node.arg_key == "this"
+    ):
+        node = node.parent
+        if isinstance(node, exp.Mul) and divisor in (node.this.unnest(), node.expression.unnest()):
+            return False  # `MAX(age) / 10 * 10`
+    if isinstance(node.parent, exp.Order):
+        node = node.parent
+    select = node.parent
+    if not isinstance(select, exp.Select) or select.find_ancestor(exp.Where, exp.Having):
+        return False
+    if isinstance(divisor, exp.Literal) and select.parent is not None:
+        return False  # half the rows, for a median outside
+    group = select.args.get("group")
+    return not any(one.find(exp.Mod) for one in select.expressions) and (
+        group is None or group.find(exp.Div) is None
+    )
+
+
+_KEEPS_FIGURE = (
+    exp.Alias,
+    exp.Paren,
+    exp.Round,
+    exp.Coalesce,
+    exp.Mul,
+    exp.Div,
+    exp.Case,
+    exp.If,
+    exp.Ordered,
+)
+
+
 def _is_date(value: str) -> bool:
     if not _DATE.match(value):
         return False

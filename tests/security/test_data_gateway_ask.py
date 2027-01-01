@@ -15,6 +15,7 @@ import pytest
 import structlog
 
 from neuron_agent.data_gateway import ask as ask_module
+from neuron_agent.data_gateway import valuecheck
 from neuron_agent.data_gateway.ask import ask
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status, Trust
@@ -2398,6 +2399,75 @@ def test_the_operator_decides_whether_a_year_left_out_is_refused(on: bool, statu
     body = {"source_id": "acme", "question": "How many complaints by region in 2025?"}
     reply = TestClient(app).post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
     assert reply["status"] == status
+
+
+@pytest.mark.parametrize(
+    ("written", "ran"),
+    [
+        ("SELECT SUM(a) / COUNT(*) AS n FROM t", "SELECT SUM(a) * 1.0 / COUNT(*) AS n FROM t"),
+        ("SELECT COUNT(*) / 12 FROM t", "SELECT COUNT(*) * 1.0 / 12 FROM t"),
+        (
+            "SELECT ROUND(100 * (SUM(a) / COUNT(*)), 2) FROM t",
+            "SELECT ROUND(100 * (SUM(a) * 1.0 / COUNT(*)), 2) FROM t",
+        ),
+        (
+            "SELECT CASE WHEN b = 0 THEN 0 ELSE a / b END FROM t ORDER BY a / b DESC",
+            "SELECT CASE WHEN b = 0 THEN 0 ELSE a * 1.0 / b END FROM t ORDER BY a * 1.0 / b DESC",
+        ),
+        (
+            "WITH s AS (SELECT SUM(a) / COUNT(*) AS n FROM t) SELECT n FROM s",
+            "WITH s AS (SELECT SUM(a) * 1.0 / COUNT(*) AS n FROM t) SELECT n FROM s",
+        ),
+    ],
+)
+def test_a_figure_keeps_its_decimals(written: str, ran: str) -> None:
+    assert valuecheck.exact_division(written) == ran
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT a / 10 * 10 AS decade, COUNT(*) FROM t GROUP BY a / 10 * 10",
+        "SELECT MAX(a) / 10 * 10 FROM t",
+        "SELECT a / b, COUNT(*) FROM t GROUP BY a / b",
+        "SELECT x FROM s WHERE rn = (SELECT COUNT(*) / 2 FROM s) + 1",  # a median's row
+        "WITH m AS (SELECT COUNT(*) / 2 AS mid FROM t) SELECT x FROM s, m WHERE rn = mid + 1",
+        "SELECT SUM(a) / 60 AS hours, SUM(a) % 60 AS minutes FROM t",
+        "SELECT CAST(SUM(a) / 12 AS INT) AS years FROM t",
+        "SELECT MIN(d) + (MAX(d) - MIN(d)) / 2 FROM t",  # a date plus a fraction fails
+        "SELECT NTILE(COUNT(*) / 10) OVER (ORDER BY a) FROM t",
+        "SELECT (ROW_NUMBER() OVER (ORDER BY a) - 1) * 4 / COUNT(*) OVER () + 1 FROM t",
+    ],
+)
+def test_a_whole_number_that_can_be_meant_stays(sql: str) -> None:
+    assert valuecheck.exact_division(sql) == sql
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_the_operator_decides_whether_a_division_keeps_its_decimals(on: bool) -> None:
+    from fastapi.testclient import TestClient
+    from tests.data_gateway_support import ISSUER, SERVICE_TOKEN, StaticKeys, headers, user
+
+    from neuron_agent.config.data_gateway import DataGatewaySettings
+    from neuron_agent.data_gateway.app import create_app
+    from neuron_agent.data_gateway.auth import Verifier
+
+    settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
+    assert (settings.exact_division, settings.workspace_exact_division) == (False, True)
+    settings.exact_division = on
+    sql = "SELECT COUNT(*) / COUNT(DISTINCT c.region_id) AS n FROM acme.complaints AS c"
+    app = create_app(
+        settings,
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(lambda _: _rows(["n"], (0.5,)))},  # type: ignore[dict-item]
+        semantic={"acme": STORE},
+        engine=FakeEngine(Proposal(sql, (), ())),
+    )
+    body = {"source_id": "acme", "question": "How many complaints for each region, on average?"}
+    reply = TestClient(app).post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
+    assert reply["status"] == "ok"
+    assert ("* 1.0 /" in reply["explain"]["sql"]) is on
 
 
 class Judging(ByQuestion):
