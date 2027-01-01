@@ -655,6 +655,27 @@ same result, the one wrong result is now right, 4 failed before and still do, an
 On by default for workspaces' own sources
 (`workspace_exact_division`), off for operators'. Verified queries and certified metrics are not touched.
 
+*Addendum (2027-01-01, #1020, N08):* an overdue course has no completion date, so "overdue in 2026", limited on
+that date, was always 0, and `check_years` asked for that limit. With `blank_dates`, lookups under the caller's
+role find a date column that is empty in every row that meets the statement's other conditions:
+- a first statement with no year is answered, not sent back, when that is the only date column of the one table it
+  reads;
+- a statement that limits such a column and finds nothing, or only zeros, is sent back once, naming the column,
+  also after an earlier second try. The engine only says whether the period applies. If it does not, the gateway
+  takes the conditions on that column out of the first statement itself and validates and checks it again. When a
+  year or another use of that column is left, the first answer stands. Not for a question answered after a second look, or by `t4`.
+
+Such an answer has `explain.undated`; the agent is told to say that it is not limited to the period, and the web
+app says so under the result. The audit has `blank_date`. The field is left out of any other answer, but an agent
+older than the gateway refuses an answer that has it, so upgrade the agent first. Accepted limits: whether
+something "did happen" is the engine's judgement, so a true zero could become a count, with that note; a blank date beside other dates is not noticed when
+no year is given, nor a zero in only some of the groups. Also with this setting, a reply in which the model
+corrects its own SQL counts as its last SQL, not as an error; it is validated and checked like any other.
+Measured on the HR test database, off and on: three wordings about overdue training right in 0 and 9 of 9 tries;
+ten other questions, where a date or a zero is right, the same; 32 more tries with a true zero, none wrong. Through
+the agent, 7 of 8 such answers said that the records have no date. On by default for workspaces' own
+sources (`workspace_blank_dates`), off for operators'.
+
 *Addendum (2026-12-13, DG-02.18, owner's choice):* "documents, then data" is now enforced in the
 agent's code, replacing DG-02.09's suggestion and DG-02.13 part 2's flag-gated forced call. After
 a successful knowledge search with no answered data query in the run, the model is offered only

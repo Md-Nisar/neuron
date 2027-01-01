@@ -212,6 +212,8 @@ class Explain(_Model):
     semantic_refs: list[SemanticRef]
     verified_query: bool
     trust: Trust
+    # The rows have no date, so the period the question names limits nothing.
+    undated: Literal[True] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ClarifyOption(_Model):

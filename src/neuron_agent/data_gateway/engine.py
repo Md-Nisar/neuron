@@ -113,6 +113,8 @@ class Context:
     # The column that holds the asker's own id, when both are known: the engine is told that it
     # equals `ME`, and never the id itself.
     asker_column: str | None = None
+    # Whether a reply that puts its own SQL right counts as its last SQL, not as unreadable.
+    last_sql: bool = False
 
 
 class Engine(Protocol):
@@ -290,7 +292,7 @@ class Baseline:
         )
 
     def propose(self, question: str, context: Context) -> Proposal | Refusal:
-        return parse(self._complete(self.prompt(question, context)))
+        return parse(self._complete(self.prompt(question, context)), last_sql=context.last_sql)
 
     def repair(
         self, question: str, context: Context, sql: str, verdict: Verdict
@@ -303,11 +305,11 @@ class Baseline:
         prompt = (
             self.prompt(question, context)
             + "\n\nYou answered with this SQL, which was not run:\n"
-            + f"{sql[:_MAX_REPAIR_CHARS]}\nWhy: {why.format(verdict.detail)}\n"
+            + f"{sql[:_MAX_REPAIR_CHARS]}\nWhy: {why.replace('{}', verdict.detail)}\n"
             + f"The only functions allowed are: {FUNCTIONS_TEXT}.\n"
             + "Decide again and reply with JSON only, in one of the shapes above."
         )
-        return parse(self._complete(prompt))
+        return parse(self._complete(prompt), last_sql=context.last_sql)
 
     def only_an_opinion(self, message: str) -> bool:
         """Whether a message refused as out of scope only asks for a judgement (#1020, A3)."""
@@ -353,6 +355,10 @@ _REPAIRABLE = {
     Rejection.NOT_GROUPED: "each column it returns must be in GROUP BY or inside an aggregate.",
     Rejection.NO_YEAR: "the question names a year, but the SQL limits nothing to it. Limit every "
     "figure that is for that period, such as the people who left, on the date it happened.",
+    Rejection.BLANK_DATE: "it found nothing, because {} is empty in every row that meets its other "
+    "conditions. If the question is about something that has not happened yet, such as a course "
+    "that is overdue, that column has no date for it: answer without any condition on {}, and keep "
+    "every other condition. If it asks what did happen in that period, answer with the same SQL.",
 }
 # Written to find "my team"; told only that they are not allowed, a model gave the question up.
 _WHO_ASKS = frozenset({"current_user", "session_user"})
@@ -371,10 +377,11 @@ _MAX_OBJECT_STARTS = 50
 _FINISH_REASONS = frozenset({"length", "content_filter", "tool_calls", "function_call"})
 
 
-def _decision(text: str) -> object:
+def _decision(text: str, *, last_sql: bool = False) -> object:
     """The one JSON object in `text` that makes a decision (has an `action`); prose around it,
     braces included, is skipped; the same decision repeated is that decision. None when there is
-    no such object, or two that differ."""
+    no such object, or two that differ. With `last_sql`, the last of several that all give SQL: a
+    model wrote "wait, an overdue course has no completion date" and then the right one."""
     decoder = json.JSONDecoder()
     found: list[dict[str, object]] = []
     start = text.find("{")
@@ -389,6 +396,8 @@ def _decision(text: str) -> object:
         if isinstance(reply, dict) and "action" in reply:
             found.append(reply)
         start = text.find("{", end)
+    if last_sql and found and all(f["action"] == "sql" for f in found):
+        return found[-1]
     return found[0] if found and all(f == found[0] for f in found) else None
 
 
@@ -406,11 +415,11 @@ def _without_thinking(text: str) -> str:
     return "".join(kept)
 
 
-def parse(text: str) -> Proposal | Refusal:
+def parse(text: str, *, last_sql: bool = False) -> Proposal | Refusal:
     """The engine's decision. Any reply that is not one of the three shapes is an error; prose
     anywhere in it is dropped."""
     body = _without_thinking(text)[:_MAX_REPLY_CHARS]
-    reply = _decision(body)
+    reply = _decision(body, last_sql=last_sql)
     if reply is None:
         # A model often leaves out only the last bracket of a long reply. `values` comes last, so
         # without it more was lost, and the check on the values would have nothing to check.

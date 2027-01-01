@@ -117,6 +117,10 @@ _LIMITED_EMPTY = (
     "records they can see and that they may not have access to others; do not say that there are "
     "none."
 )
+_UNDATED = (
+    " The data has no date for these records, so they could not be limited to the period the user "
+    "named. Say so in `answer`, and never say that they are of that period."
+)
 # What the user is told for a refusal (#1020, A5 and U5). `not_in_data` also covers rows the
 # caller may not see, so its wording neither denies nor confirms that such a record exists.
 _NOT_DONE = "The data service could not complete this question. Try again, or ask it another way."
@@ -429,9 +433,10 @@ def _advice(parsed: BaseModel) -> str:
         )
     if not isinstance(parsed, Envelope) or parsed.governance is None:
         return ""
+    undated = _UNDATED if parsed.explain is not None and parsed.explain.undated else ""
     if not parsed.governance.row_limited:
-        return ""
-    return _LIMITED + (_LIMITED_EMPTY if _found_nothing(parsed) else "")
+        return undated
+    return undated + _LIMITED + (_LIMITED_EMPTY if _found_nothing(parsed) else "")
 
 
 def _found_nothing(parsed: Envelope) -> bool:
@@ -464,6 +469,7 @@ def _citable(parsed: BaseModel) -> Citable:
             "executed_as": governance.executed_as,
             "masked_columns": list(governance.masked_columns),
             "row_limited": governance.row_limited,
+            "undated": explain.undated is True,
             "row_count": parsed.result.row_count if parsed.result else 0,
             "truncated": parsed.result.truncated if parsed.result else False,
             # what the numeric check reads (DG-02.04); this list itself is never sent
