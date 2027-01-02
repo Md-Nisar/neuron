@@ -143,6 +143,7 @@ class Rejection(StrEnum):
     PII_COLUMN = "pii_column"
     WHOLE_ROW = "whole_row"
     UNCHECKED_COLUMNS = "unchecked_columns"
+    ROW_LIMIT = "row_limit"  # its LIMIT or FETCH is not a plain number of rows
     NOT_GROUPED = "not_grouped"  # found by the database, not here (`executor.NotGrouped`)
     UNUSED_JOIN = "unused_join"  # it joins a table and uses none of it (`valuecheck.unused_join`)
     BLANK_DATE = "blank_date"  # it limits a date none of its rows has (`valuecheck.blank_date`)
@@ -311,7 +312,10 @@ def _checked(statement: exp.Expr, catalog: Catalog, max_rows: int, source_id: st
     tree = _qualified(statement, catalog, counted)
     if isinstance(tree, Verdict):
         return tree
-    emitted = _limited(tree, max_rows + 1).sql(dialect=DIALECT, comments=False)
+    limited = _limited(tree, max_rows + 1)
+    if isinstance(limited, Verdict):
+        return limited
+    emitted = limited.sql(dialect=DIALECT, comments=False)
     # Writing the SQL can rewrite it (a `SEMI JOIN`, a `QUALIFY`), so the text is checked too.
     again = _qualified(sqlglot.parse_one(emitted, read=DIALECT), catalog, counted)
     if isinstance(again, Verdict):
@@ -591,9 +595,22 @@ def _counted(column: exp.Column) -> bool:
     return isinstance(parent, exp.Count)
 
 
-def _limited(tree: exp.Query, cap: int) -> exp.Query:
+def _limited(tree: exp.Query, cap: int) -> exp.Query | Verdict:
+    """The statement with its own `LIMIT` or `FETCH`, at most `cap`. One that is not a plain number
+    of rows is refused: widened to the cap, "the top 3" would come back as `cap` rows."""
     limit = tree.args.get("limit")
-    value = limit.expression if isinstance(limit, exp.Limit) else None
-    if isinstance(value, exp.Literal) and value.is_int and 0 <= int(value.this) <= cap:
-        return tree
-    return tree.limit(cap)  # replaces any LIMIT or FETCH the statement had
+    rows = cap
+    if limit is not None:
+        options = limit.args.get("limit_options")
+        if options is not None and (options.args.get("with_ties") or options.args.get("percent")):
+            return _reject(Rejection.ROW_LIMIT)
+        if isinstance(limit, exp.Fetch):
+            value = limit.args.get("count") or exp.Literal.number(1)  # `FETCH FIRST ROW ONLY`
+        else:
+            value = limit.expression
+        value = value.unnest()  # `LIMIT (3)`
+        if isinstance(value, exp.Literal) and value.is_int:
+            rows = min(int(value.this), cap)
+        elif not isinstance(value, exp.Null) and value.name.upper() != "ALL":
+            return _reject(Rejection.ROW_LIMIT)
+    return tree.limit(rows)  # replaces any LIMIT or FETCH the statement had

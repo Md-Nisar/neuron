@@ -352,6 +352,8 @@ _REPAIRABLE = {
     # Checked after a missing column and before a hidden one, so they would tell them apart.
     Rejection.WHOLE_ROW: _COLUMN,
     Rejection.UNCHECKED_COLUMNS: _COLUMN,
+    Rejection.ROW_LIMIT: "the number of rows in its LIMIT or FETCH must be one plain whole number, "
+    "without WITH TIES.",
     Rejection.NOT_GROUPED: "each column it returns must be in GROUP BY or inside an aggregate.",
     Rejection.NO_YEAR: "the question names a year, but the SQL limits nothing to it. Limit every "
     "figure that is for that period, such as the people who left, on the date it happened.",
