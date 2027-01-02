@@ -48,6 +48,7 @@
 - Data Gateway (off by default): whoever manages a company's or a person's own database can write what its words mean, such as who counts as a leaver, and questions then follow it. They write it under **Definitions** on the page where they connect it. All definitions go to the AI provider with each question; `APP_DATA_GATEWAY_WORKSPACE_DEFINITIONS=false` turns this off. Run `sources.sql` and then `audit.sql` again before the new gateway starts.
 - Web app: a chart is scrolled into view when it is drawn, instead of staying partly behind the message box, and "Thinking…" is no longer cut off in a long chat. After a database is saved, the page no longer shows the list from before the change for a moment.
 - Data Gateway (off by default): when a query lists rows instead of counting them, such as one reason for leaving per person, the assistant is given the counts and no longer counts the rows itself, which it often got wrong. Lists of more than 50 rows are not counted. `APP_DATA_GATEWAY_COUNT_ROWS=false` turns it off.
+- Web app: in a long chat, scrolling over the message box no longer moves the whole page up and leaves an empty area below it.
 - Data Gateway (off by default): every value of a long filter list is now looked up. Before, a metric filtered on more than 10 values could leave out a misspelt one and still be shown as certified. A verified query is no longer refused for a value that its own table holds, when another table has a column of the same name without it.
 
 ## 1.5.0
