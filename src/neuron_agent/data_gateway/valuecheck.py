@@ -667,6 +667,32 @@ def outside_dates(sql: str, catalog: Catalog, run: Run, today: date) -> bool:
     )
 
 
+def unused_join(sql: str) -> str | None:
+    """A table the statement joins with a left join and uses nowhere but in that join (#1020, K01).
+    It leaves out no row, so a model that wrote one meant to use it: it joined the people who left
+    and then counted the active ones, so each department lost 100%. None when a column does not say
+    its table, or the rows themselves are counted, as `COUNT(*)` does."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    for query in tree.find_all(exp.Select):
+        if any(count.find(exp.Column) is None for count in query.find_all(exp.Count)):
+            continue
+        for join in query.args.get("joins") or []:
+            if join.side != "LEFT" or not isinstance(join.this, exp.Table):
+                continue
+            own = {id(column) for column in join.find_all(exp.Column)}
+            # Sorting by a label of the select list uses no table.
+            others = [
+                c
+                for c in query.find_all(exp.Column)
+                if id(c) not in own
+                and (c.table or c.name not in query.named_selects or not c.find_ancestor(exp.Order))
+            ]
+            name = join.this.alias_or_name
+            if all(c.table and c.table != name for c in others):
+                return str(join.this.name)
+    return None
+
+
 def blank_date(sql: str, catalog: Catalog, run: Run, *, limited: bool) -> tuple[str, str] | None:
     """The table and its date column with no date in any row that meets the statement's other
     conditions, while such rows exist (#1020, N08): an overdue course has no `completed_on`, so

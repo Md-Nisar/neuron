@@ -287,6 +287,7 @@ def ask(
     opinions: bool = False,
     exact_division: bool = False,
     blank_dates: bool = False,
+    check_joins: bool = False,
     listed: Listed | None = None,
     employee_id: str | None = None,
 ) -> Envelope:
@@ -552,6 +553,9 @@ def ask(
         ):
             record.rejection = Rejection.NO_YEAR
             return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
+        if check_joins and verdict.sql is not None and valuecheck.unused_join(verdict.sql):
+            record.rejection = Rejection.UNUSED_JOIN
+            return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
         mine = False
         if verdict.sql is not None and context.asker_column is not None and employee_id:
             own = valuecheck.with_asker(verdict.sql, ME, employee_id)
@@ -592,6 +596,17 @@ def ask(
 
     decision = _repaired(decision, engine, request, context, record)
     repaired = record.rejection is not None
+    if (
+        check_joins
+        and not repaired
+        and not looked
+        and not isinstance(engine, T4)
+        and (joined := valid(decision.sql))
+        and (unused := valuecheck.unused_join(joined))
+    ):
+        record.rejection, repaired = Rejection.UNUSED_JOIN, True
+        told = Verdict(reason=Rejection.UNUSED_JOIN, detail=unused)
+        decision = _second(decision, engine, request, context, told)
     if (
         check_years
         and not repaired

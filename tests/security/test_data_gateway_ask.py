@@ -2463,6 +2463,7 @@ def test_the_operator_decides_whether_a_division_keeps_its_decimals(on: bool) ->
     settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
     assert (settings.exact_division, settings.workspace_exact_division) == (False, True)
     assert (settings.blank_dates, settings.workspace_blank_dates) == (False, True)
+    assert (settings.check_joins, settings.workspace_check_joins) == (False, True)
     settings.exact_division = on
     sql = "SELECT COUNT(*) / COUNT(DISTINCT c.region_id) AS n FROM acme.complaints AS c"
     app = create_app(
@@ -2637,6 +2638,60 @@ def test_a_reply_that_puts_its_sql_right_counts_as_its_last_sql() -> None:
     assert parse(reply, last_sql=True) == Proposal("SELECT 2", (), ())
     refuses = reply + '{"action": "refuse", "reason": "not_in_data"}'
     assert parse(refuses, last_sql=True) == Refusal(ReasonCode.INTERNAL)
+
+
+WRONG_SIDE = (
+    "SELECT r.region_id, COUNT(r.region_id) AS n FROM acme.regions AS r "
+    "LEFT JOIN acme.complaints AS c ON c.region_id = r.region_id GROUP BY r.region_id"
+)
+RIGHT_SIDE = WRONG_SIDE.replace("COUNT(r.region_id)", "COUNT(c.complaint_id)")
+
+
+@pytest.mark.parametrize(
+    ("sql", "table"),
+    [
+        (WRONG_SIDE, "complaints"),
+        (RIGHT_SIDE, None),
+        (WRONG_SIDE.replace("LEFT JOIN", "JOIN"), None),  # it leaves rows out
+        (WRONG_SIDE.replace("COUNT(r.region_id)", "COUNT(region_id)"), None),  # cannot be told
+        (WRONG_SIDE.replace(" GROUP", " WHERE c.region_id IS NULL GROUP"), None),
+        # Used by the next join only: the way to a third table.
+        (
+            "SELECT i.issue FROM acme.regions AS r LEFT JOIN acme.complaints AS c "
+            "ON c.region_id = r.region_id LEFT JOIN acme.issues AS i ON i.issue_id = c.issue_id",
+            None,
+        ),
+        (f"WITH x AS ({WRONG_SIDE}) SELECT x.n FROM x", "complaints"),  # noqa: S608
+        (WRONG_SIDE + ' ORDER BY "n"', "complaints"),
+        (WRONG_SIDE.replace("COUNT(r.region_id)", "COUNT(*)"), None),  # it counts the joined rows
+    ],
+)
+def test_a_table_joined_and_never_used_is_noticed(sql: str, table: str | None) -> None:
+    assert valuecheck.unused_join(sql) == table
+
+
+@pytest.mark.parametrize(
+    ("second", "status"),
+    [
+        (Proposal(RIGHT_SIDE, (), ()), "ok"),
+        (Proposal(WRONG_SIDE, (), ()), "no_answer"),
+        (RuntimeError("down"), "no_answer"),
+    ],
+)
+def test_an_unused_join_is_put_right_once_or_refused(
+    second: Proposal | Exception, status: str
+) -> None:
+    engine, executor = Repairing(WRONG_SIDE, second), FakeExecutor(_by_region)
+    body, record = _ask(engine, executor, check_joins=True)
+    assert (body["status"], engine.told) == (status, ["unused_join"])
+    assert record.rejection == "unused_join"
+    if status != "ok":
+        assert body["reason_code"] == "validation_failed"
+        assert not any("GROUP BY" in sql for sql, _ in executor.calls)  # never run
+
+    engine = Repairing(WRONG_SIDE, second)
+    assert _ask(engine, FakeExecutor(_by_region))[0]["status"] == "ok"  # off
+    assert engine.told == []
 
 
 class Judging(ByQuestion):
