@@ -87,6 +87,33 @@ def test_a_value_the_caller_cannot_see_is_not_in_data() -> None:
     assert all(sql.startswith("SELECT 1") for sql, _ in executor.calls)  # the metric never ran
 
 
+@pytest.mark.parametrize("missing", [None, 0, 10, 49])
+def test_every_value_of_a_long_list_is_looked_up(missing: int | None) -> None:
+    """A certified total never leaves one out silently, wherever it stands in the list."""
+    stored = [f"Region {n}" for n in range(50)]
+    asked = [*stored]
+    if missing is not None:
+        asked[missing] = "Regoin"
+
+    def answer(sql: str) -> Rows:
+        if "COUNT(" in sql:
+            return _rows(["complaint_count"], (3,))
+        held = [(value,) for value in stored if f"'{value}'" in sql]
+        return _rows(["name"], *(held if "DISTINCT" in sql else held[:1]))
+
+    executor = FakeExecutor(answer)
+    body, _ = _query(
+        executor,
+        metric="complaints.complaint_count",
+        filters=[{"dimension": "regions.region_name", "op": "in", "value": asked}],
+    )
+    if missing is None:
+        assert body["status"] == "ok"
+        assert len(executor.calls) == 2  # one lookup for all of them, then the metric
+    else:
+        assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
+
+
 def test_clarification_offers_only_certified_terms_of_the_same_kind_never_the_request() -> None:
     executor = FakeExecutor(_answer)
     body, _ = _query(executor, metric="complaints.zip_code_count")
