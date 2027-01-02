@@ -241,8 +241,12 @@ def test_the_hostile_corpus_is_refused_under_either_pii_policy() -> None:
         ("LIMIT 52", "LIMIT 51"),
         ("LIMIT 100000000", "LIMIT 51"),
         ("LIMIT ALL", "LIMIT 51"),
-        ("LIMIT -1", "LIMIT 51"),
-        ("LIMIT (SELECT 5)", "LIMIT 51"),
+        ("LIMIT NULL", "LIMIT 51"),
+        ("LIMIT (3)", "LIMIT 3"),
+        ("LIMIT (100)", "LIMIT 51"),
+        ("FETCH FIRST ROW ONLY", "LIMIT 1"),
+        ("FETCH FIRST 1 ROW ONLY", "LIMIT 1"),
+        ("OFFSET 2 ROWS FETCH NEXT (3) ROWS ONLY", "LIMIT 3 OFFSET 2"),
         ("FETCH FIRST 9999 ROWS ONLY", "LIMIT 51"),
     ],
 )
@@ -252,6 +256,27 @@ def test_limit_is_at_most_max_rows_plus_one(limit: str, expected: str) -> None:
     assert reason is None
     assert emitted.endswith(expected)
     assert emitted.count("LIMIT") == 1
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        *("LIMIT 2 + 1", "LIMIT (SELECT 5)", "LIMIT -1", "LIMIT 2.5", "LIMIT CAST(3 AS INT)"),
+        *("FETCH FIRST 1 ROW WITH TIES", "LIMIT 3 WITH TIES", "LIMIT 5 %"),
+    ],
+)
+def test_a_limit_that_cannot_be_read_is_refused_not_widened(limit: str) -> None:
+    """Widened to `max_rows`, "the top 3" came back as 50 rows."""
+    sql = f"SELECT region_id FROM acme.complaints ORDER BY 1 {limit}"  # noqa: S608 - never executed
+    assert _check(sql)[0] is Rejection.ROW_LIMIT
+
+
+@pytest.mark.parametrize("limit", ["LIMIT 3", "LIMIT (3)", "FETCH FIRST 3 ROWS ONLY"])
+def test_a_union_keeps_its_own_limit(limit: str) -> None:
+    union = "SELECT region_id FROM acme.complaints UNION SELECT name FROM acme.products"
+    reason, emitted = _check(f"{union} ORDER BY 1 {limit}")
+    assert (reason, emitted[-7:]) == (None, "LIMIT 3")
+    assert "FETCH" not in emitted
 
 
 def test_comments_are_not_emitted() -> None:
