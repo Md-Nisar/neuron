@@ -32,7 +32,7 @@ const CHOSEN = {
   },
 };
 
-type Answer = (method: string, path: string) => Response | undefined;
+type Answer = (method: string, path: string) => Response | Promise<Response> | undefined;
 
 /** The section, whose list is `sources` and whose other calls `answer` decides. */
 function show(
@@ -163,6 +163,30 @@ describe("connecting a database", () => {
       ],
       ["PUT", "state", { version: 4, on: true }],
     ]);
+  });
+
+  it("does not show the list from before the change while it reads the new one", async () => {
+    let reads = 0;
+    let release: (list: Response) => void = () => undefined;
+    const { user } = show([], (method, path) => {
+      if (method !== "GET" || path.endsWith("/tables")) return undefined;
+      reads += 1;
+      return reads === 1
+        ? undefined
+        : new Promise<Response>((resolve) => {
+            release = resolve;
+          });
+    });
+    await fillIn(user);
+    await user.click(button("Test and save"));
+    await user.click(await screen.findByRole("checkbox", { name: /public.orders/ }));
+    await user.click(button("Save and turn on"));
+
+    expect(await screen.findByText("Loading…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect a database" })).not.toBeInTheDocument();
+    release(jsonResponse(200, { status: "ok", sources: [source("on", CHOSEN)] }));
+    expect(await screen.findByText("Shop")).toBeInTheDocument();
+    expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
   });
 
   it("shares a column's values only after the person agrees", async () => {

@@ -43,6 +43,7 @@
 - Data Gateway (off by default): the assistant always gets at least 20 rows back for a question. It once asked for one, and told the user that nine leavers were one.
 - Data Gateway (off by default): the assistant looks up the connected databases of a person with no documents before it answers, instead of sometimes saying that it has no data without looking. Each of their questions takes one more step, and a connected MCP tool then always needs their approval. `APP_DATA_GATEWAY_LIST_FIRST=false` turns it off.
 - Data Gateway (off by default): a figure per person or per department no longer loses its decimals, such as 0 for 0.86. On by default for databases that companies and people connect themselves (`APP_DATA_GATEWAY_WORKSPACE_EXACT_DIVISION`), off for operators' sources (`APP_DATA_GATEWAY_EXACT_DIVISION`).
+- Web app: a chart is scrolled into view when it is drawn, instead of staying partly behind the message box, and "Thinking…" is no longer cut off in a long chat. After a database is saved, the page no longer shows the list from before the change for a moment.
 
 ## 1.5.0
 
