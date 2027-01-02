@@ -95,6 +95,9 @@ function Thinking() {
 }
 
 /**
+ * `transition-none`: `duration-300` is for the entrance, but would also animate the gap that the
+ * next message adds below this one, after the view has scrolled to the end.
+ *
  * Memoized, with stable props from `ChatView`: while a reply streams, only that reply's message
  * renders again, not every message above it.
  */
@@ -111,7 +114,7 @@ const MessageView = memo(function MessageView({
 }>) {
   if (message.role === "user") {
     return (
-      <li className="flex animate-in flex-col items-end gap-2 duration-300 fade-in-0 slide-in-from-bottom-1">
+      <li className="flex animate-in flex-col items-end gap-2 transition-none duration-300 fade-in-0 slide-in-from-bottom-1">
         {message.pastedText !== null && (
           <div className="max-w-[85%]">
             <PastedText text={message.pastedText} />
@@ -130,7 +133,7 @@ const MessageView = memo(function MessageView({
   // Before the answer starts; again after the server withdrew a set-aside answer.
   const working = message.status === "streaming" && message.text === "";
   return (
-    <li className="flex animate-in gap-3 duration-300 fade-in-0">
+    <li className="flex animate-in gap-3 transition-none duration-300 fade-in-0">
       <AssistantAvatar />
       <div className="min-w-0 flex-1 space-y-3">
         <p className="sr-only">neuron</p>
@@ -288,7 +291,13 @@ export function ChatView({
   const blocked = busy || draft.trim() === "";
   const composer = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const following = useRef(true);
+  /** Where the view was last put to show the newest text. */
+  const followedTo = useRef(0);
+  /** Whether the reader has used the conversation since it last changed. */
+  const touched = useRef(false);
   const wasRunning = useRef(false);
   const toPastes = answersToPastes(chat.messages);
   const empty = chat.messages.length === 0 && !chat.opening;
@@ -330,9 +339,31 @@ export function ChatView({
 
   // Keep the newest text in view while it streams, unless the reader has scrolled up.
   useLayoutEffect(() => {
+    touched.current = false;
     const node = scroller.current;
-    if (node !== null && following.current) node.scrollTop = node.scrollHeight;
+    if (node === null || !following.current) return;
+    node.scrollTop = node.scrollHeight;
+    followedTo.current = node.scrollTop;
   }, [chat.messages]);
+
+  // A chart is drawn after its message is shown, and makes it taller: scroll on, but not past the
+  // message's first line. What the reader opens in an answer makes it taller too, but must not
+  // move away from the pointer.
+  useEffect(() => {
+    if (content.current === null) return undefined;
+    const observer = new ResizeObserver(() => {
+      const node = scroller.current;
+      const newest = list.current?.lastElementChild;
+      if (node === null || !newest || touched.current || !following.current) return;
+      const above = newest.getBoundingClientRect().top - node.getBoundingClientRect().top;
+      if (above > 0) node.scrollTop += above;
+      followedTo.current = node.scrollTop;
+    });
+    observer.observe(content.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   async function submit(): Promise<void> {
     const found = checkDraft(draft, maxChars, pasted).problem;
@@ -400,10 +431,18 @@ export function ChatView({
         className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
         onScroll={(event) => {
           const node = event.currentTarget;
-          following.current = node.scrollHeight - node.scrollTop - node.clientHeight < FOLLOW_SLACK;
+          // This event comes a moment after the view was moved to the newest text. The content may
+          // have grown since, and the browser moves the view down with text that is pushed down:
+          // only a move up is the reader's.
+          following.current =
+            (following.current && node.scrollTop >= followedTo.current) ||
+            node.scrollHeight - node.scrollTop - node.clientHeight < FOLLOW_SLACK;
+        }}
+        onClick={() => {
+          touched.current = true;
         }}
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-6">
+        <div ref={content} className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-6">
           {chat.opening && (
             <p className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
               <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
@@ -428,7 +467,7 @@ export function ChatView({
             aria-live="polite"
             className={cn(empty && "sr-only")}
           >
-            <ul className="space-y-8 pt-2">
+            <ul ref={list} className="space-y-8 pt-2">
               {chat.messages.map((message) => (
                 <MessageView
                   key={message.id}
