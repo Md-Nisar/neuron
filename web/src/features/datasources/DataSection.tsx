@@ -171,6 +171,8 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
     change,
   } = useServerList(() => listSources(deps), 0, dataSourceErrorText);
   const [view, setView] = useState<View | null>(null);
+  /** The list is from before a form was open, and is being read again. */
+  const [stale, setStale] = useState(false);
   const [asking, setAsking] = useState<Asking | null>(null);
   /** The button that opened the question; null once it is gone with what it was for. */
   const opener = useRef<HTMLElement | null>(null);
@@ -180,7 +182,10 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
   function back(): void {
     setView(null);
     heading.current?.focus();
-    void change();
+    setStale(true);
+    void change().then(() => {
+      setStale(false);
+    });
   }
 
   /** Resolves with why it was refused. Either way the list is read again. */
@@ -240,13 +245,13 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
                 {error}
               </p>
             ))}
-          {sources === null && error === null && (
+          {(stale || (sources === null && error === null)) && (
             <div>
               <p className="sr-only">Loading…</p>
               <Skeleton className="h-40 w-full" />
             </div>
           )}
-          {sources?.map((source) => (
+          {(stale ? null : sources)?.map((source) => (
             <SourceCard
               key={source.source_id}
               source={source}
@@ -261,7 +266,7 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
               }}
             />
           ))}
-          {sources !== null && (
+          {sources !== null && !stale && (
             <Button
               type="button"
               variant={sources.length === 0 ? "default" : "outline"}
