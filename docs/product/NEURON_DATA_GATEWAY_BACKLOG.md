@@ -2421,4 +2421,29 @@ The owner accepted ADR 0024 decision 17 on 2027-01-02.
 
 - [x] Owners, admins, and a person for their own database, can add, change and delete them. Members can read them.
 - [x] The form says that they go to the AI provider, and to check a rate before relying on it. The owner approved the wording (2027-01-02).
-- [ ] The HR questions on attrition are asked again through the app.
+- [x] The HR questions on attrition are asked again through the app: counts 8 of 8 right, rates 0 of 4 ([record](../releases/data-gateway-e05/rates-record.md)).
+
+### DG-05.32 A rate is computed from a fixed formula
+
+**Story.** As an owner, I want the attrition rate worked out the same way every time, so that I can rely on it.
+
+Waits for the owner to accept ADR 0024 decision 18.
+
+- [x] Measured before building ([record](../releases/data-gateway-e05/rates-record.md)).
+- [ ] The gateway stores a rate's two parts for one source and writes the SQL from them, without a model.
+- [ ] A rate can be grouped and filtered by columns that both parts reach through foreign keys.
+- [ ] A question that asks for more than the formula can do, or names a value not in the data, is refused.
+- [ ] The answer shows the rate's name and both counts, and is not called certified.
+- [ ] The operator can turn it off.
+- [ ] The threat model covers a formula that misleads.
+- [ ] Through the chat, at least 80% of the rate questions are right, and no more are wrong than before.
+
+### DG-05.33 A form for rates
+
+**Story.** As an owner, I want to build a rate without writing SQL.
+
+Waits for DG-05.32.
+
+- [ ] Owners, admins, and a person for their own database, can add, change and delete rates. Members can read them.
+- [ ] Both counts and the result are shown before saving.
+- [ ] The owner approves the wording.
