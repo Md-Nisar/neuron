@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from functools import cache, partial
@@ -69,14 +70,23 @@ def check(
 ) -> Outcome:
     visible: dict[str, set[object] | None] = {}  # scope column -> values the caller sees
     run = _bounded(run, MAX_LOOKUPS)
+
+    def scopes_of(table: str) -> list[str]:
+        return [c for c in (scope.columns if scope else ()) if c in catalog.tables.get(table, {})]
+
     for value in values:
-        columns = _searchable(value, catalog)
-        if not columns:
-            continue  # inconclusive
-        scoped = [c for c in (scope.columns if scope else ()) if c in catalog.tables[value.table]]
-        limit = SCOPE_ROWS if scoped else LOOKUP_ROWS
-        rows = run(_lookup(value, columns, scoped, limit), limit)
-        if rows is None:
+        # Of `also`, those with a scope column first: only they say whether it is the caller's.
+        for table in (value.table, *sorted(value.also, key=lambda t: not scopes_of(t))):
+            one, scoped = replace(value, table=table), scopes_of(table)
+            columns = _searchable(one, catalog)
+            if not columns:
+                rows = None
+                break
+            limit = SCOPE_ROWS if scoped else LOOKUP_ROWS
+            rows = run(_lookup(one, columns, scoped, limit), limit)
+            if rows is None or rows.truncated or rows.rows:
+                break
+        if rows is None:  # inconclusive
             continue
         if rows.truncated:
             # Cut: more scopes than one lookup returns, or a row over the byte cap. The scope
@@ -359,11 +369,13 @@ def named(sql: str, catalog: Catalog, *, patterns: bool = False) -> tuple[NamedV
     which no engine named). Each is looked up in another table holding its column as a category
     where there is one, such as a reference table (`states`) whose rows show which scope a
     value is in, so a value outside the caller's scope is told from one that does not exist;
-    else in the compared table."""
+    then in the compared table and the others, since a column of the same name need not hold the
+    same things."""
     values = []
     for table, column, text in literals(sql, catalog, patterns=patterns):
         others = _elsewhere(table, column, catalog)
-        values.append(NamedValue(text, text, others[0] if others else table, (column,)))
+        tables = (*others[:1], table, *others[1:])
+        values.append(NamedValue(text, text, tables[0], (column,), also=tables[1:]))
     return tuple(values)
 
 
@@ -386,12 +398,55 @@ def check_literals(sql: str, catalog: Catalog, run: Run) -> Outcome:
         conditions = _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
     except sqlglot.errors.ParseError:
         return Outcome.FOUND
+    run = _bounded(run, MAX_LOOKUPS)
     absent = _absent(catalog, run)
     parts = [part for condition in conditions for part in _parts(condition, exp.And)]
     parts.sort(key=lambda part: isinstance(part, exp.Or))  # last: an OR could use every lookup
-    if any(_dead(part, catalog, absent) for part in parts):
-        return Outcome.NOT_IN_DATA
+    for part in parts:
+        if isinstance(part, exp.In):
+            dead = _misses_one(_compared(part, catalog), catalog, run, absent)
+        else:
+            dead = _dead(part, catalog, absent)
+        if dead:
+            return Outcome.NOT_IN_DATA
     return Outcome.FOUND
+
+
+def _misses_one(
+    compared: list[_Compared], catalog: Catalog, run: Run, absent: Callable[[_Compared], bool]
+) -> bool:
+    """Whether one of an `IN`'s strings is in no table `absent` looks in, with one lookup a table
+    for all of them: one by one, a list longer than `MAX_LOOKUPS` was not checked to its end, and
+    a total left a misspelt string out in silence. The strings left are looked up one by one only
+    when that cannot tell: a lookup failed or was cut, or returned a value that is none of them."""
+    if len(compared) < 2:
+        return any(map(absent, compared))
+    left, seen, certain = compared, set[str](), True
+    for name in [left[0].table, *_elsewhere(left[0].table, left[0].column, catalog)]:
+        schema, table = name.split(".", 1)
+        column = exp.column(left[0].column)
+        query = exp.select(column).distinct().from_(exp.table_(table, db=schema))
+        query = query.where(column.isin(*(exp.Literal.string(one.text) for one in left)))
+        rows = run(query.sql(dialect=DIALECT), len(left))
+        if rows is None or rows.truncated:
+            certain = False
+        asked, held = {one.text for one in left}, set[str]()
+        for value in (str(row[0]) for row in (rows.rows if rows is not None else ())):
+            # Not exactly one of them: padded (`char(n)`), or equal by a collation without case.
+            same = {value} & asked or {text for text in asked if _loosely(text) == _loosely(value)}
+            certain = certain and bool(same)
+            held |= same
+            seen.add(_loosely(value))
+        left = [one for one in left if one.text not in held]
+        if not left:
+            return False
+    if certain and not any(_loosely(one.text) in seen for one in left):
+        return True
+    return any(map(absent, left))
+
+
+def _loosely(text: str) -> str:
+    return text.rstrip(" ").casefold()
 
 
 def _dead(

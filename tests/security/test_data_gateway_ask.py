@@ -34,7 +34,7 @@ from neuron_agent.data_gateway.engine import (
 )
 from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, NotGrouped, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
-from neuron_agent.data_gateway.sources import SourceConfig, load_sources
+from neuron_agent.data_gateway.sources import SourceConfig, ValueScope, load_sources
 from neuron_agent.data_gateway.validator import (
     Catalog,
     Column,
@@ -51,6 +51,7 @@ from neuron_agent.data_gateway.valuecheck import (
     MAX_LOOKUPS,
     Outcome,
     check,
+    check_literals,
     every_value,
     forms,
     leaves_out_year,
@@ -1330,6 +1331,80 @@ def test_a_cut_list_of_spellings_decides_nothing() -> None:
 def test_a_verified_querys_product_is_looked_up_among_products() -> None:
     (value,) = named(COUNT + "p.name = 'Mortgage'", CATALOG)
     assert value.table == "acme.products"
+
+
+@pytest.mark.parametrize(
+    ("holds", "outcome"),
+    [
+        ({"orders"}, Outcome.FOUND),  # `campaigns` has a `channel` too, but not this one
+        ({"campaigns"}, Outcome.FOUND),  # as a reference table would: the zero is right
+        (set(), Outcome.NOT_IN_DATA),
+    ],
+)
+def test_a_verified_querys_value_is_refused_only_when_no_table_holds_it(
+    holds: set[str], outcome: Outcome
+) -> None:
+    channel = {"channel": Column("text", Tag.CATEGORY)}
+    catalog = Catalog({"s.campaigns": channel, "s.orders": channel, "s.visits": channel})
+
+    def run(sql: str, limit: int) -> Rows:
+        return _rows(["n"], *([(1,)] if any(f"s.{table} " in sql for table in holds) else []))
+
+    values = named("SELECT COUNT(*) FROM s.orders WHERE channel = 'Email'", catalog)
+    assert check(values, catalog, None, run) is outcome
+
+
+def test_a_verified_querys_value_is_still_judged_by_the_scope_of_a_table_that_holds_it() -> None:
+    """Only `states` holds it, in a region the caller cannot see: no certified zero."""
+
+    def run(sql: str, limit: int) -> Rows:
+        if "ILIKE" in sql:
+            return _rows(["region_id"], *([("WEST",)] if "acme.states" in sql else []))
+        return _rows(["region_id"], ("EAST",))
+
+    values = named("SELECT COUNT(*) FROM acme.complaints WHERE state_code = 'CA'", CATALOG)
+    assert check(values, CATALOG, SOURCE.value_scope, run) is Outcome.OUT_OF_SCOPE
+
+
+def test_a_verified_querys_value_is_judged_by_a_table_with_scopes_before_one_without() -> None:
+    """`shipments` holds the state and has no scope column, so it cannot say whose the state is."""
+    state = {"state_code": Column("text", Tag.CATEGORY)}
+    scoped = {**state, "region_id": Column("text", Tag.CATEGORY)}
+    catalog = Catalog(
+        {"acme.branches": state, "acme.complaints": scoped, "acme.shipments": state}
+        | {"acme.states": scoped}
+    )
+
+    def run(sql: str, limit: int) -> Rows:
+        if "ILIKE" not in sql:
+            return _rows(["region_id"], ("EAST",))
+        if "acme.states" in sql:
+            return _rows(["region_id"], ("WEST",))
+        return _rows(["n"], *([(1,)] if "acme.shipments" in sql else []))
+
+    values = named("SELECT COUNT(*) FROM acme.complaints WHERE state_code = 'CA'", catalog)
+    scope = ValueScope(columns=["region_id"], visible_in="acme.complaints")
+    assert check(values, catalog, scope, run) is Outcome.OUT_OF_SCOPE
+
+
+@pytest.mark.parametrize("siblings", [0, 6])
+@pytest.mark.parametrize("pad", [0, 10])
+@pytest.mark.parametrize("missing", [None, 0, 24])
+def test_a_long_list_is_checked_to_its_end(siblings: int, pad: int, missing: int | None) -> None:
+    """However many tables share the column, and when `char(n)` pads what it stores."""
+    channel = {"channel": Column("text", Tag.CATEGORY)}
+    catalog = Catalog({f"s.t{n}": channel for n in range(siblings + 1)})
+    stored = [f"c{n}" for n in range(25)]
+    asked = ["Emial" if n == missing else value for n, value in enumerate(stored)]
+
+    def run(sql: str, limit: int) -> Rows:
+        held = [(v.ljust(pad),) for v in stored if f"'{v}'" in sql and "s.t0" in sql]
+        return _rows(["channel"], *held[:limit])
+
+    listed = ", ".join(f"'{value}'" for value in asked)
+    sql = f"SELECT COUNT(*) FROM s.t0 WHERE channel IN ({listed})"  # noqa: S608 - never executed
+    expected = Outcome.FOUND if missing is None else Outcome.NOT_IN_DATA
+    assert check_literals(sql, catalog, run) is expected
 
 
 @pytest.mark.parametrize("products", [15, 500])
