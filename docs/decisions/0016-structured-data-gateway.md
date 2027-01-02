@@ -955,8 +955,8 @@ number that no cited value holds is reported, never hidden.
 - *Measured.* The chat model of the demo was given such lists by a stand-in for the gateway. Before, it
   counted right in 1 of 12 tries: 1 of 6 with one department (14 rows) and 0 of 6 with two (26 rows, cut to
   20). After, in 15 of 15: 6 of 6 and 9 of 9. With 65 rows, cut to 50, it was still wrong, in the one try made.
-- *Setting.* `APP_DATA_GATEWAY_COUNT_ROWS`, on by default. Off, the model is told neither; the
-  number check still accepts the counts.
+- *Setting.* `APP_DATA_GATEWAY_COUNT_ROWS`, on by default. Off, the model gets no counts and
+  `data_ask` asks for 20 rows as before; the number check still accepts the counts.
 
 ### Amendment: who is asking (2026-12-28, #1020, A6)
 
