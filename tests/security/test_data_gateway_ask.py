@@ -2039,6 +2039,45 @@ def test_a_period_after_the_newest_row_is_answered_while_rows_still_come_in() ->
     assert _dated(where, str(today - timedelta(days=8)), check_dates=True)[0] == "not_in_data"
 
 
+@pytest.mark.parametrize(
+    ("where", "outside"),
+    [
+        ("date_received < CURRENT_DATE", False),  # how many are overdue: none
+        ("date_received <= CURRENT_TIMESTAMP", False),
+        ("date_received < CURRENT_DATE + INTERVAL '7 days'", False),
+        ("date_received < CURRENT_DATE - INTERVAL '30 days'", False),  # by more than 30 days
+        ("date_received < '2026-12-31'", False),  # today, as the model is told it
+        ("date_received <= CAST('2027-06-30' AS DATE)", False),
+        ("date_received >= '2026-01-01' AND date_received < CURRENT_DATE", False),
+        (
+            "date_received >= '2026-01-01' AND date_received < CURRENT_DATE + INTERVAL '1 day'",
+            False,
+        ),
+        ("date_received < '2019-01-01'", True),
+        (
+            "date_received >= CURRENT_DATE + INTERVAL '-7 years'"
+            " AND date_received < CURRENT_DATE + INTERVAL '-6 years'",
+            True,
+        ),
+        # Last month: a period of its own, which the data does not reach.
+        (
+            "date_received >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month'"
+            " AND date_received < DATE_TRUNC('month', CURRENT_DATE)",
+            True,
+        ),
+    ],
+)
+def test_nothing_before_today_is_a_true_zero_when_every_date_is_still_to_come(
+    where: str, outside: bool
+) -> None:
+    def all_later(sql: str, limit: int) -> Rows:
+        return _rows(["n"], *([] if re.search(r'date_received"? <', sql) else [(1,)]))
+
+    verdict = validate(f"SELECT COUNT(*) FROM acme.complaints WHERE {where}", CATALOG, max_rows=5)  # noqa: S608 - never executed
+    assert verdict.sql is not None
+    assert outside_dates(verdict.sql, CATALOG, all_later, date(2026, 12, 31)) is outside
+
+
 def test_an_approved_query_is_no_certified_zero_for_a_period_outside_the_data() -> None:
     def reason(since: str, **settings: bool) -> str | None:
         executor = FakeExecutor(

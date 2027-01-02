@@ -639,7 +639,9 @@ def outside_dates(sql: str, catalog: Catalog, run: Run, today: date) -> bool:
     after the rows the caller can see (DG-05.23): counting them gives a zero that says nothing.
     Each limit is looked up on its own, so a quiet day between other days stays a true zero. A
     period after the newest row counts only when no row is of the last `LIVE_DAYS` days: where rows
-    still come in, none today is an answer. A lookup that cannot run refuses nothing."""
+    still come in, none today is an answer. Nor is "before today", or "more than 30 days ago" on its
+    own, such a period (`_up_to_now`): that nothing is overdue is an answer too. A lookup that
+    cannot run refuses nothing."""
     run = _bounded(run, MAX_LOOKUPS)
     known: dict[str, bool | None] = {}
     since = exp.cast(exp.Literal.string(str(today - timedelta(days=LIVE_DAYS))), "date")
@@ -653,18 +655,42 @@ def outside_dates(sql: str, catalog: Catalog, run: Run, today: date) -> bool:
             known[query] = None if rows is None else not rows.rows
         return known[query]
 
+    limits = [
+        limit
+        for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
+        for part in _parts(condition, exp.And)
+        for limit in _date_limits(part, catalog)
+    ]
+    begun = {
+        (table, column) for table, column, limit in limits if isinstance(limit, exp.GT | exp.GTE)
+    }
+
     def is_outside(table: str, column: str, limit: exp.Expr) -> bool:
+        if _up_to_now(limit, today, alone=(table, column) not in begun):
+            return False
         if not none_where(table, limit):
             return False
         recent = exp.GTE(this=exp.column(column, quoted=True), expression=since)
         return isinstance(limit, exp.LT | exp.LTE) or bool(none_where(table, recent))
 
-    return any(
-        is_outside(*limit)
-        for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
-        for part in _parts(condition, exp.And)
-        for limit in _date_limits(part, catalog)
-    )
+    return any(is_outside(*limit) for limit in limits)
+
+
+def _up_to_now(limit: exp.Expr, today: date, *, alone: bool) -> bool:
+    """Whether `limit` is an end that is today or later, or is counted back from today with no start
+    beside it (`alone`), as "overdue by more than 30 days" is; "last month" has a start."""
+    if not isinstance(limit, exp.LT | exp.LTE):
+        return False
+    value = limit.expression
+    if value.find(exp.CurrentDate, exp.CurrentTimestamp):
+        back = value.find(exp.TimestampTrunc) or "-" in value.sql(dialect=DIALECT)
+        return alone or not back
+    while isinstance(value, exp.Cast | exp.Paren):
+        value = value.this
+    try:
+        return date.fromisoformat((_string(value) or "")[:10]) >= today
+    except ValueError:
+        return False
 
 
 def unused_join(sql: str) -> str | None:
