@@ -16,6 +16,7 @@ import structlog
 
 from neuron_agent.data_gateway import engine as engine_module
 from neuron_agent.data_gateway.engine import (
+    _BUDGET,
     EngineTimeout,
     OpenAICompatible,
     abandon_budget,
@@ -229,7 +230,27 @@ def test_the_callers_wait_caps_the_requests_model_calls() -> None:
         client.clock[0] += 9.0  # 10 s spent: the caller has stopped waiting
         with pytest.raises(EngineTimeout):
             engine("q")
-    assert client.timeouts == [10.0]
+    assert client.timeouts == [pytest.approx(10.0, abs=0.5)]
+    assert client.outcomes == ["never"]
+
+
+def test_time_spent_before_the_first_model_call_counts_against_the_callers_wait() -> None:
+    """Listing a database's values comes first, and can take seconds."""
+    engine, client, _ = _engine(["first", "never"], timeout=45.0)
+
+    def spend(seconds: float) -> None:
+        budget = _BUDGET.get()
+        assert budget is not None
+        budget.started -= seconds
+
+    with one_budget(limit_seconds=10.0):
+        spend(6.0)
+        assert engine("q") == "first"
+    with one_budget(limit_seconds=10.0):
+        spend(10.0)
+        with pytest.raises(EngineTimeout):
+            engine("q")
+    assert client.timeouts == [pytest.approx(4.0, abs=0.5)]
     assert client.outcomes == ["never"]
 
 

@@ -418,10 +418,30 @@ def _without_thinking(text: str) -> str:
     return "".join(kept)
 
 
+def _after_first_thought(text: str) -> str:
+    """`text` after a `</think>` that no `<think>` opens: some chat templates put the first tag in
+    the prompt. Not when an object starts before it, or may: the question and stored values reach
+    the prompt, so a model that decided may quote one of them that holds the tag."""
+    end = text.find("</think>")
+    if end < 0 or text.find("<think>", 0, end) >= 0:
+        return text
+    decoder, start = json.JSONDecoder(), text.find("{", 0, end)
+    for _ in range(_MAX_OBJECT_STARTS):
+        if start < 0:
+            return text[end + len("</think>") :]
+        try:
+            decoder.raw_decode(text, start)
+        except (ValueError, RecursionError):
+            start = text.find("{", start + 1, end)
+        else:
+            return text
+    return text
+
+
 def parse(text: str, *, last_sql: bool = False) -> Proposal | Refusal:
     """The engine's decision. Any reply that is not one of the three shapes is an error; prose
     anywhere in it is dropped."""
-    body = _without_thinking(text)[:_MAX_REPLY_CHARS]
+    body = _without_thinking(_after_first_thought(text))[:_MAX_REPLY_CHARS]
     reply = _decision(body, last_sql=last_sql)
     if reply is None:
         # A model often leaves out only the last bracket of a long reply. `values` comes last, so
@@ -656,8 +676,8 @@ class OpenAICompatible:
         deadline = self._clock() + self._timeout
         if budget is None:
             return deadline
-        if budget.limit is not None:
-            deadline = min(deadline, self._clock() + budget.limit)
+        if (left := caller_seconds_left()) is not None:
+            deadline = min(deadline, self._clock() + left)
         with budget.lock:
             if budget.deadline is None:
                 budget.deadline = deadline
