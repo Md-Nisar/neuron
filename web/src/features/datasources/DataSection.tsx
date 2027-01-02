@@ -21,6 +21,7 @@ import {
 } from "./api";
 import { ColumnsForm } from "./ColumnsForm";
 import { ConnectForm } from "./ConnectForm";
+import { DefinitionsForm } from "./DefinitionsForm";
 import { dataSourceErrorText, SEEN_BY_COMPANY } from "./messages";
 
 const STATE: Record<SourceState, { label: string; detail: string }> = {
@@ -34,6 +35,7 @@ const STATE: Record<SourceState, { label: string; detail: string }> = {
 
 type View =
   | { at: "connect"; source: DataSource | null }
+  | { at: "definitions"; source: DataSource; version: number }
   | { at: "columns"; sourceId: string; version: number; saved: Chosen; on: boolean };
 
 /** What waits for a second click. */
@@ -108,6 +110,18 @@ function SourceCard({
             >
               Connection
             </Button>
+            {(source.definitions_on || source.definitions.length > 0) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  onOpen({ at: "definitions", source, version: details.version });
+                }}
+              >
+                Definitions
+              </Button>
+            )}
             {state !== "on" && chosen > 0 && (
               <Button
                 type="button"
@@ -206,6 +220,7 @@ export function DataSection({ deps }: Readonly<{ deps: DataDeps }>) {
           }}
         />
       )}
+      {view?.at === "definitions" && <DefinitionsForm deps={deps} {...view} onDone={back} />}
       {view?.at === "columns" && (
         <ColumnsForm deps={deps} {...view} onDone={back} onCancel={back} />
       )}
@@ -314,7 +329,7 @@ export function PersonalDataSection({ deps }: Readonly<{ deps: DataDeps }>) {
   );
 }
 
-/** What a member sees of the company's databases: their names, and who can read the questions. */
+/** What a member sees of the company's databases: their names and definitions, and who can read the questions. */
 export function MemberDataSection({ sources }: Readonly<{ sources: DataSource[] }>) {
   if (sources.length === 0) return null;
   return (
@@ -325,9 +340,24 @@ export function MemberDataSection({ sources }: Readonly<{ sources: DataSource[] 
       <p className="text-sm text-muted-foreground">{SEEN_BY_COMPANY}</p>
       <ul className="space-y-1 text-sm">
         {sources.map((source) => (
-          <li key={source.source_id} className="flex items-center gap-2">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{displaySafe(source.title)}</span>
-            <StateBadge state={source.state} />
+          <li key={source.source_id} className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{displaySafe(source.title)}</span>
+              <StateBadge state={source.state} />
+            </div>
+            {source.definitions_on && source.definitions.length > 0 && (
+              <details>
+                <summary className="cursor-pointer">What words mean in its answers</summary>
+                <dl className="mt-1 space-y-1 [overflow-wrap:anywhere]">
+                  {source.definitions.map(({ name, text }) => (
+                    <div key={name}>
+                      <dt className="font-medium">{displaySafe(name)}</dt>
+                      <dd className="text-muted-foreground">{displaySafe(text)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
           </li>
         ))}
       </ul>
