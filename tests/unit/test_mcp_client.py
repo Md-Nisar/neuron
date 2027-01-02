@@ -34,6 +34,7 @@ pytestmark = pytest.mark.anyio
 _TIMEOUT = 5.0
 _MAX_BYTES = 1024
 _TOKEN = SecretStr("server-token")
+_DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
 
 @contextmanager
@@ -423,6 +424,11 @@ async def test_without_its_scope_the_tool_is_not_run(
             id="file-dynamic-ref",
         ),
         pytest.param({"type": "object", "patternProperties": {"^(a+)+$": {}}}, id="regex-keys"),
+        # It would bring back the stock validator, and with it the pattern.
+        pytest.param(
+            {"type": "object", "properties": {"a": {"$schema": _DRAFT, "pattern": "^(a+)+$"}}},
+            id="schema-below-the-root",
+        ),
     ],
 )
 async def test_a_tool_whose_schema_cannot_be_checked_is_rejected_alone(
@@ -449,10 +455,12 @@ def test_a_server_written_pattern_never_runs_here() -> None:
     """A catastrophic regex in a pinned schema cannot stall the process on model input."""
     validator = mcp_client._local_validator_for(
         {
+            "$schema": _DRAFT,
             "type": "object",
             "properties": {
                 "a": {"type": "string", "pattern": "^(a+)+$"},
                 "b": {"$ref": "#/$defs/n"},
+                "again": {"$ref": "#"},
             },
             "$defs": {"n": {"type": "integer"}},
         }
@@ -460,6 +468,7 @@ def test_a_server_written_pattern_never_runs_here() -> None:
 
     started = time.monotonic()
     assert validator.is_valid({"a": "a" * 64 + "!", "b": 1})
+    assert validator.is_valid({"again": {"a": "a" * 20 + "!"}})
     assert time.monotonic() - started < 1
     assert not validator.is_valid({"b": "x"})
     assert not validator.is_valid({"c": 1})
