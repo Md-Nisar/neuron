@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { accessibilityViolations } from "@/test/axe";
 import { jsonResponse } from "@/test/sse";
 
-import { DataSection } from "./DataSection";
+import { parseSources } from "./api";
+import { DataSection, MemberDataSection } from "./DataSection";
 
 const ID = `ws_${"a".repeat(32)}`;
 const PLACE = { host: "db.example.com", port: 5432, dbname: "shop", username: "neuron_reader" };
@@ -55,7 +56,8 @@ function show(
           value_lists: valueLists,
         }),
       );
-    if (method === "GET") return Promise.resolve(jsonResponse(200, { status: "ok", sources }));
+    if (method === "GET")
+      return Promise.resolve(jsonResponse(200, { status: "ok", sources, definitions_on: true }));
     if (method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
     return Promise.resolve(jsonResponse(200, { status: "ok", source_id: ID, version: 4 }));
   });
@@ -270,6 +272,55 @@ describe("connecting a database", () => {
     await screen.findByRole("button", { name: "Connect a database" });
     const versions = sent().map(([, , body]) => (body as { version: number }).version);
     expect(versions).toEqual([3, 4, 4, 5]);
+  });
+});
+
+describe("definitions", () => {
+  const LEAVER = { name: "Leaver", text: "Anyone who left." };
+  const open = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole("button", { name: "Definitions" }));
+
+  it("are changed, added and removed together", async () => {
+    const old = { name: "Old", text: "Gone." };
+    const { view, sent, user } = show([{ ...source("on", CHOSEN), definitions: [LEAVER, old] }]);
+    await open(user);
+    expect(screen.getByRole("heading", { name: "Definitions" })).toHaveFocus();
+    expect(screen.getByText(/AI provider gets all definitions/)).toHaveTextContent(
+      /Everyone in the company can read them/,
+    );
+    expect(await accessibilityViolations(view.container)).toEqual([]);
+    await user.click(button("Remove definition 2"));
+    await user.click(button("Add a definition"));
+    const second = within(screen.getByRole("group", { name: "Definition 2" }));
+    await user.type(second.getByLabelText("Word or phrase"), "Late");
+    await user.click(button("Save"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/a word and what it means/);
+    await user.type(second.getByLabelText("What it means"), " More than 15{enter}minutes ");
+    await user.click(button("Add a definition")); // left empty
+    await user.click(button("Save"));
+    await screen.findByRole("button", { name: "Connect a database" });
+    const late = { name: "Late", text: "More than 15 minutes" };
+    expect(sent()).toEqual([["PUT", "definitions", { version: 3, definitions: [LEAVER, late] }]]);
+  });
+
+  it("keep what was typed when they are refused", async () => {
+    const { user } = show([{ ...source("on", CHOSEN), definitions: [LEAVER] }], (method) =>
+      method === "PUT" ? jsonResponse(422, { detail: "validation_error" }) : undefined,
+    );
+    await open(user);
+    await user.click(button("Save"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Define each word only once/);
+    expect(box("Word or phrase")).toHaveValue("Leaver");
+  });
+
+  it("can be read by a member while the operator has them on", () => {
+    const row = { ...source("on", CHOSEN), details: null, definitions: [LEAVER] };
+    for (const on of [true, false]) {
+      const sources = parseSources({ sources: [row], definitions_on: on });
+      const { unmount } = render(<MemberDataSection sources={sources} />);
+      expect(screen.queryAllByText("Anyone who left.")).toHaveLength(on ? 1 : 0);
+      unmount();
+    }
   });
 });
 
