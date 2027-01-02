@@ -9,6 +9,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from neuron_agent.data_gateway import envelope as envelope_module
@@ -20,7 +21,7 @@ from neuron_agent.data_gateway.envelope import (
     answer,
     refusal,
 )
-from neuron_agent.data_gateway.executor import Rows
+from neuron_agent.data_gateway.executor import AS_STORED, Rows
 from neuron_agent.data_gateway.semantic import load_terms
 from neuron_agent.data_gateway.sources import load_sources
 from neuron_agent.data_gateway.validator import PiiPolicy, validate
@@ -118,6 +119,33 @@ def test_cells_keep_their_types() -> None:
     assert envelope.result.rows == [[True, 3, 2.5, 4, "2025-03-01", "2025-03-01T09:00:00"]]
     kinds = [c.type for c in envelope.result.columns]
     assert kinds == ["boolean", "number", "number", "number", "date", "timestamp"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "stored", "shown"),
+    [
+        ("date", b"infinity", "infinity"),
+        ("date", b"0044-03-15 BC", "0044-03-15 BC"),
+        ("date", b"2025-03-01", "2025-03-01"),
+        ("timestamp", b"-infinity", "-infinity"),
+        ("timestamp", b"2025-03-01 09:00:00", "2025-03-01T09:00:00"),
+        ("timestamptz", b"infinity", "infinity"),
+        ("timestamptz", b"2025-03-01 09:00:00+00", "2025-03-01T09:00:00+00:00"),
+        ("interval", b"1 mon", "1 mon"),
+        ("interval", b"10 years", "10 years"),
+        ("date", b"\xff", "\ufffd"),  # a broken server's: shown, and no error of another kind
+    ],
+)
+def test_a_date_or_interval_is_shown_as_the_database_has_it(
+    kind: str, stored: bytes, shown: str
+) -> None:
+    """`infinity`, often "still open", failed the whole question; a month counted as 30 days."""
+    read = psycopg.adapt.Transformer.from_context(AS_STORED)
+    oid = psycopg.adapters.types[kind].oid
+    value = read.get_loader(oid, psycopg.pq.Format.TEXT).load(stored)
+    envelope = _answer(Rows(["a"], [(value,)], truncated=False))
+    assert envelope.result is not None
+    assert envelope.result.rows == [[shown]]
 
 
 def test_a_decimal_past_a_doubles_precision_stays_exact_and_a_number() -> None:

@@ -34,7 +34,11 @@ from typing import Any, Protocol
 import psycopg
 import structlog
 from psycopg import sql
+from psycopg.abc import Buffer
+from psycopg.adapt import AdaptersMap, Loader
 from psycopg.conninfo import make_conninfo
+from psycopg.types.datetime import DateLoader, TimestampLoader, TimestamptzLoader
+from psycopg.types.string import TextLoader
 from pydantic import SecretStr
 
 from neuron_agent.data_gateway.sources import DatabaseConfig, SourceConfig
@@ -158,6 +162,38 @@ class Runs(Protocol):
     ) -> Rows: ...
 
 
+class _OrText(Loader):
+    """A date or time, or the database's own text for one Python cannot hold: `infinity`, often
+    stored for "still open", or a year before 1 or after 9999. psycopg fails the whole result."""
+
+    def load(self, data: Buffer) -> Any:
+        try:
+            return super().load(data)  # type: ignore[safe-super]  # the loader it is mixed into
+        except psycopg.DataError:
+            return bytes(data).decode("utf-8", "replace")
+
+
+class _DateOrText(_OrText, DateLoader):
+    pass
+
+
+class _TimestampOrText(_OrText, TimestampLoader):
+    pass
+
+
+class _TimestamptzOrText(_OrText, TimestamptzLoader):
+    pass
+
+
+# How a customer's values are read. An interval stays text: as a `timedelta`, a month is 30 days
+# and a year 365, so an age of 10 years was shown as 3650 days.
+AS_STORED = AdaptersMap(psycopg.adapters)
+AS_STORED.register_loader("date", _DateOrText)
+AS_STORED.register_loader("timestamp", _TimestampOrText)
+AS_STORED.register_loader("timestamptz", _TimestamptzOrText)
+AS_STORED.register_loader("interval", TextLoader)
+
+
 def connect(
     database: DatabaseConfig,
     login: str,
@@ -190,7 +226,8 @@ def connect(
             else f"-c idle_in_transaction_session_timeout={timeout_ms * 2}",
             application_name="neuron-data-gateway",
             **({} if hostaddr is None else _CONTAINED),
-        )
+        ),
+        context=AS_STORED,
     )
 
 

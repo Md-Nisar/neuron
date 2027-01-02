@@ -141,7 +141,7 @@ def test_each_source_checks_the_server_against_its_own_ca(
     registry = tmp_path / "sources.json"
     registry.write_text(json.dumps({"sources": [own, _connected()]}))
     sent: list[str] = []
-    monkeypatch.setattr(psycopg, "connect", sent.append)
+    monkeypatch.setattr(psycopg, "connect", lambda conninfo, **_: sent.append(conninfo))
     for source in load_sources(registry).values():
         Executor(source, {"acme_login_analyst": SecretStr("x")})._connect("acme_login_analyst")
     shop, acme = (conninfo_to_dict(conninfo) for conninfo in sent)
@@ -397,7 +397,7 @@ def test_production_commands_send_no_password_to_an_unverified_database(
     monkeypatch.setenv("APP_DATA_GATEWAY_SOURCES_FILE", str(tmp_path / "sources.json"))
     monkeypatch.setenv("APP_DATA_GATEWAY_SECRETS_DIR", str(tmp_path))
     sent: list[str] = []
-    monkeypatch.setattr(psycopg, "connect", sent.append)
+    monkeypatch.setattr(psycopg, "connect", lambda conninfo, **_: sent.append(conninfo))
     with pytest.raises(SystemExit) as stopped:
         main.main([*command, "--source", "acme"])
     assert (stopped.value.code, sent) == (2, [])
