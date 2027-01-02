@@ -19,12 +19,15 @@ from tests.security.test_data_gateway_ask import (
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway.app import create_app
+from neuron_agent.data_gateway.ask import verified_values
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Trust
 from neuron_agent.data_gateway.engine import EngineTimeout, Refusal
 from neuron_agent.data_gateway.executor import ExecutionTimeout, Rows
 from neuron_agent.data_gateway.query_metric import query_metric
+from neuron_agent.data_gateway.validator import validate
+from neuron_agent.data_gateway.valuecheck import Outcome
 
 ROLE = "acme_mortgage_lead"
 
@@ -70,7 +73,10 @@ def test_a_metric_is_certified_runs_under_the_callers_role_and_is_audited() -> N
         "regions.region_name",
     ]
     assert {role for _, role in executor.calls} == {ROLE}
-    assert len(executor.calls) == 2  # the value lookup, then the metric
+    *lookups, metric = [sql for sql, _ in executor.calls]
+    assert len(lookups) == 3  # the value and the regions the caller sees, then the exact value
+    assert "COUNT(" in metric
+    assert "COUNT(" not in "".join(lookups)
     assert record.sql_sha256
     assert set(record.tables) == {"acme.complaints", "acme.regions"}
     assert (record.engine, record.engine_version) == ("metric_compiler", "1")
@@ -84,7 +90,107 @@ def test_a_value_the_caller_cannot_see_is_not_in_data() -> None:
         filters=[{"dimension": "regions.region_name", "op": "eq", "value": "WEST"}],
     )
     assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
-    assert all(sql.startswith("SELECT 1") for sql, _ in executor.calls)  # the metric never ran
+    assert not any("COUNT(" in sql for sql, _ in executor.calls)  # the metric never ran
+
+
+@pytest.mark.parametrize(
+    ("op", "value"), [("eq", "Credit card"), ("in", ["Mortgage", "Credit card"])]
+)
+def test_a_metric_is_no_certified_zero_for_a_value_outside_the_callers_scope(
+    op: str, value: str | list[str]
+) -> None:
+    """Every caller sees the reference table, so the value exists, yet none of its rows are
+    theirs: the total would leave them out in silence."""
+
+    def answer(sql: str) -> Rows:
+        if 'FROM "acme"."products"' not in sql:  # the products the mortgage lead has rows of
+            return _rows(["product_id"], (2,))
+        if "product_id" not in sql:  # the exact lookup: both are there
+            return _rows(["name"], ("Mortgage",), ("Credit card",))
+        return _rows(["product_id"], (1,) if "Credit" in sql else (2,))
+
+    executor = FakeExecutor(answer)
+    body, record = _query(
+        executor,
+        metric="complaints.complaint_count",
+        filters=[{"dimension": "products.product_name", "op": op, "value": value}],
+    )
+    assert (body["status"], body["reason_code"]) == ("no_answer", "out_of_scope")
+    assert "result" not in body
+    assert record.sql_sha256 is None  # the metric never ran
+
+
+@pytest.mark.parametrize(
+    ("outside", "own", "expected"),
+    [
+        (None, False, Outcome.FOUND),
+        (0, False, Outcome.OUT_OF_SCOPE),
+        (11, False, Outcome.OUT_OF_SCOPE),
+        (11, True, Outcome.FOUND),  # the caller's own rows hold it, whatever another table says
+    ],
+)
+def test_every_value_of_a_long_list_is_checked_for_scope(
+    outside: int | None, own: bool, expected: Outcome
+) -> None:
+    """Past the single lookups too: a state of another region would be left out in silence."""
+    states = [f"S{n}" for n in range(12)]
+
+    def run(sql: str, limit: int) -> Rows:
+        selected = [
+            c for c in ("state_code", "region_id", "product_id") if c in sql.split(" FROM ")[0]
+        ]
+        if "WHERE" not in sql:  # the regions and products the caller has rows of
+            return _rows(selected, (1,))
+        found = [n for n, s in enumerate(states) if f"'{s}'" in sql or f"%{s}%" in sql]
+        theirs = None if "complaints" in sql else outside  # a row seen there is the caller's
+        if "complaints" in sql and not own:
+            found = [n for n in found if n != outside]
+        row = {
+            n: {"state_code": states[n], "region_id": 1 + (n == theirs), "product_id": 1}
+            for n in found
+        }
+        return _rows(selected, *(tuple(row[n][c] for c in selected) for n in found))
+
+    asked = ", ".join(f"'{state}'" for state in states)
+    sql = f"SELECT COUNT(*) FROM acme.complaints WHERE state_code IN ({asked})"  # noqa: S608 - never executed
+    checked = validate(sql, SOURCE.catalog(), max_rows=5).sql
+    assert checked is not None
+    found = verified_values(checked, SOURCE.catalog(), SOURCE.value_scope, run)
+    assert found is expected
+
+
+@pytest.mark.parametrize("missing", [None, 0, 10, 49])
+def test_every_value_of_a_long_list_is_looked_up(missing: int | None) -> None:
+    """A certified total never leaves one out silently, wherever it stands in the list."""
+    stored = [f"Region {n}" for n in range(50)]
+    asked = [*stored]
+    if missing is not None:
+        asked[missing] = "Regoin"
+
+    def answer(sql: str) -> Rows:
+        if "COUNT(" in sql:
+            return _rows(["complaint_count"], (3,))
+        held = [(value,) for value in stored if f"'{value}'" in sql]
+        if "region_id" in sql:  # the scope step: each region is the caller's
+            return (
+                _rows(["name", "region_id"], *((*v, 1) for v in held))
+                if held
+                else _rows(["region_id"], (1,))
+            )
+        return _rows(["name"], *(held if "DISTINCT" in sql else held[:1]))
+
+    executor = FakeExecutor(answer)
+    body, _ = _query(
+        executor,
+        metric="complaints.complaint_count",
+        filters=[{"dimension": "regions.region_name", "op": "in", "value": asked}],
+    )
+    if missing is None:
+        assert body["status"] == "ok"
+        exact = [sql for sql, _ in executor.calls if "region_id" not in sql]
+        assert len(exact) == 1  # one lookup for all of them
+    else:
+        assert (body["status"], body["reason_code"]) == ("no_answer", "not_in_data")
 
 
 def test_clarification_offers_only_certified_terms_of_the_same_kind_never_the_request() -> None:
@@ -325,7 +431,7 @@ def test_a_lookup_that_finds_no_free_connection_fails_the_call_not_open() -> Non
     from neuron_agent.data_gateway.executor import ExecutionBusy
 
     def busy_lookups(sql: str) -> Rows | Exception:
-        return ExecutionBusy() if sql.startswith("SELECT 1") else _answer(sql)
+        return _answer(sql) if "COUNT(" in sql else ExecutionBusy()
 
     executor = FakeExecutor(busy_lookups)
     body, _ = _query(
@@ -334,7 +440,7 @@ def test_a_lookup_that_finds_no_free_connection_fails_the_call_not_open() -> Non
         filters=[{"dimension": "regions.region_name", "op": "eq", "value": "WEST"}],
     )
     assert (body["status"], body["reason_code"]) == ("error", "timeout")
-    assert all(sql.startswith("SELECT 1") for sql, _ in executor.calls)  # nothing else ran
+    assert not any("COUNT(" in sql for sql, _ in executor.calls)  # the metric never ran
 
 
 def test_the_executor_reports_a_full_source_as_busy(monkeypatch: pytest.MonkeyPatch) -> None:

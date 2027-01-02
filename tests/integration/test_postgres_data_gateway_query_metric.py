@@ -218,3 +218,39 @@ def test_a_breakdown_cut_at_the_limit_says_so(
     )
     assert by_region.status is Status.OK, by_region.reason_code
     assert (len(by_region.result.rows), by_region.result.truncated) == (min(limit, 4), truncated)
+
+
+def test_a_product_outside_the_callers_scope_is_refused_not_counted_as_zero(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    def count(role: str, *products: str) -> Any:
+        only = {"dimension": "products.product_name", "op": "in", "value": list(products)}
+        return _metric(acme, role, metric="complaints.complaint_count", filters=[only])
+
+    assert count("acme_compliance_analyst", "Credit card").status is Status.OK
+    assert count("acme_mortgage_lead", "Mortgage").status is Status.OK
+    for asked in (["Credit card"], ["Mortgage", "Credit card"]):
+        refused = count("acme_mortgage_lead", *asked)
+        assert (refused.status, refused.reason_code) == (
+            Status.NO_ANSWER,
+            ReasonCode.OUT_OF_SCOPE,
+        )
+
+
+def test_a_product_is_checked_for_scope_after_a_long_list_in_another_filter(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    lead, count = "acme_mortgage_lead", "complaints.complaint_count"
+    by_company = _metric(acme, lead, metric=count, dimensions=["companies.company_name"], limit=12)
+    companies = [row[0] for row in by_company.result.rows]
+    assert len(companies) == 12  # more than one question's single lookups
+
+    def asked(product: str) -> Any:
+        filters = [
+            {"dimension": "companies.company_name", "op": "in", "value": companies},
+            {"dimension": "products.product_name", "op": "eq", "value": product},
+        ]
+        return _metric(acme, lead, metric=count, filters=filters)
+
+    assert asked("Mortgage").result.rows == [[sum(row[1] for row in by_company.result.rows)]]
+    assert asked("Credit card").reason_code is ReasonCode.OUT_OF_SCOPE

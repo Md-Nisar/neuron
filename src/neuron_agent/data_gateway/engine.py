@@ -62,6 +62,7 @@ class NamedValue:
     stored: str  # as the engine thinks the column stores it
     table: str
     columns: tuple[str, ...]
+    also: tuple[str, ...] = ()  # tables to look in, in turn, when `table` does not hold it
 
 
 @dataclass(frozen=True)
