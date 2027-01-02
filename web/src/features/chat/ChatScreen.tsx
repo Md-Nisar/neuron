@@ -428,7 +428,7 @@ export function ChatView({
       </header>
       <div
         ref={scroller}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
         onScroll={(event) => {
           const node = event.currentTarget;
           // This event comes a moment after the view was moved to the newest text. The content may
