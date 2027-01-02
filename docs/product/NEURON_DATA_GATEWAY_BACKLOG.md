@@ -2419,8 +2419,6 @@ The owner accepted ADR 0024 decision 17 on 2027-01-02.
 
 **Story.** As an owner, I want to write and change our definitions in the app.
 
-Waits for DG-05.30.
-
-- [ ] Owners, admins, and a person for their own database, can add, change and delete them. Members can read them.
-- [ ] The form says that they go to the AI provider, and to check a rate before relying on it. The owner approves the wording.
+- [x] Owners, admins, and a person for their own database, can add, change and delete them. Members can read them.
+- [x] The form says that they go to the AI provider, and to check a rate before relying on it. The owner approved the wording (2027-01-02).
 - [ ] The HR questions on attrition are asked again through the app.
