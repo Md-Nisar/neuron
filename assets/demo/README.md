@@ -36,8 +36,8 @@
 
 [![Connect your database demo](neuron-connect-database-demo-poster.png)](neuron-connect-database-demo.mp4)
 
-`neuron-connect-database-demo.mp4`: 66 s, 1920×1080, 30 fps, H.264, silent audio track. Recorded
-2027-01-01 from a local stack, not a hosted deployment. Companies connecting their own database
+`neuron-connect-database-demo.mp4`: 64 s, 1920×1080, 30 fps, H.264, silent audio track. Recorded
+2027-01-02 from a local stack, not a hosted deployment. Companies connecting their own database
 ([ADR 0024](../../docs/decisions/0024-workspace-data-sources.md)) is off by default.
 
 ## What it shows
@@ -73,12 +73,16 @@ shows each person only their own rows, see the older Data Gateway video under "H
   the gateway's SQL engine (reasoning off). Answer text varies from run to run.
 - **The wording of the questions was chosen in rehearsal.** "Are we losing good people?" alone got no
   figures in two tries: this model found it ambiguous. Several wordings of the third question
-  failed or gave a less complete answer. The three questions as filmed were right in all three rehearsals
-  and in both takes that used them. That is too few to estimate a rate.
-- The script checked each answer against figures computed in SQL. Take 4 was used. Take 1 was dropped for
-  the browser window's size, take 2 for a password pop-up and a third answer that did not split the
-  reasons by department, and take 3 for how the SQL was framed. No answer in a take had a wrong figure.
-- The three waits for an answer (9 s, 13 s and 24 s) play at 3× to 8× speed. Everything else is real time.
+  failed or gave a less complete answer.
+- **The third question, as filmed, was right in 9 of 10 runs** (three rehearsals, takes 3 to 9). That is
+  too few to estimate a rate. In take 8 the SQL listed the reasons one by one instead of counting them,
+  and the assistant miscounted: career growth 7 and pay 5, instead of 8 and 4. The app warned under the
+  answer that 4 numbers are not in the data they cite. The first two questions were right every time.
+- The script checked each answer against figures computed in SQL. Take 9 was used. The others were
+  dropped for the recording itself (takes 1 to 4, among them a password pop-up, and in take 2 a third
+  answer, to an earlier wording, that did not split the reasons by department), a 51 s wait (take 5), a
+  check that wrongly refused two right answers (takes 6 and 7) and the wrong answer above (take 8).
+- The three waits for an answer (12 s, 12 s and 27 s) play at 4× to 9× speed. Everything else is real time.
 - Local `.env` settings: `APP_PROVIDER_MAX_RETRIES=4` and `APP_RUN_TIMEOUT_SECONDS=300` (defaults 2 and 120).
 
 # Data Gateway demo
