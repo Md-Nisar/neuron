@@ -218,3 +218,20 @@ def test_a_breakdown_cut_at_the_limit_says_so(
     )
     assert by_region.status is Status.OK, by_region.reason_code
     assert (len(by_region.result.rows), by_region.result.truncated) == (min(limit, 4), truncated)
+
+
+def test_a_product_outside_the_callers_scope_is_refused_not_counted_as_zero(
+    acme: tuple[str, str],  # noqa: F811
+) -> None:
+    def count(role: str, *products: str) -> Any:
+        only = {"dimension": "products.product_name", "op": "in", "value": list(products)}
+        return _metric(acme, role, metric="complaints.complaint_count", filters=[only])
+
+    assert count("acme_compliance_analyst", "Credit card").status is Status.OK
+    assert count("acme_mortgage_lead", "Mortgage").status is Status.OK
+    for asked in (["Credit card"], ["Mortgage", "Credit card"]):
+        refused = count("acme_mortgage_lead", *asked)
+        assert (refused.status, refused.reason_code) == (
+            Status.NO_ANSWER,
+            ReasonCode.OUT_OF_SCOPE,
+        )

@@ -49,6 +49,7 @@
 - Web app: a chart is scrolled into view when it is drawn, instead of staying partly behind the message box, and "Thinking…" is no longer cut off in a long chat. After a database is saved, the page no longer shows the list from before the change for a moment.
 - Data Gateway (off by default): when a query lists rows instead of counting them, such as one reason for leaving per person, the assistant is given the counts and no longer counts the rows itself, which it often got wrong. Lists of more than 50 rows are not counted. `APP_DATA_GATEWAY_COUNT_ROWS=false` turns it off.
 - Data Gateway (off by default): every value of a long filter list is now looked up. Before, a metric filtered on more than 10 values could leave out a misspelt one and still be shown as certified. A verified query is no longer refused for a value that its own table holds, when another table has a column of the same name without it.
+- Data Gateway (off by default): a metric filtered on a value outside what the caller may see, such as a product of another team, is refused as out of scope instead of being shown as a certified 0.
 
 ## 1.5.0
 

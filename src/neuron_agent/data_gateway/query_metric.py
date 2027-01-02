@@ -23,8 +23,14 @@ from datetime import UTC, datetime
 
 import structlog
 
-from neuron_agent.data_gateway import envelope, valuecheck
-from neuron_agent.data_gateway.ask import lookups, on_users_words, users_words, value_refusal
+from neuron_agent.data_gateway import envelope
+from neuron_agent.data_gateway.ask import (
+    lookups,
+    on_users_words,
+    users_words,
+    value_refusal,
+    verified_values,
+)
 from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import Envelope, QueryMetricRequest, ReasonCode, Status
 from neuron_agent.data_gateway.engine import Context, Engine
@@ -112,7 +118,9 @@ def query_metric(
         record.rejection = verdict.reason
         return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
     checked = verdict.sql
-    refusal = value_refusal(lambda: valuecheck.check_literals(checked, catalog, run), refused)
+    refusal = value_refusal(
+        lambda: verified_values(checked, catalog, source.value_scope, run), refused
+    )
     if refusal is not None:
         return refusal
     record.sql_sha256 = sql_hash(verdict.statement.sql)

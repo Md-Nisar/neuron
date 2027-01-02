@@ -421,7 +421,7 @@ def ask(
             # an engine's, never a certified zero (ADR 0016's product requirement).
             sql = bound.sql
             refusal = value_refusal(
-                lambda: dated(_verified_values(sql, catalog, source.value_scope, run), sql),
+                lambda: dated(verified_values(sql, catalog, source.value_scope, run), sql),
                 refused,
             )
             if refusal is not None:
@@ -798,10 +798,10 @@ def value_refusal(
     return None
 
 
-def _verified_values(
+def verified_values(
     sql: str, catalog: Catalog, scope: ValueScope | None, run: valuecheck.Run
 ) -> valuecheck.Outcome:
-    """A verified query's bound strings, checked as an engine's named values are: present in
+    """A verified query's or a metric's strings, checked as an engine's named values are: present in
     the caller's data and in their scope, then present exactly."""
     found = valuecheck.check(valuecheck.named(sql, catalog), catalog, scope, run)
     if found is not valuecheck.Outcome.FOUND:
