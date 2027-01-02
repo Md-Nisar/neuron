@@ -30,6 +30,7 @@ from neuron_agent.data_gateway.contained import ContainedExecutor
 from neuron_agent.data_gateway.destination import Destination, Network
 from neuron_agent.data_gateway.engine import Listed
 from neuron_agent.data_gateway.executor import MAX_BYTES, ExecutionFailed, Rows, Runs
+from neuron_agent.data_gateway.semantic import Term
 from neuron_agent.data_gateway.sources import WORKSPACE_ROLE, ColumnConfig, SourceConfig
 from neuron_agent.data_gateway.store import SourceStore, StoredSource, owner_of
 from neuron_agent.data_gateway.validator import Column, PiiPolicy, ValidatedSql, readable
@@ -271,6 +272,18 @@ def _named(column: ColumnConfig) -> ColumnConfig:
     if kind in _BUILT_IN or readable(Column(kind)):
         return column
     return column.model_copy(update={"type": "other"})
+
+
+def definitions(stored: StoredSource) -> tuple[Term, ...]:
+    """What the workspace wrote, as the engine reads an operator's terms (decision 17)."""
+    terms: dict[str, Term] = {}
+    for n, one in enumerate(stored.definitions, 1):
+        term_id = re.sub(r"[^a-z0-9]+", "_", one["name"].lower()).strip("_")
+        # A name in another script has none of these letters, and "No-show" and "No show" the same.
+        while not term_id or term_id in terms:
+            term_id = f"definition_{n}" if not term_id else f"{term_id}_{n}"
+        terms[term_id] = Term(term_id, one["name"], "entity", one["text"], (), certified=False)
+    return tuple(terms.values())
 
 
 def _shown(source: SourceConfig, live: dict[str, dict[str, str]]) -> SourceConfig:

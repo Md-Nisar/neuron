@@ -11,7 +11,8 @@ may reach it:
   the column reads (`validator.labels`: `COUNT(e.employee_id) AS resignations` is
   `count_employee_id`, never the alias). A registry column's name the statement wrote stays only
   when the validator could name no output (a `UNION`); any other name becomes `column_<n>`;
-- references that name a certified term of the source's semantic model (others are dropped);
+- references that name a certified term of the source's semantic model, or a definition its
+  workspace wrote, marked as not certified (others are dropped);
 - the tables the statement read and the `pii` columns it only counted, as the validator
   reported them;
 - engine names, a role name and ids that are plain tokens from configuration.
@@ -101,7 +102,9 @@ def answer(
         raise ValueError("max_rows is out of range")
     _tokens(query_id, source_id, executed_as)
     registry = {column for table in verdict.tables for column in catalog.tables.get(table, {})}
-    names = _names(rows.columns, {t.name for t in terms.values()}, registry, verdict.labels)
+    names = _names(
+        rows.columns, {t.name for t in terms.values() if t.certified}, registry, verdict.labels
+    )
     converted = [[_cell(value) for value in row] for row in rows.rows[:max_rows]]
     cells = [[cell for cell, _ in row] for row in converted]
     cut = rows.truncated or len(rows.rows) > max_rows
@@ -174,9 +177,9 @@ def refusal(
     if status is Status.OK:
         raise ValueError("a refusal is never ok")
     _tokens(query_id, source_id)
-    options = [ClarifyOption(semantic_ref=ref.id) for ref in _refs(clarify, terms or {})][
-        :MAX_CLARIFY_OPTIONS
-    ]
+    options = [
+        ClarifyOption(semantic_ref=ref.id) for ref in _refs(clarify, terms or {}) if ref.certified
+    ][:MAX_CLARIFY_OPTIONS]
     if status is Status.NEEDS_CLARIFICATION and not options:
         status = Status.NO_ANSWER  # nothing certified to offer
     return Envelope(
@@ -283,7 +286,9 @@ def _refs(ids: Sequence[str], terms: Mapping[str, Term]) -> list[SemanticRef]:
     for term_id in ids:
         term = terms.get(term_id) if isinstance(term_id, str) else None
         if term is not None and term.id not in {r.id for r in seen}:
-            seen.append(SemanticRef(id=term.id, name=term.name, kind=term.kind, certified=True))
+            seen.append(
+                SemanticRef(id=term.id, name=term.name, kind=term.kind, certified=term.certified)
+            )
     return seen[:MAX_REFS]
 
 

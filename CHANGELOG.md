@@ -45,6 +45,7 @@
 - Data Gateway (off by default): a figure per person or per department no longer loses its decimals, such as 0 for 0.86. On by default for databases that companies and people connect themselves (`APP_DATA_GATEWAY_WORKSPACE_EXACT_DIVISION`), off for operators' sources (`APP_DATA_GATEWAY_EXACT_DIVISION`).
 - Data Gateway (off by default): a question about records that have no date for the year it names, such as overdue courses, is answered with the records and a note, no longer with 0. On by default for databases that companies and people connect themselves (`APP_DATA_GATEWAY_WORKSPACE_BLANK_DATES`), off for operators' sources (`APP_DATA_GATEWAY_BLANK_DATES`).
 - Data Gateway (off by default): SQL that looks up a table and never uses it is asked for once more, then refused; it had given every department 100% attrition. On by default for databases that companies and people connect themselves (`APP_DATA_GATEWAY_WORKSPACE_CHECK_JOINS`), off for operators' sources (`APP_DATA_GATEWAY_CHECK_JOINS`).
+- Data Gateway (off by default): whoever manages a company's or a person's own database can write what its words mean, such as who counts as a leaver, and questions then follow it. There is no screen for it yet. All definitions go to the AI provider with each question; `APP_DATA_GATEWAY_WORKSPACE_DEFINITIONS=false` turns this off. Run `sources.sql` and then `audit.sql` again before the new gateway starts.
 
 ## 1.5.0
 

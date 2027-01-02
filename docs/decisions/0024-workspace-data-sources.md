@@ -231,11 +231,11 @@ it goes to the AI provider with each question.
 - **Stored values are untrusted text in the prompt.** They can mislead the model, but its SQL is validated and read-only as before, on the same
   source, with the same columns allowed.
 
-### 17. Proposed, not accepted: a workspace may write its own definitions
+### 17. A workspace may write its own definitions
 
-*Proposed 2027-01-02 (#1020). Nothing is built. It would amend decision 10 and "What this does not do".* A company's words have its own meaning:
+*Added 2027-01-02 (#1020, DG-05.30; accepted by the owner). Amends decision 10.* A company's words have its own meaning:
 asked for the attrition rate, Neuron counted dismissed people, while the company's policy counts only those who resigned. An owner or admin,
-or a person for their own database, could write short definitions, such as "High performer: rated 4 or more in the H1-2026 review cycle".
+or a person for their own database, can write short definitions, such as "High performer: rated 4 or more in the H1-2026 review cycle".
 
 - **A name and a text**, for one source: at most 50, a name of up to 60 characters and a text of up to 300, each on one line.
 - **Who manages the source writes them**, with the checks of decision 4. A change counts from the next question (decision 9), and the audit says
@@ -245,9 +245,9 @@ or a person for their own database, could write short definitions, such as "High
   definitions the model says it used and never calls them certified.
 - **A definition is untrusted text in the prompt**, as a stored value is (decision 16). It gives no access: the SQL is validated and read-only as
   before, on the same source and columns.
-- **The operator can turn it off** with a setting. With no definitions, the prompt is the one used today.
+- **The operator can turn it off** with `APP_DATA_GATEWAY_WORKSPACE_DEFINITIONS`. With no definitions, the prompt is the one used today.
 - **Measured** in [the record](../releases/data-gateway-e05/definitions-record.md). Definitions of who or what to count work well. Rates, above all
-  for one department, are still often wrong, so the form would say to check a rate before relying on it.
+  for one department, are still often wrong, so the form says to check a rate before relying on it.
 
 **Not chosen.** *Telling the assistant to repeat the policy's wording in its question* depends on the model each time and needs a policy document.
 *Certified metrics for workspaces* would compute a rate the same way every time, but someone has to write SQL or build a formula on a screen. It can
@@ -274,7 +274,7 @@ The main ones. The full list is in the [threat model](../security/threat-model-w
 - **Different data for different people in one workspace.** Operator sources with data roles still can.
 - **Private networks, SSH tunnels, or an agent inside the customer's network.** Some customers cannot connect at first.
 - **Personal database logins (OAuth), and databases other than PostgreSQL.**
-- **Certified terms and metrics** for workspace sources.
+- **Certified terms and metrics** for workspace sources. A workspace's own definitions (decision 17) are not certified.
 - **Protect against our operator.** Someone holding both the store and its key can decrypt passwords. A managed key service can come later.
 - **Tables or columns with mixed-case names** or spaces. They are listed as unusable, with the reason.
 

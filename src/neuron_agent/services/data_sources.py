@@ -22,6 +22,7 @@ from pydantic import BaseModel, SecretStr
 from neuron_agent.config.settings import Settings
 from neuron_agent.data_gateway.source_contract import (
     ConnectSourceRequest,
+    DataSourceDefinitions,
     DataSourceEdit,
     DataSourceState,
     DataSourceTables,
@@ -32,6 +33,7 @@ from neuron_agent.data_gateway.source_contract import (
     ManageReply,
     Problem,
     ReasonCode,
+    SaveDefinitionsRequest,
     SaveTablesRequest,
     SourceRequest,
     SourceTables,
@@ -54,6 +56,7 @@ from neuron_agent.security.workspaces import WorkspaceMembership
 
 __all__ = [  # the bodies and replies of the routes, which never import the gateway
     "ConnectSourceRequest",
+    "DataSourceDefinitions",
     "DataSourceEdit",
     "DataSourceState",
     "DataSourceTables",
@@ -85,6 +88,7 @@ class WorkspaceDataSources(BaseModel):
     status: Status
     can_manage: bool  # whether the caller may connect and change them
     sources: list[WorkspaceDataSource]
+    definitions_on: bool = False  # whether the operator lets questions use definitions
 
 
 class Passwords(Protocol):
@@ -148,7 +152,8 @@ class DataSources:
             )
 
     async def listed(self, principal: Principal | None) -> WorkspaceDataSources:
-        """Every source, with its settings for who manages them; title and state for a member."""
+        """Every source, with its settings for who manages them; title, state and definitions for
+        a member."""
         found = await self._everything(principal)
         place = principal.workspace if principal is not None else None
         manages, stale = _manages(principal), frozenset[str]()
@@ -158,12 +163,14 @@ class DataSources:
         return WorkspaceDataSources(
             status=found.status,
             can_manage=manages,
+            definitions_on=found.definitions_on,
             sources=[
                 WorkspaceDataSource(
                     source_id=source.source_id,
                     title=source.title,
                     state=source.state,
                     details=source.details if settings else None,
+                    definitions=source.definitions,
                     change_password=source.source_id in stale,
                 )
                 for source in found.sources
@@ -195,6 +202,13 @@ class DataSources:
     ) -> ManageReply:
         return await self._change(
             "save_source_tables", principal, tables, SaveTablesRequest, source_id
+        )
+
+    async def save_definitions(
+        self, principal: Principal | None, source_id: str, definitions: DataSourceDefinitions
+    ) -> ManageReply:
+        return await self._change(
+            "save_source_definitions", principal, definitions, SaveDefinitionsRequest, source_id
         )
 
     async def switch(
