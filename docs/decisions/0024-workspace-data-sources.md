@@ -253,6 +253,32 @@ or a person for their own database, can write short definitions, such as "High p
 *Certified metrics for workspaces* would compute a rate the same way every time, but someone has to write SQL or build a formula on a screen. It can
 come later for rates.
 
+### 18. A workspace may define a rate as a formula (proposed)
+
+*Proposed 2027-01-02 (#1020). Not accepted yet.* Definitions work for who or what to count, not for rates. Asked for a rate, the
+model was right in 20 of 43 tries. With a fixed formula, and the model only choosing the rate, the group and the period, it was 44 of 44
+([record](../releases/data-gateway-e05/rates-record.md)). Attrition and similar rates are figures that people act on.
+
+- **A rate is two parts**: what is counted, and what it is divided by. Each part counts the rows of one table, or adds up one of its columns, under
+  conditions on its columns. Each part says which date the period in a question applies to, or that it counts as of today.
+- **Who manages the source builds it on a form**, from the tables and columns they shared. There is no SQL to write. Before saving, they see both
+  counts and the result for the whole company, to compare with a figure they know.
+- **Neuron writes the SQL from the formula**, as it does for an operator's certified metrics. The same request always gives the same SQL, and it is
+  validated and run read-only like any other.
+- **Grouping and filtering** use columns that both parts reach through the database's own foreign keys, such as the department. Without such keys a
+  rate is given for the whole only.
+- **The model fills in a form**: rate, group, filters, period, and the words of the question that fit none of these. Any such word, or a value that
+  is not in the data, is refused and never ignored.
+- **The assistant is told the names of the rates**, so that it asks for the rate and not for its parts.
+- **An answer shows the rate's name and both counts.** It is not called certified: no operator has reviewed the formula.
+- **A rate replaces a definition of the same name** and has its own off switch for the operator. Names and texts go to the AI provider, as
+  definitions do.
+
+**Not chosen.** *The model counts each part and Neuron divides*: 4 of 44 right. *More instructions about definitions*: a small gain, and attrition
+for one department stayed wrong. *The owner writes SQL*: most owners cannot, and a mistake in it would look exact.
+
+**Still to find out** before it is switched on: whether an owner can build a formula without help, and the same questions through the chat.
+
 ## Threats
 
 The main ones. The full list is in the [threat model](../security/threat-model-workspaces.md#workspace-data-sources-adr-0024).
