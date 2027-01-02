@@ -10,6 +10,7 @@ holds a password or a database's message.
 
 from __future__ import annotations
 
+import unicodedata
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -31,6 +32,8 @@ from neuron_agent.data_gateway.contract import Status as Status
 MAX_TABLES = 100  # one source uses at most
 MAX_COLUMNS = 300  # one table uses at most
 MAX_ALL_COLUMNS = 2000  # one source uses at most, so that a list of sources stays small
+
+MAX_DEFINITIONS = 50  # of one source: all of them go to the model with each question
 
 _ONE_LINE = r"^[^\x00-\x1f\x7f]+$"
 SourceId = Annotated[str, Field(pattern=r"^ws_[0-9a-f]{32}$")]
@@ -145,6 +148,44 @@ class SaveTablesRequest(DataSourceTables):
     source_id: SourceId
 
 
+class Definition(_Model):
+    """What a word means to the workspace. It goes to the AI provider with each question."""
+
+    name: str = Field(max_length=60)
+    text: str = Field(max_length=300)
+
+    @field_validator("name", "text")
+    @classmethod
+    def _one_visible_line(cls, value: str) -> str:
+        # Members must see all that the model reads. The two joiners are part of some scripts.
+        if any(
+            unicodedata.category(c) in {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
+            and c not in "\u200c\u200d"
+            for c in value
+        ):
+            raise ValueError("it holds a line break or an invisible character")
+        if not (value := value.strip()):
+            raise ValueError("it is empty")
+        return value
+
+
+class DataSourceDefinitions(_Model):
+    """Every definition of the source. One left out is deleted."""
+
+    version: Version
+    definitions: list[Definition] = Field(max_length=MAX_DEFINITIONS)
+
+    @model_validator(mode="after")
+    def _each_name_once(self) -> DataSourceDefinitions:
+        if len({d.name.casefold() for d in self.definitions}) < len(self.definitions):
+            raise ValueError("a name is defined twice")
+        return self
+
+
+class SaveDefinitionsRequest(DataSourceDefinitions):
+    source_id: SourceId
+
+
 class DataSourceState(_Model):
     version: Version
     on: StrictBool
@@ -182,11 +223,14 @@ class ManagedSource(_Model):
     title: str
     state: Literal["draft", "on", "off"]
     details: SourceDetails | None = None
+    # For every member, who may want to know what a figure means.
+    definitions: list[Definition] = Field(default_factory=list)
 
 
 class ManagedSources(_Model):
     status: Status
     sources: list[ManagedSource] = Field(default_factory=list)
+    definitions_on: bool = False  # whether the operator lets questions use definitions
 
 
 class Unusable(_Model):

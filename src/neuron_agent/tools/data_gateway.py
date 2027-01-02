@@ -462,7 +462,8 @@ def _citable(parsed: BaseModel) -> Citable:
             "dialect": explain.dialect,
             "tables": list(explain.tables),
             "terms": [
-                {"id": ref.id, "name": ref.name, "kind": ref.kind} for ref in explain.semantic_refs
+                {"id": r.id, "name": r.name, "kind": r.kind, "certified": r.certified}
+                for r in explain.semantic_refs
             ],
             "trust": explain.trust.value,
             "verified_query": explain.verified_query,

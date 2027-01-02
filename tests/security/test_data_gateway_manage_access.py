@@ -32,6 +32,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "edit_source": {**CHANGE, "title": "T"},
     "list_source_tables": SOURCE,
     "save_source_tables": {**CHANGE, "tables": {}},
+    "save_source_definitions": {**CHANGE, "definitions": []},
     "switch_source": {**CHANGE, "on": False},
     "delete_source": SOURCE,
 }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -230,3 +231,12 @@ def test_the_audit_holds_every_table_one_question_can_read() -> None:
     assert f"CHECK (cardinality(tables) <= {audit.MAX_TABLES})" in schema
     lookups = valuecheck.MAX_LOOKUPS + valuecheck.MAX_EVERY_LITERAL_LOOKUPS  # engine `t4`: both
     assert validator.MAX_TABLES + lookups <= audit.MAX_TABLES
+
+
+def test_the_audit_database_takes_every_tool() -> None:
+    """Without this a change is made, its record refused, and the caller told that it failed."""
+    schema = (Path(__file__).resolve().parents[2] / "deploy/data_gateway/audit.sql").read_text()
+    lists = re.findall(r"CHECK \(tool IN \((.*?)\)\)", schema, re.DOTALL)
+    assert len(lists) == 2
+    for one in lists:
+        assert set(re.findall(r"'(\w+)'", one)) == audit.TOOLS | {"other"}

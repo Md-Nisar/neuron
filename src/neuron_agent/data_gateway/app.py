@@ -72,6 +72,7 @@ from neuron_agent.data_gateway.source_contract import (
     ListManagedRequest,
     ManagedSources,
     ManageReply,
+    SaveDefinitionsRequest,
     SaveTablesRequest,
     SourceRequest,
     SwitchSourceRequest,
@@ -87,7 +88,7 @@ from neuron_agent.data_gateway.store import NotStored, SourceStore, StoredSource
 from neuron_agent.data_gateway.vault import Unreadable, Vault
 from neuron_agent.data_gateway.verified import Verified
 from neuron_agent.data_gateway.verified import load as load_verified
-from neuron_agent.data_gateway.workspaces import NothingToAsk, WorkspaceSources
+from neuron_agent.data_gateway.workspaces import NothingToAsk, WorkspaceSources, definitions
 
 log = structlog.get_logger(__name__)
 
@@ -457,7 +458,11 @@ def create_app(
     manager = (
         None
         if workspaces is None
-        else Manager(workspaces, value_lists=settings.workspace_list_values)
+        else Manager(
+            workspaces,
+            value_lists=settings.workspace_list_values,
+            definitions=settings.workspace_definitions,
+        )
     )
     verified = _verified_queries(sources, settings) if verified is None else verified
     sink = audit_sink or _audit_sink(settings)
@@ -603,6 +608,7 @@ def create_app(
                     blank_dates=settings.workspace_blank_dates,
                     check_joins=settings.workspace_check_joins,
                     listed=listed,
+                    definitions=definitions(stored) if settings.workspace_definitions else (),
                 )
         return Envelope(status=Status.ERROR, reason_code=reason, source_id=request.source_id)
 
@@ -848,6 +854,8 @@ def create_app(
         manages("edit_source", EditSourceRequest, manager.edit, manager.owns)
         manages("list_source_tables", SourceRequest, manager.tables, manager.owns)
         manages("save_source_tables", SaveTablesRequest, manager.save_tables, manager.owns)
+        save = manager.save_definitions
+        manages("save_source_definitions", SaveDefinitionsRequest, save, manager.owns)
         manages("switch_source", SwitchSourceRequest, manager.switch, manager.owns)
         manages("delete_source", SourceRequest, manager.delete, manager.owns)
 

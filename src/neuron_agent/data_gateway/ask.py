@@ -65,7 +65,7 @@ from neuron_agent.data_gateway.executor import (
     Rows,
     Runs,
 )
-from neuron_agent.data_gateway.semantic import SemanticStore
+from neuron_agent.data_gateway.semantic import SemanticStore, Term
 from neuron_agent.data_gateway.sources import SourceConfig, ValueScope
 from neuron_agent.data_gateway.validator import Catalog, Rejection, Verdict, validate
 from neuron_agent.data_gateway.verified import Verified, match
@@ -289,13 +289,15 @@ def ask(
     blank_dates: bool = False,
     check_joins: bool = False,
     listed: Listed | None = None,
+    definitions: tuple[Term, ...] = (),
     employee_id: str | None = None,
 ) -> Envelope:
     """`employee_id` is the caller's own id from the identity assertion, never from the request
-    or the model. It only says which record "my" means: the database decides what they may see."""
+    or the model. It only says which record "my" means: the database decides what they may see.
+    `definitions` are a workspace's own, for a source with no `store`."""
     started = time.monotonic()
     catalog = source.catalog()
-    terms = store.terms() if store is not None else ()
+    terms = store.terms() if store is not None else definitions
     by_id = {term.id: term for term in terms}
 
     def refused(status: Status, reason: ReasonCode, clarify: tuple[str, ...] = ()) -> Envelope:

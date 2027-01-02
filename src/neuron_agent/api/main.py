@@ -153,6 +153,7 @@ from neuron_agent.security.workspaces import WORKSPACE_HEADER, WorkspaceMembersh
 from neuron_agent.services.agent_service import AgentService, PreparedRun
 from neuron_agent.services.data_sources import (
     ConnectSourceRequest,
+    DataSourceDefinitions,
     DataSourceEdit,
     DataSources,
     DataSourceState,
@@ -1535,6 +1536,19 @@ async def save_data_source_tables(
         return await data_sources.save_tables(principal, source_id, body)
     except AppError as exc:
         raise _http_error("data_source_tables_save_failed", exc) from exc
+
+
+@app.put("/v1/workspace/data-sources/{source_id}/definitions", response_model=ManageReply)
+async def save_data_source_definitions(
+    source_id: str,
+    body: DataSourceDefinitions,
+    principal: Annotated[Principal | None, Depends(require_permission("data:connect"))] = None,
+) -> ManageReply:
+    """Replace what the workspace's own words mean. They go to the AI provider."""
+    try:
+        return await data_sources.save_definitions(principal, source_id, body)
+    except AppError as exc:
+        raise _http_error("data_source_definitions_save_failed", exc) from exc
 
 
 @app.put("/v1/workspace/data-sources/{source_id}/state", response_model=ManageReply)

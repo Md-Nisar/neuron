@@ -87,6 +87,8 @@ class Term:
     # plain expression over readable, non-personal columns of the model (`_shown`), since it goes
     # to the engine's prompt beside a schema that leaves such columns out.
     expression: str = ""
+    # Off for a workspace's own definition (ADR 0024 decision 17): nobody certified it.
+    certified: bool = True
 
     def score(self, words: set[str]) -> int:
         name = set(_WORD.findall(self.name.lower().replace("_", " ")))

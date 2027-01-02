@@ -130,6 +130,7 @@ Under a source's `"egress": "schema_only"`, the engine sends the model only the 
 | `APP_DATA_GATEWAY_CHECK_JOINS` | `false` (default) or `true`. For the sources in the sources file. `true` sends SQL back to the engine once when it joins a table and never uses it, and refuses it if it still does: such SQL counted active employees as leavers (#1020) |
 | `APP_DATA_GATEWAY_WORKSPACE_CHECK_JOINS` | `true` (default) or `false`. The same, for the databases that companies and people connect themselves (#1020) |
 | `APP_DATA_GATEWAY_WORKSPACE_LIST_VALUES` | `false` (default) or `true`. For the databases that companies and people connect themselves. `true` lets whoever manages such a database agree to share value lists: the model that writes the SQL is then given every value of the columns they choose. `false` sends none, whatever they chose. There is no such setting for the sources in the sources file ([record](../../releases/data-gateway-e05/dg-05.25-record.md)) |
+| `APP_DATA_GATEWAY_WORKSPACE_DEFINITIONS` | `true` (default) or `false`. For the databases that companies and people connect themselves. Whoever manages one can write what its words mean, such as who counts as a leaver; all of it goes to the AI provider with each question. `false` sends none, whatever they wrote ([record](../../releases/data-gateway-e05/definitions-record.md)) |
 | `APP_DATA_GATEWAY_ENGINE` | `baseline` (default) or `t4`, which adds Auto Ontology as the SQL writer (below) |
 | `APP_DATA_GATEWAY_SOURCES_DSN`, `_SOURCES_KEY_ID` | Workspaces' own databases: the store, with no password in it, and the key that encrypts new passwords. Set both or neither |
 | `APP_DATA_GATEWAY_WORKSPACE_REFUSED_NETWORKS` | Networks a workspace's database may never be in, as a JSON list of CIDRs: your own systems on public addresses. Private addresses are always refused |
@@ -267,7 +268,7 @@ Both commands read only the database's catalog, never a row, and need only `APP_
 
 Off by default (ADR 0024). An owner or admin then connects their company's PostgreSQL database in the web app, and a person their own. The gateway needs Linux 6.7 or later on x86-64 or arm64: it confines the process that talks to such a database, and refuses to connect where it cannot.
 
-1. **Make the store.** Run `deploy/data_gateway/sources.sql` in the audit database, then `audit.sql` again. Give `gateway_sources_writer` a password, and put it in the secret file `_sources_password`.
+1. **Make the store.** Run `deploy/data_gateway/sources.sql` in the audit database, then `audit.sql` again. After an upgrade, run both again before the new gateway starts. Give `gateway_sources_writer` a password, and put it in the secret file `_sources_password`.
 2. **Make the encryption key.** `openssl rand -hex 32` into the secret file `_sources_key_k1`. Keep a copy apart from the database's backups: without it, stored passwords are lost.
 3. **Configure the gateway.** Set `APP_DATA_GATEWAY_SOURCES_DSN` (with `sslmode=verify-full` in staging and production), `APP_DATA_GATEWAY_SOURCES_KEY_ID=k1` and, if you have systems on public addresses, `APP_DATA_GATEWAY_WORKSPACE_REFUSED_NETWORKS`.
 4. **Open the network.** The gateway must now reach customers' databases on the internet. Go on blocking private, loopback and cloud metadata addresses there, and let no service it can reach listen on ports 28200 to 28231.

@@ -23,12 +23,14 @@ from neuron_agent.data_gateway.contract import Status
 from neuron_agent.data_gateway.source_contract import (
     ChosenColumn,
     ConnectSourceRequest,
+    Definition,
     EditSourceRequest,
     ManagedSource,
     ManagedSources,
     ManageReply,
     Place,
     Problem,
+    SaveDefinitionsRequest,
     SaveTablesRequest,
     Show,
     SourceDetails,
@@ -91,22 +93,27 @@ class _Limit:
 
 
 class Manager:
-    def __init__(self, workspaces: WorkspaceSources, *, value_lists: bool) -> None:
-        self._value_lists = value_lists
+    def __init__(
+        self, workspaces: WorkspaceSources, *, value_lists: bool, definitions: bool
+    ) -> None:
+        self._value_lists, self._definitions = value_lists, definitions
         self._store, self._workspaces = workspaces.store, workspaces
         self._tests = {True: _Limit(), False: _Limit()}  # by whether a company asks
         self._lists = {True: _Limit(), False: _Limit()}
 
     def list_managed(self, workspace: Workspace, *, details: bool) -> ManagedSources:
-        """Title and state for a member, everything but the password for who manages it."""
+        """Title, state and definitions for a member, everything but the password for who
+        manages it."""
         return ManagedSources(
             status=Status.OK,
+            definitions_on=self._definitions,
             sources=[
                 ManagedSource(
                     source_id=stored.source_id,
                     title=stored.title,
                     state=stored.state,
                     details=_details(stored) if details else None,
+                    definitions=[Definition.model_validate(d) for d in stored.definitions],
                 )
                 for stored in self._store.owned(workspace)
             ],
@@ -207,6 +214,15 @@ class Manager:
         if stored.on and not _any_shown(tables):
             return _refused(Problem.NO_TABLES)
         return self._save(workspace, stored, replace(stored, tables=tables))
+
+    def save_definitions(
+        self, workspace: Workspace, person: Hashable, request: SaveDefinitionsRequest
+    ) -> ManageReply:
+        stored = self._current(workspace, request.source_id, request.version)
+        if stored is None:
+            return _refused(Problem.CHANGED)
+        definitions = [d.model_dump() for d in request.definitions]
+        return self._save(workspace, stored, replace(stored, definitions=definitions))
 
     def switch(
         self, workspace: Workspace, person: Hashable, request: SwitchSourceRequest
