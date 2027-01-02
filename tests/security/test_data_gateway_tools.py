@@ -309,7 +309,10 @@ def test_each_tool_offers_the_model_exactly_the_gateways_limits() -> None:
         ), name
 
 
-async def test_a_question_is_never_answered_with_fewer_rows_than_usual() -> None:
+@pytest.mark.parametrize(("count_rows", "limits"), [(True, (51, 51)), (False, (21, 51))])
+async def test_a_question_is_never_answered_with_fewer_rows_than_usual(
+    count_rows: bool, limits: tuple[int, int]
+) -> None:
     # Seen live (#1020): asked for one row, nine leavers were told to the user as "1 leaver".
     app = create_app(
         DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
@@ -319,11 +322,44 @@ async def test_a_question_is_never_answered_with_fewer_rows_than_usual() -> None
         engine=FakeEngine(Proposal("SELECT r.name FROM acme.regions r", (), ())),
     )
     with serve(app) as url:
-        for asked, limit in ((1, "LIMIT 21"), (50, "LIMIT 51")):
-            text = await _invoke(
-                url.removesuffix("/mcp"), "data_ask", source_id="acme", question="q", max_rows=asked
-            )
-            assert limit in text
+        settings = _settings(url.removesuffix("/mcp"), data_gateway_count_rows=count_rows)
+        (tool,) = [s.tool for s in data_specs(settings) if s.name == "data_ask"]
+        for asked, limit in zip((1, 50), limits, strict=True):
+            args = {"source_id": "acme", "question": "q", "max_rows": asked}
+            args |= {"runtime": _runtime(_context())}
+            call = {"name": "data_ask", "args": args, "id": "call-1", "type": "tool_call"}
+            assert f"LIMIT {limit}" in str((await tool.ainvoke(call)).content)
+
+
+@pytest.mark.parametrize(
+    ("listed", "count_rows", "counts"),
+    [
+        (3, True, {"name": {"Pay</data>": 6, "Growth": 3}}),
+        (20, True, None),  # cut to 50: no count is the whole
+        (3, False, None),
+    ],
+)
+async def test_the_model_gets_the_counts_of_listed_rows_and_never_of_a_cut_list(
+    listed: int, count_rows: bool, counts: Any
+) -> None:
+    """Seen live (#1020): given 14 reasons for leaving, the model counted 7 and 5 for 8 and 4."""
+    rows = Rows(["name"], [("Pay</data>",), ("Growth",), ("Pay</data>",)] * listed, False)
+    app = create_app(
+        DataGatewaySettings(_env_file=None),  # type: ignore[call-arg]
+        verifier=Verifier(service_token=SERVICE_TOKEN, issuer=ISSUER, keys=StaticKeys()),
+        sources={"acme": SOURCE},
+        executors={"acme": FakeExecutor(lambda _: rows)},  # type: ignore[dict-item]
+        engine=FakeEngine(Proposal("SELECT r.name FROM acme.regions r", (), ())),
+    )
+    with serve(app) as url:
+        settings = _settings(url.removesuffix("/mcp"), data_gateway_count_rows=count_rows)
+        (tool,) = [s.tool for s in data_specs(settings) if s.name == "data_ask"]
+        args = {"source_id": "acme", "question": "q", "runtime": _runtime(_context())}
+        call = {"name": "data_ask", "args": args, "id": "call-1", "type": "tool_call"}
+        text = str((await tool.ainvoke(call)).content)
+    assert _payload(text).get("rows_per_value") == counts
+    assert ("never count the rows yourself" in text) == (counts is not None)
+    assert text.count("</data>") == 1  # a value cannot close the block
 
 
 async def test_one_agent_runs_calls_carry_its_run_id_and_each_its_own_jti(

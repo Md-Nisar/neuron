@@ -78,7 +78,13 @@ def data_gateway_specs(
         timeout=settings.flint_timeout_seconds,
     )
     if settings.workspace_data_sources_enabled:
-        specs = data_specs(mint, post, still_member, partial(mint, own=True))
+        specs = data_specs(
+            mint,
+            post,
+            still_member,
+            partial(mint, own=True),
+            count_rows=settings.data_gateway_count_rows,
+        )
     else:
-        specs = data_specs(mint, post)
+        specs = data_specs(mint, post, count_rows=settings.data_gateway_count_rows)
     return specs + (chart_specs(flint) if flint else [])
