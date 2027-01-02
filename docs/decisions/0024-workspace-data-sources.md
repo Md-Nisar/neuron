@@ -231,6 +231,28 @@ it goes to the AI provider with each question.
 - **Stored values are untrusted text in the prompt.** They can mislead the model, but its SQL is validated and read-only as before, on the same
   source, with the same columns allowed.
 
+### 17. Proposed, not accepted: a workspace may write its own definitions
+
+*Proposed 2027-01-02 (#1020). Nothing is built. It would amend decision 10 and "What this does not do".* A company's words have its own meaning:
+asked for the attrition rate, Neuron counted dismissed people, while the company's policy counts only those who resigned. An owner or admin,
+or a person for their own database, could write short definitions, such as "High performer: rated 4 or more in the H1-2026 review cycle".
+
+- **A name and a text**, for one source: at most 50, a name of up to 60 characters and a text of up to 300, each on one line.
+- **Who manages the source writes them**, with the checks of decision 4. A change counts from the next question (decision 9), and the audit says
+  who changed them and when, not the text. Members see the definitions, so that they know what a figure means.
+- **All of them go to the AI provider with each question.** The form says so, and not to write personal data in them.
+- **Answers stay `exploratory`.** A definition is a text that the model follows, not a formula that Neuron computes. An answer names the
+  definitions the model says it used and never calls them certified.
+- **A definition is untrusted text in the prompt**, as a stored value is (decision 16). It gives no access: the SQL is validated and read-only as
+  before, on the same source and columns.
+- **The operator can turn it off** with a setting. With no definitions, the prompt is the one used today.
+- **Measured** in [the record](../releases/data-gateway-e05/definitions-record.md). Definitions of who or what to count work well. Rates, above all
+  for one department, are still often wrong, so the form would say to check a rate before relying on it.
+
+**Not chosen.** *Telling the assistant to repeat the policy's wording in its question* depends on the model each time and needs a policy document.
+*Certified metrics for workspaces* would compute a rate the same way every time, but someone has to write SQL or build a formula on a screen. It can
+come later for rates.
+
 ## Threats
 
 The main ones. The full list is in the [threat model](../security/threat-model-workspaces.md#workspace-data-sources-adr-0024).
