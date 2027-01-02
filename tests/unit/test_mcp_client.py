@@ -424,11 +424,6 @@ async def test_without_its_scope_the_tool_is_not_run(
             id="file-dynamic-ref",
         ),
         pytest.param({"type": "object", "patternProperties": {"^(a+)+$": {}}}, id="regex-keys"),
-        # It would bring back the stock validator, and with it the pattern.
-        pytest.param(
-            {"type": "object", "properties": {"a": {"$schema": _DRAFT, "pattern": "^(a+)+$"}}},
-            id="schema-below-the-root",
-        ),
     ],
 )
 async def test_a_tool_whose_schema_cannot_be_checked_is_rejected_alone(
@@ -472,6 +467,47 @@ def test_a_server_written_pattern_never_runs_here() -> None:
     assert time.monotonic() - started < 1
     assert not validator.is_valid({"b": "x"})
     assert not validator.is_valid({"c": 1})
+
+
+@pytest.mark.parametrize(
+    ("schema", "arguments"),
+    [
+        pytest.param(
+            {"properties": {"a": {"$schema": _DRAFT, "pattern": "^(a+)+$"}}},
+            {"a": "a" * 20 + "!"},
+            id="schema-below-the-root",
+        ),
+        pytest.param(
+            {
+                "$id": "urn:x",
+                "$dynamicAnchor": "meta",
+                "properties": {"a": {"pattern": "^(a+)+$"}, "b": {"$ref": "#/$defs/m"}},
+                "$defs": {"m": {"$id": _DRAFT, "$ref": "#"}},
+            },
+            {"b": {"items": {"a": "a" * 20 + "!"}}},
+            id="by-way-of-the-drafts-own-schema",
+        ),
+    ],
+)
+def test_no_part_of_a_pinned_schema_brings_the_patterns_back(
+    schema: dict[str, Any], arguments: dict[str, Any]
+) -> None:
+    """jsonschema takes a draft's own validator for a part that names the draft."""
+    assert mcp_client._local_validator_for({"type": "object", **schema}).is_valid(arguments)
+
+
+def test_every_other_rule_of_a_pinned_schema_is_checked_in_each_part() -> None:
+    validator = mcp_client._local_validator_for(
+        {
+            "type": "object",
+            "properties": {"to": {"type": "string"}, "then": {"$ref": "#"}, "dry": {}},
+            "if": {"required": ["to"]},
+            "then": {"required": ["dry"]},
+        }
+    )
+    assert validator.is_valid({"to": "x", "dry": True, "then": {}})
+    assert not validator.is_valid({"to": "x"})
+    assert not validator.is_valid({"then": {"to": 1, "dry": True}})
 
 
 async def test_tool_calls_reuse_one_connection_but_open_a_session_each() -> None:

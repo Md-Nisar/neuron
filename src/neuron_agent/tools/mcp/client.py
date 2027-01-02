@@ -189,8 +189,7 @@ def _local_validator_for(schema: dict[str, Any]) -> Any:
     The operator pins a schema without reading it, so it is untrusted: a `$ref` outside the
     schema would be fetched, and a regex runs on text the model chose. Only local references
     are allowed, `patternProperties` is refused and `pattern` is not checked here (the server
-    checks its own patterns), so no server-written regex runs in this process. Nor may a part of
-    the schema name a `$schema`: jsonschema then takes that draft's own validator for the part.
+    checks its own patterns), so no server-written regex runs in this process.
     """
     pending: list[object] = [schema]
     while pending:
@@ -201,17 +200,24 @@ def _local_validator_for(schema: dict[str, Any]) -> Any:
                     raise SchemaError("only local references are allowed")
                 if key == "patternProperties":
                     raise SchemaError("patternProperties is not supported")
-                if key == "$schema" and isinstance(value, str) and node is not schema:
-                    raise SchemaError("$schema is allowed only at the root")
             pending.extend(node.values())
         elif isinstance(node, list):
             pending.extend(node)
     validator_class = validators.validator_for(schema, default=Draft202012Validator)
     validator_class.check_schema(schema)
     local_class = validators.extend(validator_class, {"pattern": None})  # type: ignore[no-untyped-call]
-    # Without the root's own `$schema` too: a `$ref` to the root is such a part.
-    local = {k: v for k, v in schema.items() if k != "$schema"}
-    return local_class({"additionalProperties": False, **local}, registry=Registry())
+    local_class.evolve = _evolve
+    return local_class({"additionalProperties": False, **schema}, registry=Registry())
+
+
+def _evolve(validator: Any, **changes: Any) -> Any:
+    """The validator for a part of its schema, of the same class. jsonschema's own `evolve` takes
+    the draft's stock class for a part that names a draft, or is reached through the draft's own
+    schema, and with it the server's patterns."""
+    for field in type(validator).__attrs_attrs__:
+        if field.init:
+            changes.setdefault(field.alias, getattr(validator, field.name))
+    return type(validator)(**changes)
 
 
 class _RemoteTool(StructuredTool):
