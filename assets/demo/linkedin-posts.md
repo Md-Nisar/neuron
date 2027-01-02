@@ -38,7 +38,7 @@ Synthetic HR data, live run, waits sped up.
 
 #CyberSecurity #DataGovernance #AI #PostgreSQL
 
-> Comment: How it works 👇 The AI never touches the database. A separate gateway checks every query, then runs it read-only as *your* database role, and logs it.
+> Comment: How it works 👇 The AI never touches the database. A company connects its database once, in the app. A separate gateway keeps the login encrypted, checks every query, runs it read-only and logs it. Where people have their own database roles, it runs as *yours*.
 
 ## 3. Documents + Data: `neuron-hr-combined-demo.mp4`, comment `neuron-documents-data-architecture.png`
 
