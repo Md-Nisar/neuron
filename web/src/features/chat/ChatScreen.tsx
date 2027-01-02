@@ -431,10 +431,11 @@ export function ChatView({
         className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]"
         onScroll={(event) => {
           const node = event.currentTarget;
-          // This event comes a moment after the view was moved to the newest text, and the content
-          // may have grown since: that is not the reader scrolling up.
+          // This event comes a moment after the view was moved to the newest text. The content may
+          // have grown since, and the browser moves the view down with text that is pushed down:
+          // only a move up is the reader's.
           following.current =
-            (following.current && node.scrollTop === followedTo.current) ||
+            (following.current && node.scrollTop >= followedTo.current) ||
             node.scrollHeight - node.scrollTop - node.clientHeight < FOLLOW_SLACK;
         }}
         onClick={() => {

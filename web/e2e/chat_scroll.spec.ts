@@ -126,6 +126,33 @@ test("the waiting line is in view while an answer is awaited", async ({ page }) 
   release();
 });
 
+test("the browser moving the view down is not taken for the reader", async ({ page }) => {
+  const gate = { open: Promise.resolve() };
+  await setUp(page, () => gate.open);
+  await ask(page);
+  await expect(charts(page)).toHaveCount(1);
+  let release = () => {};
+  gate.open = new Promise((resolve) => {
+    release = resolve;
+  });
+  await ask(page);
+  await expect(page.getByText("Thinking…")).toBeVisible();
+  await settled(page);
+  // As scroll anchoring does when something above the view changes height.
+  await page.getByRole("log").evaluate((log) => {
+    const content = log.parentElement;
+    const node = content?.parentElement;
+    if (!content || !node) throw new Error("no scroller");
+    content.style.paddingTop = "400px";
+    node.scrollTop += 200;
+  });
+  await settled(page);
+  release();
+  await expect(charts(page)).toHaveCount(2);
+  await settled(page);
+  await expect(charts(page).last()).toBeInViewport({ ratio: 1 });
+});
+
 test("the page stays where the reader is", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 880 }); // room left to scroll the answer up
   await setUp(page);
