@@ -19,12 +19,15 @@ from tests.security.test_data_gateway_ask import (
 
 from neuron_agent.config.data_gateway import DataGatewaySettings
 from neuron_agent.data_gateway.app import create_app
+from neuron_agent.data_gateway.ask import verified_values
 from neuron_agent.data_gateway.audit import Record
 from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.contract import QueryMetricRequest, ReasonCode, Trust
 from neuron_agent.data_gateway.engine import EngineTimeout, Refusal
 from neuron_agent.data_gateway.executor import ExecutionTimeout, Rows
 from neuron_agent.data_gateway.query_metric import query_metric
+from neuron_agent.data_gateway.validator import validate
+from neuron_agent.data_gateway.valuecheck import Outcome
 
 ROLE = "acme_mortgage_lead"
 
@@ -117,6 +120,32 @@ def test_a_metric_is_no_certified_zero_for_a_value_outside_the_callers_scope(
     assert record.sql_sha256 is None  # the metric never ran
 
 
+@pytest.mark.parametrize("outside", [None, 0, 11])
+def test_every_value_of_a_long_list_is_checked_for_scope(outside: int | None) -> None:
+    """Past the single lookups too: a state of another region would be left out in silence."""
+    states = [f"S{n}" for n in range(12)]
+
+    def run(sql: str, limit: int) -> Rows:
+        selected = [
+            c for c in ("state_code", "region_id", "product_id") if c in sql.split(" FROM ")[0]
+        ]
+        if "WHERE" not in sql:  # the regions and products the caller has rows of
+            return _rows(selected, (1,))
+        found = [n for n, s in enumerate(states) if f"'{s}'" in sql or f"%{s}%" in sql]
+        row = {
+            n: {"state_code": states[n], "region_id": 1 + (n == outside), "product_id": 1}
+            for n in found
+        }
+        return _rows(selected, *(tuple(row[n][c] for c in selected) for n in found))
+
+    asked = ", ".join(f"'{state}'" for state in states)
+    sql = f"SELECT COUNT(*) FROM acme.complaints WHERE state_code IN ({asked})"  # noqa: S608 - never executed
+    checked = validate(sql, SOURCE.catalog(), max_rows=5).sql
+    assert checked is not None
+    found = verified_values(checked, SOURCE.catalog(), SOURCE.value_scope, run)
+    assert found is (Outcome.FOUND if outside is None else Outcome.OUT_OF_SCOPE)
+
+
 @pytest.mark.parametrize("missing", [None, 0, 10, 49])
 def test_every_value_of_a_long_list_is_looked_up(missing: int | None) -> None:
     """A certified total never leaves one out silently, wherever it stands in the list."""
@@ -128,9 +157,13 @@ def test_every_value_of_a_long_list_is_looked_up(missing: int | None) -> None:
     def answer(sql: str) -> Rows:
         if "COUNT(" in sql:
             return _rows(["complaint_count"], (3,))
-        if "region_id" in sql:  # the scope step: each region is the caller's
-            return _rows(["region_id"], (1,))
         held = [(value,) for value in stored if f"'{value}'" in sql]
+        if "region_id" in sql:  # the scope step: each region is the caller's
+            return (
+                _rows(["name", "region_id"], *((*v, 1) for v in held))
+                if held
+                else _rows(["region_id"], (1,))
+            )
         return _rows(["name"], *(held if "DISTINCT" in sql else held[:1]))
 
     executor = FakeExecutor(answer)

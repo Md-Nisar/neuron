@@ -806,6 +806,8 @@ def verified_values(
     found = valuecheck.check(valuecheck.named(sql, catalog), catalog, scope, run)
     if found is not valuecheck.Outcome.FOUND:
         return found
+    if scope is not None and valuecheck.outside_scope(sql, catalog, scope, run):
+        return valuecheck.Outcome.OUT_OF_SCOPE
     return valuecheck.check_literals(sql, catalog, run)
 
 

@@ -390,6 +390,41 @@ def _elsewhere(table: str, column: str, catalog: Catalog) -> list[str]:
     )
 
 
+def outside_scope(sql: str, catalog: Catalog, scope: ValueScope, run: Run) -> bool:
+    """Whether a string every row must match is only of scopes the caller sees no row of. `check`
+    looks strings up one by one and passes those after `MAX_LOOKUPS`, so a total could leave one
+    out in silence; here a column's strings share one lookup. A lookup that cannot run refuses
+    nothing."""
+    strings = literals(sql, catalog)
+    if len(strings) < 2:
+        return False  # `check` has lookups enough for one
+    visible = cache(lambda column: _visible(scope, column, run))
+    asked: dict[tuple[str, str], list[str]] = {}
+    for table, column, text in strings:
+        asked.setdefault((table, column), []).append(text)
+    for (table, column), texts in asked.items():
+        mine, others = set[object](), set[object]()  # strings in a scope of the caller's, or not
+        for name in (*_elsewhere(table, column, catalog), table):
+            scoped = [c for c in scope.columns if c in catalog.tables[name]]
+            if not scoped or name == scope.visible_in:  # a row seen there is the caller's
+                continue
+            schema, short = name.split(".", 1)
+            query = exp.select(column, *scoped).distinct().from_(exp.table_(short, db=schema))
+            query = query.where(exp.column(column).isin(*map(exp.Literal.string, texts)))
+            rows = run(query.sql(dialect=DIALECT), SCOPE_ROWS)
+            if rows is None or rows.truncated:
+                continue
+            for text in {row[0] for row in rows.rows}:
+                seen = [
+                    allowed is None or {row[n] for row in rows.rows if row[0] == text} & allowed
+                    for n, allowed in enumerate(map(visible, scoped), start=1)
+                ]
+                (mine if all(seen) else others).add(text)
+        if others - mine:
+            return True
+    return False
+
+
 def check_literals(sql: str, catalog: Catalog, run: Run) -> Outcome:
     """`NOT_IN_DATA` if a condition every row must meet can match none, because of strings with
     no row the caller can see: one such string under `AND`, or one in every branch of an `OR`.
