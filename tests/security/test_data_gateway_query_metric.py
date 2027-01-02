@@ -142,10 +142,11 @@ def test_every_value_of_a_long_list_is_checked_for_scope(
         if "WHERE" not in sql:  # the regions and products the caller has rows of
             return _rows(selected, (1,))
         found = [n for n, s in enumerate(states) if f"'{s}'" in sql or f"%{s}%" in sql]
+        theirs = None if "complaints" in sql else outside  # a row seen there is the caller's
         if "complaints" in sql and not own:
             found = [n for n in found if n != outside]
         row = {
-            n: {"state_code": states[n], "region_id": 1 + (n == outside), "product_id": 1}
+            n: {"state_code": states[n], "region_id": 1 + (n == theirs), "product_id": 1}
             for n in found
         }
         return _rows(selected, *(tuple(row[n][c] for c in selected) for n in found))
