@@ -36,7 +36,7 @@
 
 [![Connect your database demo](neuron-connect-database-demo-poster.png)](neuron-connect-database-demo.mp4)
 
-`neuron-connect-database-demo.mp4`: 64 s, 1920×1080, 30 fps, H.264, silent audio track. Recorded
+`neuron-connect-database-demo.mp4`: 90 s, 1920×1080, 30 fps, H.264, silent audio track. Recorded
 2027-01-02 from a local stack, not a hosted deployment. Companies connecting their own database
 ([ADR 0024](../../docs/decisions/0024-workspace-data-sources.md)) is off by default.
 
@@ -46,16 +46,18 @@
    its PostgreSQL database with a read-only login. Neuron tests the login before it saves it.
 2. She ticks three tables, agrees to share value lists for the department names and the reasons for
    leaving, and hides salaries. Names of people start hidden. Then she turns the database on.
-3. She holds one conversation of three questions:
+3. She holds one conversation of four questions:
    - "Are we losing good people? How many resigned in 2026, and how many of those were regretted?"
      107 resigned, 35 of them regretted.
+   - "When did we lose them? Show the regretted ones by quarter." 6, 6, 15 and 8: most in July to September.
    - "How many regretted ones did each department lose, highest first?" Engineering 14, Customer
      Support 12, Sales 6, Marketing 2, Finance 1.
    - "Why did they leave? Show the reasons for each of the top two departments." Mostly career growth in
      Engineering (8 of 14) and workload in Customer Support (7 of 12). She opens the SQL.
 
 Everyone in the company sees the same data, because the database has one login. For a database that
-shows each person only their own rows, see the older Data Gateway video under "HR demos" below.
+shows each person only their own rows, see the older Data Gateway video under "HR demos" below. Both ways are in the
+[architecture diagram](neuron-data-gateway-architecture.png).
 
 ## How it was made, and what to know before publishing it
 
@@ -72,17 +74,19 @@ shows each person only their own rows, see the older Data Gateway video under "H
 - Answers come from `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA's free API catalog, for the agent and
   the gateway's SQL engine (reasoning off). Answer text varies from run to run.
 - **The wording of the questions was chosen in rehearsal.** "Are we losing good people?" alone got no
-  figures in two tries: this model found it ambiguous. Several wordings of the third question
-  failed or gave a less complete answer.
-- **The third question, as filmed, was right in 9 of 10 runs** (three rehearsals, takes 3 to 9). That is
-  too few to estimate a rate. In take 8 the SQL listed the reasons one by one instead of counting them,
-  and the assistant miscounted: career growth 7 and pay 5, instead of 8 and 4. The app warned under the
-  answer that 4 numbers are not in the data they cite. The first two questions were right every time.
-- The script checked each answer against figures computed in SQL. Take 9 was used. The others were
-  dropped for the recording itself (takes 1 to 4, among them a password pop-up, and in take 2 a third
-  answer, to an earlier wording, that did not split the reasons by department), a 51 s wait (take 5), a
-  check that wrongly refused two right answers (takes 6 and 7) and the wrong answer above (take 8).
-- The three waits for an answer (12 s, 12 s and 27 s) play at 4× to 9× speed. Everything else is real time.
+  figures in two tries: this model found it ambiguous. Several wordings of the last question
+  failed or gave a less complete answer. The second question first began "Is it getting worse?". It was
+  right twice; once the model also looked for figures that the database does not have, and the app
+  left its answer out.
+- The script checked each answer against figures computed in SQL. Take 14 was used. All four answers
+  were right in take 13 too, and in take 10 with the earlier second question. That is too few to estimate
+  a rate. Take 13 was dropped because the page moved up with the chat, a bug in the web app that is fixed.
+  Take 11 had the answer that was left out, and take 12 was stopped.
+- An earlier cut of this video (64 s, takes 1 to 9) once showed a wrong answer to the last question: the SQL
+  listed the reasons one by one and the assistant miscounted them. Neuron now counts such rows itself,
+  up to 50 of them.
+- The four waits for an answer (15 s, 15 s, 23 s and 24 s) play at 4× to 7× speed. A pause of 45 s before each
+  follow-up question, for the free catalog's rate limit, is cut out. Everything else is real time.
 - Local `.env` settings: `APP_PROVIDER_MAX_RETRIES=4` and `APP_RUN_TIMEOUT_SECONDS=300` (defaults 2 and 120).
 
 # Data Gateway demo
