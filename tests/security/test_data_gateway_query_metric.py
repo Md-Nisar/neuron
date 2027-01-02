@@ -120,8 +120,18 @@ def test_a_metric_is_no_certified_zero_for_a_value_outside_the_callers_scope(
     assert record.sql_sha256 is None  # the metric never ran
 
 
-@pytest.mark.parametrize("outside", [None, 0, 11])
-def test_every_value_of_a_long_list_is_checked_for_scope(outside: int | None) -> None:
+@pytest.mark.parametrize(
+    ("outside", "own", "expected"),
+    [
+        (None, False, Outcome.FOUND),
+        (0, False, Outcome.OUT_OF_SCOPE),
+        (11, False, Outcome.OUT_OF_SCOPE),
+        (11, True, Outcome.FOUND),  # the caller's own rows hold it, whatever another table says
+    ],
+)
+def test_every_value_of_a_long_list_is_checked_for_scope(
+    outside: int | None, own: bool, expected: Outcome
+) -> None:
     """Past the single lookups too: a state of another region would be left out in silence."""
     states = [f"S{n}" for n in range(12)]
 
@@ -132,6 +142,8 @@ def test_every_value_of_a_long_list_is_checked_for_scope(outside: int | None) ->
         if "WHERE" not in sql:  # the regions and products the caller has rows of
             return _rows(selected, (1,))
         found = [n for n, s in enumerate(states) if f"'{s}'" in sql or f"%{s}%" in sql]
+        if "complaints" in sql and not own:
+            found = [n for n in found if n != outside]
         row = {
             n: {"state_code": states[n], "region_id": 1 + (n == outside), "product_id": 1}
             for n in found
@@ -143,7 +155,7 @@ def test_every_value_of_a_long_list_is_checked_for_scope(outside: int | None) ->
     checked = validate(sql, SOURCE.catalog(), max_rows=5).sql
     assert checked is not None
     found = verified_values(checked, SOURCE.catalog(), SOURCE.value_scope, run)
-    assert found is (Outcome.FOUND if outside is None else Outcome.OUT_OF_SCOPE)
+    assert found is expected
 
 
 @pytest.mark.parametrize("missing", [None, 0, 10, 49])

@@ -406,12 +406,16 @@ def outside_scope(sql: str, catalog: Catalog, scope: ValueScope, run: Run) -> bo
         mine, others = set[object](), set[object]()  # strings in a scope of the caller's, or not
         for name in (*_elsewhere(table, column, catalog), table):
             scoped = [c for c in scope.columns if c in catalog.tables[name]]
-            if not scoped or name == scope.visible_in:  # a row seen there is the caller's
+            if not scoped or (name == scope.visible_in and not (name == table and others - mine)):
                 continue
             schema, short = name.split(".", 1)
-            query = exp.select(column, *scoped).distinct().from_(exp.table_(short, db=schema))
+            query = (
+                exp.select(exp.column(column), *scoped)
+                .distinct()
+                .from_(exp.table_(short, db=schema))
+            )
             query = query.where(exp.column(column).isin(*map(exp.Literal.string, texts)))
-            rows = run(query.sql(dialect=DIALECT), SCOPE_ROWS)
+            rows = run(query.sql(dialect=DIALECT), SCOPE_ROWS * len(texts))
             if rows is None or rows.truncated:
                 continue
             for text in {row[0] for row in rows.rows}:
