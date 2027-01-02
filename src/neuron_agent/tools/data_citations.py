@@ -85,8 +85,9 @@ def values(cited: Sequence[DataCitation], run_messages: Sequence[BaseMessage]) -
 
 
 def earlier(history: Sequence[BaseMessage]) -> list[object]:
-    """The cells and totals of the results earlier answers of the thread cited, of data or a
-    spreadsheet: a follow-up compares with them. Only stored citations count, never the text."""
+    """The cells, totals and rows per value of the results earlier answers of the thread cited,
+    of data or a spreadsheet: a follow-up compares with them. Only stored citations count, never
+    the text."""
     found: list[object] = []
     for message in history:
         if not isinstance(message, AIMessage):
@@ -95,7 +96,12 @@ def earlier(history: Sequence[BaseMessage]) -> list[object]:
             for citation in message.additional_kwargs.get(key) or ():
                 if result := citation.get("result"):
                     found.extend(cell for row in result["rows"] for cell in row)
-                    found.extend([] if result["truncated"] else number_check.totals(result["rows"]))
+                    if not result["truncated"]:
+                        columns = [(c["name"], c["type"]) for c in result["columns"]]
+                        sql = citation.get("sql") or ""
+                        counts = number_check.rows_per_value(columns, result["rows"], sql)
+                        found.extend(number_check.totals(result["rows"]))
+                        found.extend(n for values in counts.values() for n in values.values())
     return found
 
 

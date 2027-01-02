@@ -49,6 +49,7 @@ from neuron_agent.tools.registry import ToolSpec
 MAX_REPLY_BYTES = 64_000  # the gateway caps an envelope at 12,000
 MAX_SOURCE_IDS = 20  # named in the refusal of a source_id the user cannot use
 FEWEST_ROWS = 20  # asked for one row, a model told the user that nine leavers were one (#1020)
+MOST_ROWS = 50  # `AskRequest.max_rows`' limit: a list is counted only when it is whole
 MAX_USER_MESSAGE_CHARS = 4000  # `AskRequest.user_message`'s limit
 MAX_EARLIER_MESSAGES, MAX_EARLIER_CHARS = 3, 500  # `AskRequest.earlier_messages`' limits
 log = structlog.get_logger(__name__)
@@ -121,6 +122,10 @@ _UNDATED = (
     " The data has no date for these records, so they could not be limited to the period the user "
     "named. Say so in `answer`, and never say that they are of that period."
 )
+_COUNTED = (
+    " `rows_per_value` is how many rows of `result` hold each value, counted by code. Take every "
+    "such count from it; never count the rows yourself."
+)
 # What the user is told for a refusal (#1020, A5 and U5). `not_in_data` also covers rows the
 # caller may not see, so its wording neither denies nor confirms that such a record exists.
 _NOT_DONE = "The data service could not complete this question. Try again, or ask it another way."
@@ -169,10 +174,15 @@ def _no_such_source(ids: list[str], refused: object) -> ToolException:
 
 class _Gateway:
     def __init__(
-        self, mint: Mint, post: Post, still_member: StillMember | None, mint_own: Mint | None
+        self,
+        mint: Mint,
+        post: Post,
+        still_member: StillMember | None,
+        mint_own: Mint | None,
+        count_rows: bool,
     ) -> None:
         self._mint, self._post, self._still_member = mint, post, still_member
-        self._mint_own = mint_own
+        self._mint_own, self._count_rows = mint_own, count_rows
 
     def _asks_own(self, runtime: Any) -> bool:
         """Whether this is a personal workspace, where the person's own sources stand beside the
@@ -228,8 +238,8 @@ class _Gateway:
             raise ToolException(_UNAVAILABLE) from None
         # A workspace's own source is never sent the id.
         if principal is None or principal.workspace is not None or own:
-            return _framed(parsed), parsed
-        return _framed(parsed, principal.employee_id), parsed
+            return _framed(parsed, count_rows=self._count_rows), parsed
+        return _framed(parsed, principal.employee_id, count_rows=self._count_rows), parsed
 
     async def sent(
         self,
@@ -305,22 +315,32 @@ class _Gateway:
         return framed, _citable(parsed)
 
 
-def _framed(parsed: BaseModel, employee_id: str | None = None) -> str:
+def _framed(parsed: BaseModel, employee_id: str | None = None, *, count_rows: bool = False) -> str:
     shown = parsed.model_dump(mode="json", exclude_none=True)
+    advice = _advice(parsed)
+    if count_rows and isinstance(parsed, Envelope) and (counts := _counts(parsed)):
+        advice += _COUNTED
+        shown["rows_per_value"] = counts
     if employee_id and shown.get("explain"):
         # The gateway put the caller's own id into the SQL. The user's citation keeps it; the
         # model gets the placeholder, so it cannot write the id into a later question.
         shown["explain"]["sql"] = shown["explain"]["sql"].replace(f"'{employee_id}'", "'@me'")
-    return frame(_FRAMING + _advice(parsed), "data", shown)
+    return frame(_FRAMING + advice, "data", shown)
 
 
 def data_specs(
-    mint: Mint, post: Post, still_member: StillMember | None = None, mint_own: Mint | None = None
+    mint: Mint,
+    post: Post,
+    still_member: StillMember | None = None,
+    mint_own: Mint | None = None,
+    *,
+    count_rows: bool = True,
 ) -> list[ToolSpec]:
     """The four data tools over `mint` and `post`; read-only and tainting. With `still_member`
     they also work in a company, on its own sources (ADR 0024), while it says yes; with
-    `mint_own` a person's own sources stand beside the operator's in their personal workspace."""
-    gateway = _Gateway(mint, post, still_member, mint_own)
+    `mint_own` a person's own sources stand beside the operator's in their personal workspace.
+    With `count_rows` the model is given the counts of a list of rows (#1020)."""
+    gateway = _Gateway(mint, post, still_member, mint_own, count_rows)
 
     @tool
     async def data_list_sources(runtime: ToolRuntime[Any, Any]) -> str:
@@ -367,7 +387,7 @@ def data_specs(
             runtime,
             source_id=source_id,
             question=question,
-            max_rows=max(max_rows, FEWEST_ROWS),
+            max_rows=MOST_ROWS if count_rows else max(max_rows, FEWEST_ROWS),
             user_message=_user_message(runtime),
             passages_found=_passages_found(runtime),
             earlier_messages=_earlier_messages(runtime),
@@ -498,12 +518,22 @@ def _result(parsed: Envelope) -> dict[str, object] | None:
     }
 
 
+def _counts(parsed: Envelope) -> dict[str, dict[str, int]]:
+    """How many rows of a whole result hold each value (`number_check.rows_per_value`)."""
+    if parsed.result is None or parsed.explain is None or parsed.result.truncated:
+        return {}
+    columns = [(column.name, column.type) for column in parsed.result.columns]
+    return number_check.rows_per_value(columns, parsed.result.rows, parsed.explain.sql)
+
+
 def _values(parsed: Envelope) -> list[object]:
-    """Every cell of the result, its row count, and, when it is whole, its totals."""
+    """Every cell of the result, its row count, and, when it is whole, its totals and how many
+    rows hold each value."""
     if parsed.result is None:
         return []
     rows = parsed.result.rows
     whole = [] if parsed.result.truncated else number_check.totals(rows)
+    whole += [count for counts in _counts(parsed).values() for count in counts.values()]
     return [*(cell for row in rows for cell in row), parsed.result.row_count, *whole]
 
 
