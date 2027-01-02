@@ -47,6 +47,7 @@
 - Data Gateway (off by default): SQL that looks up a table and never uses it is asked for once more, then refused; it had given every department 100% attrition. On by default for databases that companies and people connect themselves (`APP_DATA_GATEWAY_WORKSPACE_CHECK_JOINS`), off for operators' sources (`APP_DATA_GATEWAY_CHECK_JOINS`).
 - Web app: a chart is scrolled into view when it is drawn, instead of staying partly behind the message box, and "Thinking…" is no longer cut off in a long chat. After a database is saved, the page no longer shows the list from before the change for a moment.
 - Data Gateway (off by default): whoever manages a company's or a person's own database can write what its words mean, such as who counts as a leaver, and questions then follow it. There is no screen for it yet. All definitions go to the AI provider with each question; `APP_DATA_GATEWAY_WORKSPACE_DEFINITIONS=false` turns this off. Run `sources.sql` and then `audit.sql` again before the new gateway starts.
+- Data Gateway (off by default): a date of `infinity`, often stored for "still open", no longer fails the whole question; it is shown as written. Ages and other intervals are shown as the database writes them, so 10 years is "10 years" and no longer "3650 days".
 
 ## 1.5.0
 

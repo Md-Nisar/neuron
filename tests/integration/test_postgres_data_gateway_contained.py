@@ -7,6 +7,7 @@ import os
 import socket
 import sys
 from collections.abc import Iterator
+from datetime import date
 from urllib.parse import urlsplit
 
 import psycopg
@@ -67,6 +68,21 @@ def test_it_answers_as_the_gateways_own_executor_does(
     assert repr(ours.rows[0][:11]) == repr(theirs.rows[0][:11])
     assert ours.rows[0][11].isoformat() == theirs.rows[0][11].isoformat()
     assert ours.rows[0][12:] == tuple(str(v) for v in theirs.rows[0][12:])
+
+
+def test_dates_python_cannot_hold_and_intervals_come_as_the_databases_own_text(
+    both: tuple[Executor, ContainedExecutor],
+) -> None:
+    """`infinity`, often "still open", failed the whole question; a month counted as 30 days."""
+    asked = _bypassing_the_validator(
+        "SELECT date 'infinity', timestamp '-infinity', timestamptz 'infinity',"
+        " date '0044-03-15 BC', age(date '2024-03-01', date '2024-02-01'),"
+        " age(date '2026-12-31', date '2016-12-31'), date '2026-01-02'"
+    )
+    expected = ("infinity", "-infinity", "infinity", "0044-03-15 BC", "1 mon", "10 years")
+    for executor in both:
+        rows = executor.run(asked, role=ROLE, max_rows=5).rows
+        assert rows == [(*expected, date(2026, 1, 2))]
 
 
 def test_times_keep_the_databases_time_zone(
