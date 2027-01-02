@@ -34,6 +34,7 @@ pytestmark = pytest.mark.anyio
 _TIMEOUT = 5.0
 _MAX_BYTES = 1024
 _TOKEN = SecretStr("server-token")
+_DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
 
 @contextmanager
@@ -449,10 +450,12 @@ def test_a_server_written_pattern_never_runs_here() -> None:
     """A catastrophic regex in a pinned schema cannot stall the process on model input."""
     validator = mcp_client._local_validator_for(
         {
+            "$schema": _DRAFT,
             "type": "object",
             "properties": {
                 "a": {"type": "string", "pattern": "^(a+)+$"},
                 "b": {"$ref": "#/$defs/n"},
+                "again": {"$ref": "#"},
             },
             "$defs": {"n": {"type": "integer"}},
         }
@@ -460,9 +463,51 @@ def test_a_server_written_pattern_never_runs_here() -> None:
 
     started = time.monotonic()
     assert validator.is_valid({"a": "a" * 64 + "!", "b": 1})
+    assert validator.is_valid({"again": {"a": "a" * 20 + "!"}})
     assert time.monotonic() - started < 1
     assert not validator.is_valid({"b": "x"})
     assert not validator.is_valid({"c": 1})
+
+
+@pytest.mark.parametrize(
+    ("schema", "arguments"),
+    [
+        pytest.param(
+            {"properties": {"a": {"$schema": _DRAFT, "pattern": "^(a+)+$"}}},
+            {"a": "a" * 20 + "!"},
+            id="schema-below-the-root",
+        ),
+        pytest.param(
+            {
+                "$id": "urn:x",
+                "$dynamicAnchor": "meta",
+                "properties": {"a": {"pattern": "^(a+)+$"}, "b": {"$ref": "#/$defs/m"}},
+                "$defs": {"m": {"$id": _DRAFT, "$ref": "#"}},
+            },
+            {"b": {"items": {"a": "a" * 20 + "!"}}},
+            id="by-way-of-the-drafts-own-schema",
+        ),
+    ],
+)
+def test_no_part_of_a_pinned_schema_brings_the_patterns_back(
+    schema: dict[str, Any], arguments: dict[str, Any]
+) -> None:
+    """jsonschema takes a draft's own validator for a part that names the draft."""
+    assert mcp_client._local_validator_for({"type": "object", **schema}).is_valid(arguments)
+
+
+def test_every_other_rule_of_a_pinned_schema_is_checked_in_each_part() -> None:
+    validator = mcp_client._local_validator_for(
+        {
+            "type": "object",
+            "properties": {"to": {"type": "string"}, "then": {"$ref": "#"}, "dry": {}},
+            "if": {"required": ["to"]},
+            "then": {"required": ["dry"]},
+        }
+    )
+    assert validator.is_valid({"to": "x", "dry": True, "then": {}})
+    assert not validator.is_valid({"to": "x"})
+    assert not validator.is_valid({"then": {"to": 1, "dry": True}})
 
 
 async def test_tool_calls_reuse_one_connection_but_open_a_session_each() -> None:

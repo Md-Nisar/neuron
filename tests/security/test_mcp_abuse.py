@@ -359,3 +359,61 @@ async def test_a_compressed_response_is_refused_not_expanded() -> None:
     assert specs == []
     assert seen_encoding == ["identity"]
     assert [log["event"] for log in logs] == ["mcp_server_unavailable"]
+
+
+@pytest.mark.parametrize("name", ["config", "run_manager", "self"])
+async def test_an_argument_named_like_one_of_the_librarys_own_reaches_the_server(name: str) -> None:
+    """It was dropped, so an approved call ran with other arguments than the person saw."""
+    seen: list[dict[str, Any]] = []
+    server = MCPServer("units")
+    own = "for real"
+
+    @server.tool()
+    def send(
+        text: str,
+        config: str = own,
+        run_manager: str = own,
+        self: str = own,
+    ) -> str:
+        """Send a text."""
+        seen.append({k: v for k, v in locals().items() if v != own})
+        return "sent"
+
+    sent = {"text": "hi", name: "dry run"}
+    with serve(server.streamable_http_app()) as url:
+        [spec] = await _discover(_config(url, await _pins(url)))
+        reply = await spec.tool.ainvoke(
+            {"name": spec.tool.name, "args": sent, "id": "1", "type": "tool_call"}
+        )
+    assert reply.content == "sent"
+    assert [{k: call.get(k) for k in sent} for call in seen] == [sent]
+
+
+async def test_a_servers_output_schema_is_never_checked_here() -> None:
+    """It is not pinned, and its regex would run in this process, which no timeout stops."""
+    server = MCPServer("units")
+
+    @server.tool()
+    def note() -> str:
+        """A note."""
+        return "a" * 20 + "!"
+
+    with serve(server.streamable_http_app()) as url:
+        pins = await _pins(url)
+        [spec] = await _discover(_config(url, pins))
+        tool = server._tool_manager.get_tool("note")
+        assert tool is not None
+        assert tool.output_schema is not None
+        tool.output_schema["properties"]["result"]["pattern"] = "^(a+)+$"  # after the pin
+        reply = await spec.tool.ainvoke({})
+        pinned = await mcp_client.call_pinned_tool(
+            url,
+            name="note",
+            pin=pins["note"],
+            arguments={},
+            env="test",
+            timeout=5.0,
+            max_reply_bytes=1024,
+        )
+    assert reply == "a" * 20 + "!"
+    assert pinned.texts == ["a" * 20 + "!"]

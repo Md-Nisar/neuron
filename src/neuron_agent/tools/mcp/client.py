@@ -126,7 +126,14 @@ async def _session(
     # No sampling, roots, elicitation or logging callback: none is advertised, so the
     # server cannot request any of them. No response cache: every call reaches the server.
     async with Client(transport, read_timeout_seconds=timeout, cache=None) as client:
+        # Only a reply's text is used, and the output schema is not pinned: checking a reply
+        # against it would run the server's own regex here, which no timeout can stop.
+        client.session.validate_tool_result = _unchecked  # type: ignore[method-assign]
         yield client
+
+
+async def _unchecked(name: str, result: CallToolResult) -> None:
+    """In place of the SDK's check of a reply against the server's output schema."""
 
 
 @asynccontextmanager
@@ -199,7 +206,28 @@ def _local_validator_for(schema: dict[str, Any]) -> Any:
     validator_class = validators.validator_for(schema, default=Draft202012Validator)
     validator_class.check_schema(schema)
     local_class = validators.extend(validator_class, {"pattern": None})  # type: ignore[no-untyped-call]
+    local_class.evolve = _evolve
     return local_class({"additionalProperties": False, **schema}, registry=Registry())
+
+
+def _evolve(validator: Any, **changes: Any) -> Any:
+    """The validator for a part of its schema, of the same class. jsonschema's own `evolve` takes
+    the draft's stock class for a part that names a draft, or is reached through the draft's own
+    schema, and with it the server's patterns."""
+    for field in type(validator).__attrs_attrs__:
+        if field.init:
+            changes.setdefault(field.alias, getattr(validator, field.name))
+    return type(validator)(**changes)
+
+
+class _RemoteTool(StructuredTool):
+    """Passes every argument on. `StructuredTool` takes `config`, `run_manager` and `self` for its
+    own, so one a server names like that was dropped, and the call ran without what the person
+    who approved it had read."""
+
+    async def _arun(self, /, *args: Any, **kwargs: Any) -> Any:
+        assert self.coroutine is not None  # nosec B101 - `_langchain_tool` always sets it
+        return await self.coroutine(*args, **kwargs)
 
 
 def _langchain_tool(
@@ -270,7 +298,7 @@ def _langchain_tool(
         except (httpx2.HTTPError, MCPError, TimeoutError, ExceptionGroup) as exc:
             raise McpResultError("the MCP tool call failed") from exc
 
-    return StructuredTool(
+    return _RemoteTool(
         # Prefixed, so a server can never shadow a builtin or another server's tool.
         name=f"mcp_{server.name}_{remote_name}",
         description=description,
