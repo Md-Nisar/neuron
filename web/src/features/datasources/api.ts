@@ -33,6 +33,12 @@ export interface SourceDetails {
   tables: Chosen;
 }
 
+/** What a word means to the workspace; every member may read it. */
+export interface Definition {
+  name: string;
+  text: string;
+}
+
 export interface DataSource {
   source_id: string;
   title: string;
@@ -40,6 +46,9 @@ export interface DataSource {
   details: SourceDetails | null;
   /** Whoever typed its password has left, or manages it no more. */
   change_password: boolean;
+  definitions: Definition[];
+  /** Whether the operator lets questions use definitions. */
+  definitions_on: boolean;
 }
 
 export interface ListedColumn {
@@ -109,7 +118,8 @@ function parseDetails(value: unknown): SourceDetails {
 }
 
 export function parseSources(body: unknown): DataSource[] {
-  return list(record(body), "sources").map((item) => {
+  const all = record(body);
+  return list(all, "sources").map((item) => {
     const found = record(item);
     const { details } = found;
     return {
@@ -118,6 +128,11 @@ export function parseSources(body: unknown): DataSource[] {
       state: parseState(str(found, "state")),
       details: details === null || details === undefined ? null : parseDetails(details),
       change_password: found.change_password === true,
+      // An API from before they existed sends none.
+      definitions: (found.definitions === undefined ? [] : list(found, "definitions")).map(
+        (one) => ({ name: str(record(one), "name"), text: str(record(one), "text") }),
+      ),
+      definitions_on: all.definitions_on === true,
     };
   });
 }
@@ -193,6 +208,21 @@ export function saveTables(
     path: `${source(sourceId)}/tables`,
     method: "PUT",
     body: { version, tables, share_values: shareValues },
+    parse: parseVersion,
+  });
+}
+
+/** Replaces all of them. */
+export function saveDefinitions(
+  deps: DataDeps,
+  sourceId: string,
+  version: number,
+  definitions: Definition[],
+): Promise<number> {
+  return call(deps, {
+    path: `${source(sourceId)}/definitions`,
+    method: "PUT",
+    body: { version, definitions },
     parse: parseVersion,
   });
 }

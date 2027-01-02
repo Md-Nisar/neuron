@@ -17,6 +17,7 @@ from __future__ import annotations
 import ast
 import re
 from bisect import bisect_left, bisect_right, insort
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from decimal import Decimal, DecimalException, localcontext
 
@@ -47,6 +48,8 @@ _NUMBER = re.compile(
     re.I,
 )
 
+# SQL whose rows are groups, or have lost their repeats: no list to count.
+_SUMMED = re.compile(r"\b(?:GROUP\s+BY|DISTINCT|(?:UNION|INTERSECT|EXCEPT)(?!\s+ALL))\b", re.I)
 _DIGITS = re.compile(r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 
 
@@ -98,6 +101,32 @@ def totals(rows: Sequence[Sequence[object]]) -> list[object]:
             found.append(str(sum(numbers)))
             if len(rows) == len(numbers) == 2:
                 found.append(str(numbers[0] - numbers[1]))
+    return found
+
+
+def rows_per_value(
+    columns: Sequence[tuple[str, str]], rows: Sequence[Sequence[object]], sql: str
+) -> dict[str, dict[str, int]]:
+    """How many rows of a whole result hold each value, by column (name, type) and for the columns
+    together. Only when the SQL lists rows that could have been counted, and for a column of text
+    or yes/no whose values mostly repeat: a model that counted 14 listed reasons itself got 7 and 5
+    for 8 and 4."""
+    names = [name for name, _ in columns]
+    if _SUMMED.search(sql) or len({*names}) < len(names) or len({len(row) for row in rows}) != 1:
+        return {}
+    found: dict[str, dict[str, int]] = {}
+    repeating: list[tuple[str, tuple[str, ...]]] = []
+    for (name, kind), cells in zip(columns, zip(*rows, strict=True), strict=False):
+        if kind in ("string", "boolean"):
+            repeating.append((name, tuple("(blank)" if c is None else str(c) for c in cells)))
+    repeating = [(name, cells) for name, cells in repeating if 1 < len({*cells}) <= len(rows) / 2]
+    if len(repeating) > 1:
+        together, cells = zip(*repeating, strict=True)
+        repeating.append((" / ".join(together), tuple(map(" / ".join, zip(*cells, strict=True)))))
+    for name, cells in repeating:
+        counts = Counter(cells)
+        if len(counts) <= len(rows) / 2:
+            found[name] = dict(counts.most_common())
     return found
 
 
