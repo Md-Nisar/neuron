@@ -177,3 +177,14 @@ test("the page stays where the reader is", async ({ page }) => {
   await settled(page);
   expect((await place(page)).top).toBe(0);
 });
+
+test("only the conversation scrolls, never the page around it", async ({ page }) => {
+  await setUp(page);
+  for (const drawn of [1, 2]) {
+    await ask(page);
+    await expect(charts(page)).toHaveCount(drawn);
+  }
+  await settled(page);
+  const size = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
+  expect(size[0]).toBe(size[1]); // a label for screen readers can stretch the page unseen
+});
