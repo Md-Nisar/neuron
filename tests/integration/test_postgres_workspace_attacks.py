@@ -70,6 +70,7 @@ _COMPANY_ROUTES: list[tuple[str, str, dict[str, str] | None]] = [
     ("DELETE", "/v1/workspace/data-sources/{source_id}", None),
     ("GET", "/v1/workspace/data-sources/{source_id}/tables", None),
     ("PUT", "/v1/workspace/data-sources/{source_id}/tables", None),
+    ("PUT", "/v1/workspace/data-sources/{source_id}/definitions", None),
     ("PUT", "/v1/workspace/data-sources/{source_id}/state", None),
     ("GET", "/v1/workspace/export", None),
     ("POST", "/v1/workspace/deletion", {"name": "c"}),

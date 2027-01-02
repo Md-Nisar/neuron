@@ -96,13 +96,15 @@ class AgentAnswer(BaseModel):
 
 
 class DataTerm(BaseModel):
-    """A certified term a data citation's statement used: a metric, dimension or entity."""
+    """A term a data citation's statement used: a metric, dimension or entity."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str
     name: str
     kind: Literal["metric", "dimension", "entity"]
+    # Off for a definition that a workspace wrote. Older stored answers only had certified ones.
+    certified: bool = True
 
 
 # The gateway's own bounds on a result (`data_gateway/envelope.py`), restated here because the
@@ -185,7 +187,7 @@ class DataCitation(BaseModel):
     sql: str
     dialect: str
     tables: list[str]
-    terms: list[DataTerm]  # the certified terms the statement used
+    terms: list[DataTerm]  # the terms the statement used
     trust: Literal["certified", "exploratory"]
     verified_query: bool
     executed_as: str

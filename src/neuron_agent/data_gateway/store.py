@@ -31,7 +31,7 @@ _CONNECT_TIMEOUT = 2
 _MAX_WAITING = 8  # past this a call fails at once, so a store that is down holds few threads
 _COLUMNS = (
     "source_id, owner, title, host, port, dbname, username, ca_pem, key_id, password, version,"
-    " state, tables"
+    " state, tables, definitions"
 )
 _NOT_GONE = "NOT (state = 'draft' AND updated_at <= now() - interval '24 hours')"
 
@@ -59,6 +59,7 @@ class StoredSource:
     version: int  # one higher at every change
     state: Literal["draft", "on", "off"]
     tables: dict[str, dict[str, Any]] = field(repr=False)  # as `SourceConfig.tables`
+    definitions: list[dict[str, str]] = field(repr=False)  # as `source_contract.Definition`
 
     @property
     def on(self) -> bool:
@@ -161,6 +162,7 @@ class SourceStore:
             "title": new.title,
             "state": new.state,
             "tables": Jsonb(new.tables),
+            "definitions": Jsonb(new.definitions),
         }
         binding = replace(new.binding, source_id=old.source_id, owner=owner_of(workspace))
         if password is not None:

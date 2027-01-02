@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS gateway_sources.sources (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- The workspace's own definitions, a list of names and texts (decision 17).
+ALTER TABLE gateway_sources.sources ADD COLUMN IF NOT EXISTS definitions jsonb NOT NULL DEFAULT '[]'
+    CHECK (jsonb_typeof(definitions) = 'array');
 CREATE INDEX IF NOT EXISTS sources_owner ON gateway_sources.sources (owner);
 
 DO $$

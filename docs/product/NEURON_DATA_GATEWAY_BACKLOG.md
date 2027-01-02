@@ -2401,21 +2401,21 @@ says 'voluntary', so that I do not read a wrong 0.
 - [x] Nothing changes when the value is stored as written, or when no stored value or several are alike.
 - [x] Measured: no answer that was right becomes wrong ([record](../releases/data-gateway-e05/dg-05.29-record.md)).
 
-### DG-05.30 A workspace's own definitions are used (proposed)
+### DG-05.30 A workspace's own definitions are used
 
 **Story.** As an owner, I want "attrition rate" to mean what our policy says, so that everyone gets the same figure however they ask.
 
-Waits for the owner to accept ADR 0024 decision 17.
+The owner accepted ADR 0024 decision 17 on 2027-01-02.
 
 - [x] Measured before building ([record](../releases/data-gateway-e05/definitions-record.md)).
-- [ ] The gateway stores definitions for one source, and uses them for that source only.
-- [ ] Only who manages the source can change them; the change is audited without the text.
-- [ ] An answer names the definitions used, stays `exploratory`, and never calls them certified.
-- [ ] The operator can turn it off. With no definitions, the prompt is the same as before.
-- [ ] The threat model covers a definition that misleads the model.
+- [x] The gateway stores definitions for one source, and uses them for that source only.
+- [x] Only who manages the source can change them; the change is audited without the text.
+- [x] An answer names the definitions used, stays `exploratory`, and never calls them certified.
+- [x] The operator can turn it off. With no definitions, the prompt is the same as before.
+- [x] The threat model covers a definition that misleads the model.
 - [ ] Instructions about definitions are added only if they do no harm on all three sets.
 
-### DG-05.31 A screen for definitions (proposed)
+### DG-05.31 A screen for definitions
 
 **Story.** As an owner, I want to write and change our definitions in the app.
 

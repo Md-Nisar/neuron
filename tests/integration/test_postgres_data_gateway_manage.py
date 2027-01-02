@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import socket
 import sys
 import uuid
@@ -26,7 +27,7 @@ from tests.integration.test_postgres_data_gateway_workspaces import server as se
 
 from neuron_agent.data_gateway import manage
 from neuron_agent.data_gateway.app import _Admission
-from neuron_agent.data_gateway.auth import Caller
+from neuron_agent.data_gateway.auth import Caller, Workspace
 from neuron_agent.data_gateway.destination import Destination
 from neuron_agent.security.workspaces import WorkspaceMembership
 
@@ -129,6 +130,54 @@ def test_from_connecting_to_the_first_answer_and_back(company: Company) -> None:
     assert company("delete_source", **ours)["status"] == "ok"
     assert company.gateway.ask()["reason_code"] == "source_forbidden"
     assert company("delete_source", **ours)["reason_code"] == "source_forbidden"
+
+
+def test_a_definition_is_used_by_its_own_source_only(company: Company) -> None:
+    gateway = company.gateway
+    ours = {"source_id": gateway.source_id}
+    other = gateway.add_for(Workspace(company_id=str(THEIRS.workspace_id), role="owner"))
+    gateway.ask()
+    without = gateway.prompts[-1]
+    big = {"name": "Big order", "text": "An order with id above 10."}
+    told = "- big_order, entity, Big order: An order with id above 10."
+    first = company.managed(gateway.source_id)["details"]["version"]
+    saved = company("save_source_definitions", **ours, version=first, definitions=[big])
+    assert saved["version"] == first + 1
+    gateway.reply = lambda: json.dumps(
+        {"action": "sql", "sql": gateway.sql, "terms": ["big_order", "made_up"], "values": []}
+    )
+    explain = gateway.ask()["explain"]
+    assert told in gateway.prompts[-1]
+    # It says which one it used, never that someone certified it.
+    assert explain["trust"] == "exploratory"
+    assert explain["semantic_refs"] == [
+        {"id": "big_order", "name": "Big order", "kind": "entity", "certified": False}
+    ]
+    assert gateway.audit.records[0].tool == "ask" and "above 10" not in str(gateway.audit.records)
+    gateway.reply = lambda: json.dumps({"action": "clarify", "terms": ["big_order"]})
+    assert gateway.ask()["clarify"] is None  # one meaning is nothing to choose from
+
+    # Every member may read it. Another company neither reads, uses nor changes it.
+    [listed] = company("list_managed_sources", OURS, {"threads:read"})["sources"]
+    assert listed["definitions"] == [big] and listed["details"] is None
+    theirs = WorkspaceMembership(THEIRS.workspace_id, "admin", member_key="e" * 64)
+    assert "Big order" not in str(company("list_managed_sources", theirs))
+    gateway.ask(THEIRS, source_id=other)
+    assert "Big order" not in gateway.prompts[-1]
+    stolen = company("save_source_definitions", theirs, **ours, version=first + 1, definitions=[])
+    assert stolen["reason_code"] == "source_forbidden"
+    stale = company("save_source_definitions", **ours, version=first, definitions=[])
+    assert stale["problem"] == "changed_meanwhile"
+
+    gateway.settings.workspace_definitions = False
+    gateway.ask()
+    assert gateway.prompts[-1] == without
+    assert company.managed(gateway.source_id)["definitions"] == [big]  # so that it can go
+    gateway.settings.workspace_definitions = True
+    removed = company("save_source_definitions", **ours, version=first + 1, definitions=[])
+    assert removed["status"] == "ok"
+    gateway.ask()
+    assert gateway.prompts[-1] == without
 
 
 def _answering(greeting: bytes) -> socket.socket:

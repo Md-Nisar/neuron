@@ -32,6 +32,7 @@ CHANGES: list[tuple[str, str, dict[str, Any] | None]] = [
     ("POST", ROOT, {"title": "T", "place": PLACE, "password": PASSWORD}),
     ("PATCH", f"{ROOT}/{SOURCE}", {"version": 1, "place": PLACE, "password": PASSWORD}),
     ("PUT", f"{ROOT}/{SOURCE}/tables", {"version": 1, "tables": {"public.a": {}}}),
+    ("PUT", f"{ROOT}/{SOURCE}/definitions", {"version": 1, "definitions": []}),
     ("PUT", f"{ROOT}/{SOURCE}/state", {"version": 1, "on": True}),
     ("DELETE", f"{ROOT}/{SOURCE}", None),
 ]
@@ -136,7 +137,12 @@ def test_a_member_may_list(company: Company) -> None:
     row = {"source_id": SOURCE, "title": "Shop", "state": "on"}
     company.gateway.reply = (200, {"status": "ok", "sources": [row]})
     listed = company("GET", ROOT, scopes="threads:read")
-    assert listed.json()["sources"] == [{**row, "details": None, "change_password": False}]
+    assert listed.json()["sources"] == [
+        {**row, "details": None, "definitions": [], "change_password": False}
+    ]
+    defined = {"definitions": [{"name": "Leaver", "text": "Anyone who left."}]}
+    company.gateway.reply = (200, {"status": "ok", "sources": [{**row, **defined}]})
+    assert company("GET", ROOT).json()["sources"][0]["definitions"] == defined["definitions"]
     # Even if the gateway said too much.
     details = {"version": 1, "place": PLACE, "tables": {}}
     company.gateway.reply = (200, {"status": "ok", "sources": [{**row, "details": details}]})
@@ -183,6 +189,39 @@ def test_a_value_list_needs_an_agreement_which_is_audited(company: Company) -> N
         assert company("PUT", f"{ROOT}/{SOURCE}/tables", agreed).status_code == 200
     [event] = (e for e in events if e["event"] == "data_source_managed")
     assert (event["action"], event["outcome"]) == ("data:share_source_values", "allowed")
+
+
+def test_a_definition_is_checked_and_its_text_is_not_audited(company: Company) -> None:
+    company.gateway.reply = (200, {"status": "ok", "source_id": SOURCE, "version": 2})
+
+    def save(*definitions: tuple[str, str]) -> int:
+        body = {"version": 1, "definitions": [{"name": n, "text": t} for n, t in definitions]}
+        code: int = company("PUT", f"{ROOT}/{SOURCE}/definitions", body).status_code
+        return code
+
+    events: list[Any] = []
+    with recording(events.append):
+        for bad in (
+            [("Leaver", "a\nb")],
+            [("Leaver", "a\u2028b")],
+            [("Leaver", "a\u202eb")],
+            [("Leaver", "a\U000e0061")],  # a tag character
+            [("Leaver", "a\u200bb")],
+            [("Leaver", " ")],
+            [("", "a")],
+            [("L" * 61, "a")],
+            [("Leaver", "a" * 301)],
+            [("Leaver", "a"), ("leaver ", "b")],
+            [(f"n{n}", "a") for n in range(51)],
+        ):
+            assert save(*bad) == 422, bad
+        assert company.gateway.asked == []
+        assert save((" Leaver ", "marked-text"), ("नेपाली\u200d", "x")) == 200
+    sent = company.gateway.asked[0][1]["definitions"]
+    assert sent == [{"name": "Leaver", "text": "marked-text"}, {"name": "नेपाली\u200d", "text": "x"}]
+    [event] = (e for e in events if e["event"] == "data_source_managed")
+    assert (event["action"], event["outcome"]) == ("data:save_source_definitions", "allowed")
+    assert event["actor"] and "marked-text" not in str(events)
 
 
 def test_the_password_is_sent_to_the_gateway_and_found_nowhere_else(
@@ -340,10 +379,10 @@ def test_a_refused_or_deleted_personal_source_leaves_no_trace_that_it_may_exist(
     company.gateway.reply = done
     company(*CHANGES[0], personal=True)
     company.gateway.reply = (200, {"status": "denied", "reason_code": "source_forbidden"})
-    assert company(*CHANGES[4], personal=True).status_code == 404
+    assert company(*CHANGES[-1], personal=True).status_code == 404
     assert len(company.people.personal) == 1  # a draft too old to be found may still be stored
     company.gateway.reply = done
-    assert company(*CHANGES[4], personal=True).status_code == 204
+    assert company(*CHANGES[-1], personal=True).status_code == 204
     assert company.people.personal == {}
     company.people.down = True
     asked = len(company.gateway.asked)
