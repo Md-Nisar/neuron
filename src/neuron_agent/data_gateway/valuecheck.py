@@ -39,7 +39,7 @@ from neuron_agent.data_gateway.engine import (
 )
 from neuron_agent.data_gateway.executor import Rows
 from neuron_agent.data_gateway.sources import ValueScope
-from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag
+from neuron_agent.data_gateway.validator import DIALECT, Catalog, Tag, readable
 
 SCOPE_ROWS = 200
 LOOKUP_ROWS = 10  # an unscoped lookup only asks whether any visible row holds the value
@@ -664,6 +664,111 @@ def outside_dates(sql: str, catalog: Catalog, run: Run, today: date) -> bool:
         for condition in _conditions(sqlglot.parse_one(sql, dialect=DIALECT))
         for part in _parts(condition, exp.And)
         for limit in _date_limits(part, catalog)
+    )
+
+
+def unused_join(sql: str) -> str | None:
+    """A table the statement joins with a left join and uses nowhere but in that join (#1020, K01).
+    It leaves out no row, so a model that wrote one meant to use it: it joined the people who left
+    and then counted the active ones, so each department lost 100%. None when a column does not say
+    its table, or the rows themselves are counted, as `COUNT(*)` does."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    for query in tree.find_all(exp.Select):
+        if any(count.find(exp.Column) is None for count in query.find_all(exp.Count)):
+            continue
+        for join in query.args.get("joins") or []:
+            if join.side != "LEFT" or not isinstance(join.this, exp.Table):
+                continue
+            own = {id(column) for column in join.find_all(exp.Column)}
+            # Sorting by a label of the select list uses no table.
+            others = [
+                c
+                for c in query.find_all(exp.Column)
+                if id(c) not in own
+                and (c.table or c.name not in query.named_selects or not c.find_ancestor(exp.Order))
+            ]
+            name = join.this.alias_or_name
+            if all(c.table and c.table != name for c in others):
+                return str(join.this.name)
+    return None
+
+
+def blank_date(sql: str, catalog: Catalog, run: Run, *, limited: bool) -> tuple[str, str] | None:
+    """The table and its date column with no date in any row that meets the statement's other
+    conditions, while such rows exist (#1020, N08): an overdue course has no `completed_on`, so
+    "overdue in 2026" on it is always 0. With `limited`, a column the statement limits to a period;
+    without, the only date column of the only table it reads, so that no other could say when.
+    Looked up under the caller's role; None also when a lookup cannot run."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    parts = [part for one in _conditions(tree) for part in _parts(one, exp.And)]
+    read = [f"{table.db}.{table.name}" for table in tree.find_all(exp.Table) if table.db]
+    if limited:
+        dates = {(table, name) for part in parts for table, name, _ in _date_limits(part, catalog)}
+    else:
+        dates = {(t, n) for t in read for n, c in catalog.tables[t].items() if _DATED.match(c.type)}
+        if len(read) != 1:
+            return None
+    if len(dates) != 1:
+        return None
+    ((table, name),) = dates
+    if read.count(table) != 1 or not readable(catalog.tables[table][name]):
+        return None
+    others = [
+        part.copy().transform(_without_table)
+        for part in parts
+        if not part.find(exp.Query, exp.AggFunc, exp.Window)
+        and (columns := list(part.find_all(exp.Column)))
+        and all(_table_of(c, catalog) == table and c.name != name for c in columns)
+    ]
+    schema, bare = table.split(".", 1)
+    rows = exp.select("1").from_(exp.table_(bare, db=schema, quoted=True)).where(*others).limit(1)
+    dated = rows.where(exp.column(name, quoted=True).is_(exp.null()).not_())
+    some, none = (run(one.sql(dialect=DIALECT), 1) for one in (rows, dated))
+    blank = some and some.rows and none is not None and not none.rows
+    return (table, name) if blank else None
+
+
+def without_date(sql: str, table: str, column: str, catalog: Catalog) -> str:
+    """The statement without the conditions every row must meet that are on this one column, but for
+    `IS NULL`. Every other condition stays, and so does one on a figure, such as a count of it."""
+
+    def goes(part: exp.Expr) -> bool:
+        columns = list(part.find_all(exp.Column))
+        return (
+            bool(columns)
+            and all(c.name == column and _table_of(c, catalog) == table for c in columns)
+            and not part.find(exp.Query, exp.AggFunc, exp.Window)
+            and not _is_null(part)
+        )
+
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    for condition in _conditions(tree):
+        parts = _parts(condition, exp.And)
+        kept = [part for part in parts if not goes(part)]
+        if len(kept) < len(parts) and isinstance(condition.parent, exp.Where):
+            if kept:
+                condition.replace(exp.and_(*kept, copy=True))
+            else:
+                condition.parent.pop()
+    return tree.sql(dialect=DIALECT)
+
+
+def limits_no_date(sql: str, column: str) -> bool:
+    """Whether the statement holds no year and no current date, and a `column` is only shown or
+    `IS NULL` in it."""
+    tree = sqlglot.parse_one(sql, dialect=DIALECT)
+    return leaves_out_year("2026", sql) and all(
+        isinstance(one.parent, exp.Select | exp.Alias) or _is_null(one.parent)
+        for one in tree.find_all(exp.Column)
+        if one.name == column
+    )
+
+
+def _is_null(node: exp.Expr | None) -> bool:
+    return (
+        isinstance(node, exp.Is)
+        and isinstance(node.expression, exp.Null)
+        and not isinstance(node.parent, exp.Not)
     )
 
 

@@ -286,6 +286,8 @@ def ask(
     check_years: bool = False,
     opinions: bool = False,
     exact_division: bool = False,
+    blank_dates: bool = False,
+    check_joins: bool = False,
     listed: Listed | None = None,
     employee_id: str | None = None,
 ) -> Envelope:
@@ -362,6 +364,7 @@ def ask(
         version=version,
         listed=listed or {},
         asker_column=source.asker_column if known else None,
+        last_sql=blank_dates,
     )
     record.passages_found = request.passages_found
     found = match(request.question, verified)
@@ -497,6 +500,18 @@ def ask(
             return refused(status, decision.reason, decision.clarify)
         decision, looked = looked_again, True
 
+    def no_date(sql: str, *, limited: bool) -> tuple[str, str] | None:
+        """`valuecheck.blank_date`; None, so nothing changes, when it cannot be told."""
+        try:
+            if context.asker_column is not None and employee_id:
+                sql = valuecheck.with_asker(sql, ME, employee_id) or ""
+            return valuecheck.blank_date(sql, catalog, in_time, limited=limited) if sql else None
+        except Exception as exc:  # noqa: BLE001
+            log.warning("data_gateway_blank_date_failed", error=type(exc).__name__)
+            return None
+
+    undated = False  # the answer says that its rows have no date for the period asked for
+
     def settled(decision: Proposal) -> Envelope:
         # The asker's own id is not a value of the question; the literal check below still looks.
         named = decision.values
@@ -532,10 +547,14 @@ def ask(
             )
         if (
             check_years
+            and not undated
             and verdict.sql is not None
             and valuecheck.leaves_out_year(request.question, verdict.sql)
         ):
             record.rejection = Rejection.NO_YEAR
+            return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
+        if check_joins and verdict.sql is not None and valuecheck.unused_join(verdict.sql):
+            record.rejection = Rejection.UNUSED_JOIN
             return refused(Status.NO_ANSWER, ReasonCode.VALIDATION_FAILED)
         mine = False
         if verdict.sql is not None and context.asker_column is not None and employee_id:
@@ -578,22 +597,65 @@ def ask(
     decision = _repaired(decision, engine, request, context, record)
     repaired = record.rejection is not None
     if (
+        check_joins
+        and not repaired
+        and not looked
+        and not isinstance(engine, T4)
+        and (joined := valid(decision.sql))
+        and (unused := valuecheck.unused_join(joined))
+    ):
+        record.rejection, repaired = Rejection.UNUSED_JOIN, True
+        told = Verdict(reason=Rejection.UNUSED_JOIN, detail=unused)
+        decision = _second(decision, engine, request, context, told)
+    if (
         check_years
         and not repaired
         and not looked
         and not isinstance(engine, T4)  # its own SQL is only checked, in `settled`
         and (first_sql := valid(decision.sql))
         and valuecheck.leaves_out_year(request.question, first_sql)
+        and not (
+            undated := blank_dates
+            and (only := no_date(first_sql, limited=False)) is not None
+            and valuecheck.limits_no_date(first_sql, only[1])
+        )
     ):
         record.rejection, repaired = Rejection.NO_YEAR, True
         decision = _second(decision, engine, request, context, Verdict(reason=Rejection.NO_YEAR))
     answer = settled(decision)
+    if undated and answer.status is Status.OK:
+        record.rejection = Rejection.BLANK_DATE
+        return _undated(answer)
+    undated = False  # a second try below is checked for the year like any other
     if record.rejection is Rejection.NOT_GROUPED and not repaired and not looked:
         grouped = _second(decision, engine, request, context, Verdict(reason=record.rejection))
         if grouped is not decision:
             record.sql_sha256 = None  # the row is about the second statement now
             decision, repaired = grouped, True
             answer = settled(decision)
+    if (
+        blank_dates
+        and not looked
+        and not isinstance(engine, T4)
+        and answer.explain is not None
+        and _found_nothing(answer)
+        and (blank := no_date(answer.explain.sql, limited=True)) is not None
+    ):
+        told = Verdict(reason=Rejection.BLANK_DATE, detail=blank[1])
+        without = _second(decision, engine, request, context, told)
+        meant = valid(without.sql) if without is not decision else ""
+        # It only says whether the period applies. What runs is the first statement without it, so
+        # no other condition is lost.
+        if meant and valuecheck.limits_no_date(meant, blank[1]):
+            before = (record.sql_sha256, record.row_count, record.rejection)
+            plain = valuecheck.without_date(valid(decision.sql), *blank, catalog)
+            undated = valuecheck.limits_no_date(plain, blank[1])
+            second_answer = settled(replace(decision, sql=plain)) if undated else answer
+            if undated and second_answer.status is Status.OK:
+                record.rejection = record.rejection or Rejection.BLANK_DATE
+                return _undated(second_answer)
+            record.sql_sha256, record.row_count, record.rejection = before
+        return answer
     if (
         not other_columns
         or looked  # one more model call at most
@@ -626,6 +688,24 @@ def ask(
         return answer
     log.info("data_gateway_second_try", used=True)
     return settled(second)
+
+
+def _found_nothing(answer: Envelope) -> bool:
+    """No row, or no figure in the rows but zeros and nulls, as an aggregate over none gives."""
+    if answer.result is None or not answer.result.rows:
+        return answer.result is not None and not answer.result.truncated
+    figures = [
+        cell for row in answer.result.rows for cell in row if not isinstance(cell, str | bool)
+    ]
+    return bool(figures) and not any(figures)
+
+
+def _undated(answer: Envelope) -> Envelope:
+    if answer.explain is None:
+        return answer
+    return answer.model_copy(
+        update={"explain": answer.explain.model_copy(update={"undated": True})}
+    )
 
 
 _FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,39}")

@@ -32,12 +32,14 @@ from neuron_agent.data_gateway.auth import Verifier
 from neuron_agent.data_gateway.contract import (
     AskRequest,
     Envelope,
+    Explain,
     Governance,
     ReasonCode,
     Result,
     SearchSemanticsRequest,
     SemanticSearchResult,
     Status,
+    Trust,
 )
 from neuron_agent.data_gateway.engine import Context, Proposal, Refusal
 from neuron_agent.data_gateway.executor import Rows
@@ -169,6 +171,22 @@ def test_the_model_is_told_when_a_figure_covers_only_the_users_rows() -> None:
     assert "never call one the total, average, count or rate" in limited
     assert "found nothing" not in limited
     assert _advice(_answer([1_200_000], row_limited=False)) == ""
+
+
+def test_the_model_is_told_when_the_records_have_no_date_for_the_period() -> None:
+    explain = Explain(
+        sql="SELECT 1",
+        dialect="postgres",
+        tables=[],
+        semantic_refs=[],
+        verified_query=False,
+        trust=Trust.EXPLORATORY,
+        undated=True,
+    )
+    for limited in (True, False):
+        reply = _answer([3], row_limited=limited).model_copy(update={"explain": explain})
+        assert "could not be limited to the period" in _advice(reply)
+    assert "period" not in _advice(_answer([3]))
 
 
 @pytest.mark.parametrize("rows", [[], [[None]], [[0]], [["Sales", 0]]])

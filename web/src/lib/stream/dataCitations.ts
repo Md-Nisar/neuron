@@ -42,6 +42,8 @@ export interface DataCitation {
   executed_as: string;
   /** The person may not see every row of the tables read, so a total may be partial. */
   row_limited: boolean;
+  /** The records have no date for the period asked for, so they are not limited to it. */
+  undated: boolean;
   row_count: number;
   truncated: boolean;
   /** Null when the server sent none: a reply with no rows, or an older server. */
@@ -146,6 +148,7 @@ function parseDataCitation(value: unknown): DataCitation {
     verified_query,
     executed_as: str(item, "executed_as"),
     row_limited: item["row_limited"] === true,
+    undated: item["undated"] === true,
     row_count: count(item["row_count"]),
     truncated,
     result,

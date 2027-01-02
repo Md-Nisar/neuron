@@ -139,6 +139,14 @@ class DataGatewaySettings(BaseSettings):
     # the operator's sources, and on workspaces' own.
     exact_division: bool = False
     workspace_exact_division: bool = True
+    # Rows with no date to limit, such as an overdue course in `completed_on`, are answered without
+    # the period, and the answer says so (#1020): on the operator's sources, and on workspaces' own.
+    blank_dates: bool = False
+    workspace_blank_dates: bool = True
+    # A statement that looks up a table and never uses it is asked for once more, then refused
+    # (#1020): on the operator's sources, and on workspaces' own.
+    check_joins: bool = False
+    workspace_check_joins: bool = True
     # The model that writes the SQL is given every value of the columns that a workspace's owner,
     # admin or person agreed to share (DG-05.25). Off, nobody can share any.
     workspace_list_values: bool = False

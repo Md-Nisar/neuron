@@ -182,6 +182,19 @@
           "trust": {
             "$ref": "#/$defs/Trust"
           },
+          "undated": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Undated"
+          },
           "verified_query": {
             "title": "Verified Query",
             "type": "boolean"

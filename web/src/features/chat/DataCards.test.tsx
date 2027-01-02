@@ -19,6 +19,7 @@ const CERTIFIED: DataCitation = {
   verified_query: false,
   executed_as: "acme_analyst",
   row_limited: false,
+  undated: false,
   row_count: 1,
   truncated: false,
   result: null,
@@ -77,6 +78,17 @@ describe("data cards under an answer (DG-02.05)", () => {
     const text = /Covers only the records you can see/;
     const { rerender } = render(
       <DataCards citations={[{ ...CERTIFIED, row_limited: true }]} numbersUnmatched={0} />,
+    );
+    expect(screen.getByText(text)).toBeInTheDocument();
+
+    rerender(<DataCards citations={[CERTIFIED]} numbersUnmatched={0} />);
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it("says when the records have no date for the period asked for", () => {
+    const text = /not limited to the period you asked for/;
+    const { rerender } = render(
+      <DataCards citations={[{ ...CERTIFIED, undated: true }]} numbersUnmatched={0} />,
     );
     expect(screen.getByText(text)).toBeInTheDocument();
 

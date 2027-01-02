@@ -17,7 +17,7 @@ import structlog
 from neuron_agent.data_gateway import ask as ask_module
 from neuron_agent.data_gateway import valuecheck
 from neuron_agent.data_gateway.ask import ask
-from neuron_agent.data_gateway.audit import Record
+from neuron_agent.data_gateway.audit import Record, sql_hash
 from neuron_agent.data_gateway.contract import AskRequest, ReasonCode, Status, Trust
 from neuron_agent.data_gateway.engine import (
     _BUDGET,
@@ -35,7 +35,15 @@ from neuron_agent.data_gateway.engine import (
 from neuron_agent.data_gateway.executor import ExecutionFailed, ExecutionTimeout, NotGrouped, Rows
 from neuron_agent.data_gateway.semantic import SemanticStore
 from neuron_agent.data_gateway.sources import SourceConfig, load_sources
-from neuron_agent.data_gateway.validator import PiiPolicy, Tag, ValidatedSql, Verdict, validate
+from neuron_agent.data_gateway.validator import (
+    Catalog,
+    Column,
+    PiiPolicy,
+    Tag,
+    ValidatedSql,
+    Verdict,
+    validate,
+)
 from neuron_agent.data_gateway.valuecheck import (
     MAX_LISTED_COLUMNS,
     MAX_LISTED_LENGTH,
@@ -2454,6 +2462,8 @@ def test_the_operator_decides_whether_a_division_keeps_its_decimals(on: bool) ->
 
     settings = DataGatewaySettings(_env_file=None)  # type: ignore[call-arg]
     assert (settings.exact_division, settings.workspace_exact_division) == (False, True)
+    assert (settings.blank_dates, settings.workspace_blank_dates) == (False, True)
+    assert (settings.check_joins, settings.workspace_check_joins) == (False, True)
     settings.exact_division = on
     sql = "SELECT COUNT(*) / COUNT(DISTINCT c.region_id) AS n FROM acme.complaints AS c"
     app = create_app(
@@ -2468,6 +2478,220 @@ def test_the_operator_decides_whether_a_division_keeps_its_decimals(on: bool) ->
     reply = TestClient(app).post("/v1/ask", json=body, headers=headers(user(ROLE))).json()
     assert reply["status"] == "ok"
     assert ("* 1.0 /" in reply["explain"]["sql"]) is on
+
+
+OVERDUE = (
+    "SELECT COUNT(*) AS n FROM hr.training AS t WHERE t.status = 'Overdue' AND t.employee_id = 'E9'"
+)
+STILL_LIMITED = (
+    "SELECT 1 FROM hr.training WHERE status = 'x' OR completed_on > '2026-01-01'",
+    "SELECT employee_id FROM hr.training GROUP BY employee_id HAVING COUNT(completed_on) > 2",
+    "SELECT 1 FROM hr.training AS t JOIN hr.reviews AS r ON r.completed_on = t.completed_on",
+    "SELECT 1 FROM hr.training AS t, hr.reviews AS r WHERE NOT r.completed_on IS NULL",
+)
+IN_2026 = " AND EXTRACT(YEAR FROM t.completed_on) = 2026"
+TRAINING = Catalog(
+    {
+        "hr.training": {
+            "employee_id": Column("text", Tag.CATEGORY),
+            "status": Column("text", Tag.CATEGORY),
+            "completed_on": Column("date", None),
+        },
+        "hr.reviews": {"completed_on": Column("date", None)},
+        "hr.assets": {
+            "status": Column("text", Tag.CATEGORY),
+            "issued_on": Column("date", None),
+            "returned_on": Column("date", None),
+        },
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("sql", "limited", "rows", "dated", "column"),
+    [
+        (OVERDUE + IN_2026, True, True, False, "completed_on"),
+        (OVERDUE + " AND t.completed_on IS NULL" + IN_2026, True, True, False, "completed_on"),
+        (OVERDUE, False, True, False, "completed_on"),
+        (OVERDUE + IN_2026, True, True, True, None),  # some have a date: a true zero
+        (OVERDUE + IN_2026, True, False, False, None),  # no such rows at all: a true zero
+        (OVERDUE, True, True, False, None),  # it limits no date
+        # The day it was issued can say the year, so the year is asked for.
+        ("SELECT COUNT(*) FROM hr.assets WHERE returned_on IS NULL", False, True, False, None),
+    ],
+)
+def test_a_date_that_no_matching_row_has_is_found(
+    sql: str, limited: bool, rows: bool, dated: bool, column: str | None
+) -> None:
+    asked: list[str] = []
+
+    def run(statement: str, limit: int) -> Rows:
+        asked.append(statement)
+        found = dated if "IS NULL" in statement else rows
+        return _rows(["1"], *([(1,)] if found else []))
+
+    assert valuecheck.blank_date(sql, TRAINING, run, limited=limited) == (
+        ("hr.training", column) if column else None
+    )
+    if column:
+        kept = """"status" = 'Overdue' AND "employee_id" = 'E9'"""
+        assert len(asked) == 2
+        assert all(kept in one and "2026" not in one for one in asked)
+
+
+@pytest.mark.parametrize(
+    ("sql", "left"),
+    [
+        (OVERDUE + IN_2026, OVERDUE),
+        (
+            OVERDUE + " AND t.completed_on IS NULL" + IN_2026,
+            OVERDUE + " AND t.completed_on IS NULL",
+        ),
+        (OVERDUE + " AND NOT t.completed_on IS NULL", OVERDUE),
+        (
+            "SELECT 1 FROM hr.training WHERE completed_on > '2026-01-01'",
+            "SELECT 1 FROM hr.training",
+        ),
+        # A condition that is also on something else stays, and so does one on a figure or on
+        # another table's column of that name.
+        *((kept, kept) for kept in STILL_LIMITED),
+    ],
+)
+def test_only_the_conditions_on_the_blank_date_are_taken_out(sql: str, left: str) -> None:
+    assert valuecheck.without_date(sql, "hr.training", "completed_on", TRAINING) == left
+
+
+@pytest.mark.parametrize(
+    ("second", "without"),
+    [
+        (OVERDUE, True),
+        (OVERDUE + " AND t.completed_on IS NULL", True),
+        ("SELECT t.completed_on, t.completed_on AS d FROM hr.training AS t", True),
+        (OVERDUE + IN_2026, False),
+        (OVERDUE + " AND TO_CHAR(t.completed_on, 'YYYY') = '2026'", False),
+        ("SELECT COUNT(*) FROM hr.assets WHERE issued_on >= '2026-01-01'", False),
+        ("SELECT COUNT(*) FROM hr.assets WHERE NOT TO_CHAR(issued_on, 'YYYY') < '2026'", False),
+        ("SELECT COUNT(*) FILTER(WHERE completed_on > CURRENT_DATE) FROM hr.training", False),
+        *((kept, False) for kept in STILL_LIMITED),
+    ],
+)
+def test_a_statement_that_still_limits_a_date_is_not_undated(second: str, without: bool) -> None:
+    assert valuecheck.limits_no_date(second, "completed_on") is without
+
+
+COMPLAINTS_IN = "SELECT COUNT(*) AS n FROM acme.complaints AS c WHERE c.state_code = 'TX'"
+NOTHING_IN_2025 = COMPLAINTS_IN + " AND EXTRACT(YEAR FROM c.date_received) = 2025"
+
+
+def _none_dated(statement: str) -> Rows:
+    """Texas has complaints, and none of them a date."""
+    if statement.startswith("SELECT 1"):
+        return _rows(["1"], *([] if "IS NULL" in statement else [(1,)]))
+    return _rows(["n"], (0,) if "2025" in statement else (3,))
+
+
+@pytest.mark.parametrize(
+    ("second", "on", "value", "undated", "told"),
+    [
+        (Proposal(COMPLAINTS_IN, (), ()), True, 3, True, ["blank_date"]),
+        (Proposal(NOTHING_IN_2025, (), ()), True, 0, None, ["blank_date"]),  # it meant that day
+        # Every state: it still only says that no period applies, so Texas stays.
+        (Proposal(SQL, (), ()), True, 3, True, ["blank_date"]),
+        (Refusal(ReasonCode.INTERNAL), True, 0, None, ["blank_date"]),
+        (Proposal(COMPLAINTS_IN, (), ()), False, 0, None, []),
+    ],
+)
+def test_a_zero_from_a_blank_date_is_asked_once_more_without_the_period(
+    second: Proposal | Refusal, on: bool, value: int, undated: bool | None, told: list[str]
+) -> None:
+    engine = Repairing(NOTHING_IN_2025, second)
+    body, record = _ask(
+        engine,
+        FakeExecutor(_none_dated),
+        question="Complaints from Texas in 2025?",
+        check_years=True,
+        blank_dates=on,
+    )
+    assert (body["status"], body["result"]["rows"]) == ("ok", [[value]])
+    assert (body["explain"].get("undated"), engine.told) == (undated, told)
+    assert record.sql_sha256 == sql_hash(body["explain"]["sql"])
+
+
+def test_rows_with_no_date_at_all_are_answered_without_asking_for_the_year() -> None:
+    engine, question = Repairing(COMPLAINTS_IN, Proposal(SQL, (), ())), "From Texas in 2025?"
+    body, record = _ask(
+        engine, FakeExecutor(_none_dated), question=question, check_years=True, blank_dates=True
+    )
+    assert (body["result"]["rows"], body["explain"]["undated"]) == ([[3]], True)
+    assert (engine.told, record.rejection) == ([], "blank_date")
+
+    # It asks for the rows that have one, so its zero is right and the year is asked for.
+    engine = Repairing(COMPLAINTS_IN + " AND NOT c.date_received IS NULL", Proposal(SQL, (), ()))
+    _ask(engine, FakeExecutor(_none_dated), question=question, check_years=True, blank_dates=True)
+    assert engine.told == ["no_year"]
+
+
+def test_a_reply_that_puts_its_sql_right_counts_as_its_last_sql() -> None:
+    first, last = ({"action": "sql", "sql": f"SELECT {n}"} for n in (1, 2))
+    reply = f"{json.dumps(first)} Wait, that is wrong. {json.dumps(last)}"
+    assert parse(reply) == Refusal(ReasonCode.INTERNAL)
+    assert parse(reply, last_sql=True) == Proposal("SELECT 2", (), ())
+    refuses = reply + '{"action": "refuse", "reason": "not_in_data"}'
+    assert parse(refuses, last_sql=True) == Refusal(ReasonCode.INTERNAL)
+
+
+WRONG_SIDE = (
+    "SELECT r.region_id, COUNT(r.region_id) AS n FROM acme.regions AS r "
+    "LEFT JOIN acme.complaints AS c ON c.region_id = r.region_id GROUP BY r.region_id"
+)
+RIGHT_SIDE = WRONG_SIDE.replace("COUNT(r.region_id)", "COUNT(c.complaint_id)")
+
+
+@pytest.mark.parametrize(
+    ("sql", "table"),
+    [
+        (WRONG_SIDE, "complaints"),
+        (RIGHT_SIDE, None),
+        (WRONG_SIDE.replace("LEFT JOIN", "JOIN"), None),  # it leaves rows out
+        (WRONG_SIDE.replace("COUNT(r.region_id)", "COUNT(region_id)"), None),  # cannot be told
+        (WRONG_SIDE.replace(" GROUP", " WHERE c.region_id IS NULL GROUP"), None),
+        # Used by the next join only: the way to a third table.
+        (
+            "SELECT i.issue FROM acme.regions AS r LEFT JOIN acme.complaints AS c "
+            "ON c.region_id = r.region_id LEFT JOIN acme.issues AS i ON i.issue_id = c.issue_id",
+            None,
+        ),
+        (f"WITH x AS ({WRONG_SIDE}) SELECT x.n FROM x", "complaints"),  # noqa: S608
+        (WRONG_SIDE + ' ORDER BY "n"', "complaints"),
+        (WRONG_SIDE.replace("COUNT(r.region_id)", "COUNT(*)"), None),  # it counts the joined rows
+    ],
+)
+def test_a_table_joined_and_never_used_is_noticed(sql: str, table: str | None) -> None:
+    assert valuecheck.unused_join(sql) == table
+
+
+@pytest.mark.parametrize(
+    ("second", "status"),
+    [
+        (Proposal(RIGHT_SIDE, (), ()), "ok"),
+        (Proposal(WRONG_SIDE, (), ()), "no_answer"),
+        (RuntimeError("down"), "no_answer"),
+    ],
+)
+def test_an_unused_join_is_put_right_once_or_refused(
+    second: Proposal | Exception, status: str
+) -> None:
+    engine, executor = Repairing(WRONG_SIDE, second), FakeExecutor(_by_region)
+    body, record = _ask(engine, executor, check_joins=True)
+    assert (body["status"], engine.told) == (status, ["unused_join"])
+    assert record.rejection == "unused_join"
+    if status != "ok":
+        assert body["reason_code"] == "validation_failed"
+        assert not any("GROUP BY" in sql for sql, _ in executor.calls)  # never run
+
+    engine = Repairing(WRONG_SIDE, second)
+    assert _ask(engine, FakeExecutor(_by_region))[0]["status"] == "ok"  # off
+    assert engine.told == []
 
 
 class Judging(ByQuestion):
