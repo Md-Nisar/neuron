@@ -26,7 +26,7 @@ from neuron_agent.models import factory
 from neuron_agent.models.pasted_text import user_turn
 from neuron_agent.prompts.loader import load_prompt
 from neuron_agent.security.output_policy import UNCONFIRMED_FIGURES
-from neuron_agent.tools import data_citations
+from neuron_agent.tools import data_citations, number_check
 from neuron_agent.tools.registry import ToolRegistry, builtin_registry
 
 pytestmark = pytest.mark.anyio
@@ -272,6 +272,20 @@ def test_a_result_whose_rows_do_not_match_its_columns_drops_its_citation() -> No
         ["a" * 32], [_tool_message("data_ask", {"a" * 32: _artifact(result)})]
     )
     assert (kept, rejected) == ([], 1)
+
+
+@pytest.mark.parametrize(("truncated", "unmatched"), [(False, 0), (True, 2)])
+def test_a_later_answer_may_repeat_the_counts_of_an_earlier_list(
+    truncated: bool, unmatched: int
+) -> None:
+    result = {
+        "columns": [{"name": "reason", "type": "string", "masked": False}],
+        "rows": [["Pay"], ["Growth"], ["Pay"]] * 3,
+        "truncated": truncated,
+    }
+    cited = {"data_citations": [{"sql": "SELECT reason FROM resignations", "result": result}]}
+    values = data_citations.earlier([AIMessage("9 left.", additional_kwargs=cited)])
+    assert number_check.check("6 over pay and 3 to grow.", "", values) == (2, unmatched)
 
 
 def _asked(

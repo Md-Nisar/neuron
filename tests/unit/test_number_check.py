@@ -6,7 +6,14 @@ import time
 
 import pytest
 
-from neuron_agent.tools.number_check import calculated, check, figures, stated, totals
+from neuron_agent.tools.number_check import (
+    calculated,
+    check,
+    figures,
+    rows_per_value,
+    stated,
+    totals,
+)
 
 
 @pytest.mark.parametrize(
@@ -159,6 +166,45 @@ def test_a_whole_results_totals_are_worked_out(
     rows: list[list[object]], expected: list[str]
 ) -> None:
     assert totals(rows) == expected
+
+
+NAME, REASON = ("name", "string"), ("reason", "string")
+LEFT = [["Sales", "Pay"], ["Sales", "Pay"], ["Sales", None], ["HR", "Pay"], ["HR", None]]
+
+
+def test_the_rows_of_a_list_are_counted_by_value_and_by_the_values_together() -> None:
+    rows = [*LEFT, ["HR", "Pay"]] * 2
+    assert rows_per_value([NAME, REASON], rows, "SELECT d.name, r.reason FROM r") == {
+        "name": {"Sales": 6, "HR": 6},
+        "reason": {"Pay": 8, "(blank)": 4},
+        "name / reason": {
+            "Sales / Pay": 4,
+            "HR / Pay": 4,
+            "Sales / (blank)": 2,
+            "HR / (blank)": 2,
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("columns", "rows", "sql"),
+    [
+        # Already counted: "Sales" on two rows is not two people.
+        ([NAME, REASON], LEFT[:4], "SELECT name, reason, COUNT(*) FROM r GROUP BY name, reason"),
+        ([NAME], [["a"], ["a"], ["b"], ["b"]], "SELECT DISTINCT name, reason FROM r"),
+        ([NAME], [["a"], ["b"], ["c"]], "SELECT name FROM r"),  # every value once
+        ([NAME], [["a"], ["a"]], "SELECT name FROM r"),  # the row count says it
+        ([("age", "number")], [[1], [1], [2], [2]], "SELECT age FROM r"),
+        ([NAME], [], "SELECT name FROM r"),
+        ([NAME], [["a"], ["a", "x"], ["b"], ["b"]], "SELECT name FROM r"),
+        ([NAME], [["a"], ["a"], ["b"], ["b"]], "SELECT name FROM r UNION SELECT name FROM s"),
+        ([NAME, NAME], [["a", "x"], ["a", "x"], ["b", "y"], ["b", "y"]], "SELECT name FROM r"),
+    ],
+)
+def test_rows_that_are_no_list_to_count_are_not_counted(
+    columns: list[tuple[str, str]], rows: list[list[object]], sql: str
+) -> None:
+    assert rows_per_value(columns, rows, sql) == {}
 
 
 @pytest.mark.parametrize(
