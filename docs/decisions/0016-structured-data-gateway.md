@@ -931,6 +931,33 @@ number that no cited value holds is reported, never hidden.
   number is flagged, not withheld.
 - *Log.* `answer_figures_withheld` has the count of such numbers, never the numbers.
 
+### Amendment: listed rows are counted in code (2027-01-02, #1020)
+
+**Status.** Accepted. It changes what the agent tells the model about a reply, not the contract or what the gateway sends.
+
+- *Why.* Asked why people left, the engine sometimes lists one row per person instead of counting
+  them. The result is right, but the model then counts the rows itself: 14 leavers of one
+  department became career growth 7 and pay 5, really 8 and 4. The number check warned.
+- *A whole list.* When the SQL neither groups rows nor drops repeated ones and the result is whole, the tool counts how
+  many rows hold each value and gives the model the counts as `rows_per_value`, beside the rows. It does so
+  for each column of text or yes/no with at most half as many values as rows, and for those columns together.
+- *Whole more often.* `data_ask` now always asks for 50 rows, the most a reply may hold, where the
+  usual was 20.
+- *A cut list.* The counts would be wrong, so there are none. Told not to count such rows, the model
+  did so anyway, in both tries made, so it is not told. The number check still warns.
+- *Number check.* These counts now count as in the data, also those of a result an earlier answer
+  cited. A wrong count that equals another of them is no longer flagged.
+- *Why not in SQL.* Asking the engine again would cost a model call, and nothing in the SQL shows
+  that a count was wanted: a list can be what the person asked for.
+- *Limits.* These are counts of rows, so a join that repeats a person counts them twice, as
+  `COUNT(*)` would. Numbers and dates are not counted by value. Spreadsheet queries
+  (`query_table`) get no such counts.
+- *Measured.* The chat model of the demo was given such lists by a stand-in for the gateway. Before, it
+  counted right in 1 of 12 tries: 1 of 6 with one department (14 rows) and 0 of 6 with two (26 rows, cut to
+  20). After, in 15 of 15: 6 of 6 and 9 of 9. With 65 rows, cut to 50, it was still wrong, in the one try made.
+- *Setting.* `APP_DATA_GATEWAY_COUNT_ROWS`, on by default. Off, the model is told neither; the
+  number check still accepts the counts.
+
 ### Amendment: who is asking (2026-12-28, #1020, A6)
 
 **Status.** Accepted (2026-12-28, owner approval): a login is matched by a stored employee ID, not
