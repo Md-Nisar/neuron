@@ -49,6 +49,7 @@
 - Web app: a chart is scrolled into view when it is drawn, instead of staying partly behind the message box, and "Thinking…" is no longer cut off in a long chat. After a database is saved, the page no longer shows the list from before the change for a moment.
 - Data Gateway (off by default): when a query lists rows instead of counting them, such as one reason for leaving per person, the assistant is given the counts and no longer counts the rows itself, which it often got wrong. Lists of more than 50 rows are not counted. `APP_DATA_GATEWAY_COUNT_ROWS=false` turns it off.
 - Web app: in a long chat, scrolling over the message box no longer moves the whole page up and leaves an empty area below it.
+- Data Gateway: "How many are overdue?" is answered 0 when every date is still to come, instead of being refused as not in the data. A period that ends before the data begins, such as "in 2018", is still refused.
 
 ## 1.5.0
 
